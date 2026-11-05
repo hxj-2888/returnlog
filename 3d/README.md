@@ -22,6 +22,28 @@
 - 手电 `SpotLight3D`、房间 `OmniLight3D`、环境雾、2D 角色 `Sprite3D` billboard。
 - HUD：控制提示、当前舱室、FPS；自动截图模式；无头移动/碰撞自测。
 
+## 2.1 任务交互 A/B 演示（2026-11-05）
+
+`scenes/demo.tscn` 是给方案对比用的垂直切片：走到引擎舱配电盘 → 镜头推近 →
+接线 4 对，分别用两种交互实现跑一遍，录成 1600×900 视频。
+
+```bash
+# 首次 / 拉新代码后：把贴图与任务面板复制进来（仓库不重复存二进制）
+node 3d/tools/sync-assets.cjs
+"E:/ai-tools/godot/Godot_v4.6-stable_win64_console.exe" --headless --path 3d/preview --editor --quit
+
+GODOT="E:/ai-tools/godot/Godot_v4.6-stable_win64_console.exe"
+# 录屏（Movie Maker，固定 30fps）
+"$GODOT" --path 3d/preview --write-movie out.avi --fixed-fps 30 res://scenes/demo.tscn
+# 直接看
+"$GODOT" --path 3d/preview res://scenes/demo.tscn
+```
+
+- 方案 A：面板/端口/连线都是 3D 物体，准星射线点选；
+- 方案 B：镜头推近 + Control 层，底图仍是任务面板贴图。
+
+结论与对比表见 `3d/任务交互对比_20261105.md`，视频在 `3d/preview/screenshots/启航路3D-任务交互对比.mp4`。
+
 ## 3. 快速运行
 
 ```bash
