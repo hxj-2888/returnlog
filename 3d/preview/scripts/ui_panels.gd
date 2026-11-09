@@ -3,6 +3,8 @@ extends Control
 ## 只做 UI 与本机配置持久化；对局状态一律只读 sim.events，不回写规则。
 
 signal exit_to_home()
+signal music_changed(v: float)
+signal sfx_changed(v: float)
 
 const CFG_PATH := "user://settings.cfg"
 
@@ -39,10 +41,13 @@ func get_sfx() -> float:
 
 
 func apply_audio() -> void:
-	# Master bus 音量；3D 预演没有音乐流，音量值仍然写进总线并持久化，
-	# 后续接 audio/ 资源时不用再改设置层。
-	var v := get_music()
-	AudioServer.set_bus_volume_db(0, linear_to_db(clampf(v, 0.001, 1.0)))
+	# 「音乐」滑杆过去直接写 Master 总线，而工程里当时没有音乐流 ——
+	# 结果是它一移动就把**音效**一起压小，音乐却还是听不见。
+	# 现在 Master 固定 0dB，两路各自走自己的音量：音乐 → audio.set_music_volume()，
+	# 音效 → audio.set_volume()（由 main.gd 接这两个信号）。
+	AudioServer.set_bus_volume_db(0, 0.0)
+	music_changed.emit(get_music())
+	sfx_changed.emit(get_sfx())
 
 
 func _save() -> void:

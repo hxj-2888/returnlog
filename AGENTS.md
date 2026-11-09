@@ -861,6 +861,10 @@ $BLENDER = "E:\SteamLibrary\steamapps\common\Blender\blender.exe"
   保安被攻击时会转向袭击者并尝试反制拘留；即使未造成濒死，危险行为也要写入 `pendingCrime`。
 - **地图与底图**：改 `js/data/map.js` 的房间 / 墙体 / 门 / 走廊后，逻辑碰撞立即生效，
   但 `assets/scene/v4/base-lit.png` 必须用 `tools/blender-ship.py` 重新烘焙；无 Blender 时须在交付说明中标注底图未更新。
+  **改 `cover.kind` 的名字必须同批登记 `tools/blender-ship.py` 的 `KIND_V2` 表**（2026-11-09 教训：
+  11-06 掩体 v2 把 kind 从通用名改成分舱名，`furniture()` 只认旧名，结果 **127/127 件掩体静默退化成
+  纯色金属板盒**，整船变成铁板。这种漏接不报错、只是变丑）。烘焙收尾会打印
+  `[ship] 铁板退化件数=N`，**重烘后 N 必须为 0**；3D 侧按 kind 载 GLB，不存在同类退化。
   改家具**材质**（`assets/scene/v4/tex/panel-metal|crate-steel|fabric-weave|table-composite|panel-white|hazard-stripe|ao-soft.png`）
   同样要重烘一次；材质由 `tools/gen-materials.py --mode sdxl` 用本地 SDXL 生成
   （768px 出图 → 降饱和冷调 → 四向镜像拼贴 → 回缩 1024）。

@@ -204,11 +204,22 @@ npm run 3d:export:minigames
 
 # 真实输入 E2E：走到设备前 → 按 E → 遮罩 → 解题 → 自动收起
 "$GODOT" --path 3d/preview --resolution 1280x720 -- --e2e
+
+# 任务点**站位可达性**（2026-11-09）：逐点扫描半径内的可走格子，
+# 查「走过去站得下、且仍在交互半径内」——tasktest 是传送验证，查不出走不到的点
+"$GODOT" --headless --path 3d/preview -- --reachtest
+
+# 音频链路（2026-11-09）：背景音乐文件 / 导入循环 / 感知音量曲线 / 音乐与音效是否各管各的
+"$GODOT" --headless --path 3d/preview -- --audiotest
 ```
 
-实测：`--mgtest` **10/10 pass**（失败路径 `held_open=true closed=true canceled=true`）；
-`--devicetest` **27 devices / 10 kinds**、`open=true closed=true unlocked=true`；
-`--e2e` 打开「备用配电盘」接线并成功收起。
+实测（2026-11-09 复跑）：`--reachtest` **26 点 / 走不到 0**（改钳位距离前是 3 个走不到）；
+`--audiotest` **文件=true 时长=151.2s 导入循环=true 播放=true**、档 0.35 → 增益 0.48（−6.4dB）、Master 回到 0dB；
+`--e2e` 先收束开局讨论再注 E，`E2E open=true`（旧写法在开局讨论还开着时注 E，永远 open=false）；
+`--mgtest` **10/10 pass**；`--tasktest` 26 点 0 失败；`--interacttest` 全绿。
+⚠ `--devicetest` 现在读的是 `open=false locked=true` / `closed=true unlocked=false`
+（本节此前写的是 `open=true closed=true unlocked=true`）——它在 `_ready` 当帧就调 `_open_device`，
+疑似小游戏层还没装配完；本批没动这条链路，留作下一批核对。
 截图留档：`screenshots/mg-*.png`、`screenshots/device-*.png`、`screenshots/e2e-device-minigame.png`。
 
 ## 4. 资产复用结论
