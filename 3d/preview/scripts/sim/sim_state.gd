@@ -257,6 +257,8 @@ func new_game(p_seed: int, p_me: int = 0, p_map: Dictionary = {}, p_space: Dicti
 	if speech_enabled:
 		for a: Dictionary in agents:
 			mind.init_agent(a)
+		# 2.5D newGame:252：每局按 LEADER.chance 抽一位领袖（不预设阵营）+ 号召力重尾
+		speech.roll_leader()
 
 	_ai_human = AIHumanScript.new()
 	_ai_human.setup(self, space)
@@ -573,9 +575,29 @@ func _finish_doing(a: Dictionary) -> void:
 		sabotage_room(String(a.get("_item", "")), ai)
 	elif kind == "fix":
 		fix_damage(String(a.get("_item", "")), ai)
+	elif kind == "fake":
+		# 2.5D fakeWork/fakeRepair：真假同价（CRED.gains 键直接取）
+		if speech_enabled and mind != null:
+			mind.cred_broadcast(ai, String(a.get("_fakeKind", "fakeWork")),
+				a.get("pos", Vector2.ZERO))
+	elif kind == "breaker":
+		# 2.5D breakerOn：把电闸合上（只有断电时才需要做）；最像人的贵信号之一
+		if not power_on:
+			toggle_power(ai)
+			power_fixed = true
+			if speech_enabled and mind != null:
+				mind.cred_broadcast(ai, "breakerOn", a.get("pos", Vector2.ZERO))
+	elif kind == "revive":
+		# 医疗包施救（2.5D STAND.revive：玩家与 AI 同一条入口）
+		var rv := int(a.get("_rv", -1))
+		if rv >= 0 and int(a.get("medkit", 0)) > 0 and revive(rv):
+			a["medkit"] = int(a.get("medkit", 0)) - 1
+			if speech_enabled and mind != null:
+				mind.cred_broadcast(ai, "revive", a.get("pos", Vector2.ZERO))
 	a["_doing"] = ""
 	a["_item"] = ""
 	a["taskPt"] = -1
+	a["_rv"] = -1
 	a["_aiT"] = 0.25
 
 
@@ -702,6 +724,7 @@ func knife(killer_i: int, victim_i: int) -> bool:
 	# 目击者：7m 内、真实视线不被墙/掩体挡住的人记一笔"我看见他动手"。
 	# 这是 B3 的最小理智线；B5 再换成完整的 sus/mind。
 	_witness_action(k, "saw_knife", v.get("pos", Vector2.ZERO))
+	_broadcast_noise(v.get("pos", Vector2.ZERO), 16.0)
 	# 刀者红身（2.5D RED_BODY.dur=1.5）：刚出刀的人身上带红光，
 	# 1.5 秒内被看见 → saw_red（EV_W 最高权重 0.85）。
 	k["redT"] = float((cfg.get("rules", {}) as Dictionary).get("RED_BODY", {}).get("dur", 1.5))
@@ -709,6 +732,9 @@ func knife(killer_i: int, victim_i: int) -> bool:
 	_log("knife", {"actor": killer_i, "victim": victim_i, "cause": "knife"})
 	# RUSH 逃逸加速：绑"放倒"不绑致死（2.5D killRushStart，只给异形）
 	_kill_rush_start(k)
+	# 2.5D knife():4211 —— 异形作案记账（当晚要编自己的假口供 _lie）
+	if bool(k.get("alien", false)):
+		k["_killAt"] = night_len() - maxf(0.0, float(t))
 	if bots != null:
 		bots.on_crime(killer_i, k.get("pos", Vector2.ZERO))
 	return true
@@ -757,12 +783,15 @@ func shoot(shooter_i: int, target_i: int) -> bool:
 	# 2.5D fireShot：目击者按 noticeAction(7 格) 记 **saw_shot**（目击证据 0.55），
 	# 不是听来的传闻；枪声另走 aiHear(20 格) 的 heard 通道（权重 0.16）。
 	_witness_action(k, "saw_shot", vp)
+	_broadcast_noise(vp, 20.0)
 	# 开枪者红身：与出刀同一个 RED_BODY 窗口
 	k["redT"] = float((cfg.get("rules", {}) as Dictionary).get("RED_BODY", {}).get("dur", 1.5))
 	_witness_action(k, "saw_red", kp)
 	_log("shoot", {"actor": shooter_i, "victim": target_i})
 	# RUSH：开枪放倒人同样给异形加速（2.5D fireShot 里的 killRushStart）
 	_kill_rush_start(k)
+	if bool(k.get("alien", false)):
+		k["_killAt"] = night_len() - maxf(0.0, float(t))
 	if bots != null:
 		bots.on_crime(shooter_i, kp)
 	return true
@@ -829,13 +858,82 @@ func sight_range_at(p: Vector2) -> float:
 	return dark_r
 
 
+## AI 视野判据（2.5D observerVisionAt 的同源口径，js/ai/sanity.js#SIGHT 注释）：
+##   · 同亮舱整间可见（双方都在同一间 bright 舱）
+##   · 同亮走廊整条可见（都在走廊，≤corrR）
+##   · 亮舱 ↔ 相连走廊：要 LOS 且 ≤corrR
+##   · 暗舱内 / 断电：只剩近身圆 humanDarkR（2.3）
+##   · 全部要几何 LOS（墙挡住不行）
+## 2.5D 的 7 格 60° 手电锥只作用于"观察者刻意瞄准"的场景；AI 的朝向由
+## agentAimAng 决定，这里按近身圆近似（口径差已注明，见 MIGRATION §10.4）。
+func ai_can_see(wp: Vector2, p: Vector2) -> bool:
+	var S: Dictionary = (cfg.get("rules", {}) as Dictionary).get("SIGHT", {}) as Dictionary
+	var dark_r := float(S.get("humanDarkR", 2.3))
+	var corr_r := float(S.get("corrR", 12.0))
+	var d := wp.distance_to(p)
+	if nav != null and not nav.los(wp, p):
+		return false
+	if not power_on:
+		return d <= dark_r
+	var wr := room_at(wp)
+	var rp := room_at(p)
+	var wr_bright := wr != "" and String((rooms_by_id.get(wr, {}) as Dictionary).get("light", "")) == "bright"
+	var rp_bright := rp != "" and String((rooms_by_id.get(rp, {}) as Dictionary).get("light", "")) == "bright"
+	# 同亮舱：整间可见
+	if wr_bright and rp_bright and wr == rp:
+		return true
+	# 同在走廊（亮走廊整条）
+	if wr == "" and rp == "":
+		return d <= corr_r
+	# 亮舱 ↔ 走廊（门口走廊一段）
+	if (wr_bright and rp == "") or (wr == "" and rp_bright):
+		return d <= corr_r
+	# 其余（暗舱内 / 跨舱）只剩近身圆
+	return d <= dark_r
+
+
+## 噪音广播（2.5D hear() 的最小实现）：刀声/枪声/破坏写进附近 AI 的 mind.noise，
+## 高警觉的人会跑去现场看一眼（ai_human 的 _look 行为）—— 这也让"发现尸体"变频繁。
+func _broadcast_noise(at: Vector2, radius: float) -> void:
+	if not speech_enabled:
+		return
+	var now := night_len() - maxf(0.0, float(t))
+	for a: Dictionary in agents:
+		if not bool(a.get("alive", false)) or bool(a.get("downed", false)):
+			continue
+		if float(a.get("doing", 0.0)) > 0.0:
+			continue
+		if (a.get("pos", Vector2.ZERO) as Vector2).distance_to(at) > radius:
+			continue
+		a["noise"] = {"x": at.x, "y": at.y, "t": now, "night": int(night)}
+
+
+## 最近的濒死者（2.5D nearestDowned：还活着但已倒地的人，可被医疗包救起）
+func nearest_downed(pos: Vector2, radius: float) -> Dictionary:
+	var best: Dictionary = {}
+	var bd := radius
+	for a: Dictionary in agents:
+		if not bool(a.get("alive", false)) or not bool(a.get("downed", false)):
+			continue
+		if bool(a.get("detained", false)):
+			continue
+		var d := (a.get("pos", Vector2.ZERO) as Vector2).distance_to(pos)
+		if d < bd:
+			bd = d
+			best = a
+	return best
+
+
 ## 目击通知（2.5D noticeAction 的最小实现）：
 ## kind 属于异形专属行为（ID_EVIDENCE）→ 亲眼者写确证；否则只按 EV_W 加嫌疑。
+## 异形目击者看到异形专属行为 → markMate（2.5D js/game.js:2053：只用亲眼目击
+## 推断队友，不读系统队友表 —— 大义灭亲 / 伙同投票的原料）。
 func _witness_action(actor: Dictionary, kind: String, at: Vector2) -> void:
 	if not speech_enabled or mind == null:
 		return
 	var ai := int(actor.get("i", -1))
 	var sight_r: float = SpaceData.num(space, "sight", "human_light_r")
+	var id_ev: Dictionary = mind.id_evidence()
 	for w: Dictionary in agents:
 		if int(w.get("i", -1)) == ai or bool(w.get("alien", false)):
 			continue
@@ -845,11 +943,22 @@ func _witness_action(actor: Dictionary, kind: String, at: Vector2) -> void:
 		if float(w.get("doing", 0.0)) > 0.0:
 			continue
 		var wp: Vector2 = w.get("pos", Vector2.ZERO)
-		if wp.distance_to(at) > sight_r:
-			continue
-		if nav != null and not nav.los(wp, at):
+		if not ai_can_see(wp, at):
 			continue
 		mind.note_sight(int(w.get("i", -1)), ai, kind, at)
+	# 异形目击者单独走一遍：看到异形专属行为 = 认出队友
+	if id_ev.has(kind):
+		for w2: Dictionary in agents:
+			if int(w2.get("i", -1)) == ai or not bool(w2.get("alien", false)):
+				continue
+			if not bool(w2.get("alive", false)) or bool(w2.get("downed", false)):
+				continue
+			var wp2: Vector2 = w2.get("pos", Vector2.ZERO)
+			if not ai_can_see(wp2, at):
+				continue
+			var mates: Dictionary = (w2.get("mates", {}) as Dictionary).duplicate()
+			mates[ai] = {"t": elapsed, "kind": kind}
+			w2["mates"] = mates
 
 
 ## 红身 / seenBy 追踪（2.5D trackNight 的节流版）：每 0.5 秒一次，
@@ -871,18 +980,30 @@ func _track_pass() -> void:
 			if not bool(w.get("alive", false)) or bool(w.get("downed", false)):
 				continue
 			var wp: Vector2 = w.get("pos", Vector2.ZERO)
-			var d := wp.distance_to(ap)
-			if d > sight_r:
-				continue
-			if nav != null and not nav.los(wp, ap):
+			if not ai_can_see(wp, ap):
 				continue
 			# seenBy：w 看见了 a（供 audSusEstimate / HUNT 记忆用）
 			var sb: Dictionary = (w.get("seenBy", {}) as Dictionary).duplicate()
 			sb[ai] = {"t": now}
 			w["seenBy"] = sb
+			# 2.5D trackNight：位置时间线 saw_agent（拆谎 / alibi 的原料）。
+			# 同一个人每 0.5 秒记一条太快，节流到 ~3.5 秒一条（2.5D 同口径）。
+			if now - float((w.get("_lastSaw", {}) as Dictionary).get(ai, 0.0)) >= 3.5:
+				var ls: Dictionary = (w.get("_lastSaw", {}) as Dictionary).duplicate()
+				ls[ai] = now
+				w["_lastSaw"] = ls
+				var rid := room_at(ap)
+				mind.note_track(int(w.get("i", -1)), ai, ap, rid)
 			# 红身目击：刚出刀的人被看见
-			if float(a.get("redT", 0.0)) > 0.0 and not bool(w.get("alien", false)):
-				mind.note_sight(int(w.get("i", -1)), ai, "saw_red", ap)
+			if float(a.get("redT", 0.0)) > 0.0:
+				if not bool(w.get("alien", false)):
+					mind.note_sight(int(w.get("i", -1)), ai, "saw_red", ap)
+				else:
+					# 2.5D trackNight:1322：红身只可能来自刚出的刀 ——
+					# 异形看见红身异形 = 认出队友（markMate）
+					var mates2: Dictionary = (w.get("mates", {}) as Dictionary).duplicate()
+					mates2[ai] = {"t": now, "kind": "saw_red"}
+					w["mates"] = mates2
 
 
 ## 破坏：登记一处 30 秒故障；到点未修则全船进度 -faultPenalty。
@@ -923,6 +1044,7 @@ func sabotage_room(room_id: String, by: int) -> bool:
 			break
 	dmg.append({"room": room_id, "by": by, "left": 30.0, "x": px, "y": py})
 	_log("sabotage", {"actor": by, "room": room_id})
+	_broadcast_noise(Vector2(px, py), 14.0)
 	return true
 
 
@@ -1145,6 +1267,24 @@ func _ai_vote_target(a: Dictionary) -> int:
 	if pool.is_empty():
 		return -1
 	if bool(a.get("alien", false)):
+		# 2.5D startVote 异形分支（js/game.js:7409 起）：
+		# ① 票跟公开口供一致（构陷/反咬/大义灭亲都写 accuse —— 嘴上说是 A、票上写 B 会穿帮）
+		var my_accuse := int(a.get("accuse", -1))
+		var acc_t := agent(my_accuse) if my_accuse >= 0 else {}
+		if my_accuse >= 0 and not acc_t.is_empty() and bool(acc_t.get("alive", false)) \
+				and not bool(acc_t.get("downed", false)) and not _is_mate(a, my_accuse) \
+				and int(a.get("_busTarget", -1)) != my_accuse:
+			return my_accuse
+		# ② 顺势踩软靶（SOCIAL.pileOn 0.40，2026-11-08 第三批重装）：
+		#    只数**软指控**（指控者对该目标没有 known）—— 被确证咬的基本是真异形，
+		#    跟上去等于送队友；被"没硬证"咬的热靶才是可以放大成冤案的对象。
+		if speech_enabled and mind != null:
+			var hot := _soft_hot_target(a)
+			var sc2: Dictionary = (lines_data.data.get("rules", {}) as Dictionary).get("SOCIAL", {}) as Dictionary
+			if hot >= 0 and _rng.randf() < float(sc2.get("pileOn", 0.4)):
+				_stat("alienPileOns", 1)
+				return hot
+		# ③ 退回随机人类（保留 8% 探索口径的等价行为：不 argmax）
 		return int(pool[_rng.randi_range(0, pool.size() - 1)])
 	# S 轨起：票是「综合嫌疑 + 听来的证词 − 关系/信任护盾」算出来的，
 	# 不再是"目击计数 / 纯随机"。异形仍然乱投人类带节奏。
@@ -1219,18 +1359,45 @@ func _cast_ai_votes() -> void:
 			lead_n = int(tally[k])
 			lead = int(k)
 	var wc: Dictionary = (lines_data.data.get("rules", {}) as Dictionary).get("WARM", {}) as Dictionary
-	var sc: Dictionary = (lines_data.data.get("rules", {}) as Dictionary).get("SOCIAL", {}) as Dictionary
 	var follow_p := float(wc.get("followChance", 0.45))
-	var pile_p := float(sc.get("pileOn", 0.4))
 	for k2: int in intents.keys():
 		var v2 := int(intents[k2])
 		var voter := agent(k2)
-		if bool(voter.get("alien", false)):
-			if lead >= 0 and lead_n >= 1 and _rng.randf() < pile_p:
-				v2 = lead
-		elif v2 < 0 and lead >= 0 and lead_n >= 1 and _rng.randf() < follow_p:
+		# 异形的顺势踩人已在 _ai_vote_target 内按 SOCIAL.pileOn 结算，这里不再覆盖
+		if not bool(voter.get("alien", false)) and v2 < 0 and lead >= 0 \
+				and lead_n >= 1 and _rng.randf() < follow_p:
 			v2 = lead
 		cast_vote(k2, v2)
+
+
+## 软热靶（2.5D alienSocialPick 的公开指控口径）：
+## 数"没有确证的公开指控者"，最多人的那个为目标；跳过自己的认出队友。
+func _soft_hot_target(a: Dictionary) -> int:
+	var heat: Dictionary = {}
+	for w: Dictionary in agents:
+		if not bool(w.get("alive", false)) or bool(w.get("downed", false)):
+			continue
+		var acc := int(w.get("accuse", -1))
+		if acc < 0 or int(w.get("i", -1)) == int(a.get("i", -1)):
+			continue
+		# 软指控：指控者自己没有对该目标的确证
+		if (w.get("known", {}) as Dictionary).has(acc):
+			continue
+		heat[acc] = int(heat.get(acc, 0)) + 1
+	var best := -1
+	var bn := 0
+	for k: int in heat.keys():
+		if int(heat[k]) > bn and not _is_mate(a, k):
+			bn = int(heat[k])
+			best = int(k)
+	var hot_min := int((lines_data.data.get("rules", {}) as Dictionary) \
+		.get("SOCIAL", {}).get("hotMin", 1))
+	return best if bn >= hot_min else -1
+
+
+## 异形是否已认出对方是队友（只用亲眼目击推断的 mates，不读系统阵营表）
+func _is_mate(a: Dictionary, other_i: int) -> bool:
+	return (a.get("mates", {}) as Dictionary).has(other_i)
 
 
 func _tick_meeting(dt: float) -> void:
@@ -1431,6 +1598,66 @@ func toggle_power(by: int) -> bool:
 	if not power_on:
 		breaker_pulls += 1
 	_log("breaker", {"actor": by, "on": power_on, "pulls": breaker_pulls})
+	return true
+
+
+## 电闸设施坐标（map_v2.facility kind=breaker，2.5D M.facility 同源）
+var _breaker_pos := Vector2.ZERO
+
+
+func breaker_pos() -> Vector2:
+	if _breaker_pos == Vector2.ZERO:
+		for f: Dictionary in (map.get("facility", []) as Array):
+			if String(f.get("kind", "")) == "breaker":
+				_breaker_pos = Vector2(float(f.get("x", 0.0)), float(f.get("y", 0.0)))
+				break
+	return _breaker_pos
+
+
+## 合闸站桩秒数（2.5D breakerOnTime：断电当夜 on_default 4.5，修好电路后 on_fixed 3）
+func breaker_on_time() -> float:
+	var B: Dictionary = space.get("breaker", {}) as Dictionary
+	return float(B.get("on_fixed", 3.0)) if power_fixed else float(B.get("on_default", 4.5))
+
+
+## 舱室中心（2.5D 舱室 rect 中心；拖尸目的地 / 领袖指令目的地用）
+func room_center(room_id: String) -> Vector2:
+	var r: Dictionary = rooms_by_id.get(room_id, {}) as Dictionary
+	var rect: Array = r.get("rect", []) as Array
+	if rect.size() >= 4:
+		return Vector2(float(rect[0]) + float(rect[2]) / 2.0,
+			float(rect[1]) + float(rect[3]) / 2.0)
+	var label: Array = r.get("label", [0.0, 0.0]) as Array
+	return Vector2(float(label[0]), float(label[1]))
+
+
+## 机器人位置（2.5D botPos）
+func bot_pos_of(kind: String) -> Vector2:
+	if bots == null:
+		return Vector2.ZERO
+	return bots.pos_of(kind)
+
+
+## 用刀拆机器人（2.5D knifeBot：与玩家 Q 同一条入口，消耗刀数按装甲 HP 结算）
+func knife_bot(kind: String, by: int) -> bool:
+	var a := agent(by)
+	if a.is_empty() or bots == null:
+		return false
+	if int(a.get("knife", 0)) <= 0 or bots.is_dead(kind):
+		return false
+	if not bot_hp.has(kind) or int(bot_hp.get(kind, 0)) <= 0:
+		return false
+	if distance_to(by, bot_pos_of(kind)) > 2.0:
+		return false
+	a["knife"] = int(a.get("knife", 0)) - 1
+	bot_hp[kind] = int(bot_hp.get(kind, 0)) - 1
+	_log("bot_hit", {"actor": by, "bot": kind, "hp": int(bot_hp.get(kind, 0))})
+	_witness_action(a, "saw_bot", bot_pos_of(kind))
+	if int(bot_hp.get(kind, 0)) <= 0:
+		bots.kill(kind)
+		_log("bot_down", {"actor": by, "bot": kind})
+	if bots != null:
+		bots.on_crime(by, a.get("pos", Vector2.ZERO))
 	return true
 
 

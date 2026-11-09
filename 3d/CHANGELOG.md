@@ -1,5 +1,128 @@
 # 3D 修改记录
 
+## 2026-11-09 · 第三批：构陷 / 领袖 / 位移链补齐（用户「继续把机制补齐」）
+
+- **补齐内容**（全部读 `rules.json`，数值不在 GDScript 抄）：
+  构陷编排 `plan_alien_deception` / `plan_mate_bus`（FRAME / COFRAME / SOCIAL.hotMin / 反咬 0.65）、
+  先发制人 `plan_first_accusation`（FIRST.chance，saw_red 0.7 / saw_pipe 0.3）、
+  领袖剧本（号召力重尾 + `schedule_leader_orders` + 服从/拒绝 + `push_endorse`）、
+  目标承诺（HUNT.memorySec 粘性）、管道突袭（PIPE）、拖尸藏尸、拆医疗无人机、
+  异形误导报告（1 次/异形 · 20%）、`_flee_from`、拖尸进医疗间、合闸指派、搜尸。
+- **修了一处顺序错位**：2.5D 是「先先发制人定调 + 打 `accuseWhy.opening` → 再构陷，
+  且构陷跳过已 opening 的异形」（js/game.js:5077 → 5767）。3D 之前反着写，
+  同一只异形会在一场会里被二次改写口供（说 A 投 B）。已按真源顺序改正。
+- **读数（同 seed 20261108+g）**：40 局 **人类 20.0% / 异形 70% / 超时 4**；
+  修顺序后 20 局 **20.0% / 80% / 0**。构陷量本身与 2.5D 同源，胜率却从上一批的 68% 掉到 20%
+  —— 瓶颈不在构陷频率，而在 3D 人类写不出足够的 `known` 反证 + 医疗无人机救起只有 1.5/局
+  （2.5D 3.34）。逐项证据与下一批优先级见 `MIGRATION.md` §10.5 / §10.5.1。
+- **门禁**：`npm test` 899/0；`3d:parity`（63 synced / 7 adapter / 0 pending）、
+  `3d:lines`、`3d:port`、`3d:events` 全绿。剩余 16 个非真源小数是 parity 的 WARN 级
+  （5.4 / 5.8 已注明同源行号 js/game.js:2489/2505/2513）。
+- 另修 `main.gd:893` 的 `var dist := dev.reach_dist(...)` 类型推断报错（Variant 无类型）。
+
+## 2026-11-09 · 第二批：任务点走不到 + 背景音乐没接（用户「只能移动、任务点交互不了、音乐听不到」）
+
+> 用户指令：「优化一下音乐听不到的问题，以及无法除移动之外的操作。无法任务点交互。」
+> 前置事实：2.5D 门禁本批复跑 **899 通过 / 0 失败**，所以按键与任务交互在 2.5D 是好的，
+> 这三条都落在 **3D 预演** 上。
+
+### 1. 任务点按 E 没反应：交互距离量错了
+
+- **根因**：`main.gd::_collect_offers()` 用 `dev.distance_to(pos)` —— 到**设备节点中心**的直线距离。
+  货架 `1.4×6.9`、手术台 `3.6×2` 这类长条设备，人贴着机身站著，中心却在 2 m 外，
+  于是半径 2.0 m 永远不成立，E 静默无效。2.5D 侧对圆桌用的是**到矩形的钳位距离**
+  （`INTERACT 圆桌领取点 = 圆桌下沿外 1.2`），3D 没照搬，这是漏移植不是设计。
+- **实现**：`device.gd` 新增 `reach_dist(p)` —— 按 `global_transform * _model_bounds()` 的
+  XZ 矩形算钳位距离（包围盒当帧没刷新时退回中心距离）；`_collect_offers()` 与交互提示
+  `hint` 都改读它。**没有放宽任何半径数值**，`reach.fix` 仍然 2.0 m（读 space.json）。
+- **新增 `--reachtest`**（`main.gd::_run_reachtest`）：逐点扫描交互半径圈内的**可走格子**，
+  要求至少一格 `nav.is_free` 且钳位距离 ≤ 半径。
+  ⚠ 不能用 `nav.nearest_free()` —— 它按环返回的第一个自由格不一定最近，第一版就被它骗出 1 个假阳性。
+- **读数**：改前 **走不到 3 / 26**（13 手术台校准 2.03m、22 货架校准 2.80m、24 货箱封条 2.12m），
+  改后 **走不到 0 / 26**；`--tasktest` 仍 26 点 0 失败、`--interacttest` 全绿。
+
+### 2. `--e2e` 从来没有真的验到 E
+
+`_run_e2e()` 在**开局讨论还开着**的时候注入 E，而 `_update_interaction()` 第一行
+`if not sim.meeting.is_empty(): return` —— 注入的按键被整段吞掉，读数一直是 `E2E open=false`，
+却被当成「E 路径通过」。现在先 `sim.skip_discussion()` 并等会议自己收束，再注 E。
+读数：`E2E 会议已收束 · 等待 0.1s · night=1` → `E2E offers=["task-7"]` → **`E2E open=true`** → `closed=true unlocked=false`。
+
+（顺带确认：会议期间 `player.ui_locked = true` 是**已经**冻结移动的，与 2.5D「会议冻结世界」一致，
+所以「只能移动」不是会议期造成的，而是上面那条距离口径。）
+
+### 3. 背景音乐：3D 根本没接，2.5D 接了但被压成听不见
+
+- **3D**：`audio.gd` 只有事件音效，**没有任何音乐流**；而 `ui_panels.apply_audio()` 把
+  「音乐」滑杆写进 **Master 总线** —— 结果是滑杆一动连音效一起变小，音乐却始终无声。
+  现在：`audio.gd` 加 `play_music() / set_music_volume() / music_state() / music_loop_param()`，
+  只在 `_on_start()` 真的开局时播；`ui_panels` 改成发 `music_changed` / `sfx_changed` 两个信号，
+  由 `main.gd` 分别接到音乐与音效，**Master 固定 0dB**。
+- **格式**：Godot 4.6 不解码 m4a/AAC，所以本机 `ffmpeg -c:a libvorbis -qscale:a 4`
+  把 `audio/music-bgm.m4a`（用户自有录音）转成 `3d/preview/assets/audio/music-bgm.ogg`
+  （151.2s / 2.26 MB）。循环是**导入期**决定的：`music-bgm.ogg.import` 的 `loop=true`
+  （4.6 的 `AudioStreamOggVorbis` 没有 `loop_mode`，运行时设不了 —— 踩了 `AudioStreamLoop` /
+  `LOOP_FORWARD` / `LOOP_LINEAR` 三次不存在成员）。署名见 `audio/CREDITS.md`。
+- **2.5D**（`js/main.js`）：音量从 `S.music * 0.7` 改为感知曲线 `pow(S.music, 0.7)`
+  （0.35 档 −12.2dB → −6.4dB，满档仍是 1.0，不加任何上限）；
+  `pointerdown` 的「试一次就摘掉监听」改成**播成功才停**，被自动播放策略拒掉时后续手势会继续重试。
+- **新增 `--audiotest`** 读数：
+  `AUDIOTEST 音乐 文件=true 时长=151.2s 导入循环=true 播放=true`
+  `AUDIOTEST 音量 档=0.35 增益=0.48（-6.4dB）· 感知曲线 pow(v,0.7) 与 2.5D 一致`
+  `AUDIOTEST 总线 Master=0.0dB（音乐滑杆不再写总线）· 音效档=0.80`
+  2.5D 侧实测 `bgm.volume=0.4796`、手势后 `paused=false / currentTime=1.14`。
+
+### 本批没动 / 留给下一批
+
+- **没动**：`reach.fix` 等任何 space.json 数值、2.5D 判定与平衡、掩体与铁板口径（第一批）、
+  地图布局数据、`sim/*.gd`（另一会话在改）。
+- ⚠ **本批发现但不属于本批**（都是另一会话在改的 `sim/*` 与设备链路）：
+  ① `--devicetest` 现在读 `open=false locked=true`，`_run_devicetest()` 在 `_ready` 当帧就调
+  `_open_device()`，疑似小游戏层未装配完；`3d/README.md` 此前写的 `open=true` 与现状不符，已就地标注。
+  ② `--simtest` **pass=24 fail=2**：`s.t` 开局是 0 而不是 `night_len()`=75，
+  于是「75 秒后天亮 → 第 2 夜」也失败（`sim_state.gd::new_game` 的夜钟起值口径）。
+
+
+## 2026-11-09 · 铁板配置暂关（只从地图上清掉，资产与判定一律不动）
+
+> 用户指令原话：「先把实际图备份。不要直接删，目前只是暂时清掉地图里面的这种铁板方块。」
+
+- **先备份**（改动之前完成）：`_backup/20261109_铁板配置/`，已加进 `.gitignore` 不入库。
+  `glb` 73 件 56.4 MB · `blend` 169 件 26.3 MB · 检查板渲染 14 张 18.9 MB ·
+  验收截图 114 张 58.2 MB · `cover_refs.json` · `map_builder.gd` / `covers_lib.py` 等 6 个脚本 ·
+  2.5D `base-lit.png` 15.7 MB —— 合计 **378 文件 175.7 MB**。
+- **拔除方式：没有删任何东西。**
+  ① `3d/tools/covers_lib.py`：`SIGHT_MIN_H` 由硬编码 `1.70` 改为
+  `float(os.environ.get('COVERS_SIGHT_MIN_H', '0'))` ⇒ 默认不再焊背板；
+  `sight_extend()` 函数体、两处调用点、口径说明**全部保留**（函数本来就有 `<=0` 直接 return）。
+  ② `3d/preview/scripts/map_builder.gd`：新增 `const COVER_SIGHT_SHELL := false` 与
+  `_hide_sight_shell()`，实例化 cover GLB 时把 `sight_shell`（背板 + 立柱 + 顶梁）和
+  `sightglow`（发光缝）设为不可见。**碰撞盒、`COVER_HEIGHT`、`cover_refs.json`、GLB 文件全部原样。**
+  ③ `main.gd --arttest`：新增铁板验收行，遍历场景树断言「可见铁板节点 = 0」。
+- **实跑读数**：
+  `ART 铁板 hidden=254 show=false 可见铁板节点=0`（127 件 × 2 个节点，全部隐藏）；
+  同批 `ART theme=10/10 … 件数=127`、`ART 设备顶面一致性 检查=3 不一致=0`；
+  `check-cover-scale.cjs`（61 kind · 纵向失配 0 · 横向超标 4 件，与改动前同一批）与
+  `sync-cover-height.cjs --check`（需更新 0 项 · 一致）均无漂移 —— 因为表根本没动。
+  本批复跑读数一致。日志里另有 `scripts/sim/speech.gd:579` 的类型推断报错
+  （另一会话正在改的未提交文件），与本批无关，也不影响上面的 ART 读数。
+- **出图**：`--covershot` / `--eyeshot` × med / bridge / warehouse / ecosys 共 8 张。
+  眼高视角从「整屏一块黑铁板 + 一条发光缝」（备份 `shots/covers-eye-med.png`）
+  变成看得见家具、通道与无人机。
+- **已知代价（下一批要解决的）**：2.5D `js/engine/geo.js::los()` 仍把每件 cover 当作
+  无条件挡光的矩形，而 3D 画面里 0.95 m 的柜子现在能看过去 ⇒
+  **「判定挡、画面不挡」的不一致重新出现**。正解是按 cover 实际顶面高度做 LOS
+  （动 2.5D 判定 = 动平衡，须跑 1000 局），**不是**再给家具焊背板。
+- **恢复口径**：显示旧铁板 ⇒ `COVER_SIGHT_SHELL = true`；
+  重建旧口径资产 ⇒ `COVERS_SIGHT_MIN_H=1.70` 重跑 `build-covers-*.py`
+  → `measure-cover-refs.py` → `sync-cover-height.cjs`（顺序不能反）。
+- **顺手标注的旧口径残留**（只加注释，逻辑与产物一字未改）：
+  `3d/tools/build-map-v2.cjs` 里 `const SIGHT_MIN_H = 1.70` 上方注明它是**历史名义高度**、
+  现行默认已 0，且重跑该脚本会重写全部布局坐标 —— 要动高度口径先定 LOS 方案；
+  `3d/tools/build-medbot.py` 抬头说明 `sight_extend()` 现在默认直接 return，但 `shell_pass()` 照旧。
+- **没有动**：2.5D 运行时与 `js/` 下任何文件、任何 GLB / 贴图 / 底图资产、
+  `map_v2.json`、门禁与平衡数值。
+
 ## 2026-11-08 · 推理 / 发言全量同源（用户「其他均无差异」）
 
 - **口径升级**：2.5D 与 3D 只允许**维度、美术、玩家输入映射**三处差异；

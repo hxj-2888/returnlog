@@ -135,6 +135,13 @@ func _patrol(dt: float) -> void:
 	sec_ang = (w - sec_pos).angle() if d > 0.001 else sec_ang
 
 
+## 机器人当前位置（2.5D botPos；sec_pos 在巡逻/追捕中更新）
+func pos_of(kind: String) -> Vector2:
+	if kind == "secbot":
+		return sec_pos
+	return med_pos
+
+
 func is_dead(kind: String) -> bool:
 	return bool(dead.get(kind, false))
 

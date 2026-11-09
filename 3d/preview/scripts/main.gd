@@ -184,6 +184,10 @@ func _ready() -> void:
 	add_child(audio)
 	audio.setup()
 	audio.set_volume(ui_panels.get_sfx())
+	## 设置面板的两个滑杆各管各的：音乐只管背景音乐，音效不再被音乐值连带压小。
+	ui_panels.music_changed.connect(func(v: float) -> void: audio.set_music_volume(v))
+	ui_panels.sfx_changed.connect(func(v: float) -> void: audio.set_volume(v))
+	audio.set_music_volume(ui_panels.get_music())
 
 	## ---- 开始页（版式照搬 2.5D `js/ui/home.js`）----
 	## 门禁 / 截图要的是对局中的画面与读数，一律跳过开始页直接进局。
@@ -305,6 +309,19 @@ func _ready() -> void:
 
 	if args.has("--tasktest"):
 		_run_tasktest()
+		get_tree().quit()
+		return
+
+	## 2026-11-09 站位可达性验收（--reachtest）：tasktest 是传送到位再收项，
+	## 传进去的点如果落在墙/掩体几何里，真实走路永远到不了 —— 玩家体感是「任务点按 E 没反应」。
+	if args.has("--reachtest"):
+		_run_reachtest()
+		get_tree().quit()
+		return
+
+	## 2026-11-09 音频链路验收：背景音乐文件在不在、循环开没开、两个滑杆各管各的。
+	if args.has("--audiotest"):
+		_run_audiotest()
 		get_tree().quit()
 		return
 
@@ -517,6 +534,16 @@ func _run_mgshot(spec: String) -> void:
 func _run_e2e() -> void:
 	# 真实输入路径：走到设备前 → 按 E → 遮罩打开 → 解题 → 自动收起。
 	_sim_gate = false
+	## 开局讨论（pre 会议）还开着时，`_update_interaction` 第一行就 return ——
+	## 注入的 E 会被整段吞掉，这条 E2E 从来没有真的验到「E → 小游戏」。
+	## 先把会议结束掉（跳过讨论 → 等 sim 自己走完投票/公布）。
+	if sim != null and not sim.meeting.is_empty():
+		sim.skip_discussion()
+		var guard := 0
+		while not sim.meeting.is_empty() and guard < 240:
+			await get_tree().create_timer(0.1).timeout
+			guard += 1
+		print("E2E 会议已收束 · 等待 %.1fs · night=%d" % [guard * 0.1, int(sim.night)])
 	var dev = null
 	## 选“周围最空”的 wire 设备：两个任务点挨得太近时 E 会先开轮盘，
 	## 这条 E2E 验的是“E → 小游戏 → 收起”的单设备路径，不该被轮盘分支吃掉。
@@ -839,6 +866,76 @@ func _run_tasktest() -> void:
 	print("TASKTEST 点=%d 失败=%d %s" % [pts.size(), fails.size(), str(fails)])
 
 
+## 站位可达性：每个任务点都要能**走过去**站下，并且站得住的位置仍在交互半径内。
+## tasktest 用传送验证，等于跳过了碰撞与掩体，所以它全绿也可能玩不了。
+## 这里不用 nav.nearest_free —— 它按环返回的第一个自由格不一定最近，
+## 直接把半径圈内的格子全扫一遍，取钳位距离最小的那个才是真读数。
+func _run_reachtest() -> void:
+	var pts: Array = map_data.get("points", [])
+	var dev_r := SpaceData.num(space, "reach", "fix")
+	var missing: Array = []
+	var far: Array = []
+	if sim == null or sim.nav == null:
+		print("REACHTEST FAIL 没有 nav（先跑 node 3d/tools/export-map.cjs / export-space.cjs）")
+		return
+	var nav = sim.nav
+	var span := int(ceil((dev_r + 1.5) / float(nav.CELL)))
+	for i in pts.size():
+		var dev = null
+		for d in extras.devices:
+			if is_instance_valid(d) and d.point_index == i:
+				dev = d
+				break
+		if dev == null:
+			missing.append("%d 缺设备" % i)
+			continue
+		var c0: Vector2i = nav.world_to_cell(Vector2(dev.global_position.x, dev.global_position.z))
+		var best := 999.0
+		var best_at := Vector2.INF
+		for dy in range(-span, span + 1):
+			for dx in range(-span, span + 1):
+				var c := Vector2i(c0.x + dx, c0.y + dy)
+				if c.x < 0 or c.y < 0 or c.x >= int(nav.gw) or c.y >= int(nav.gh):
+					continue
+				var w: Vector2 = nav.cell_to_world(c)
+				if not nav.is_free(w):
+					continue
+				var dist: float = dev.reach_dist(Vector3(w.x, 0.05, w.y))
+				if dist < best:
+					best = dist
+					best_at = w
+		if best > dev_r:
+			far.append("%d %s 设备(%.2f,%.2f) 最近可站点(%.2f,%.2f) 钳位 %.2fm > %.1fm" % [
+				i, String(pts[i].get("label", "")),
+				dev.global_position.x, dev.global_position.z,
+				best_at.x, best_at.y, best, dev_r])
+	print("REACHTEST 点=%d 半径=%.1fm 走不到=%d 缺设备=%d" % [
+		pts.size(), dev_r, far.size(), missing.size()])
+	for s in far:
+		print("  FAR    " + String(s))
+	for s in missing:
+		print("  NODEV  " + String(s))
+
+
+## 音频链路读数：背景音乐文件在不在、循环开没开、两个滑杆是否各管各的。
+## 2026-11-09 之前「音乐」滑杆写的是 Master 总线，而工程里根本没有音乐流 ——
+## 结果是滑杆一动音效跟着变小、音乐却始终听不见。
+func _run_audiotest() -> void:
+	if audio == null:
+		print("AUDIOTEST FAIL 没有 audio 节点")
+		return
+	audio.play_music()
+	var st: Dictionary = audio.music_state()
+	print("AUDIOTEST 音乐 文件=%s 时长=%.1fs 导入循环=%s 播放=%s" % [
+		str(bool(st.get("file", false))), float(st.get("len", 0.0)),
+		audio.music_loop_param(), str(bool(st.get("playing", false)))])
+	print("AUDIOTEST 音量 档=%.2f 增益=%.2f（%.1fdB）· 感知曲线 pow(v,0.7) 与 2.5D 一致" % [
+		float(st.get("volume", 0.0)), float(st.get("gain", 0.0)),
+		linear_to_db(maxf(0.001, float(st.get("gain", 0.0))))])
+	print("AUDIOTEST 总线 Master=%.1fdB（音乐滑杆不再写总线）· 音效档=%.2f" % [
+		AudioServer.get_bus_volume_db(0), ui_panels.get_sfx()])
+
+
 func _run_interacttest() -> void:
 	if space.is_empty():
 		print("INTERACT FAIL space.json 缺失")
@@ -953,6 +1050,21 @@ func _run_arttest() -> void:
 				wall_tints["%d-%d-%d" % [int(w[0] * 100), int(w[1] * 100), int(w[2] * 100)]] = true
 	print("ART theme=%d/%d 墙面色差档=%d 色调档使用=%d 种 实例 hz=[%.2f,%.2f] 件数=%d" % [
 		themed, map_data.get("rooms", []).size(), wall_tints.size(), tints.size(), hz_min, hz_max, cover_n])
+	## 2026-11-09 铁板验收：地图里**不允许有可见的** 1.70m 补高背板节点
+	## （`sight_shell` = 背板+立柱+顶梁，`sightglow` = 缝）。资产没删，只在实例化时隐藏，
+	## 所以 hidden 应等于「有 GLB 本体的 cover 件数 ×2」，visible 必须为 0。
+	var st: Dictionary = builder.sight_shell_stats()
+	var sight_visible := 0
+	var stack: Array = [builder]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			if c is GeometryInstance3D and String(c.name) in ["sight_shell", "sightglow"] \
+					and (c as GeometryInstance3D).visible:
+				sight_visible += 1
+			stack.append(c)
+	print("ART 铁板 hidden=%d show=%s 可见铁板节点=%d" % [
+		int(st.get("hidden", 0)), str(bool(st.get("show", false))), sight_visible])
 	# 一致性：落在掩体上的设备，base_y 必须 = 名义高度 × hz + 0.02
 	var bad := 0
 	var checked := 0
@@ -1999,6 +2111,8 @@ func _on_start(p_role: String) -> void:
 		home.get_parent().queue_free()
 		home = null
 	started = true
+	## 背景音乐只在真的开局时放：开始页与门禁/截图自测都不该有声音占用 Master。
+	audio.play_music()
 	spectator_mode = p_role == "spect"
 	role = "alien" if p_role == "alien" else "human"
 	# 玩家席位固定 0 号；是不是异形由 new_game 决定（异形池会把自己钉进去）。
@@ -2363,7 +2477,7 @@ func _collect_offers() -> Array:
 			if dev.distance_to(pos) <= SpaceData.num(space, "reach", "breaker"):
 				out.append(_breaker_offer(dev))
 			continue
-		if dev.distance_to(pos) > dev_r:
+		if dev.reach_dist(pos) > dev_r:
 			continue
 		## 只对自己的剩余任务开放“做任务”；别人的任务点仍可走进去看，
 		## 但 E 只会提示“不是你的任务”，不弹遮罩、不给进度（2.5D 的 mine 判定）。
@@ -2378,7 +2492,7 @@ func _collect_offers() -> Array:
 		out.append({
 			"id": "task-%d" % dev.point_index,
 			"label": label_text,
-			"hint": "%.1fm" % dev.distance_to(pos),
+			"hint": "%.1fm" % dev.reach_dist(pos),
 			"dev": dev,
 			"act": func() -> void: _open_device(dev),
 		})

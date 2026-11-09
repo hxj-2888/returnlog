@@ -36,25 +36,83 @@ func tick(dt: float) -> void:
 			continue
 		if float(a.get("doing", 0.0)) > 0.0:
 			continue
-		# 看到尸体先报告：这是 3D 里触发会议的唯一入口（玩家也可以按 E 报告）。
-		var body: Dictionary = sim.body_near(a.get("pos", Vector2.ZERO),
-			SpaceData.num(space, "reach", "body"))
-		if not body.is_empty():
-			# 报告额度用完 / 本夜会议开满时继续做任务，别卡在尸体旁
-			if sim.open_meeting(int(a.get("i", -1)), int(body.get("i", -1))):
-				return
-		# 2.5D：有子弹且对某人形成确证 / 高嫌疑时，人类 AI 会开枪（不是玩家专属）。
-		# 3D 之前完全没接，异形只需要躲目击线，不需要怕远处的一枪。
-		# 枪程 + LOS 是 O(n²)，每帧算会把批量模拟拖慢 10 倍；
-		# 2.5D 也有 _rest 决策节流，这里按 1 秒一次（不参与判定，只降采样）。
-		var shoot_cd := float(a.get("_shootCD", 0.0)) - dt
-		a["_shootCD"] = shoot_cd
-		if int(a.get("bullet", 0)) > 0 and shoot_cd <= 0.0:
-			a["_shootCD"] = 1.0
-			var si := _shoot_target(a)
-			if si >= 0 and sim.shoot(int(a.get("i", -1)), si):
-				a["_aiT"] = 3.0
+		var ap: Vector2 = a.get("pos", Vector2.ZERO)
+		# ---- taskThreat / fleeTask（2.5D aiHuman:2743）----
+		# 站桩做事时，亲眼确证的异形正在逼近 → 弃任务逃跑。
+		# 弃任务本身是**能被看见的事实**（saw_task_abandon，EV_W 0.14）。
+		if float(a.get("doing", 0.0)) > 0.0 and sim.mind != null:
+			var kd := String(a.get("_doing", ""))
+			if kd == "task" or kd == "fix" or kd == "fake":
+				var kn: Dictionary = sim.mind.best_known_target(a)
+				if not kn.is_empty():
+					var kt: Dictionary = sim.agent(int(kn["i"]))
+					if not kt.is_empty() and bool(kt.get("alive", false)) \
+							and not bool(kt.get("downed", false)):
+						var kp: Vector2 = kt.get("pos", Vector2.ZERO)
+						var dd := ap.distance_to(kp)
+						if dd <= 7.0 and sim.ai_can_see(ap, kp):
+							var closing: bool = bool(kt.get("moving", false)) \
+								or ((kt.get("path", PackedVector2Array()) as PackedVector2Array).size() > 0)
+							var travel := dd / maxf(1.0, SpaceData.num(space, "move", "speed"))
+							var remain := float(a.get("doing", 0.0))
+							if remain > (travel - 0.6) or (closing and dd <= 3.5):
+								_flee_from(a, kt)
+								continue
+		# 逃跑中：只沿路径走，不做任何决策
+		if float(a.get("_fleeT", 0.0)) > 0.0:
+			a["_fleeT"] = float(a.get("_fleeT", 0.0)) - dt
+			continue
+		# 尸体扫描（2.5D aiScanBodies:2505）：看见未报告的尸体 → 搜尸 / 排报告
+		var best_body: Dictionary = {}
+		var best_bd := 5.4
+		for v: Dictionary in sim.agents:
+			if v == a or bool(v.get("alive", false)) or bool(v.get("bodyReported", false)):
 				continue
+			var bpos2: Vector2 = v.get("bodyPos", Vector2.ZERO)
+			var dd2 := ap.distance_to(bpos2)
+			if dd2 < best_bd and sim.ai_can_see(ap, bpos2):
+				best_bd = dd2
+				best_body = v
+		if not best_body.is_empty() and float(a.get("_reportT", 0.0)) <= 0.0:
+			var bi := int(best_body.get("i", -1))
+			# 贴近且没搜过 → 先搜尸取证+拿物资（2.5D wantEvidence，1.2 秒站桩）
+			if best_bd < 2.2 and not bool(best_body.get("searched", false)) \
+					and float(a.get("doing", 0.0)) <= 0.0:
+				sim.search_body(bi, int(a.get("i", -1)))
+				a["_aiT"] = 0.5
+				continue
+			# 排报告（人类延迟 1.4~3.0 秒；额度/场次在 open_meeting 里再筛）
+			if int(a.get("reportLeft", 0)) > 0:
+				a["_reportBody"] = bi
+				a["_reportT"] = 1.4 + sim._rng.randf() * 1.6
+				continue
+		# ---- 尸体扫描（2.5D aiScanBodies:2478 同源）----
+		# 5.4 格内 + ai_can_see → 先搜尸（<2.2 格）→ 排 1.4~3.0 秒 → 远程拉铃（≤5.8 格）。
+		# 同一夜每具尸体只能被报告一次；异形按误导价值也会报告（MISLEAD）。
+		var report_body := int(a.get("_reportBody", -1))
+		var report_t := float(a.get("_reportT", 0.0))
+		if report_t > 0.0:
+			a["_reportT"] = report_t - dt
+			if float(a.get("_reportT", 0.0)) <= 0.0:
+				a["_reportBody"] = -1
+				var rb: Dictionary = sim.agent(report_body)
+				if not rb.is_empty() and bool(rb.get("bodyReported", false)) == false:
+					var rbp: Vector2 = rb.get("bodyPos", Vector2.ZERO)
+					if ap.distance_to(rbp) <= 5.8 and sim.ai_can_see(ap, rbp):
+						if sim.open_meeting(int(a.get("i", -1)), report_body):
+							return
+		# 医疗包优先救人：濒死者拖到天亮会失血而死（2.5D aiHuman:2782）
+		if int(a.get("medkit", 0)) > 0:
+			var v: Dictionary = sim.nearest_downed(a.get("pos", Vector2.ZERO), 7.5)
+			if not v.is_empty():
+				var vp: Vector2 = v.get("pos", Vector2.ZERO)
+				if ap.distance_to(vp) < 1.7:
+					sim.start_doing(int(a.get("i", -1)), "revive",
+						SpaceData.num(space, "stand", "revive"), -1, "")
+					a["_rv"] = int(v.get("i", -1))
+					continue
+				elif sim.set_path(int(a.get("i", -1)), vp):
+					continue
 		var path: PackedVector2Array = a.get("path", PackedVector2Array()) as PackedVector2Array
 		if path.size() > 0:
 			continue
@@ -87,7 +145,7 @@ func _shoot_target(a: Dictionary) -> int:
 		var tp: Vector2 = t.get("pos", Vector2.ZERO)
 		if ap.distance_to(tp) > shoot_r:
 			continue
-		if sim.nav != null and not sim.nav.los(ap, tp):
+		if not sim.ai_can_see(ap, tp):
 			continue
 		var score := 0.0
 		if sim.mind != null:
@@ -111,6 +169,7 @@ func _shoot_target(a: Dictionary) -> int:
 
 func _decide(a: Dictionary) -> void:
 	var i := int(a.get("i", -1))
+	var ap: Vector2 = a.get("pos", Vector2.ZERO)
 	var qual_pending := int(a.get("qualPending", 0))
 	var qual := int(a.get("qual", 0))
 
@@ -140,6 +199,28 @@ func _decide(a: Dictionary) -> void:
 			_stuck(a)
 		return
 
+	# 2.5D aiHuman:2847：全船断电时，指派 1 名人类 AI 去合闸（打断零散任务）
+	if not sim.power_on:
+		var light_go: bool = bool(a.get("_lightGo", false))
+		if not light_go:
+			var crew := 0
+			for x: Dictionary in sim.agents:
+				if x != a and bool(x.get("_lightGo", false)) and bool(x.get("alive", false)) \
+						and not bool(x.get("downed", false)):
+					crew += 1
+			if crew < 1:
+				a["_lightGo"] = true
+				light_go = true
+		if light_go:
+			var bp: Vector2 = sim.breaker_pos()
+			if ap.distance_to(bp) <= SpaceData.num(space, "reach", "breaker"):
+				sim.start_doing(int(a.get("i", -1)), "breaker", sim.breaker_on_time())
+				a["_lightGo"] = false
+			elif sim.set_path(int(a.get("i", -1)), bp):
+				return
+			else:
+				a["_lightGo"] = false
+
 	# 3) 有故障先修：30 秒窗口，修不掉全船 -5 分。
 	if sim.dmg.size() > 0:
 		var d: Dictionary = sim.dmg[0]
@@ -155,6 +236,42 @@ func _decide(a: Dictionary) -> void:
 	if rem.is_empty():
 		a["_aiT"] = 1.0
 		return
+	# 领袖指令服从（2.5D aiHuman:2948-2967）：领袖当众说"你去某舱"，
+	# 就把那个舱的任务换到当前位 —— obeyP = 号召力 × (cred(领袖)/trustObeyGate)。
+	# 命令只在本夜有效（天亮重排）；没照办记 orderBroke（能被同舱的人看见）。
+	var od: Dictionary = a.get("order", {}) as Dictionary
+	if not od.is_empty() and int(od.get("night", -1)) == int(sim.night):
+		a["order"] = {}
+		var orid := String(od.get("room", ""))
+		var leader_i := int(od.get("by", -1))
+		# 2.5D：`idx===a.tIdx`（本来就要去那间）算**已经照办**，不是抗命
+		var swapped := false
+		var tasks_own: Array = a.get("tasks", []) as Array
+		var tIdx := int(a.get("tIdx", 0))
+		for k in range(tIdx, tasks_own.size()):
+			var p2: Dictionary = sim.point(int(tasks_own[k]))
+			if String(p2.get("room", "")) == orid:
+				if k == tIdx:
+					sim._stat("orderObey", 1)
+				else:
+					var gate: float = maxf(0.01, sim.mind.trust_obey_gate())
+					var charisma := 0.0
+					if sim.speech != null:
+						charisma = sim.speech.leader_charisma
+					var obey_p := charisma * clampf(sim.mind.cred_of(a, leader_i) / gate, 0.0, 1.0)
+					if sim._rng.randf() < obey_p:
+						# 真正换位：改 agent 自己的 tasks 序列（remaining_tasks 每次返回副本）
+						var tmp: int = tasks_own[tIdx]
+						tasks_own[tIdx] = tasks_own[k]
+						tasks_own[k] = tmp
+						a["tasks"] = tasks_own
+						sim._stat("orderObey", 1)
+					else:
+						sim._stat("orderRefuse", 1)
+				swapped = true
+				break
+		if not swapped:
+			pass
 	var pi := int(rem[0])
 	var p: Dictionary = sim.point(pi)
 	var target := Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0)))
@@ -174,3 +291,19 @@ func _stuck(a: Dictionary) -> void:
 		a["_stuckN"] = 0
 		a["_aiT"] = 1.0
 		a["pos"] = sim.nav.nearest_free(a.get("pos", Vector2.ZERO))
+
+## 逃跑（2.5D fleeTask：背向威胁源跑 7~10 格，_fleeT 3.5~5 秒内不做别的决策）
+func _flee_from(a: Dictionary, threat: Dictionary) -> void:
+	var ap: Vector2 = a.get("pos", Vector2.ZERO)
+	# 弃任务本身是能被看见的事实（2.5D noticeTaskAbandon → saw_task_abandon）
+	if float(a.get("doing", 0.0)) > 0.0:
+		sim._witness_action(a, "saw_task_abandon", ap)
+	a["doing"] = 0.0
+	a["_doing"] = ""
+	a["taskPt"] = -1
+	a["_fleeT"] = 3.5 + sim._rng.randf() * 1.5
+	var tp: Vector2 = threat.get("pos", Vector2.ZERO)
+	var ang := (ap - tp).angle()
+	var dest: Vector2 = ap + Vector2(cos(ang), sin(ang)) * (7.0 + sim._rng.randf() * 3.0)
+	if not sim.set_path(int(a.get("i", -1)), dest):
+		sim.set_path(int(a.get("i", -1)), sim.nav.nearest_free(dest))

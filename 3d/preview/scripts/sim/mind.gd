@@ -29,6 +29,13 @@ func rule(sec: String, key: String, fallback: float = 0.0) -> float:
 	return fallback
 
 
+## 异形专属行为表（2.5D ID_EVIDENCE，rules.json#constants.ID_EVIDENCE）
+func id_evidence() -> Dictionary:
+	if sim != null and sim.rules != null:
+		return sim.rules.constant("ID_EVIDENCE") as Dictionary
+	return {}
+
+
 ## 开局心智档案：性格轴按 SKTrait.AXES / BANDS 三档抽（28/50/72，30/40/30）。
 func init_agent(a: Dictionary) -> void:
 	var axes: Array = ["aggr", "caut", "soc", "cur"]
@@ -668,6 +675,17 @@ func _push_why(a: Dictionary, target_i: int, rec: Dictionary) -> void:
 	a["why"] = why_map
 
 
+## 位置时间线（2.5D trackNight 的 saw_agent 记录）：拆谎与不在场证明的原料。
+## 只记"我在某时某地看见过某人"，不加任何嫌疑（2.5D 同口径）。
+func note_track(witness_i: int, actor_i: int, at: Vector2, room_id: String) -> void:
+	var w: Dictionary = sim.agent(witness_i)
+	if w.is_empty() or witness_i == actor_i:
+		return
+	_push_why(w, actor_i, {"kind": "saw_agent", "src": "sight", "actor": actor_i,
+		"x": at.x, "y": at.y, "room": room_id, "night": int(sim.night),
+		"t": sim.night_len() - maxf(0.0, float(sim.t))})
+
+
 ## 听来的证词：滑动窗口 + 可信度权重 + 独立指控者加成 + 描述失真（DESC）。
 ## claim_room = 说话人声称目标所在的房间（指控/转述携带，自述类为空）。
 func note_testimony(listener_i: int, speaker_i: int, target_i: int,
@@ -733,17 +751,47 @@ func note_testimony(listener_i: int, speaker_i: int, target_i: int,
 	_push_why(l, target_i, rec)
 
 
-## 自述与听众记忆对不上 → 说话人可信度扣 caughtLie（2.5D checkAlibi）。
-## 口供与听众记忆对不上 → 扣说话人的可信度（relative to 该说话人）。
+## 自述与听众记忆对不上 → 说话人可信度扣 caughtLie（2.5D checkAlibi 量词）。
+## 正规量词（2026-11-01 修量词，js/ai/sanity.js#checkAlibi）：
+##   ① ∃ 匹配 → 口供成立，**不可定罪**（窗口内有一条对得上就算）；
+##   ② 只比**本夜**窗口内（ALIBI.window 45 秒）的 saw_agent 记录；
+##   ③ 走廊/未知不算「在某个舱室」—— 走过走廊不能反驳口供；
+##   ④ 窗口内没有任何记录（checked=0）→ 无信息，闭嘴。
+## room_id 是**机器口径**（舱室 id），与 saw_agent 记录的 room 同源比对。
 func check_alibi(speaker_i: int, room_id: String) -> int:
+	if room_id == "":
+		return 0
 	var caught := 0
+	var now := ev_now()
+	var win := rule("ALIBI", "window", 45.0)
 	for l: Dictionary in sim.agents:
 		if int(l.get("i", -1)) == speaker_i or not bool(l.get("alive", false)):
 			continue
-		var mem: Dictionary = l.get("alibi", {}) as Dictionary
-		if mem.has(speaker_i) and String(mem[speaker_i]) != room_id:
-			relia_add(l, speaker_i, -rule("RELIA", "caughtLie", 0.2))
-			caught += 1
+		var mem: Array = ((l.get("why", {}) as Dictionary).get(speaker_i, []) as Array)
+		var checked := 0
+		var matched := false
+		for e: Variant in mem:
+			if not (e is Dictionary):
+				continue
+			var rec := e as Dictionary
+			if String(rec.get("kind", "")) != "saw_agent":
+				continue
+			if int(rec.get("night", -1)) != int(sim.night):
+				continue
+			var t := float(rec.get("t", 0.0))
+			if now - t > win:
+				continue
+			var room := String(rec.get("room", ""))
+			if room == "" or room == "corridor" or room == "unknown":
+				continue
+			checked += 1
+			if room == room_id:
+				matched = true
+				break
+		if checked == 0 or matched:
+			continue
+		relia_add(l, speaker_i, -rule("RELIA", "caughtLie", 0.2))
+		caught += 1
 	return caught
 
 
@@ -1105,6 +1153,11 @@ func cred_broadcast(actor_i: int, kind: String, at: Vector2) -> void:
 		cred_add(w2, actor_i, kind, w0 * jit)
 	for w3: Dictionary in foes:
 		var jit2: float = maxf(0.72, minf(1.10, base * (0.94 + sim._rng.randf() * 0.12)))
+		# 2.5D:1840：假工作是异形专属行为 —— 异形目击者认出队友
+		if kind == "fakeWork" or kind == "fakeRepair":
+			var mm: Dictionary = (w3.get("mates", {}) as Dictionary).duplicate()
+			mm[actor_i] = {"t": ev_now(), "kind": "saw_fake_task"}
+			w3["mates"] = mm
 		sus_add(w3, actor_i, w0 * jit2, "seen_work",
 			{"kind": kind, "src": "sight", "actor": actor_i,
 			"x": at.x, "y": at.y, "room": sim.room_at(at), "night": int(sim.night)})
@@ -1208,6 +1261,39 @@ func settle_accountability(cand_i: int, votes: Dictionary, lead: int = -1) -> vo
 				if is_lead:
 					sus_add(w, vi, float(wrong.get("sus", 0.09)) * mul, "wrong_accuse",
 						{"kind": "wrong_accuse", "src": "vote", "actor": vi})
+	# 元推理 F2 回溯（2.5D settleAccountability 尾段）：被驱逐的真是异形 →
+	# 当初公开替他辩护的人被回溯算账 + 获得「我上次看走眼了」的发言标记。
+	# 软联盟（META）：反复替同一人说话（ally ≥ allyCount）的比只保过一次的更可疑。
+	if was_alien:
+		var defense_log: Dictionary = sim.meeting.get("defenseLog", {}) as Dictionary
+		var meta: Dictionary = sim.rules.t("META")
+		var ally_count := int(meta.get("allyCount", 2))
+		var ally_sus := float(meta.get("allySus", 0.16))
+		var ally_mul := float(meta.get("allyMul", 1.7))
+		for k: int in defense_log.keys():
+			var def_a: Dictionary = sim.agent(k)
+			if def_a.is_empty() or k == cand_i:
+				continue
+			if not bool(def_a.get("alive", false)) or bool(def_a.get("downed", false)):
+				continue
+			var v: Dictionary = defense_log[k] as Dictionary
+			if not v.has(cand_i):
+				continue
+			var ally_n := int((def_a.get("ally", {}) as Dictionary).get(cand_i, 0))
+			var strong := ally_n >= ally_count
+			var wgt := ally_sus * ally_mul if strong else 0.18
+			var kind := "ally_revealed" if strong else "defended_revealed"
+			for w: Dictionary in sim.agents:
+				if w == def_a or w == cand:
+					continue
+				if not bool(w.get("alive", false)) or bool(w.get("downed", false)):
+					continue
+				sus_add(w, k, wgt, kind,
+					{"kind": kind, "src": "vote", "actor": k})
+			def_a["_retract"] = cand_i
+			sim._stat("retractCount", 1)
+			if strong:
+				sim._stat("allyRevealed", 1)
 	sim._log("account", {"victim": cand_i, "alien": was_alien,
 		"lead": lead_i, "voters": voters.size()})
 
@@ -1296,3 +1382,9 @@ func reset_night() -> void:
 		a["exposure"] = float(a.get("exposure", 0.0)) * decay_sight
 		a["alibi"] = {}
 		a["susNight"] = {}
+		# 2.5D startNight 每夜重置：作案记账 / 假口供 / 修订标记 / 伙同目标
+		a["_killAt"] = 0.0
+		a["_lie"] = {}
+		a["_retract"] = null
+		a["_busTarget"] = -1
+		a["order"] = {}
