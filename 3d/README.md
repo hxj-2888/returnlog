@@ -18,12 +18,20 @@
 **2.5D 与 3D 只允许三处差异：维度（3D 场景 / 相机 / 碰撞 / A* / LOS）、美术、
 玩家输入映射（键鼠点击 vs WASD+鼠标）。AI 推理、发言、判定规则、语料、数值全部同源。**
 
+> **总则（2026-11-09 用户裁定，红线级，见 `AGENTS.md` §一.11 / ADR-0011）**
+> **3D 版是 2.5D 版的延伸，不是第二条产品线。** 除按键操作、维度、部分美术素材外，
+> 其他都是 2.5D 的移植。**如无必要，不要擅自往 3D 版里加 2D 版没有的东西** ——
+> 新状态、新计数器、新阈值、新系统都算。要加真·维度产物（A* / 相机 / 碰撞 / LOD）
+> 就写进 `spec/parity-map.json#allowed_differences` 并说明「为什么 2.5D 不需要」；
+> 不属于维度产物的，**先改 2.5D 再导出**，不许只加在 3D。
+
 - `data/rules.json`：从 `js/ai/sanity.js` / `js/ai/traits.js` / `js/t2/ai.js` /
   `js/t2/decision.js` / `js/game.js` 导出的 **48 张规则表 + 70 个纯函数源码指纹 +
   pickLine/startChatter/sayStreakOK 调度系数**；GDScript 里不再写死推理/发言阈值。
 - `data/lines.json`：62 类台词、词表、parseSpeech 正则（逐字校验，见 `npm run 3d:lines:check`）。
-- `spec/parity-map.json`：70 个 2.5D 纯函数逐项对账，**38 synced / 7 adapter / 25 pending**，
-  覆盖 100%；pending 是构陷编排、白天/开局会议、RUSH 等尚未迁完的模块，不伪装成完成。
+- `spec/parity-map.json`：70 个 2.5D 纯函数逐项对账，**63 synced / 7 adapter / 0 pending**，
+  覆盖 100%；剩余"未同源"只有白天改票/早投、`MISLEAD.bus` 细节、`COFRAME` 名额
+  （见 `summary.pending_next_batch`），不伪装成完成。
 - `npm run 3d:parity:check`：改了任一 `js/` 真源没重导 → FAIL；`lines.json#rules` 与
   `rules.json` 出现第二套数值 → FAIL；3D 脚本出现自造阈值 → WARN。
 - 详见 `MIGRATION.md` §10。

@@ -59,6 +59,16 @@
 9. **DOM id 双处同步。** 模板里的 id 在 `js/ui/templates.js` 与 `js/game.js` 都有引用；
    改名必须同批改两处并跑门禁。
 10. **中文记录。** 提交信息、文档、注释一律中文；提交格式：`type(scope): 摘要`（feat / fix / docs / chore）。
+11. **3D 版是 2.5D 版的延伸，不是第二条产品线。**（2026-11-09 用户裁定）
+    除**按键操作（玩家输入映射）**、**维度**、**部分美术素材**这三处外，3D 的一切都是 2.5D 的**移植**：
+    判定规则、数值、语料、AI 行为、会议/投票/任务/战斗/结算，一律以 `js/` 为唯一真源。
+    **如无必要，不要擅自往 3D 里加 2.5D 没有的东西** —— 新状态、新计数器、新阈值、新系统都算。
+    动 3D 之前先问「2.5D 里这条在哪」：
+    - 找得到 → 照抄语义，数值读 `rules.json`（由 `js/ai/sanity.js` 等导出），不在 GDScript 里硬编码；
+    - 找不到但**确实需要** → 先判断它是不是真·维度产物（A* 网格、第一人称相机、碰撞、LOD 等）；
+      是 → 写进 `3d/spec/parity-map.json#allowed_differences` 并写明「为什么 2.5D 不需要」；
+      不是 → **先改 2.5D 真源**，再导出/移植，不许只加在 3D。
+    落地检查：`npm run 3d:parity:check`（对账覆盖 + 3D 硬编码扫描）+ `3d/MIGRATION.md` §10。
 
 ## 二、命令
 
@@ -223,10 +233,15 @@ $BLENDER = "E:\SteamLibrary\steamapps\common\Blender\blender.exe"
 | `3d/tools/measure-cover-refs.py` | 工具 | 导入每个 GLB 实测包围盒 → `3d/preview/data/cover_refs.json`；Godot 靠它把「地图尺寸 / 建模尺寸」换算成缩放 |
 | `3d/tools/patch-tex-vram.py` | 工具 | 3D 贴图导入改 **VRAM 压缩 BPTC/BC7 + 生成 mipmap**（`compress/mode=2` + `compress/high_quality=true` + `mipmaps/generate=true` + `detect_3d/compress_to=0`）；实测 1536² 单张 9.4 MB → 3.0 MB，`RENDER_TEXTURE_MEM_USED` 885 → 486 MB；**`compress/mode=3` 在 4.6 不是 VRAM 压缩**（实测仍输出 1536²×4 未压缩并置 `vram_texture:false`，勿用）；幂等 |
 | `3d/preview/data/cover_refs.json` | 数据 | 61 个掩体 kind 的建模尺寸 `[宽,进深,高]`（Blender 口径，Godot 读时换轴） |
-| `3d/` | 子项目 | **Godot 4.6 3D 预演**（独立工程，不参与 `index.html` 加载；地图由 `3d/tools/export-map.cjs` 从 `js/data/map.js` 导出）。入口见 `3d/README.md`，架构见 `3d/ARCHITECTURE.md`，决策见 `3d/DECISIONS.md` |
+| `3d/` | 子项目 | **Godot 4.6 3D 预演 = 2.5D 的延伸**（只有按键/维度/部分美术可不同，见 §一.11；工程上独立，不参与 `index.html` 加载；地图由 `3d/tools/export-map.cjs` 从 `js/data/map.js` 导出）。入口见 `3d/README.md`，架构见 `3d/ARCHITECTURE.md`，决策见 `3d/DECISIONS.md` |
 
 > 3D 子项目边界：**不继承**主项目的 `file://` / 经典 `<script>` 红线；
 > 但素材许可、中文记录、数据单一真源、门禁/自测留痕仍然适用。
+> **定位（2026-11-09 用户裁定，红线级，见 §一.11）**：3D 是 2.5D 的**延伸**，
+> 只有「按键操作 / 维度 / 部分美术素材」可以不同，其余全部是移植；
+> **如无必要不要往 3D 加 2.5D 没有的东西**。要加只属于 3D 的系统，先证明 2.5D 也该有
+> （那就先在 2.5D 做），否则记进 `3d/spec/parity-map.json#allowed_differences` 并写明理由。
+> 数据侧的落地方式：规则/语料/地图一律导出（`npm run 3d:export:*`），不手抄。
 > Godot 便携版在 `E:\ai-tools\godot`（4.6 stable，`89cea1439`），不在 PATH 上。
 > **完整版（含 .NET / `GodotSharp`）已装**：`E:\ai-tools\godot\Godot_v4.6-stable_mono_win64\`，
 > 版本串 `4.6.stable.mono.official.89cea1439`，本机 .NET SDK 10.0.300 可直接编 C# 工程；
