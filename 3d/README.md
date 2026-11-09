@@ -36,6 +36,25 @@
   `rules.json` 出现第二套数值 → FAIL；3D 脚本出现自造阈值 → WARN。
 - 详见 `MIGRATION.md` §10。
 
+### 版本号（2026-11-09）
+
+3D 是 2.5D 的延伸，但**不是同一个发布物**，版本号不共用 —— 否则 issue、提交、截图里
+分不清说的是哪一套。
+
+| | 真源 | 格式 | 当前 |
+|---|---|---|---|
+| 2.5D | `js/config/version.js` + `package.json.gameVersion` | `返航录V3.x` / `3.x.0` | `返航录V3.6` / `3.6.0` |
+| 3D | `3d/version.json` | `V1P-<major>.<minor>` / `major.minor.0` | `V1P-0.1` / `0.1.0` |
+
+- 两个号互不占位：3D 用 `V1P-` 前缀，2.5D 继续走 `返航录V3.x`，谁也不挤谁。
+- `npm run 3d:export:version` 合成 `preview/data/version.json`，其中 `base` 字段自动写入
+  当前的 2.5D 版本（**不手写**，防漂移），用来回答「这一版 3D 是从哪个 2.5D 基线移植的」。
+- 门禁会拦：`version` 不符合 `V1P-<major>.<minor>`；`version` 与 `semver` 数字不一致
+  （`V1P-0.1` ↔ `0.1.0`）；2.5D 自身 `SKConfig.version ≠ package.json.gameVersion`。
+- 首页品牌行读 `Config.label()`（返回 `V1P-0.1`），GDScript 里不许再写版本字符串。
+- 这是**发布标识**的差别，不是机制差异，所以不进 `spec/parity-map.json#allowed_differences`
+  ——那个列表只放维度 / 美术 / 输入三类真差异，别把版本号混进去稀释红线。
+
 ## 2. 已实现
 
 - `js/data/map.js` → `3d/preview/data/map.json`（10 舱室 / 11 走廊 / 110 墙体线段 / 59 掩体 / 26 任务点）。
@@ -307,7 +326,7 @@ npm run 3d:export:minigames
     scripts/sim/speech.gd    发言排期 / 去重 / 广播 / 玩家自由发言
     data/lines.json          62 类台词 + 21 规则表（S 轨唯一真源快照）
     data/rules.json          ★ 48 张规则表 / 70 函数指纹 / 发言调度系数（同源唯一真源）
-    data/version.json        版本号（返航录V3.6 / 3.6.0）
+    data/version.json        版本号（V1P-0.1 / 0.1.0，base 记 2.5D 移植基线）
     scripts/sim/crew_view.gd 15 个 billboard + 名牌（美术下一批）
     scripts/sim/README.md   sim 模块布局、依赖顺序与接口
     scripts/player.gd       WASD + 鼠标视角 + 手电
