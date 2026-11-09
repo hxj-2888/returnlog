@@ -33,7 +33,12 @@ const SRC = {
   game: 'js/game.js',
   lines: 'js/data/lines.js',
 };
-const sha = (p) => crypto.createHash('sha1').update(fs.readFileSync(p)).digest('hex').slice(0, 12);
+/* 源文件指纹：先按 UTF-8 读文本、把 CRLF 归一成 LF 再算 —— 换行不是内容。
+   否则同一个文件在「Windows 工作区（CRLF）」与「git 检出的 LF」会算出两个 SHA，
+   门禁就会因为换行符在克隆后必挂（2026-11-09 实踩：HEAD 的 js/game.js 是 LF 存储、
+   工作区是 CRLF，rules.json 里的指纹永远对不上）。 */
+const sha = (p) => crypto.createHash('sha1')
+  .update(fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);
 const shaText = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 
 function read(rel) {
