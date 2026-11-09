@@ -50,3 +50,7 @@ tools/mc-results-E.json
 # 入库前须复核：不写 API key / token / 口令 / 私钥 / 凭据明文。
 # Blender 自动备份（同目录 .blend1），不入库
 *.blend1
+
+# 2026-11-09 铁板掩体暂关前的实际素材备份（GLB/blend/检查板/截图/高度表，175.7 MB）
+# 只在本机留档，不入库；恢复口径见 3d/CHANGELOG.md 同日条目。
+_backup/

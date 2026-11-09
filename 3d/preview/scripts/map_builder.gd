@@ -502,6 +502,43 @@ func _wall_room(mid: Vector2, normal: Vector2) -> Dictionary:
 
 var _cover_models := {}
 var _cover_refs := {}
+var _sight_shell_hidden := 0
+
+
+## 铁板（1.70m 补高背板）显示开关。**2026-11-09 用户裁定暂时关掉**：
+## 2026-11-07 那批用 `covers_lib.sight_extend()` 给 61 件掩体在占地后缘焊了
+## 背板 + 立柱 + 顶梁（GLB 节点 `sight_shell` / `sightglow`），为的是对齐
+## 2.5D `geo.js` 的 los()（每件 cover 无条件挡光）。结果画面里所有家具都成了
+## 等高铁板，美术上不可接受。
+##
+## 这一版**不动资产**：GLB、cover_refs.json、COVER_HEIGHT、碰撞盒全部保持原样，
+## 只在实例化时把这两类节点隐藏 ⇒ 家具按自己的比例露出来，通行与遮挡判定不变。
+## 恢复显示：这里改回 true。彻底不再焊背板：`COVERS_SIGHT_MIN_H=0`（现默认）重跑
+## `3d/tools/build-covers-*.py`，再跑 measure-cover-refs.py + sync-cover-height.cjs。
+##
+## ⚠ 已知代价：关掉后「判定挡、画面不挡」的不一致重新出现（0.95m 的柜子在 LOS 里
+## 仍然挡光）。正解是按实际顶面高度做 LOS，那是下一步，不在本批。
+const COVER_SIGHT_SHELL := false
+
+
+## 隐藏实例里的铁板结构，返回隐藏节点数（自测读数用）。
+func _hide_sight_shell(n: Node) -> int:
+	if COVER_SIGHT_SHELL:
+		return 0
+	var hidden := 0
+	for c in n.get_children():
+		var cn := String(c.name)
+		if (c is GeometryInstance3D) and (cn == "sight_shell" or cn == "sightglow"):
+			(c as GeometryInstance3D).visible = false
+			hidden += 1
+		hidden += _hide_sight_shell(c)
+	return hidden
+
+
+## 铁板隐藏读数：`sight_shell_stats()["hidden"]` 应为 cover 件数 ×2
+## （每件一个 sight_shell + 一条 sightglow）；0 表示开关被打开或资产里没有背板。
+func sight_shell_stats() -> Dictionary:
+	return {"hidden": _sight_shell_hidden, "show": COVER_SIGHT_SHELL}
 
 
 ## 掩体本体的**建模尺寸**（3d/preview/data/cover_refs.json，由 measure-cover-refs.py 实测）。
@@ -661,6 +698,7 @@ func _add_cover_model(kind: String, center: Vector3, size: Vector3, rid: String 
 	if node == null:
 		return false
 	_inject_cover_mats(inst)
+	_sight_shell_hidden += _hide_sight_shell(inst)
 	node.position = center
 	node.scale = size
 	add_child(node)

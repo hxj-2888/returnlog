@@ -32,6 +32,10 @@ const plan = JSON.parse(fs.readFileSync(PLAN, 'utf8'));
 // 因此 v2 kind 的名义高度统一取 SIGHT_MIN_H，GLB 由 covers_lib.sight_extend() 补到该高度，
 // 再由 sync-cover-height.cjs 把实测值写回 map_builder.gd 的 COVER_HEIGHT。
 // TIER_HEIGHT 仍保留：它只描述建模时的「档位语义」，不再是运行时高度真源。
+// ⚠ 2026-11-09 铁板暂关：covers_lib 的 SIGHT_MIN_H 默认已改 0（不再补背板），
+//   本段的 1.70 只作为「历史名义高度」留在已生成的 map_v2.json 里，**不是现行口径**。
+//   重跑本脚本会重写全部布局坐标，且把 kind 高度再写成 1.70 ——
+//   要动高度口径先定 LOS 方案（见 3d/CHANGELOG.md 同日条目），不要顺手重跑。
 const TIER_HEIGHT = { anchor: 1.30, mid: 0.95, accent: 0.55 };
 const SIGHT_MIN_H = 1.70;
 const LED = ['cyan', 'amber', 'green', 'violet', 'red'];

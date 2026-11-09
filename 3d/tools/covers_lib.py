@@ -36,7 +36,12 @@ BUDGET_TRIS = 6000   # 2026-11-07 用户明确「没有存储和面数限制」�
 # 3D 相机在 player.gd 里是 1.62m（胶囊 1.70m），所以 3D 里所有掩体都必须 ≥1.70m，
 # 否则玩家能从家具上方看过去 —— 判定说挡、画面说不挡，这就是不一致的根源。
 # 取 1.70：等于玩家胶囊高，留 8cm 余量，也让「挡住人眼」有明确数值可验收。
-SIGHT_MIN_H = 1.70
+#
+# ⚠ 2026-11-09 暂关：这条口径把 61 件家具全焊成等高铁板，美术不可接受。
+# 默认值改为 0（`sight_extend()` 直接 return，不生成补高结构），**函数与本段说明保留**；
+# 要用回旧口径：`COVERS_SIGHT_MIN_H=1.70` 重跑 `build-covers-*.py` 即可复原。
+# 代价照旧存在：判定挡、画面不挡 —— 解法应按实际顶面高度做 LOS，而不是焊背板。
+SIGHT_MIN_H = float(os.environ.get('COVERS_SIGHT_MIN_H', '0'))
 
 with open(SRC, encoding='utf-8') as _f:
     MAP = json.load(_f)
@@ -437,6 +442,10 @@ def sight_extend(coll, P, kind):
 
     背板语言与 `shell_pass()` / 设备点一致：暗色金属 + 主题色发光缝，
     参考图里本来就有「设备工位背后一块高背板」这种结构。
+
+    ⚠ `SIGHT_MIN_H` 现为 0（2026-11-09 暂关，见文件头说明）⇒ 本函数直接 return，
+    新导出的 GLB 不含这些结构；**已经导出的 GLB 里仍然带 `sight_shell` / `sightglow`**，
+    由 Godot 端 `map_builder.gd` 的实例化环节隐藏。
     """
     if SIGHT_MIN_H <= 0:
         return 0

@@ -509,6 +509,14 @@ pwsh -NoProfile -File F:\AI-MCP\scripts\Start-BlenderMCP.ps1   # 必须在 UI �
    天花板/台座已贴图化，新增 `--ceilshot` 仰视验收。
    **剩下的是别的层面**：墙体/设备贴图、生态舱多边形发光围板、
    LOD 与合批（现在 127 件各是一个节点）。细节与坑见 `3d/ASSETS.md` 2026-11-07 第二轮。
+   **2026-11-09 追加（铁板暂关）**：上面那条 1.70 m 统一补高把 61 件家具全焊成等高铁板，
+   用户裁定「暂时清掉地图里面的这种铁板方块，不要直接删」。做法是
+   `covers_lib.SIGHT_MIN_H` 默认 **0**（`COVERS_SIGHT_MIN_H` 可覆盖）+
+   `map_builder.gd` 的 `COVER_SIGHT_SHELL = false` 在实例化时隐藏 `sight_shell` / `sightglow`；
+   **GLB、`cover_refs.json`、`COVER_HEIGHT`、碰撞盒、2.5D 判定全部没动**，
+   改动前的实际素材备份在 `_backup/20261109_铁板配置/`（不入库）。
+   验收：`--arttest` 的 `ART 铁板 hidden=254 可见铁板节点=0`。
+   ⚠ 代价：「判定挡、画面不挡」重新出现 —— 下一步按实际顶面高度做 LOS，别再焊背板。
 4. **检查板不是可导入资产**：`room_wall_all.blend` 是风格核对板，
    要进 Godot 还得做「贴到真实墙段」的 `<room>_wall.glb`。
 5. ~~**2.5D 运行时地图未落地**~~ **已于 19:39 用户放行、当晚落地**：

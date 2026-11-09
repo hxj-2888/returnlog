@@ -128,8 +128,29 @@ func _add_faceplate() -> void:
 	add_child(plate)
 
 
-## 合并所有子网格的包围盒，换算到本节点局部坐标。
-## 不用 global_transform：设备刚 add_child、同一帧内子节点全局变换还没刷新；
+## 交互距离：按**占地矩形的钳位距离**算，不是到节点中心的直线距离。
+## 口径来自 2.5D —— 圆桌交互用的就是「到矩形的钳位距离」（main.gd 的圆桌自测写着领取点=圆桌下沿外 1.2）。
+## 货架 1.4×6.9 这种长条设备，量到中心会让贴着货架站着的人按 E 毫无反应（实测 3 个任务点够不着）。
+var _foot_half := Vector2.ZERO
+var _foot_center := Vector3.ZERO
+var _foot_ready := false
+
+
+func reach_dist(p: Vector3) -> float:
+	if not _foot_ready:
+		var gb: AABB = global_transform * _model_bounds()
+		if gb.size.x < 0.05 or gb.size.z < 0.05:
+			# 包围盒还没刷新（同一帧内刚 add_child）：退回中心直线距离
+			return Vector2(p.x - global_position.x, p.z - global_position.z).length()
+		_foot_center = gb.get_center()
+		_foot_half = Vector2(gb.size.x * 0.5, gb.size.z * 0.5)
+		_foot_ready = true
+	var dx := maxf(0.0, absf(p.x - _foot_center.x) - _foot_half.x)
+	var dz := maxf(0.0, absf(p.z - _foot_center.z) - _foot_half.y)
+	return Vector2(dx, dz).length()
+
+
+## 合并所有子网格的包围盒，换算到本节点局部坐标。## 不用 global_transform：设备刚 add_child、同一帧内子节点全局变换还没刷新；
 ## 这里沿父链累乘局部 transform，纯本地数学，当帧就有效。
 func _model_bounds() -> AABB:
 	var merged := AABB()

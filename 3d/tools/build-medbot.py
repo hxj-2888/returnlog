@@ -4,7 +4,8 @@
 语言取自本地 SDXL 医疗参考图：白色喷漆外壳 + 青色发光玻璃医疗舱 +
 悬浮环推进器 + 红十字 + 扫描灯；材质走 covers_lib 的 PBR 贴图。
 
-注意：**不走 L.run()** —— 那个会自动跑 shell_pass / sight_extend / 补到 1.70m，
+注意：**不走 L.run()** —— 那个会自动跑 shell_pass / sight_extend（补到 1.70m 的落地背板，
+2026-11-09 起 `SIGHT_MIN_H` 默认 0、本函数直接 return，但 shell_pass 照旧会跑），
 无人机是悬浮体，不该有落地背板。这里只建 + 倒角 + 归一化 + 导出。
 
 用法：blender -b -P 3d/tools/build-medbot.py
