@@ -187,10 +187,11 @@ const COVER_HEIGHT := {
 const CABIN_TEX_DIR := "res://assets/textures/cabin/"
 ## 一张 512 贴图覆盖的墙面尺寸（米）。身份色在图里，这里只管重复密度。
 const CABIN_TILE_M := 2.4
-## 千问覆盖的 6 舱：墙面贴图与 WALL_SKIN 的首张同字节（烘焙时 cabin/<rid>.png 就是
-## qwen/<rid>/skin1 的副本）。改走同一条 ResourceLoader 路径后，同一张 1536² 纹理
-## 只上传一次显存；铁板 4 舱（power/engine/armory/warehouse）仍读 cabin/<rid>.png。
-const CABIN_QWEN_ROOMS := ["bridge", "cam", "ecosys", "transit", "fun", "med"]
+## 千问覆盖的 10 舱（2026-11-09 SDXL 退役、铁板舱 exclusion 解除）：墙面贴图与
+## WALL_SKIN 的首张同字节。改走同一条 ResourceLoader 路径后，同一张 1536² 纹理
+## 只上传一次显存；贴图缺失时 _wall_material() 自动退回共享 wall-panel + 染色。
+const CABIN_QWEN_ROOMS := ["bridge", "cam", "ecosys", "transit", "fun", "med",
+	"power", "engine", "armory", "warehouse"]
 
 var data: Dictionary = {}
 var space: Dictionary = {}
@@ -1031,13 +1032,13 @@ const WALL_SKIN := {
 	"bridge": ["qwen/bridge/skin1", "qwen/bridge/skin2", "qwen/bridge/floor", "qwen/bridge/skin4"],
 	"cam": ["qwen/cam/skin1", "qwen/cam/skin2", "qwen/cam/floor", "qwen/cam/skin4"],
 	"ecosys": ["qwen/ecosys/skin1", "qwen/ecosys/skin2", "qwen/ecosys/floor", "qwen/ecosys/skin4"],
-	"power": ["hazard-stripe", "crate-steel", "floor-power", "warehouse-rack"],
+	"power": ["qwen/power/skin1", "qwen/power/skin2", "qwen/power/floor", "qwen/power/skin4"],
 	"transit": ["qwen/transit/skin1", "qwen/transit/skin2", "qwen/transit/floor", "qwen/transit/skin4"],
 	"fun": ["qwen/fun/skin1", "qwen/fun/skin2", "qwen/fun/floor", "qwen/fun/skin4"],
-	"engine": ["floor-engine", "panel-metal", "hazard-stripe", "crate-steel"],
+	"engine": ["qwen/engine/skin1", "qwen/engine/skin2", "qwen/engine/floor", "qwen/engine/skin4"],
 	"med": ["qwen/med/skin1", "qwen/med/skin2", "qwen/med/floor", "qwen/med/skin4"],
-	"armory": ["warehouse-rack", "crate-steel", "hazard-stripe", "panel-metal"],
-	"warehouse": ["warehouse-rack", "panel-metal", "floor-steel", "door-panel"],
+	"armory": ["qwen/armory/skin1", "qwen/armory/skin2", "qwen/armory/floor", "qwen/armory/skin4"],
+	"warehouse": ["qwen/warehouse/skin1", "qwen/warehouse/skin2", "qwen/warehouse/floor", "qwen/warehouse/skin4"],
 }
 func _build_wall_decor_v2() -> void:
 	var glows := {}

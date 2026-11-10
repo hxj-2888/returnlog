@@ -25,13 +25,13 @@ const WALL_SKIN := {
 \t"bridge": ["qwen/bridge/skin1", "qwen/bridge/skin2", "qwen/bridge/floor", "qwen/bridge/skin4"],
 \t"cam": ["qwen/cam/skin1", "qwen/cam/skin2", "qwen/cam/floor", "qwen/cam/skin4"],
 \t"ecosys": ["qwen/ecosys/skin1", "qwen/ecosys/skin2", "qwen/ecosys/floor", "qwen/ecosys/skin4"],
-\t"power": ["hazard-stripe", "crate-steel", "floor-power", "warehouse-rack"],
+\t"power": ["qwen/power/skin1", "qwen/power/skin2", "qwen/power/floor", "qwen/power/skin4"],
 \t"transit": ["qwen/transit/skin1", "qwen/transit/skin2", "qwen/transit/floor", "qwen/transit/skin4"],
 \t"fun": ["qwen/fun/skin1", "qwen/fun/skin2", "qwen/fun/floor", "qwen/fun/skin4"],
-\t"engine": ["floor-engine", "panel-metal", "hazard-stripe", "crate-steel"],
+\t"engine": ["qwen/engine/skin1", "qwen/engine/skin2", "qwen/engine/floor", "qwen/engine/skin4"],
 \t"med": ["qwen/med/skin1", "qwen/med/skin2", "qwen/med/floor", "qwen/med/skin4"],
-\t"armory": ["warehouse-rack", "crate-steel", "hazard-stripe", "panel-metal"],
-\t"warehouse": ["warehouse-rack", "panel-metal", "floor-steel", "door-panel"],
+\t"armory": ["qwen/armory/skin1", "qwen/armory/skin2", "qwen/armory/floor", "qwen/armory/skin4"],
+\t"warehouse": ["qwen/warehouse/skin1", "qwen/warehouse/skin2", "qwen/warehouse/floor", "qwen/warehouse/skin4"],
 }
 func _build_wall_decor_v2() -> void:
 \tvar glows := {}

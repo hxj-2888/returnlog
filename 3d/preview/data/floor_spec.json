@@ -34,7 +34,7 @@
       "roughness": 0.62
     },
     "power": {
-      "tex": "floor-power.png",
+      "tex": "qwen/power/floor.png",
       "repeat_m": 2.8,
       "tint": null,
       "metallic": 0.22,
@@ -59,7 +59,7 @@
       "roughness": 0.62
     },
     "engine": {
-      "tex": "floor-engine.png",
+      "tex": "qwen/engine/floor.png",
       "repeat_m": 3,
       "tint": null,
       "metallic": 0.22,
@@ -73,7 +73,7 @@
       "roughness": 0.62
     },
     "armory": {
-      "tex": "floor-hazard.png",
+      "tex": "qwen/armory/floor.png",
       "repeat_m": 3.2,
       "tint": [
         0.72,
@@ -84,7 +84,7 @@
       "roughness": 0.62
     },
     "warehouse": {
-      "tex": "warehouse-floor.png",
+      "tex": "qwen/warehouse/floor.png",
       "repeat_m": 3.2,
       "tint": null,
       "metallic": 0.22,
@@ -102,5 +102,21 @@
     "metallic": 0.42,
     "roughness": 0.5,
     "emit": 0.14
+  },
+  "qwen_rooms_override": {
+    "included": [
+      "bridge",
+      "cam",
+      "ecosys",
+      "transit",
+      "fun",
+      "med",
+      "power",
+      "engine",
+      "armory",
+      "warehouse"
+    ],
+    "excluded_iron_plate": [],
+    "by": "3d/tools/bake-qwen-room-skins.py"
   }
 }

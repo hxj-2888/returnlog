@@ -7,26 +7,17 @@
     "ecosys",
     "transit",
     "fun",
-    "med"
-  ],
-  "excluded_iron_plate": [
+    "med",
     "power",
     "engine",
     "armory",
     "warehouse"
   ],
+  "excluded_iron_plate": [],
   "source": "E:\\ai-models\\qwen-image-2.1\\output\\room-skins",
   "out_size": 1536,
   "license": "Qwen Research License 非商用；本项目为不发行的个人试玩版，2026-11-07 裁定可用于游戏内",
   "textures": [
-    [
-      "cabin/bridge.png",
-      [
-        1536,
-        1536
-      ],
-      "wall"
-    ],
     [
       "qwen/bridge/floor.png",
       [
@@ -52,28 +43,12 @@
       "skin"
     ],
     [
-      "qwen/bridge/skin3.png",
-      [
-        1536,
-        1536
-      ],
-      "skin"
-    ],
-    [
       "qwen/bridge/skin4.png",
       [
         1536,
         1536
       ],
       "skin"
-    ],
-    [
-      "cabin/cam.png",
-      [
-        1536,
-        1536
-      ],
-      "wall"
     ],
     [
       "qwen/cam/floor.png",
@@ -100,28 +75,12 @@
       "skin"
     ],
     [
-      "qwen/cam/skin3.png",
-      [
-        1536,
-        1536
-      ],
-      "skin"
-    ],
-    [
       "qwen/cam/skin4.png",
       [
         1536,
         1536
       ],
       "skin"
-    ],
-    [
-      "cabin/ecosys.png",
-      [
-        1536,
-        1536
-      ],
-      "wall"
     ],
     [
       "qwen/ecosys/floor.png",
@@ -148,28 +107,12 @@
       "skin"
     ],
     [
-      "qwen/ecosys/skin3.png",
-      [
-        1536,
-        1536
-      ],
-      "skin"
-    ],
-    [
       "qwen/ecosys/skin4.png",
       [
         1536,
         1536
       ],
       "skin"
-    ],
-    [
-      "cabin/transit.png",
-      [
-        1536,
-        1536
-      ],
-      "wall"
     ],
     [
       "qwen/transit/floor.png",
@@ -196,28 +139,12 @@
       "skin"
     ],
     [
-      "qwen/transit/skin3.png",
-      [
-        1536,
-        1536
-      ],
-      "skin"
-    ],
-    [
       "qwen/transit/skin4.png",
       [
         1536,
         1536
       ],
       "skin"
-    ],
-    [
-      "cabin/fun.png",
-      [
-        1536,
-        1536
-      ],
-      "wall"
     ],
     [
       "qwen/fun/floor.png",
@@ -244,28 +171,12 @@
       "skin"
     ],
     [
-      "qwen/fun/skin3.png",
-      [
-        1536,
-        1536
-      ],
-      "skin"
-    ],
-    [
       "qwen/fun/skin4.png",
       [
         1536,
         1536
       ],
       "skin"
-    ],
-    [
-      "cabin/med.png",
-      [
-        1536,
-        1536
-      ],
-      "wall"
     ],
     [
       "qwen/med/floor.png",
@@ -292,7 +203,7 @@
       "skin"
     ],
     [
-      "qwen/med/skin3.png",
+      "qwen/med/skin4.png",
       [
         1536,
         1536
@@ -300,7 +211,127 @@
       "skin"
     ],
     [
-      "qwen/med/skin4.png",
+      "qwen/power/floor.png",
+      [
+        1536,
+        1536
+      ],
+      "floor"
+    ],
+    [
+      "qwen/power/skin1.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/power/skin2.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/power/skin4.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/engine/floor.png",
+      [
+        1536,
+        1536
+      ],
+      "floor"
+    ],
+    [
+      "qwen/engine/skin1.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/engine/skin2.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/engine/skin4.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/armory/floor.png",
+      [
+        1536,
+        1536
+      ],
+      "floor"
+    ],
+    [
+      "qwen/armory/skin1.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/armory/skin2.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/armory/skin4.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/warehouse/floor.png",
+      [
+        1536,
+        1536
+      ],
+      "floor"
+    ],
+    [
+      "qwen/warehouse/skin1.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/warehouse/skin2.png",
+      [
+        1536,
+        1536
+      ],
+      "skin"
+    ],
+    [
+      "qwen/warehouse/skin4.png",
       [
         1536,
         1536

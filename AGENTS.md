@@ -47,10 +47,11 @@
 6. **素材署名不可删。** `assets/scene/cozy`、`assets/scene/rooms` 为 CC-BY 4.0，
    `audio/` 为 CC0；对应的 `LICENSE.txt` / `CREDITS.md` 必须保留，二次分发同样适用。
    `assets/minigame/panel-*.png` 为 Qwen-Image 2.1 生成（Research License **非商用**）。
-   **2026-11-07 用户裁定：解除「后续 3D 美图素材一律 SDXL / 千问本地生图暂停」的限制，
-   允许使用千问模型生图**（SDXL 与千问均可作为 3D 美术素材来源；出图仍须本地生成、
-   不调用线上生图）。项目仍为非商用试玩版、不发行，Qwen-Image 2.1 的 Research License
-   边界不变 —— 未来发行/商用须换成 Apache-2.0 的 Qwen 1.0 / SDXL 产物或取得商用授权。
+   **2026-11-09 用户裁定：千问本地模型为唯一出图模型，SDXL 退役。**
+   （此前 2026-11-07 的裁定是「SDXL 与千问均可」，现收紧为千问唯一；出图仍须本地生成、
+   不调用线上生图。）历史 SDXL 产物保留作风格对照与回退兜底，不再新增 SDXL 出图。
+   项目仍为非商用试玩版、不发行，Qwen-Image 2.1 的 Research License
+   边界不变 —— 未来发行/商用须换成 Apache-2.0 的 Qwen 1.0 产物或取得商用授权。
    历次裁定见 `assets/minigame/CREDITS.md`；千问出图入口见 §三工具表。
 7. **模块边界不许穿透。** 地图数据只放 `js/data/map.js`；几何/寻路只放 `js/engine/geo.js`；
    界面模板只放 `js/ui/templates.js`；图内要素板（小游戏任务面板）只放 `js/data/plates.js`。
@@ -69,6 +70,12 @@
       是 → 写进 `3d/spec/parity-map.json#allowed_differences` 并写明「为什么 2.5D 不需要」；
       不是 → **先改 2.5D 真源**，再导出/移植，不许只加在 3D。
     落地检查：`npm run 3d:parity:check`（对账覆盖 + 3D 硬编码扫描）+ `3d/MIGRATION.md` §10。
+12. **素材优先取自公开网络与开源社区，不自己单独造。**（2026-11-09 用户裁定，四项目统一）
+    任何美术 / 音频 / 模型素材，先检索公开素材站与开源社区（Kenney / OpenGameArt / Poly Haven /
+    itch.io 免费包 / 公开 wiki 与 ArtStation 参照等），许可合适的直接用；没有合适的才本地生成，
+    且**生成前必须先取公开设计参照**（例：军械库参照 SCP:SL 的武器柜 / 挂枪架 / 工作站分类）。
+    所有来源必须留痕（URL / 作者 / 许可）进对应 `CREDITS.md` / `LICENSE`，二次分发同样适用。
+    本地生成统一走**千问本地模型**（红线 6），SDXL 已退役。
 
 ## 二、命令
 
@@ -96,10 +103,11 @@
 |---|---|
 | Blender | **`E:\SteamLibrary\steamapps\common\Blender\blender.exe`**（Blender 5.2.2 LTS，Steam 版，**唯一权威渲染版本**，见下节） |
 | 无头渲染 | `"E:/SteamLibrary/steamapps/common/Blender/blender.exe" -b -P tools/blender-ship.py -- --test` |
-| 本地 SDXL | `D:\ai-models\sdxl-base`（fp16）+ `D:\ai-models\vae-fp16-fix`；`SDXL_MODEL` / `SDXL_VAE` 可覆盖 |
+| 本地 SDXL（**已退役**） | `D:\ai-models\sdxl-base`（fp16）+ `D:\ai-models\vae-fp16-fix`；2026-11-09 起不再新增出图，仅留作历史产物回退兜底 |
+| 本地千问（**唯一出图模型**） | `E:\ai-models\qwen-image-2.1` + `E:\ai-tools\sdcpp\vulkan\sd-cli.exe`（Qwen-Image 2.1 Turbo，768² / 8 步 / CFG 1.0）；入口 `3d/tools/gen-qwen-room-skins.ps1` / `gen-art-refs.ps1`，**必须 pwsh 7** |
 | Python | `C:\Python314\python.exe`（3.14.5，装了 torch 2.11+cu128 / diffusers 0.42 / transformers） |
 | Playwright | 本仓 `node_modules/playwright-core`（devDependency `^1.64.1`；`node_modules/` 不入库，`npm i` 复现，驱动系统 Edge）。2026-11-04 前曾寄生在 `~\.workbuddy-ai\binaries\node\workspace\`，已收回本仓 |
-| GPU | RTX 5060 Laptop **8GB**。SDXL 768² 一张 8~9 分钟、640² 约 4 分钟；出图前会 `VRAM free 0.00`，属正常 |
+| GPU | RTX 5060 Laptop **8GB**。出图统一千问本地（768² / 8 步）；SDXL 已退役，其历史耗时（768² 8~9 分钟）仅留档。出图前会 `VRAM free 0.00`，属正常 |
 | 本地 MCP 工具链 | **`F:\AI-MCP\`**（2026-11-06 用户裁定「装在 F 盘」）：uv 0.13.7 / mcp-for-blender 2.2.7 / `@coding-solo/godot-mcp` 0.1.1，缓存与 Python 也全在 F 盘；客户端配置 `~\.workbuddy-ai\mcp.json`（唯一 C 盘例外）。GUI 启动：`pwsh -NoProfile -File F:\AI-MCP\scripts\Start-BlenderMCP.ps1`。详见 `F:\AI-MCP\README.md` 与 `docs/调研报告_Blender_Godot_AI_MCP插件_20261106.md` |
 
 > Blender **不在 PATH 上**，也不在 `C:\Program Files` 下 —— 它在 E 盘 Steam 库里。
@@ -205,7 +213,7 @@ $BLENDER = "E:\SteamLibrary\steamapps\common\Blender\blender.exe"
 | `tools/blender-ship.py` | 美术工具 | 2.5D 底图烘焙（需 Blender，读 `js/data/map.js`；内置 5.2 版本守卫） |
 | `tools/check-blender.ps1` | 门禁 | 校验权威 Blender（路径 / 版本 / build hash / Python 载荷），不通过退出码 1 |
 | `tools/logs/` | 日志 | 渲染日志统一落点，命名 `<脚本>-<YYYYMMDD-HHmmss>.log`；`logs/legacy-4.5.9/` 为已归档的 4.5.9 旧日志 |
-| `tools/gen-materials.py` | 美术工具 | 家具/掩体表面材质生成（本地 SDXL 流式上卡；`--mode reuse` 为无显卡兜底）。高清重出用 `--size 768 --out-size 1536 --steps 28`：prompt / seed / NEG / grade / TINT / 四向镜像拼贴全部锁死，只取消老管线 1024² BOX 回缩；8GB 显存下 896² / 1024² 会打满显存换页，不要上调采样边长 |
+| `tools/gen-materials.py` | 美术工具（**SDXL 已退役，仅历史回退**） | 家具/掩体表面材质生成（本地 SDXL 流式上卡；`--mode reuse` 为无显卡兜底）。2026-11-09 起新素材改走千问（`3d/tools/gen-qwen-room-skins.ps1` + `bake-qwen-room-skins.py`）；本脚本只用于复现历史贴图 |
 | `tools/check-tex-style.py` | 门禁 | 高清重出后的风格一致性量测：老图备份 vs 新图，统一缩到 256² 后比亮度 / 对比 / 饱和度 / 冷调 / 直方图距离，超出容差退出码 2 |
 | `tools/sfx-audit.py` | 音频工具 | 音效量化体检：峰值 / 短窗 RMS / 动态 / 起始静音；`--check` 只查游戏内引用到的音效，静音或削顶则退出码 1 |
 | `tools/master-sfx.py` | 音频工具 | 用 `tools/_sfx/` 里的公共 CC0 素材分层混音 + 软限幅归一，产出 `audio/sfx-*.ogg`（出刀 / 报告音） |
@@ -226,7 +234,7 @@ $BLENDER = "E:\SteamLibrary\steamapps\common\Blender\blender.exe"
 | `3d/tools/check-floor-spec.cjs` | 工具 | 地板口径对账：与真源一致 / 贴图存在 / **无第二份地板表** |
 | `3d/tools/sync-cover-height.cjs` | 工具 | 按 GLB 实测高度同步 `map_builder.gd` 的 COVER_HEIGHT v2 段；**必须先跑 `measure-cover-refs.py` 再跑它**，`--check` 只校验 |
 | `3d/tools/check-cover-scale.cjs` | 工具 | **掩体缩放审查**：建模尺寸 vs 地图占地 vs Godot 高度表，标出 >1.35× 的拉伸与纵向失配；改完模型必跑 |
-| `3d/tools/gen-cover-refs.py` | 工具 | 本地 SDXL 按舱出参考图（10 舱 JOBS，固定 seed）；一次加载模型可连续出多张，产物 `3d/assets/refs/<room>.{png,json}` |
+| `3d/tools/gen-cover-refs.py` | 工具（**SDXL 已退役，仅历史对照**） | 本地 SDXL 按舱出参考图（10 舱 JOBS，固定 seed）；产物 `3d/assets/refs/<room>.{png,json}` 留作风格核对，新参考图改走千问 `gen-art-refs.ps1` |
 | `3d/tools/gen-art-refs.ps1` | 美术工具 | 千问本地模型（Qwen-Image 2.1 Turbo）出 10 舱 / 26 任务参考图（768² / 8 步）；`npm run 3d:refs:cabin` / `3d:refs:tasks`，**必须 pwsh 7**；2026-11-07 解禁 |
 | `3d/tools/gen-qwen-room-skins.ps1` | 美术工具 | 2026-11-07 晚间：千问本地出 6 个**非铁板舱**的墙面 / 地板原图（6×2=12 张 768²）；脚本内硬守卫拒绝 `power/engine/armory/warehouse`；**必须 pwsh 7**、本地生成、Qwen Research License 非商用 |
 | `3d/tools/bake-qwen-room-skins.py` | 美术工具 | 把上述千问图裁中心 88% + 项目 grade + 四向镜像拼贴成 1536² 无缝贴图，并以老图为参考做色调对齐；按舱切换 `cabin/` / `floor_spec.json` / `panels.json` / `WALL_SKIN` 四处引用，铁板 4 舱不动；幂等，重跑生成器后再跑一次即可恢复 |
@@ -881,8 +889,10 @@ $BLENDER = "E:\SteamLibrary\steamapps\common\Blender\blender.exe"
   纯色金属板盒**，整船变成铁板。这种漏接不报错、只是变丑）。烘焙收尾会打印
   `[ship] 铁板退化件数=N`，**重烘后 N 必须为 0**；3D 侧按 kind 载 GLB，不存在同类退化。
   改家具**材质**（`assets/scene/v4/tex/panel-metal|crate-steel|fabric-weave|table-composite|panel-white|hazard-stripe|ao-soft.png`）
-  同样要重烘一次；材质由 `tools/gen-materials.py --mode sdxl` 用本地 SDXL 生成
-  （768px 出图 → 降饱和冷调 → 四向镜像拼贴 → 回缩 1024）。
+  同样要重烘一次；历史材质由 `tools/gen-materials.py --mode sdxl` 生成
+  （768px 出图 → 降饱和冷调 → 四向镜像拼贴 → 回缩 1024），**SDXL 已于 2026-11-09 退役**；
+  新材质改走千问本地（`3d/tools/gen-qwen-room-skins.ps1` 出原图 → `bake-qwen-room-skins.py`
+  裁中心 88% + grade + 四向镜像拼贴成 1536² 无缝贴图），地板/墙面口径统一读 `floor_spec.json`。
   **（2026-11-04）** 上述 `assets/scene/v4/tex/*.png` 与 `3d/preview/assets/textures/*` 已**出仓**：文件仍在
   本机磁盘（重烘要用），但不再进 git；入库的只有运行时真读的 `door-panel.png`。完整性由
   `assets/MANIFEST.json` + `node tools/assets-check.cjs` 兜住，恢复路径见该工具的 `--from-git`。

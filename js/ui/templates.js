@@ -49,6 +49,9 @@
   #tasks .tr.now{background:rgba(240,198,116,.08);border-radius:4px;padding-left:2px}
   #tasks .tr.done{opacity:.42}
   #tasks .tr.done .nm{text-decoration:line-through}
+  /* 设计者纯净模式：26 个任务点全列出来，必须可滚动，否则把左半屏盖满 */
+  #tasks.design{max-height:42vh;overflow-y:auto;scrollbar-width:thin}
+  #tasks.design .th{color:#63E0A8}
   .ov{position:fixed;inset:0;background:rgba(6,8,12,.86);display:flex;
     align-items:center;justify-content:center;backdrop-filter:blur(2px)}
   .card{background:#12161E;border:1px solid #2A3240;border-radius:14px;padding:22px 26px;

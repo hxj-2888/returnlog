@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
 """把千问 768² 舱室图烘焙成 3D 运行时的 1536² 无缝贴图，并按舱切换引用。
 
-2026-11-07 用户裁定：用千问模型覆盖「除了铁板仓」的 3D 建模贴图。
-铁板仓 = 地板为钢板 / 钢格栅材质的舱，按 floor_spec.json 实测材质判定为
-power / engine / armory / warehouse，这 4 舱全部保持原 SDXL 贴图不动。
-覆盖的 6 舱：bridge / cam / ecosys / transit / fun / med。
+2026-11-09 用户裁定：千问为唯一出图模型，SDXL 退役；原「铁板仓 exclusion」解除，
+10 舱全部覆盖：bridge / cam / ecosys / transit / fun / med / power / engine / armory / warehouse。
+（2026-11-07 曾只覆盖非铁板 6 舱，power/engine/armory/warehouse 保持 SDXL —— 现已作废。）
 范围（用户确认）：按舱的墙面 / 墙饰 / 地板 / 设备面板；
 掩体 GLB 的 10 组共用外饰是全局材质，不在本次范围内。
 
@@ -37,7 +36,7 @@ import shutil
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QWEN_OUT = r'E:\ai-models\qwen-image-2.1\output\room-skins'
@@ -46,8 +45,10 @@ DATA = os.path.join(ROOT, '3d', 'preview', 'data')
 SIZE = 768
 OUT = 1536                       # 2 * 768，四向镜像拼贴后不回缩
 
-IRON = ['power', 'engine', 'armory', 'warehouse']
-ROOMS = ['bridge', 'cam', 'ecosys', 'transit', 'fun', 'med']
+# 2026-11-09 SDXL 退役：铁板舱 exclusion 解除，10 舱全部走千问。
+IRON = []
+ROOMS = ['bridge', 'cam', 'ecosys', 'transit', 'fun', 'med',
+         'power', 'engine', 'armory', 'warehouse']
 
 # 复用项目自己的 grade / mirror_tile，保证与全部既有贴图同色温、同明度层级
 _spec = importlib.util.spec_from_file_location(
@@ -99,11 +100,15 @@ def tone_match(new_im, old_im):
     return Image.fromarray((np.clip(cur, 0, 1) * 255).astype(np.uint8), 'RGB')
 
 
-def seamless(src, crop=None):
+def seamless(src, crop=None, delight=False):
     """裁中心去概念图边缘 + 项目 grade + 四向镜像拼贴 -> 1536² 无缝贴图。
 
     千问 768² 概念图带透视边缘（踢脚线 / 地面 / 顶部光斑），直接四向镜像会
     把边缘构图对称复制成怪图案；按 bake-refs.py 口径先裁中心 88% 再拼贴。
+
+    delight=True（地板用）：千问输出仍带低频光照渐变，镜像拼贴会把渐变放大成
+    周期光斑（仓库地板一团团柔光）。走廊格栅干净是因为光照均匀。这里用大半径
+    高斯估计照度并做高通归一（a/blur*mean），抹平光照、保留板缝/划痕等高频细节。
     """
     im = Image.open(src).convert('RGB')
     w, h = im.size
@@ -112,6 +117,15 @@ def seamless(src, crop=None):
         crop = (m, m, w - m, h - m)
     im = im.crop(crop).resize((SIZE, SIZE), Image.LANCZOS)
     arr = gm.grade(np.asarray(im))
+    if delight:
+        # 必须在镜像拼贴**之前**去光照：否则渐变会被四向镜像复制成周期光斑。
+        # 大半径高斯估计照度，高通归一（a/blur*mean），抹平光照、保留板缝/划痕。
+        a = arr.astype(np.float32) / 255.0
+        blur = np.asarray(Image.fromarray(arr).filter(ImageFilter.GaussianBlur(SIZE // 2)),
+                          dtype=np.float32) / 255.0
+        blur = np.clip(blur, 0.15, 1.0)
+        mean = blur.mean(axis=(0, 1), keepdims=True)
+        arr = (np.clip(a / blur * mean, 0, 1) * 255).astype(np.uint8)
     arr = gm.mirror_tile(arr, OUT)
     return Image.fromarray(arr)
 
@@ -148,8 +162,8 @@ def build_textures(dry):
         # 2026-11-07 去重复后 _wall_material() 对 CABIN_QWEN_ROOMS 直接读
         # qwen/<rid>/skin1.png，同一路径只上传一次显存。故这里不产出文件、不记 made。
 
-        # 地板
-        f = tone_match(seamless(pf), old_floor)
+        # 地板（delight：抹平千问光照渐变，避免镜像拼贴出周期光斑）
+        f = tone_match(seamless(pf, delight=True), old_floor)
         if not dry:
             f.save(os.path.join(d, 'floor.png'), 'PNG', optimize=True)
         made.append(('qwen/%s/floor.png' % rid, [OUT, OUT], 'floor'))
