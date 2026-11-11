@@ -1,4 +1,4 @@
-# 新返航录 · 返航录V3.6
+# 新返航录 · 返航录V3.7
 
 > **架构节点**（2026-11-04 · 按根 `ARCHITECTURE.md` 贴标）：本文件属 **文档栏**，不隶属 T1/T2/T3 任一层；`flag: F`。
 > 下文「权威口径」是**现行事实快照**，不是设计依据：数值真源见 `js/ai/sanity.js` 与 `js/data/map.js`，读数台账见第 3 层 `tools/mc-report.md` / `CHANGELOG.md`。
@@ -7,7 +7,7 @@
 > **11 人类 vs 4 异形**的实时太空船对抗网页游戏（试玩版）。
 > 零依赖前端 · 无构建步骤 · 双击 `index.html` 即玩 · 单机 AI 托管对局
 
-- **版本**：返航录V3.6（`package.json` 语义化镜像 `3.6.0`）
+- **版本**：返航录V3.7（`package.json` 语义化镜像 `3.7.0`）
 - **权威口径**：数值基线 = `tools/mc-report.md`（2026-11-06 · seed 20261030 · 人类 **78.8% / 异形 21.2%**，会程/H v2 批见下）；
   门禁 = `npm test` 实跑（现 **838 / 0**，2026-11-06 复跑）；出仓素材清单 = `assets/MANIFEST.json`。
 - **仓库**：[GitHub](https://github.com/hxj-2888/returnlog)（发布目标）· [Gitee](https://gitee.com/hxj-2888/returnlog)（镜像，尽力同步，可能滞后）
@@ -528,7 +528,7 @@ node tools/ship.cjs --only=web,apk --msg "feat: ..."
 ```text
 index.html                 入口页面（唯一的 script 加载清单）
 js/
-  config/version.js        版本与元信息（返航录V3.6 单一真源）
+  config/version.js        版本与元信息（返航录V3.7 单一真源）
   data/map.js              舰船地图静态数据（房间/走廊/家具/任务点/管道/墙体）
   data/plates.js           图内要素板描述唯一真源（任务面板断口坐标 / 线标注 / 任务映射）
   data/names.js            15 个默认席位名 + 备选名字池（主页改名 / 随机抽名 / 对局建号）
@@ -642,8 +642,8 @@ tools/
 
 ## 版本与记录
 
-- 版本口径：**返航录V3.6**，单一真源为 [`js/config/version.js`](js/config/version.js)；
-  `package.json` 的 `version`（3.6.0）与 `gameVersion`（返航录V3.6）为镜像，改版本需同批更新。
+- 版本口径：**返航录V3.7**，单一真源为 [`js/config/version.js`](js/config/version.js)；
+  `package.json` 的 `version`（3.7.0）与 `gameVersion`（返航录V3.7）为镜像，改版本需同批更新。
 - 下一步：**移动端适配**（触屏摇杆 / 手势交互 / 安全区布局），详见 CHANGELOG 的 V2 条目。
 - 修改记录：[CHANGELOG.md](CHANGELOG.md)。
 - 工程约定与红线：[AGENTS.md](AGENTS.md)。
