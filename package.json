@@ -15,6 +15,9 @@
   "scripts": {
     "start": "node tools/serve.cjs",
     "dev": "node tools/serve.cjs",
+    "guard": "node tools/asset-guard.cjs",
+    "guard:expired": "node tools/asset-guard.cjs --expired",
+    "agent:contract": "node tools/check-agent-contract.cjs",
     "test": "node tools/test-v3.cjs",
     "sim": "node tools/monte-carlo.cjs",
     "ship": "node tools/ship.cjs",
