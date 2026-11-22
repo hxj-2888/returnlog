@@ -99,8 +99,10 @@
       }
     }
     ok(names.size === agents.length, 'A21', '存在重名席位');
-    ok(aliens === 4, 'A22', '异形 ' + aliens + ' ≠ 4');
-    ok(humans === 11, 'A23', '人类 ' + humans + ' ≠ 11');
+    const wantAliens = (G.mode === 'trio') ? 3 : 4;
+    const wantHumans = agents.length - wantAliens;
+    ok(aliens === wantAliens, 'A22', '异形 ' + aliens + ' ≠ ' + wantAliens);
+    ok(humans === wantHumans, 'A23', '人类 ' + humans + ' ≠ ' + wantHumans);
     ok(me === agents[0], 'A24', 'me 不是 0 号席位');
 
     /* ---------- 全局 ---------- */

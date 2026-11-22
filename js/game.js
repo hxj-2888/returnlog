@@ -387,7 +387,7 @@
       /* 号召力（2026-11-03 用户裁定）：每局抽一次，重尾、两端不截断 ——
          可能一个人都不听，也可能全船都听。没有领袖时为 0（不影响任何人）。 */
       const leaderCharisma=leader==null?0:SKSanity.rollCharisma(Math.random);
-      G={agents,me,leader,leaderCharisma,night:1,t:NIGHT,prog:0,over:null,overWhy:'',meet:null,
+      G={agents,me,mode:GAME_MODE,leader,leaderCharisma,night:1,t:NIGHT,prog:0,over:null,overWhy:'',meet:null,
          priorT:null,priorTPrev:null,
          /* pointDone：任务点 → 最近一次被完成的模拟时刻。异形"假装做任务"要避开
             已经被人做过的点（重复劳动本身就是破绽，见 SKSanity.DISGUISE.risk.donePoint）。 */
@@ -13307,7 +13307,7 @@
       if(tip){
         let t=G.designMode
           ?(G.sabPick
-            ?'破坏选择：点击舱室按钮或按 1–8 直达 · ESC 取消 · 设计者模式不限次数'
+            ?'破坏选择：点击舱室按钮或按 1–9 直达 · ESC 取消 · 设计者模式不限次数'
             :(G.pipePick
               ?'地道选择：点击出口按钮或按 1–8 直达 · ESC 取消 · 设计者模式无冷却'
               :(G.camView
@@ -13316,9 +13316,9 @@
           :spectator
           ?'旁观者：点击地面飞行（9 格/秒 · 穿墙 · 全知） · ESC 暂停/设置'
           :(G.sabPick
-          ?'破坏选择：点击舱室按钮或按 1–8 直达 · ESC 取消 · 每夜一次'
+          ?'破坏选择：点击舱室按钮或按 1–9 直达 · ESC 取消 · 每夜一次'
           :(G.pipePick
-            ?'地道选择：点击出口按钮或按 1–3 直达 · ESC 取消 · 内鬼专用'
+            ?'地道选择：点击出口按钮或按 1–8 直达 · ESC 取消 · 内鬼专用'
             :(G.camView
               ?'监控台：ESC 退出 · 配电室拉闸会切断全部 '+M.rooms.length+' 路信号'
               :(G.sabTarget&&G.me.alien&&!G.me.sabUsed
@@ -13330,7 +13330,7 @@
                     :(G.me.detained
                       ?'被保安机器人锁住：'+Math.max(0,Math.ceil(G.me.detainedT||0))+' 秒后自动释放 · 不能移动'
                       :(G.me.alien
-                        ?'移动=点击地面 · W 交互/钻道 · A 出刀 · H 破坏 · R 报告 · S 搜尸 · D 拖/放 · ESC 暂停'
+                        ?'移动=点击地面 · W 交互/钻道 · A 出刀 · B 开枪 · H 破坏 · R 报告 · S 搜尸 · D 拖/放 · ESC 暂停'
                         :'移动=点击地面 · W 交互（多目标按 1-9） · R 报告 · S 搜尸 · D 拖/放 · F 施救 · B 开枪 · ESC 暂停'))))))));
         /* 无人机救起后的僵直优先于其它提示：玩家要能看见为什么点不动 */
         if(!spectator&&!G.designMode&&(G.me.stunT||0)>0)
