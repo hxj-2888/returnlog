@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080A0F">
-<meta name="description" content="《新返航录》网页试玩版 · 返航录V0.5——11 人类 vs 4 内鬼的实时太空船对抗游戏，可旁观">
-<title>新返航录 · V0.5（2.5D）</title>
+<meta name="description" content="《新返航录》2.5D 正式版 V1.0——11 人类 vs 4 内鬼的实时太空船对抗游戏，可旁观">
+<title>新返航录 · V1.0（2.5D）</title>
 <style>
   html,body{margin:0;height:100%;background:#080A0F;overflow:hidden;
     font-family:system-ui,"Microsoft YaHei",sans-serif;color:#DDE3EC}
@@ -110,7 +110,7 @@
     color:#4C5563;letter-spacing:1px;border-top:1px solid #232C39;padding-top:11px}
   #pick .foot a{color:#5F6B7C;text-decoration:none;cursor:pointer}
   #pick .foot a:hover{color:#F0C674}
-  #pick .note{position:absolute;left:clamp(14px,2vw,24px);right:clamp(14px,2vw,24px);
+  #pick .note{position:absolute;left:clamp(14px,2vw,24px);max-width:min(540px,calc(100% - 36px));
     bottom:clamp(10px,1.6vh,16px);z-index:5;display:none;padding:12px 14px;
     border:1px solid #232C39;border-radius:11px;background:rgba(9,13,19,.96);
     font-size:11px;line-height:1.75;color:#9AA7B7}
@@ -325,16 +325,15 @@
     <div class="foot">
       <span>file:// 双击即玩 · 零依赖 · 无构建</span>
       <span><a data-home-info="ship">这块船体是真的</a> · <a id="home-replay">载入回放</a> ·
-        <span data-version>返航录V3</span></span>
+        <span data-version>返航录V1.0</span></span>
     </div>
     <input id="home-replay-file" type="file" accept=".json,application/json" hidden>
-
-    <div class="note" id="home-note"></div>
   </section>
 
   <section id="home-scene">
     <div id="home-ship-host"></div>
     <div id="home-torch"></div>
+    <div class="note" id="home-note"></div>
   </section>
 </div>
 
@@ -383,17 +382,27 @@
 <script src="js/engine/invariants.js"></script>
 <script src="js/engine/geo.js"></script>
 <script src="js/engine/assets.js"></script>
+<script src="js/engine/audio.js"></script>
+<script src="js/engine/bots.js"></script>
+<script src="js/engine/sabotage.js"></script>
+<script src="js/engine/ship-sys.js"></script>
+<script src="js/engine/meeting.js"></script>
+<script src="js/sim/runner.js"></script>
 <!-- 尸体/物资公共查询：纯函数，须在 game.js 之前（game 顶部用薄委托绑定 SKBody） -->
 <script src="js/engine/body.js"></script>
 <!-- 性格轴声明层：必须在 game.js 之前（game 里读 SKTrait.C 决定激进/谨慎的行为偏移） -->
 <script src="js/ai/sanity.js"></script>
 <script src="js/ai/traits.js"></script>
+<script src="js/ai/cognition.js"></script>
+<script src="js/ai/night-ai.js"></script>
 <script src="js/t2/space.js"></script>
 <script src="js/t2/ai.js"></script>
 <script src="js/t2/trust.js"></script>
 <script src="js/t2/decision.js"></script>
 <script src="js/t2/plate-task.js"></script>
 <script src="js/t2/minigame.js"></script>
+<script src="js/view/hud.js"></script>
+<script src="js/view/render.js"></script>
 <script src="js/game.js"></script>
 <script src="js/main.js"></script>
 <script src="js/ui/home.js"></script>

@@ -246,7 +246,7 @@
 
   const HTML = String.raw`<canvas id="cv"></canvas>
 <div id="hud">
-  <div>维修 <b><span id="pg">0</span> / <span id="pgmax">45</span></b></div>
+  <div>维修 <b><span id="pg">0</span> / <span id="pgmax">48</span></b></div>
   <div id="bar"><i id="pgi"></i></div>
   <div>剩余 <b id="tm">120</b> 秒 · 第 <b id="nt">1</b> 夜 · <b id="pwr">照明正常</b></div>
   <div class="surv">存活 <b id="alive">15</b> 人 · 人类 <b id="hum">11</b> · 内鬼 <b id="ali">4</b></div>
@@ -368,7 +368,7 @@
   <h2>已暂停</h2><div class="sub">单机模式 · 夜里的倒计时和 AI 都已冻结</div>
   <div class="row"><span>继续游戏</span><b>ESC / P</b></div>
   <div class="row"><span>当前进度</span><b id="p-info">—</b></div>
-  <div class="row"><span>版本</span><b data-version>返航录V3</b></div>
+  <div class="row"><span>版本</span><b data-version>返航录V1.0</b></div>
   <div class="btns">
     <button class="p" id="p-resume">继续</button>
     <button id="p-set">设置</button>
