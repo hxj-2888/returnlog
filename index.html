@@ -2,11 +2,14 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta id="vp" name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080A0F">
-<meta name="description" content="《新返航录》2.5D 正式版 V1.0——11 人类 vs 4 内鬼的实时太空船对抗游戏，可旁观">
-<title>新返航录 · V1.0（2.5D）</title>
+<meta name="description" content="《新返航录》2.5D 正式版 V1.5——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
+<title>新返航录 · V1.5（2.5D）</title>
+<link rel="stylesheet" href="css/mobile.css?v=20261129f">
 <style>
+  html,body,#pick,#pick *,#settings,#settings *,#replay,#replay *{
+    -webkit-text-size-adjust:none;text-size-adjust:none;max-height:999999px}
   html,body{margin:0;height:100%;background:#080A0F;overflow:hidden;
     font-family:system-ui,"Microsoft YaHei",sans-serif;color:#DDE3EC}
 
@@ -242,21 +245,54 @@
     padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
   #settings button:hover{background:#26313F;border-color:#43536B}
   #settings button.p{background:#2A4A6B;border-color:#3C6690}
-  #rotate{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
-    background:#05070B;color:#F0C674;font-size:15px;text-align:center;line-height:2}
-  @media (orientation:portrait) and (max-width:900px){ #rotate{display:flex} }
-  @media (max-width:880px){
-    #pick{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-    #pick .panel{border-right:none;border-bottom:1px solid #232C39}
-    #home-scene{min-height:38vh}
+  /* 推荐横屏轻量浮条（非强制、不阻断操作、旋转手机至横屏自动隐藏、可手动关闭） */
+  #orient-hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);
+    z-index:10020;display:none;align-items:center;gap:10px;padding:7px 12px 7px 14px;border-radius:999px;
+    background:rgba(13,18,26,.92);border:1px solid rgba(240,198,116,.45);color:#F0C674;
+    font-size:12px;line-height:1.3;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.45);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  #orient-hint button{background:none;border:0;color:#8A94A3;font-size:16px;line-height:1;
+    padding:2px 4px;cursor:pointer;font-family:inherit}
+  #orient-hint button:hover{color:#fff}
+  @media (orientation:portrait) and (max-width:640px) and (pointer:coarse){
+    #orient-hint:not(.dismissed){display:flex}
   }
+  @media (orientation:landscape){
+    #orient-hint{display:none !important}
+  }
+
+  /* 手机竖屏 / 窄屏完整适配：主页单列顺滑滚动，保证按钮与卡片全部可达 */
+  @media (orientation:portrait), (max-width:680px){
+    #pick{grid-template-columns:1fr;grid-template-rows:auto auto;overflow-y:auto;-webkit-overflow-scrolling:touch}
+    #pick .panel{justify-content:flex-start;overflow:visible;border-right:none;border-bottom:1px solid #232C39;
+      padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 18px;background:#080B11}
+    #pick h1{letter-spacing:5px;font-size:clamp(22px,6.5vw,30px)}
+    #pick .sub{font-size:12px;line-height:1.7}
+    #pick .modebar{gap:6px}
+    #pick .mode{padding:10px 10px;min-height:48px}
+    #pick .role{padding:10px 11px;min-height:48px}
+    #pick .role:hover,#pick .role.sel{transform:none}
+    #pick .role .where{display:none}
+    #pick .cta{flex-wrap:wrap}
+    #pick .go{min-height:46px;flex:1 1 160px}
+    #pick .ghost{min-height:46px}
+    #pick .foot{flex-direction:column;align-items:flex-start;gap:4px;padding-bottom:env(safe-area-inset-bottom,0px)}
+    #pick .note{position:static;max-width:none;margin-top:8px}
+    #home-scene{min-height:240px;height:34vh}
+    #settings .sc{min-width:0;width:min(420px,92vw);padding:18px 18px}
+    #replay .rp-card{padding:14px 14px;width:96vw;max-height:92dvh}
+    .rp-bar{flex-wrap:wrap;gap:8px}
+  }
+
+  /* 手机横屏由下方动态 viewport 直接按电脑基准（高 720px / 宽 ≥1280px）等比缩放，
+     不再使用易受 vh/Font-Boosting 干扰的局部 CSS zoom 覆写。 */
 </style>
 </head>
 <body>
 <div id="pick">
   <section class="panel">
     <div class="brand">
-      <div class="mark"><i></i>RETURN LOG · 正式版 · <span data-version>返航录V1.0</span></div>
+      <div class="mark"><i></i>RETURN LOG · 正式版 · <span data-version>返航录V1.5</span></div>
       <h1>新 返 航 录</h1>
       <p class="sub">同一艘船上，人类与内鬼共处 —— <b>经典局 15 人 3 鬼</b>（三名内鬼互相认脸）、
         <b>盲鬼局 15 人 4 鬼</b>（互不相识）。
@@ -281,7 +317,7 @@
       </button>
       <button class="role" style="--acc:#E0574F" data-role="alien">
         <i class="dot"></i>
-        <span><b>异 形</b><span>出刀 · 钻管道 · 破坏舱室 · 伪装成人在开会</span></span>
+        <span><b>内 鬼</b><span>出刀 · 钻管道 · 破坏舱室 · 伪装成人在开会</span></span>
         <span class="where">9 个管道口</span>
       </button>
       <div class="rolecap">观 战 与 沙 盒 工 具</div>
@@ -325,7 +361,7 @@
     <div class="foot">
       <span>file:// 双击即玩 · 零依赖 · 无构建</span>
       <span><a data-home-info="ship">这块船体是真的</a> · <a id="home-replay">载入回放</a> ·
-        <span data-version>返航录V1.0</span></span>
+        <span data-version>返航录V1.5</span></span>
     </div>
     <input id="home-replay-file" type="file" accept=".json,application/json" hidden>
   </section>
@@ -338,9 +374,13 @@
 </div>
 
 <div id="settings" class="hide"><div class="sc">
-  <h2>设置</h2><div class="ss">音量与对局控制 · 自动保存在本机</div>
-  <div class="sr"><span>音乐</span><input id="set-music" type="range" min="0" max="100" step="1" value="35"><b id="set-music-v">35</b></div>
-  <div class="sr"><span>音效</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
+  <h2>设置</h2><div class="ss">音量、显示与对局控制 · 自动保存在本机</div>
+  <div class="sr"><span>音乐开关</span><input id="set-music-on" type="checkbox" checked><b id="set-music-on-v">开</b></div>
+  <div class="sr"><span>音乐音量</span><input id="set-music" type="range" min="0" max="100" step="1" value="35"><b id="set-music-v">35</b></div>
+  <div class="sr"><span>音效开关</span><input id="set-sfx-on" type="checkbox" checked><b id="set-sfx-on-v">开</b></div>
+  <div class="sr"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
+  <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox" checked><b id="set-fps-v">开</b></div>
+  <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
   <div class="sbtns">
     <button class="p" id="set-close">继续</button>
     <button id="set-pause">暂停游戏</button>
@@ -348,7 +388,10 @@
   </div>
 </div></div>
 <audio id="bgm" src="audio/music-bgm.m4a" loop preload="auto"></audio>
-<div id="rotate">请横屏使用</div>
+<div id="orient-hint" role="status" aria-live="polite">
+  <span>横屏视野更佳，旋转手机自动切换</span>
+  <button type="button" id="orient-hint-close" aria-label="关闭横屏建议">×</button>
+</div>
 
 <div id="replay" class="hide"><div class="rp-card">
   <h2 id="rp-t">对局复盘</h2><div class="sub" id="rp-sub"></div>
@@ -372,12 +415,12 @@
 <link rel="preload" as="image" href="assets/scene/v4/base-lit.png">
 <link rel="preload" as="image" href="assets/scene/v4/hull-deck.png">
 <!-- 加载顺序即依赖顺序：版本 → 数据 → 模板 → 引擎 → 对局 → 入口 → 主页 → 复盘 -->
-<script src="js/config/version.js"></script>
-<script src="js/data/map.js"></script>
-<script src="js/data/plates.js"></script>
+<script src="js/config/version.js?v=20261130d"></script>
+<script src="js/data/map.js?v=20261130c"></script>
+<script src="js/data/plates.js?v=20261129f"></script>
 <script src="js/data/names.js"></script>
-<script src="js/data/lines.js"></script>
-<script src="js/ui/templates.js"></script>
+<script src="js/data/lines.js?v=20261130a"></script>
+<script src="js/ui/templates.js?v=20261129e"></script>
 <script src="js/engine/clock.js"></script>
 <script src="js/engine/invariants.js"></script>
 <script src="js/engine/geo.js"></script>
@@ -386,12 +429,12 @@
 <script src="js/engine/bots.js"></script>
 <script src="js/engine/sabotage.js"></script>
 <script src="js/engine/ship-sys.js"></script>
-<script src="js/engine/meeting.js"></script>
+<script src="js/engine/meeting.js?v=20261130a"></script>
 <script src="js/sim/runner.js"></script>
 <!-- 尸体/物资公共查询：纯函数，须在 game.js 之前（game 顶部用薄委托绑定 SKBody） -->
 <script src="js/engine/body.js"></script>
 <!-- 性格轴声明层：必须在 game.js 之前（game 里读 SKTrait.C 决定激进/谨慎的行为偏移） -->
-<script src="js/ai/sanity.js"></script>
+<script src="js/ai/sanity.js?v=20261130e"></script>
 <script src="js/ai/traits.js"></script>
 <script src="js/ai/cognition.js"></script>
 <script src="js/ai/night-ai.js"></script>
@@ -399,13 +442,33 @@
 <script src="js/t2/ai.js"></script>
 <script src="js/t2/trust.js"></script>
 <script src="js/t2/decision.js"></script>
-<script src="js/t2/plate-task.js"></script>
-<script src="js/t2/minigame.js"></script>
-<script src="js/view/hud.js"></script>
-<script src="js/view/render.js"></script>
-<script src="js/game.js"></script>
+<script src="js/t2/plate-task.js?v=20261129e"></script>
+<script src="js/t2/minigame.js?v=20261129e"></script>
+<script src="js/view/hud.js?v=20261129e"></script>
+<script src="js/view/render.js?v=20261129e"></script>
+<script src="js/ui/mobile.js?v=20261129e"></script>
+<script src="js/game.js?v=20261130a"></script>
 <script src="js/main.js"></script>
-<script src="js/ui/home.js"></script>
+<script src="js/ui/home.js?v=20261129e"></script>
 <script src="js/ui/replay.js"></script>
+<script>
+(function(){
+  /* 原生 1:1 device-width 渲染（不再改写 viewport），手机端由 css/mobile.css + js/ui/mobile.js 专调；
+     仅在手机竖屏显示可关闭的非强制横屏建议浮条。 */
+  var hint = document.getElementById('orient-hint');
+  var closeBtn = document.getElementById('orient-hint-close');
+  try {
+    if (hint && sessionStorage.getItem('rl_orient_hint_off') === '1') {
+      hint.classList.add('dismissed');
+    }
+  } catch (_) {}
+  if (closeBtn && hint) {
+    closeBtn.addEventListener('click', function(){
+      hint.classList.add('dismissed');
+      try { sessionStorage.setItem('rl_orient_hint_off', '1'); } catch (_) {}
+    });
+  }
+})();
+</script>
 </body>
 </html>

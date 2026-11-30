@@ -69,8 +69,9 @@
     var image = plate.image;
     var skin = SKIN[spec.skin] || SKIN[plate.skin] || SKIN.cut;
     var wrap = el('div', 'plate-wrap');
-    /* 满屏 contain（2026-11-20 裁定）：整块板图必须完整装进屏幕 —— cover 会把 crop 放大推出屏幕，热点跟着点不到 */
-    var availW = (bd.clientWidth || 720) - 16, availH = (bd.clientHeight || 440) - 128, scale = Math.min(availW / cw, availH / ch);
+    /* 满屏 contain（2026-11-20 裁定）：整块板图必须完整装进屏幕；手机端按顶栏+底栏实测高度留白 98px 避免压边 */
+    var isMob = document.documentElement && document.documentElement.dataset.mobile === '1';
+    var availW = (bd.clientWidth || 720) - 16, availH = (bd.clientHeight || 440) - (isMob ? 98 : 128), scale = Math.min(availW / cw, availH / ch);
     var dispW = cw * scale, dispH = ch * scale;
     wrap.style.width = dispW.toFixed(1) + 'px';
     wrap.style.height = dispH.toFixed(1) + 'px';
@@ -381,10 +382,12 @@
       S.fills.appendChild(fill);
       st.fill = fill;
       st.v = 0; st.v0 = 0; st.h0 = 0; st.dur = p.hold || dur;
+      st.node.classList.add('phold');
       st.node.dataset.hold = String(Math.round(st.dur * 1000));
       st.node.addEventListener('pointerdown', function (ev) {
         if (ev && ev.preventDefault) ev.preventDefault();
         if (!S.live() || st.done) return;
+        try { if (ev && ev.pointerId != null) st.node.setPointerCapture(ev.pointerId); } catch (_) {}
         st.v0 = st.v; st.h0 = (global.performance || Date).now();
         st.node.classList.add('holding');
       });
@@ -397,7 +400,6 @@
         if (S.live() && st.v >= 1) S.mark(st, '已处理 ' + S.done + ' / ' + S.need);
       };
       st.node.addEventListener('pointerup', up);
-      st.node.addEventListener('pointerleave', up);
       st.node.addEventListener('pointercancel', up);
       active.push(st);
     });
@@ -447,12 +449,14 @@
       st.fill = fill; st.stripe = stripe;
       st.v = 0; st.v0 = 0; st.h0 = 0;
       st.dur = p.dur || dur; st.lo = lo; st.hi = hi;
+      st.node.classList.add('phold');
       st.node.dataset.lo = String(lo);
       st.node.dataset.hi = String(hi);
       st.node.dataset.dur = String(st.dur);
       st.node.addEventListener('pointerdown', function (ev) {
         if (ev && ev.preventDefault) ev.preventDefault();
         if (!S.live() || st.done) return;
+        try { if (ev && ev.pointerId != null) st.node.setPointerCapture(ev.pointerId); } catch (_) {}
         st.v0 = st.v; st.h0 = (global.performance || Date).now();
         st.node.classList.add('holding');
       });

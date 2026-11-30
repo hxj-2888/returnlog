@@ -1,0 +1,647 @@
+/* ============================================================
+   css/mobile.css — 《新返航录》2.5D 手机端专属横屏特调界面
+   仅在 html[data-mobile="1"] 时生效，电脑端零影响。
+   原生 1:1 device-width 渲染，彻底告别动态 viewport 膨胀与卡顿。
+   ============================================================ */
+
+html[data-mobile="1"],
+html[data-mobile="1"] body,
+html[data-mobile="1"] * {
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+
+/* 手机端默认隐藏桌面键盘提示条与 FPS 调试栏（防止盖住按键与发言框） */
+html[data-mobile="1"] #tip,
+html[data-mobile="1"] #fps-hud { display: none !important; }
+
+/* ============================================================
+   一、选角主页 (#pick) — 手机横屏双栏紧凑驾驶舱（一屏直达开始）
+   ============================================================ */
+html[data-mobile="1"][data-orient="landscape"] #pick {
+  display: grid;
+  grid-template-columns: minmax(0, 54%) minmax(0, 46%);
+  grid-template-rows: 1fr;
+  height: 100dvh;
+  overflow: hidden;
+}
+html[data-mobile="1"][data-orient="landscape"] #pick .panel {
+  justify-content: flex-start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  gap: 7px;
+  padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 14px);
+  border-right: 1px solid #232C39;
+  border-bottom: none;
+  background: #080B11;
+}
+html[data-mobile="1"][data-orient="landscape"] #pick .brand { gap: 3px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .mark { font-size: 9px; letter-spacing: 2px; }
+html[data-mobile="1"][data-orient="landscape"] #pick h1 { font-size: 19px; letter-spacing: 5px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .sub { display: none; }
+html[data-mobile="1"][data-orient="landscape"] #pick .modecap { display: none; }
+html[data-mobile="1"][data-orient="landscape"] #pick .modebar { gap: 6px; margin: 0; }
+html[data-mobile="1"][data-orient="landscape"] #pick .mode { padding: 6px 8px; border-radius: 8px; min-height: 0; }
+html[data-mobile="1"][data-orient="landscape"] #pick .mode b { font-size: 11.5px; letter-spacing: 1px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .mode span { font-size: 9.5px; line-height: 1.3; }
+html[data-mobile="1"][data-orient="landscape"] #pick .roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+html[data-mobile="1"][data-orient="landscape"] #pick .rolecap { display: none; }
+html[data-mobile="1"][data-orient="landscape"] #pick .role {
+  grid-template-columns: 8px 1fr;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  min-height: 0;
+}
+html[data-mobile="1"][data-orient="landscape"] #pick .role:hover,
+html[data-mobile="1"][data-orient="landscape"] #pick .role.sel { transform: none; }
+html[data-mobile="1"][data-orient="landscape"] #pick .role .dot { width: 7px; height: 7px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .role b { font-size: 11.5px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .role span { font-size: 9px; line-height: 1.25; margin-top: 1px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .role .where { display: none; }
+html[data-mobile="1"][data-orient="landscape"] #pick .names summary { padding: 6px 10px; font-size: 10px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .cta {
+  position: sticky;
+  bottom: 0;
+  padding-top: 4px;
+  background: linear-gradient(180deg, rgba(8,11,17,0), #080B11 28%);
+  gap: 6px;
+}
+html[data-mobile="1"][data-orient="landscape"] #pick .go { padding: 9px 10px; font-size: 12.5px; letter-spacing: 2px; min-height: 36px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .ghost { padding: 9px 10px; font-size: 11px; min-height: 36px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .stats,
+html[data-mobile="1"][data-orient="landscape"] #pick .foot { display: none; }
+html[data-mobile="1"][data-orient="landscape"] #home-scene {
+  height: 100dvh;
+  min-height: 0;
+  padding-right: env(safe-area-inset-right, 0px);
+}
+html[data-mobile="1"][data-orient="landscape"] #home-ship-host { padding: 8px 10px; }
+html[data-mobile="1"][data-orient="landscape"] #pick .note {
+  font-size: 10px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+}
+
+/* ============================================================
+   二、局内 HUD — 参考鹅鸭杀/Among Us：极简左上状态条 + 折叠任务/详情抽屉
+   ============================================================ */
+html[data-mobile="1"] #hud {
+  left: calc(env(safe-area-inset-left, 0px) + 10px);
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  z-index: 15;
+  pointer-events: auto;
+  padding: 5px 9px;
+  min-width: 0;
+  max-width: min(215px, 46vw);
+  font-size: 10px;
+  line-height: 1.38;
+  border-radius: 10px;
+  background: rgba(10, 14, 20, 0.72);
+  border: 1px solid rgba(52, 68, 88, 0.72);
+}
+html[data-mobile="1"] #bar { height: 3px; margin: 3px 0 4px; }
+html[data-mobile="1"] #hud .surv { font-size: 9.5px; color: #9AA7B7; }
+html[data-mobile="1"] #personal { font-size: 9.5px; color: #9AA7B7; }
+html[data-mobile="1"] #dmgline { margin-top: 3px; padding-top: 3px; font-size: 9.5px; max-width: none; }
+
+/* 默认收起详细人数/物资与任务清单，仅保留进度+时间+身份+折叠胶囊（点开查看完整清单） */
+html[data-mobile="1"]:not([data-tasks-open="1"]) #hud .surv,
+html[data-mobile="1"]:not([data-tasks-open="1"]) #personal,
+html[data-mobile="1"]:not([data-tasks-open="1"]) #tasks { display: none; }
+html[data-mobile="1"][data-tasks-open="1"] #hud {
+  max-width: min(265px, 56vw);
+  background: rgba(10, 14, 20, 0.88);
+}
+html[data-mobile="1"][data-tasks-open="1"] #tasks {
+  display: block;
+  margin-top: 5px;
+  padding-top: 5px;
+  max-height: 36dvh;
+  overflow-y: auto;
+  font-size: 10px;
+}
+
+#sk-m-taskbtn {
+  display: none;
+  margin-top: 5px;
+  min-height: 30px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(26, 22, 14, 0.86);
+  border: 1px solid rgba(240, 198, 116, 0.56);
+  color: #F0C674;
+  cursor: pointer;
+}
+html[data-mobile="1"] #sk-m-taskbtn { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 拖拽提示贴顶居中，避免和底部摇杆/按键冲突 */
+html[data-mobile="1"] #dragtag {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: auto;
+  font-size: 11px;
+  padding: 4px 12px;
+}
+
+/* ============================================================
+   三、全员会议 (#meet .mtg) — 手机横屏专属：顶部固定信息条 + 左发言右投票双栏
+   ============================================================ */
+html[data-mobile="1"] #pick,
+html[data-mobile="1"] #meet,
+html[data-mobile="1"] #end,
+html[data-mobile="1"] #pause,
+html[data-mobile="1"] #cams,
+html[data-mobile="1"] #wheel,
+html[data-mobile="1"] #sabpick,
+html[data-mobile="1"] #pipepick { z-index: 10010; }
+html[data-mobile="1"] #meet {
+  padding: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+html[data-mobile="1"] #meet input,
+html[data-mobile="1"] #meet select { user-select: auto; -webkit-user-select: auto; }
+html[data-mobile="1"][data-orient="landscape"] .mtg {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px 8px;
+  width: calc(100dvw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px);
+  max-width: 100dvw;
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px);
+  max-height: none;
+  overflow: hidden;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col {
+  min-width: 0;
+  overflow: hidden;
+}
+/* 中栏（标题 + 倒计时 + 跳过讨论）改造成顶部通栏状态条 */
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid h2 {
+  font-size: 13.5px;
+  margin: 0;
+  white-space: nowrap;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid .sub {
+  display: none;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid #m-rows {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  overflow: hidden;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid .row {
+  border-top: 0;
+  padding: 0;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid .btns {
+  margin-top: 0;
+  flex: 0 0 auto;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid #m-skip {
+  min-height: 32px;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  background: #2A4A6B;
+  border-color: #3C6690;
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* 左栏：发言流 + 横滑快捷模板 + 输入框 */
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.say {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 8px 10px;
+  border-radius: 10px;
+  min-height: 0;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.say .ch { display: none; }
+html[data-mobile="1"][data-orient="landscape"] #m-say {
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+html[data-mobile="1"][data-orient="landscape"] #m-tpl {
+  margin-top: 5px;
+  padding-top: 5px;
+}
+html[data-mobile="1"][data-orient="landscape"] #m-tpl .tpl-row { gap: 4px; margin-bottom: 4px; }
+html[data-mobile="1"][data-orient="landscape"] #m-tpl select {
+  min-height: 32px;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+html[data-mobile="1"][data-orient="landscape"] #m-tpl select#m-tpl-when { flex: 0 0 90px; }
+html[data-mobile="1"][data-orient="landscape"] #m-tpl-btns {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 18px 2px 0;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+}
+html[data-mobile="1"][data-orient="landscape"] #m-tpl-btns::-webkit-scrollbar { display: none; }
+html[data-mobile="1"][data-orient="landscape"] #m-tpl-btns button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+html[data-mobile="1"][data-orient="landscape"] #m-tpl .tpl-hint { display: none; }
+html[data-mobile="1"][data-orient="landscape"] .inp { margin-top: 5px; gap: 5px; }
+html[data-mobile="1"][data-orient="landscape"] .inp input { min-height: 34px; padding: 5px 9px; font-size: 11.5px; }
+html[data-mobile="1"][data-orient="landscape"] .inp button { min-height: 34px; padding: 5px 12px; font-size: 11.5px; }
+html[data-mobile="1"] #m-new { left: auto; right: 10px; top: 6px; bottom: auto; transform: none; }
+
+/* 右栏：2 列紧凑投票网格 */
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.vote {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 8px 10px;
+  border-radius: 10px;
+  min-height: 0;
+}
+html[data-mobile="1"][data-orient="landscape"] .mtg .col.vote .ch {
+  font-size: 10.5px;
+  margin-bottom: 5px;
+}
+html[data-mobile="1"][data-orient="landscape"] .vote .who {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 5px;
+  margin-top: 0;
+  max-height: none;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  align-content: start;
+}
+html[data-mobile="1"][data-orient="landscape"] .who button {
+  min-height: 34px;
+  padding: 5px 6px;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-mobile="1"][data-orient="landscape"] .vote-skip {
+  margin-top: 5px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+html[data-mobile="1"][data-orient="landscape"] #m-tally {
+  flex: 0 1 auto;
+  max-height: 44%;
+  margin-top: 5px;
+}
+
+/* ============================================================
+   四、轮盘 / 弹窗 / 监控 / 设置 / 复盘 — 手机横屏安全区自适应
+   ============================================================ */
+html[data-mobile="1"] .card {
+  min-width: 0;
+  width: min(460px, 92dvw);
+  max-width: 94dvw;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+html[data-mobile="1"] .wheel-card {
+  width: min(336px, 86dvh, 90dvw);
+  height: min(336px, 86dvh, 90dvw);
+}
+html[data-mobile="1"] #wheel-opts button {
+  width: 124px;
+  min-height: 38px;
+  padding: 7px 9px;
+  gap: 5px;
+}
+html[data-mobile="1"] #wheel-opts .pl { font-size: 11.5px; }
+html[data-mobile="1"] .wheel-title { font-size: 12px; letter-spacing: 2px; }
+html[data-mobile="1"] .wheel-sub { bottom: 14px; font-size: 10px; }
+
+/* 任务小游戏 (#mg)：手机端放大所有热点与长按感应区，彻底杜绝手指微移断触与长按呼出系统菜单 */
+html[data-mobile="1"] #mg .hd { padding: 4px 12px; font-size: 11.5px; }
+html[data-mobile="1"] #mg .tm { top: 24px; font-size: 10px; }
+html[data-mobile="1"] #mg .bar { top: 40px; height: 3px; }
+html[data-mobile="1"] #mg .ft { padding: 4px 12px; font-size: 11px; justify-content: flex-end; }
+html[data-mobile="1"] #mg .ft span { display: none; }
+html[data-mobile="1"] #mg .ft button { min-height: 34px; padding: 5px 12px; font-size: 11px; }
+html[data-mobile="1"] #mg .tip {
+  background: rgba(7, 12, 18, 0.84);
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 166, 192, 0.25);
+}
+html[data-mobile="1"] #mg .pspot {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+html[data-mobile="1"] #mg .pspot::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 12px;
+}
+html[data-mobile="1"] #mg .pspot.phold::after {
+  inset: -22px;
+  border-radius: 16px;
+}
+html[data-mobile="1"] #mg .mg-hold-btn {
+  min-width: 168px;
+  min-height: 68px;
+  padding: 16px 24px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 14px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+html[data-mobile="1"] #mg button.plate-peek {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 12px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+html[data-mobile="1"] #cam .cam-panel { padding: 8px 10px; max-width: 96dvw; }
+html[data-mobile="1"] #camcv { max-height: 64dvh; width: auto; max-width: 92dvw; }
+html[data-mobile="1"] #settings .sc {
+  min-width: 0;
+  width: min(420px, 90dvw);
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+html[data-mobile="1"] #settings .sr { padding: 6px 0; font-size: 12px; }
+html[data-mobile="1"] #replay .rp-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  width: 96dvw;
+  height: 94dvh;
+  max-height: 94dvh;
+  overflow: hidden;
+}
+html[data-mobile="1"] #replay .sub { margin-bottom: 6px; font-size: 11px; }
+html[data-mobile="1"][data-orient="landscape"] .rp-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  gap: 8px;
+}
+html[data-mobile="1"] .rp-map,
+html[data-mobile="1"] .rp-side { min-height: 0; }
+html[data-mobile="1"] .rp-meta { padding: 6px 8px; font-size: 10.5px; line-height: 1.45; }
+html[data-mobile="1"] .rp-filters {
+  padding: 5px 8px;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+html[data-mobile="1"] .rp-filters::-webkit-scrollbar { display: none; }
+html[data-mobile="1"] .rp-filters button { flex: 0 0 auto; }
+html[data-mobile="1"] .rp-bar { margin-top: 6px; flex: 0 0 auto; gap: 6px; }
+html[data-mobile="1"] #replay button { padding: 6px 10px; font-size: 11.5px; }
+
+/* ============================================================
+   五、单轨浮动摇杆 + 无字母极简半透明科幻按键 (#sk-touch)
+   ============================================================ */
+#sk-touch {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  display: none;
+}
+#sk-touch.on { display: block; }
+#sk-touch * { box-sizing: border-box; }
+
+#sk-joy-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44%;
+  height: 54%;
+  pointer-events: auto;
+  touch-action: none;
+}
+#sk-joy-base {
+  position: absolute;
+  left: calc(env(safe-area-inset-left, 0px) + 22px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: rgba(12, 18, 28, 0.20);
+  border: 1.5px solid rgba(186, 210, 236, 0.24);
+  opacity: 0.44;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+#sk-joy-base::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  border: 1px dashed rgba(186, 210, 236, 0.14);
+}
+#sk-joy-knob {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(240, 198, 116, 0.24);
+  border: 1.5px solid rgba(240, 198, 116, 0.62);
+}
+
+.sk-tbtn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 999px;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  padding: 0;
+  background: rgba(9, 13, 20, 0.56);
+  border: 1.5px solid rgba(143, 166, 192, 0.30);
+  color: rgba(221, 227, 236, 0.94);
+  transition: transform 0.1s ease, opacity 0.15s ease, border-color 0.15s ease;
+}
+.sk-tbtn::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 999px;
+}
+.sk-tbtn:active { transform: scale(0.92); background: rgba(20, 28, 40, 0.86); }
+.sk-tbtn.dim { opacity: 0.30; }
+.sk-tbtn.hide { display: none; }
+.sk-tbtn svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+.sk-tbtn span { font-size: 11px; line-height: 1; }
+.sk-tbtn.is-gold { background: rgba(26, 22, 14, 0.72); border-color: rgba(240, 198, 116, 0.66); color: #F0C674; }
+.sk-tbtn.is-red { background: rgba(38, 14, 15, 0.74); border-color: rgba(224, 87, 79, 0.66); color: #FF9A90; }
+.sk-tbtn.is-cyan { background: rgba(14, 26, 36, 0.72); border-color: rgba(127, 211, 240, 0.58); color: #9FD8EF; }
+.sk-tbtn.is-amber { background: rgba(34, 22, 12, 0.70); border-color: rgba(240, 162, 107, 0.56); color: #F0A26B; }
+.sk-tbtn.is-violet { background: rgba(26, 20, 42, 0.72); border-color: rgba(168, 150, 255, 0.60); color: #C2B4FF; }
+@keyframes sk-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.76; } }
+.sk-tbtn.pulse { animation: sk-pulse 1.8s ease-in-out infinite; }
+
+#sk-t-use {
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  width: 64px;
+  height: 64px;
+}
+#sk-t-use svg { width: 18px; height: 18px; }
+#sk-t-use span { font-size: 11.5px; }
+
+#sk-t-shoot {
+  right: calc(env(safe-area-inset-right, 0px) + 92px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  width: 56px;
+  height: 56px;
+}
+#sk-t-knife {
+  right: calc(env(safe-area-inset-right, 0px) + 92px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  width: 56px;
+  height: 56px;
+}
+#sk-t-report {
+  right: calc(env(safe-area-inset-right, 0px) + 22px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 90px);
+  width: 48px;
+  height: 48px;
+}
+#sk-t-report span { font-size: 10.5px; }
+#sk-t-sabot {
+  right: calc(env(safe-area-inset-right, 0px) + 158px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  width: 46px;
+  height: 46px;
+}
+#sk-t-sabot span { font-size: 10px; }
+
+#sk-t-ctx {
+  position: absolute;
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 148px);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+.sk-tpill {
+  pointer-events: auto;
+  touch-action: manipulation;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  background: rgba(9, 13, 20, 0.78);
+  border: 1.5px solid rgba(143, 166, 192, 0.42);
+  color: #DDE3EC;
+}
+.sk-tpill:active { transform: scale(0.94); }
+
+#sk-t-sys {
+  position: absolute;
+  right: calc(env(safe-area-inset-right, 0px) + 10px);
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+html[data-map-open="1"] #sk-t-map {
+  background: rgba(26, 22, 14, 0.86);
+  border-color: rgba(240, 198, 116, 0.72);
+  color: #F0C674;
+}
+.sk-tsys {
+  pointer-events: auto;
+  touch-action: manipulation;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  background: rgba(9, 13, 20, 0.72);
+  border: 1px solid rgba(143, 166, 192, 0.34);
+  color: rgba(221, 227, 236, 0.9);
+}
+.sk-tsys:active { transform: scale(0.92); }
+.sk-tsys svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

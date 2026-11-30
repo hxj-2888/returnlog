@@ -88,7 +88,7 @@
          统计都照常），但幽灵不可被活人看见，所以不写目击证据。
          发动之后不再原地待机，而是和人类幽灵一样在船里游荡。 */
       if(a.alien){
-        if(!G.over&&!G.meet&&!G.alienGhostSabUsed&&!a.sabUsed){
+        if(!G.over&&!G.meet&&!G.alienGhostSabUsed){
           const rooms=M.rooms.filter(r=>r.id!=='bridge'&&sabRoomOk(r.id));
           if(rooms.length){
             const r=rooms[Math.floor(Math.random()*rooms.length)];
@@ -2330,7 +2330,7 @@
           }
           if(!a.path||!a.path.length)walkTo(a,g.x,g.y);
           stepMove(a,dt,moveSpeed(a));return;
-        }else if(a._plan.id==='sabotage'&&a._plan.room&&sabRoomOk(a._plan.room)){
+        }else if(a._plan.id==='sabotage'&&!a.sabUsed&&a._plan.room&&sabRoomOk(a._plan.room)){
           /* 落点只在选定舱室时抽一次并缓存：每帧重抽会让它一直改目标 */
           if(!a._sabSpot||a._sabSpot.room!==a._plan.room)a._sabSpot=sabSpot(a._plan.room);
           const sp=a._sabSpot;
@@ -2348,7 +2348,7 @@
                破坏点仍然是任务点上的那台设备（G.dmg 的坐标就是它），
                但异形本人不必"蹲在设备前拆"—— 那样既不拟真，也让破坏变得很难做成。
                玩家侧 sabTick 同口径：进入舱室即引爆。 */
-            if(roomIdAt(a.x,a.y)===a._plan.room){
+            if(roomIdAt(a.x,a.y)===a._plan.room||Math.hypot(a.x-sp.x,a.y-sp.y)<SKSanity.REACH.sabotage){
               const rid=a._plan.room;
               a._plan=null;a._sabSpot=null;
               damageRoom(a,rid,sp);

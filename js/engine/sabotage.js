@@ -117,7 +117,7 @@
     function damageRoom(a, rid, spot, ghost) {
       const G = getG();
       const SND = getSND();
-      if (!a || (!ghost && (!a.alive || a.downed)) || (!a.alien && !G.designMode) || (a.sabUsed && !G.designMode)) return false;
+      if (!a || (!ghost && (!a.alive || a.downed || (a.sabUsed && !G.designMode))) || (!a.alien && !G.designMode)) return false;
       if (!sabRoomOk(rid)) return false;
       const sp = spot || sabSpot(rid); if (!sp) return false;
       const roomPts = M.points.filter(p => roomIdAt(p.x, p.y) === rid);
@@ -142,7 +142,7 @@
         actor: a.i, room: rid, label: sp.label,
         x: +sp.x.toFixed(1), y: +sp.y.toFixed(1),
       });
-      if (!G.designMode) a.sabUsed = true;
+      if (!ghost && !G.designMode) a.sabUsed = true;
       a.sabRoom = null; a.target = null; a.path = null;
       if (!G.spectMode && a === G.me) G.sabTarget = null;
       G.fx.push({ type: 'spark', x: sp.x, y: sp.y, t: 1.6, dur: 1.6 });
@@ -311,7 +311,7 @@
       if (G.t <= 0 || (!me.alien && !G.designMode) || !me.alive || me.downed || me.detained || (me.sabUsed && !G.designMode)) return;
       const t = G.sabTarget;
       if (!t) return;
-      if (!sabRoomOk(t.room)) { G.sabTarget = null; return; }
+      if (!sabRoomOk(t.room)) { G.sabTarget = null; toast('目标舱室已无法破坏，已取消'); return; }
       if (roomIdAt(me.x, me.y) === t.room || Math.hypot(me.x - t.x, me.y - t.y) < SAB_RANGE)
         damageRoom(me, t.room, t);
     }

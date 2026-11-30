@@ -669,13 +669,17 @@
       '<g class="arm"><rect x="58" y="34" width="10" height="86" rx="5" fill="#1B2432" stroke="rgba(240,198,116,.5)"/>' +
       '<circle cx="63" cy="36" r="13" fill="#0D1117" stroke="#F0C674" stroke-width="2"/></g>' +
       '<g class="spark"><path d="M63 28 L55 46 L66 44 L58 62" fill="none" stroke="#FFB020" stroke-width="2.4" stroke-linecap="round"/></g>';
-    const hold = el('button', null, '按住不放 · 拉到底');
+    const hold = el('button', 'mg-hold-btn', '按住不放 · 拉到底');
     row.appendChild(rail); row.appendChild(svg); row.appendChild(hold);
     bd.appendChild(row);
     setProg(0, 1, '按住按钮不放，直到拉杆转到底（约 ' + cfg('hold', 1.2) + ' 秒）');
     let charge = 0, held = false, last = 0, fire = 0;
     const arm = svg.querySelector('.arm');
-    hold.addEventListener('pointerdown', function (e) { e.preventDefault(); held = true; });
+    hold.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { if (e && e.pointerId != null) hold.setPointerCapture(e.pointerId); } catch (_) {}
+      held = true;
+    });
     hold.addEventListener('pointerup', function () { held = false; });
     hold.addEventListener('pointercancel', function () { held = false; });
     function loop(ts) {

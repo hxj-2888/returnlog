@@ -13,6 +13,7 @@
   function create(R) {
     let G = null;
     let dpr = R.getDpr ? R.getDpr() : (global.devicePixelRatio || 1);
+    const isMobRender = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
     const {
       cv, ctx, M, IMG, VIEW, ROW, SX, SY, WX, WY, CW,
       ready, mapReady, rtImg, furnSprite, roomIdAt, roomNameById,
@@ -885,7 +886,7 @@
       if(st.icon==='wrench'){
         const hx=x+0.44*VIEW.s, hy=y-0.50*VIEW.s;
         const swing=-0.58+Math.sin(T*7.2)*0.52;
-        ctx.save();ctx.shadowColor='rgba(8,12,16,.85)';ctx.shadowBlur=6;
+        ctx.save();if(!isMobRender){ctx.shadowColor='rgba(8,12,16,.85)';ctx.shadowBlur=6;}
         ctx.translate(hx,hy);ctx.rotate(swing);
         /* 2026-11-01：手画的扳手换成 Blender 渲染的贴图（材质来自 SDXL 的 panel-metal）。
            贴图里手柄末端在左缘，所以把图片左边中点对准握持点，
@@ -897,7 +898,7 @@
              否则浅色金属在医疗间这种亮地板上直接糊掉（旧版是暖黄 + 深描边，读得清）。 */
           const wl=1.30*VIEW.s, wh=wl;
           ctx.save();
-          ctx.filter='brightness(1.18) saturate(0.9) sepia(0.42)';
+          if(!isMobRender) ctx.filter='brightness(1.18) saturate(0.9) sepia(0.42)';
           ctx.drawImage(wim,-wl*0.055,-wh*0.5,wl,wh);
           ctx.restore();
         }else{
@@ -924,7 +925,7 @@
         const eased=Math.min(1,Math.max(0,(k-0.82)/0.18));
         const overshoot=Math.sin(eased*Math.PI)*0.10;
         const leverAng=(from+(goal-from)*Math.min(1,k/0.86))*(1.15) + overshoot;
-        ctx.save();ctx.shadowColor='rgba(8,12,16,.9)';ctx.shadowBlur=7;
+        ctx.save();if(!isMobRender){ctx.shadowColor='rgba(8,12,16,.9)';ctx.shadowBlur=7;}
         ctx.translate(hx,hy);ctx.rotate(leverAng);
         const lim=IMG['tool_breaker_lever'];
         if(ready(lim)){
@@ -947,7 +948,7 @@
         ctx.beginPath();ctx.arc(hx,hy,0.95*VIEW.s,-Math.PI/2,-Math.PI/2+1.15);ctx.stroke();
         ctx.setLineDash([]);ctx.restore();
       }else{
-        ctx.save();ctx.shadowColor='rgba(8,12,16,.85)';ctx.shadowBlur=5;
+        ctx.save();if(!isMobRender){ctx.shadowColor='rgba(8,12,16,.85)';ctx.shadowBlur=5;}
         drawIcon(st.icon,st.c,tx,ty,0.66*VIEW.s,-0.5+Math.sin(T*4.5)*0.28,3.2);
         ctx.restore();
       }
@@ -980,9 +981,8 @@
       const x=SX(a.x)+(off?off.x:0), y=SY(a.y)+(off?off.y:0);
       const stabAct=!!(a.act&&a.act.kind==='stab');
       const shootAct=!!(a.act&&a.act.kind==='shoot');
-      const showGun=a.bullet>0||shootAct;
-      /* 外观与人类完全一致：异形空闲时不亮刀，只有真实出刀动作才画刀；
-         有子弹的人/异形都画同一把枪；空手时都空手。 */
+      const showGun=shootAct;
+      /* 外观与人类完全一致：空闲时不携带额外武器物件，只有真实出刀/开枪动作才画刀或枪。 */
       if(a.alien&&stabAct){
         const p=Math.min(1,a.act.t/a.act.dur);
         /* 短促突刺：0→1→0 的前送 + 很小的摆臂（±0.22 rad）。
@@ -1550,11 +1550,14 @@
         const items=collectInteractions(me);
         const np=nearPoint(me);
         const npMine=!!(np&&myLeft.indexOf(M.points.indexOf(np))>=0);
+        const _mobHud=document.documentElement.dataset.mobile==='1';
         if(items.length){
-          const nearItem=items.slice().sort((a,b)=>
-            Math.hypot(a.x-me.x,a.y-me.y)-Math.hypot(b.x-me.x,b.y-me.y))[0];
-          const label=items.length>1?('[W] 选择交互 · '+items.length+' 项'):items[0].pill;
-          pill(label,SX(nearItem.x),SY(nearItem.y)-2.4*VIEW.s,nearItem.accent,nearItem.fg);
+          if(!_mobHud){
+            const nearItem=items.slice().sort((a,b)=>
+              Math.hypot(a.x-me.x,a.y-me.y)-Math.hypot(b.x-me.x,b.y-me.y))[0];
+            const label=items.length>1?('[W] 选择交互 · '+items.length+' 项'):items[0].pill;
+            pill(label,SX(nearItem.x),SY(nearItem.y)-2.4*VIEW.s,nearItem.accent,nearItem.fg);
+          }
         }else{
           let bot=null,bp=null,botD=1.7;
           for(const f of M.facility){
@@ -1573,8 +1576,8 @@
           }
         }
       }
-      // 尸体提示：报告 / 搜尸 / 拖拽 / 施救
-      if(!G.spectMode&&me.alive&&!me.downed&&!G.meet&&!G.over&&me.doing<=0){
+      // 尸体提示：报告 / 搜尸 / 拖拽 / 施救（手机端由右侧触控键承接，不画键盘字母条）
+      if(document.documentElement.dataset.mobile!=='1'&&!G.spectMode&&me.alive&&!me.downed&&!G.meet&&!G.over&&me.doing<=0){
         const nb=bodyNear(2.2);
         if(nb){
           const bp=bodyPos(nb);
@@ -1845,8 +1848,14 @@
       /* 全图模式本身已展示完整船体，再叠小地图会盖住右上角的监控室 */
       if(G.camMode!=='map') drawMini();
       if(G.msgT>0){G.msgT-=d;
-        ctx.fillStyle='rgba(240,198,116,.95)';ctx.font='500 14px system-ui';ctx.textAlign='center';
-        ctx.fillText(G.msg,innerWidth/2,innerHeight-56);}
+        const _mToast=document.documentElement.dataset.mobile==='1';
+        if(!(_mToast&&document.documentElement.dataset.mapOpen==='1')){
+          ctx.fillStyle='rgba(240,198,116,.95)';
+          ctx.font=_mToast?'500 11.5px system-ui':'500 14px system-ui';
+          ctx.textAlign='center';
+          if(_mToast) ctx.fillText(G.msg,innerWidth/2,52,Math.max(220,innerWidth-360));
+          else ctx.fillText(G.msg,innerWidth/2,innerHeight-56);
+        }}
       /* 大横幅：淡入 0.35s / 尾段 0.7s 淡出，中间实心可读 */
       if(G.banner&&G.banner.t>0){
         G.banner.t-=d;
@@ -1926,11 +1935,16 @@
        只改表现层，不碰任何判定 / 数值 / 事件。 */
     const MINI={key:'',c:null,w:0,h:0};
     function drawMini(target){
-      const w=Math.min(300,Math.max(220,Math.round(innerWidth*0.19)));
+      const isMob=document.documentElement.dataset.mobile==='1';
+      if(isMob&&!target&&document.documentElement.dataset.mapOpen!=='1')return;
+      const w=isMob
+        ? Math.min(340,Math.max(200,Math.round(Math.min(innerWidth*0.56,(innerHeight-72)*M.bounds.w/M.bounds.h))))
+        : Math.min(300,Math.max(220,Math.round(innerWidth*0.19)));
       const k=w/M.bounds.w, mh=M.bounds.h*k;
       const padT=18, legH=22;
-      const x=innerWidth-w-16, y=16, my=y+padT;
       const h=mh+padT+legH;
+      const x=isMob?Math.round((innerWidth-w)/2):innerWidth-w-16;
+      const y=isMob?Math.max(12,Math.round((innerHeight-h)/2)):16, my=y+padT;
       const T=performance.now()/1000;
       const mine=G.spectMode?[]:G.me.tasks.slice(G.me.tIdx);
       const c=target||ctx;
@@ -1986,7 +2000,8 @@
       /* 管道 / 静态设施 / 任务点（机器人巡逻位属动态层，见下） */
       for(const q of M.pipes){
         c.save();c.translate(x+q.x*k,my+q.y*k);c.rotate(Math.PI/4);
-        c.fillStyle='rgba(168,150,255,.9)';c.fillRect(-1.8,-1.8,3.6,3.6);c.restore();
+        c.fillStyle='#B9A3FF';c.strokeStyle='#141124';c.lineWidth=1;
+        c.fillRect(-2.1,-2.1,4.2,4.2);c.strokeRect(-2.1,-2.1,4.2,4.2);c.restore();
       }
       for(const f of M.facility){
         if(f.kind==='medbot'||f.kind==='secbot')continue;
@@ -2083,13 +2098,17 @@
       G=R.getG(); if(!G)return;
       if(!G.fogOn||!G.me.alive||G.dev||G.camMode==='map'||(!G.spectMode&&lastAlienEvo(G.me)))return;
       const me=G.me;
-      if(!FOG||FOG.width!==cv.width||FOG.height!==cv.height){
-        FOG=document.createElement('canvas');FOG.width=cv.width;FOG.height=cv.height;
+      const curDpr=R.getDpr ? R.getDpr() : dpr;
+      /* 手机端迷雾使用 0.5× 半分辨率离屏画布，像素填充降为 1/4，视觉几乎无差但帧率大幅提升 */
+      const fogScale=isMobRender ? 0.5 : 1;
+      const fw=Math.max(1,Math.round(cv.width*fogScale)), fh=Math.max(1,Math.round(cv.height*fogScale));
+      if(!FOG||FOG.width!==fw||FOG.height!==fh){
+        FOG=document.createElement('canvas');FOG.width=fw;FOG.height=fh;
       }
       const o=FOG.getContext('2d');
       if(!o)return;   /* 低内存设备拿不到全屏遮罩上下文：跳过迷雾，别让 draw() 每帧抛错 */
       o.setTransform(1,0,0,1,0,0);o.clearRect(0,0,FOG.width,FOG.height);
-      o.setTransform(dpr,0,0,dpr,0,0);
+      o.setTransform(curDpr*fogScale,0,0,curDpr*fogScale,0,0);
       /* 迷雾分两段（2026-11-03 用户裁定："除舱室以外的地方要能看见"）：
          ① 整屏按 roomMask 铺满遮蔽（舱室维持原暗度 —— 没进去的舱室仍然是暗的）；
          ② 只在**未拉闸**时，把非舱室区域（走廊 + 船体背景）的遮蔽整体压到 corridorMask，
@@ -2158,12 +2177,13 @@
         o.beginPath();o.arc(SX(ax),SY(ay),1.5*VIEW.s,0,7);o.fill();
       }
       o.globalCompositeOperation='source-over';
-      ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(FOG,0,0);ctx.restore();
+      ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(FOG,0,0,cv.width,cv.height);ctx.restore();
     }
     return {
       draw: draw,
       drawFog: drawFog,
       drawMini: drawMini,
+      botLabelText: botLabelText,
       resetPat: function () { PAT = {}; }
     };
   }

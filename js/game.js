@@ -369,13 +369,11 @@
         mind:null,mates:{}
       }));
       for(const a of agents)mindReset(a);
-      // 出生：15 人全部在中央会议室，异形混在人群里
-      const br=M.rooms.find(r=>r.id==='bridge');
-      for(const a of agents){
-        const p=randIn(br); a.x=p[0]; a.y=p[1];
-      }
       /* 旁观局没有玩家席位，G.me 只是历史占位（0 号），不参与发言/投票。 */
       const me=agents[meIdx<0?0:meIdx];
+      // 出生：15 人全部在中央会议室，异形混在人群里
+      const br=M.rooms.find(r=>r.id==='bridge');
+      placeInBridge(br,agents,me);
       /* ---- 领袖型玩家（2026-11-01）----
          约 1/4~1/5 的对局里会出现一个"爱指挥"的人：给全队下指令、做总体安排。
          **不预先判定阵营** —— 他可能是人类，也可能是异形在带节奏，这才是好玩的地方。
@@ -436,7 +434,7 @@
            席位与阵营照常建（15 席 / 4 异形 / 11 人类），只是不画也不动 ——
            这样 _t.inv() 与既有夹具的口径不会被这个模式带偏。 */
         G.fogOn=false;
-        const p=randIn(br);
+        const p=(br&&bridgeSpawnSpots(br,1)[0])||randIn(br);
         me.x=p[0]; me.y=p[1]; me.path=null; me.moving=false;
         /* 默认铺满全船（与旁观/DEV 的「全知总览」同一镜头）：设计者是来验整张地图的，
            21 格跟随近景一屏只装得下 1/5 船宽。C 仍可切回跟随近景。
@@ -457,6 +455,7 @@
       document.getElementById('wheel').classList.add('hide');
       document.getElementById('dragtag').classList.add('hide');
       const pe=document.getElementById('pause'); if(pe)pe.classList.add('hide');
+      try{const s=JSON.parse(localStorage.getItem('sk.settings.v1')||'{}'); if(typeof s.spectDev==='boolean')G.spectDev=s.spectDev;}catch(_){}
       syncDevUi();
       /* 设计者局连相位时钟都不建：夜钟不走是模式定义的一部分，
          不留一个"建了但不用"的 phase 给暂停补偿/门禁去猜。 */
@@ -494,6 +493,51 @@
         if(free(x,y)&&inPoly(x,y,r.poly))return[x,y];
       }
       return nearestFree(x0+w/2,y0+h/2);
+    }
+    function bridgeSpawnSpots(br,count){
+      if(!br||count<=0)return[];
+      const [rx,ry,rw,rh]=br.rect;
+      const freeClear=(x,y,pad)=>{
+        if(!inPoly(x,y,br.poly)||!free(x,y))return false;
+        return !pad||(free(x-pad,y)&&free(x+pad,y)&&free(x,y-pad)&&free(x,y+pad));
+      };
+      const out=[];
+      const addIfOk=(x,y,minD,pad)=>{
+        if(out.length>=count||!freeClear(x,y,pad))return false;
+        for(const q of out) if(Math.hypot(q[0]-x,q[1]-y)<minD)return false;
+        out.push([+x.toFixed(2),+y.toFixed(2)]);
+        return true;
+      };
+      /* 0 号位优先留给玩家：靠近主通道/门口的开阔走道，远离桌椅与结构柱 */
+      const playerNorms=[[0.19,0.78],[0.50,0.175],[0.91,0.50],[0.88,0.78]];
+      for(const [u,v] of playerNorms){
+        if(addIfOk(rx+u*rw,ry+v*rh,0,0.45))break;
+      }
+      /* 其余席位沿外围走道环线均匀分布（相对 br.rect 缩放，bridge 平移时自动适配） */
+      const ringNorms=[
+        [0.14,0.20],[0.26,0.20],[0.38,0.20],[0.50,0.185],[0.62,0.20],[0.74,0.20],[0.86,0.20],
+        [0.90,0.34],[0.92,0.50],[0.79,0.44],[0.79,0.62],[0.90,0.67],
+        [0.86,0.775],[0.72,0.775],[0.58,0.775],[0.44,0.775],[0.31,0.775],
+        [0.10,0.67],[0.23,0.62],[0.09,0.50],[0.23,0.42],[0.10,0.34]
+      ];
+      const baseDist=Math.min(3.0,Math.min(rw,rh)*0.22);
+      for(const [minD,pad] of [[baseDist,0.45],[baseDist*0.6,0.25],[baseDist*0.35,0]]){
+        if(out.length>=count)break;
+        for(const [u,v] of ringNorms) addIfOk(rx+u*rw,ry+v*rh,minD,pad);
+      }
+      while(out.length<count) out.push(randIn(br));
+      return out;
+    }
+    function placeInBridge(br,list,meAgent){
+      if(!br||!list||!list.length)return;
+      const spots=bridgeSpawnSpots(br,list.length);
+      const hasMe=!!(meAgent&&list.includes(meAgent));
+      const rest=shuffle(hasMe?spots.slice(1):spots.slice());
+      let k=0;
+      for(const a of list){
+        const p=(hasMe&&a===meAgent&&spots.length)?spots[0]:(rest[k++]||randIn(br));
+        a.x=p[0]; a.y=p[1];
+      }
     }
 
     /* ---------------- 尸体 / 幽灵的公共查询 ---------------- */
@@ -719,7 +763,7 @@
     }
     function syncDevUi(){
       if(SIM_RUN)return;
-      const on=!!(G&&(G.dev||G.spectMode));
+      const on=!!(G&&(G.dev||(G.spectMode&&G.spectDev!==false)));
       const dev=document.getElementById('dev');
       if(dev)dev.classList.toggle('hide',!on);
       const dl=document.getElementById('devline');
@@ -802,8 +846,11 @@
       if(a&&a.drag!=null)return DRAG_SPEED;
       let sp=MOVE_SPEED;
       if(a&&a.rushT>0){
-        const R=SKSanity.RUSH, frac=R.decay?Math.max(0,Math.min(1,a.rushT/Math.max(0.01,R.dur||1))):1;
-        sp*=(1+(R.mul-1)*frac);
+        const R=SKSanity.RUSH;
+        const frac=R.decay?Math.max(0,Math.min(1,a.rushT/Math.max(0.01,R.dur||1))):1;
+        const p=R.decayPow||1;
+        const curve=R.decay?(1-Math.pow(1-frac,p)):1;
+        sp*=(1+(R.mul-1)*curve);
       }
       if(G&&G.terminator&&a&&a.alien)sp*=1.5;
       return sp;
@@ -960,8 +1007,9 @@
           +'<span class="pr">'+nm+'</span><span class="pd">'+d.toFixed(0)+' 格</span></button>';
       }).join('');
       [...box.children].forEach(btn=>{btn.onclick=()=>pickPipe(+btn.dataset.pipe);});
+      const mob=global.SKTouch&&SKTouch.isTouchMode();
       document.getElementById('pipe-sub').textContent=
-        '当前：'+roomNameById(from.room)+' 管道口 · 数字键 1–'+opts.length+' 直接选择';
+        '当前：'+roomNameById(from.room)+' 管道口'+(mob?' · 点击选择出口':(' · 数字键 1–'+opts.length+' 直接选择'));
       document.getElementById('pipe').classList.remove('hide');
       SND.interact(); hear(from.x,from.y,'pipe',0.8);
       return true;
@@ -1392,6 +1440,7 @@
       acc+=FRAME_MS; if(ts-acc>FRAME_MS)acc=ts-FRAME_MS;
       const dt=Math.min(0.05,(ts-last)/1000||0); last=ts;
       if(!G.paused&&!G.over&&!G.meet&&!G.inspect) update(dt);
+      else if(global.SKTouch) SKTouch.sync(G);
       const t0=performance.now();
       draw(G.paused?0:dt);
       if(FPS.on)fpsTick(ts,performance.now()-t0);
@@ -1482,6 +1531,35 @@
         }
       }
       // 玩家：活人正常走；幽灵穿墙飘；濒死/被擒不能动。旁观者只移动自己的相机幽灵。
+      const _tj=global.SKTouch&&SKTouch.getJoy();
+      if(_tj&&!G.spectMode&&((DZ)||(me.alive&&!me.downed&&!me.detained)||(!me.alive&&me.ghost))){
+        if(me.doing>0){me.doing=0;me._doing=null;}
+        /* 平滑贴墙滑行：依次试 0.44 / 0.22 / 0.10 步长与单轴贴墙；仍被圆桌/柱子/门框斜角挡住时，
+           尝试 ±28° / ±55° 切向滑行，避免蹭到半格边缘就卡停 */
+        let moved=false;
+        for(const step of [0.44, 0.22, 0.10]){
+          const tx=me.x+_tj.vx*step, ty=me.y+_tj.vy*step;
+          if(freeFly(me)||free(tx,ty)){ me.path=[[tx,ty]]; moved=true; break; }
+          if(Math.abs(_tj.vx)>0.15&&free(tx,me.y)){ me.path=[[tx,me.y]]; moved=true; break; }
+          if(Math.abs(_tj.vy)>0.15&&free(me.x,ty)){ me.path=[[me.x,ty]]; moved=true; break; }
+        }
+        if(!moved&&!freeFly(me)){
+          const baseAng=Math.atan2(_tj.vy,_tj.vx);
+          const mag=Math.min(1,Math.hypot(_tj.vx,_tj.vy));
+          for(const off of [0.49,-0.49,0.96,-0.96]){
+            const a=baseAng+off, tx=me.x+Math.cos(a)*0.18*mag, ty=me.y+Math.sin(a)*0.18*mag;
+            if(free(tx,ty)){ me.path=[[tx,ty]]; moved=true; break; }
+          }
+        }
+        if(!moved) me.path=null;
+        if(Math.abs(_tj.vx)>Math.abs(_tj.vy)) me.dir=_tj.vx>0?'right':'left'; else me.dir=_tj.vy>0?'down':'up';
+        me._faceAng=Math.atan2(_tj.vy,_tj.vx);
+      }
+      if(global.SKTouch&&SKTouch.isTouchMode()&&!G.spectMode){
+        if(me._faceAng==null) me._faceAng=dirAng(me.dir||'right');
+        G.aimX=me.x+Math.cos(me._faceAng)*5;
+        G.aimY=me.y+Math.sin(me._faceAng)*5;
+      }
       if(G.spectMode){
         stepSpect(dt);
       }else if(DZ){
@@ -1499,6 +1577,11 @@
       /* 拖拽声：玩家与 AI 同时结算，低频摩擦和脚步/出刀明确分开（旁观者不发声） */
       if(!G.spectMode)for(const a of G.agents) dragSound(a,dt);
       for(const a of G.agents) if(a.drag!=null)syncDragOf(a);
+      if(global.SKTouch){
+        const items=(!G.spectMode&&me&&!G.meet&&!G.over)?collectInteractions(me):[];
+        const nearBody=!G.spectMode&&me&&me.alive&&!me.downed&&G.agents.some(b=>b!==me&&(b.downed||(!b.alive&&!b.exiled))&&Math.hypot(b.x-me.x,b.y-me.y)<2.4);
+        SKTouch.sync(G,{items,nearBody});
+      }
       // AI：死者变幽灵（只给幽灵/DEV 看，活人看不到就不必模拟）
       if(!DZ)for(const a of G.agents){
         if(a===me&&!G.spectMode)continue;
@@ -2005,10 +2088,9 @@
          白天开会意味着"这一夜到此为止"。 */
       const br=M.rooms.find(r=>r.id==='bridge');
       if(br){
-        for(const a of G.agents){
-          if(!a.alive)continue;
-          const p=randIn(br);
-          a.x=p[0];a.y=p[1];
+        const alive=G.agents.filter(a=>a.alive);
+        placeInBridge(br,alive,G.me);
+        for(const a of alive){
           a.path=null;a.moving=false;a.doing=0;a._doing=null;a.act=null;
           a.drag=null;a.draggedBy=null;a.target=null;
         }
@@ -2185,7 +2267,14 @@
        98×94 的船上只能看到 1/5 宽，找路全靠小地图）。只放宽镜头，不改视野规则。 */
     const VIEW_TILES=21;
     function resize(){
-      cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
+      const rawDpr=window.devicePixelRatio||1;
+      const isMob=!!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches);
+      /* 手机端原生 device-width 下开放至 DPR ≤ 2（封顶 1920×1080，兼顾高分屏清晰度与 60fps 纹理预算） */
+      dpr=isMob
+        ? Math.min(rawDpr, 2, 1920/Math.max(innerWidth,1), 1080/Math.max(innerHeight,1))
+        : Math.min(rawDpr, 2);
+      cv.width=Math.max(1,Math.round(innerWidth*dpr));
+      cv.height=Math.max(1,Math.round(innerHeight*dpr));
       ctx.setTransform(dpr,0,0,dpr,0,0);
       let s;
       if(G&&G.camMode==='map') s=Math.min(innerWidth/M.bounds.w,innerHeight/M.bounds.h)*0.94;
@@ -2237,8 +2326,25 @@
         if(me.downed)return;
         if(me.detained)return;
       }
+      if(global.SKTouch&&SKTouch.isTouchMode()&&!G.spectMode)return;
       clickAt(WX(e.clientX),WY(e.clientY));
     });
+    if(global.SKTouch){
+      SKTouch.mount({
+        interact:()=>{if(G&&G.inspect)closeBodyCard();else interact();},
+        attack:()=>attack(),
+        shoot:()=>shoot(),
+        aimAt:(ang)=>{if(!G||!G.me)return;G.me._faceAng=ang;const d=Math.abs(Math.cos(ang))>=Math.abs(Math.sin(ang))?(Math.cos(ang)>0?'right':'left'):(Math.sin(ang)>0?'down':'up');G.me.dir=d;G.aimX=G.me.x+Math.cos(ang)*5;G.aimY=G.me.y+Math.sin(ang)*5;},
+        sabotage:()=>sabotage(),
+        report:()=>tryReport(),
+        search:()=>{if(G&&G.inspect)closeBodyCard();else searchBody();},
+        drag:()=>toggleDrag(),
+        rescue:()=>rescue(),
+        pause:()=>togglePause(),
+        toggleMute:()=>{SND.setOn(!SND.isOn());toast(SND.isOn()?'音效：开':'音效：关');return SND.isOn();},
+        onJoyRelease:()=>{if(G&&G.me){G.me.path=null;G.me.moving=false;}}
+      });
+    }
     addEventListener('keydown',e=>{
       if(DEAD||!G)return;
       const k=e.key.toLowerCase();
@@ -2978,7 +3084,7 @@
       if(!G.me.alive||G.dev||(!G.spectMode&&lastAlienEvo(G.me)))return true;
       return visibleAt(a.x,a.y);
     }
-    cv.addEventListener('mousemove',e=>{if(DEAD||!G)return;G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);});
+    cv.addEventListener('mousemove',e=>{if(DEAD||!G)return;if(global.SKTouch&&SKTouch.isTouchMode())return;G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);});
     
     /* ---------------- HUD（已拆至 js/view/hud.js#SKHud） ---------------- */
     const _hudCtx={getG:()=>G,M,isSim:()=>SIM_RUN,winPts:WIN_PTS,ghostTaskCap:GHOST_TASK_CAP,roomNameById,seatNo};
@@ -3500,7 +3606,7 @@
       supplies:()=>supplyPoints().map(q=>({kind:q.kind,item:q.item,x:q.x,y:q.y,label:q.label})),
       coverAudit:()=>coverAudit(),
       botLabel:kind=>{const f=M.facility.find(q=>q.kind===kind);
-        return f?botLabelText(f,kind==='secbot'?!!G.secbotDead:!!G.medbotDead):null;},
+        return f?_ensureRender().botLabelText(f,kind==='secbot'?!!G.secbotDead:!!G.medbotDead):null;},
       robots:()=>({
         sec:{used:!!G.secbotUsed,uses:G.secbotUses||0,left:SEC_USES_MAX-(G.secbotUses||0),dead:!!G.secbotDead,t:G.secbotT||0,hp:botHp('secbot'),range:SEC_RANGE,arc:SEC_ARC},
         med:{used:!!G.medbotUsed,dead:!!G.medbotDead,t:G.medbotT||0,cd:G.medbotCD||0,
@@ -3564,7 +3670,7 @@
       lensRank:keys=>SKSanity.LENS.rankedLr(keys),
       lensOrder:keys=>SKSanity.LENS.order(keys),
       alibiReach:(d,dt,v)=>SKSanity.alibiReach(d,dt,v),
-      counterfactualReach:(a,b,dt)=>counterfactualReach(a,b,dt),
+      counterfactualReach:(a,b,dt)=>_ensureMeeting().counterfactualReach(a,b,dt),
       roomCenter:id=>{const r=M.rooms.find(q=>q.id===id);return r&&r.rect?
         [r.rect[0]+r.rect[2]/2,r.rect[1]+r.rect[3]/2]:null;},
       topSusOf:(i,min)=>{const a=G.agents[i];return a?topSus(a,min):null;},
@@ -3746,7 +3852,7 @@
         const L=SKSanity.LENS;
         return disguiseOptions(a).map(o=>({credKey:o.credKey,hot:o.hot||0,lr:L.lr(o.credKey)}));},
       ghostCap:()=>GHOST_TASK_CAP,
-      medbotStun:()=>MEDBOT_REVIVE_STUN,
+      medbotStun:()=>global.SKBots.CONST.MEDBOT_REVIVE_STUN,
       stunOf:i=>{const a=G.agents[i];return a?+((a.stunT||0)).toFixed(2):null;},
       setStun:(i,v)=>{const a=G.agents[i];if(!a)return null;a.stunT=v;return +a.stunT.toFixed(2);},
       sightCfg:()=>Object.assign({},SKSanity.SIGHT),
@@ -3853,6 +3959,10 @@
     Object.assign(global.SKV3,{
       setSfxVolume:v=>SND.setMaster(v),
       getSfxVolume:()=>SND.getMaster(),
+      setFpsEnabled:v=>{ FPS.on=!!v; try{localStorage.setItem('sk_fps',FPS.on?'1':'0');}catch(_){} const e=fpsHud(); if(e)e.style.display=FPS.on?'block':'none'; },
+      getFpsEnabled:()=>!!FPS.on,
+      setSpectDev:v=>{ if(G){ G.spectDev=!!v; syncDevUi(); } },
+      getSpectDev:()=>G?G.spectDev!==false:true,
       togglePauseGame:()=>{ if(G&&!G.over&&!G.meet&&!G.inspect) togglePause(); },
       isPaused:()=>!!(G&&G.paused),
       playSfx:n=>{ const f=SND[n]; if(typeof f==='function'){try{f(0.8);}catch(e){}} }

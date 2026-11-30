@@ -264,7 +264,7 @@
       crop: [70, 80, 640, 620],
       skin: 'dirty',
       spots: [
-        { id: 'tray-1', shape: 'rect', x: 435, y: 155, w: 130, h: 90, order: 1, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
+        { id: 'tray-1', shape: 'rect', x: 435, y: 155, w: 130, h: 68, order: 1, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
         { id: 'tray-2', shape: 'rect', x: 435, y: 225, w: 130, h: 80, order: 2, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
         { id: 'sink', shape: 'rect', x: 315, y: 365, w: 150, h: 110, order: 3, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
         { id: 'cup-utensil', shape: 'rect', x: 135, y: 345, w: 80, h: 90, order: 4, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },

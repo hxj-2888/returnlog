@@ -11,8 +11,7 @@
   'use strict';
 
   const MEET_TPL_KINDS = ['accuse','vote','support','wronglead','grateful','pipe','red','knife',
-    'suspect_pipe','suspect_red','suspect_knife','sabotage','breaker_off','breaker_on',
-    'alibi','defend','defend_vouch','trust','order','vouch_suspect','doubt_report','endorse','contradiction'];
+    'sabotage','bot','breaker','where','deny'];
 
   function create(R) {
     const {
@@ -292,7 +291,11 @@
         /* vouches：已经说出口的公开背书（与 testimony 的指控构成「证言间关系」） */
         vouches:[],
         /* lead[目标席位] = 第一个公开指控他的席位（追责机制要用"谁带的节奏"） */
-        lead:{}};
+        lead:{},
+        /* stance[说话人席位][目标席位] = 'accuse' | 'defend'（同一场会议内态度互斥台账） */
+        stance:{},
+        /* retracted[说话人席位][目标席位] = 1（显式认错撤回后允许改变立场） */
+        retracted:{}};
       /* 尸体还热就有人来报：见过这具尸体的 AI 会想"你怎么这么快就到现场"。
          对异形是主动报告的代价，对人类是"发现得太巧"的合理怀疑。 */
       if(kind==='night'&&victim){
@@ -787,7 +790,7 @@
     function scheduleLeaderOrders(push){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       if(!push||G.leader==null)return;
       const L=G.agents[G.leader];
-      if(!L||!L.alive||L.downed)return;
+      if(!L||!L.alive||L.downed||(!G.spectMode&&L===G.me))return;
       const S=SKSanity.LEADER;
       const nOrders=(S.maxOrders>1&&Math.random()<0.4)?2:1;
       for(let k=0;k<nOrders;k++){
@@ -913,13 +916,54 @@
        buildMeetCtx 里清空）：谁对谁公开支持过就记一笔，此后同一目标的指控一律
        不开口；反过来，已经指控了谁，就不再支持他。
        只记账与拦截，**不改任何判据、权重与语料**；也没有新增概率。 */
-    function stanceMark(a,tgt){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
-      if(!a||tgt==null)return;
-      a._sup=a._sup||{};
-      a._sup[tgt]=1;
+    function ensureStanceCtx(m){ const G=getG();
+      const mm=m||(G&&G.meet);
+      if(!mm)return null;
+      if(!mm.ctx)mm.ctx={};
+      if(!mm.ctx.stance)mm.ctx.stance={};
+      if(!mm.ctx.retracted)mm.ctx.retracted={};
+      return mm.ctx;
     }
-    function stanceSaidSupport(a,tgt){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
-      return !!(a&&a._sup&&tgt!=null&&a._sup[tgt]);
+    function stanceAllows(m,byIdx,tgtIdx,kind){
+      if(byIdx==null||tgtIdx==null||byIdx===tgtIdx)return false;
+      const ctx=ensureStanceCtx(m);
+      if(!ctx)return true;
+      if(ctx.retracted&&ctx.retracted[byIdx]&&ctx.retracted[byIdx][tgtIdx])return true;
+      const cur=ctx.stance[byIdx]&&ctx.stance[byIdx][tgtIdx];
+      if(!cur)return true;
+      if(kind==='accuse'&&cur==='defend')return false;
+      if(kind==='defend'&&cur==='accuse')return false;
+      return true;
+    }
+    function stanceMark(m,byIdx,tgtIdx,kind){ const G=getG();
+      if(byIdx==null||tgtIdx==null||byIdx===tgtIdx)return;
+      const ctx=ensureStanceCtx(m);
+      if(kind==='retract'){
+        if(ctx){
+          if(ctx.stance[byIdx])delete ctx.stance[byIdx][tgtIdx];
+          ctx.retracted[byIdx]=ctx.retracted[byIdx]||{};
+          ctx.retracted[byIdx][tgtIdx]=1;
+        }
+        const a=G&&G.agents?G.agents[byIdx]:null;
+        if(a&&a._sup)delete a._sup[tgtIdx];
+        return;
+      }
+      if(kind!=='accuse'&&kind!=='defend')return;
+      if(ctx&&!stanceAllows(m,byIdx,tgtIdx,kind)){stanceBlock();return;}
+      if(ctx){
+        ctx.stance[byIdx]=ctx.stance[byIdx]||{};
+        ctx.stance[byIdx][tgtIdx]=kind;
+      }
+      if(kind==='defend'){
+        const a=G&&G.agents?G.agents[byIdx]:null;
+        if(a){a._sup=a._sup||{};a._sup[tgtIdx]=1;}
+      }
+    }
+    function stanceSaidSupport(a,tgt){ const G=getG();
+      if(!a||tgt==null)return false;
+      const st=G&&G.meet&&G.meet.ctx&&G.meet.ctx.stance;
+      if(st&&st[a.i]&&st[a.i][tgt]==='defend')return true;
+      return !!(a._sup&&a._sup[tgt]);
     }
     /* 被拦下的"反口"人次 —— 每次「某人本来要支持/指控某个自己已经持相反态度的目标」
        被挡下一次就记一笔。它统计的是**候选决策**，不是最终台词数：
@@ -933,14 +977,16 @@
     function canSupport(a,tgt){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       if(!a||tgt==null)return false;
       if(a.i===tgt)return false;
-      if(a.accuse!=null&&a.accuse===tgt){stanceBlock();return false;}
+      const m=G&&G.meet;
+      if((a.accuse!=null&&a.accuse===tgt)||!stanceAllows(m,a.i,tgt,'defend')){stanceBlock();return false;}
       if(stanceSaidSupport(a,tgt))return false;
       return true;
     }
     /* 指控前的闸：已经公开支持过他 → 不许反口 */
     function canAccuseStance(a,tgt){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       if(!a||tgt==null)return false;
-      if(stanceSaidSupport(a,tgt)){stanceBlock();return false;}
+      const m=G&&G.meet;
+      if(stanceSaidSupport(a,tgt)||!stanceAllows(m,a.i,tgt,'accuse')){stanceBlock();return false;}
       return true;
     }
     /* 软约束（用户说的「尽量不要」）：优先让本场还没表态的人去当支持者 ——
@@ -953,15 +999,18 @@
     }
     /* 会议收尾自检（防回退探针）：**同一个人不许既保某人又咬某人**。
        只读本场真正说出口的两本账 —— 背书 `ctx.vouches` 与辩护 `m.defenseLog` ——
-       与该 AI 的 `accuse` 对照。命中记一次违例；正常应为 0。
+       与该 AI 的 `accuse` / `ctx.stance` 对照。命中记一次违例；正常应为 0。
        它不参与任何判定，只负责在日后有人又开一条"支持"通道时立刻报警。 */
     function auditStance(m){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       if(!m)return 0;
       let bad=0;
+      const st=(m.ctx&&m.ctx.stance)||{};
+      const ret=(m.ctx&&m.ctx.retracted)||{};
       const hit=(by,tgt)=>{
         const a=G.agents[by];
-        if(!a||tgt==null||a.accuse==null||a.accuse!==tgt)return;
-        bad++;
+        if(!a||tgt==null)return;
+        if(ret[by]&&ret[by][tgt])return;
+        if((a.accuse!=null&&a.accuse===tgt)||(st[by]&&st[by][tgt]==='accuse'))bad++;
       };
       const vs=(m.ctx&&m.ctx.vouches)||[];
       for(const v of vs)hit(v.by,v.tgt);
@@ -982,6 +1031,7 @@
     function pushEndorse(push,cands){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       if(!push||!cands||!window.SKLines||typeof SKLines.pool!=='function')return;
       if(!SKLines.pool('endorse','cold'))return;
+      const m=G&&G.meet;
       /* 优先挑本场还没指控过别人的人来背书（软约束，见 preferNeutral） */
       for(const x of preferNeutral(cands)){
         if(!x||x.alien||!x.mind||!x.alive)continue;
@@ -996,7 +1046,7 @@
         if(!subj||subj===x||!subj.alive||subj.downed)continue;
         /* 态度台账：排期时就记，而不是等台词播完 —— 后文「跟票」「收尾」都在
            同一个同步段里决定，晚记一步就会被它们绕过去。 */
-        stanceMark(x,subj.i);
+        stanceMark(m,x.i,subj.i,'defend');
         /* 2026-11-05 二组：背书是**公开事件**，听众当场要收到一条弱正向信任。
            以前只出声、不写分 —— 与 heard_frame 不对称，等于「通道少一条」。
            权重按 MAPPING.cap（15 分）以下的小额计分：只做软证据，压不过任何实证。
@@ -1005,7 +1055,10 @@
           /* 2026-11-18：背书句里有「他{when}在{r}」这种**替别人报位置**的句式，
              {r} 只能来自"我自己亲眼在那间见到他"的那条记忆，不能拿背书者自己的舱室冒充。 */
           const rm=seenRoomOf(x,subj.i);
-          say(x.name,pickLine(x,roomSafePool('endorse',x,!!rm),0,
+          const useMutual=SKLines.pool('mutual_vouch','cold')&&
+            (credOf(x,subj.i)>=0.7||emotionOf(x,subj.i)>=0.35)&&Math.random()<0.5;
+          const cat=useMutual?'mutual_vouch':'endorse';
+          say(x.name,pickLine(x,roomSafePool(cat,x,!!rm),0,
             {t:subj.name,r:rm||'',when:whenWord()}));
           for(const wv of G.agents){
             if(wv===x||!wv.alive||wv.downed||!wv.mind)continue;
@@ -1040,6 +1093,47 @@
       return fillTpl(who||null,SKLines.why(key),
         {r:evRoomName(w),k:SKLines.CLAIM_ACT[w.claimKind]||'动手'});
     }
+    function isUnderPressure(a,accuser){ const G=getG();
+      if(!a)return false;
+      if(publicAccuseHeat(a,a)>=1)return true;
+      if(accuser&&emotionOf(a,accuser.i)<=-0.3)return true;
+      if(a.mind&&a.mind.alert>=0.55)return true;
+      return SKLines.toneOf(a,0.1)==='hot';
+    }
+    function pickPressureDefense(a,accuser,m){
+      const myRoom=alibiOf(a).room;
+      const hasRoom=!!myRoom;
+      const cat=Math.random()<0.45?'self_vouch':'pressure_defend';
+      if(SKLines.pool(cat,'cold')){
+        const pool=roomSafePool(cat,a,hasRoom);
+        if(pool.length)return pickLine(a,pool,0,{r:myRoom||'',when:whenWord(),bias:0.25});
+      }
+      return pickLine(a,'defend',0,{t:accuser?accuser.name:'你',r:myRoom||'',k:alibiOf(a).task||'任务',when:whenWord(),bias:0.2});
+    }
+    function planPressureReply(a,accuser,m){
+      const myRoom=alibiOf(a).room;
+      const canCounter=!!(accuser&&accuser.i!==a.i&&SKLines.pool('counter_accuse','cold')&&
+        stanceAllows(m,a.i,accuser.i,'accuse'));
+      const hotOrGrudge=!!(accuser&&(emotionOf(a,accuser.i)<=-0.3||
+        (a.trait&&a.trait.aggr>=55&&Math.random()<0.5)||Math.random()<0.35));
+      if(canCounter&&hotOrGrudge){
+        stanceMark(m,a.i,accuser.i,'accuse');
+        return ()=>{
+          const pool=roomSafePool('counter_accuse',a,!!myRoom);
+          const line=pool.length
+            ?pickLine(a,pool,0,{t:accuser.name,r:myRoom||'',when:whenWord(),bias:0.25})
+            :pickPressureDefense(a,accuser,m);
+          say(a.name,line);
+        };
+      }
+      const pressured=isUnderPressure(a,accuser);
+      return ()=>{
+        const line=pressured
+          ?pickPressureDefense(a,accuser,m)
+          :flavor(a,'defend',{t:accuser?accuser.name:'你',r:myRoom||'',k:alibiOf(a).task||'任务',when:whenWord()});
+        say(a.name,line);
+      };
+    }
     function defenseClause(a,m){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       const seen=seenNames(a,{aliveOnly:true});
       /* 辩护三种口（2026-11-03 内联池迁移）：有同行人 → 请他作证；
@@ -1051,6 +1145,10 @@
       const myRoom=alibiOf(a).room;
       if(seen.length)return pickLine(a,'respond_witness',0,
         {u:seen[0].name,r:myRoom,when:whenWord()});
+      if(SKLines.pool('pressure_defend','cold')&&
+        (publicAccuseHeat(a,a)>=1||(a.mind&&a.mind.alert>=0.45))&&Math.random()<0.45){
+        return pickPressureDefense(a,null,m);
+      }
       if(a.mind&&a.mind.alert>0.5)return pickLine(a,'heard_deny',0,
         {r:myRoom,when:whenWord()});
       /* 2026-11-08 修：自述舱室 == 案发舱室时，`respond_alone` 的
@@ -1104,8 +1202,9 @@
         .replace(/[，、；。\s]+$/,'').trim();if(s)parts.push(s);};
       const stem=()=>pickLine(a,'stem_room',0,
         {r:f.room,when:whenWord(),k:f.task||'任务'});
-      if(f.witnesses.length){
-        const w0=f.witnesses[0],wm=seenRoomOf(a,w0.i);
+      const w0=f.witnesses.find(w=>stanceAllows(m,a.i,w.i,'defend')&&a.accuse!==w.i);
+      if(w0){
+        const wm=seenRoomOf(a,w0.i);
         addFrag(pickLine(a,roomSafePool('mate_clause',a,!!wm),0,
           {r:wm||'',t:w0.name,when:whenWord()}));
         addFrag(stem());
@@ -1120,7 +1219,8 @@
         else addFrag(pickLine(a,'task_none_clause',0,{}));
       }
       let line=(parts.length?parts.join('。')+'。':'');
-      const why=a.accuse!=null?(a.accuseWhy||evidenceReason(a,a.accuse)):null;
+      const canAccTail=a.accuse!=null&&stanceAllows(m,a.i,a.accuse,'accuse');
+      const why=canAccTail?(a.accuseWhy||evidenceReason(a,a.accuse)):null;
       /* 2026-11-01：异形也会**公开指控**（诬陷），不再限制 !a.alien。
          伪证的措辞和真目击一字不差 —— 听众无从分辨，这正是诬陷的意义。 */
       if(why){
@@ -1135,31 +1235,36 @@
         const detail=evClause(why);
         if(((a.i+a.accuse)%3)!==0)tail+='——'+detail;
         line+=' '+tail+'。我投'+nameOf(a.accuse)+'。';
+        stanceMark(m,a.i,a.accuse,'accuse');
         /* 真人说完证据会顺手甩一句号召/态度（"直接票了""铁狼无疑"）。
            35% 概率补一句，避免每条都拖长。 */
         if(Math.random()<0.35)line+=' '+flavor(a,'call',{t:nameOf(a.accuse)});
       }
       const sawVictim=vi?seenNames(a).find(w=>w===vi.a):null;
       if(sawVictim)line+=' '+vi.name+'从我那边经过，当时还没事。';
-      else if(!a.alien&&a.accuse!=null&&a.suspect!=null&&vi){
+      else if(!a.alien&&canAccTail&&a.suspect!=null&&vi){
+        stanceMark(m,a.i,a.accuse,'accuse');
         line+=' 我看见'+nameOf(a.accuse)+'对'+vi.name+'动了手。';
       }
       return line;
     }
     function pickChallenge(claims,cands){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
+      const m=G&&G.meet;
       for(const s of claims){
-        const c=cands.find(x=>x!==s.a&&alibiOf(x).room===s.room&&!seenNames(x).includes(s.a));
+        const c=cands.find(x=>x!==s.a&&alibiOf(x).room===s.room&&!seenNames(x).includes(s.a)&&
+          stanceAllows(m,x.i,s.a.i,'accuse'));
         if(c)return {c,s,kind:'doubt'};
       }
       for(const s of claims){
         /* 2026-11-18：支持与指控互斥 —— 已经要投这个人的人，不能再跳出来替他作证
            （"一会说支持、一会说他是异形"就是这么来的）。 */
-        const c=cands.find(x=>x!==s.a&&x.accuse!==s.a.i&&seenNames(x).includes(s.a));
+        const c=cands.find(x=>x!==s.a&&x.accuse!==s.a.i&&seenNames(x).includes(s.a)&&
+          stanceAllows(m,x.i,s.a.i,'defend')&&stanceAllows(m,s.a.i,x.i,'defend'));
         if(c)return {c,s,kind:'support'};
       }
       const s=claims[claims.length-1];
       if(!s)return null;
-      const c=cands.find(x=>x!==s.a);
+      const c=cands.find(x=>x!==s.a&&stanceAllows(m,x.i,s.a.i,'accuse'));
       return c?{c,s,kind:'ask'}:null;
     }
     function challengeText(ch){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
@@ -1274,6 +1379,8 @@
       if(a.accuse==null)return null;
       const t=G.agents[a.accuse];
       if(!t||!t.alive||t.downed)return null;
+      if(!stanceAllows(m,a.i,t.i,'accuse')){stanceBlock();return null;}
+      stanceMark(m,a.i,t.i,'accuse');
       const why0=a.accuseWhy||evidenceReason(a,a.accuse);
       const core=evidenceCore(a,why0,t,m);
       const lead=core.lead;
@@ -1354,14 +1461,17 @@
         liar=aliens[Math.floor(Math.random()*aliens.length)];
       }
       if(!liar)return out;
-      /* 绝不构陷已经认出的队友；只把水泼到非队友身上 */
-      const targets=pool.filter(x=>x!==liar&&(!vi||x!==vi.a)&&!isMate(liar,x.i));
+      /* 绝不构陷已经认出的队友；只把水泼到非队友身上（同时遵守同场态度互斥） */
+      const targets=pool.filter(x=>x!==liar&&(!vi||x!==vi.a)&&!isMate(liar,x.i)&&
+        stanceAllows(m,liar.i,x.i,'accuse'));
       if(!targets.length)return out;
       let tgt=null;
-      if(counter&&sureAcc&&sureAcc.alive&&!sureAcc.downed&&sureAcc!==liar&&Math.random()<0.65)tgt=sureAcc;
+      if(counter&&sureAcc&&sureAcc.alive&&!sureAcc.downed&&sureAcc!==liar&&
+        stanceAllows(m,liar.i,sureAcc.i,'accuse')&&Math.random()<0.65)tgt=sureAcc;
       /* 顺势构陷与被公开指控后的反咬（只读公开指控信息，不读内心） */
       if(!tgt){
-        const back=G.agents.find(x=>x&&x!==liar&&x.alive&&!x.downed&&!isMate(liar,x.i)&&x.accuse===liar.i);
+        const back=G.agents.find(x=>x&&x!==liar&&x.alive&&!x.downed&&!isMate(liar,x.i)&&
+          x.accuse===liar.i&&stanceAllows(m,liar.i,x.i,'accuse'));
         if(back)tgt=back;
       }
       if(!tgt){
@@ -1370,6 +1480,7 @@
       }
       if(!tgt)tgt=targets[Math.floor(Math.random()*targets.length)];
       if(!tgt)return out;
+      stanceMark(m,liar.i,tgt.i,'accuse');
       /* 协同指控：人类占多数时触发率更高；平时说软话，反咬或 hardLine 命中才说硬话 */
       const humanAlive=pool.filter(x=>!x.alien).length;
       const coRate=humanAlive>aliens.length?SKSanity.COFRAME.chance:SKSanity.COFRAME.minorityChance;
@@ -1388,7 +1499,7 @@
          "1 个已认出队友帮腔"。frame.ally 仍指向第一个，兼容既有渲染与门禁。 */
       const allies=[];
       if(coOn){
-        const others=aliens.filter(x=>x!==liar&&x!==tgt);
+        const others=aliens.filter(x=>x!==liar&&x!==tgt&&stanceAllows(m,x.i,tgt.i,'accuse'));
         /* 优先让认出 liar 的队友帮腔，其余异形按池子顺序补位 */
         others.sort((p,q)=>(isMate(q,liar.i)?1:0)-(isMate(p,liar.i)?1:0));
         for(const x of others){
@@ -1396,7 +1507,8 @@
           allies.push(x);
         }
       }else{
-        const one=pool.find(x=>x.alien&&x!==liar&&x!==tgt&&isMate(x,liar.i));
+        const one=pool.find(x=>x.alien&&x!==liar&&x!==tgt&&isMate(x,liar.i)&&
+          stanceAllows(m,x.i,tgt.i,'accuse'));
         if(one)allies.push(one);
       }
       const ally=allies[0]||null;
@@ -1408,6 +1520,7 @@
       if(coOn)for(const x of allies){
         x.accuse=tgt.i;
         x.accuseWhy={kind:kind,room:null,reason:'协同附议',fake:true};
+        stanceMark(m,x.i,tgt.i,'accuse');
       }
       const own=alibiOf(liar), tf=alibiOf(tgt);
       /* 管道只存在 4 个舱室：构陷目标自述的房间如果没有管道口，
@@ -1433,7 +1546,10 @@
       const frame={by:liar.i,target:tgt.i,kind:kind,room:room,ownRoom:own.room,
         sureKind:sureKind,text:rebut,reaffirm:null,response:null,caught:null,
         ally:ally?ally.i:null,allyText:null,co:allies.map(x=>x.i)};
-      if(ally&&ally.accuse!==liar.i){
+      if(ally&&ally.accuse!==liar.i&&
+        stanceAllows(m,ally.i,tgt.i,'accuse')&&stanceAllows(m,ally.i,liar.i,'defend')){
+        stanceMark(m,ally.i,tgt.i,'accuse');
+        stanceMark(m,ally.i,liar.i,'defend');
         /* 同上：确证过说谎者的人不会反过来替他背书 */
         frame.allyText='我'+whenWord()+'在'+alibiOf(ally).room+'，我也看见了：'+tgt.name+
           (kind==='saw_pipe'?'钻进了管道':'身上带着刚出刀的红光')+'。'+liar.name+'没撒谎。';
@@ -1446,12 +1562,19 @@
       /* 反咬目标如果不是证人，让它自己回应（不读阵营，谁被点名谁说话） */
       if(tgt!==sureAcc&&(tgt!==G.me||G.spectMode)){
         const tRoom=alibiOf(tgt).room;
-        frame.response=kind==='saw_pipe'
-          ?'我没钻过管道。那会儿我在'+tRoom+'，谁能给我作证？'
-          :'我身上没有红光。那会儿我在'+tRoom+'，别只凭一句话。';
+        if(!tgt.alien&&SKLines.pool('pressure_defend','cold')&&
+          (publicAccuseHeat(tgt,tgt)>=1||emotionOf(tgt,liar.i)<=-0.3)&&Math.random()<0.5){
+          frame.response=pickPressureDefense(tgt,liar,m);
+        }else{
+          frame.response=kind==='saw_pipe'
+            ?'我没钻过管道。那会儿我在'+tRoom+'，谁能给我作证？'
+            :'我身上没有红光。那会儿我在'+tRoom+'，别只凭一句话。';
+        }
       }
       /* 真目击者不吃这一套：重申自己看见的是谁 */
-      if(counter&&sureAcc&&(sureAcc!==G.me||G.spectMode)&&sureAcc.alive&&!sureAcc.downed){
+      if(counter&&sureAcc&&(sureAcc!==G.me||G.spectMode)&&sureAcc.alive&&!sureAcc.downed&&
+        stanceAllows(m,sureAcc.i,liar.i,'accuse')){
+        stanceMark(m,sureAcc.i,liar.i,'accuse');
         const knownRoom=sureKn&&sureKn.known&&sureKn.known.room;
         const wRoom=kind==='saw_pipe'&&knownRoom?roomNameById(knownRoom):alibiOf(sureAcc).room;
         const act=kind==='saw_pipe'?'钻管道':'带着红光';
@@ -1463,8 +1586,10 @@
          没有任何记录（checked=0）的听众闭嘴 —— 不再拿过期位置定罪。 */
       for(const w of G.agents){
         if(w===liar||w===tgt||w===sureAcc||!w.alive||w.downed||w.alien||!w.mind)continue;
+        if(!stanceAllows(m,w.i,liar.i,'accuse'))continue;
         const r=checkAlibi(w,liar.i,own.roomId,null,null,null);
         if(r.checked===0||r.match)continue;
+        stanceMark(m,w.i,liar.i,'accuse');
         const seen=roomNameById(r.evidence.room);
         const tw=SKSanity.alibiTimeWord(r.age);
         frame.caught={i:w.i,e:r.evidence,age:r.age,
@@ -1510,6 +1635,9 @@
       out.lines.push(()=>say(liar.name,rebut));
       if(frame.allyText)out.lines.push(()=>say(ally.name,frame.allyText));
       allies.slice(1).forEach(x=>{
+        if(!stanceAllows(m,x.i,tgt.i,'accuse')||!stanceAllows(m,x.i,liar.i,'defend'))return;
+        stanceMark(m,x.i,tgt.i,'accuse');
+        stanceMark(m,x.i,liar.i,'defend');
         out.lines.push(()=>say(x.name,'我'+whenWord()+'在'+alibiOf(x).room+'，我也看见了：'+tgt.name+
           (kind==='saw_pipe'?'钻进了管道':'身上带着刚出刀的红光')+'。'+liar.name+'没撒谎。'));
       });
@@ -1565,7 +1693,7 @@
       if(!q||q.age>10||q.reporter==null)return null;
       const rp=G.agents[q.reporter];
       if(!rp||!rp.alive||rp.downed)return null;
-      const pool=cands.filter(x=>x.alien&&x!==rp);
+      const pool=cands.filter(x=>x.alien&&x!==rp&&stanceAllows(m,x.i,rp.i,'accuse'));
       if(!pool.length)return null;
       if(Math.random()>0.4)return null;
       const by=pool[Math.floor(Math.random()*pool.length)];
@@ -1589,16 +1717,17 @@
         if(used.has(x.i))return false;
         return Object.keys(x.mates||{}).some(k=>{
           const t=G.agents[+k];
-          return t&&t.alien&&t.alive&&!t.downed&&t!==x;
+          return t&&t.alien&&t.alive&&!t.downed&&t!==x&&stanceAllows(m,x.i,t.i,'accuse');
         });
       });
       if(!liar)return out;
       const mates=Object.keys(liar.mates||{}).map(Number).filter(i=>{
         const t=G.agents[i];
-        return t&&t.alien&&t.alive&&!t.downed&&t!==liar;
+        return t&&t.alien&&t.alive&&!t.downed&&t!==liar&&stanceAllows(m,liar.i,i,'accuse');
       });
       if(!mates.length)return out;
       const mate=G.agents[mates[Math.floor(Math.random()*mates.length)]];
+      stanceMark(m,liar.i,mate.i,'accuse');
       const kind=Math.random()<0.5?'saw_pipe':'saw_red';
       let room=alibiOf(mate).room;
       if(kind==='saw_pipe'){
@@ -1673,6 +1802,16 @@
           try{fn();if(G.simStats)
             G.simStats.discussLines=(G.simStats.discussLines||0)+1;}catch(e){}}
         :(fn)=>agenda.push(fn);
+      /* 先发制人目标先锁定立场，避免后续 deception / doubt / defend 互相打架 */
+      if(m.kind!=='pre'&&m.ctx&&m.ctx.opening&&m.ctx.opening.by&&m.ctx.opening.target!=null){
+        const ob0=m.ctx.opening.by, otIdx=m.ctx.opening.target;
+        if(ob0.alive&&!ob0.downed&&G.agents[otIdx]&&G.agents[otIdx].alive){
+          stanceMark(m,ob0.i,otIdx,'accuse');
+          for(const x of (m.ctx.opening.allies||[])){
+            if(x&&x.alive&&!x.downed)stanceMark(m,x.i,otIdx,'accuse');
+          }
+        }
+      }
       /* 会议欺骗要先算：说谎者的投票目标要在大厅指控那一轮之前定下来 */
       const sureAcc=cands.find(a=>!a.alien&&bestKnownTarget(a));
       const deception=planAlienDeception(m,cands,sureAcc);
@@ -1686,8 +1825,12 @@
          辩护记账也放在这里：批量模拟没有台词排期，但「谁保过谁」必须记上，
          否则翻身份后的回溯追责在 sim 里永远不触发。 */
       const humanDefend=decideHumanDefend(cands);
-      if(humanDefend)defenseNote(humanDefend.by,humanDefend.target);
+      if(humanDefend){
+        stanceMark(m,humanDefend.by.i,humanDefend.target.i,'defend');
+        defenseNote(humanDefend.by,humanDefend.target);
+      }
       const alienDoubt=decideAlienDoubt(m,cands);
+      if(alienDoubt)stanceMark(m,alienDoubt.by.i,alienDoubt.reporter.i,'accuse');
       if(G.simMode&&SIM_NO_DISCUSS)return;   /* A/B：还原旧模拟口径 */
       if(m.kind==='pre'){
         push(()=>sysSay('第 1 天 · 公开讨论 '+D+' 秒：先认识彼此、报第一站，讨论完直接进入第 1 夜。'));
@@ -1730,24 +1873,29 @@
         const ot=ob?G.agents[m.ctx.opening.target]:null;
         const openingFn=(ob&&ot)?(()=>{
           if(!ob.alive||ob.downed||!ot.alive)return;
-          const l=pickLine(ob,'alien_open_accuse',0,
-            {t:ot.name,r:alibiOf(ot).room,when:whenWord()});
-          if(l)say(ob.name,l);
-          /* 定调传闻：只写 sus，绝不写 known；手上有确证的人免疫构陷。 */
-          const ev={kind:'heard_frame_opening',x:0,y:0,room:m.ctx.opening.room,
-            conf:0.55,src:'speech',subj:ot.i,by:ob.i};
-          for(const w of G.agents){
-            if(w===ob||w.alien||!w.alive||w.downed||!w.mind)continue;
-            if(w.mind.known&&w.mind.known[ot.i])continue;
-            susAdd(w,ot.i,SKSanity.FIRST.wgt*SKSanity.reliaMul(reliaOf(w,ob.i)),
-              'heard_frame_opening',ev);
+          if(stanceAllows(m,ob.i,ot.i,'accuse')){
+            stanceMark(m,ob.i,ot.i,'accuse');
+            const l=pickLine(ob,'alien_open_accuse',0,
+              {t:ot.name,r:alibiOf(ot).room,when:whenWord()});
+            if(l)say(ob.name,l);
+            /* 定调传闻：只写 sus，绝不写 known；手上有确证的人免疫构陷。 */
+            const ev={kind:'heard_frame_opening',x:0,y:0,room:m.ctx.opening.room,
+              conf:0.55,src:'speech',subj:ot.i,by:ob.i};
+            for(const w of G.agents){
+              if(w===ob||w.alien||!w.alive||w.downed||!w.mind)continue;
+              if(w.mind.known&&w.mind.known[ot.i])continue;
+              susAdd(w,ot.i,SKSanity.FIRST.wgt*SKSanity.reliaMul(reliaOf(w,ob.i)),
+                'heard_frame_opening',ev);
+            }
+            deliverTestimony(m,ob.i);
           }
-          deliverTestimony(m,ob.i);
           /* 附议者：同一靶子、递减权重（复用 COFRAME 的 extraWgtDecay 口径），
              台词走独立语料池，不把句子写在调用处。 */
           let k=0;
           for(const x of m.ctx.opening.allies){
             if(!x.alive||x.downed)continue;
+            if(!stanceAllows(m,x.i,ot.i,'accuse'))continue;
+            stanceMark(m,x.i,ot.i,'accuse');
             k++;
             const el=pickLine(x,'alien_open_echo',0,
               {t:ot.name,r:alibiOf(ot).room,when:whenWord()});
@@ -1779,19 +1927,23 @@
           /* 2026-11-02 用户裁定：**白天回会议室、夜晚远程**。
              白天是真的把所有人传送到中央会议室（dawn() 负责刷位置）并打断任务；
              夜晚则是频道连线，人不离岗。 */
-          push(()=>sysSay(m.kind==='day'?'天亮了，全员回中央会议室集合。':'没有尸体，但有人按下了会议铃。'));
+          push(()=>sysSay(m.kind==='pre'?'航行简报：全员核对任务分工，讨论结束后进入第 1 夜。':(m.kind==='day'?'天亮了，全员回中央会议室集合。':'没有尸体，但有人按下了会议铃。')));
         }
         /* 没抢到第一句的先发制人者：紧跟着报案信息把矛头指出来（仍是前几句）。 */
         if(openingFn&&!openingPushed){ push(openingFn); openingPushed=true; }
         if(m.ctx.quick&&m.ctx.quick.age<=10&&m.ctx.quick.reporter!=null){
           const rp=G.agents[m.ctx.quick.reporter];
-          const q=cands.find(x=>!x.alien&&((x.mind&&x.mind.sus[m.ctx.quick.reporter])||0)>=0.2);
+          const q=cands.find(x=>!x.alien&&((x.mind&&x.mind.sus[m.ctx.quick.reporter])||0)>=0.2&&
+            stanceAllows(m,x.i,m.ctx.quick.reporter,'accuse'));
           /* 措辞（2026-11-02）：被报的人只是**倒地**时不能说"尸体"——那是玩家一眼就能
              看穿的出戏点。`vi.dead` 决定用"尸体"还是"人"。 */
           const deadWord=!(m.ctx.victimInfo&&!m.ctx.victimInfo.dead);
           const bodyW=deadWord?'尸体':'人';
-          if(rp&&q)push(()=>say(q.name,pickLine(q,'quick_report_doubt',0,
-            {t:rp.name,k:bodyW,r:vi?vi.room:'现场',when:whenWord()})));
+          if(rp&&q){
+            stanceMark(m,q.i,rp.i,'accuse');
+            push(()=>say(q.name,pickLine(q,'quick_report_doubt',0,
+              {t:rp.name,k:bodyW,r:vi?vi.room:'现场',when:whenWord()})));
+          }
         }
         /* 异形也会跟着起哄：同样咬「来太快」的报案者，把水搅浑（只进传闻嫌疑，不写确证） */
         if(alienDoubt)push(()=>say(alienDoubt.by.name,pickLine(alienDoubt.by,
@@ -1831,6 +1983,10 @@
         for(const a of cands)takeOpen(a);
         for(const a of speakers){
           m.ctx.claims.push({a,room:alibiOf(a).room});
+          if(a.accuse!=null&&(a.accuseWhy||evidenceReason(a,a.accuse))&&
+            stanceAllows(m,a.i,a.accuse,'accuse')){
+            stanceMark(m,a.i,a.accuse,'accuse');
+          }
           push(()=>say(a.name,alibiLine(a,m)));
         }
         /* 2026-11-08：领袖指令与背书挪到**讨论前段**（刚报完位置）。
@@ -1844,31 +2000,44 @@
            （doubt_room / alien_dodge / defenseClause），不新增模板、不产生新分数。 */
         const con=m.ctx.contra;
         if(con&&con.w&&con.a&&con.w!==G.me&&con.a!==G.me&&
-          con.w.alive&&con.a.alive&&!con.a.downed){
+          con.w.alive&&con.a.alive&&!con.a.downed&&
+          stanceAllows(m,con.w.i,con.a.i,'accuse')){
+          stanceMark(m,con.w.i,con.a.i,'accuse');
           const tw=SKSanity.alibiTimeWord(con.age);
           push(()=>say(con.w.name,'我'+tw+'在'+con.seen+'看见'+con.a.name+'了。'+
             '你说你在'+alibiOf(con.a).room+'？对不上。'));
-          push(()=>say(con.a.name,con.a.alien
-            ?pickLine(con.a,'alien_dodge',0,
-              {u:(m.ctx.victimInfo?m.ctx.victimInfo.name:'那件事'),r:alibiOf(con.a).room,when:whenWord()})
-            :defenseClause(con.a,m)));
+          if(con.a.alien){
+            push(()=>say(con.a.name,pickLine(con.a,'alien_dodge',0,
+              {u:(m.ctx.victimInfo?m.ctx.victimInfo.name:'那件事'),r:alibiOf(con.a).room,when:whenWord()})));
+          }else if(isUnderPressure(con.a,con.w)&&Math.random()<0.6){
+            push(planPressureReply(con.a,con.w,m));
+          }else{
+            push(()=>say(con.a.name,defenseClause(con.a,m)));
+          }
         }
         /* ---- 跨会议口供（F6，2026-11-01）：**只记不判** ----
            真人记得「你上次说你在引擎室」。这里只允许把它说出来，
            **绝不产生任何 `sus`**：昨晚在引擎室、今晚在配电室本来就正常，
            再给权重就是又一处量词错误（同 2026-11-01 那条教训）。 */
-        for(const a of speakers){
-          const al=alibiOf(a);
-          const h=(a.mind&&a.mind.claimHist)||[];
-          const prev=h.length?h[h.length-1]:null;
-          if(prev&&prev.room&&prev.room!==al.room){
-            const other=cands.find(x=>x!==a);
-            if(other)push(()=>say(other.name,pickLine(other,'claim_recall',0,
-              {t:a.name,r:al.room,r2:prev.room,when:whenWord()})));
-            (m.ctx.claimNotes=m.ctx.claimNotes||[]).push({who:a.i,prev:prev.room,now:al.room});
-            if(G.simStats)G.simStats.claimRecall=(G.simStats.claimRecall||0)+1;
+        if(m.kind!=='pre'){
+          let recalled=false;
+          for(const a of speakers){
+            const al=alibiOf(a);
+            const h=(a.mind&&a.mind.claimHist)||[];
+            const prev=h.length?h[h.length-1]:null;
+            if(!recalled&&prev&&prev.room&&prev.room!==al.room){
+              const other=cands.find(x=>x!==a&&stanceAllows(m,x.i,a.i,'accuse'));
+              if(other){
+                stanceMark(m,other.i,a.i,'accuse');
+                push(()=>say(other.name,pickLine(other,'claim_recall',0,
+                  {t:a.name,r:al.room,r2:prev.room,when:whenWord()})));
+                recalled=true;
+              }
+              (m.ctx.claimNotes=m.ctx.claimNotes||[]).push({who:a.i,prev:prev.room,now:al.room});
+              if(G.simStats)G.simStats.claimRecall=(G.simStats.claimRecall||0)+1;
+            }
+            recordClaim(a,al);
           }
-          recordClaim(a,al);
         }
         const asker=cands[3]||cands[0];
         if(G.me.alive&&!G.me.downed&&!G.spectMode){
@@ -1877,6 +2046,12 @@
         }
         const ch=pickChallenge(m.ctx.claims,cands);
         if(ch){
+          if(ch.kind==='support'){
+            stanceMark(m,ch.c.i,ch.s.a.i,'defend');
+            stanceMark(m,ch.s.a.i,ch.c.i,'defend');
+          }else{
+            stanceMark(m,ch.c.i,ch.s.a.i,'accuse');
+          }
           /* 把"谁质疑了谁"记进会议上下文（只读旁路）：
              门禁由此可以**结构化**地断言对质链路，而不是拿台词字面去猜 ——
              语料扩到上千行之后，钉死某个措辞的断言必然会随机失效。 */
@@ -1893,6 +2068,7 @@
           const t2=G.agents[rt];
           a._retract=null;
           if(!t2||t2.alive)continue;
+          stanceMark(m,a.i,rt,'retract');
           push(()=>say(a.name,pickLine(a,'retract',0,{t:t2.name})));
         }
         /* 先发制人的主 liar 与附议者已经由 `openingFn` 说过台词，
@@ -1908,7 +2084,8 @@
            排序再加一条"没开过口的优先"，把第三次开口的机会往后分。 */
         const voiced=a=>a.accuse!=null&&!!(a.accuseWhy||evidenceReason(a,a.accuse));
         const accusers=cands.filter(a=>a.accuse!=null&&!openIds.has(a.i)&&!voiced(a)&&
-          G.agents[a.accuse]&&G.agents[a.accuse].alive&&a.accuse!==a.i)
+          G.agents[a.accuse]&&G.agents[a.accuse].alive&&a.accuse!==a.i&&
+          stanceAllows(m,a.i,a.accuse,'accuse'))
           .sort((x,y)=>{
             const sx=(x.alien?0:2)+(x.suspect!=null?2:0)+(x.accuseWhy?1:0)+
               (speakers.indexOf(x)<0?1:0);
@@ -1917,6 +2094,7 @@
             return sy-sx;
           }).slice(0,Math.max(1,SPE.accuseSpeakers|0));
         for(const a of accusers){
+          stanceMark(m,a.i,a.accuse,'accuse');
           /* 说出口的这一刻才把证言发给听众 —— 早投的人正是在这里改票 */
           push(()=>{const l=accuseLine(a,m);if(l){say(a.name,l);deliverTestimony(m,a.i);}});
           /* 情绪写入：被当众指控的人记指控者一笔仇 —— 下次会议他大概率反咬 */
@@ -1934,12 +2112,14 @@
             for(const k in a.mind.why){
               const arr=a.mind.why[k]||[];
               const it=arr[arr.length-1];
-              if(it&&(it.kind==='followed'||it.kind==='loot_bullet')){
+              if(it&&(it.kind==='followed'||it.kind==='loot_bullet')&&
+                stanceAllows(m,a.i,+k,'accuse')){
                 reminders.push({a:a,tgt:+k,kind:it.kind});break;
               }
             }
           }
           for(const rm of reminders.slice(0,2)){
+            stanceMark(m,rm.a.i,rm.tgt,'accuse');
             push(()=>{
               const tg=G.agents[rm.tgt];
               if(!tg||!tg.alive||!tg.name)return;
@@ -1958,11 +2138,13 @@
            这里补一次真正的对质：指控者拿被指控者**自己先前的口供**顶他，
            对方必须当场回应 —— 这是真人局里最有戏的一段。 */
         {
-          const cfa=accusers.find(a=>G.agents[a.accuse]&&G.agents[a.accuse].alive);
+          const cfa=accusers.find(a=>G.agents[a.accuse]&&G.agents[a.accuse].alive&&
+            stanceAllows(m,a.i,a.accuse,'accuse'));
           if(cfa){
             const tg=G.agents[cfa.accuse], rm=alibiOf(tg).room;
+            stanceMark(m,cfa.i,tg.i,'accuse');
             push(()=>say(cfa.name,flavor(cfa,'confront',{t:tg.name,r:rm})));
-            push(()=>say(tg.name,flavor(tg,'defend',{t:cfa.name,r:rm,k:alibiOf(tg).task||'任务'})));
+            push(planPressureReply(tg,cfa,m));
           }
         }
         const accused=cands.find(a=>a.accuse!=null&&G.agents[a.accuse]&&G.agents[a.accuse].alive&&
@@ -1970,7 +2152,10 @@
         if(accused)push(()=>say(accused.name,defenseClause(accused,m)));
         /* 有确证的人最后点名：不是"我怀疑"，是"我确定" */
         const sure=sureAcc;
-        if(sure)push(()=>{const l=accuseLine(sure,m);if(l){say(sure.name,l);deliverTestimony(m,sure.i);}});
+        if(sure&&sure.accuse!=null&&stanceAllows(m,sure.i,sure.accuse,'accuse')){
+          stanceMark(m,sure.i,sure.accuse,'accuse');
+          push(()=>{const l=accuseLine(sure,m);if(l){say(sure.name,l);deliverTestimony(m,sure.i);}});
+        }
         /* 异形的反驳 / 反咬紧跟在确证之后；真目击者会再顶回去 */
         for(const fn of deception.lines)push(fn);
         /* 异形的伪证同样要"说出口"才算数：和人类走同一条时间线（不对等的话，
@@ -1996,7 +2181,7 @@
             const accuser=cands.find(x=>x!==mate&&x.accuse===mate.i);
             if(accuser&&!defended.has(mate.i)){
               defended.add(mate.i);
-              stanceMark(def,mate.i);
+              stanceMark(m,def.i,mate.i,'defend');
               for(const w of G.agents){
                 if(w.alien||!w.alive||w.downed||!w.mind)continue;
                 if(w.mind.known&&w.mind.known[mate.i])susAdd(w,def.i,2,'defended_suspect');
@@ -2015,13 +2200,18 @@
           /* 主动保人的话术（2026-11-03 内联池迁移）：这是 game.js 里**最后一处**数组式
              台词池。搬走之后门禁按源码扫描钉住「不许再把句子写在调用处」。 */
           /* 2026-11-20：辩护也是公开支持，记进台账，后文「跟票 / 收尾」就不会再点名他。 */
-          stanceMark(humanDefend.by,humanDefend.target.i);
-          push(()=>say(humanDefend.by.name,pickLine(humanDefend.by,
-            /* 同上（2026-11-18）：「先别投他，他昨晚就在{r}干活」——
-               辩护者没在别的舱室见过他，就不许报那个舱室。 */
-            roomSafePool('human_defend',humanDefend.by,!!seenRoomOf(humanDefend.by,humanDefend.target.i)),0,
-            {t:humanDefend.target.name,r:seenRoomOf(humanDefend.by,humanDefend.target.i)||'',
-             when:whenWord()})));
+          stanceMark(m,humanDefend.by.i,humanDefend.target.i,'defend');
+          push(()=>{
+            const rm=seenRoomOf(humanDefend.by,humanDefend.target.i);
+            const useMutual=SKLines.pool('mutual_vouch','cold')&&
+              (emotionOf(humanDefend.by,humanDefend.target.i)>=0.3||Math.random()<0.35);
+            const cat=useMutual?'mutual_vouch':'human_defend';
+            say(humanDefend.by.name,pickLine(humanDefend.by,
+              /* 同上（2026-11-18）：「先别投他，他昨晚就在{r}干活」——
+                 辩护者没在别的舱室见过他，就不许报那个舱室。 */
+              roomSafePool(cat,humanDefend.by,!!rm),0,
+              {t:humanDefend.target.name,r:rm||'',when:whenWord()}));
+          });
           /* 情绪写入：被当众保下的人记辩护者一笔恩 —— 之后更愿意跟他的票 */
           trustAdd(humanDefend.target,humanDefend.by.i,SKSanity.GRATITUDE.defended);
           /* 元推理记账：被保的人日后翻出是异形 → 保他的人要被回溯算账（F2） */
@@ -2039,6 +2229,7 @@
           if(pool.length&&Math.random()<SKTrait.C.followChance(follower)){
             supporter=follower;
             supporter.accuse=tgt.i;
+            stanceMark(m,supporter.i,tgt.i,'accuse');
             push(()=>say(supporter.name,pickLine(supporter,'follow_accuse',0,
               {t:tgt.name,u:a0.name,when:whenWord()})));
           }
@@ -2059,6 +2250,7 @@
              这里只能落到「弃权」那一档，不许反口。 */
           const flip=!!(target&&target.alive&&!canAccuseStance(closer,target.i));
           if(target&&target.alive&&!flip){
+            stanceMark(m,closer.i,target.i,'accuse');
             say(closer.name,pickLine(closer,'closer_accuse',0,{t:target.name}));
           }else if(vi){
             closer._abstain=true;
@@ -2190,8 +2382,10 @@
          抽成局部函数是因为「不是我 + 我在X」同时命中 where 与 deny 两个槽：
          旧写法先走 where 分支并 return，否认永远得不到否认类回应。 */
       const denyReply=()=>{
-        const press=cands.find(w=>w.alien||(G.me&&envEstimate(w,G.me.i).score>=0.3));
+        const press=cands.find(w=>(w.alien||(G.me&&envEstimate(w,G.me.i).score>=0.3))&&
+          stanceAllows(m,w.i,G.me.i,'accuse'));
         if(press){
+          stanceMark(m,press.i,G.me.i,'accuse');
           const where=vi?vi.room:'案发那会儿';
           meetLater(m,600+Math.random()*500,()=>say(press.name,pickLine(press,
             'press_deny',0,{r:where,when:whenWord()})));
@@ -2223,10 +2417,13 @@
           const r=checkAlibi(w,0,sl.where,win.t0,win.t1,win.tRef);
           if(r.checked===0||r.match||(!fullNight&&r.mismatched<2))continue;
           susAddContradiction(w,0,SKSanity.MAPPING.contradiction,'contradiction_player',r.evidence);
-          challenger=w;conflict=r.evidence;conflictAge=r.age;break;
+          if(stanceAllows(m,w.i,G.me.i,'accuse')){
+            challenger=w;conflict=r.evidence;conflictAge=r.age;break;
+          }
         }
       }
       if(challenger&&conflict){
+        stanceMark(m,challenger.i,G.me.i,'accuse');
         const roomClaim=roomNameById(sl.where),roomSeen=roomNameById(conflict.room);
         const tw=SKSanity.alibiTimeWord(conflictAge);
         meetLater(m,650+Math.random()*400,()=>say(challenger.name,pickLine(challenger,
@@ -2265,9 +2462,12 @@
             if(w.alien||!w.mind)continue;
             susAdd(w,0,SKSanity.MAPPING.impossibleClaim,'impossible_claim',ev);
           }
-          const speaker=cands.find(w=>!w.alien&&w.mind);
-          if(speaker)meetLater(m,650+Math.random()*400,()=>say(speaker.name,
-            pickLine(speaker,'impossible_pipe',0,{r:rn})));
+          const speaker=cands.find(w=>!w.alien&&w.mind&&stanceAllows(m,w.i,G.me.i,'accuse'));
+          if(speaker){
+            stanceMark(m,speaker.i,G.me.i,'accuse');
+            meetLater(m,650+Math.random()*400,()=>say(speaker.name,
+              pickLine(speaker,'impossible_pipe',0,{r:rn})));
+          }
           return;
         }
         m.ctx.playerClaims.push({t:evNow(),target:t.i,kind:sl.claim.kind,
@@ -2278,7 +2478,8 @@
           saw_shot:'开枪',saw_sabotage:'破坏设备',saw_bot:'停摆机器人',saw_breaker:'拉闸'}[sl.claim.kind]||'动手';
         /* 读心清零（2026-11-05）：挑「当众硬指认过 t 的人」，不再翻 w.mind.known。 */
         const solidAcc=pubSolidAccusers(t.i);
-        const knownW=cands.find(w=>w!==t&&!w.alien&&solidAcc.indexOf(w.i)>=0);
+        const knownW=cands.find(w=>w!==t&&!w.alien&&solidAcc.indexOf(w.i)>=0&&
+          stanceAllows(m,w.i,t.i,'accuse'));
         /* 同一个量词错误（2026-11-01 一并修）：旧写法取第一条不匹配的记录，
            就可能用 30 秒前的旧位置否定玩家现在提供的证据。 */
         let caught=null;
@@ -2286,12 +2487,14 @@
           const win=claimWindow(sl.when);
           for(const w of cands){
             if(w.alien||!w.mind||bestKnownTarget(w))continue;
+            if(!stanceAllows(m,w.i,G.me.i,'accuse'))continue;
             const r=checkAlibi(w,t.i,sl.claim.room,win.t0,win.t1,win.tRef);
             if(r.checked===0||r.match)continue;
             caught={w:w,e:r.evidence,seen:r.evidence.room,age:r.age}; break;
           }
         }
         if(caught){
+          stanceMark(m,caught.w.i,G.me.i,'accuse');
           susAddContradiction(caught.w,0,SKSanity.MAPPING.contradiction,'contradiction_claim',caught.e);
           const tw=SKSanity.alibiTimeWord(caught.age);
           meetLater(m,600+Math.random()*400,()=>say(caught.w.name,
@@ -2318,21 +2521,27 @@
           pushHeard(w,{by:(G.me?G.me.i:null),tgt:t.i,ev},wg);
         }
         const follower=cands.find(w=>w!==t&&!w.alien&&w.mind&&w.accuse==null&&
-          w.mind.alert>=0.25);
+          w.mind.alert>=0.25&&canAccuseStance(w,t.i));
         if(follower){
           follower.accuse=t.i;
+          stanceMark(m,follower.i,t.i,'accuse');
           meetLater(m,900+Math.random()*400,()=>say(follower.name,
             pickLine(follower,'follow_accuse',0,{t:t.name,u:G.me.name,when:whenWord()})));
         }
         if(knownW){
+          stanceMark(m,knownW.i,t.i,'accuse');
           const k=knownW.accuseWhy, rm=evRoomName(k);
           const act=k.kind==='saw_pipe'?'钻管道':(k.kind==='saw_knife'?'出刀':
             (k.kind==='saw_shot'?'开枪':(k.kind==='saw_red'?'身上带着红光':'破坏了设备')));
           meetLater(m,600+Math.random()*400,()=>say(knownW.name,
             pickLine(knownW,'known_endorse_player',0,{u:G.me.name,t:t.name,r:rm,k:act})));
         }
-        meetLater(m,650+Math.random()*500,()=>say(t.name,pickLine(t,'player_claim_deny',0,
-          {u:G.me.name,k:kindName,r:alibiOf(t).room,when:whenWord()})));
+        if(isUnderPressure(t,G.me)&&Math.random()<0.45){
+          meetLater(m,650+Math.random()*500,planPressureReply(t,G.me,m));
+        }else{
+          meetLater(m,650+Math.random()*500,()=>say(t.name,pickLine(t,'player_claim_deny',0,
+            {u:G.me.name,k:kindName,r:alibiOf(t).room,when:whenWord()})));
+        }
         return;
       }
 
@@ -2343,8 +2552,10 @@
         m.ctx.playerSupport=t.i;
         /* 读心清零（2026-11-05）：谁最可能追问，由**他自己**从可见线索估出来的分数决定，
            不再读他的私有 sus。 */
-        const skeptic=cands.find(w=>w!==t&&!w.alien&&w.alive&&envEstimate(w,t.i).score>=0.3);
+        const skeptic=cands.find(w=>w!==t&&!w.alien&&w.alive&&envEstimate(w,t.i).score>=0.3&&
+          stanceAllows(m,w.i,t.i,'accuse'));
         if(skeptic){
+          stanceMark(m,skeptic.i,t.i,'accuse');
           meetLater(m,600+Math.random()*400,()=>say(skeptic.name,
             pickLine(skeptic,'skeptic_ask',0,{u:G.me.name,t:t.name,
               r:alibiOf(skeptic).room,when:whenWord()})));
@@ -2360,8 +2571,10 @@
         const t=G.agents[sl.accuse];
         if(!t||!t.alive||t.downed)return;
         const solidSame=pubSolidAccusers(t.i);
-        const sameKnown=cands.find(w=>w!==t&&!w.alien&&solidSame.indexOf(w.i)>=0);
+        const sameKnown=cands.find(w=>w!==t&&!w.alien&&solidSame.indexOf(w.i)>=0&&
+          stanceAllows(m,w.i,t.i,'accuse'));
         if(sameKnown){
+          stanceMark(m,sameKnown.i,t.i,'accuse');
           const k=sameKnown.accuseWhy;
           const rm=evRoomName(k);
           const act=k.kind==='saw_pipe'?'钻了管道':(k.kind==='saw_knife'?'出刀':
@@ -2370,11 +2583,15 @@
             '我同意'+G.me.name+'。'+t.name+'在'+rm+act+'，我亲眼看见的——他就是异形。'));
           return;
         }
-        /* 辩护走语料池（2026-11-01）：按性格选 hot/cold，房间名由 alibiOf 注入 */
-        meetLater(m,650+Math.random()*450,()=>say(t.name,
-          flavor(t,'defend',{t:G.me.name,r:alibiOf(t).room,k:alibiOf(t).task||'任务'})));
-        const bw=cands.find(w=>w!==t&&!w.alien&&w.alive&&envEstimate(w,t.i).score>=0.4);
-        if(bw)meetLater(m,1500,()=>say(bw.name,flavor(bw,'call',{t:t.name})));
+        /* 辩护走语料池（2026-11-01）：按性格选 hot/cold，房间名由 alibiOf 注入；
+           受压时走情绪化辩护/反咬（经 planPressureReply 遵守 stanceAllows） */
+        meetLater(m,650+Math.random()*450,planPressureReply(t,G.me,m));
+        const bw=cands.find(w=>w!==t&&!w.alien&&w.alive&&envEstimate(w,t.i).score>=0.4&&
+          canAccuseStance(w,t.i));
+        if(bw){
+          stanceMark(m,bw.i,t.i,'accuse');
+          meetLater(m,1500,()=>say(bw.name,flavor(bw,'call',{t:t.name})));
+        }
         return;
       }
 
@@ -2402,9 +2619,11 @@
       if(sl.vote!=null){
         const t=G.agents[sl.vote];
         if(!t||!t.alive||t.downed)return;
-        const follower=cands.find(w=>w!==t&&!w.alien&&w.mind&&w.mind.alert>=0.25&&w.accuse==null);
+        const follower=cands.find(w=>w!==t&&!w.alien&&w.mind&&w.mind.alert>=0.25&&w.accuse==null&&
+          canAccuseStance(w,t.i));
         if(follower){
           follower.accuse=t.i;
+          stanceMark(m,follower.i,t.i,'accuse');
           meetLater(m,600+Math.random()*500,()=>say(follower.name,
             '我跟'+G.me.name+'一票，'+t.name+'得给个说法。'));
         }else{
@@ -2430,9 +2649,10 @@
           line='我在'+f.room+(f.task?('，把'+f.task+'搞定了'):'')+'。'+
             (f.witnesses[0]?('路上碰到'+f.witnesses[0].name+'。'):'');
         }else if(/谁|怀疑|投|凶手/.test(text)){
-          if(a.accuse!=null)line='我怀疑'+nameOf(a.accuse)+'。'+
-            (a.suspect!=null?'我亲眼看见的。':'他的说法对不上。');
-          else line='我还没定。'+(vi?('我更在意'+vi.name+'倒下的那会儿，谁在'+vi.room+'。'):'你先说说你看到了什么。');
+          if(a.accuse!=null&&stanceAllows(m,a.i,a.accuse,'accuse')){
+            stanceMark(m,a.i,a.accuse,'accuse');
+            line='我怀疑'+nameOf(a.accuse)+'。'+(a.suspect!=null?'我亲眼看见的。':'他的说法对不上。');
+          }else line='我还没定。'+(vi?('我更在意'+vi.name+'倒下的那会儿，谁在'+vi.room+'。'):'你先说说你看到了什么。');
         }else if(/任务|修|进度/.test(text)){
           line='我修了'+a.tIdx+'个，还剩'+Math.max(0,4-a.tIdx)+'个。'+
             (a.doing>0?'正在赶下一个。':'刚跑完一段路。');
@@ -2680,13 +2900,16 @@
       if(vl)vl.textContent=victim?(victim.alive?'濒死者':'死者'):'伤者';
       document.getElementById('m-ph').textContent='讨论';
       const canAct=G.me.alive&&!G.me.downed&&!G.spectMode;
-      const canSkip=canAct||G.spectMode;   /* 旁观者可以快进讨论，但不能发言/投票 */
+      const canSkip=canAct||G.spectMode||!G.me.alive;   /* 旁观者与幽灵可跳过自己等待的讨论 */
       const skipBtn=document.getElementById('m-skip');
       skipBtn.classList.toggle('hide',!canSkip);
-      skipBtn.textContent=G.spectMode?'跳过讨论（旁观）':'跳过讨论';
+      skipBtn.textContent=kind==='pre'?'跳过简报':(G.spectMode||!G.me.alive?'跳过讨论（旁观）':'跳过讨论');
       const inp=document.getElementById('m-text');
+      inp.value='';
       inp.disabled=!canAct;
       inp.placeholder=canAct?'自由发言，回车发送':(G.spectMode?'旁观者只读':'幽灵只能旁观');
+      const tplBox=document.getElementById('m-tpl-btns');
+      if(tplBox)tplBox.scrollLeft=0;
       /* 与输入框同源：不能发言时发送按钮也一并禁用（含投票期结束回到讨论的重置） */
       const sndBtn=document.getElementById('m-send');
       if(sndBtn)sndBtn.disabled=!canAct;
@@ -3020,26 +3243,28 @@
            （实测 48.2% vs 48.9%），等于证言通道照样关闭 —— 那不是这条指令的意思。 */
         drop+=pushHeard(w,it,d.wgt);
         susAdd(w,it.tgt,d.wgt,it.reason,d.ev);
-        if(it.reason==='heard_accuse'&&G.meet){
+        if((it.reason==='heard_accuse'||it.reason==='empty_accuse')&&G.meet){
           /* 公开指控（2026-11-21 用户裁定）：全场每个开会者都能看到 ——
              ① 煽动：每一名公开指控者 → 全场对目标 E+incitePer，累计封顶 inciteCap；
              ② 被指控者对指控者记仇 E（accused）；
              ③ 空口指控（无 accuseWhy 依据）→ 指控者 T −20（全场可见）。 */
           const EM=SKSanity.EMOTE, AX2=SKSanity.AXIS;
           const tgt=G.agents[it.tgt], spk=G.agents[it.by];
-          const inc=(G.meet.ctx.incite||(G.meet.ctx.incite={}));
-          const had=inc[it.tgt]||0;
-          const add=EM.incitePer;
-          const nv=Math.max(EM.inciteCap,Math.min(0,had+add));
-          if(nv!==had){
-            inc[it.tgt]=nv;
-            for(const w2 of G.agents){
-              if(!w2||!w2.alive||w2.downed||w2===tgt||!w2.mind||w2.i===it.by)continue;
-              emoAdd(w2,it.tgt,nv-had,'incite');
+          if(it.reason==='heard_accuse'){
+            const inc=(G.meet.ctx.incite||(G.meet.ctx.incite={}));
+            const had=inc[it.tgt]||0;
+            const add=EM.incitePer;
+            const nv=Math.max(EM.inciteCap,Math.min(0,had+add));
+            if(nv!==had){
+              inc[it.tgt]=nv;
+              for(const w2 of G.agents){
+                if(!w2||!w2.alive||w2.downed||w2===tgt||!w2.mind||w2.i===it.by)continue;
+                emoAdd(w2,it.tgt,nv-had,'incite');
+              }
             }
+            if(tgt&&tgt.alive&&!tgt.downed&&spk)emoAdd(tgt,it.by,EM.accused,'accused_me');
           }
-          if(tgt&&tgt.alive&&!tgt.downed&&spk)emoAdd(tgt,it.by,EM.accused,'accused_me');
-          if(spk&&!(spk.accuseWhy&&spk.accuseWhy.solid)){
+          if(spk&&(it.reason==='empty_accuse'||!(spk.accuseWhy&&spk.accuseWhy.solid))){
             /* 2026-11-21 修：空口指控**每人每场会议对同一指控者只记一次**。
                旧写法每条指控都给全场每个听众扣 20 —— 一场会议 11 人互相指控，
                总账 −6888 分，全场 T 崩盘（实测人类 100%）。
@@ -3134,6 +3359,16 @@
       box.classList.toggle('hide',!canAct);
       if(!canAct)return;
       const cur=m.votes?m.votes[G.me.i]:null;
+      const voteHdr=document.querySelector('#meet .col.vote .ch');
+      const syncVoteHdr=(v)=>{
+        if(!voteHdr)return;
+        if(m.phase==='discuss'&&v!=null){
+          voteHdr.textContent=v===-1?'投票 · 已预选弃权（可改）':'投票 · 已预选 '+tagName(G.agents[v])+'（可改）';
+        }else{
+          voteHdr.textContent='投票';
+        }
+      };
+      syncVoteHdr(cur);
       const paint=(btn,v)=>{ if(cur===v)btn.style.borderColor='#F0C674'; };
       /* 重置未选按钮的边框：同族队友保留暗红边框（与地图 ◆同族 名牌同色），
          其他人回默认灰；选中态仍由 paint / onclick 覆盖成金色。 */
@@ -3162,6 +3397,7 @@
           m.votes[G.me.i]=a.i;
           [...box.children].forEach(c=>{c.style.borderColor=borderOf(c);});
           btn.style.borderColor='#F0C674';
+          syncVoteHdr(a.i);
         };
         box.appendChild(btn);
       }
@@ -3174,6 +3410,7 @@
         m.votes[G.me.i]=-1;
         [...box.children].forEach(c=>{c.style.borderColor=borderOf(c);});
         sk.style.borderColor='#F0C674';
+        syncVoteHdr(-1);
       };
       box.appendChild(sk);
     }
@@ -3814,7 +4051,8 @@
       checkTerminator,
       lastAlienEvo,
       checkAlienEvolution,
-      startNight
+      startNight,
+      counterfactualReach
     };
   }
 

@@ -19,7 +19,8 @@
 (function (global) {
   'use strict';
 
-  const CSS = String.raw`html,body{margin:0;height:100%;background:#080A0F;overflow:hidden;
+  const CSS = String.raw`html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:none;max-height:999999px}
+  html,body{margin:0;height:100%;background:#080A0F;overflow:hidden;
     font-family:system-ui,"Microsoft YaHei",sans-serif;color:#DDE3EC}
   #cv{display:block;width:100vw;height:100vh}
   #hud{position:fixed;left:14px;top:12px;font-size:12.5px;line-height:1.75;
@@ -55,7 +56,7 @@
   .ov{position:fixed;inset:0;background:rgba(6,8,12,.86);display:flex;
     align-items:center;justify-content:center;backdrop-filter:blur(2px)}
   .card{background:#12161E;border:1px solid #2A3240;border-radius:14px;padding:22px 26px;
-    min-width:420px;max-width:560px}
+    min-width:min(420px,92vw);max-width:min(560px,94vw);max-height:90dvh;overflow-y:auto}
   .card h2{margin:0 0 4px;font-size:16px;font-weight:500;color:#fff}
   .card .sub{color:#7C8798;font-size:12px;margin-bottom:14px}
   .row{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid #1F2733;font-size:13px}
@@ -126,14 +127,14 @@
   .cam-right{display:flex;gap:14px;align-items:baseline;font-size:11px;color:#8A94A3}
   #cam-state{color:#5FE0A8}
   #cam-state.cut{color:#FF6B61}
-  #camcv{display:block;width:min(1080px,calc(92vw - 32px));height:auto;border-radius:8px;
+  #camcv{display:block;width:min(1080px,calc(92vw - 32px));max-height:66dvh;height:auto;object-fit:contain;border-radius:8px;
     background:#04070B;border:1px solid #16222E}
   .cam-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;
     margin-top:9px;font-size:11px;color:#6D7C8D}
   .cam-foot b{color:#BFE9F7;font-weight:500}
   .cam-foot button{padding:5px 10px;font-size:11.5px}
   #wheel{z-index:9;background:rgba(6,8,12,.62)}
-  .wheel-card{position:relative;width:min(520px,92vw);height:min(520px,92vw);border-radius:50%;
+  .wheel-card{position:relative;width:min(520px,92vw,84dvh);height:min(520px,92vw,84dvh);border-radius:50%;
     background:radial-gradient(circle at 50% 50%,rgba(26,34,45,.98),rgba(9,13,19,.97) 70%);
     border:1px solid #33465C;box-shadow:0 24px 90px rgba(0,0,0,.7),inset 0 0 40px rgba(60,90,120,.12)}
   .wheel-title{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#F0C674;
@@ -242,7 +243,31 @@
   #m-tpl-btns{display:flex;flex-wrap:wrap;gap:5px}
   #m-tpl-btns button{padding:4px 8px;font-size:11px;background:#18222E;border-color:#2B3B4C;color:#AFC0D2}
   #m-tpl-btns button:hover{background:#223142;border-color:#3F5870}
-  #m-tpl .tpl-hint{font-size:10px;color:#5E7280;margin-top:5px;line-height:1.4}`;
+  #m-tpl .tpl-hint{font-size:10px;color:#5E7280;margin-top:5px;line-height:1.4}
+
+  /* 手机竖屏 / 窄屏局内自适应（不锁横屏，竖屏同样完整可玩） */
+  @media (orientation:portrait) and (max-width:640px), (max-width:600px){
+    #hud{left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);padding:6px 9px;
+      font-size:11px;line-height:1.55;min-width:0;max-width:calc(100vw - 16px)}
+    #tasks{margin-top:5px;padding-top:5px;font-size:10.5px;max-height:20vh;overflow-y:auto}
+    #dmgline{max-width:calc(100vw - 36px);font-size:10.5px}
+    #tip{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);
+      max-width:none;font-size:11px;line-height:1.5;padding:6px 9px}
+    .card{min-width:0;width:min(460px,92vw);max-width:94vw;padding:16px 16px}
+    .mtg{grid-template-columns:1fr;gap:10px;width:94vw;height:auto;max-height:90dvh;
+      overflow-y:auto;-webkit-overflow-scrolling:touch;align-content:start}
+    .mtg .col{padding:12px 13px}
+    .mtg .col.say{min-height:210px;max-height:36dvh}
+    .vote .who{max-height:28dvh}
+    .who button{padding:7px 10px;min-height:36px}
+    .pipe-list{grid-template-columns:1fr}
+    .wheel-card{width:min(340px,90vw);height:min(340px,90vw)}
+    #wheel-opts button{width:118px;padding:6px 7px}
+    #wheel-opts .pl{font-size:11px}
+    #cam .cam-panel{padding:10px 10px;max-width:calc(100vw - 16px)}
+    .cam-head,.cam-foot{flex-wrap:wrap;gap:6px}
+    #dragtag{bottom:calc(env(safe-area-inset-bottom,0px) + 64px);font-size:11px}
+  }`;
 
   const HTML = String.raw`<canvas id="cv"></canvas>
 <div id="hud">
@@ -274,13 +299,13 @@
 <div id="pipe" class="ov hide"><div class="card pipe-card">
   <h2>地道 · 选择出口</h2><div class="sub" id="pipe-sub">内鬼专用 · 选择要去的那一端</div>
   <div class="pipe-list" id="pipe-list"></div>
-  <div class="btns"><button id="pipe-cancel">取消 (Esc)</button></div>
+  <div class="btns"><button id="pipe-cancel">取消</button></div>
 </div></div>
 
 <div id="sabot" class="ov hide"><div class="card pipe-card">
   <h2>破坏 · 选择目标舱室</h2><div class="sub" id="sabot-sub">每夜一次 · 抵达目标舱室后损毁设备 · 30 秒内未修复则维修进度 -5</div>
   <div class="pipe-list" id="sabot-list"></div>
-  <div class="btns"><button id="sabot-cancel">取消 (Esc)</button></div>
+  <div class="btns"><button id="sabot-cancel">取消</button></div>
 </div></div>
 
 <div id="wheel" class="ov hide"><div class="wheel-card">
