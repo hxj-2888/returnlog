@@ -253,6 +253,7 @@
     const me = G.me;
     const isSpec = !!G.spectMode;
     const isAlien = !!(me && me.alien && !me.ghost && !isSpec);
+    const canGhostSab = !!(me && me.alien && me.ghost && !G.alienGhostSabUsed && !isSpec);
     const items = (info && info.items) || [];
     const nearBody = !!(info && info.nearBody);
     const dragging = !!(me && me.drag != null);
@@ -286,7 +287,7 @@
 
     bShoot.classList.toggle('hide', !hasBullet);
     bKnife.classList.toggle('hide', !isAlien);
-    bSabot.classList.toggle('hide', !isAlien);
+    bSabot.classList.toggle('hide', !(isAlien || canGhostSab));
     bReport.classList.toggle('hide', isSpec || !me || !me.alive || me.downed);
     if (nearBody) {
       bReport.className = 'sk-tbtn is-gold pulse';

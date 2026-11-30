@@ -162,7 +162,9 @@
             : (G.sabTarget && G.me.alien && !G.me.sabUsed
               ? '破坏目标：' + ctx.roomNameById(G.sabTarget.room) + '「' + G.sabTarget.label + '」· 进入舱室自动下手 · 30 秒内可被修复'
               : (!G.me.alive
-                ? '幽灵态：点击穿墙移动 · W 维修任务（1.6×，额度 ' + (GHOST_TASK_CAP - (G.me.ghostPts || 0)) + ' 分）· 不能修故障/报告/投票/搜尸'
+                ? (G.me.alien
+                  ? '内鬼幽灵：点击穿墙移动 · ' + (G.alienGhostSabUsed ? '幽灵破坏已用尽' : 'H 发动幽灵破坏（全局仅一次）') + ' · 不能出刀/报告/投票'
+                  : '幽灵态：点击穿墙移动 · W 维修任务（1.6×，额度 ' + (GHOST_TASK_CAP - (G.me.ghostPts || 0)) + ' 分）· 不能修故障/报告/投票/搜尸')
                 : (G.me.downed
                   ? '你已濒死：等队友 F 施救，或被拖进医疗间'
                   : (G.me.detained

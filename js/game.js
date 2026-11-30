@@ -1514,7 +1514,8 @@
       if(!G.spectMode&&G.camView&&(!me.alive||me.downed||me.detained))closeCams(true);
       if(!G.spectMode&&G.wheel&&(!me.alive||me.downed||me.detained))closeWheel(true);
       if(!G.spectMode&&G.pipePick&&(!me.alive||me.downed||me.detained))closePipePick(true);
-      if(!G.spectMode&&!DZ&&G.sabPick&&(!me.alive||me.downed||me.detained||!me.alien||me.sabUsed))closeSabPick(true);
+      const _ghostSabOk=!!(me.ghost&&me.alien&&!G.alienGhostSabUsed);
+      if(!G.spectMode&&!DZ&&G.sabPick&&((!me.alive&&!_ghostSabOk)||me.downed||me.detained||!me.alien||(me.alive&&me.sabUsed)))closeSabPick(true);
       if(!G.spectMode&&!DZ&&G.sabTarget&&(me.sabUsed||!me.alien||!me.alive||me.downed))G.sabTarget=null;
       /* 被跟随恐慌（2026-11-21 用户裁定）：同一人持续贴近跟随 →
          被跟者对跟随者的恐慌情绪随时间上升（E+followE/s）、信任短期大扣（T−followT/s），
@@ -2635,8 +2636,14 @@
     }
     function sabotage(){
       const me=G.me;
-      /* 幽灵不能施展破坏 —— 异形死后仍能维修，但破坏技只属于活着的异形 */
-      if(!me.alive){ toast('幽灵无法破坏'); return; }
+      /* 异形幽灵与 AI 配置平等（红线 15）：全局限发动一次幽灵破坏，直接选舱室损毁设备 */
+      if(!me.alive){
+        if(!me.ghost||!me.alien){ toast('幽灵无法破坏'); return; }
+        if(G.alienGhostSabUsed){ toast('幽灵破坏本局已用尽（全局仅一次）'); return; }
+        if(G.sabPick)return;
+        openSabPick();
+        return;
+      }
       if(me.downed||me.detained){ toast('当前状态无法破坏'); return; }
       if(!me.alien&&!G.designMode){ toast('你做不到'); return; }
       if(me.sabUsed&&!G.designMode){ toast('今晚已经破坏过了'); return; }

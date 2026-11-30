@@ -73,12 +73,14 @@
       const SND = getSND();
       if (!G || G.over || G.meet || G.inspect || G.camView || G.pipePick) return false;
       const me = G.me;
-      if (!me.alive || me.downed || me.detained) { toast('当前状态无法破坏'); return false; }
+      const ghostSab = !!(me && !me.alive && me.ghost && me.alien && !G.designMode);
+      if ((!me.alive && !ghostSab) || me.downed || me.detained) { toast('当前状态无法破坏'); return false; }
       if (!me.alien && !G.designMode) { toast('你做不到'); return false; }
-      if (me.sabUsed && !G.designMode) { toast('今晚已经破坏过了'); return false; }
-      const rooms = M.rooms.filter(r => sabRoomOk(r.id));
+      if (ghostSab && G.alienGhostSabUsed) { toast('幽灵破坏本局已用尽（全局仅一次）'); return false; }
+      if (!ghostSab && me.sabUsed && !G.designMode) { toast('今晚已经破坏过了'); return false; }
+      const rooms = M.rooms.filter(r => (!ghostSab || r.id !== 'bridge') && sabRoomOk(r.id));
       if (!rooms.length) { toast('已经没有可破坏的舱室'); return false; }
-      G.sabPick = { rooms: rooms.map(r => r.id) };
+      G.sabPick = { rooms: rooms.map(r => r.id), ghost: ghostSab };
       me.path = null; me.moving = false; me.doing = 0; me._doing = null;
       const box = document.getElementById('sabot-list');
       box.innerHTML = rooms.map((r, n) => {
@@ -88,7 +90,9 @@
       }).join('');
       [...box.children].forEach(btn => { btn.onclick = () => pickSabRoom(btn.dataset.room); });
       const sub = document.getElementById('sabot-sub');
-      if (sub) sub.textContent = '每夜一次 · 抵达目标舱室后损毁设备 · 30 秒内未修复则维修进度 -5';
+      if (sub) sub.textContent = ghostSab
+        ? '幽灵破坏 · 全局仅一次 · 选中目标舱室后立即损毁设备 · 30 秒内未修复则维修进度 -5'
+        : '每夜一次 · 抵达目标舱室后损毁设备 · 30 秒内未修复则维修进度 -5';
       document.getElementById('sabot').classList.remove('hide');
       if (SND) SND.interact();
       return true;
@@ -106,8 +110,19 @@
       const SND = getSND();
       if (!G || !G.sabPick || !sabRoomOk(rid)) return false;
       const sp = sabSpot(rid); if (!sp) return false;
-      G.sabTarget = sp; G.sabPick = null;
+      const ghostSab = !!(G.sabPick.ghost || (G.me && !G.me.alive && G.me.ghost && G.me.alien && !G.designMode));
+      G.sabPick = null;
       const el = document.getElementById('sabot'); if (el) el.classList.add('hide');
+      if (ghostSab) {
+        if (G.alienGhostSabUsed) { toast('幽灵破坏本局已用尽（全局仅一次）'); return false; }
+        if (damageRoom(G.me, rid, sp, true)) {
+          G.alienGhostSabUsed = true;
+          if (G.simStats) G.simStats.ghostSabotages = (G.simStats.ghostSabotages || 0) + 1;
+          return true;
+        }
+        return false;
+      }
+      G.sabTarget = sp;
       const d = Math.hypot(sp.x - G.me.x, sp.y - G.me.y);
       toast('破坏目标：' + roomNameById(rid) + '「' + sp.label + '」· 进入舱室自动下手 · ' + d.toFixed(0) + ' 格');
       if (SND) SND.interact();
