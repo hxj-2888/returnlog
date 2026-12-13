@@ -457,6 +457,9 @@
       let best=null,bd=maxD;
       for(const v of G.agents){
         if(v===a||!v.alive||!v.downed)continue;
+        /* 不救援已明确判为敌人的目标：人类跳过已确证/准异形，异形跳过攻击过自己的敌对者 */
+        if(!a.alien&&a.mind&&((a.mind.known&&a.mind.known[v.i])||almostFoeOf(a,v.i)))continue;
+        if(a.alien&&grudgeOf(a,v.i)>0.2)continue;
         const d=Math.hypot(v.x-a.x,v.y-a.y);
         if(d<bd&&aiCanSee(a,v.x,v.y,maxD)){bd=d;best=v;}
       }
@@ -601,7 +604,7 @@
     function knifeDiscoveryRisk(a,tgt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       const K=SKSanity.KNIFE,H=K.discoverHorizon;
       const ang=Math.atan2(tgt.y-a.y,tgt.x-a.x);
-      let invis=1,vis=0,mateVis=0;
+      let invis=1,vis=0,mateVis=0,nonMateN=0;
       const F={right:[1,0],left:[-1,0],down:[0,1],up:[0,-1]};
       for(const w of G.agents){
         /* 目标本人不算"目击者"（他当然看得见自己被刀）；发现指的是第三方 */
@@ -615,11 +618,11 @@
         if(!see)continue;
         const d=Math.hypot(px-tgt.x,py-tgt.y);
         const wt=Math.max(0.3,Math.min(1,1.4-d/12));   /* 距离衰减：贴脸 1 → 12 格外 0.3 */
-        if(isMate(a,w.i))mateVis+=wt; else vis+=(1-+swept)*wt;
+        if(isMate(a,w.i))mateVis+=wt; else { vis+=(1-+swept)*wt; if(!swept)nonMateN++; }
       }
       invis=Math.max(0,1-vis);              /* 全员看不见 → 1 */
       const share=(vis+mateVis)>0?mateVis/(vis+mateVis):1;
-      return {risk:1-invis,share:share};
+      return {risk:1-invis,share:share,nonMateN:nonMateN};
     }
     function knifeWouldHitMate(a,tgt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!a||!a.alien||!tgt)return false;
@@ -635,9 +638,10 @@
       if(knifeWouldHitMate(a,tgt))return true;
       const K=SKSanity.KNIFE;
       const r=knifeDiscoveryRisk(a,tgt);
-      /* 安全 = 无目击风险 或 目击者全队友；乘积式无分支：
-         blocked ⇔ risk × (1 − mateShare) > 0 */
-      return r.risk*(1-r.share)>1e-6;
+      const eff=r.risk*(1-r.share);
+      /* 无目击或全队友放行；仅 1 名非队友目击者时按 singleWitnessRiskCap 放宽冒险出刀 */
+      if(r.nonMateN<=1)return eff>(K.singleWitnessRiskCap||0);
+      return eff>1e-6;
     }
 
     /* 突然回头：异形回头刀/枪、人类回头枪。给进攻第二种形状，也让带枪者能突然转身。
@@ -1423,7 +1427,7 @@
         const ck=o.kind==='realFix'?'fixDone':(o.kind==='realRevive'?'revive':
           (o.kind==='breakerOn'?'breakerOn':null));
         o.credKey=ck||null;
-        o.valueMul=ck&&WIT[ck]!=null?WIT[ck]/base:1;
+        o.valueMul=ck&&WIT[ck]!=null?WIT[ck]/base:(o.kind==='fakeTask'?0.55:1);
         o.hot=hot[o.room]||0;
         out.push(o);
       };
@@ -1441,7 +1445,7 @@
       if(a.medkit>0&&a._realReviveN!==G.night){
         let v=null,bd=10;
         for(const w of G.agents){
-          if(w===a||!w.alive||!w.downed||isMate(a,w.i))continue;
+          if(w===a||!w.alive||!w.downed||isMate(a,w.i)||grudgeOf(a,w.i)>0.2)continue;
           const d=Math.hypot(w.x-a.x,w.y-a.y);
           if(d<bd&&aiCanSee(a,w.x,w.y,10)){bd=d;v=w;}
         }
@@ -1491,8 +1495,8 @@
       }
       const pick5=hotFresh||fresh||bestAny;
       if(pick5)push({kind:'fakeTask',x:pick5.f[0],y:pick5.f[1],
-        /* 2026-11-19：不再只在「快做完」时停 —— 在 30%~100% 之间随机收手 */
-        dur:(D.dur.fakeTask[0]+Math.random()*D.dur.fakeTask[1])*(0.3+Math.random()*0.7),pt:pick5.i,
+        /* 与人类 AI 任务时长持平 */
+        dur:D.dur.fakeTask[0]+Math.random()*D.dur.fakeTask[1],pt:pick5.i,
         key:'pt:'+pick5.i,done:!(hotFresh||fresh),dist:pick5.dd,room:pick5.room});
       /* 常客排前：同分里今晚见过人的舱室优先；打平再按 LENS.lr 排序（只定先后，不进权重） */
       const LENS=SKSanity.LENS;
@@ -1773,7 +1777,7 @@
       if(a.medkit>=1){
         let v=null,bd=8;
         for(const w of G.agents){
-          if(w===a||!w.alive||!w.downed||!isMate(a,w.i))continue;
+          if(w===a||!w.alive||!w.downed||!isMate(a,w.i)||grudgeOf(a,w.i)>0.25||mateBetrayKillAllowed(a,w))continue;
           const d=Math.hypot(w.x-a.x,w.y-a.y);
           if(d<bd&&aiCanSee(a,w.x,w.y,8)){bd=d;v=w;}
         }
@@ -1790,7 +1794,7 @@
       if(medbotUsable()){
         let v=null,bd=10;
         for(const w of G.agents){
-          if(w===a||!w.alive||!w.downed||w.draggedBy!=null||!isMate(a,w.i)||inMedRoom(w.x,w.y))continue;
+          if(w===a||!w.alive||!w.downed||w.draggedBy!=null||!isMate(a,w.i)||grudgeOf(a,w.i)>0.25||mateBetrayKillAllowed(a,w)||inMedRoom(w.x,w.y))continue;
           const d=Math.hypot(w.x-a.x,w.y-a.y);
           if(d<bd&&aiCanSee(a,w.x,w.y,10)){bd=d;v=w;}
         }

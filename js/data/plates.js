@@ -34,49 +34,49 @@
       id: 'panel-fix',
       label: '电路维修 · 断线重接',
       image: 'assets/minigame/panel-fix.png',
-      size: [768, 768],
-      crop: [268, 378, 284, 284],
-      cut: { w: 16, h: 30 },
-      ember: { r: 4.6, hit: 18 },
+      size: [1024, 1024],
+      crop: [357, 504, 379, 379],
+      cut: { w: 21, h: 40 },
+      ember: { r: 6.1, hit: 24 },
       wires: [
         {
-          id: 'w-blue', color: '#4FA3D8', width: 12,
-          path: 'M463,475 L452,480 L441,486 L432,497 L426,509 L421,522 L418,533',
-          cut: { x: 431, y: 499, angle: 125 }
+          id: 'w-blue', color: '#4FA3D8', width: 16,
+          path: 'M617,633 L603,640 L588,648 L576,663 L568,679 L561,696 L557,711',
+          cut: { x: 575, y: 665, angle: 125 }
         },
         {
-          id: 'w-red', color: '#D8483C', width: 12,
-          path: 'M486,473 L479,488 L472,496 L466,502 L458,508 L450,516 L444,528 L442,540',
-          cut: { x: 466, y: 502, angle: 148 }
+          id: 'w-red', color: '#D8483C', width: 16,
+          path: 'M648,631 L639,651 L629,661 L621,669 L611,677 L600,688 L592,704 L589,720',
+          cut: { x: 621, y: 669, angle: 148 }
         },
         {
-          id: 'w-amber', color: '#D9A227', width: 7,
-          path: 'M345,589 L358,588 L368,588 L380,587 L395,586',
-          cut: { x: 368, y: 588, angle: -2 }
+          id: 'w-amber', color: '#D9A227', width: 9,
+          path: 'M460,785 L477,784 L491,784 L507,783 L527,781',
+          cut: { x: 491, y: 784, angle: -2 }
         },
         /* 2026-11-20 用户裁定：电路维修允许 5 处缺口，不再锁死 3 处。
            这两根是图中原本就有、但旧数据没用到的独立电线：
            w-rust 是左上方那条暗红竖线，w-ochre 是左下那条赭黄竖线。 */
         {
-          id: 'w-rust', color: '#B85C3A', width: 9,
-          path: 'M369,435 L371,450 L371,462 L370,476 L369,486',
-          cut: { x: 371, y: 462, angle: 92 }
+          id: 'w-rust', color: '#B85C3A', width: 12,
+          path: 'M492,580 L495,600 L495,616 L493,635 L492,648',
+          cut: { x: 495, y: 616, angle: 92 }
         },
         {
-          id: 'w-ochre', color: '#B07A3A', width: 8,
-          path: 'M320,528 L319,538 L318,546 L315,556',
-          cut: { x: 318, y: 544, angle: 92 }
+          id: 'w-ochre', color: '#B07A3A', width: 11,
+          path: 'M427,704 L425,717 L424,728 L420,741',
+          cut: { x: 424, y: 725, angle: 92 }
         }
       ],
       /* 拖动 / 顺序点按共用这三个断口：位置就是图里真实的三个缺口 */
       spots: [
-        { id: 'slot-blue', shape: 'point', x: 431, y: 499, w: 46, h: 46, order: 1, role: 'slot' },
-        { id: 'slot-red', shape: 'point', x: 466, y: 502, w: 46, h: 46, order: 2, role: 'slot' },
-        { id: 'slot-amber', shape: 'point', x: 368, y: 588, w: 46, h: 46, order: 3, role: 'slot' },
+        { id: 'slot-blue', shape: 'point', x: 575, y: 665, w: 61, h: 61, order: 1, role: 'slot' },
+        { id: 'slot-red', shape: 'point', x: 621, y: 669, w: 61, h: 61, order: 2, role: 'slot' },
+        { id: 'slot-amber', shape: 'point', x: 491, y: 784, w: 61, h: 61, order: 3, role: 'slot' },
         /* 零件车的三个零件：拖到上面三个缺口；洞开在缺口上，零件原位不动 */
-        { id: 'part-1', shape: 'rect', x: 296, y: 420, w: 44, h: 44, order: 4, role: 'part', to: [431, 499], toR: 36, hole: { x: 409, y: 477, w: 44, h: 44 } },
-        { id: 'part-2', shape: 'rect', x: 300, y: 596, w: 44, h: 44, order: 5, role: 'part', to: [368, 588], toR: 36, hole: { x: 346, y: 566, w: 44, h: 44 } },
-        { id: 'part-3', shape: 'rect', x: 486, y: 430, w: 44, h: 44, order: 6, role: 'part', to: [466, 502], toR: 36, hole: { x: 444, y: 480, w: 44, h: 44 } }
+        { id: 'part-1', shape: 'rect', x: 395, y: 560, w: 59, h: 59, order: 4, role: 'part', to: [575, 665], toR: 48, hole: { x: 545, y: 636, w: 59, h: 59 } },
+        { id: 'part-2', shape: 'rect', x: 400, y: 795, w: 59, h: 59, order: 5, role: 'part', to: [491, 784], toR: 48, hole: { x: 461, y: 755, w: 59, h: 59 } },
+        { id: 'part-3', shape: 'rect', x: 648, y: 573, w: 59, h: 59, order: 6, role: 'part', to: [621, 669], toR: 48, hole: { x: 592, y: 640, w: 59, h: 59 } }
       ]
     },
 
@@ -105,15 +105,15 @@
       id: 'breaker',
       label: '电闸柜 · 加热管与拨钮',
       image: 'assets/scene/v4/facility/breaker.png',
-      size: [512, 512],
-      crop: [24, 12, 464, 464],
+      size: [1024, 1024],
+      crop: [48, 24, 928, 928],
       spots: [
-        { id: 'tube-1', shape: 'rect', x: 324, y: 148, w: 84, h: 42, order: 1, role: 'tube', band: [56, 76], fx: { k: 'lit', lit: 1.22 } },
-        { id: 'tube-2', shape: 'rect', x: 324, y: 192, w: 84, h: 42, order: 2, role: 'tube', band: [56, 76], fx: { k: 'lit', lit: 1.22 } },
-        { id: 'tube-3', shape: 'rect', x: 324, y: 236, w: 84, h: 42, order: 3, role: 'tube', band: [48, 68], fx: { k: 'lit', lit: 1.22 } },
-        { id: 'sw-1', shape: 'rect', x: 166, y: 214, w: 40, h: 42, order: 4, role: 'switch', fx: { k: 'press', s: 0.92, lit: 1.18 } },
-        { id: 'sw-2', shape: 'rect', x: 162, y: 288, w: 40, h: 42, order: 5, role: 'switch', fx: { k: 'press', s: 0.92, lit: 1.18 } },
-        { id: 'knob', shape: 'circle', x: 450, y: 232, r: 19, order: 6, role: 'knob', fx: { k: 'turn', clip: 'circle', deg: -90 } }
+        { id: 'tube-1', shape: 'rect', x: 648, y: 296, w: 168, h: 84, order: 1, role: 'tube', band: [56, 76], fx: { k: 'lit', lit: 1.22 } },
+        { id: 'tube-2', shape: 'rect', x: 648, y: 384, w: 168, h: 84, order: 2, role: 'tube', band: [56, 76], fx: { k: 'lit', lit: 1.22 } },
+        { id: 'tube-3', shape: 'rect', x: 648, y: 472, w: 168, h: 84, order: 3, role: 'tube', band: [48, 68], fx: { k: 'lit', lit: 1.22 } },
+        { id: 'sw-1', shape: 'rect', x: 332, y: 428, w: 80, h: 84, order: 4, role: 'switch', fx: { k: 'press', s: 0.92, lit: 1.18 } },
+        { id: 'sw-2', shape: 'rect', x: 324, y: 576, w: 80, h: 84, order: 5, role: 'switch', fx: { k: 'press', s: 0.92, lit: 1.18 } },
+        { id: 'knob', shape: 'circle', x: 900, y: 464, r: 38, order: 6, role: 'knob', fx: { k: 'turn', clip: 'circle', deg: -90 } }
       ]
     },
 
@@ -142,25 +142,25 @@
       id: 'monitor',
       label: '监控台 · 屏幕与键盘',
       image: 'assets/scene/v4/facility/monitor.png',
-      size: [512, 512],
-      crop: [40, 8, 432, 300],
+      size: [1024, 1024],
+      crop: [80, 16, 864, 600],
       spots: [
-        { id: 'scr1-t', shape: 'rect', x: 148, y: 40, w: 56, h: 36, order: 1, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
-        { id: 'scr1-b', shape: 'rect', x: 148, y: 80, w: 56, h: 34, order: 2, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
-        { id: 'scr2-t', shape: 'rect', x: 212, y: 40, w: 74, h: 36, order: 3, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
-        { id: 'scr2-b', shape: 'rect', x: 212, y: 80, w: 74, h: 34, order: 4, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
-        { id: 'key-1', shape: 'rect', x: 96, y: 128, w: 28, h: 30, order: 5, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
-        { id: 'key-2', shape: 'rect', x: 129, y: 128, w: 28, h: 30, order: 6, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
-        { id: 'key-3', shape: 'rect', x: 162, y: 128, w: 28, h: 30, order: 7, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
-        { id: 'key-4', shape: 'rect', x: 195, y: 128, w: 28, h: 30, order: 8, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
-        { id: 'key-5', shape: 'rect', x: 228, y: 128, w: 28, h: 30, order: 9, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
-        { id: 'tape-1', shape: 'rect', x: 300, y: 126, w: 34, h: 30, order: 10, role: 'tape', to: [172, 58], toR: 30, hole: { x: 156, y: 42, w: 32, h: 32 } },
-        { id: 'tape-2', shape: 'rect', x: 340, y: 132, w: 34, h: 30, order: 11, role: 'tape', to: [240, 58], toR: 30, hole: { x: 224, y: 42, w: 32, h: 32 } },
-        { id: 'tape-3', shape: 'rect', x: 380, y: 126, w: 34, h: 30, order: 12, role: 'tape', to: [240, 100], toR: 30, hole: { x: 224, y: 84, w: 32, h: 32 } },
-        { id: 'panel-1', shape: 'rect', x: 82, y: 122, w: 62, h: 44, order: 13, role: 'panel' },
-        { id: 'panel-2', shape: 'rect', x: 150, y: 122, w: 62, h: 44, order: 14, role: 'panel' },
-        { id: 'panel-3', shape: 'rect', x: 218, y: 122, w: 62, h: 44, order: 15, role: 'panel' },
-        { id: 'panel-4', shape: 'rect', x: 286, y: 122, w: 62, h: 44, order: 16, role: 'panel' }
+        { id: 'scr1-t', shape: 'rect', x: 296, y: 80, w: 112, h: 72, order: 1, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
+        { id: 'scr1-b', shape: 'rect', x: 296, y: 160, w: 112, h: 68, order: 2, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
+        { id: 'scr2-t', shape: 'rect', x: 424, y: 80, w: 148, h: 72, order: 3, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
+        { id: 'scr2-b', shape: 'rect', x: 424, y: 160, w: 148, h: 68, order: 4, role: 'channel', fx: { k: 'lit', lit: 1.35 } },
+        { id: 'key-1', shape: 'rect', x: 192, y: 256, w: 56, h: 60, order: 5, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
+        { id: 'key-2', shape: 'rect', x: 258, y: 256, w: 56, h: 60, order: 6, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
+        { id: 'key-3', shape: 'rect', x: 324, y: 256, w: 56, h: 60, order: 7, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
+        { id: 'key-4', shape: 'rect', x: 390, y: 256, w: 56, h: 60, order: 8, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
+        { id: 'key-5', shape: 'rect', x: 456, y: 256, w: 56, h: 60, order: 9, role: 'key', fx: { k: 'press', s: 0.90, lit: 1.30, glow: true } },
+        { id: 'tape-1', shape: 'rect', x: 600, y: 252, w: 68, h: 60, order: 10, role: 'tape', to: [344, 116], toR: 60, hole: { x: 312, y: 84, w: 64, h: 64 } },
+        { id: 'tape-2', shape: 'rect', x: 680, y: 264, w: 68, h: 60, order: 11, role: 'tape', to: [480, 116], toR: 60, hole: { x: 448, y: 84, w: 64, h: 64 } },
+        { id: 'tape-3', shape: 'rect', x: 760, y: 252, w: 68, h: 60, order: 12, role: 'tape', to: [480, 200], toR: 60, hole: { x: 448, y: 168, w: 64, h: 64 } },
+        { id: 'panel-1', shape: 'rect', x: 164, y: 244, w: 124, h: 88, order: 13, role: 'panel' },
+        { id: 'panel-2', shape: 'rect', x: 300, y: 244, w: 124, h: 88, order: 14, role: 'panel' },
+        { id: 'panel-3', shape: 'rect', x: 436, y: 244, w: 124, h: 88, order: 15, role: 'panel' },
+        { id: 'panel-4', shape: 'rect', x: 572, y: 244, w: 124, h: 88, order: 16, role: 'panel' }
       ]
     },
 
@@ -203,12 +203,12 @@
       id: 'tool-wrench',
       label: '扳手 · 三个螺栓',
       image: 'assets/scene/v4/facility/tool-wrench.png',
-      size: [512, 512],
-      crop: [8, 160, 496, 200],
+      size: [1024, 1024],
+      crop: [16, 320, 992, 400],
       spots: [
-        { id: 'bolt-1', shape: 'rect', x: 288, y: 214, w: 48, h: 48, order: 1, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90 } },
-        { id: 'bolt-2', shape: 'rect', x: 192, y: 236, w: 48, h: 48, order: 2, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90 } },
-        { id: 'bolt-3', shape: 'rect', x: 78, y: 232, w: 48, h: 48, order: 3, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90 } }
+        { id: 'bolt-1', shape: 'rect', x: 576, y: 428, w: 96, h: 96, order: 1, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90 } },
+        { id: 'bolt-2', shape: 'rect', x: 384, y: 472, w: 96, h: 96, order: 2, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90 } },
+        { id: 'bolt-3', shape: 'rect', x: 156, y: 464, w: 96, h: 96, order: 3, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90 } }
       ]
     },
 
@@ -217,12 +217,12 @@
       id: 'panel-breaker',
       label: '闸刀 · 三段行程',
       image: 'assets/minigame/panel-breaker.png',
-      size: [768, 768],
-      crop: [214, 30, 348, 720],
+      size: [1024, 1024],
+      crop: [285, 40, 464, 960],
       spots: [
-        { id: 'lever-1', shape: 'rect', x: 352, y: 150, w: 68, h: 116, order: 1, role: 'lever', fx: { k: 'slide', dy: 0.22 } },
-        { id: 'lever-2', shape: 'rect', x: 352, y: 292, w: 68, h: 116, order: 2, role: 'lever', fx: { k: 'slide', dy: 0.22 } },
-        { id: 'lever-3', shape: 'rect', x: 352, y: 434, w: 68, h: 116, order: 3, role: 'lever', fx: { k: 'slide', dy: 0.22 } }
+        { id: 'lever-1', shape: 'rect', x: 469, y: 200, w: 91, h: 155, order: 1, role: 'lever', fx: { k: 'slide', dy: 0.22 } },
+        { id: 'lever-2', shape: 'rect', x: 469, y: 389, w: 91, h: 155, order: 2, role: 'lever', fx: { k: 'slide', dy: 0.22 } },
+        { id: 'lever-3', shape: 'rect', x: 469, y: 579, w: 91, h: 155, order: 3, role: 'lever', fx: { k: 'slide', dy: 0.22 } }
       ]
     },
 
