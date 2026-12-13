@@ -966,8 +966,8 @@
         if(a.alive){
           const dme=Math.hypot(a.x-G.me.x,a.y-G.me.y);
           if(dme<8&&(a===G.me||visibleAt(a.x,a.y))) SND.step(a===G.me?0.42:SND.volAt(a.x,a.y,0.6));
-          /* 声纹：别人的脚步即使被墙挡住也能听见方向（近处才画） */
-          if(a!==G.me&&dme<14) hear(a.x,a.y,'step',Math.max(0.18,0.7*(1-dme/14)));
+          /* 声纹：自己与别人的脚步均标出声纹环，自己的用专属金色虚线环区分 */
+          if(dme<14) hear(a.x,a.y,'step',a===G.me?0.45:Math.max(0.18,0.7*(1-dme/14)),a===G.me);
         }
       }
       a.moving=!!(a.path&&a.path.length);
@@ -1011,7 +1011,7 @@
       document.getElementById('pipe-sub').textContent=
         '当前：'+roomNameById(from.room)+' 管道口'+(mob?' · 点击选择出口':(' · 数字键 1–'+opts.length+' 直接选择'));
       document.getElementById('pipe').classList.remove('hide');
-      SND.interact(); hear(from.x,from.y,'pipe',0.8);
+      SND.interact(); hear(from.x,from.y,'pipe',0.8,true);
       return true;
     }
     function closePipePick(silent){
@@ -1033,7 +1033,7 @@
       G.pipePick=null;
       document.getElementById('pipe').classList.add('hide');
       G.fx.push({type:'pipefx',x:to.x,y:to.y,t:0.8,dur:0.8});
-      SND.pipe(); hear(to.x,to.y,'pipe',1.1);
+      SND.pipe(); hear(to.x,to.y,'pipe',1.1,true);
       logEvent('pipe',{actor:me.i,from:from?from.room:null,to:to.room,
         x:+to.x.toFixed(1),y:+to.y.toFixed(1)});
       if(from)witnessAlienAction(me,from.x,from.y,6,'pipe');
@@ -1122,7 +1122,7 @@
       const el=document.getElementById('cam');if(el)el.classList.add('hide');
       if(!silent)toast('已离开监控台');
     }
-    function hear(x,y,kind,str){
+    function hear(x,y,kind,str,isMe){
       /* A 批（2026-11-05）：**听觉不受 UI 遮罩影响** —— 只有 suspend 才断。
          以前这里写死 `G.camView` 直接 return，等于"看监控就聋了"，与三态口径冲突。 */
       if(!G||attention(G.me)==='suspend')return;
@@ -1134,9 +1134,9 @@
       if(d>maxR)return;
       if(G.waves.length>52)G.waves.shift();
       G.waves.push({x,y,kind:kind||'step',t:0,dur:0.9+Math.min(0.5,d*0.02),
-        str:Math.max(0.22,1-d/maxR)*(str==null?1:str)});
+        str:Math.max(0.22,1-d/maxR)*(str==null?1:str),self:!!isMe});
       /* N5（2026-11-05）：声纹环第一次出现时教一次，之后不再打扰。 */
-      if(!G.waveHint){
+      if(!G.waveHint&&!isMe){
         G.waveHint=true;
         toast('声纹环：声音的方位 · 越近越亮 · 不显示身份');
       }
@@ -1758,7 +1758,7 @@
         SND.knife(SND.volAt(victim.x,victim.y,0.95));
         SND.flesh(0.34);
       }
-      hear(victim.x,victim.y,'knife',1.0);
+      hear(victim.x,victim.y,'knife',1.0,killer===G.me);
       let anyHit=false;
       for(const v of victims){
         const vang=Math.atan2(v.y-killer.y,v.x-killer.x);
@@ -2071,7 +2071,7 @@
         if(G.lightState!==2){G.lightState=1;refreshLight();}
         const br=M.facility.find(f=>f.kind==='breaker');
         if(br)G.fx.push({type:'power',x:br.x,y:br.y,t:1.2,dur:1.2,on:true});
-        hear(p.x,p.y,'power',0.9);
+        hear(p.x,p.y,'power',0.9,actor===G.me);
       }
       if(actor){
         SND.done();
@@ -2773,7 +2773,7 @@
       if(playerAudibleAt(shooter.x,shooter.y,SKSanity.SOUND.shotR)){
         SND.shot(SND.volAt(shooter.x,shooter.y,0.95));
       }
-      hear(shooter.x,shooter.y,'shot',1.15);
+      hear(shooter.x,shooter.y,'shot',1.15,shooter===G.me);
       noticeAction(shooter,shooter.x,shooter.y,7,'shot',target);
       aiHear('shot',shooter.x,shooter.y,SKSanity.SOUND.shotR,{actor:shooter,victim:target});
       setAct(target,'hurt',0.55,{ang});
@@ -3048,7 +3048,7 @@
         const bp0=bodyPos(b);
         if(bp0)noticeAction(me,bp0[0],bp0[1],6,'drag',b);
         aiHear('drag',me.x,me.y,8,{actor:me});
-        SND.drag(0.7); hear(me.x,me.y,'drag',0.8);
+        SND.drag(0.7); hear(me.x,me.y,'drag',0.8,true);
         toast('拖拽 '+b.name+' · 移动变慢，再按 D 放下');
       }
     }

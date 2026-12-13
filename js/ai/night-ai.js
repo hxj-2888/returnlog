@@ -248,7 +248,7 @@
       if(a._dragSnd<0.72)return;
       a._dragSnd=0;
       const dme=Math.hypot(a.x-G.me.x,a.y-G.me.y);
-      if(dme<14)hear(a.x,a.y,'drag',Math.max(0.2,0.7*(1-dme/14)));
+      if(dme<14)hear(a.x,a.y,'drag',Math.max(0.2,0.7*(1-dme/14)),a===G.me);
       if(dme<14)SND.drag(SND.volAt(a.x,a.y,0.85));
       a._dragAiT=(a._dragAiT||0)+0.72;
       if(a._dragAiT>=1.6){a._dragAiT=0;aiHear('drag',a.x,a.y,8,{actor:a});}
