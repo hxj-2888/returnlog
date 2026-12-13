@@ -967,7 +967,7 @@
           const dme=Math.hypot(a.x-G.me.x,a.y-G.me.y);
           if(dme<8&&(a===G.me||visibleAt(a.x,a.y))) SND.step(a===G.me?0.42:SND.volAt(a.x,a.y,0.6));
           /* 声纹：自己与别人的脚步均标出声纹环，自己的用专属金色虚线环区分 */
-          if(dme<14) hear(a.x,a.y,'step',a===G.me?0.45:Math.max(0.18,0.7*(1-dme/14)),a===G.me);
+          if(dme<14) hear(a.x,a.y,'step',a===G.me?0.72:Math.max(0.28,0.85*(1-dme/14)),a===G.me);
         }
       }
       a.moving=!!(a.path&&a.path.length);
