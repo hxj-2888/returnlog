@@ -452,6 +452,7 @@
       return a._mateBetrayRoll[key];
     }
 
+    const grudgeOf=(a,i)=>((a&&a.mind&&a.mind.grudge&&a.mind.grudge[i])||0);
     /* 最近的可救目标：只认视线内的濒死者，避免 AI 隔墙“知道”谁倒了 */
     function nearestDowned(a,maxD){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       let best=null,bd=maxD;
