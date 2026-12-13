@@ -407,12 +407,16 @@
         /* 濒死者不是尸体：人类只有在听到动静/掌握嫌疑时才拉铃，
            否则继续任务，避免 AI 把“发现伤者”变成 30 秒会议。 */
         if(a.alien){
-          const now=evNow();
-          const wits=Object.keys(a.mind.seenBy||{}).filter(k=>{
-            const w=G.agents[+k];
-            return w&&w.alive&&!w.downed&&now-(a.mind.seenBy[k].t||0)<20;
-          });
-          return !wits.length;
+          if(!a._downedMemo)a._downedMemo={};
+          if(a._downedMemo[v.i]==null){
+            const now=evNow();
+            const wits=Object.keys(a.mind.seenBy||{}).filter(k=>{
+              const w=G.agents[+k];
+              return w&&w.alive&&!w.downed&&now-(a.mind.seenBy[k].t||0)<20;
+            });
+            a._downedMemo[v.i]=(!wits.length)&&(Math.random()<(SKSanity.MISLEAD.downedRoll||0.15));
+          }
+          return a._downedMemo[v.i];
         }
         /* 已确定凶手必报；否则只在有实际线索/高警觉时报告，避免空耗夜晚 */
         if(bestKnownTarget(a))return true;
@@ -420,14 +424,32 @@
         /* 夜间读嫌疑：跨夜存量打 0.7 折（见 susOf） */
         return !!topSus(a,0.45,true);
       }
-      /* 尸体：异形按收益/风险算一次（每具尸体只算一次，避免反复采样变成必报），人类照常报告 */
+      /* 尸体：异形按收益/风险算一次，并叠加低频概率门控（压制异形主动报尸频率） */
       if(a.alien){
         if(!a._reportMemo)a._reportMemo={};
-        if(a._reportMemo[v.i]==null)
-          a._reportMemo[v.i]=alienReportWorth(a,v)>=SKSanity.MISLEAD.threshold;
+        if(a._reportMemo[v.i]==null){
+          const worthOk=alienReportWorth(a,v)>=SKSanity.MISLEAD.threshold;
+          a._reportMemo[v.i]=worthOk&&(Math.random()<(SKSanity.MISLEAD.reportRoll||0.28));
+        }
         return a._reportMemo[v.i];
       }
       return true;
+    }
+
+    /* 队友仇恨反制（大义灭亲）：仅当同族/玩家攻击自己产生高仇恨时才按 ≤15% 概率判定（每夜每目标记忆化，防止每帧重摇突破上限） */
+    function mateBetrayKillAllowed(a,t){
+      const G=getG();
+      if(!a||!t||!a.alien||!isMate(a,t.i)||!a.mind)return false;
+      const e=(a.mind.E&&a.mind.E[t.i])||0;
+      const bet=(a.mind.mateBetrayed&&a.mind.mateBetrayed[t.i])||0;
+      if(e>-35&&bet<=0)return false;
+      if(!a._mateBetrayRoll)a._mateBetrayRoll={};
+      const key=(G?G.night:0)+':'+t.i;
+      if(a._mateBetrayRoll[key]==null){
+        const cap=Math.min(0.15,(SKSanity.MISLEAD&&SKSanity.MISLEAD.mateBetrayCap)!=null?SKSanity.MISLEAD.mateBetrayCap:0.15);
+        a._mateBetrayRoll[key]=Math.random()<cap;
+      }
+      return a._mateBetrayRoll[key];
     }
 
     /* 最近的可救目标：只认视线内的濒死者，避免 AI 隔墙“知道”谁倒了 */
@@ -578,11 +600,14 @@
        「1.5 秒内不会被发现」或「目击者确定是自己队友」才出刀。 */
     function knifeDiscoveryRisk(a,tgt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       const K=SKSanity.KNIFE,H=K.discoverHorizon;
+      const ang=Math.atan2(tgt.y-a.y,tgt.x-a.x);
       let invis=1,vis=0,mateVis=0;
       const F={right:[1,0],left:[-1,0],down:[0,1],up:[0,-1]};
       for(const w of G.agents){
         /* 目标本人不算"目击者"（他当然看得见自己被刀）；发现指的是第三方 */
         if(w===a||w===tgt||!w.alive||w.downed||w.detained)continue;
+        /* 同在这一刀半圆劈砍范围内的非队友会一并倒地，不计为存活目击者（沿用权重乘数，无特判分支） */
+        const swept=!isMate(a,w.i)&&inKnifeArc(a,w.x,w.y,SKSanity.REACH.knife,ang);
         const f=F[w.dir]||[1,0],sp=moveSpeed(w);
         const px=w.x+f[0]*sp*H,py=w.y+f[1]*sp*H;
         const R=Math.max(6,sightRangeAt(px,py));
@@ -590,7 +615,7 @@
         if(!see)continue;
         const d=Math.hypot(px-tgt.x,py-tgt.y);
         const wt=Math.max(0.3,Math.min(1,1.4-d/12));   /* 距离衰减：贴脸 1 → 12 格外 0.3 */
-        if(isMate(a,w.i))mateVis+=wt; else vis+=wt;
+        if(isMate(a,w.i))mateVis+=wt; else vis+=(1-+swept)*wt;
       }
       invis=Math.max(0,1-vis);              /* 全员看不见 → 1 */
       const share=(vis+mateVis)>0?mateVis/(vis+mateVis):1;
@@ -601,7 +626,7 @@
       const ang=Math.atan2(tgt.y-a.y,tgt.x-a.x);
       for(const m of G.agents){
         if(m===a||m===tgt||!m.alive||m.downed)continue;
-        if(isMate(a,m.i)&&inKnifeArc(a,m.x,m.y,SKSanity.REACH.knife,ang))return true;
+        if(isMate(a,m.i)&&!mateBetrayKillAllowed(a,m)&&inKnifeArc(a,m.x,m.y,SKSanity.REACH.knife,ang))return true;
       }
       return false;
     }
@@ -637,7 +662,7 @@
         a.dir=Math.abs(v.x-a.x)>Math.abs(v.y-a.y)?(v.x>a.x?'right':'left'):(v.y>a.y?'down':'up');
       };
       if(a.alien){
-        if(isMate(a,v.i))return false;
+        if(isMate(a,v.i)&&!mateBetrayKillAllowed(a,v))return false;
         /* 保安扇形正对时宁可废刀也不进拘留区（与 aiAlien 同一条判据） */
         if(secbotWouldSee(a.x,a.y))return false;
         if(a.knife>0&&best<=SKTrait.C.knifeReach(a)&&Math.random()<T.rate*dt&&!knifeBlocked(a,v)){
@@ -1289,7 +1314,10 @@
         if(attention(w)!=='online')continue;
         const d=Math.hypot(w.x-x,w.y-y);
         if(d>R||!aiCanSee(w,x,y,R))continue;
-        ws.push(SKSanity.witnessWeight(d,R,w.doing>0));
+        /* 与目标同处一刀劈砍半径内的第三方可一并收割，曝光权重按 (1 - swept) 归零 */
+        const swept=except?+(d<=SKSanity.REACH.knife):0;
+        const ww=SKSanity.witnessWeight(d,R,w.doing>0)*(1-swept);
+        if(ww>0)ws.push(ww);
       }
       return SKSanity.exposure(ws,SKSanity.escapeCost(exitDistAt(x,y)));
     }
@@ -2050,8 +2078,8 @@
              但"杀了人自己报案"这个经典打法**保留**：没人看见时它是最强的误导动作
              （把自己摆在发现者位置上，还能把票引向别人），所以给一个下限 0.55；
              被人看见过就压到一半以下。 */
-          const worth=Math.max(alienReportWorth(a,v),wit?0:0.55);
-          const p=wit?worth*0.5:worth;
+          const worth=Math.max(alienReportWorth(a,v),wit?0:0.28);
+          const p=Math.min(0.45,wit?worth*0.45:worth);
           if(Math.random()<p){
             a._reportT=0;a._reportBody=null;a._reportGo=null;
             const direct=Math.random()<(wit?0.2:0.35);
@@ -2098,7 +2126,7 @@
         const stale=SKSanity.HUNT.memorySec;
         for(const h of G.agents){
           if(h===a||!h.alive||h.downed||h.detained)continue;
-          if(isMate(a,h.i))continue;
+          if(isMate(a,h.i)&&!mateBetrayKillAllowed(a,h))continue;
           /* 刚被晾过的人：冷却期内不再列为首选（chaseCap 的配套，按人记） */
           if(a._chaseCD&&a._chaseCD[h.i]>evNow())continue;
           /* 第 4 个参数（退役的 SIGHT.aiCapR）2026-11-18 摘掉：aiCanSee 早就不看它了，
@@ -2208,7 +2236,7 @@
       const pipeTgt=tgt?{x:tx,y:ty}:hunt;
       const pipeD=hunt&&!tgt?Math.hypot(hunt.x-a.x,hunt.y-a.y):td;
       /* 异形有子弹也会开枪：远距离/没刀时优先用枪，仅真正开枪时才清路径与扭头，避免未命中概率时每帧抽搐 */
-      if(a.bullet>0&&tgt&&!isMate(a,tgt.i)&&(td>SKSanity.REACH.knife||a.knife<=0)&&
+      if(a.bullet>0&&tgt&&(!isMate(a,tgt.i)||mateBetrayKillAllowed(a,tgt))&&(td>SKSanity.REACH.knife||a.knife<=0)&&
         td<=SKSanity.SHOT.range&&losNow(a.x,a.y,tgt.x,tgt.y)){
         if((a._shotCheckCD=(a._shotCheckCD||0)-dt)<=0){
           a._shotCheckCD=0.35;

@@ -1787,10 +1787,17 @@
             emoAdd(v,kidx,SKSanity.EMOTE.knifeVictim,'knife_victim');
             evPush(v,evSelf);
           }
-        }else if(v.alien&&killer.alien&&v!==G.me){
-          /* 异形被砍时若在视野内看清凶手，也立即认出对方同族身份（单人局防误杀） */
+        }else if(v.alien&&v!==G.me){
+          /* 异形被攻击（含同族互殴或玩家攻击）：视野内看清攻击者即记仇恨，同族则记入背叛账 */
           if(observerVisionAt(v.x,v.y,v.alien,agentAimAng(v),killer.x,killer.y)){
-            markMate(v,killer,'saw_knife_self');
+            if(killer.alien){
+              markMate(v,killer,'saw_knife_self');
+              if(!v.mind)mindReset(v);
+              v.mind.mateBetrayed=v.mind.mateBetrayed||{};
+              v.mind.mateBetrayed[killer.i]=(v.mind.mateBetrayed[killer.i]||0)+1;
+            }
+            grudgeAdd(v,killer.i,0.75);
+            emoAdd(v,killer.i,-65,'attacked_alien');
           }
         }
         setAct(v,'hurt',0.6,{ang:vang});
@@ -2779,6 +2786,18 @@
       }
       target.downed=true; target.downAt=G.t; target.path=null; target.doing=0;
       target.downSeq=(target.downSeq||0)+1;   /* 同上：每次倒下都是新一次"发现" */
+      if(target.alien&&target!==G.me&&shooter&&shooter!==target){
+        if(observerVisionAt(target.x,target.y,target.alien,agentAimAng(target),shooter.x,shooter.y)){
+          if(shooter.alien){
+            markMate(target,shooter,'saw_shot_self');
+            if(!target.mind)mindReset(target);
+            target.mind.mateBetrayed=target.mind.mateBetrayed||{};
+            target.mind.mateBetrayed[shooter.i]=(target.mind.mateBetrayed[shooter.i]||0)+1;
+          }
+          grudgeAdd(target,shooter.i,0.75);
+          emoAdd(target,shooter.i,-65,'shot_alien');
+        }
+      }
       target._doing=null; target._fix=null; target._rv=null; target._sv=null; target._taskPt=null;
       target.downX=target.x; target.downY=target.y; target.killedBy=shooter.i;
       /* 开枪把人放倒同样给异形加速（与出刀同一个授予入口、同一条 alienOnly 规则） */

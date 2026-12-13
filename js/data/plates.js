@@ -189,12 +189,12 @@
       id: 'medbot',
       label: '医疗无人机 · 探针校准',
       image: 'assets/scene/v4/facility/medbot.png',
-      size: [512, 512],
-      crop: [16, 14, 478, 440],
+      size: [1024, 1024],
+      crop: [32, 28, 956, 880],
       spots: [
-        { id: 'probe-1', shape: 'rect', x: 56, y: 384, w: 48, h: 48, order: 1, role: 'probe', to: [132, 168], toR: 34, hole: { x: 112, y: 148, w: 40, h: 40 } },
-        { id: 'probe-2', shape: 'rect', x: 232, y: 398, w: 48, h: 48, order: 2, role: 'probe', to: [250, 214], toR: 34, hole: { x: 230, y: 194, w: 40, h: 40 } },
-        { id: 'probe-3', shape: 'rect', x: 408, y: 384, w: 48, h: 48, order: 3, role: 'probe', to: [368, 168], toR: 34, hole: { x: 348, y: 148, w: 40, h: 40 } }
+        { id: 'probe-1', shape: 'rect', x: 112, y: 768, w: 96, h: 96, order: 1, role: 'probe', to: [264, 336], toR: 68, hole: { x: 224, y: 296, w: 80, h: 80 } },
+        { id: 'probe-2', shape: 'rect', x: 464, y: 796, w: 96, h: 96, order: 2, role: 'probe', to: [500, 428], toR: 68, hole: { x: 460, y: 388, w: 80, h: 80 } },
+        { id: 'probe-3', shape: 'rect', x: 816, y: 768, w: 96, h: 96, order: 3, role: 'probe', to: [736, 336], toR: 68, hole: { x: 696, y: 296, w: 80, h: 80 } }
       ]
     },
 
@@ -245,47 +245,47 @@
       id: 'tank-gauge',
       label: '生命维持罐 · 表盘与阀轮',
       image: 'assets/scene/v4/facility/tank-gauge.png',
-      size: [768, 768],
-      crop: [100, 110, 560, 540],
+      size: [1024, 1024],
+      crop: [133, 147, 747, 720],
       skin: 'dirty',
       spots: [
-        { id: 'gauge-1', shape: 'rect', x: 362, y: 347, w: 66, h: 66, order: 1, role: 'gauge', band: [44, 62], fx: { k: 'lit', lit: 1.30 } },
-        { id: 'gauge-2', shape: 'rect', x: 362, y: 422, w: 66, h: 66, order: 2, role: 'gauge', band: [44, 62], fx: { k: 'lit', lit: 1.30 } },
-        { id: 'gauge-3', shape: 'rect', x: 362, y: 497, w: 66, h: 66, order: 3, role: 'gauge', band: [40, 58], fx: { k: 'lit', lit: 1.30 } },
-        { id: 'valve-1', shape: 'rect', x: 485, y: 360, w: 80, h: 80, order: 4, role: 'valve', fx: { k: 'turn', clip: 'circle', deg: -90 } },
-        { id: 'valve-2', shape: 'rect', x: 580, y: 280, w: 80, h: 80, order: 5, role: 'valve', fx: { k: 'turn', clip: 'circle', deg: -90 } }
+        { id: 'gauge-1', shape: 'rect', x: 483, y: 463, w: 88, h: 88, order: 1, role: 'gauge', band: [44, 62], fx: { k: 'lit', lit: 1.30 } },
+        { id: 'gauge-2', shape: 'rect', x: 483, y: 563, w: 88, h: 88, order: 2, role: 'gauge', band: [44, 62], fx: { k: 'lit', lit: 1.30 } },
+        { id: 'gauge-3', shape: 'rect', x: 483, y: 663, w: 88, h: 88, order: 3, role: 'gauge', band: [40, 58], fx: { k: 'lit', lit: 1.30 } },
+        { id: 'valve-1', shape: 'rect', x: 647, y: 480, w: 107, h: 107, order: 4, role: 'valve', fx: { k: 'turn', clip: 'circle', deg: -90 } },
+        { id: 'valve-2', shape: 'rect', x: 773, y: 373, w: 107, h: 107, order: 5, role: 'valve', fx: { k: 'turn', clip: 'circle', deg: -90 } }
       ]
     },
     galley: {
       id: 'galley',
       label: '餐台 · 托盘与餐具',
       image: 'assets/scene/v4/facility/galley.png',
-      size: [768, 768],
-      crop: [70, 80, 640, 620],
+      size: [1024, 1024],
+      crop: [93, 107, 853, 827],
       skin: 'dirty',
       spots: [
-        { id: 'tray-1', shape: 'rect', x: 435, y: 155, w: 130, h: 68, order: 1, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
-        { id: 'tray-2', shape: 'rect', x: 435, y: 225, w: 130, h: 80, order: 2, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
-        { id: 'sink', shape: 'rect', x: 315, y: 365, w: 150, h: 110, order: 3, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
-        { id: 'cup-utensil', shape: 'rect', x: 135, y: 345, w: 80, h: 90, order: 4, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
-        { id: 'cup-metal', shape: 'rect', x: 215, y: 370, w: 60, h: 80, order: 5, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } }
+        { id: 'tray-1', shape: 'rect', x: 580, y: 207, w: 173, h: 91, order: 1, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
+        { id: 'tray-2', shape: 'rect', x: 580, y: 300, w: 173, h: 107, order: 2, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
+        { id: 'sink', shape: 'rect', x: 420, y: 487, w: 200, h: 147, order: 3, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
+        { id: 'cup-utensil', shape: 'rect', x: 180, y: 460, w: 107, h: 120, order: 4, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } },
+        { id: 'cup-metal', shape: 'rect', x: 287, y: 493, w: 80, h: 107, order: 5, role: 'dish', fx: { k: 'press', s: 0.94, lit: 1.20 } }
       ]
     },
     'rec-table': {
       id: 'rec-table',
       label: '娱乐桌 · 发光键位',
       image: 'assets/scene/v4/facility/rec-table.png',
-      size: [768, 768],
-      crop: [50, 120, 660, 510],
+      size: [1024, 1024],
+      crop: [220, 210, 580, 500],
       spots: [
-        { id: 'key-1', shape: 'rect', x: 215, y: 360, w: 70, h: 60, order: 1, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
-        { id: 'key-2', shape: 'rect', x: 295, y: 320, w: 70, h: 60, order: 2, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
-        { id: 'key-3', shape: 'rect', x: 300, y: 410, w: 70, h: 60, order: 3, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
-        { id: 'key-4', shape: 'rect', x: 370, y: 285, w: 70, h: 60, order: 4, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
-        { id: 'key-5', shape: 'rect', x: 430, y: 235, w: 70, h: 60, order: 5, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
-        { id: 'key-6', shape: 'rect', x: 425, y: 200, w: 70, h: 60, order: 6, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
-        { id: 'key-7', shape: 'rect', x: 495, y: 240, w: 70, h: 60, order: 7, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
-        { id: 'key-8', shape: 'rect', x: 435, y: 305, w: 70, h: 60, order: 8, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } }
+        { id: 'key-1', shape: 'rect', x: 425, y: 385, w: 62, h: 60, order: 1, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
+        { id: 'key-2', shape: 'rect', x: 472, y: 358, w: 62, h: 60, order: 2, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
+        { id: 'key-3', shape: 'rect', x: 518, y: 332, w: 62, h: 60, order: 3, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
+        { id: 'key-4', shape: 'rect', x: 564, y: 306, w: 62, h: 60, order: 4, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
+        { id: 'key-5', shape: 'rect', x: 468, y: 414, w: 62, h: 60, order: 5, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
+        { id: 'key-6', shape: 'rect', x: 514, y: 388, w: 62, h: 60, order: 6, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
+        { id: 'key-7', shape: 'rect', x: 560, y: 362, w: 62, h: 60, order: 7, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } },
+        { id: 'key-8', shape: 'rect', x: 606, y: 336, w: 62, h: 60, order: 8, role: 'key', fx: { k: 'press', s: 0.92, lit: 1.30, glow: true } }
       ]
     },
     /* ---------- 点唱机：四个音键（2026-11-19 Qwen-Image 2.1 本地出图，登记见 ASSET_GOVERNANCE §14）---------- */
@@ -293,13 +293,13 @@
       id: 'jukebox',
       label: '点唱机 · 四个音键',
       image: 'assets/scene/v4/facility/jukebox.png',
-      size: [512, 512],
-      crop: [30, 110, 460, 300],
+      size: [1024, 1024],
+      crop: [60, 220, 920, 600],
       spots: [
-        { id: 'key-1', shape: 'rect', x: 84, y: 214, w: 76, h: 76, order: 1, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } },
-        { id: 'key-2', shape: 'rect', x: 162, y: 214, w: 76, h: 76, order: 2, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } },
-        { id: 'key-3', shape: 'rect', x: 245, y: 212, w: 76, h: 76, order: 3, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } },
-        { id: 'key-4', shape: 'rect', x: 329, y: 214, w: 76, h: 76, order: 4, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } }
+        { id: 'key-1', shape: 'rect', x: 168, y: 428, w: 152, h: 152, order: 1, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } },
+        { id: 'key-2', shape: 'rect', x: 324, y: 428, w: 152, h: 152, order: 2, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } },
+        { id: 'key-3', shape: 'rect', x: 490, y: 424, w: 152, h: 152, order: 3, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } },
+        { id: 'key-4', shape: 'rect', x: 658, y: 428, w: 152, h: 152, order: 4, role: 'key', fx: { k: 'press', clip: 'circle', dy: 0.02, s: 0.95, lit: 1.18, glow: true } }
       ]
     },
     /* ---------- 变压器：三个芯仓螺栓（2026-11-19 Qwen-Image 2.1 本地出图）---------- */
@@ -307,49 +307,49 @@
       id: 'transformer',
       label: '变压器 · 三枚芯螺栓',
       image: 'assets/scene/v4/facility/transformer.png',
-      size: [512, 512],
-      crop: [40, 100, 450, 330],
+      size: [1024, 1024],
+      crop: [110, 140, 800, 740],
       spots: [
-        { id: 'bolt-1', shape: 'rect', x: 129, y: 199, w: 72, h: 72, order: 1, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90, dim: 0.35 } },
-        { id: 'bolt-2', shape: 'rect', x: 247, y: 196, w: 72, h: 72, order: 2, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90, dim: 0.35 } },
-        { id: 'bolt-3', shape: 'rect', x: 359, y: 201, w: 72, h: 72, order: 3, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90, dim: 0.35 } }
+        { id: 'bolt-1', shape: 'rect', x: 360, y: 250, w: 130, h: 110, order: 1, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90, dim: 0.35 } },
+        { id: 'bolt-2', shape: 'rect', x: 440, y: 300, w: 130, h: 110, order: 2, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90, dim: 0.35 } },
+        { id: 'bolt-3', shape: 'rect', x: 520, y: 350, w: 130, h: 110, order: 3, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: -90, dim: 0.35 } }
       ]
     },
     surgery: {
       id: 'surgery',
       label: '手术台 · 探针校准',
       image: 'assets/scene/v4/facility/surgery.png',
-      size: [768, 768],
-      crop: [100, 50, 500, 650],
+      size: [1024, 1024],
+      crop: [130, 70, 760, 860],
       spots: [
-        { id: 'probe-1', shape: 'rect', x: 265, y: 445, w: 70, h: 70, order: 1, role: 'probe', to: [390, 420], toR: 36, hole: { x: 370, y: 400, w: 40, h: 40 } },
-        { id: 'probe-2', shape: 'rect', x: 465, y: 330, w: 70, h: 70, order: 2, role: 'probe', to: [470, 265], toR: 36, hole: { x: 450, y: 245, w: 40, h: 40 } },
-        { id: 'probe-3', shape: 'rect', x: 165, y: 195, w: 70, h: 70, order: 3, role: 'probe', to: [450, 430], toR: 36, hole: { x: 430, y: 410, w: 40, h: 40 } }
+        { id: 'probe-1', shape: 'rect', x: 505, y: 480, w: 76, h: 76, order: 1, role: 'probe', to: [470, 405], toR: 48, hole: { x: 444, y: 379, w: 52, h: 52 } },
+        { id: 'probe-2', shape: 'rect', x: 535, y: 500, w: 76, h: 76, order: 2, role: 'probe', to: [515, 435], toR: 48, hole: { x: 489, y: 409, w: 52, h: 52 } },
+        { id: 'probe-3', shape: 'rect', x: 570, y: 520, w: 76, h: 76, order: 3, role: 'probe', to: [560, 460], toR: 48, hole: { x: 534, y: 434, w: 52, h: 52 } }
       ]
     },
     'target-lane': {
       id: 'target-lane',
       label: '靶道 · 滑轨与亮带',
       image: 'assets/scene/v4/facility/target-lane.png',
-      size: [768, 768],
-      crop: [20, 220, 740, 340],
+      size: [1024, 1024],
+      crop: [27, 293, 987, 453],
       spots: [
-        { id: 'rail', shape: 'rect', x: 370, y: 350, w: 60, h: 60, order: 1, role: 'rail' }
+        { id: 'rail', shape: 'rect', x: 493, y: 467, w: 80, h: 80, order: 1, role: 'rail' }
       ],
-      lanes: [{ x: 30, y: 250, w: 720, h: 290, band: [0.46, 0.57], period: 1.55 }]
+      lanes: [{ x: 40, y: 333, w: 960, h: 387, band: [0.46, 0.57], period: 1.55 }]
     },
     shelf: {
       id: 'shelf',
       label: '货架 · 四层校准',
       image: 'assets/scene/v4/facility/shelf.png',
-      size: [768, 768],
-      crop: [140, 80, 480, 600],
+      size: [1024, 1024],
+      crop: [190, 80, 640, 860],
       skin: 'dirty',
       spots: [
-        { id: 'deck-1', shape: 'rect', x: 220, y: 235, w: 300, h: 70, order: 1, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } },
-        { id: 'deck-2', shape: 'rect', x: 220, y: 345, w: 300, h: 70, order: 2, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } },
-        { id: 'deck-3', shape: 'rect', x: 220, y: 460, w: 300, h: 70, order: 3, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } },
-        { id: 'deck-4', shape: 'rect', x: 220, y: 555, w: 300, h: 70, order: 4, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } }
+        { id: 'deck-1', shape: 'rect', x: 300, y: 265, w: 420, h: 110, order: 1, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } },
+        { id: 'deck-2', shape: 'rect', x: 300, y: 400, w: 420, h: 110, order: 2, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } },
+        { id: 'deck-3', shape: 'rect', x: 300, y: 535, w: 420, h: 110, order: 3, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } },
+        { id: 'deck-4', shape: 'rect', x: 300, y: 670, w: 420, h: 110, order: 4, role: 'deck', band: [58, 74], fx: { k: 'press', s: 0.97, lit: 1.15 } }
       ]
     }
   };
