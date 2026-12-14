@@ -334,7 +334,11 @@
   /* 2026-11-06：每任务独立主题色；只改强调色，不改卡片骨架 */
   #mg{--mg-accent:#F0C674}
   #mg .hd strong,#mg .hd #mg-s{color:var(--mg-accent)}
-  #mg .bar i{background:var(--mg-accent)}
+  #mg .bar i{background:var(--mg-accent);transition:width .18s,box-shadow .18s}
+  #mg.near-done .card{box-shadow:0 0 0 1px rgba(240,198,116,.55),0 0 28px rgba(90,220,160,.28)}
+  #mg.near-done .bar i{box-shadow:0 0 12px var(--mg-accent);animation:mgPulse .7s ease-in-out infinite alternate}
+  #mg.done-surge .card{box-shadow:0 0 0 2px #5ADCA0,0 0 42px rgba(90,220,160,.55);transition:box-shadow .18s}
+  @keyframes mgPulse{from{filter:brightness(1)}to{filter:brightness(1.45)}}
   #mg .tip.good{color:var(--mg-accent)}
   #mg button:hover{border-color:var(--mg-accent);color:var(--mg-accent)}
   `;
@@ -392,7 +396,7 @@
       if (api.anim) cancelAnimationFrame(api.anim);
     }
     api = null;
-    if (node) node.classList.remove('on');
+    if (node) node.classList.remove('on', 'near-done', 'done-surge');
   }
 
   function settle(ok, msg) {
@@ -406,6 +410,7 @@
     api.raf = api.anim = 0;
     const mine = api, cb = ok ? api.onDone : api.onCancel;
     tip(msg, ok ? 'good' : true);
+    if (ok && node) node.classList.add('done-surge');
     const fire = function () {
       if (mine.fired) return;
       mine.fired = true;
@@ -442,6 +447,9 @@
     api.have = done; api.need = total;
     const s = node && node.querySelector('#mg-s');
     if (s) s.textContent = total ? (Math.min(done, total) + ' / ' + total) : '—';
+    const pBar = node && node.querySelector('#mg-p');
+    if (pBar && total > 0) pBar.style.width = Math.min(100, (done / total) * 100).toFixed(1) + '%';
+    if (node) node.classList.toggle('near-done', total > 0 && done > 0 && (done / total >= 0.72 || done >= total - 1));
     if (msg) tip(msg);
   }
   /* 难度档：normal / hard / circuit（电路维修单独一档） */

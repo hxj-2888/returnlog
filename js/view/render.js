@@ -926,20 +926,40 @@
       if(ghost)ctx.globalAlpha=0.55;
       ctx.fillStyle=st.glow;
       ctx.beginPath();ctx.ellipse(x,y,1.5*VIEW.s,0.8*VIEW.s,0,0,7);ctx.fill();
-      /* 脚下环形进度圈（暗底轨 + 发光进度弧） */
+      /* 脚下环形进度圈（暗底轨 + 发光进度弧；接近完成 ≥78% 时叠加呼吸脉冲与飞溅火星） */
+      const nearDone=k>=0.78;
+      const pulse=nearDone?(0.5+0.5*Math.sin(T*14)):0;
       const rr=1.02*VIEW.s;
+      if(nearDone){
+        ctx.save();
+        ctx.strokeStyle=st.c;
+        ctx.globalAlpha=(ghost?0.22:0.35)+0.35*pulse;
+        ctx.lineWidth=2.4;
+        ctx.beginPath();ctx.arc(x,y,rr+(0.12+0.10*pulse)*VIEW.s,0,7);ctx.stroke();
+        ctx.restore();
+      }
       ctx.strokeStyle='rgba(6,10,16,.55)';ctx.lineWidth=6;
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke();
       if(k>0.005){
         ctx.save();
-        if(!isMobRender){ctx.shadowColor=st.c;ctx.shadowBlur=6;}
-        ctx.strokeStyle=st.c;ctx.lineWidth=3.8;ctx.lineCap='round';
+        if(!isMobRender){ctx.shadowColor=st.c;ctx.shadowBlur=nearDone?14:6;}
+        ctx.strokeStyle=nearDone?'#FFF3C4':st.c;ctx.lineWidth=nearDone?4.6:3.8;ctx.lineCap='round';
         ctx.beginPath();ctx.arc(x,y,rr,-Math.PI/2,-Math.PI/2+k*Math.PI*2);ctx.stroke();
         ctx.restore();
       }
       const aEnd=-Math.PI/2+k*Math.PI*2;
+      const hx=x+Math.cos(aEnd)*rr, hy=y+Math.sin(aEnd)*rr;
       ctx.fillStyle='#FFFFFF';
-      ctx.beginPath();ctx.arc(x+Math.cos(aEnd)*rr,y+Math.sin(aEnd)*rr,2.6,0,7);ctx.fill();
+      ctx.beginPath();ctx.arc(hx,hy,nearDone?(3.2+1.2*pulse):2.6,0,7);ctx.fill();
+      if(nearDone&&!isMobRender){
+        for(let sp=0;sp<3;sp++){
+          const sa=aEnd+sp*2.1+T*9, sd=(4+6*((T*3+sp*0.33)%1));
+          ctx.fillStyle=sp===0?'#FFFFFF':'#FFE58F';
+          ctx.globalAlpha=ghost?0.4:0.85;
+          ctx.beginPath();ctx.arc(hx+Math.cos(sa)*sd,hy+Math.sin(sa)*sd,1.8,0,7);ctx.fill();
+        }
+        ctx.globalAlpha=1;
+      }
 
       /* 统一科幻胶囊进度条（含嵌入式图标/补给贴图 + 进度填充 + 百分比读数） */
       if(!ghost){
@@ -948,7 +968,7 @@
         const pad=3, iconSz=bh-pad*2;
         ctx.fillStyle='rgba(8,12,18,.90)';
         ctx.beginPath();ctx.roundRect(bx,by,bw,bh,bh/2);ctx.fill();
-        ctx.strokeStyle=st.c;ctx.globalAlpha=0.55;ctx.lineWidth=1.2;ctx.stroke();
+        ctx.strokeStyle=nearDone?'#FFF3C4':st.c;ctx.globalAlpha=nearDone?(0.75+0.25*pulse):0.55;ctx.lineWidth=nearDone?1.8:1.2;ctx.stroke();
         ctx.globalAlpha=1;
         /* 左侧嵌入式徽章：弹药/医疗用补给贴图，维修/故障用实机扳手贴图，其余用对应徽章 */
         const icX=bx+pad+iconSz/2, icY=by+bh/2;
@@ -970,8 +990,8 @@
         ctx.beginPath();ctx.roundRect(tx0,ty0,tw,th,th/2);ctx.fill();
         const fw=Math.max(th,tw*Math.max(0.04,k));
         ctx.save();
-        if(!isMobRender){ctx.shadowColor=st.c;ctx.shadowBlur=6;}
-        ctx.fillStyle=st.c;
+        if(!isMobRender){ctx.shadowColor=nearDone?'#FFE58F':st.c;ctx.shadowBlur=nearDone?12:6;}
+        ctx.fillStyle=nearDone?'#FFE58F':st.c;
         ctx.beginPath();ctx.roundRect(tx0,ty0,fw,th,th/2);ctx.fill();
         ctx.restore();
         /* 前缘白亮高光点 */
