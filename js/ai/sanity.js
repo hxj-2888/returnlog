@@ -91,6 +91,12 @@
        参照社交推理通行做法：被击杀者的信息优势是"我见过凶手"，不是"系统告诉我身份"。 */
     victimCert: -999,     /* 被刀者认出凶手 → 对凶手直接硬确证（2026-11-21 用户裁定） */
     victimGrudge: -70,    /* 记仇强度 E：被刀是最大的私人恩怨（EMOTE.knifeVictim 同源） */
+    cooldown: 60,         /* 出刀冷却（2026-12-14）：knife < 1 时启动 60s 冷却，恢复 1 把刀（上限 1，经典局与盲鬼局统一） */
+    regenCap: 1,          /* 冷却回刀上限（不影响队友死亡进化加成） */
+    rushWinSec: 20,       /* 方案 A：入夜前 20s（双刀窗口）适度抢节奏 */
+    rushRiskMul: 0.78,    /* 入夜前 20s 降低 risk 门槛（安全条件下更果断出第一刀） */
+    rushChaseAdd: 2.5,    /* 入夜前 20s 提高贴脸追击权重 */
+    preReadySec: 12,      /* 方案 A：冷却剩余 ≤12s 提前靠向孤立人类或破坏点蹲伏等待第二刀 */
   };
   /* ---------------- ②′ 刀者红身（2026-11-06 用户裁定 2 → 1.5 秒）----------------
      以前两处 `redT=3.0` 硬编码在 game.js 的「砍人」与「砍机器人」分支里，
@@ -206,13 +212,13 @@
        2026-11-20 用户裁定「压低中断任务的概率，人类压制得更明显」：0.12 → 0.035。
        例外不在这里：`taskThreat()` 仍然优先 —— 已确证异形在视野内朝自己逼近、
        且赶不上修完时，照旧弃修逃命（那是"发现他冲我来"，不是听到脚步就慌）。 */
-  const TASK_ABORT = { hearRate: 0.035 };
+  const TASK_ABORT = { hearRate: 0.018 };
 
   /* ---------------- ②⁗ 任务专注（2026-11-19 用户裁定）----------------
      用户原话：「小幅提高人类 AI 做任务的欲望」。
      不改任务点本身，只把「手上的任务还没做完时，顺手去翻尸 / 去看热闹」的概率压一点：
        skipSide —— 还有任务在身时，跳过侧事（翻尸 / 循声查看）的概率。小幅，不是禁止。 */
-  const TASK_FOCUS = { skipSide: 0.15 };
+  const TASK_FOCUS = { skipSide: 0.35 };
 
   /* ---------------- ②‴ 击杀加速（2026-11-03 用户裁定）----------------
      异形把一个人**放倒**之后短时间跑得更快的逃逸窗口：杀完人要抢在喊叫引来人之前离开。
@@ -350,7 +356,7 @@
        chase 是 12 / 9 / 2（贴脸/可追/远距），sabotage ≈ 8×剩余夜比例，
        breaker ≈ 14×剩余夜比例 —— planValue=6 让"2 个观众 + 低风险"约等于 9~11 分，
        正好压过顺路的破坏、压不过贴脸出刀。 */
-    planValue: 3.2,
+    planValue: 2.6,
 
     /* ---------------- risk 重定义（2026-11-03） ----------------
        旧 risk = min(0.55, seenN × 0.12) 是"这一夜被多少人看见过"——
@@ -948,17 +954,19 @@
         AI 人类合闸以前硬写 3 秒、玩家走 `breakerOnTime()`（断电当夜 4.5 秒）⇒ AI 比玩家快
         1.5 秒复电；现在两边同走 `breakerOnTime()`，`STAND` 里不再有合闸专属值。 */
   const NIGHT = {
-    len: 75,          /* 一夜多少秒（120→100→90→75，见 CHANGELOG 节奏批） */
+    len: 80,          /* 一夜多少秒（120→100→90→75→80，见 CHANGELOG 节奏批） */
   };
   const WIN = {
-    pts: 45,          /* 人类维修胜利目标分（唯一真源，HUD/结算/文案同源）
-                         2026-12-13 用户裁定：下调维修胜利分至 45 */
+    pts: 42,          /* 人类维修胜利目标分（唯一真源，HUD/结算/文案同源）
+                         2026-12-14 用户裁定：下调维修胜利分至 42 */
     faultPenalty: 5,  /* 故障 30 秒没修掉扣多少分 */
   };
   /* 站桩秒数：所有 `_doing` 的时长。移动即打断这条口径不变，这里只管秒数。 */
   const STAND = {
     fix: 10,              /* 修一座故障（幽灵 1.6×） */
     revive: 5,            /* 施救（玩家与 AI 同一条入口） */
+    selfRevive: 12,       /* 医疗包自救（濒死且有医疗包、未被拖拽时，玩家与 AI 同源 12s） */
+    reviveStun: 8,        /* 自救 / 医疗无人机救起后的瘫痪秒数（stunT = 8，双方同源） */
     search: 1.2,          /* 搜尸取证 */
     qual: 0.75,           /* 回圆桌领申请单：2026-11-22 改为站桩 0.75s（无小游戏） */
     ammo: 5,              /* 军械补给点换弹：2026-11-10 等待 5s（纯站桩，不弹小游戏） */
@@ -1005,6 +1013,7 @@
     knifeR: 14,
     shotR: 20,
     screamR: 15,
+    medbotR: 12,
     /* 2026-11-21 用户裁定「异形加强」：异形专属行为（出刀/钻管道/破坏/停摆机器人）
        的**声音传播范围降低 50%** —— 在 aiHear 入口按 alienOnly 事件统一折半，
        枪声/喊叫/门声等双方都会发出的声音不受影响。 */
@@ -1020,11 +1029,33 @@
   /* 钻管道：以前 AI 有 20 秒冷却、玩家没有（可以连着钻）——
      这是玩家的白拿特权。现在两边共用同一个冷却（2026-11-21 用户裁定改为 10 秒）。 */
   const PIPE = {
-    cooldown: 10,
+    cooldown: 0,
   };
-  /* 补给箱冷却（2026-11-22）：子弹箱 / 医疗包各自每晚领取后冷却 20 秒（玩家与 AI 共用）。 */
+  /* 巡逻机器人与医疗无人机平衡参数（2026-12-14 纳入真源） */
+  const BOT = {
+    secbotHp: 1,          /* 保安机器人耐久：2 → 1 */
+    medbotHp: 1,          /* 医疗无人机耐久 */
+    medbotCooldown: 20,   /* 医疗无人机救援冷却回调至 20 秒 */
+    medbotReviveStun: 8,  /* 医疗无人机救起瘫痪 8 秒（与自救同源） */
+  };
+  /* 补给箱冷却（2026-11-22）：子弹箱 / 医疗包各自每晚领取后冷却 20 秒（玩家与 AI 共用）。
+     2026-12-14：新增医疗包效用权重与打断敌对自救参数（纳入效用表真源）：
+     - medWeightHuman / medWeightAlien：人类/异形 AI 对医疗包的偏好权重（相对于子弹）；
+     - medDownedMul：场上有存活濒死者时，医疗包权重倍率；
+     - ammoKnownBonus：人类已确证敌对目标时，子弹权重加成；
+     - interruptRange / interruptSus / interruptGrudge / interruptDragT：AI 故意打断高敌对单位自救的判定与拖离时长。 */
   const SUPPLY = {
     cooldown: 20,
+    medWeightHuman: 1.45,
+    medWeightAlien: 0.75,
+    ammoWeight: 1.0,
+    medDownedMul: 2.0,
+    ammoKnownBonus: 0.8,
+    medDistBias: 0.04,
+    interruptRange: 10,
+    interruptSus: 0.45,
+    interruptGrudge: 0.25,
+    interruptDragT: 3.0,
   };
   /* 异形破坏诱杀埋伏（2026-11-22）：破坏设备后在附近自然巡视晃动（非木桩死盯），等修理者上门时伏击。 */
   const AMBUSH = {
@@ -1457,7 +1488,7 @@
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
-    NIGHT, WIN, STAND, REACH, SHOT, PIPE, SUPPLY, AMBUSH, SOUND, LOOT,
+    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };
 })(window);

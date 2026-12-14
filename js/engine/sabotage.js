@@ -12,9 +12,9 @@
 
   const STAND_ACT = {
     task: '维修任务', fix: '故障维修', breaker: '拉闸', sab: '破坏设备',
-    med: '取医疗包', ammo: '取子弹', revive: '施救', search: '搜查', qual: '领取物资申请单',
+    med: '取医疗包', ammo: '取子弹', revive: '施救', selfRevive: '自救', search: '搜查', qual: '领取物资申请单',
   };
-  const NO_MG_ACT = { sab: 1, qual: 1, med: 1, ammo: 1, search: 1, revive: 1 };
+  const NO_MG_ACT = { sab: 1, qual: 1, med: 1, ammo: 1, search: 1, revive: 1, selfRevive: 1 };
 
   function create(R) {
     const {
@@ -24,7 +24,7 @@
       nearestFree, roomIdAt, roomNameById, evNow,
       applyRoomOut, refreshLight, hear, aiHear, envNotice,
       witnessAlienAction, ambushSpotFor, credBroadcast,
-      noticeTaskAbandon, outBlocksDoing, finishDoing, logEvent, toast,
+      noticeTaskAbandon, outBlocksDoing, finishDoing, logEvent, toast, bodyPos,
     } = R;
 
     const SAB_SPOT_CACHE = {};
@@ -212,7 +212,7 @@
           closePlayerMiniGame(x);
           if (!G.spectMode && x === G.me) toast('故障已被队友修好，停止维修');
         }
-        if (x._fixGo === d) x._fixGo = null;
+        if (x._fixGo === d) { x._fixGo = null; x.path = null; x.moving = false; }
       }
       if (d.room && G.roomOut && G.roomOut[d.room] > 0) {
         delete G.roomOut[d.room];
@@ -255,7 +255,7 @@
       const tier = pt ? (pt.label === '电路维修' ? 'circuit' : (pt.kind === 'hard' ? 'hard' : 'normal')) : 'normal';
       SKMiniGame.open(a._doing, {
         title: pt ? ((a._doing === 'fix' ? '维修故障 · ' : '') + pt.label) : (STAND_ACT[a._doing] || '任务'),
-        label: pt ? pt.label : null,
+        label: pt ? pt.label : '引擎组同步',
         tier: tier,
         onDone: function () {
           a._mg = false;
@@ -273,8 +273,22 @@
 
     function tickDoing(a, dt) {
       const G = getG();
-      if (!(a.doing > 0)) { a._standDoing = null; a._moveHit = false; return; }
+      if (!(a.doing > 0)) { a._standDoing = null; a._moveHit = false; a._mg = false; return; }
       if (a._standDoing !== a._doing) { a._standDoing = a._doing; a._moveHit = false; }
+      if (a._doing === 'selfRevive' && a.draggedBy != null) {
+        a.doing = 0; a._doing = null; a._rv = null; a._standDoing = null; a._moveHit = false;
+        if (!G.spectMode && a === G.me) toast('被拖拽，自救中断');
+        return;
+      }
+      if (a._doing === 'search') {
+        const b = a._sv != null ? G.agents[a._sv] : null;
+        const bp = b && bodyPos ? bodyPos(b) : null;
+        if (!b || !bp || Math.hypot(bp[0] - a.x, bp[1] - a.y) > 2.5) {
+          a.doing = 0; a._doing = null; a._sv = null; a._standDoing = null; a._moveHit = false;
+          if (!G.spectMode && a === G.me) toast('距离过远，搜查中断');
+          return;
+        }
+      }
       if (a._moveHit || (a.moving && a.path && a.path.length)) {
         const label = STAND_ACT[a._doing] || '动作';
         const wasDoing = a._doing;
@@ -313,9 +327,10 @@
         G.dmg.splice(i, 1);
         for (const a of G.agents) {
           if (a._doing === 'fix' && a._fix === d) {
-            a._doing = null; a._fix = null; a.doing = 0;
+            a._doing = null; a._fix = null; a.doing = 0; a.path = null; a.moving = false;
             closePlayerMiniGame(a);
           }
+          if (a._fixGo === d) { a._fixGo = null; a.path = null; a.moving = false; }
         }
       }
     }

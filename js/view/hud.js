@@ -166,14 +166,20 @@
                   ? '内鬼幽灵：点击穿墙移动 · ' + (G.alienGhostSabUsed ? '幽灵破坏已用尽' : 'H 发动幽灵破坏（全局仅一次）') + ' · 不能出刀/报告/投票'
                   : '幽灵态：点击穿墙移动 · W 维修任务（1.6×，额度 ' + (GHOST_TASK_CAP - (G.me.ghostPts || 0)) + ' 分）· 不能修故障/报告/投票/搜尸')
                 : (G.me.downed
-                  ? '你已濒死：等队友 F 施救，或被拖进医疗间'
+                  ? (G.me.draggedBy != null
+                    ? '你已濒死：正在被拖拽（无法自救）'
+                    : (G.me.medkit > 0
+                      ? (G.me._doing === 'selfRevive'
+                        ? '自救中 ' + Math.max(0, G.me.doing || 0).toFixed(1) + 's · 被拖拽会中断'
+                        : '你已濒死：按 F 使用医疗包自救（' + ((global.SKSanity && global.SKSanity.STAND && global.SKSanity.STAND.selfRevive) || 10) + 's），或等队友施救/被拖进医疗间')
+                      : '你已濒死：等队友 F 施救，或被拖进医疗间'))
                   : (G.me.detained
                     ? '被保安机器人锁住：' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + ' 秒后自动释放 · 不能移动'
                     : (G.me.alien
                       ? '移动=点击地面 · W 交互/钻道 · A 出刀 · B 开枪 · H 破坏 · R 报告 · S 搜尸 · D 拖/放 · ESC 暂停'
                       : '移动=点击地面 · W 交互（多目标按 1-9） · R 报告 · S 搜尸 · D 拖/放 · F 施救 · B 开枪 · ESC 暂停'))))))));
       if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)
-        t = '刚被无人机救起：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · E 仍可交互';
+        t = '复苏瘫痪中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
       if (tip.textContent !== t) tip.textContent = t;
     }
   }

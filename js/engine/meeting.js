@@ -2848,7 +2848,6 @@
       for(const a of G.agents){
         a.path=null;a.moving=false;a._moveHit=false;
       }
-      releaseAllDrags(true);
       closeBodyCard();
       closeCams(true);closePipePick(true);closeSabPick(true);
       /* 会议盖住小游戏：只收遮罩、不结算任务（会议不打断任务这条不动），
@@ -2868,8 +2867,8 @@
       if(kind==='night'&&victim)
         logEvent('report',{actor:reporter?reporter.i:null,victim:victim.i,room:r?r.id:null,
           x:+vx.toFixed(1),y:+vy.toFixed(1)});
-      // 尸体在会议开始时就清场（与经典规则一致）；濒死者还活着，继续躺着
-      for(const a of G.agents) if(!a.alive&&!a.bodyGone) a.bodyGone=true;
+      // 尸体在会议开始时就清场（与经典规则一致）；正在被拖拽的尸体与濒死者保留，不被会议打断
+      for(const a of G.agents) if(!a.alive&&!a.bodyGone&&a.draggedBy==null) a.bodyGone=true;
       const discuss=kind==='day'?SKSanity.MEET.discussDay:
         kind==='pre'?SKSanity.MEET.discussPre:SKSanity.MEET.discussNight;
       const voteT=kind==='pre'?0:
@@ -3965,7 +3964,7 @@
       if(G.simMode){G.simT=NIGHT;G.phase=null;}
       else G.phase=SKClock.newPhase('night',performance.now(),NIGHT*1000);
       for(const a of G.agents){
-        a.knife=1;a.path=null;a.doing=0;a.target=null;a._tgtPos=null;if(a.alive)a.reported=false;
+        a.knife=Math.max(1,a.knife||0);a.knifeCD=0;a.path=null;a.doing=0;a.target=null;a._tgtPos=null;if(a.alive)a.reported=false;
         a._doing=null;a.sabUsed=false;a.detained=false;a.detainedT=0;
         a._pipeCD=0;a._rv=null;a.sabRoom=null;a._fix=null;a._fixGo=null;a._taskPt=null;a._look=null;
         a._stalkT=0;a._stalkCD=0;a._stalkTarget=null;a._stalkPos=null;   /* 人类 AI 跟踪（2026-11-18） */
@@ -3997,7 +3996,7 @@
       if(G.terminator&&G.revealAll)revealAllIdentities();
       G.drag=null;
       G.aiReportUsed=false;G.evSeq=0;G.nightMeets=0;
-      G.trackT=0;G.medbotUsed=false;G.medbotT=0;G.medbotCD=0;G.medbotTarget=null;G.medbotLeft=MEDBOT_CHARGES;G.botHp={secbot:2,medbot:1};G.secbotUsed=false;G.secbotUses=0;G.secbotT=0;G.pendingCrime=null;
+      G.trackT=0;G.medbotUsed=false;G.medbotT=0;G.medbotCD=0;G.medbotTarget=null;G.medbotLeft=MEDBOT_CHARGES;G.botHp={secbot:(SKSanity.BOT&&SKSanity.BOT.secbotHp)||1,medbot:(SKSanity.BOT&&SKSanity.BOT.medbotHp)||1};G.secbotUsed=false;G.secbotUses=0;G.secbotT=0;G.pendingCrime=null;
       G.supplyCD={ammo:0,med:0};
       /* powerFixed 不随夜重置（2026-11-20 用户裁定）：电路维修是**永久修复**，
          修好后引擎与配电室一直算亮房；只有配电室再次被破坏才复位（见 damageRoom）。 */

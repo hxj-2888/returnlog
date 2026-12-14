@@ -29,13 +29,15 @@
      没有记忆型玩法：顺序点按的编号直接画在图上（.pord 徽章），不靠记。
      难度只靠「简单动作 × 重复次数」，不收窄窗口、不藏线索（R4.5）。 */
   const TASKS = {
-    /* ---- 电力 · 电闸柜 ---- */
-    '引擎组同步': { k:'plate', plate:'breaker', verb:'holdBand', use:'tube', n:3, dur:2.2,
-      color:'#F5A64A', hint:'三根加热管各自按住升到亮带再松手；过头会自己退回来' },
-    '温控面板': { k:'plate', plate:'breaker', verb:'holdBand', use:'tube', n:2, dur:1.9,
-      band:[62,72], color:'#3DC7F2', hint:'两路温控按住升到亮带再松手；亮带更窄一格' },
-    '消毒循环': { k:'plate', plate:'panel-breaker', verb:'hold', use:'lever', n:3, hold:0.9,
-      color:'#00E5B0', hint:'把闸刀分三段按住推到底，每段充满即到位' },
+    /* ---- 电力 · 电闸柜与涡轮 ---- */
+    '引擎组同步': { k:'plate', plate:'engine-sync', verb:'turn', use:'turbine', n:4,
+      targetBands:[[120,175],[215,270],[60,115],[185,240]],
+      color:'#F5A64A', hint:'转动四组黄铜涡轮盘，将指针停在绿色目标刻度带松手锁定' },
+    '温控面板': { k:'animHold', mode:'dwellBalance', sheet:'assets/minigame/thermal-coils-sheet.webp', band:[56, 76], dur:2.0, dwell:0.9, n:1,
+      btn:'按住调温 · 绿区稳住', color:'#3DC7F2', hint:'按住舞台或按钮调温，在绿色亮带内稳住 0.9 秒完成热平衡' },
+    '消毒循环': { k:'plate', plate:'sterilize-chamber', verb:'turn', use:'valve', n:4,
+      targetBands:[[110,170],[190,250],[80,140],[200,260]],
+      color:'#00E5B0', hint:'转动四枚紫外消毒手轮，将指针停在绿色刻度带松手锁定' },
 
     /* ---- 维修 · 电路板 / 扳手 ---- */
     /* 2026-11-20 用户裁定：电路维修最多 5 处断口，取消「3 处锁死 × 2 组」的旧设计。
@@ -44,67 +46,73 @@
       hint:'直接操控面板图里的五处断线：点一头 → 再点另一头，接错不重置' },
     '保险盘接线': { k:'wire', n:2, color:'#F0C674',
       hint:'接回保险盘上的两处断线；接错不重置' },
-    '零件车': { k:'plate', plate:'panel-fix', verb:'drag', use:'part', n:3,
-      color:'#73A7FF', hint:'把三个零件拖回电路板上的虚线缺口；拖歪不重置' },
-    '变压器换芯': { k:'plate', plate:'transformer', verb:'tapSeq', use:'bolt', n:3,
-      color:'#B07CFF', hint:'按图上的 1→2→3 依次拆下三枚旧芯螺栓；点错不重置' },
-    '工具台': { k:'plate', plate:'tool-wrench', verb:'tapSeq', use:'bolt', n:3,
-      color:'#5AD1C0', hint:'按 1→2→3 把工具挂回三个卡位' },
-    '工作台': { k:'plate', plate:'tool-wrench', verb:'hold', use:'bolt', n:3, hold:1.1,
-      color:'#F5A64A', hint:'按住三个螺栓拧紧，充满即到位' },
+    '零件车': { k:'plate', plate:'parts-cart', verb:'drag', use:'part', n:3,
+      color:'#73A7FF', hint:'将左侧三件机械零件拖入右侧对应凹槽' },
+    '变压器换芯': { k:'plate', plate:'transformer-core', verb:'drag', use:'core', n:3, lockClick:true, cross:true,
+      color:'#B07CFF', hint:'将左侧电芯拖入右侧横向卡槽，再点击「锁紧卡爪」完成固定' },
+    '工具台': { k:'plate', plate:'tool-rack', verb:'drag', use:'tool', n:3,
+      color:'#5AD1C0', hint:'将左侧三件工具拖回右侧对应的挂架槽位' },
+    '工作台': { k:'plate', plate:'armory-bench', verb:'turn', use:'bolt', n:3, deg:270,
+      color:'#F5A64A', hint:'按住枪械机匣上的三枚六角螺栓绕圈拧紧' },
 
     /* ---- 生态 · 通风与补液 ---- */
-    '氧气循环': { k:'plate', plate:'pipe-port-ecosys', verb:'tapSeq', use:'vent', n:4,
-      color:'#57DB70', hint:'按图上的 1→2→3→4 依次打开四片通风叶；点错不重置' },
-    '培养罐补液': { k:'plate', plate:'tank-gauge', verb:'holdBand', use:'gauge', n:1, dur:2.6,
-      color:'#00E5B0', hint:'按住注液，液面进入亮带再松手；过头会退回来' },
+    '氧气循环': { k:'multiLever', sheet:'assets/minigame/oxygen-vents-anim-sheet.webp', n:4,
+      dirs:['up','up','up','up'], band:[62,84], dwell:0.45,
+      color:'#57DB70', hint:'高难 · 逐一向上拖动 4 组通风拉杆，在绿色气流域稳住 0.45 秒释放氧气' },
+    '培养罐补液': { k:'animHold', mode:'multiStage', sheet:'assets/minigame/tank-fill-sheet.webp', bands:[[28,44],[56,72],[82,95]], dur:2.6, n:3,
+      btn:'按住注液 · 分档松手', color:'#00E5B0', hint:'三档配合注液：按住注入并在每档绿区松手锁定（30% → 65% → 90%）' },
 
     /* ---- 医疗 · 医疗箱 / 无人机 ---- */
-    '药柜': { k:'plate', plate:'supply-med', verb:'hold', use:['latch','lid'], n:3, hold:1.0,
-      color:'#5AD1C0', hint:'按住三个锁扣直到充满，柜门才开' },
-    '手术台校准': { k:'plate', plate:'surgery', verb:'drag', use:'probe', n:3,
-      color:'#00E5B0', hint:'把三根探针拖回手术台的虚线接口；拖歪不重置' },
-    '餐台清洁': { k:'plate', plate:'galley', verb:'tap', use:'dish', n:5,
-      color:'#F5A64A', hint:'逐处点掉台面上的五处污渍' },
-    '配餐台盘点': { k:'plate', plate:'galley', verb:'tapSeq', use:'dish', n:5,
-      color:'#F0C674', hint:'按编号 1→5 依次核对五处餐位' },
+    '药柜': { k:'multiLever', sheet:'assets/minigame/med-case-anim-sheet.webp', n:3,
+      dirs:['up','up','up'],
+      color:'#5AD1C0', hint:'逐一向上拖动 3 枚金属锁扣推到底解锁医疗药柜' },
+    '手术台校准': { k:'plate', plate:'surgery-cal', verb:'drag', use:'probe', n:3, lockClick:true,
+      color:'#00E5B0', hint:'将左侧探针拖入右侧同形底座，再点击「锁紧卡爪」完成校准' },
+    '餐台清洁': { k:'plate', plate:'galley-clean', verb:'scrub', use:'dish', n:5,
+      color:'#F5A64A', hint:'按住鼠标在五个餐盘油污上来回擦拭，起泡擦净全部污渍' },
+    '配餐台盘点': { k:'plate', plate:'galley-ration', verb:'drag', use:'pack', n:3, cross:true,
+      color:'#F0C674', hint:'将左侧三份真空餐盒拖入右侧 1/2/3 号保温槽完成配餐' },
 
-    /* ---- 娱乐 · 监控台改的桌面 ---- */
-    '娱乐桌': { k:'plate', plate:'rec-table', verb:'tap', use:'key', n:4,
-      color:'#E052CC', hint:'点亮桌面上的四个位置，凑齐一局' },
-    '点唱机': { k:'plate', plate:'rec-table', verb:'tapSeq', use:'key', n:4,
-      color:'#B07CFF', hint:'按编号 1→4 依次按下四个音键' },
+    /* ---- 娱乐 · 全息桌与点唱机 ---- */
+    '娱乐桌': { k:'plate', plate:'rec-board', verb:'drag', use:'puck', n:3, cross:true,
+      color:'#E052CC', hint:'将左侧三枚霓虹全息圆盘拖入右侧对应彩环槽位' },
+    '点唱机': { k:'animHold', mode:'beatGate', sheet:'assets/minigame/jukebox-panel-anim-sheet.webp', band:[54, 80], dur:1.5, n:4,
+      btn:'节拍抓拍 · 绿区点按', color:'#B07CFF', hint:'音柱自动扫频，进入绿色音准区时点按舞台或按钮锁定 4 轨' },
 
-    /* ---- 监控 · 双屏与键盘 ---- */
-    '监控墙重连': { k:'plate', plate:'monitor', verb:'tapSeq', use:'channel', n:4,
-      color:'#3DC7F2', hint:'按编号 1→4 依次重连四个通道格' },
-    '操作台': { k:'plate', plate:'monitor', verb:'tap', use:'key', n:5,
-      color:'#73A7FF', hint:'逐格点按五个按键，把操作台跑一遍' },
-    '录像归档': { k:'plate', plate:'monitor', verb:'drag', use:'tape', n:3,
-      color:'#5AD1C0', hint:'把三盘录像拖进屏幕上的虚线档位' },
+    /* ---- 监控 · 监控墙与操作台 ---- */
+    '监控墙重连': { k:'plate', plate:'cam-wall', verb:'turn', use:'channel', n:4,
+      targetBands:[[130,190],[210,270],[70,130],[170,230]], staticNoise:true,
+      color:'#3DC7F2', hint:'转动四枚调频旋钮至绿色刻度带，消除上方监控屏雪花噪点' },
+    '操作台': { k:'multiLever', sheet:'assets/minigame/bridge-console-anim-sheet.webp', n:5,
+      dirs:['up','down','up','down','up'],
+      color:'#73A7FF', hint:'高难 · 按箭头方向逐一上下拨动 5 路重型拨杆激活舰桥系统' },
+    '录像归档': { k:'plate', plate:'archive-desk', verb:'drag', use:'tape', n:3, cross:true,
+      color:'#5AD1C0', hint:'按住左侧带「拖」标的录像带，沿虚线拖入右侧归档插槽' },
 
     /* ---- 军械 · 弹药箱 ---- */
-    '弹药清点': { k:'plate', plate:'supply-ammo', verb:'tap', use:'bullet', n:5,
-      color:'#F0C674', hint:'逐颗点按箱里的子弹，清点 5 颗' },
+    '弹药清点': { k:'multiLever', sheet:'assets/minigame/ammo-load-anim-sheet.webp', n:5,
+      dirs:['down','down','down','down','down'],
+      color:'#F0C674', hint:'逐一向下拖动 5 发黄铜子弹推杆压入弹匣锁紧' },
     '靶道校准': { k:'plate', plate:'target-lane', verb:'aim', n:4,
       color:'#E0574F', hint:'准星扫进亮带时点击，连中 4 次；脱靶不扣进度' },
 
     /* ---- 仓储 · 舱门板与货位 ---- */
-    '库存盘点': { k:'plate', plate:'shelf', verb:'hold', use:'deck', n:4, hold:0.7,
-      color:'#F5A64A', hint:'逐格按住清点四个库存位，充满即记数' },
-    '货架校准': { k:'plate', plate:'shelf', verb:'holdBand', use:'deck', n:4, dur:2.4,
-      color:'#F0C674', hint:'四层货架各自按住顶到亮线；过头会退回来' },
-    '货箱封条': { k:'plate', plate:'door-panel', verb:'hold', use:'strip', n:4, hold:0.8,
-      color:'#F0C674', hint:'按住四条封条压紧，充满即封好' },
-    '出库扫描': { k:'plate', plate:'door-panel', verb:'hold', use:'strip', n:4, hold:0.7,
-      color:'#73A7FF', hint:'逐条按住扫过四条灯带，充满即完成一条' }
+    '库存盘点': { k:'plate', plate:'inventory-bay', verb:'scan', use:'deck', n:4, stamp:'已入库 ✓',
+      color:'#F5A64A', hint:'拖住激光扫描条上下扫过四层条码货架完成库存盘点' },
+    '货架校准': { k:'animHold', mode:'dwellBalance', sheet:'assets/minigame/shelf-hydraulic-anim-sheet.webp', band:[46, 68], dur:2.2, dwell:0.8, n:3,
+      btn:'按住调平 · 绿区稳住', color:'#F0C674', hint:'按住舞台或按钮推动液压杆，使气泡在绿色居中区稳住 0.8 秒（共 3 组）' },
+    '货箱封条': { k:'multiLever', sheet:'assets/minigame/cargo-seal-anim-sheet.webp', n:4,
+      dirs:['down','down','down','down'],
+      color:'#F0C674', hint:'逐一向下拉动 4 道磁力封条到底部锁紧' },
+    '出库扫描': { k:'plate', plate:'outbound-scan', verb:'scan', use:'tag', n:4, stamp:'已出库 ✓',
+      color:'#73A7FF', hint:'按住激光扫描条上下扫过货箱上的四个电子标签完成核验' }
   };
 
   const BY_LABEL = {};
   for (const k in TASKS) BY_LABEL[k] = TASKS[k].k;
   /* 动作兜底：摸不到具体点位时按动作类型选 */
   const ARCH = {
-    fix: 'wire', revive: 'wire',
+    fix: 'plate', revive: 'wire',
     task: 'place', search: 'place', qual: 'place', ammo: 'place', med: 'place',
     breaker: 'lever'
   };
@@ -113,6 +121,7 @@
     wire: '点断口这头 → 再点那头，直接把图里的线接回去；接错线不重置',
     place: '零件 → 槽位，形状要对上；放错不重置',
     lever: '按住不放直到充满；松手保持进度',
+    animHold: '按住按钮推进动画，进度进入绿色目标区后松手',
     plate: '点按 / 长按 / 拖动贴图上标出的位置；做错不重置，进度不清零'
   };
 
@@ -179,10 +188,31 @@
     color:#DDE3EC;font-size:15px;cursor:pointer}
   #mg .blk.sel{border-color:#F0C674}#mg .blk.used{opacity:.25;cursor:default}
   #mg .row{display:flex;align-items:center;gap:14px}
-  #mg .rail{width:22px;height:140px;border-radius:11px;background:#0D1117;border:1px solid #313B4B;
+  #mg .rail{width:24px;height:min(360px,52vh);border-radius:12px;background:#0D1117;border:1px solid #313B4B;
     position:relative;overflow:hidden}
   #mg .rail i{position:absolute;left:0;right:0;bottom:0;background:#F0C674;height:0}
+  #mg .rail .rail-band{position:absolute;left:0;right:0;background:rgba(90,220,160,.32);border-top:2px solid #5ADCA0;border-bottom:2px solid #5ADCA0;pointer-events:none;z-index:2}
   #mg .lever svg{width:126px;height:140px;overflow:visible}
+  #mg .lever-stage{position:relative;width:min(360px,68vw);height:min(360px,52vh);border-radius:14px;overflow:hidden;
+    border:1px solid #313B4B;background:#0D1117;box-shadow:0 12px 32px rgba(0,0,0,.65)}
+  #mg .lever-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+  #mg .lever-arm-img{position:absolute;left:50%;top:18%;width:54%;height:auto;margin-left:-27%;
+    transform-origin:50% 82%;transition:transform .05s linear;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))}
+  #mg .lever-sheet{position:absolute;inset:0;background-size:800% 400%;background-repeat:no-repeat;display:none}
+  #mg .lever-arc{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .12s;
+    background:radial-gradient(circle at 50% 62%,rgba(255,200,80,.42),rgba(90,210,255,.16) 45%,transparent 72%)}
+  #mg .lever-stage.fire .lever-arc{opacity:1}
+  #mg .deduce-box{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 22px;
+    border-radius:12px;border:1px solid #2A3544;background:rgba(13,18,26,.92);min-width:300px}
+  #mg .deduce-clues{display:flex;flex-direction:column;gap:8px;width:100%}
+  #mg .deduce-row{padding:8px 14px;border-radius:8px;background:#0A0F16;border:1px solid #1E2836;
+    font-size:16px;font-weight:600;color:#DDE3EC;letter-spacing:1px;text-align:center}
+  #mg .deduce-row.target{border-color:rgba(240,198,116,.55);color:#F0C674;background:rgba(240,198,116,.08)}
+  #mg .deduce-opts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  #mg .deduce-btn{min-width:56px;height:42px;border-radius:8px;border:1px solid #3A4658;background:#111924;
+    color:#E7EEF8;font-size:17px;font-weight:700;cursor:pointer;transition:transform .1s,border-color .15s}
+  #mg .deduce-btn:hover{border-color:#F0C674;transform:translateY(-1px)}
+  #mg .deduce-btn.bad{border-color:#E0574F;color:#E08A86}
   #mg .arm{transition:transform .06s linear;transform-origin:63px 116px}
   #mg .spark{opacity:0}#mg .fire .spark{opacity:1}
   /* 图内要素板：两层都引用同一张图，断口是面层的 mask，不是新增线条 */
@@ -198,10 +228,20 @@
   /* 图内任务热点（js/t2/plate-task.js）：点击层盖在贴图上，坐标是百分比；
      洞的收缩交给 .spot-hole 的过渡，原图像素自己长回来 */
   #mg .plate-spots{position:absolute;inset:0}
-  #mg .pspot{position:absolute;border-radius:8px;background:transparent;cursor:pointer;
-    transition:background .15s}
-  #mg .pspot:hover{background:rgba(240,198,116,.10)}
-  #mg .pspot.done{pointer-events:none}
+  #mg .pspot{position:absolute;border-radius:10px;background:transparent;cursor:pointer;
+    transition:background .15s,box-shadow .18s}
+  #mg .pspot:hover{background:rgba(240,198,116,.08);box-shadow:inset 0 0 0 1px rgba(240,198,116,.38)}
+  #mg .pspot.next{box-shadow:0 0 0 1.5px rgba(90,209,192,.65);animation:mgpulse 1.1s ease-in-out infinite}
+  #mg .pspot.done{pointer-events:none;box-shadow:none}
+  #mg .pspot.phold.holding{box-shadow:0 0 16px rgba(240,198,116,.35);animation:mgpulse .65s ease-in-out infinite}
+  #mg .pspot.phold.inband{box-shadow:0 0 18px rgba(90,220,160,.75)}
+  #mg .plate-anim-bg{position:absolute;inset:0;background-repeat:no-repeat;opacity:.28;pointer-events:none;mix-blend-mode:screen}
+  @keyframes spotpop{0%{transform:scale(.6);opacity:.95}100%{transform:scale(1.65);opacity:0}}
+  @keyframes spotburst{0%{transform:scale(.4);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+  #mg .spot-pop,#mg .spot-burst{transform-box:fill-box;transform-origin:center;animation:spotpop .52s ease-out forwards}
+  #mg .spot-burst{animation-name:spotburst}
+  @keyframes targetspin{to{transform:rotate(360deg)}}
+  #mg .ptarget-ring{transform-box:fill-box;transform-origin:center;animation:targetspin 7s linear infinite}
   #mg .spot-hole{transition:transform .42s cubic-bezier(.2,.8,.2,1);
     transform-box:fill-box;transform-origin:center}
   #mg .spot-pop{transform-box:fill-box;transform-origin:center;
@@ -210,13 +250,71 @@
   /* 完成态的图内位移（js/t2/plate-task.js#fxDone）：整块贴图在热点里被搬走 / 旋开 / 压下，
      底下露出的暗图就是空位；不新增图形，只动这张图的一块像素 */
   #mg .plate-moved{pointer-events:none}
-  #mg .pmoved image{transform-box:view-box;
-    transition:transform .46s cubic-bezier(.2,.8,.2,1),filter .46s ease}
+  #mg .pmoved image{transition:filter .35s ease}
   #mg .pglow{filter:blur(7px);animation:mgGlow .9s ease-out forwards}
   @keyframes mgGlow{0%{opacity:0}45%{opacity:.5}100%{opacity:.24}}
   /* 六动词的公共反馈：编号徽章 / 拖动 / 亮带 / 准星 / 顺序点错 */
   #mg .pspot.pdrag{cursor:grab;touch-action:none}
   #mg .pspot.pdrag.dragging{cursor:grabbing;z-index:3}
+  #mg .pspot.pdrag:not(.done)::after{content:"拖";position:absolute;right:3px;top:3px;
+    padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.5px;
+    background:rgba(10,16,24,.86);color:var(--mg-accent);border:1px solid var(--mg-accent);
+    pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+  #mg .pspot.pdrag.dragging::after{opacity:0}
+  #mg .ptarget.snap{border-color:#5ADCA0;background:rgba(90,220,160,.18);box-shadow:0 0 18px rgba(90,220,160,.55)}
+  #mg .drag-guide{stroke-dasharray:6 5;animation:mgguide .8s linear infinite;pointer-events:none}
+  @keyframes mgguide{to{stroke-dashoffset:-22}}
+  /* V2.0 新增物理交互动词样式：scan 激光扫描 / slide 推杆锁扣 / turn 旋转阀门 / scrub 擦拭清洁 */
+  #mg .pscan-bar{position:absolute;left:0;right:0;height:28px;margin-top:-14px;cursor:ns-resize;
+    touch-action:none;z-index:5;display:flex;align-items:center;justify-content:center}
+  #mg .pscan-beam{position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;
+    background:linear-gradient(90deg,transparent,#3DC7F2 12%,#9DF4FF 50%,#3DC7F2 88%,transparent);
+    box-shadow:0 0 14px #3DC7F2,0 0 28px rgba(61,199,242,.65);pointer-events:none}
+  #mg .pscan-grip{position:relative;padding:2px 10px;border-radius:10px;font-size:10px;font-weight:700;
+    background:rgba(10,20,30,.92);color:#9DF4FF;border:1px solid #3DC7F2;
+    box-shadow:0 0 10px rgba(61,199,242,.45);letter-spacing:.5px;user-select:none}
+  #mg .pscan-tag{position:absolute;pointer-events:none;box-sizing:border-box;
+    border:1.5px solid rgba(115,167,255,.55);border-radius:6px;transition:border-color .18s,background .18s}
+  #mg .pscan-tag.scanning{border-color:#9DF4FF;background:rgba(61,199,242,.18);box-shadow:0 0 14px rgba(61,199,242,.45)}
+  #mg .pscan-tag.done{border-color:#5ADCA0;background:rgba(90,220,160,.14)}
+  #mg .pscan-prog{position:absolute;left:0;bottom:0;height:4px;background:#3DC7F2;width:0;transition:width .04s linear}
+  #mg .pscan-tag.done .pscan-prog{background:#5ADCA0;width:100%!important}
+  #mg .pscan-stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.7);
+    padding:2px 7px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.6px;
+    background:rgba(9,24,18,.92);color:#5ADCA0;border:1.5px solid #5ADCA0;opacity:0;
+    transition:opacity .2s,transform .2s;white-space:nowrap}
+  #mg .pscan-tag.done .pscan-stamp{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #mg .pspot.pslide{cursor:grab;touch-action:none}
+  #mg .pspot.pslide.dragging{cursor:grabbing;z-index:4}
+  #mg .pslide-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    padding:2px 7px;border-radius:5px;background:rgba(8,14,22,.84);border:1px solid var(--mg-accent);
+    color:var(--mg-accent);font-size:10px;font-weight:700;pointer-events:none;white-space:nowrap;
+    box-shadow:0 2px 8px rgba(0,0,0,.65);transition:opacity .15s}
+  #mg .pspot.pslide.dragging .pslide-hint,#mg .pspot.pslide.done .pslide-hint{opacity:0}
+  #mg .pslide-band{position:absolute;left:18%;right:18%;border-radius:4px;
+    background:rgba(90,220,160,.22);border:1.5px solid #5ADCA0;pointer-events:none;
+    box-shadow:0 0 10px rgba(90,220,160,.35)}
+  #mg .pdrag-lock-btn{position:absolute;transform:translate(-50%,-50%);z-index:6;
+    padding:4px 10px;border-radius:6px;background:rgba(12,20,28,.94);color:#F0C674;
+    border:1.5px solid #F0C674;font-size:11px;font-weight:700;cursor:pointer;
+    box-shadow:0 0 14px rgba(240,198,116,.55);animation:mgpulse .9s ease-in-out infinite}
+  #mg .pdrag-lock-btn:hover{background:#243242;color:#5ADCA0;border-color:#5ADCA0}
+  #mg .pspot.pturn{cursor:grab;touch-action:none}
+  #mg .pspot.pturn.dragging{cursor:grabbing;z-index:4}
+  #mg .pturn-deg{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);
+    padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;white-space:nowrap;
+    background:rgba(8,14,22,.88);color:var(--mg-accent);border:1px solid rgba(240,198,116,.45);pointer-events:none}
+  #mg .pspot.pturn.done .pturn-deg{color:#5ADCA0;border-color:#5ADCA0}
+  #mg .pscrub-layer{position:absolute;inset:0;cursor:none;touch-action:none;z-index:5}
+  #mg .pscrub-cloth{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
+    background:radial-gradient(circle,rgba(190,245,255,.78),rgba(90,210,240,.28) 65%,transparent);
+    border:2px solid rgba(220,250,255,.85);box-shadow:0 0 16px rgba(90,220,255,.55);
+    pointer-events:none;opacity:0;transition:opacity .12s}
+  #mg .pscrub-cloth.on{opacity:1}
+  @keyframes bubblepop{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.6) translateY(-10px);opacity:0}}
+  #mg .scrub-bubble{transform-box:fill-box;transform-origin:center;animation:bubblepop .48s ease-out forwards}
+  @keyframes airflow{0%{stroke-dashoffset:24;opacity:.25}50%{opacity:.95}100%{stroke-dashoffset:0;opacity:.25}}
+  #mg .vent-air{stroke-dasharray:8 6;animation:airflow .7s linear infinite;pointer-events:none}
   #mg .pspot.idle{pointer-events:none;opacity:.32}
   #mg .pspot.holding{background:rgba(240,198,116,.16)}
   #mg .pord{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;
@@ -324,14 +422,17 @@
     setTimeout(function () { if (api === mine) close(); fire(); }, 700);
   }
 
-  /* 没有限时：这里只是**保底**。到点自动算完成，绝不清零 ——
-     玩家慢慢做也做得完，快的人靠解谜提前结束。 */
+  /* 没有限时，也不再自动结算：必须完成全部交互点才能算完成。 */
   function tick() {
     if (!api || api.done) return;
     const el2 = (performance.now() - api.t0) / 1000;
     const left = api.limit - el2;
-    if (left <= 0) { settle(true, '保底时间到 · 任务自动完成'); return; }
-    node.querySelector('#mg-tm').textContent = '保底 ' + Math.ceil(left) + 's';
+    if (left <= 0) {
+      node.querySelector('#mg-tm').textContent = '请完成全部交互点';
+      node.querySelector('#mg-p').style.width = '100%';
+      return;
+    }
+    node.querySelector('#mg-tm').textContent = '参考 ' + Math.ceil(left) + 's';
     node.querySelector('#mg-p').style.width = Math.min(100, el2 / api.limit * 100).toFixed(1) + '%';
     api.raf = requestAnimationFrame(tick);
   }
@@ -658,23 +759,37 @@
     bd.appendChild(wrap);
   }
 
-  /* ---------- 拉闸 / 合闸 ---------- */
+  /* ---------- 拉闸 / 合闸（专属动态图舞台 + 帧动画 / AI 部件联动） ---------- */
   function buildLever(bd) {
     const row = el('div', 'row lever');
     const rail = el('div', 'rail'), fill = el('i');
     rail.appendChild(fill);
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 126 140');
-    svg.innerHTML = '<rect x="24" y="114" width="78" height="12" rx="6" fill="#0D1117" stroke="#313B4B"/>' +
-      '<g class="arm"><rect x="58" y="34" width="10" height="86" rx="5" fill="#1B2432" stroke="rgba(240,198,116,.5)"/>' +
-      '<circle cx="63" cy="36" r="13" fill="#0D1117" stroke="#F0C674" stroke-width="2"/></g>' +
-      '<g class="spark"><path d="M63 28 L55 46 L66 44 L58 62" fill="none" stroke="#FFB020" stroke-width="2.4" stroke-linecap="round"/></g>';
+    const stage = el('div', 'lever-stage');
+    const bg = el('img', 'lever-bg');
+    bg.src = 'assets/minigame/panel-breaker.png';
+    bg.alt = '配电室电闸';
+    const armImg = el('img', 'lever-arm-img');
+    armImg.src = 'assets/scene/v4/facility/breaker-lever.png';
+    armImg.alt = '电闸拉杆';
+    const sheet = el('div', 'lever-sheet');
+    const arc = el('div', 'lever-arc');
+    stage.appendChild(bg);
+    stage.appendChild(armImg);
+    stage.appendChild(sheet);
+    stage.appendChild(arc);
+
+    /* 使用 Google Flow 生成的 8x4 = 32 帧高帧率序列帧动图（breaker-anim-sheet.webp），拉杆丝滑无突变 */
+    const useSheet = true;
+    sheet.style.backgroundImage = 'url("assets/minigame/breaker-anim-sheet.webp")';
+    sheet.style.display = 'block';
+    bg.style.display = 'none';
+    armImg.style.display = 'none';
+
     const hold = el('button', 'mg-hold-btn', '按住不放 · 拉到底');
-    row.appendChild(rail); row.appendChild(svg); row.appendChild(hold);
+    row.appendChild(rail); row.appendChild(stage); row.appendChild(hold);
     bd.appendChild(row);
     setProg(0, 1, '按住按钮不放，直到拉杆转到底（约 ' + cfg('hold', 1.2) + ' 秒）');
     let charge = 0, held = false, last = 0, fire = 0;
-    const arm = svg.querySelector('.arm');
     hold.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       try { if (e && e.pointerId != null) hold.setPointerCapture(e.pointerId); } catch (_) {}
@@ -689,10 +804,16 @@
       if (held && charge < 1) charge = Math.min(1, charge + dt / cfg('hold', 1.2));
       /* 2026-11-09 取消「松手保持进度」：松手保持已充进度，可分多次按住 */
       fill.style.height = (charge * 100).toFixed(0) + '%';
-      arm.style.transform = 'rotate(' + (-70 * charge).toFixed(1) + 'deg)';
-      if (fire > 0) { fire -= dt; if (fire <= 0) svg.classList.remove('fire'); }
+      if (useSheet) {
+        const frame = Math.min(31, Math.floor(charge * 31.99));
+        const col = frame % 8, rowIdx = Math.floor(frame / 8);
+        sheet.style.backgroundPosition = (col / 7 * 100).toFixed(3) + '% ' + (rowIdx / 3 * 100).toFixed(3) + '%';
+      } else {
+        armImg.style.transform = 'rotate(' + (-68 * charge).toFixed(1) + 'deg)';
+      }
+      if (fire > 0) { fire -= dt; if (fire <= 0) stage.classList.remove('fire'); }
       if (charge >= 1) {
-        svg.classList.add('fire'); fire = .4;
+        stage.classList.add('fire'); fire = .4;
         setTimeout(function () { settle(true, '电闸已到位'); }, 120);
         return;
       }
@@ -701,30 +822,307 @@
     api.anim = requestAnimationFrame(loop);
   }
 
-  /* ---------- 三通道同步 ---------- */
+  /* ---------- 高帧率 Google Flow 32 帧连续动图多模态交互（stepLock / dwellBalance / multiStage / beatGate） ---------- */
+  function buildAnimHold(bd) {
+    const mode = cfg('mode', 'hold');
+    const bands = cfg('bands', null);
+    const need = Math.max(1, bands ? bands.length : cfg('n', 1));
+    const defBand = cfg('band', [60, 82]);
+    const dur = cfg('dur', 2.2);
+    const dwellNeed = cfg('dwell', 0.8);
+    const sheetUrl = cfg('sheet', 'assets/minigame/tank-fill-sheet.webp');
+    let done = 0, charge = 0, held = false, last = 0, dwellT = 0, sweepDir = 1, floorCharge = 0;
 
-  /* ---------- 注液 / 注气 ---------- */
+    function curBand() { return (bands && bands[done]) ? bands[done] : defBand; }
 
-  /* ---------- 换芯 ---------- */
+    const row = el('div', 'row lever');
+    const rail = el('div', 'rail'), fill = el('i');
+    const bandEl = el('div', 'rail-band');
+    rail.appendChild(fill);
+    rail.appendChild(bandEl);
 
-  /* ---------- 三点对准 ---------- */
+    function syncBandEl() {
+      const b = curBand();
+      bandEl.style.display = mode === 'stepLock' ? 'none' : 'block';
+      bandEl.style.bottom = b[0] + '%';
+      bandEl.style.height = (b[1] - b[0]) + '%';
+    }
+    syncBandEl();
 
-  /* ---------- 准星保持 ---------- */
+    const stage = el('div', 'lever-stage');
+    stage.style.cursor = 'pointer';
+    const sheet = el('div', 'lever-sheet');
+    sheet.style.backgroundImage = 'url("' + sheetUrl + '")';
+    sheet.style.display = 'block';
+    const arc = el('div', 'lever-arc');
+    stage.appendChild(sheet);
+    stage.appendChild(arc);
 
-  /* ---------- 图标配对 ---------- */
+    const hold = el('button', 'mg-hold-btn', cfg('btn', '按住推进 · 进绿区松手'));
+    row.appendChild(rail); row.appendChild(stage); row.appendChild(hold);
+    bd.appendChild(row);
+    setProg(done, need, cfg('hint', '按住推进，进入绿色目标区后松手'));
 
-  /* ---------- 层高对齐 ---------- */
+    function flashStage() {
+      stage.classList.add('fire');
+      setTimeout(function () { stage.classList.remove('fire'); }, 300);
+    }
 
-  /* ---------- 顺序记忆（2026-11-06 新增） ---------- */
+    function advanceDone(msg) {
+      done++;
+      flashStage();
+      setProg(done, need, msg || ('已完成 ' + done + ' / ' + need));
+      if (done >= need) {
+        setTimeout(function () { settle(true, '校准完成 · 任务成功'); }, 180);
+        return true;
+      }
+      syncBandEl();
+      return false;
+    }
 
-  /* ---------- 分拣（2026-11-06 新增） ---------- */
+    function onPress(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!api || api.done) return;
+      if (mode === 'beatGate') {
+        const b = curBand(), pct = charge * 100;
+        if (pct >= b[0] && pct <= b[1]) {
+          advanceDone('节拍锁定 ' + (done + 1) + ' / ' + need);
+        } else {
+          tip('还没进绿色音准区，等音柱扫进绿带再点', true);
+        }
+        return;
+      }
+      try { if (e && e.pointerId != null && e.currentTarget && e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+      held = true;
+    }
 
-  /* ---------- 阀门（2026-11-06 新增） ---------- */
+    function onRelease() {
+      if (!held) return;
+      held = false;
+      if (!api || api.done || mode === 'stepLock' || mode === 'dwellBalance' || mode === 'beatGate') return;
+      const b = curBand(), pct = charge * 100;
+      if (pct >= b[0] && pct <= b[1]) {
+        if (mode === 'multiStage') floorCharge = charge;
+        if (advanceDone('档位锁定 ' + (done + 1) + ' / ' + need)) return;
+        if (mode !== 'multiStage') charge = 0;
+      } else if (pct > floorCharge * 100 + 2) {
+        if (mode === 'multiStage') charge = floorCharge;
+        tip(pct < b[0] ? '还没到当前绿区，再按住推进' : '过头了，回落到当前档位重调', true);
+      }
+    }
 
-  /* ---------- 密码 / 编号（2026-11-06 新增） ---------- */
+    [hold, stage].forEach(function (target) {
+      target.addEventListener('pointerdown', onPress);
+      target.addEventListener('pointerup', onRelease);
+      target.addEventListener('pointercancel', onRelease);
+    });
+
+    function loop(ts) {
+      if (!api || api.done) return;
+      if (!last) last = ts;
+      const dt = Math.min(.05, (ts - last) / 1000); last = ts;
+
+      if (mode === 'beatGate') {
+        charge += sweepDir * dt / dur;
+        if (charge >= 1) { charge = 1; sweepDir = -1; }
+        else if (charge <= 0) { charge = 0; sweepDir = 1; }
+      } else if (mode === 'stepLock') {
+        if (held && charge < 1) {
+          charge = Math.min(1, charge + dt / dur);
+          const segEnd = (done + 1) / need;
+          if (charge >= segEnd - 0.005) {
+            charge = segEnd;
+            if (advanceDone('已锁紧 ' + (done + 1) + ' / ' + need)) return;
+          }
+        }
+      } else {
+        const spdMul = mode === 'multiStage' ? (1 + done * 0.22) : 1;
+        if (held && charge < 1) charge = Math.min(1, charge + (dt / dur) * spdMul);
+        else if (!held && charge > floorCharge) charge = Math.max(floorCharge, charge - dt * 0.36);
+      }
+
+      const b = curBand(), pct = charge * 100;
+      const inB = mode === 'stepLock' ? (held && pct > (done / need) * 100) : (pct >= b[0] && pct <= b[1]);
+
+      if (mode === 'dwellBalance') {
+        if (inB) {
+          dwellT += dt;
+          if (dwellT >= dwellNeed) {
+            dwellT = 0; charge = 0;
+            if (advanceDone('稳态锁定 ' + (done + 1) + ' / ' + need)) return;
+          }
+        } else {
+          dwellT = Math.max(0, dwellT - dt * 1.4);
+        }
+      }
+
+      fill.style.height = pct.toFixed(1) + '%';
+      fill.style.background = inB ? '#5ADCA0' : '#F0C674';
+      const frame = Math.min(31, Math.floor(charge * 31.99));
+      const col = frame % 8, rowIdx = Math.floor(frame / 8);
+      sheet.style.backgroundPosition = (col / 7 * 100).toFixed(3) + '% ' + (rowIdx / 3 * 100).toFixed(3) + '%';
+      api.anim = requestAnimationFrame(loop);
+    }
+    api.anim = requestAnimationFrame(loop);
+  }
+
+  /* ---------- 多拉杆独立上下推拉（动图舞台联动：氧气循环 / 操作台 / 货箱封条 / 药柜 / 弹药清点） ---------- */
+  function buildMultiLever(bd) {
+    const n = Math.max(2, cfg('n', 4));
+    const dirs = cfg('dirs', []);
+    const band = cfg('band', null);
+    const dwellNeed = cfg('dwell', 0);
+    const sheetUrl = cfg('sheet', 'assets/minigame/cargo-seal-anim-sheet.webp');
+    const accent = cfg('color', '#73A7FF');
+
+    const row = el('div', 'row lever');
+    const stage = el('div', 'lever-stage');
+    stage.style.width = 'min(420px, 78vw)';
+    stage.style.height = 'min(360px, 52vh)';
+    const sheet = el('div', 'lever-sheet');
+    sheet.style.backgroundImage = 'url("' + sheetUrl + '")';
+    sheet.style.display = 'block';
+    const arc = el('div', 'lever-arc');
+    stage.appendChild(sheet);
+    stage.appendChild(arc);
+
+    const overlay = el('div', null);
+    overlay.style.cssText = 'position:absolute;inset:12px 14px;display:flex;gap:10px;align-items:stretch;justify-content:space-between;z-index:3;';
+    stage.appendChild(overlay);
+    row.appendChild(stage);
+    bd.appendChild(row);
+
+    let done = 0;
+    const states = [];
+    for (let i = 0; i < n; i++) {
+      const dir = dirs[i] || cfg('dir', 'up');
+      const st = {
+        i: i, dir: dir,
+        v: dir === 'down' ? 0.92 : 0.08, // 1=top, 0=bottom
+        done: false, dragging: false, dwellT: 0
+      };
+      const col = el('div', null);
+      col.style.cssText = 'flex:1;position:relative;border-radius:10px;background:rgba(10,14,22,0.52);border:1px solid rgba(220,235,250,0.2);touch-action:none;cursor:grab;';
+      const lbl = el('div', null, (i + 1) + (dir === 'down' ? ' ▼' : ' ▲'));
+      lbl.style.cssText = 'position:absolute;top:6px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:' + accent + ';pointer-events:none;text-shadow:0 1px 3px #000;';
+      col.appendChild(lbl);
+
+      const rail = el('div', null);
+      rail.style.cssText = 'position:absolute;left:50%;top:28px;bottom:14px;width:8px;margin-left:-4px;border-radius:4px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.16);pointer-events:none;';
+      col.appendChild(rail);
+
+      if (band) {
+        const bEl = el('div', null);
+        bEl.style.cssText = 'position:absolute;left:18%;right:18%;bottom:' + band[0] + '%;height:' + (band[1] - band[0]) + '%;border-radius:5px;background:rgba(90,220,160,0.22);border:1.5px dashed #5ADCA0;pointer-events:none;';
+        rail.appendChild(bEl);
+      }
+
+      const handle = el('div', null);
+      handle.style.cssText = 'position:absolute;left:10%;right:10%;height:30px;border-radius:8px;background:#253040;border:2px solid ' + accent + ';box-shadow:0 3px 10px rgba(0,0,0,0.55);pointer-events:none;display:flex;align-items:center;justify-content:center;';
+      const bar = el('div', null);
+      bar.style.cssText = 'width:58%;height:4px;border-radius:2px;background:' + accent + ';';
+      handle.appendChild(bar);
+      col.appendChild(handle);
+      overlay.appendChild(col);
+
+      st.col = col; st.handle = handle; st.bar = bar; st.lbl = lbl;
+      states.push(st);
+
+      function renderSt() {
+        const hAvail = Math.max(40, col.clientHeight - 64);
+        const topPx = 28 + (1 - st.v) * hAvail;
+        handle.style.top = topPx.toFixed(1) + 'px';
+        if (st.done) {
+          handle.style.borderColor = '#5ADCA0';
+          bar.style.background = '#5ADCA0';
+          col.style.borderColor = 'rgba(90,220,160,0.65)';
+          lbl.textContent = (i + 1) + ' ✓';
+          lbl.style.color = '#5ADCA0';
+        }
+      }
+      st.render = renderSt;
+
+      function updateFromPtr(ev) {
+        const rect = col.getBoundingClientRect();
+        const yMin = rect.top + 28, yMax = rect.bottom - 28;
+        const norm = (yMax - ev.clientY) / Math.max(1, yMax - yMin);
+        st.v = Math.max(0, Math.min(1, norm));
+        if (!band) {
+          const hit = (st.dir === 'down') ? (st.v <= 0.12) : (st.v >= 0.88);
+          if (hit && !st.done) {
+            st.v = st.dir === 'down' ? 0.02 : 0.98;
+            st.done = true; st.dragging = false; done++;
+            stage.classList.add('fire');
+            setTimeout(function () { stage.classList.remove('fire'); }, 220);
+            setProg(done, n, '拉杆到位 ' + done + ' / ' + n);
+            if (done >= n) setTimeout(function () { settle(true, '全部拉杆到位 · 任务成功'); }, 180);
+          }
+        }
+        renderSt();
+      }
+
+      col.addEventListener('pointerdown', function (ev) {
+        if (!api || api.done || st.done) return;
+        ev.preventDefault();
+        try { if (ev.pointerId != null) col.setPointerCapture(ev.pointerId); } catch (_) {}
+        st.dragging = true;
+        col.style.cursor = 'grabbing';
+        updateFromPtr(ev);
+      });
+      col.addEventListener('pointermove', function (ev) {
+        if (!st.dragging || st.done || !api || api.done) return;
+        updateFromPtr(ev);
+      });
+      const stopDrag = function () {
+        if (!st.dragging) return;
+        st.dragging = false;
+        col.style.cursor = st.done ? 'default' : 'grab';
+      };
+      col.addEventListener('pointerup', stopDrag);
+      col.addEventListener('pointercancel', stopDrag);
+    }
+
+    setProg(0, n, cfg('hint', '逐一按箭头方向上下拖动所有拉杆'));
+    let last = 0;
+    function loop(ts) {
+      if (!api || api.done) return;
+      if (!last) last = ts;
+      const dt = Math.min(.05, (ts - last) / 1000); last = ts;
+      let sumP = 0;
+      states.forEach(function (st) {
+        st.render();
+        if (band && !st.done) {
+          const pct = st.v * 100;
+          if (pct >= band[0] && pct <= band[1]) {
+            st.dwellT += dt;
+            st.handle.style.borderColor = '#5ADCA0';
+            if (st.dwellT >= dwellNeed) {
+              st.done = true; st.dragging = false; done++;
+              stage.classList.add('fire');
+              setTimeout(function () { stage.classList.remove('fire'); }, 220);
+              setProg(done, n, '拉杆稳态锁定 ' + done + ' / ' + n);
+              if (done >= n) setTimeout(function () { settle(true, '全部拉杆到位 · 任务成功'); }, 180);
+            }
+          } else {
+            st.dwellT = Math.max(0, st.dwellT - dt * 1.2);
+            st.handle.style.borderColor = accent;
+            if (!st.dragging && st.dir === 'up' && st.v > 0.08) st.v = Math.max(0.08, st.v - dt * 0.22);
+          }
+        }
+        const p = st.done ? 1 : (st.dir === 'down' ? (1 - st.v) : st.v);
+        sumP += Math.max(0, Math.min(1, p));
+      });
+      const tot = sumP / n;
+      const frame = Math.min(31, Math.floor(tot * 31.99));
+      const colIdx = frame % 8, rowIdx = Math.floor(frame / 8);
+      sheet.style.backgroundPosition = (colIdx / 7 * 100).toFixed(3) + '% ' + (rowIdx / 3 * 100).toFixed(3) + '%';
+      api.anim = requestAnimationFrame(loop);
+    }
+    api.anim = requestAnimationFrame(loop);
+  }
 
   const BUILD = {
-    wire: buildWire, place: buildPlace, lever: buildLever
+    wire: buildWire, place: buildPlace, lever: buildLever, animHold: buildAnimHold, multiLever: buildMultiLever
   };
 
   function kindOf(action, label) {
@@ -754,7 +1152,7 @@
     };
     node.style.setProperty('--mg-accent', (task && task.color) || '#F0C674');
     node.querySelector('#mg-t').textContent = opts.title || '任务';
-    node.querySelector('#mg-f').textContent = (task && task.hint) || HINT[kind];
+    node.querySelector('#mg-f').textContent = kind === 'plate' ? '直接操作图面部件 · Esc 中断' : ((task && task.hint) || HINT[kind]);
     node.querySelector('#mg-s').textContent = '—';
     node.querySelector('#mg-tm').textContent = '保底 ' + api.limit + 's';
     node.querySelector('#mg-p').style.width = '0%';

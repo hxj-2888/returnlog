@@ -19,8 +19,8 @@
     SEC_CATCH_SPEED: 7.5,
     MEDBOT_CHARGES: 2,
     MEDBOT_HEAL_TIME: 7,
-    MEDBOT_COOLDOWN: 20,
-    MEDBOT_REVIVE_STUN: 3,
+    MEDBOT_COOLDOWN: (global.SKSanity && global.SKSanity.BOT && global.SKSanity.BOT.medbotCooldown != null) ? global.SKSanity.BOT.medbotCooldown : 20,
+    MEDBOT_REVIVE_STUN: (global.SKSanity && global.SKSanity.BOT && global.SKSanity.BOT.medbotReviveStun != null) ? global.SKSanity.BOT.medbotReviveStun : 8,
     MEDBOT_TOUCH_R: 1.15,
     MEDBOT_FLY_SPEED: 4.6,
     MEDBOT_R: 12,
@@ -262,23 +262,29 @@
       med.ang = Math.atan2(v.y - med.y, v.x - med.x);
       G.medbotT = (G.medbotT || 0) + dt;
       if (G.medbotT < MEDBOT_HEAL_TIME) return true;
+      const reviveStun = (SKSanity && SKSanity.BOT && SKSanity.BOT.medbotReviveStun != null) ? SKSanity.BOT.medbotReviveStun : MEDBOT_REVIVE_STUN;
+      const medbotCDVal = (SKSanity && SKSanity.BOT && SKSanity.BOT.medbotCooldown != null) ? SKSanity.BOT.medbotCooldown : MEDBOT_COOLDOWN;
       v.downed = false; v.downAt = 0; v.killedBy = null;
-      v.stunT = MEDBOT_REVIVE_STUN; v.path = null; v.moving = false;
+      v.stunT = reviveStun; v.path = null; v.moving = false;
       const dg = draggerOf(v);
       if (dg) releaseDragBy(dg, true);
       v.draggedBy = null;
       v.woundCause = null; v.downRoom = null; v.downX = null; v.downY = null; v.searched = false;
       G.medbotUsed = true; G.medbotLeft = Math.max(0, (G.medbotLeft == null ? MEDBOT_CHARGES : G.medbotLeft) - 1);
-      G.medbotT = 0; G.medbotTarget = null; G.medbotCD = MEDBOT_COOLDOWN;
+      G.medbotT = 0; G.medbotTarget = null; G.medbotCD = medbotCDVal;
       G.fx.push({ type: 'healBeam', x1: med.x, y1: med.y, x2: v.x, y2: v.y, t: 1.1, dur: 1.1 });
       G.fx.push({ type: 'heal', x: v.x, y: v.y, t: 1.2, dur: 1.2 });
       setAct(v, 'heal', 0.7, { ang: 0 });
-      hear(med.x, med.y, 'medbot', 1.1);
-      aiHear('medbot', med.x, med.y, 18);
-      if (SND) SND.medbot();
+      const medR = (SKSanity.SOUND && SKSanity.SOUND.medbotR) || 12;
+      hear(med.x, med.y, 'medbot', 1.1, false, medR);
+      aiHear('medbot', med.x, med.y, medR);
+      if (SND) {
+        const vMed = SND.volAt(med.x, med.y, 1, medR);
+        if (vMed > 0) SND.medbot(vMed);
+      }
       logEvent('revive', {
         actor: null, victim: v.i, method: 'medbot', room: 'med',
-        stun: MEDBOT_REVIVE_STUN, x: +v.x.toFixed(1), y: +v.y.toFixed(1),
+        stun: reviveStun, x: +v.x.toFixed(1), y: +v.y.toFixed(1),
       });
       if (G.stats) G.stats.medbotRevives = (G.stats.medbotRevives || 0) + 1;
       if (G.simMode && G.simStats) G.simStats.medbotRevives++;

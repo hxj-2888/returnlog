@@ -39,10 +39,11 @@
 | Blender | **`<Blender 安装目录>\blender.exe`**（Blender 5.2.2 LTS，Steam 版，**唯一权威渲染版本**） |
 | 无头渲染 | `"<Blender 安装目录>/blender.exe" -b -P tools/blender-ship.py -- --test` |
 | 本地 SDXL（**已退役**） | `<SDXL 模型目录>`（fp16）+ `<VAE 模型目录>`；2026-11-09 起不再新增出图，仅留历史产物回退 |
-| 本地千问（**唯一出图模型**） | `<Qwen-Image 模型目录>` + `<sdcpp 目录>\sd-cli.exe`（Qwen-Image 2.1 Turbo，768² / 8 步 / CFG 1.0）；入口在 **3d 副分支** `3d/tools/gen-qwen-room-skins.ps1` / `gen-art-refs.ps1`（主仓不再保留美术管线），**必须 pwsh 7** |
+| 生图管线（**可选用 Google Flow / Nano Banana 或本地千问**） | **Google Flow / Nano Banana（最新香蕉模型，1K–2K）**（主选，管线见 `tools/google-art-pipeline/README.md`）；**本地千问** `<Qwen-Image 模型目录>` + `<sdcpp 目录>\sd-cli.exe`（Qwen-Image 2.1 Turbo，768² / 8 步 / CFG 1.0，入口在 **3d 副分支** `3d/tools/gen-qwen-room-skins.ps1` / `gen-art-refs.ps1`，**必须 pwsh 7**）作为可选本地回退 |
+| 生视频模型 | **`omini1.2Flash`**（Google Flow 生视频统一选用该模型，用于任务交互动图参考与序列帧抽取 `tools/anim-pipeline/video_to_spritesheet.py`） |
 | Python | `%PYTHON_HOME%\python.exe`（3.14.5，torch 2.11+cu128 / diffusers 0.42 / transformers） |
 | Playwright | 本仓 `node_modules/playwright-core`（devDependency `^1.64.1`；`node_modules/` 不入库，`npm i` 复现，驱动系统 Edge） |
-| GPU | RTX 5060 Laptop **8GB**；出图统一千问本地（768² / 8 步），SDXL 已退役 |
+| GPU | RTX 5060 Laptop **8GB**；可选用 Google Flow（Nano Banana + `omini1.2Flash`）或本地千问（768² / 8 步），SDXL 已退役 |
 | 本地 MCP 工具链 | **`<AI-MCP 目录>\`**：uv 0.13.7 / mcp-for-blender 2.2.7 / `@coding-solo/godot-mcp` 0.1.1；客户端配置 `mcp.json`（客户端配置目录）；GUI 启动 `pwsh -NoProfile -File <AI-MCP 目录>\scripts\Start-BlenderMCP.ps1` |
 
 > Blender **不在 PATH 上**，也不在 `%ProgramFiles%` 下 —— 它在非系统盘 Steam 库里。

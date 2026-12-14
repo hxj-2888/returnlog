@@ -64,8 +64,9 @@
     knifeWatcherPenalty: a => 12 * (1 - 0.55 * b(a, 'aggr') + 0.45 * b(a, 'caut')),
     /* 异形挑目标：对「正在站桩做事的人」的优先度（基线 -12 格） */
     knifeBusyBonus: a => -12 * (1 + 0.35 * b(a, 'aggr')),
-    /* 异形：贴脸出刀的距离门槛（基线 1.3 格，见 aiTickAlien 的 td<1.3 判定） */
-    knifeReach: a => 1.5 * (1 + 0.22 * b(a, 'aggr')),
+    /* 异形：贴脸出刀的距离门槛与玩家 REACH.knife 同源，避免 AI 在 1.5~1.83 格挥空或 1.17~1.5 格不出刀 */
+    knifeReach: () => ((global.SKSanity && global.SKSanity.REACH)
+      ? global.SKSanity.REACH.knife : 1.5),
     /* 异形：旁边有目击者时仍然出手的胆量。**只在理智层给的窄区间里浮动**：
        基线 0.50 ± 0.16（0.34~0.66）。旧版 0.12~0.95 的跨度把"谨慎"变成
        "永远不出刀"、把"激进"变成"当众杀人"，已被理智线否掉（见 SKSanity.KNIFE）。 */

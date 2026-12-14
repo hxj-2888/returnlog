@@ -13,7 +13,7 @@
   function create(R) {
     const {
       getG, getSND, getShootK,
-      inPoly, inCorr, roomAt, free, nearestFree, pathClear, randIn, roomIdAt, doorBlockedSegment, losNow, outBlocksDoing, breakerOnTime, breakerOffTime, moveSpeed, walkTo, stepMove, nearPipe, roundTableClaimSpot, supplyPoints, nearSupply, supplyCoolLeft, supplyTargetFor, hear, sabRoomOk, sabSpot, damageRoom, startFix, logEvent, credAdd, topCred, obeyTrustMul, warmMate, credBroadcast, attention, observerVisionAt, agentAimAng, aiCanSee, aiHear, noticeTaskAbandon, noticeAction, witnessAlienAction, isMate, humanishOf, aiWantsLoot, observeBody, setAct, knifeLockLeft, knife, finishDoing, secbotWouldSee, botPos, openMeeting, targetDistMul, lastAlienEvo, startTask, inKnifeArc, fireShot, knifeBot, secbotRaidOk, fireShotBot, toast, litZoneAt, topSus, bodyReported, markBodyReported, nightMeetLeft, ghostTaskAllowed, GHOST_TASK_CAP, botDead, evNow, mindReset, evPush, bestSusTarget, almostFoeOf, almostFriendOf, bestAlmostTarget, bestKnownTarget, affordableAlmostShot, audSusEstimate, publicHeat, publicInfluence, identityAxis, hostileProb, beliefOf, susAdd, bodyPos, bodyHasLoot, NIGHT, DOOR_SCAN_TIME, FIX_TIME, SUPPLY_AMMO_TIME, SUPPLY_MED_TIME, SUPPLY_QUAL_TIME, BREAKER_USE_R, EV_W, SGT, HUMAN_LIGHT_R, HUMAN_DARK_R, M, SKSanity, SKTrait, SKT2Space
+      inPoly, inCorr, roomAt, free, nearestFree, pathClear, randIn, roomIdAt, doorBlockedSegment, losNow, outBlocksDoing, breakerOnTime, breakerOffTime, moveSpeed, walkTo, stepMove, nearPipe, roundTableClaimSpot, supplyPoints, nearSupply, supplyCoolLeft, supplyTargetFor, hear, sabRoomOk, sabSpot, damageRoom, startFix, logEvent, credAdd, topCred, obeyTrustMul, warmMate, credBroadcast, attention, observerVisionAt, agentAimAng, aiCanSee, aiHear, noticeTaskAbandon, noticeAction, witnessAlienAction, isMate, humanishOf, aiWantsLoot, observeBody, setAct, knifeLockLeft, knife, finishDoing, secbotWouldSee, botPos, openMeeting, targetDistMul, lastAlienEvo, startTask, inKnifeArc, fireShot, knifeBot, sabotageBot, secbotRaidOk, fireShotBot, toast, litZoneAt, topSus, bodyReported, markBodyReported, nightMeetLeft, ghostTaskAllowed, GHOST_TASK_CAP, botDead, evNow, mindReset, evPush, bestSusTarget, almostFoeOf, almostFriendOf, bestAlmostTarget, bestKnownTarget, affordableAlmostShot, audSusEstimate, publicHeat, publicInfluence, identityAxis, hostileProb, beliefOf, susAdd, bodyPos, bodyHasLoot, NIGHT, DOOR_SCAN_TIME, FIX_TIME, SUPPLY_AMMO_TIME, SUPPLY_MED_TIME, SUPPLY_QUAL_TIME, BREAKER_USE_R, EV_W, SGT, HUMAN_LIGHT_R, HUMAN_DARK_R, M, SKSanity, SKTrait, SKT2Space
     } = R;
     function aiIdleRoam(a,dt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!a)return;
@@ -128,6 +128,74 @@
       if(a.path) stepMove(a,dt,2.4);
     }
 
+    /* AI 濒死态处理（2026-12-14）：拥有医疗包且未被拖拽时自动触发 10 秒自救；
+       被拘留或被拖拽时无法自救且立即打断进行中的自救。 */
+    function aiDowned(a,dt){ const G=getG();
+      if(!a||!a.alive||!a.downed||G.meet||G.over)return;
+      if(a.detained||a.draggedBy!=null){
+        if(a._doing==='selfRevive'){
+          a.doing=0;a._dur=0;a._doing=null;a._rv=null;
+        }
+        return;
+      }
+      if(a._doing==='selfRevive'&&a.doing>0){
+        a.doing-=dt;
+        if(a.doing<=0)finishDoing(a);
+        return;
+      }
+      if(a.medkit>0){
+        a.path=null;a.moving=false;
+        const dur=SKSanity.STAND.selfRevive;
+        a.doing=dur;a._dur=dur;a._doing='selfRevive';a._rv=a;
+      }
+    }
+
+    /* 判定某名濒死单位对 AI 而言是否属于高敌对/高嫌疑/确证敌对目标 */
+    function isHostileDowned(a,v){
+      if(!a||!v||v===a||!v.alive||!v.downed)return false;
+      const SP=SKSanity.SUPPLY;
+      if(!a.alien){
+        if(a.mind&&a.mind.knownHuman&&a.mind.knownHuman[v.i])return false;
+        if(almostFriendOf(a,v.i))return false;
+        if(a.mind&&a.mind.known&&a.mind.known[v.i])return true;
+        if(almostFoeOf(a,v.i))return true;
+        if(v.killedBy===a.i||a.suspect===v.i)return true;
+        return hostileProb(a,v)>=SP.interruptSus;
+      }
+      if(isMate(a,v.i)&&grudgeOf(a,v.i)<=SP.interruptGrudge&&!mateBetrayKillAllowed(a,v))return false;
+      if(v.killedBy===a.i||(v.bullet|0)>0)return true;
+      if(grudgeOf(a,v.i)>=SP.interruptGrudge)return true;
+      return hostileProb(a,v)>=SP.interruptSus;
+    }
+
+    /* AI 故意打断高敌对单位自救：发现其正在自救时主动走近并拖拽打断 */
+    function interruptHostileSelfRevive(a,dt){ const G=getG();
+      if(!a||!a.alive||a.downed||a.detained||a.doing>0||a.drag!=null)return false;
+      const SP=SKSanity.SUPPLY;
+      const maxR=SP.interruptRange||10;
+      let best=null, bd=maxR;
+      for(const v of G.agents){
+        if(!v||v===a||!v.alive||!v.downed||v._doing!=='selfRevive'||v.draggedBy!=null)continue;
+        if(!isHostileDowned(a,v))continue;
+        const d=Math.hypot(v.x-a.x,v.y-a.y);
+        if(d<bd&&aiCanSee(a,v.x,v.y,maxR)){bd=d;best=v;}
+      }
+      if(!best)return false;
+      if(bd<1.9){
+        if(startDrag(a,best)){
+          a._dragHostile=best.i;
+          a._dragHostileT=SP.interruptDragT||3.0;
+          const away=SKT2Space.idleSpot(SKT2Space.idleRoom(roomAt(a.x,a.y)));
+          if(away)walkTo(a,away[0],away[1]);
+          return true;
+        }
+        return false;
+      }
+      if(!a.path||!a.path.length)walkTo(a,best.x,best.y);
+      stepMove(a,dt,moveSpeed(a));
+      return true;
+    }
+
     /* 拖拽：玩家与 AI 共用同一套双向标记；尸体跟在拖拽者身后 0.62 格。
        被救活 / 放下 / 会议 / 死亡 / 拘留时自动松手。 */
     function draggerOf(victim){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
@@ -136,9 +204,9 @@
       return null;
     }
     function syncDragOf(a){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
-      if(!a||a.drag==null)return;
+      if(!a||a.drag==null||G.meet)return;
       const v=G.agents[a.drag];
-      if(!v||!bodyPos(v)||!a.alive||a.downed||a.detained||G.meet||G.over){
+      if(!v||!bodyPos(v)||!a.alive||a.downed||a.detained||G.over){
         releaseDragBy(a,true);return;
       }
       const bp=bodyPos(v);
@@ -210,9 +278,10 @@
          施救同一条（2026-11-20 用户裁定）：**被拖拽期间救不活**，两侧一致。 */
       for(const x of G.agents){
         const sv=x._doing==='search'&&x._sv===v.i, rv=x._doing==='revive'&&x._rv===v;
-        if(sv||rv){
+        const srv=x===v&&x._doing==='selfRevive';
+        if(sv||rv||srv){
           x.doing=0;x._dur=0;x._doing=null;x._sv=null;x._rv=null;
-          if(x===G.me)toast(sv?'尸体被拖走了，搜查中断':'伤者被拖走了，施救中断');
+          if(x===G.me)toast(sv?'尸体被拖走了，搜查中断':(srv?'被拖拽，自救中断':'伤者被拖走了，施救中断'));
         }
       }
       return true;
@@ -222,6 +291,7 @@
       const v=G.agents[a.drag];
       if(v&&v.draggedBy===a.i)v.draggedBy=null;
       a.drag=null;
+      a._dragHostile=null; a._dragHostileT=0;
       if(v){
         const bp=bodyPos(v);
         logEvent('drag_end',{actor:a.i,victim:v.i,downed:!!v.downed,
@@ -580,8 +650,9 @@
     function fleeTask(a,t){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       const wasDoing=a._doing;
       if(wasDoing==='task'||wasDoing==='fake'||wasDoing==='fix')noticeTaskAbandon(a,wasDoing);
-      a.doing=0;a._doing=null;a._taskPt=null;
-      a._fleeT=3.5+Math.random()*1.5;a._fleeFrom=t?t.i:null;
+      a.doing=0;a._doing=null;a._taskPt=null;a._fix=null;a._rv=null;
+      if(a.drag!=null)releaseDragBy(a,true);
+      a._fleeT=3.2+Math.random()*1.5;a._fleeFrom=t?t.i:null;
       const ang=t?Math.atan2(a.y-t.y,a.x-t.x):Math.random()*6.283;
       const bx=Math.max(1,Math.min(M.bounds.w-1,
         a.x+Math.cos(ang)*(7+Math.random()*3)));
@@ -640,8 +711,11 @@
       const K=SKSanity.KNIFE;
       const r=knifeDiscoveryRisk(a,tgt);
       const eff=r.risk*(1-r.share);
+      /* 方案 A：入夜前 20s 适度抢节奏，降低 risk 门槛 */
+      const inRushWin=(NIGHT-G.t)<=(K.rushWinSec||0);
+      const effAdj=inRushWin?eff*(K.rushRiskMul||1):eff;
       /* 无目击或全队友放行；仅 1 名非队友目击者时按 singleWitnessRiskCap 放宽冒险出刀 */
-      if(r.nonMateN<=1)return eff>(K.singleWitnessRiskCap||0);
+      if(r.nonMateN<=1)return effAdj>(K.singleWitnessRiskCap||0);
       return eff>1e-6;
     }
 
@@ -670,7 +744,8 @@
         if(isMate(a,v.i)&&!mateBetrayKillAllowed(a,v))return false;
         /* 保安扇形正对时宁可废刀也不进拘留区（与 aiAlien 同一条判据） */
         if(secbotWouldSee(a.x,a.y))return false;
-        if(a.knife>0&&best<=SKTrait.C.knifeReach(a)&&Math.random()<T.rate*dt&&!knifeBlocked(a,v)){
+        if(a.knife>0&&best<=SKTrait.C.knifeReach(a)&&losNow(a.x,a.y,v.x,v.y)&&Math.random()<T.rate*dt&&!knifeBlocked(a,v)){
+          a._aimAng=Math.atan2(v.y-a.y,v.x-a.x);
           face();knife(a,v);a._tbCD=T.cd;
           if(G.simMode&&G.simStats)G.simStats.turnKnife=(G.simStats.turnKnife||0)+1;
           return true;
@@ -783,13 +858,48 @@
       }
       return best;
     }
+    /* 被追逐效用评估（人类与内鬼共用）：检测视野内快速逼近的威胁者，信任分越低逃跑效用越高 */
+    function chaseThreat(a){ const G=getG();
+      if(!G||!a||!a.alive||a.downed||a.detained)return null;
+      let best=null, bestU=0;
+      for(const o of G.agents){
+        if(!o||o===a||!o.alive||o.downed)continue;
+        if(a.alien&&isMate(a,o))continue;
+        const dx=a.x-o.x, dy=a.y-o.y, d=Math.hypot(dx,dy);
+        if(d>10.5||!aiCanSee(a,o.x,o.y))continue;
+        const moving=!!(o.moving||(o.path&&o.path.length));
+        if(!moving&&d>3.2)continue;
+        const angToMe=Math.atan2(dy,dx);
+        const oAim=(o===G.me&&!G.spectMode&&G.aimX!=null&&G.aimY!=null)
+          ?Math.atan2(G.aimY-o.y,G.aimX-o.x):agentAimAng(o);
+        if(moving&&Math.cos(angToMe-oAim)<0.35&&d>3.2)continue;
+        let threat=0;
+        if(!a.alien){
+          const known=(a.mind&&a.mind.known&&a.mind.known[o.i])?1:0;
+          const sus=(a.mind&&a.mind.sus&&a.mind.sus[o.i])||0;
+          const trust=(a.mind&&a.mind.trust&&a.mind.trust[o.i])||0;
+          const red=(o.redT||0)>0?1:0;
+          if(!known&&!red&&sus<0.28&&trust>-0.15)continue;
+          threat=Math.max(0,Math.min(1.2,Math.max(0,-trust)*0.9+sus*0.95+known*1.0+red*0.8));
+        }else{
+          const armed=(o.bullet>0)?1.0:0;
+          const sus=(a.mind&&a.mind.sus&&a.mind.sus[o.i])||0;
+          if(!armed&&sus<0.30)continue;
+          threat=armed*(a.knife<=0?1.15:0.75)+sus*0.35;
+        }
+        if(threat<=0.20)continue;
+        const u=threat*(13.5/Math.max(1.8,d));
+        if(u>bestU){bestU=u;best={t:o,u:u,d:d,knife:d<=4.4};}
+      }
+      return best;
+    }
+    /* 统一刀伤 + 枪伤躲避步进：带方向锁与前瞻避障，消除边界抽搐 */
     function gunDodgeStep(a,dt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if((a._dodgeCD||0)>0)a._dodgeCD=Math.max(0,a._dodgeCD-dt);
       const sp=moveSpeed(a), step=sp*dt;
-      /* 若正处于 0.35s 侧向闪避保持期：继续沿选定向量滑步，不因刚退到掩体后失去 LOS 而下一帧立刻折返抽搐 */
       if((a._dodgeT||0)>0&&a._dodgeVec){
         a._dodgeT=Math.max(0,a._dodgeT-dt);
-        if(a._dodgeT<=0)a._dodgeCD=0.65;
+        if(a._dodgeT<=0)a._dodgeCD=0.55;
         const vx=a._dodgeVec[0], vy=a._dodgeVec[1];
         const nx=a.x+vx*step, ny=a.y+vy*step;
         if(free(nx,ny)&&!doorBlockedSegment(a.x,a.y,nx,ny)){
@@ -797,25 +907,40 @@
           a.dir=Math.abs(vx)>Math.abs(vy)?(vx>0?'right':'left'):(vy>0?'down':'up');
           return true;
         }
-        a._dodgeT=0; a._dodgeCD=0.65;
+        a._dodgeT=0; a._dodgeCD=0.45;
       }
       if((a._dodgeCD||0)>0)return false;
-      const o=gunThreatFrom(a); if(!o)return false;
+      const gThreat=gunThreatFrom(a);
+      const cThreat=!gThreat?chaseThreat(a):null;
+      const o=gThreat||(cThreat&&cThreat.u>=6.2&&cThreat.d<=4.4?cThreat.t:null);
+      if(!o)return false;
+      const isKnife=!gThreat;
       const dx=a.x-o.x, dy=a.y-o.y, d=Math.hypot(dx,dy)||1;
-      const px=-dy/d, py=dx/d;
+      const ax=dx/d, ay=dy/d, px=-ay, py=ax;
       const side=a._dodgeSide||1;
-      const cands=side>0
-        ?[[px,py,1],[-px,-py,-1],[px*0.7+dx/d*0.7,py*0.7+dy/d*0.7,1],[-px*0.7+dx/d*0.7,-py*0.7+dy/d*0.7,-1]]
-        :[[-px,-py,-1],[px,py,1],[-px*0.7+dx/d*0.7,-py*0.7+dy/d*0.7,-1],[px*0.7+dx/d*0.7,py*0.7+dy/d*0.7,1]];
-      for(const [vx,vy,sd] of cands){
+      const dirs=isKnife
+        ?[[ax,ay,side],[ax*0.75+px*0.66,ay*0.75+py*0.66,1],[ax*0.75-px*0.66,ay*0.75-py*0.66,-1],[px,py,1],[-px,-py,-1]]
+        :[[px*0.85+ax*0.52,py*0.85+ay*0.52,1],[-px*0.85+ax*0.52,-py*0.85+ay*0.52,-1],[px,py,1],[-px,-py,-1],[ax,ay,side]];
+      let bestDir=null, bestScore=-1e9;
+      for(const [vx,vy,sd] of dirs){
         const nx=a.x+vx*step, ny=a.y+vy*step;
-        if(free(nx,ny)&&!doorBlockedSegment(a.x,a.y,nx,ny)){
-          a.x=nx; a.y=ny; a.moving=true;
-          a._dodgeSide=sd; a._dodgeVec=[vx,vy]; a._dodgeT=0.35;
-          a.path=null;
-          a.dir=Math.abs(vx)>Math.abs(vy)?(vx>0?'right':'left'):(vy>0?'down':'up');
-          return true;
+        if(!free(nx,ny)||doorBlockedSegment(a.x,a.y,nx,ny))continue;
+        let clear=0;
+        for(const k of [2,4,6]){
+          const lx=a.x+vx*Math.max(0.25,step*k), ly=a.y+vy*Math.max(0.25,step*k);
+          if(free(lx,ly)&&!doorBlockedSegment(a.x,a.y,lx,ly))clear++;
+          else break;
         }
+        const sc=clear*1.2+(vx*ax+vy*ay)*(isKnife?1.5:0.8)+(sd===side?0.4:0);
+        if(sc>bestScore){bestScore=sc;bestDir=[vx,vy,sd];}
+      }
+      if(bestDir){
+        const [vx,vy,sd]=bestDir;
+        a.x+=vx*step; a.y+=vy*step; a.moving=true;
+        a._dodgeSide=sd; a._dodgeVec=[vx,vy]; a._dodgeT=0.48;
+        a.path=null;
+        a.dir=Math.abs(vx)>Math.abs(vy)?(vx>0?'right':'left'):(vy>0?'down':'up');
+        return true;
       }
       return false;
     }
@@ -824,11 +949,16 @@
       if(a.detained)return;
       if(a._pathCD>0)a._pathCD-=dt;
       dropStaleFix(a);
-      if(a.doing>0&&a._doing==='task'){
-        const th=taskThreat(a,a.doing)||gunThreatFrom(a);
+      if(a.doing>0&&(a._doing==='task'||a._doing==='fix'||a._doing==='revive')){
+        const th=(a._doing==='task'?(taskThreat(a,a.doing)||gunThreatFrom(a)):gunThreatFrom(a));
         if(th){fleeTask(a,th);gunDodgeStep(a,dt);return;}
+        const ct=chaseThreat(a);
+        const thr=(a._doing==='fix')?8.5:((a._doing==='revive')?7.8:6.0);
+        if(ct&&ct.u>thr&&Math.random()<Math.min(0.85,(ct.u-thr)*0.22*dt*10)){
+          fleeTask(a,ct.t);gunDodgeStep(a,dt);return;
+        }
         /* 听到有人靠近也中断任务（与 taskThreat 区别：那条要认出+看见，这条只读脚步声） */
-        if(a.mind&&a.mind.noise&&evNow()-a.mind.noise.t<2.5){
+        if(a._doing==='task'&&a.mind&&a.mind.noise&&evNow()-a.mind.noise.t<2.5){
           const nz=a.mind.noise;
           if(Math.hypot(nz.x-a.x,nz.y-a.y)<7&&
             Math.random()<SKSanity.TASK_ABORT.hearRate*dt){
@@ -863,8 +993,42 @@
         if(a.path&&a.path.length) stepMove(a,dt,moveSpeed(a));
         return;
       }
-      /* 已经在拖人：人进了医疗间就松手（无人机会自己飞过来）；拖拽中状态失效就松手 */
+      /* 正在故意拖离打断自救的高敌对目标：拖离一段距离/时间后松手，不送去医疗间 */
+      if(a.drag!=null&&a._dragHostile!=null&&a.drag===a._dragHostile){
+        const v=G.agents[a.drag];
+        a._dragHostileT=(a._dragHostileT||0)-dt;
+        if(!v||!v.alive||!v.downed||a._dragHostileT<=0){
+          releaseDragBy(a,true);a._rest=0.2;aiIdleRoam(a,dt);return;
+        }
+        if(!a.path||!a.path.length){
+          const away=SKT2Space.idleSpot(SKT2Space.idleRoom(roomAt(a.x,a.y)));
+          if(away)walkTo(a,away[0],away[1]);
+        }
+        if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+        return;
+      }
+      /* 已经在拖人：人进了医疗间就松手（无人机会自己飞过来）；高威胁追逐概率打断拖拽逃命；拖拽中状态失效就松手 */
+      /* 发现高敌对单位正在自救且周围安全 → 主动拖拽打断其自救 */
+      if(!a.drag&&interruptHostileSelfRevive(a,dt))return;
+      if(a.drag!=null&&a._dragHostile!=null&&a.drag===a._dragHostile){
+        const v=G.agents[a.drag];
+        a._dragHostileT=(a._dragHostileT||0)-dt;
+        const seen=watchersAt(a,a.x,a.y,6.5).filter(w=>!isMate(a,w.i));
+        if(!v||!v.alive||!v.downed||a._dragHostileT<=0||(seen.length&&a._dragHostileT<=(SKSanity.SUPPLY.interruptDragT||3)-0.6)){
+          releaseDragBy(a,true);return;
+        }
+        if(!a.path||!a.path.length){
+          const spot=hideSpotFor(roomIdAt(a.x,a.y));
+          if(spot)walkTo(a,spot[0],spot[1]);
+        }
+        if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+        return;
+      }
       if(a.drag!=null){
+        const ctDrag=chaseThreat(a);
+        if(ctDrag&&ctDrag.u>9.0&&Math.random()<Math.min(0.75,(ctDrag.u-9.0)*0.20*dt*10)){
+          fleeTask(a,ctDrag.t);gunDodgeStep(a,dt);return;
+        }
         const v=G.agents[a.drag];
         if(!v||!v.alive||!v.downed){releaseDragBy(a,true);}
         else if(!medbotUsable()){releaseDragBy(a,true);a._rest=0.2;aiIdleRoam(a,dt);return;}
@@ -883,7 +1047,7 @@
       /* 医疗包优先救人：濒死者拖到天亮会失血而死，AI 会主动跑过去按 F */
       if(a.medkit>0&&(!a.path||!a.path.length)){
         const v=nearestDowned(a,7.5);
-        const busy=v&&(v.draggedBy!=null||G.agents.some(x=>x!==a&&x._doing==='revive'&&x._rv===v));
+        const busy=v&&(v.draggedBy!=null||isHostileDowned(a,v)||G.agents.some(x=>x!==a&&x._doing==='revive'&&x._rv===v));
         if(v&&!busy){
           if(Math.hypot(v.x-a.x,v.y-a.y)<1.7){
             a.doing=SKSanity.STAND.revive;a._dur=SKSanity.STAND.revive;a._doing='revive';a._rv=v;a.path=null;
@@ -943,11 +1107,13 @@
         }else a._shootFor=null;
       }else a._shootFor=null;
       if(gunDodgeStep(a,dt))return;
+      /* 发现高敌对/高嫌疑/确证敌对单位正在自救 → 主动走近拖拽打断 */
+      if(interruptHostileSelfRevive(a,dt))return;
       /* 没有医疗包但医疗无人机可用：把视线内的濒死者拖进医疗间，交给机器人复活。
-         只排除"自己刚开枪打倒的人"，避免救活自己刚制服的嫌疑人。 */
+         只排除"自己刚开枪打倒的人"及高敌对目标，避免救活敌人。 */
       if(a.medkit<1&&medbotUsable()){
         const v=nearestDowned(a,8.5);
-        if(v&&v.draggedBy==null&&v.killedBy!==a.i&&!inMedRoom(v.x,v.y)){
+        if(v&&v.draggedBy==null&&v.killedBy!==a.i&&!isHostileDowned(a,v)&&!inMedRoom(v.x,v.y)){
           if(Math.hypot(v.x-a.x,v.y-a.y)<1.9){
             startDrag(a,v);
             const m=medDropSpot();
@@ -1566,10 +1732,9 @@
           if(s>scSb){scSb=s;sbRoom=r.id;}
         }
       }
-      /* 拆机器人也进效用表（2026-11-01）：机器人只能被刀/枪瘫痪（用户裁定），
-         所以刀没了就不列入候选 —— 破坏技与机器人彻底无关。 */
+      /* 拆机器人也进效用表（2026-12-14）：有刀可用刀砍，没刀时也可用破坏停摆机器人（消耗 sabUsed、对应舱室停电、不红身） */
       let scBot=-1,botKind=null;
-      if(a.knife>0){
+      if(a.knife>0||(!a.sabUsed&&!G.terminator)){
         const sec=q=>{if(G.secbotDead)return null;const p2=botPos('secbot');
           return p2&&secbotRaidOk(a,p2)?p2:null;};
         const med=()=>{if(G.medbotDead)return null;return botPos('medbot');};
@@ -1579,16 +1744,12 @@
         if(q2){const s=SKTeam.BOT_MED_VALUE*left-walk(Math.hypot(q2.x-a.x,q2.y-a.y));
           if(s>scBot){scBot=s;botKind='medbot';}}
       }
-      /* 出刀机会的价值必须压过跑图类行为：贴脸 12、可追 9 ——
-         否则异形会当着猎物拆设备（首版实测：在保安面前优先拆军械库而不砍装甲）。
-         远距 2 = 追不上的目标，这时破坏/拉闸的跑图才有意义。 */
-      /* 刀没了就不存在"出刀机会"：chase 必须归零（2026-11-01 修）。
-         旧版 chase 恒为 12/9/2，而拉闸上限 9.5、破坏上限 7.0 ——
-         只要 5 格内有活人，破坏永远选不上；刀用完时 chase 仍是 12，
-         整夜只会游荡，效用表被一个常数架空。 */
-      /* 开夜封锁期内"出刀机会"没有价值（2026-11-02），否则异形会贴到猎物身边干等 */
-      const chase=(a.knife>0&&knifeLockLeft()<=0)?
+      /* 方案 A：入夜前 20s 提高贴脸追击权重，安全条件下更果断出第一刀 */
+      const K=SKSanity.KNIFE;
+      const inRushWin=(NIGHT-G.t)<=(K.rushWinSec||0);
+      const chaseBase=(a.knife>0&&knifeLockLeft()<=0)?
         (td<SKTrait.C.knifeReach(a)?12:(td<5?9:2)):0;
+      const chase=(chaseBase>0&&inRushWin&&td<5)?(chaseBase+(K.rushChaseAdd||2.5)):chaseBase;
       /* ---- 伪装进效用表（2026-11-03）----
          旧版伪装挂在 alienSupport 里的一个硬前置：
            if(!a._supportGoal && (a.knife<=0 || close>8) && !(a._fakeCD>0))
@@ -1717,12 +1878,16 @@
           stepMove(a,dt,moveSpeed(a));return true;
         }
       }
-      /* 有申请单且缺子弹 → 军械补给点（与人类同一条补给规则，尊重冷却） */
-      if(a.qual>0&&a.bullet<1&&supplyCoolLeft('ammo')<=0){
-        const sp=supplyPoints().find(q=>q.item==='ammo');
+      /* 有申请单且缺物资 → 按 SKSanity.SUPPLY 效用权重去补给点（尊重冷却） */
+      const needAlien=a.qual>0?supplyTargetFor(a):null;
+      if(needAlien){
+        const sp=supplyPoints().find(q=>q.item===needAlien);
         if(sp){
           if(Math.hypot(sp.x-a.x,sp.y-a.y)<1.7){
-            a.path=null;a.moving=false;a.doing=SUPPLY_AMMO_TIME;a._dur=SUPPLY_AMMO_TIME;a._doing='ammo';return true;
+            a.path=null;a.moving=false;
+            if(needAlien==='ammo'){a.doing=SUPPLY_AMMO_TIME;a._dur=SUPPLY_AMMO_TIME;a._doing='ammo';}
+            else{a.doing=SUPPLY_MED_TIME;a._dur=SUPPLY_MED_TIME;a._doing='med';}
+            return true;
           }
           if(!a.path||!a.path.length)walkTo(a,sp.x,sp.y);
           stepMove(a,dt,moveSpeed(a));return true;
@@ -1761,6 +1926,22 @@
     function alienMateRevive(a,dt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!a||!a.alien||a.doing>0)return false;
       /* 若正在拖着已知濒死队友前往医疗间：送达后放下交给医疗机器人 */
+      /* 发现高敌对单位正在自救且周围安全 → 主动拖拽打断其自救 */
+      if(!a.drag&&interruptHostileSelfRevive(a,dt))return;
+      if(a.drag!=null&&a._dragHostile!=null&&a.drag===a._dragHostile){
+        const v=G.agents[a.drag];
+        a._dragHostileT=(a._dragHostileT||0)-dt;
+        const seen=watchersAt(a,a.x,a.y,6.5).filter(w=>!isMate(a,w.i));
+        if(!v||!v.alive||!v.downed||a._dragHostileT<=0||(seen.length&&a._dragHostileT<=(SKSanity.SUPPLY.interruptDragT||3)-0.6)){
+          releaseDragBy(a,true);return;
+        }
+        if(!a.path||!a.path.length){
+          const spot=hideSpotFor(roomIdAt(a.x,a.y));
+          if(spot)walkTo(a,spot[0],spot[1]);
+        }
+        if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+        return;
+      }
       if(a.drag!=null){
         const dv=G.agents[a.drag];
         if(dv&&dv.alive&&dv.downed&&isMate(a,dv.i)){
@@ -2008,6 +2189,23 @@
           }
           else finishDoing(a);
         }
+        if(a.doing>0&&(a._doing==='fix'||a._doing==='revive'||a._doing==='fake')){
+          const ctA=chaseThreat(a);
+          const thrA=(a._doing==='revive')?7.8:((a._doing==='fix')?6.5:5.5);
+          if(ctA&&ctA.u>thrA&&Math.random()<Math.min(0.80,(ctA.u-thrA)*0.20*dt*10)){
+            fleeTask(a,ctA.t);gunDodgeStep(a,dt);return;
+          }
+        }
+        return;
+      }
+      if(a._fleeT>0){
+        a._fleeT-=dt;
+        if(gunDodgeStep(a,dt))return;
+        if(!a.path||!a.path.length){
+          const q=SKT2Space.idleSpot(SKT2Space.idleRoom(roomAt(a.x,a.y)));
+          walkTo(a,q[0],q[1]);
+        }
+        if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
         return;
       }
       /* 开局全员同舱：异形也必须遵守错峰延迟，立即散开走动不原地罚站 */
@@ -2292,13 +2490,14 @@
         a._planCD=0.5;a._plan=alienPlan(a,td);
       }
       if(a._plan&&a._plan.id!=='chase'){
-        /* 拆机器人：刀攻击走 knifeBot（与玩家 Q 同一条），不消耗破坏技名额 */
+        /* 拆机器人：有刀走 knifeBot（与玩家同源），无刀且未破坏时走 sabotageBot（停摆+对应舱室停电+不红身） */
         if(a._plan.id==='bot'&&a._plan.kind){
           const q=botPos(a._plan.kind);
           if(q){
             const d=Math.hypot(q.x-a.x,q.y-a.y);
             if(d<1.8){
               if(a.knife>0&&knifeBot(a,a._plan.kind))a._botCD=10;
+              else if(!a.sabUsed&&!G.terminator&&sabotageBot({kind:a._plan.kind},q,a))a._botCD=10;
               a._plan=null;return;
             }
             if(!a.path||!a.path.length)walkTo(a,q.x,q.y);
@@ -2415,12 +2614,10 @@
         }
         if(bk&&bp&&td>5&&a._botCD<=0){
           if(bd<1.8){
-            /* 有刀先用刀：消耗刀数、按装甲 HP 结算（与玩家 Q 共用 knifeBot 入口）。
-               2026-11-01 用户裁定：机器人/无人机**只能被刀或枪瘫痪**，
-               破坏技不再能停摆机器人 —— 破坏技只对舱室设备生效。 */
+            /* 有刀先用刀；无刀且本夜尚未破坏时，可用破坏停摆机器人（消耗 sabUsed、对应舱室停电、不红身） */
             if(a.knife>0&&knifeBot(a,bk)){a._botCD=10;return;}
-          }else if(a.knife>0){
-            /* 手里有刀才值得为机器人跑一趟（刀没了就轮不到它了） */
+            if(!a.sabUsed&&!G.terminator&&sabotageBot({kind:bk},bp,a)){a._botCD=10;return;}
+          }else if(a.knife>0||(!a.sabUsed&&!G.terminator)){
             if(!a.path||!a.path.length)walkTo(a,bp.x,bp.y);
             stepMove(a,dt,moveSpeed(a));return;
           }
@@ -2430,7 +2627,27 @@
          拉闸/破坏统一走上面的行为效用表（alienPlan），不再有专属角色与互斥门槛。 */
       /* 正在拖尸：先拖到藏尸点；若活人贴脸且看得见，松手应战。
          计划性的破坏技优先于机会性的藏尸，所以这一段排在破坏之后。 */
+      /* 发现高敌对单位正在自救且周围安全 → 主动拖拽打断其自救 */
+      if(!a.drag&&interruptHostileSelfRevive(a,dt))return;
+      if(a.drag!=null&&a._dragHostile!=null&&a.drag===a._dragHostile){
+        const v=G.agents[a.drag];
+        a._dragHostileT=(a._dragHostileT||0)-dt;
+        const seen=watchersAt(a,a.x,a.y,6.5).filter(w=>!isMate(a,w.i));
+        if(!v||!v.alive||!v.downed||a._dragHostileT<=0||(seen.length&&a._dragHostileT<=(SKSanity.SUPPLY.interruptDragT||3)-0.6)){
+          releaseDragBy(a,true);return;
+        }
+        if(!a.path||!a.path.length){
+          const spot=hideSpotFor(roomIdAt(a.x,a.y));
+          if(spot)walkTo(a,spot[0],spot[1]);
+        }
+        if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+        return;
+      }
       if(a.drag!=null){
+        const ctDragA=chaseThreat(a);
+        if(ctDragA&&ctDragA.u>9.0&&Math.random()<Math.min(0.75,(ctDragA.u-9.0)*0.20*dt*10)){
+          fleeTask(a,ctDragA.t);gunDodgeStep(a,dt);return;
+        }
         const v=G.agents[a.drag];
         if(!v||!bodyPos(v))releaseDragBy(a,true);
         else{
@@ -2484,12 +2701,27 @@
           }
         }
       }
-      if(a.knife<=0&&alienSupport(a,dt))return;
+      const preReady=a.knife<=0&&(a.knifeCD||0)>0&&(a.knifeCD||0)<=((SKSanity.KNIFE&&SKSanity.KNIFE.preReadySec)||12);
+      if(a.knife<=0&&!preReady&&alienSupport(a,dt))return;
       /* 有刀但附近无可下手目标：也顺手翻尸/补给/装忙，不是只会直线追人 */
       if(a.knife>0&&td>12&&alienSupport(a,dt))return;
       /* 管道排在补给/伪装之后、没刀游荡之前，否则刀用完永远走不到管道口 */
       if(alienPipeMove(a,dt,pipeTgt,pipeD))return;
-      if(a.knife<=0){ // 没刀了就游荡（先尝试补给/翻尸/假装维修/做任务换弹）
+      if(a.knife<=0){
+        /* 方案 A：临近回刀（≤12s）提前靠向孤立人类或破坏点蹲伏等待第二刀 */
+        if(preReady){
+          let ambushTgt=tgt&&td>2.6?tgt:null;
+          if(!ambushTgt){
+            const h=huntSpotFor(a);
+            if(h){
+              if(!a.path||!a.path.length)walkTo(a,h.x,h.y);
+              stepMove(a,dt,moveSpeed(a));return;
+            }
+          }else{
+            if(!a.path||!a.path.length)walkTo(a,ambushTgt.x,ambushTgt.y);
+            stepMove(a,dt,moveSpeed(a));return;
+          }
+        }
         if(!a.path||!a.path.length){const r=G.terminator?(roomAt(a.x,a.y)||M.rooms[0]):M.rooms[Math.floor(Math.random()*M.rooms.length)];const p=randIn(r);walkTo(a,p[0],p[1]);}
         stepMove(a,dt,moveSpeed(a)); return;
       }
@@ -2557,6 +2789,7 @@
     return {
       aiIdleRoam,
       aiGhost,
+      aiDowned,
       draggerOf,
       syncDragOf,
       startDrag,

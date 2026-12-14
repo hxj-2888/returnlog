@@ -347,8 +347,21 @@
           const ready0=!G.spectMode&&!!me0&&cd<=0&&(me0.qual|0)>0&&
             (ammo?(me0.bullet|0)<1:(me0.medkit|0)<1);
           if(ready(im)){
-            /* 贴图里已经烘了接地阴影，锚点往上抬一点让影子落在交互点上 */
+            /* 接地投影 + 暗调环境光融合，避免补给箱像亮贴纸一样浮在暗甲板上 */
+            ctx.save();
+            const sh=ctx.createRadialGradient(x,y+0.14*s,0.08*s,x,y+0.14*s,0.78*s);
+            sh.addColorStop(0,'rgba(3,6,10,.68)');
+            sh.addColorStop(0.6,'rgba(3,6,10,.34)');
+            sh.addColorStop(1,'rgba(3,6,10,0)');
+            ctx.fillStyle=sh;
+            ctx.beginPath();ctx.ellipse(x,y+0.14*s,0.78*s,0.44*s,0,0,7);ctx.fill();
+            if(!isMobRender){
+              ctx.filter=cd>0?'brightness(0.62) saturate(0.65) contrast(1.04)':'brightness(0.86) saturate(0.92) contrast(1.06)';
+            }else if(cd>0){
+              ctx.globalAlpha=0.68;
+            }
             ctx.drawImage(im,x-gw/2,y-gw/2-0.06*s,gw,gw);
+            ctx.restore();
           }else{
             /* 冷启动兜底：贴图还没加载完时给一个最小可读的占位，不要留空 */
             ctx.fillStyle='rgba(10,14,20,.9)';
@@ -410,7 +423,7 @@
             ctx.lineWidth=2.8;ctx.lineCap='round';
             ctx.beginPath();ctx.arc(x,y-0.22*s,0.66*s,-Math.PI/2,-Math.PI/2+Math.PI*2*p);ctx.stroke();
           }else if((G.medbotCD||0)>0&&!dead&&!exhausted){
-            /* 20 秒救援冷却环：琥珀色倒计时弧，提示机器人正在冷却 */
+            /* 10 秒救援冷却环：琥珀色倒计时弧，提示机器人正在冷却 */
             const p=Math.min(1,G.medbotCD/MEDBOT_COOLDOWN);
             ctx.strokeStyle='rgba(240,198,116,.22)';ctx.lineWidth=1.4;
             ctx.beginPath();ctx.arc(x,y-0.22*s,0.62*s,0,7);ctx.stroke();
@@ -851,14 +864,55 @@
         ctx.beginPath();ctx.moveTo(-s*0.48,s*0.48);ctx.lineTo(s*0.20,-s*0.16);ctx.stroke();
         ctx.beginPath();ctx.arc(s*0.34,-s*0.30,s*0.24,-0.9,2.0);ctx.stroke();
       }else if(icon==='cross'){
-        ctx.fillRect(-s*0.11,-s*0.46,s*0.22,s*0.92);
-        ctx.fillRect(-s*0.46,-s*0.11,s*0.92,s*0.22);
+        /* 医疗补给：圆角徽章底 + 立体十字 */
+        ctx.fillStyle='rgba(10,22,20,.88)';
+        ctx.beginPath();ctx.roundRect(-s*0.44,-s*0.44,s*0.88,s*0.88,s*0.20);ctx.fill();
+        ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.5,s*0.09);ctx.stroke();
+        ctx.fillStyle=c;
+        ctx.fillRect(-s*0.10,-s*0.30,s*0.20,s*0.60);
+        ctx.fillRect(-s*0.30,-s*0.10,s*0.60,s*0.20);
+      }else if(icon==='selfRevive'){
+        /* 医疗包自救：深绿菱盾底 + 亮绿医疗十字 + 顶部自救脉冲弧，区别于施救双箭头与补给方标 */
+        ctx.fillStyle='rgba(8,26,20,.92)';
+        ctx.beginPath();ctx.arc(0,0,s*0.46,0,7);ctx.fill();
+        ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.5,s*0.09);ctx.stroke();
+        ctx.fillStyle=c;
+        ctx.fillRect(-s*0.08,-s*0.24,s*0.16,s*0.48);
+        ctx.fillRect(-s*0.24,-s*0.08,s*0.48,s*0.16);
+        ctx.beginPath();
+        ctx.arc(0,0,s*0.34,-Math.PI*0.82,-Math.PI*0.18);
+        ctx.strokeStyle='#B9F5DA';ctx.lineWidth=Math.max(1.3,s*0.08);ctx.stroke();
+      }else if(icon==='revive'){
+        /* 拉起队友：双向上升箭头 + 心率护盾底，与医疗包十字彻底区分 */
+        ctx.fillStyle='rgba(10,24,20,.88)';
+        ctx.beginPath();ctx.arc(0,0,s*0.46,0,7);ctx.fill();
+        ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.5,s*0.09);ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-s*0.24,s*0.02);ctx.lineTo(0,-s*0.24);ctx.lineTo(s*0.24,s*0.02);
+        ctx.moveTo(-s*0.20,s*0.24);ctx.lineTo(0,s*0.02);ctx.lineTo(s*0.20,s*0.24);
+        ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.8,s*0.13);ctx.stroke();
       }else if(icon==='bullet'){
-        ctx.beginPath();ctx.roundRect(-s*0.16,-s*0.36,s*0.32,s*0.72,s*0.12);ctx.fill();
-        ctx.beginPath();ctx.arc(0,-s*0.36,s*0.16,Math.PI,0);ctx.fill();
+        /* 弹药补给：双联尖头步枪弹药徽章 */
+        ctx.fillStyle='rgba(24,18,10,.88)';
+        ctx.beginPath();ctx.roundRect(-s*0.44,-s*0.44,s*0.88,s*0.88,s*0.20);ctx.fill();
+        ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.5,s*0.09);ctx.stroke();
+        for(const ox of [-s*0.14,s*0.14]){
+          ctx.fillStyle=c;
+          ctx.beginPath();
+          ctx.moveTo(ox, -s*0.32);
+          ctx.lineTo(ox+s*0.08, -s*0.14);
+          ctx.lineTo(ox+s*0.08, s*0.26);
+          ctx.lineTo(ox-s*0.08, s*0.26);
+          ctx.lineTo(ox-s*0.08, -s*0.14);
+          ctx.closePath();ctx.fill();
+          ctx.fillRect(ox-s*0.10, s*0.27, s*0.20, s*0.06);
+        }
       }else if(icon==='lens'){
-        ctx.beginPath();ctx.arc(0,0,s*0.28,0,7);ctx.stroke();
-        ctx.beginPath();ctx.moveTo(s*0.2,s*0.2);ctx.lineTo(s*0.46,s*0.46);ctx.stroke();
+        ctx.fillStyle='rgba(10,18,26,.88)';
+        ctx.beginPath();ctx.arc(0,0,s*0.44,0,7);ctx.fill();
+        ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.5,s*0.08);ctx.stroke();
+        ctx.beginPath();ctx.arc(-s*0.05,-s*0.05,s*0.20,0,7);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(s*0.10,s*0.10);ctx.lineTo(s*0.28,s*0.28);ctx.stroke();
       }else if(icon==='bolt'){
         ctx.beginPath();ctx.moveTo(-s*0.14,-s*0.48);ctx.lineTo(s*0.16,-s*0.06);ctx.lineTo(0,-s*0.06);
         ctx.lineTo(s*0.14,s*0.48);ctx.lineTo(-s*0.16,0);ctx.lineTo(0,0);ctx.closePath();ctx.fill();
@@ -867,24 +921,63 @@
     }
     function drawWork(a,T,ghost){
       const x=SX(a.x),y=SY(a.y),st=workStyle(a);
-      const total=(a._dur||1), k=1-Math.max(0,a.doing)/total;
+      const total=(a._dur||1), rem=Math.max(0,a.doing), k=1-rem/total;
       ctx.save();
       if(ghost)ctx.globalAlpha=0.55;
       ctx.fillStyle=st.glow;
       ctx.beginPath();ctx.ellipse(x,y,1.5*VIEW.s,0.8*VIEW.s,0,0,7);ctx.fill();
-      ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=4;
-      ctx.beginPath();ctx.arc(x,y,1.05*VIEW.s,0,7);ctx.stroke();
-      ctx.strokeStyle=st.c;ctx.lineWidth=4.5;ctx.lineCap='round';
-      ctx.beginPath();ctx.arc(x,y,1.05*VIEW.s,-Math.PI/2,-Math.PI/2+k*Math.PI*2);ctx.stroke();
+      /* 脚下环形进度圈（暗底轨 + 发光进度弧） */
+      const rr=1.02*VIEW.s;
+      ctx.strokeStyle='rgba(6,10,16,.55)';ctx.lineWidth=6;
+      ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke();
+      if(k>0.005){
+        ctx.save();
+        if(!isMobRender){ctx.shadowColor=st.c;ctx.shadowBlur=6;}
+        ctx.strokeStyle=st.c;ctx.lineWidth=3.8;ctx.lineCap='round';
+        ctx.beginPath();ctx.arc(x,y,rr,-Math.PI/2,-Math.PI/2+k*Math.PI*2);ctx.stroke();
+        ctx.restore();
+      }
       const aEnd=-Math.PI/2+k*Math.PI*2;
-      ctx.fillStyle=st.c;
-      ctx.beginPath();ctx.arc(x+Math.cos(aEnd)*1.05*VIEW.s,y+Math.sin(aEnd)*1.05*VIEW.s,4,0,7);ctx.fill();
-      const bob=Math.sin(T*9)*0.09*VIEW.s;
-      const tx=x+0.80*VIEW.s,ty=y-0.62*VIEW.s+bob;
-      const ga=ctx.globalAlpha;
-      ctx.globalAlpha=ga*0.16;ctx.fillStyle=st.c;
-      ctx.beginPath();ctx.arc(tx,ty,0.46*VIEW.s,0,7);ctx.fill();
-      ctx.globalAlpha=ga;
+      ctx.fillStyle='#FFFFFF';
+      ctx.beginPath();ctx.arc(x+Math.cos(aEnd)*rr,y+Math.sin(aEnd)*rr,2.6,0,7);ctx.fill();
+
+      /* 统一科幻胶囊进度条（含嵌入式图标/补给贴图 + 进度填充 + 百分比读数） */
+      if(!ghost){
+        const bw=Math.max(82,1.95*VIEW.s), bh=Math.max(20,0.44*VIEW.s);
+        const bx=x-bw/2, by=y-1.66*VIEW.s-bh;
+        const pad=3, iconSz=bh-pad*2;
+        ctx.fillStyle='rgba(8,12,18,.90)';
+        ctx.beginPath();ctx.roundRect(bx,by,bw,bh,bh/2);ctx.fill();
+        ctx.strokeStyle=st.c;ctx.globalAlpha=0.55;ctx.lineWidth=1.2;ctx.stroke();
+        ctx.globalAlpha=1;
+        /* 左侧嵌入式徽章：弹药/医疗用补给贴图，维修/故障用实机扳手贴图，其余用对应徽章 */
+        const icX=bx+pad+iconSz/2, icY=by+bh/2;
+        const supIm=(a._doing==='ammo')?IMG['fx_supply_ammo']:((a._doing==='med')?IMG['fx_supply_med']:null);
+        if(supIm&&ready(supIm)){
+          ctx.drawImage(supIm,bx+pad,by+pad,iconSz,iconSz);
+        }else if(st.icon==='wrench'&&ready(IMG['tool_wrench'])){
+          const wim=IMG['tool_wrench'], iw=wim.naturalWidth||wim.width, ih=wim.naturalHeight||wim.height;
+          ctx.save();
+          ctx.translate(icX,icY);ctx.rotate(-0.55);
+          ctx.drawImage(wim,0,ih*0.26,iw,ih*0.48,-iconSz*0.58,-iconSz*0.28,iconSz*1.16,iconSz*0.56);
+          ctx.restore();
+        }else{
+          drawIcon(st.icon,st.c,icX,icY,iconSz*0.92,0,2.0);
+        }
+        /* 右侧胶囊进度条轨道 */
+        const tx0=bx+pad+iconSz+5, tw=bw-pad*2-iconSz-8, th=Math.max(6,bh*0.36), ty0=by+bh/2-th/2;
+        ctx.fillStyle='rgba(255,255,255,.10)';
+        ctx.beginPath();ctx.roundRect(tx0,ty0,tw,th,th/2);ctx.fill();
+        const fw=Math.max(th,tw*Math.max(0.04,k));
+        ctx.save();
+        if(!isMobRender){ctx.shadowColor=st.c;ctx.shadowBlur=6;}
+        ctx.fillStyle=st.c;
+        ctx.beginPath();ctx.roundRect(tx0,ty0,fw,th,th/2);ctx.fill();
+        ctx.restore();
+        /* 前缘白亮高光点 */
+        ctx.fillStyle='#FFFFFF';
+        ctx.beginPath();ctx.arc(tx0+fw-th/2,ty0+th/2,th*0.36,0,7);ctx.fill();
+      }
       /* 维修动作＝真的握一把扳手在拧（2026-10-31 改）：
          以前只在右上角挂一个「扳手小图标」，看不出在拧什么。现在换成
          大号开口扳手，以手柄末端为轴做往复拧动，再沿拧动弧线补一圈虚线，
@@ -953,10 +1046,6 @@
         ctx.lineWidth=2;ctx.setLineDash([0.09*VIEW.s,0.12*VIEW.s]);
         ctx.beginPath();ctx.arc(hx,hy,0.95*VIEW.s,-Math.PI/2,-Math.PI/2+1.15);ctx.stroke();
         ctx.setLineDash([]);ctx.restore();
-      }else{
-        ctx.save();if(!isMobRender){ctx.shadowColor='rgba(8,12,16,.85)';ctx.shadowBlur=5;}
-        drawIcon(st.icon,st.c,tx,ty,0.66*VIEW.s,-0.5+Math.sin(T*4.5)*0.28,3.2);
-        ctx.restore();
       }
       /* 工具接触点的连续火花，比一次性粒子更能读出「正在修」 */
       if(a._doing==='task'||a._doing==='breaker'||a._doing==='fake'){
@@ -1198,7 +1287,7 @@
           const x=SX(f.x),y=SY(f.y);
           ctx.strokeStyle='rgba(63,191,140,'+a.toFixed(2)+')';ctx.lineWidth=2.4;
           ctx.beginPath();ctx.arc(x,y,(0.35+1.0*p)*VIEW.s,0,7);ctx.stroke();
-          drawIcon('cross','#7FE3B4',x,y-(0.3+0.8*p)*VIEW.s,0.5*VIEW.s,0);
+          drawIcon('revive','#7FE3B4',x,y-(0.3+0.8*p)*VIEW.s,0.5*VIEW.s,0);
         }else if(f.type==='search'){
           const x=SX(f.x),y=SY(f.y);
           ctx.strokeStyle='rgba(127,211,240,'+(0.8*a).toFixed(2)+')';ctx.lineWidth=2;
@@ -1582,14 +1671,19 @@
           }
         }
       }
-      // 尸体提示：报告 / 搜尸 / 拖拽 / 施救（手机端由右侧触控键承接，不画键盘字母条）
-      if(document.documentElement.dataset.mobile!=='1'&&!G.spectMode&&me.alive&&!me.downed&&!G.meet&&!G.over&&me.doing<=0){
-        const nb=bodyNear(2.2);
-        if(nb){
-          const bp=bodyPos(nb);
-          if(bp&&visibleAt(bp[0],bp[1])){
-            const lbl=nb.alive?'[R] 报告 · [S] 查看伤情 · [D] 收尸 · [F] 施救':'[R] 报告 · [S] 搜尸取物资 · [D] 收尸';
-            pill(lbl,SX(bp[0]),SY(bp[1])-1.15*VIEW.s,'rgba(255,176,32,.85)','#FFE0A3');
+      // 尸体提示：报告 / 搜尸 / 拖拽 / 施救；濒死自救提示（手机端由右侧触控键承接，不画键盘字母条）
+      if(document.documentElement.dataset.mobile!=='1'&&!G.spectMode&&me.alive&&!G.meet&&!G.over&&me.doing<=0){
+        if(me.downed&&me.medkit>0&&me.draggedBy==null){
+          const srDur=(SKSanity&&SKSanity.STAND&&SKSanity.STAND.selfRevive)||10;
+          pill('[F] 使用医疗包自救 '+srDur+'s',SX(me.x),SY(me.y)-1.15*VIEW.s,'rgba(63,191,140,.85)','#B9F5DA');
+        }else if(!me.downed){
+          const nb=bodyNear(2.2);
+          if(nb){
+            const bp=bodyPos(nb);
+            if(bp&&visibleAt(bp[0],bp[1])){
+              const lbl=nb.alive?'[R] 报告 · [S] 查看伤情 · [D] 收尸 · [F] 施救':'[R] 报告 · [S] 搜尸取物资 · [D] 收尸';
+              pill(lbl,SX(bp[0]),SY(bp[1])-1.15*VIEW.s,'rgba(255,176,32,.85)','#FFE0A3');
+            }
           }
         }
       }
@@ -1642,6 +1736,7 @@
           ctx.beginPath();ctx.arc(x,y,0.7*VIEW.s,0,7);ctx.stroke();
         }
         if(!G.dev)drawNameTag(a,x,y-0.62*VIEW.s,!G.spectMode&&a.i===G.me.i);
+        if(a.alive&&a.doing>0)drawWork(a,T);
         if(a.act&&a.act.kind==='hurt'){
           const hk=1-Math.max(0,a.act.t)/a.act.dur;
           ctx.strokeStyle='rgba(255,90,80,'+(0.8*hk).toFixed(2)+')';ctx.lineWidth=2;

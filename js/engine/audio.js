@@ -19,16 +19,18 @@
     const POOL = {};
     let rr = 0;
 
-    /* ---- 声音距离量化 ----
-       d=0 → 最高音，d ≥ range → 保底音，中间线性。 */
-    const DIST = { range: 18, min: 0.14, max: 1.0 };
-    function volAt(x, y, scale) {
+    /* ---- 声音距离量化（严格圆形传播） ----
+       d=0 → 最高音，d > range → 0（严格截止，圈外不可闻），圈内线性衰减。 */
+    const DIST = { range: 18, min: 0.05, max: 1.0 };
+    function volAt(x, y, scale, range) {
       const me = getMe();
       const s = (scale == null ? 1 : scale);
-      if (!me) return DIST.min * s;
+      if (!me) return 0;
+      const R = (range && range > 0) ? range : DIST.range;
       const d = Math.hypot(x - me.x, y - me.y);
-      const t = Math.max(0, Math.min(1, d / DIST.range));
-      const v = DIST.max + (DIST.min - DIST.max) * t;
+      if (d > R) return 0;
+      const t = d / R;
+      const v = DIST.max * (1 - t);
       return Math.max(DIST.min, Math.min(DIST.max, v)) * s;
     }
 
@@ -65,7 +67,7 @@
     }
 
     function play(name, vol, rate) {
-      if (!on || isSim()) return true;
+      if (!on || isSim() || (vol != null && vol <= 0)) return true;
       if (!FILE[name]) return false;
       const pool = prep(name);
       let a = pool.find(x => x.paused || x.ended);
@@ -95,7 +97,7 @@
     }
 
     function beep(f0, f1, dur, type, vol) {
-      if (!on || isSim()) return;
+      if (!on || isSim() || (vol != null && vol <= 0)) return;
       const c = C();
       if (!c) return;
       const o = c.createOscillator(), g = c.createGain();
@@ -108,7 +110,7 @@
     }
 
     function noise(dur, vol, hp) {
-      if (!on || isSim()) return;
+      if (!on || isSim() || (vol != null && vol <= 0)) return;
       const c = C();
       if (!c) return;
       const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
@@ -122,7 +124,7 @@
     }
 
     function noiseLp(dur, vol, cut) {
-      if (!on || isSim()) return;
+      if (!on || isSim() || (vol != null && vol <= 0)) return;
       const c = C();
       if (!c) return;
       const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
@@ -204,11 +206,13 @@
       sabotage: function () { note('sabotage'); noise(0.30, 0.20, 600); beep(180, 1500, 0.28, 'sawtooth', 0.09); play('metal', 0.6, 0.78); },
       pipe: function () { note('pipe'); beep(210, 760, 0.24, 'sine', 0.11); },
       robot: function () { note('robot'); beep(240, 180, 0.12, 'square', 0.08); play('metal', 0.55, 1.04); noise(0.10, 0.10, 1200); },
-      medbot: function () {
+      medbot: function (vol) {
+        if (vol != null && vol <= 0) return;
+        const v = (vol == null ? 1 : vol);
         note('medbot');
-        beep(620, 880, 0.09, 'sine', 0.09);
-        setTimeout(function () { beep(880, 1180, 0.09, 'sine', 0.09); }, 110);
-        setTimeout(function () { beep(1180, 1180, 0.07, 'sine', 0.07); }, 220);
+        beep(620, 880, 0.09, 'sine', 0.09 * v);
+        setTimeout(function () { beep(880, 1180, 0.09, 'sine', 0.09 * v); }, 110);
+        setTimeout(function () { beep(1180, 1180, 0.07, 'sine', 0.07 * v); }, 220);
       },
       alarm: function () { note('alarm'); beep(780, 780, 0.10, 'square', 0.16); },
       search: function () { noise(0.16, 0.10, 1800); beep(520, 640, 0.10, 'triangle', 0.09); },

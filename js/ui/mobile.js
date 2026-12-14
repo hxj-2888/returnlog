@@ -295,11 +295,12 @@
       bReport.className = 'sk-tbtn dim';
     }
 
-    const ctxKey = `${isSpec}|${dragging}|${nearBody}|${hasMed}`;
+    const downedSelf = !!(me && me.alive && me.downed && !me.detained && me.medkit > 0 && me.draggedBy == null && !(me.doing > 0) && !isSpec);
+    const ctxKey = `${isSpec}|${dragging}|${nearBody}|${hasMed}|${downedSelf}`;
     if (ctxKey !== lastCtxKey) {
       lastCtxKey = ctxKey;
       ctxBox.innerHTML = '';
-      if (!isSpec && me && me.alive && !me.downed) {
+      if (!isSpec && me && me.alive && (!me.downed || downedSelf)) {
         const mk = (txt, bd, col, fn) => {
           const b = document.createElement('button');
           b.type = 'button';
@@ -314,7 +315,9 @@
           });
           ctxBox.appendChild(b);
         };
-        if (dragging) {
+        if (downedSelf) {
+          mk('自救', 'rgba(63,191,140,.65)', '#7FE3B4', () => api && api.rescue());
+        } else if (dragging) {
           mk('放下', 'rgba(240,198,116,.62)', '#F0C674', () => api && api.drag());
         } else if (nearBody) {
           mk('搜尸', 'rgba(143,166,192,.45)', '#C9DCF0', () => api && api.search());
