@@ -43,7 +43,7 @@
 | prop_shelf | `assets/models/prop_shelf.blend` | `assets/export/prop_shelf.glb` | 1080 | `5048b75191e7a461` |
 | prop_pipe_run | `assets/models/prop_pipe_run.blend` | `assets/export/prop_pipe_run.glb` | 552 | `a202cb6397711f09` |
 | prop_pipe_port | `assets/models/prop_pipe_port.blend` | `assets/export/prop_pipe_port.glb` | 2336 | `85cac12b33787621` |
-| char_crew_lowpoly | `assets/models/char_crew_lowpoly.blend` | `assets/export/char_crew_lowpoly.glb` | 8,544 | `1a3ed86dff759626` |
+| char_crew_lowpoly | `assets/models/char_crew_lowpoly.blend` | `assets/export/char_crew_lowpoly.glb` | 8,496 | `ac93472d9333b2b7` |
 | char_crew_blockout | `assets/models/char_crew_blockout.blend` | `assets/export/char_crew_blockout.glb` | 864 | `b48182690c295fbe` |
 
 面数都低于 `spec/conventions.md` 的 `device 8k / prop 3k` 预算；`npm run 3d:assets` 可复核。
@@ -481,7 +481,7 @@ SDXL 工作流已于 2026-11-12 退役并清理；本机 GPU diffusers 样张仅
 
 ### 一、任务点交互（3D 侧 bug）
 
-- 2.5D 侧**没有问题**：浏览器自动化探针遍历 26 个任务点，全部「可寻路到达 + 可交互」。
+- 2.5D 侧**没有问题**：Playwright 探针遍历 26 个任务点，全部「可寻路到达 + 可交互」。
 - 3D 侧 3 个点失效：医疗舱「消毒循环」、监控室「监控墙重连 / 操作台」。
   它们落在 cover 矩形里，`_cover_top()` 把设备顶到掩体顶面；掩体统一补到 1.70 m 后，
   设备悬在 **1.72 m**，玩家眼高 1.62 m —— 其余 23 个都在 0.57 m 台座上。
@@ -753,3 +753,49 @@ perspective, tileable, high detail`。negative 同 `gen-qwen-materials.ps1`。
 中文名牌离屏预渲染成纹理（需引入字体缓存与离屏渲染管理，超出本批范围）；
 `_probe()` 在 DEV 开着时 `print()` 是无头复现契约，本批保留不动，仅登记为遗留。
 节流帧数属工程参数，取值依据是社区 10Hz tick 与官方「不需要每帧重绘」，**不是照抄某个数值**。
+
+## 2026-11-25 建模重构与工业感 PBR 材质升级
+
+- **船员模型重构**（`3d/tools/build-crew-rigged-v2.py` → `char_crew_lowpoly.glb`，**8,496 tris** / 1.768 m / 17 骨 / 4 动作 / 6 材质槽）：
+  发盖沿 `HEAD_PROF` 线性插值贴合 + 后脑下延枕部 + 哑光去塑料感；肩部收敛并改为 `chest 0.45 / upper_arm 0.55` 混权 + 双层厚立领；护膝改为紧凑贴腿战术护甲片；靴子收窄阶梯收型；背包补副仓、饰条与完整绕肩背带。
+- **保安机器人剪影重构**（`3d/tools/build-secbot.py` → `secbot.glb`，**3,776 tris** ≤ 4k 预算 / 宽 0.592 m）：
+  新增 `tb()` 斜切体块，将胸甲/腹甲/肩甲/头盔/腿甲/脚掌重构为倒梯形重甲剪影（对齐 2.5D `secbot.png`），统一由 `join_and_bind()` 做单次整机倒角。
+- **工业金属 PBR 材质升级**（新增 `3d/tools/build-industrial-trim.py`，原创程序化生成，零外部素材）：
+  生成三套 768² 无缝 PBR 贴图（Albedo + OpenGL Normal + Roughness）：`ceiling-beam`、`door_frame`、`secbot-paint`（位于 `3d/assets/textures/art-direction/`），替换原纯色平涂贴图；`build-ceiling-kit.py` 与 `build-door-v2.py` 接入 Roughness 通道并重导全部工业资产。
+
+| 资产 | 导出物 | 三角面 | GLB SHA256（前 16 位） |
+|---|---|---|---|
+| char_crew_lowpoly | `assets/export/char_crew_lowpoly.glb` | 8,496 | `ac93472d9333b2b7` |
+| secbot | `assets/export/secbot.glb` | 3,776 | `f69ae894a12a62a8` |
+| ceiling_beam | `assets/export/ceiling_beam.glb` | 预算内 | `57aec6d2a06931b6` |
+| ceiling_pipe | `assets/export/ceiling_pipe.glb` | 预算内 | `08ac9affbc3af29e` |
+| ceiling_tray | `assets/export/ceiling_tray.glb` | 预算内 | `a3cc72a8b6f72589` |
+| door_frame | `assets/export/door_frame.glb` | 预算内 | `b8f2e91c96a4adde` |
+| door_leaf_l | `assets/export/door_leaf_l.glb` | 预算内 | `62a5f19e1826ae8e` |
+| door_leaf_r | `assets/export/door_leaf_r.glb` | 预算内 | `e2a0b92bdbfb3c6f` |
+
+### 2026-11-25 质感进阶：船员 3D 几何 AO + glTF ORM + Qwen 2.1 新材质/脸与任务诊断屏
+
+- **Qwen-Image 2.1 Turbo 本地生成（Research License 非商用）**：
+  - `crew-face-v3_512.png`（seed `20261188`，img2img `strength=0.50`）：清晰风格化写实人脸，消除旧脸模糊与灰边；
+  - `crew-leather-v2_512.png`（seed `20261189`）：炭灰磨砂战术装甲皮革，消除旧版靴子/手套/背包死黑块；
+  - `crew-webbing-v2_512.png`（seed `20261190`）：深砖红工业斜纹尼龙织带；
+  - `device_screen_task.png`（seed `20261191`，SHA256 `f36c9aa60417c2ec2c258e07c158d31521ec3139adcc427b20ba0fa888988bbc`）：磁带未来主义深青示波器 + 琥珀模拟表盘诊断屏，替换旧 4 步 SDXL 低清图并同步至 `device_medbay`/`device_oxygen`/`device_pod`/`device_transformer`。
+- **船员 3D 几何 AO + glTF 2.0 标准 ORM 管线**：
+  - 新增 `3d/tools/bake-crew-ao-fast.py`：直读 GLB 8,496 面做 Bunnell 解析 3D AO 烘焙 → `crew-body_ao.png`（768² 零噪点）；
+  - 新增 `3d/tools/build-crew-pbr-v3.py`：合成 768² `crew-body_orm.png`（`R=AO, G=Roughness, B=Metallic`，布料哑光/皮革半哑光/拉链与五金金属度 0.86）与多尺度 OpenGL 法线；
+  - 新增 `3d/tools/patch-crew-glb-pbr.py`（并同步升级 `build-crew-rigged-v2.py` 与 `art_style.gd`）：无损挂载 `metallicRoughnessTexture` + `occlusionTexture` 至 `crew_suit/accent/gear/skin`，Godot 运行时自动启用 AO 与分区高光。
+
+## 2026-11-26 · CC0 硬质舱面脚步声素材接入（Kenney Impact Sounds）
+
+> 来源：Kenney Impact Sounds（`https://kenney.nl/assets/impact-sounds` / `https://github.com/Boyquotes/kenney-impact-sounds-for-godot`），作者 Kenney。
+> 许可：CC0 1.0 Universal，许可证文本落盘于 `3d/preview/assets/licenses/KENNEY_IMPACT_SOUNDS_CC0.txt`。
+> 用途：替换单调旧脚步声，经 `audio.gd`（左右脚音高交替）与 `view/crew_motion_fx.gd` / `player.gd` 驱动玩家第一人称与附近 AI 船员 3D 空间脚步声。
+
+| 文件 | 原素材名 | 许可 | SHA256（前 16 位） | 用途 |
+|---|---|---|---|---|
+| `3d/preview/assets/audio/sfx-step-deck-01.ogg` | `footstep_concrete_000.ogg` | CC0 1.0 | `d7267e183067757c` | 玩家与 AI 3D 空间舱面脚步声（变体 1） |
+| `3d/preview/assets/audio/sfx-step-deck-02.ogg` | `footstep_concrete_001.ogg` | CC0 1.0 | `507a75eb19b89708` | 玩家与 AI 3D 空间舱面脚步声（变体 2） |
+| `3d/preview/assets/audio/sfx-step-deck-03.ogg` | `footstep_concrete_002.ogg` | CC0 1.0 | `b21fa546d7494119` | 玩家与 AI 3D 空间舱面脚步声（变体 3） |
+| `3d/preview/assets/audio/sfx-step-deck-04.ogg` | `footstep_concrete_003.ogg` | CC0 1.0 | `8b513c2f03163240` | 玩家与 AI 3D 空间舱面脚步声（变体 4） |
+| `3d/preview/assets/audio/sfx-step-deck-05.ogg` | `footstep_concrete_004.ogg` | CC0 1.0 | `24dd8db2413e5b81` | 玩家与 AI 3D 空间舱面脚步声（变体 5） |

@@ -2,49 +2,86 @@
   "schema_version": 1,
   "generatedBy": "3d/tools/export-minigames.cjs",
   "sources": {
-    "minigame": "df4a5c2eb4a0",
-    "plates": "5f055026d2bf"
+    "minigame": "d7a0d2af24a6",
+    "plates": "4140d3ec885d"
   },
   "kinds": [
     "wire",
     "place",
     "lever",
+    "animHold",
+    "multiLever",
     "plate"
   ],
   "tasks": {
     "引擎组同步": {
       "k": "plate",
-      "plate": "breaker",
-      "verb": "holdBand",
-      "use": "tube",
-      "n": 3,
-      "dur": 2.2,
+      "plate": "engine-sync",
+      "verb": "turn",
+      "use": "turbine",
+      "n": 4,
+      "targetBands": [
+        [
+          120,
+          175
+        ],
+        [
+          215,
+          270
+        ],
+        [
+          60,
+          115
+        ],
+        [
+          185,
+          240
+        ]
+      ],
       "color": "#F5A64A",
-      "hint": "三根加热管各自按住升到亮带再松手；过头会自己退回来"
+      "hint": "转动四组黄铜涡轮盘，将指针停在绿色目标刻度带松手锁定"
     },
     "温控面板": {
-      "k": "plate",
-      "plate": "breaker",
-      "verb": "holdBand",
-      "use": "tube",
-      "n": 2,
-      "dur": 1.9,
+      "k": "animHold",
+      "mode": "dwellBalance",
+      "sheet": "assets/minigame/thermal-coils-sheet.webp",
       "band": [
-        62,
-        72
+        56,
+        76
       ],
+      "dur": 2,
+      "dwell": 0.9,
+      "n": 1,
+      "btn": "按住调温 · 绿区稳住",
       "color": "#3DC7F2",
-      "hint": "两路温控按住升到亮带再松手；亮带更窄一格"
+      "hint": "按住舞台或按钮调温，在绿色亮带内稳住 0.9 秒完成热平衡"
     },
     "消毒循环": {
       "k": "plate",
-      "plate": "panel-breaker",
-      "verb": "hold",
-      "use": "lever",
-      "n": 3,
-      "hold": 0.9,
+      "plate": "sterilize-chamber",
+      "verb": "turn",
+      "use": "valve",
+      "n": 4,
+      "targetBands": [
+        [
+          110,
+          170
+        ],
+        [
+          190,
+          250
+        ],
+        [
+          80,
+          140
+        ],
+        [
+          200,
+          260
+        ]
+      ],
       "color": "#00E5B0",
-      "hint": "把闸刀分三段按住推到底，每段充满即到位"
+      "hint": "转动四枚紫外消毒手轮，将指针停在绿色刻度带松手锁定"
     },
     "电路维修": {
       "k": "wire",
@@ -60,153 +97,215 @@
     },
     "零件车": {
       "k": "plate",
-      "plate": "panel-fix",
+      "plate": "parts-cart",
       "verb": "drag",
       "use": "part",
       "n": 3,
       "color": "#73A7FF",
-      "hint": "把三个零件拖回电路板上的虚线缺口；拖歪不重置"
+      "hint": "将左侧三件机械零件拖入右侧对应凹槽"
     },
     "变压器换芯": {
       "k": "plate",
-      "plate": "transformer",
-      "verb": "tapSeq",
-      "use": "bolt",
+      "plate": "transformer-core",
+      "verb": "drag",
+      "use": "core",
       "n": 3,
+      "lockClick": true,
+      "cross": true,
       "color": "#B07CFF",
-      "hint": "按图上的 1→2→3 依次拆下三枚旧芯螺栓；点错不重置"
+      "hint": "将左侧电芯拖入右侧横向卡槽，再点击「锁紧卡爪」完成固定"
     },
     "工具台": {
       "k": "plate",
-      "plate": "tool-wrench",
-      "verb": "tapSeq",
-      "use": "bolt",
+      "plate": "tool-rack",
+      "verb": "drag",
+      "use": "tool",
       "n": 3,
       "color": "#5AD1C0",
-      "hint": "按 1→2→3 把工具挂回三个卡位"
+      "hint": "将左侧三件工具拖回右侧对应的挂架槽位"
     },
     "工作台": {
       "k": "plate",
-      "plate": "tool-wrench",
-      "verb": "hold",
+      "plate": "armory-bench",
+      "verb": "turn",
       "use": "bolt",
       "n": 3,
-      "hold": 1.1,
+      "deg": 270,
       "color": "#F5A64A",
-      "hint": "按住三个螺栓拧紧，充满即到位"
+      "hint": "按住枪械机匣上的三枚六角螺栓绕圈拧紧"
     },
     "氧气循环": {
-      "k": "plate",
-      "plate": "pipe-port-ecosys",
-      "verb": "tapSeq",
-      "use": "vent",
+      "k": "multiLever",
+      "sheet": "assets/minigame/oxygen-vents-anim-sheet.webp",
       "n": 4,
+      "dirs": [
+        "up",
+        "up",
+        "up",
+        "up"
+      ],
+      "band": [
+        62,
+        84
+      ],
+      "dwell": 0.45,
       "color": "#57DB70",
-      "hint": "按图上的 1→2→3→4 依次打开四片通风叶；点错不重置"
+      "hint": "高难 · 逐一向上拖动 4 组通风拉杆，在绿色气流域稳住 0.45 秒释放氧气"
     },
     "培养罐补液": {
-      "k": "plate",
-      "plate": "tank-gauge",
-      "verb": "holdBand",
-      "use": "gauge",
-      "n": 1,
+      "k": "animHold",
+      "mode": "multiStage",
+      "sheet": "assets/minigame/tank-fill-sheet.webp",
+      "bands": [
+        [
+          28,
+          44
+        ],
+        [
+          56,
+          72
+        ],
+        [
+          82,
+          95
+        ]
+      ],
       "dur": 2.6,
+      "n": 3,
+      "btn": "按住注液 · 分档松手",
       "color": "#00E5B0",
-      "hint": "按住注液，液面进入亮带再松手；过头会退回来"
+      "hint": "三档配合注液：按住注入并在每档绿区松手锁定（30% → 65% → 90%）"
     },
     "药柜": {
-      "k": "plate",
-      "plate": "supply-med",
-      "verb": "hold",
-      "use": [
-        "latch",
-        "lid"
-      ],
+      "k": "multiLever",
+      "sheet": "assets/minigame/med-case-anim-sheet.webp",
       "n": 3,
-      "hold": 1,
+      "dirs": [
+        "up",
+        "up",
+        "up"
+      ],
       "color": "#5AD1C0",
-      "hint": "按住三个锁扣直到充满，柜门才开"
+      "hint": "逐一向上拖动 3 枚金属锁扣推到底解锁医疗药柜"
     },
     "手术台校准": {
       "k": "plate",
-      "plate": "surgery",
+      "plate": "surgery-cal",
       "verb": "drag",
       "use": "probe",
       "n": 3,
+      "lockClick": true,
       "color": "#00E5B0",
-      "hint": "把三根探针拖回手术台的虚线接口；拖歪不重置"
+      "hint": "将左侧探针拖入右侧同形底座，再点击「锁紧卡爪」完成校准"
     },
     "餐台清洁": {
       "k": "plate",
-      "plate": "galley",
-      "verb": "tap",
+      "plate": "galley-clean",
+      "verb": "scrub",
       "use": "dish",
       "n": 5,
       "color": "#F5A64A",
-      "hint": "逐处点掉台面上的五处污渍"
+      "hint": "按住鼠标在五个餐盘油污上来回擦拭，起泡擦净全部污渍"
     },
     "配餐台盘点": {
       "k": "plate",
-      "plate": "galley",
-      "verb": "tapSeq",
-      "use": "dish",
-      "n": 5,
+      "plate": "galley-ration",
+      "verb": "drag",
+      "use": "pack",
+      "n": 3,
+      "cross": true,
       "color": "#F0C674",
-      "hint": "按编号 1→5 依次核对五处餐位"
+      "hint": "将左侧三份真空餐盒拖入右侧 1/2/3 号保温槽完成配餐"
     },
     "娱乐桌": {
       "k": "plate",
-      "plate": "rec-table",
-      "verb": "tap",
-      "use": "key",
-      "n": 4,
+      "plate": "rec-board",
+      "verb": "drag",
+      "use": "puck",
+      "n": 3,
+      "cross": true,
       "color": "#E052CC",
-      "hint": "点亮桌面上的四个位置，凑齐一局"
+      "hint": "将左侧三枚霓虹全息圆盘拖入右侧对应彩环槽位"
     },
     "点唱机": {
-      "k": "plate",
-      "plate": "rec-table",
-      "verb": "tapSeq",
-      "use": "key",
+      "k": "animHold",
+      "mode": "beatGate",
+      "sheet": "assets/minigame/jukebox-panel-anim-sheet.webp",
+      "band": [
+        54,
+        80
+      ],
+      "dur": 1.5,
       "n": 4,
+      "btn": "节拍抓拍 · 绿区点按",
       "color": "#B07CFF",
-      "hint": "按编号 1→4 依次按下四个音键"
+      "hint": "音柱自动扫频，进入绿色音准区时点按舞台或按钮锁定 4 轨"
     },
     "监控墙重连": {
       "k": "plate",
-      "plate": "monitor",
-      "verb": "tapSeq",
+      "plate": "cam-wall",
+      "verb": "turn",
       "use": "channel",
       "n": 4,
+      "targetBands": [
+        [
+          130,
+          190
+        ],
+        [
+          210,
+          270
+        ],
+        [
+          70,
+          130
+        ],
+        [
+          170,
+          230
+        ]
+      ],
+      "staticNoise": true,
       "color": "#3DC7F2",
-      "hint": "按编号 1→4 依次重连四个通道格"
+      "hint": "转动四枚调频旋钮至绿色刻度带，消除上方监控屏雪花噪点"
     },
     "操作台": {
-      "k": "plate",
-      "plate": "monitor",
-      "verb": "tap",
-      "use": "key",
+      "k": "multiLever",
+      "sheet": "assets/minigame/bridge-console-anim-sheet.webp",
       "n": 5,
+      "dirs": [
+        "up",
+        "down",
+        "up",
+        "down",
+        "up"
+      ],
       "color": "#73A7FF",
-      "hint": "逐格点按五个按键，把操作台跑一遍"
+      "hint": "高难 · 按箭头方向逐一上下拨动 5 路重型拨杆激活舰桥系统"
     },
     "录像归档": {
       "k": "plate",
-      "plate": "monitor",
+      "plate": "archive-desk",
       "verb": "drag",
       "use": "tape",
       "n": 3,
+      "cross": true,
       "color": "#5AD1C0",
-      "hint": "把三盘录像拖进屏幕上的虚线档位"
+      "hint": "按住左侧带「拖」标的录像带，沿虚线拖入右侧归档插槽"
     },
     "弹药清点": {
-      "k": "plate",
-      "plate": "supply-ammo",
-      "verb": "tap",
-      "use": "bullet",
+      "k": "multiLever",
+      "sheet": "assets/minigame/ammo-load-anim-sheet.webp",
       "n": 5,
+      "dirs": [
+        "down",
+        "down",
+        "down",
+        "down",
+        "down"
+      ],
       "color": "#F0C674",
-      "hint": "逐颗点按箱里的子弹，清点 5 颗"
+      "hint": "逐一向下拖动 5 发黄铜子弹推杆压入弹匣锁紧"
     },
     "靶道校准": {
       "k": "plate",
@@ -218,48 +317,56 @@
     },
     "库存盘点": {
       "k": "plate",
-      "plate": "shelf",
-      "verb": "hold",
+      "plate": "inventory-bay",
+      "verb": "scan",
       "use": "deck",
       "n": 4,
-      "hold": 0.7,
+      "stamp": "已入库 ✓",
       "color": "#F5A64A",
-      "hint": "逐格按住清点四个库存位，充满即记数"
+      "hint": "拖住激光扫描条上下扫过四层条码货架完成库存盘点"
     },
     "货架校准": {
-      "k": "plate",
-      "plate": "shelf",
-      "verb": "holdBand",
-      "use": "deck",
-      "n": 4,
-      "dur": 2.4,
+      "k": "animHold",
+      "mode": "dwellBalance",
+      "sheet": "assets/minigame/shelf-hydraulic-anim-sheet.webp",
+      "band": [
+        46,
+        68
+      ],
+      "dur": 2.2,
+      "dwell": 0.8,
+      "n": 3,
+      "btn": "按住调平 · 绿区稳住",
       "color": "#F0C674",
-      "hint": "四层货架各自按住顶到亮线；过头会退回来"
+      "hint": "按住舞台或按钮推动液压杆，使气泡在绿色居中区稳住 0.8 秒（共 3 组）"
     },
     "货箱封条": {
-      "k": "plate",
-      "plate": "door-panel",
-      "verb": "hold",
-      "use": "strip",
+      "k": "multiLever",
+      "sheet": "assets/minigame/cargo-seal-anim-sheet.webp",
       "n": 4,
-      "hold": 0.8,
+      "dirs": [
+        "down",
+        "down",
+        "down",
+        "down"
+      ],
       "color": "#F0C674",
-      "hint": "按住四条封条压紧，充满即封好"
+      "hint": "逐一向下拉动 4 道磁力封条到底部锁紧"
     },
     "出库扫描": {
       "k": "plate",
-      "plate": "door-panel",
-      "verb": "hold",
-      "use": "strip",
+      "plate": "outbound-scan",
+      "verb": "scan",
+      "use": "tag",
       "n": 4,
-      "hold": 0.7,
+      "stamp": "已出库 ✓",
       "color": "#73A7FF",
-      "hint": "逐条按住扫过四条灯带，充满即完成一条"
+      "hint": "按住激光扫描条上下扫过货箱上的四个电子标签完成核验"
     }
   },
   "byLabel": {
     "引擎组同步": "plate",
-    "温控面板": "plate",
+    "温控面板": "animHold",
     "消毒循环": "plate",
     "电路维修": "wire",
     "保险盘接线": "wire",
@@ -267,26 +374,26 @@
     "变压器换芯": "plate",
     "工具台": "plate",
     "工作台": "plate",
-    "氧气循环": "plate",
-    "培养罐补液": "plate",
-    "药柜": "plate",
+    "氧气循环": "multiLever",
+    "培养罐补液": "animHold",
+    "药柜": "multiLever",
     "手术台校准": "plate",
     "餐台清洁": "plate",
     "配餐台盘点": "plate",
     "娱乐桌": "plate",
-    "点唱机": "plate",
+    "点唱机": "animHold",
     "监控墙重连": "plate",
-    "操作台": "plate",
+    "操作台": "multiLever",
     "录像归档": "plate",
-    "弹药清点": "plate",
+    "弹药清点": "multiLever",
     "靶道校准": "plate",
     "库存盘点": "plate",
-    "货架校准": "plate",
-    "货箱封条": "plate",
+    "货架校准": "animHold",
+    "货箱封条": "multiLever",
     "出库扫描": "plate"
   },
   "arch": {
-    "fix": "wire",
+    "fix": "plate",
     "revive": "wire",
     "task": "place",
     "search": "place",
@@ -299,6 +406,7 @@
     "wire": "点断口这头 → 再点那头，直接把图里的线接回去；接错线不重置",
     "place": "零件 → 槽位，形状要对上；放错不重置",
     "lever": "按住不放直到充满；松手保持进度",
+    "animHold": "按住按钮推进动画，进度进入绿色目标区后松手",
     "plate": "点按 / 长按 / 拖动贴图上标出的位置；做错不重置，进度不清零"
   },
   "fallback": {
@@ -314,76 +422,76 @@
         "label": "电路维修 · 断线重接",
         "image": "res://assets/plates/panel-fix.png",
         "size": [
-          768,
-          768
+          1024,
+          1024
         ],
         "crop": [
-          268,
-          378,
-          284,
-          284
+          357,
+          504,
+          379,
+          379
         ],
         "cut": {
-          "w": 16,
-          "h": 30
+          "w": 21,
+          "h": 40
         },
         "ember": {
-          "r": 4.6,
-          "hit": 18
+          "r": 6.1,
+          "hit": 24
         },
         "wires": [
           {
             "id": "w-blue",
             "color": "#4FA3D8",
-            "width": 12,
-            "path": "M463,475 L452,480 L441,486 L432,497 L426,509 L421,522 L418,533",
+            "width": 16,
+            "path": "M617,633 L603,640 L588,648 L576,663 L568,679 L561,696 L557,711",
             "cut": {
-              "x": 431,
-              "y": 499,
+              "x": 575,
+              "y": 665,
               "angle": 125
             }
           },
           {
             "id": "w-red",
             "color": "#D8483C",
-            "width": 12,
-            "path": "M486,473 L479,488 L472,496 L466,502 L458,508 L450,516 L444,528 L442,540",
+            "width": 16,
+            "path": "M648,631 L639,651 L629,661 L621,669 L611,677 L600,688 L592,704 L589,720",
             "cut": {
-              "x": 466,
-              "y": 502,
+              "x": 621,
+              "y": 669,
               "angle": 148
             }
           },
           {
             "id": "w-amber",
             "color": "#D9A227",
-            "width": 7,
-            "path": "M345,589 L358,588 L368,588 L380,587 L395,586",
+            "width": 9,
+            "path": "M460,785 L477,784 L491,784 L507,783 L527,781",
             "cut": {
-              "x": 368,
-              "y": 588,
+              "x": 491,
+              "y": 784,
               "angle": -2
             }
           },
           {
             "id": "w-rust",
             "color": "#B85C3A",
-            "width": 9,
-            "path": "M369,435 L371,450 L371,462 L370,476 L369,486",
+            "width": 12,
+            "path": "M492,580 L495,600 L495,616 L493,635 L492,648",
             "cut": {
-              "x": 371,
-              "y": 462,
+              "x": 495,
+              "y": 616,
               "angle": 92
             }
           },
           {
             "id": "w-ochre",
             "color": "#B07A3A",
-            "width": 8,
-            "path": "M320,528 L319,538 L318,546 L315,556",
+            "width": 11,
+            "path": "M427,704 L425,717 L424,728 L420,741",
             "cut": {
-              "x": 318,
-              "y": 544,
+              "x": 424,
+              "y": 725,
               "angle": 92
             }
           }
@@ -392,94 +500,94 @@
           {
             "id": "slot-blue",
             "shape": "point",
-            "x": 431,
-            "y": 499,
-            "w": 46,
-            "h": 46,
+            "x": 575,
+            "y": 665,
+            "w": 61,
+            "h": 61,
             "order": 1,
             "role": "slot"
           },
           {
             "id": "slot-red",
             "shape": "point",
-            "x": 466,
-            "y": 502,
-            "w": 46,
-            "h": 46,
+            "x": 621,
+            "y": 669,
+            "w": 61,
+            "h": 61,
             "order": 2,
             "role": "slot"
           },
           {
             "id": "slot-amber",
             "shape": "point",
-            "x": 368,
-            "y": 588,
-            "w": 46,
-            "h": 46,
+            "x": 491,
+            "y": 784,
+            "w": 61,
+            "h": 61,
             "order": 3,
             "role": "slot"
           },
           {
             "id": "part-1",
             "shape": "rect",
-            "x": 296,
-            "y": 420,
-            "w": 44,
-            "h": 44,
+            "x": 395,
+            "y": 560,
+            "w": 59,
+            "h": 59,
             "order": 4,
             "role": "part",
             "to": [
-              431,
-              499
+              575,
+              665
             ],
-            "toR": 36,
+            "toR": 48,
             "hole": {
-              "x": 409,
-              "y": 477,
-              "w": 44,
-              "h": 44
+              "x": 545,
+              "y": 636,
+              "w": 59,
+              "h": 59
             }
           },
           {
             "id": "part-2",
             "shape": "rect",
-            "x": 300,
-            "y": 596,
-            "w": 44,
-            "h": 44,
+            "x": 400,
+            "y": 795,
+            "w": 59,
+            "h": 59,
             "order": 5,
             "role": "part",
             "to": [
-              368,
-              588
+              491,
+              784
             ],
-            "toR": 36,
+            "toR": 48,
             "hole": {
-              "x": 346,
-              "y": 566,
-              "w": 44,
-              "h": 44
+              "x": 461,
+              "y": 755,
+              "w": 59,
+              "h": 59
             }
           },
           {
             "id": "part-3",
             "shape": "rect",
-            "x": 486,
-            "y": 430,
-            "w": 44,
-            "h": 44,
+            "x": 648,
+            "y": 573,
+            "w": 59,
+            "h": 59,
             "order": 6,
             "role": "part",
             "to": [
-              466,
-              502
+              621,
+              669
             ],
-            "toR": 36,
+            "toR": 48,
             "hole": {
-              "x": 444,
-              "y": 480,
-              "w": 44,
-              "h": 44
+              "x": 592,
+              "y": 640,
+              "w": 59,
+              "h": 59
             }
           }
         ],
@@ -494,101 +602,101 @@
           512
         ],
         "crop": [
-          66,
           50,
-          380,
-          380
+          120,
+          412,
+          340
         ],
         "skin": "dirty",
         "spots": [
           {
             "id": "ammo-1",
             "shape": "rect",
-            "x": 75,
-            "y": 162,
-            "w": 46,
-            "h": 156,
+            "x": 88,
+            "y": 235,
+            "w": 44,
+            "h": 150,
             "role": "bullet",
             "order": 1,
             "fx": {
               "k": "press",
-              "s": 0.94,
-              "lit": 1.2
+              "lit": 1.25,
+              "glow": true
             }
           },
           {
             "id": "ammo-2",
             "shape": "rect",
-            "x": 138,
-            "y": 162,
-            "w": 46,
-            "h": 156,
+            "x": 147,
+            "y": 235,
+            "w": 44,
+            "h": 150,
             "role": "bullet",
             "order": 2,
             "fx": {
               "k": "press",
-              "s": 0.94,
-              "lit": 1.2
+              "lit": 1.25,
+              "glow": true
             }
           },
           {
             "id": "ammo-3",
             "shape": "rect",
-            "x": 201,
-            "y": 162,
-            "w": 46,
-            "h": 156,
+            "x": 206,
+            "y": 235,
+            "w": 44,
+            "h": 150,
             "role": "bullet",
             "order": 3,
             "fx": {
               "k": "press",
-              "s": 0.94,
-              "lit": 1.2
+              "lit": 1.25,
+              "glow": true
             }
           },
           {
             "id": "ammo-4",
             "shape": "rect",
-            "x": 264,
-            "y": 162,
-            "w": 46,
-            "h": 156,
+            "x": 265,
+            "y": 235,
+            "w": 44,
+            "h": 150,
             "role": "bullet",
             "order": 4,
             "fx": {
               "k": "press",
-              "s": 0.94,
-              "lit": 1.2
+              "lit": 1.25,
+              "glow": true
             }
           },
           {
             "id": "ammo-5",
             "shape": "rect",
-            "x": 327,
-            "y": 162,
-            "w": 46,
-            "h": 156,
+            "x": 324,
+            "y": 235,
+            "w": 44,
+            "h": 150,
             "role": "bullet",
             "order": 5,
             "fx": {
               "k": "press",
-              "s": 0.94,
-              "lit": 1.2
+              "lit": 1.25,
+              "glow": true
             }
           },
           {
             "id": "ammo-6",
             "shape": "rect",
-            "x": 390,
-            "y": 162,
-            "w": 46,
-            "h": 156,
+            "x": 383,
+            "y": 235,
+            "w": 44,
+            "h": 150,
             "role": "bullet",
             "order": 6,
             "fx": {
               "k": "press",
-              "s": 0.94,
-              "lit": 1.2
+              "lit": 1.25,
+              "glow": true
             }
           }
         ],
@@ -612,23 +720,23 @@
         "label": "电闸柜 · 加热管与拨钮",
         "image": "res://assets/plates/breaker.png",
         "size": [
-          512,
-          512
+          1024,
+          1024
         ],
         "crop": [
+          48,
           24,
-          12,
-          464,
-          464
+          928,
+          928
         ],
         "spots": [
           {
             "id": "tube-1",
             "shape": "rect",
-            "x": 324,
-            "y": 148,
-            "w": 84,
-            "h": 42,
+            "x": 648,
+            "y": 296,
+            "w": 168,
+            "h": 84,
             "order": 1,
             "role": "tube",
             "band": [
@@ -643,10 +751,10 @@
           {
             "id": "tube-2",
             "shape": "rect",
-            "x": 324,
-            "y": 192,
-            "w": 84,
-            "h": 42,
+            "x": 648,
+            "y": 384,
+            "w": 168,
+            "h": 84,
             "order": 2,
             "role": "tube",
             "band": [
@@ -661,10 +769,10 @@
           {
             "id": "tube-3",
             "shape": "rect",
-            "x": 324,
-            "y": 236,
-            "w": 84,
-            "h": 42,
+            "x": 648,
+            "y": 472,
+            "w": 168,
+            "h": 84,
             "order": 3,
             "role": "tube",
             "band": [
@@ -679,10 +787,10 @@
           {
             "id": "sw-1",
             "shape": "rect",
-            "x": 166,
-            "y": 214,
-            "w": 40,
-            "h": 42,
+            "x": 332,
+            "y": 428,
+            "w": 80,
+            "h": 84,
             "order": 4,
             "role": "switch",
             "fx": {
@@ -694,10 +802,10 @@
           {
             "id": "sw-2",
             "shape": "rect",
-            "x": 162,
-            "y": 288,
-            "w": 40,
-            "h": 42,
+            "x": 324,
+            "y": 576,
+            "w": 80,
+            "h": 84,
             "order": 5,
             "role": "switch",
             "fx": {
@@ -709,15 +817,16 @@
           {
             "id": "knob",
             "shape": "circle",
-            "x": 450,
-            "y": 232,
-            "r": 19,
+            "x": 900,
+            "y": 464,
+            "r": 38,
             "order": 6,
             "role": "knob",
             "fx": {
               "k": "turn",
               "clip": "circle",
-              "deg": -90
+              "deg": 180,
+              "lit": 1.22
             }
           }
         ],
@@ -899,23 +1008,23 @@
         "label": "监控台 · 屏幕与键盘",
         "image": "res://assets/plates/monitor.png",
         "size": [
-          512,
-          512
+          1024,
+          1024
         ],
         "crop": [
-          40,
-          8,
-          432,
-          300
+          80,
+          16,
+          864,
+          600
         ],
         "spots": [
           {
             "id": "scr1-t",
             "shape": "rect",
-            "x": 148,
-            "y": 40,
-            "w": 56,
-            "h": 36,
+            "x": 296,
+            "y": 80,
+            "w": 120,
+            "h": 72,
             "order": 1,
             "role": "channel",
             "fx": {
@@ -926,10 +1035,10 @@
           {
             "id": "scr1-b",
             "shape": "rect",
-            "x": 148,
-            "y": 80,
-            "w": 56,
-            "h": 34,
+            "x": 296,
+            "y": 158,
+            "w": 120,
+            "h": 72,
             "order": 2,
             "role": "channel",
             "fx": {
@@ -940,10 +1049,10 @@
           {
             "id": "scr2-t",
             "shape": "rect",
-            "x": 212,
-            "y": 40,
-            "w": 74,
-            "h": 36,
+            "x": 460,
+            "y": 80,
+            "w": 120,
+            "h": 72,
             "order": 3,
             "role": "channel",
             "fx": {
@@ -954,10 +1063,10 @@
           {
             "id": "scr2-b",
             "shape": "rect",
-            "x": 212,
-            "y": 80,
-            "w": 74,
-            "h": 34,
+            "x": 460,
+            "y": 158,
+            "w": 120,
+            "h": 72,
             "order": 4,
             "role": "channel",
             "fx": {
@@ -968,10 +1077,10 @@
           {
             "id": "key-1",
             "shape": "rect",
-            "x": 96,
-            "y": 128,
-            "w": 28,
-            "h": 30,
+            "x": 192,
+            "y": 256,
+            "w": 56,
+            "h": 60,
             "order": 5,
             "role": "key",
             "fx": {
@@ -984,10 +1093,10 @@
           {
             "id": "key-2",
             "shape": "rect",
-            "x": 129,
-            "y": 128,
-            "w": 28,
-            "h": 30,
+            "x": 258,
+            "y": 256,
+            "w": 56,
+            "h": 60,
             "order": 6,
             "role": "key",
             "fx": {
@@ -1000,10 +1109,10 @@
           {
             "id": "key-3",
             "shape": "rect",
-            "x": 162,
-            "y": 128,
-            "w": 28,
-            "h": 30,
+            "x": 324,
+            "y": 256,
+            "w": 56,
+            "h": 60,
             "order": 7,
             "role": "key",
             "fx": {
@@ -1016,10 +1125,10 @@
           {
             "id": "key-4",
             "shape": "rect",
-            "x": 195,
-            "y": 128,
-            "w": 28,
-            "h": 30,
+            "x": 390,
+            "y": 256,
+            "w": 56,
+            "h": 60,
             "order": 8,
             "role": "key",
             "fx": {
@@ -1032,10 +1141,10 @@
           {
             "id": "key-5",
             "shape": "rect",
-            "x": 228,
-            "y": 128,
-            "w": 28,
-            "h": 30,
+            "x": 456,
+            "y": 256,
+            "w": 56,
+            "h": 60,
             "order": 9,
             "role": "key",
             "fx": {
@@ -1048,103 +1157,103 @@
           {
             "id": "tape-1",
             "shape": "rect",
-            "x": 300,
-            "y": 126,
-            "w": 34,
-            "h": 30,
+            "x": 600,
+            "y": 252,
+            "w": 68,
+            "h": 60,
             "order": 10,
             "role": "tape",
             "to": [
-              172,
-              58
+              344,
+              116
             ],
-            "toR": 30,
+            "toR": 60,
             "hole": {
-              "x": 156,
-              "y": 42,
-              "w": 32,
-              "h": 32
+              "x": 312,
+              "y": 84,
+              "w": 64,
+              "h": 64
             }
           },
           {
             "id": "tape-2",
             "shape": "rect",
-            "x": 340,
-            "y": 132,
-            "w": 34,
-            "h": 30,
+            "x": 680,
+            "y": 264,
+            "w": 68,
+            "h": 60,
             "order": 11,
             "role": "tape",
             "to": [
-              240,
-              58
+              480,
+              116
             ],
-            "toR": 30,
+            "toR": 60,
             "hole": {
-              "x": 224,
-              "y": 42,
-              "w": 32,
-              "h": 32
+              "x": 448,
+              "y": 84,
+              "w": 64,
+              "h": 64
             }
           },
           {
             "id": "tape-3",
             "shape": "rect",
-            "x": 380,
-            "y": 126,
-            "w": 34,
-            "h": 30,
+            "x": 760,
+            "y": 252,
+            "w": 68,
+            "h": 60,
             "order": 12,
             "role": "tape",
             "to": [
-              240,
-              100
+              480,
+              200
             ],
-            "toR": 30,
+            "toR": 60,
             "hole": {
-              "x": 224,
-              "y": 84,
-              "w": 32,
-              "h": 32
+              "x": 448,
+              "y": 168,
+              "w": 64,
+              "h": 64
             }
           },
           {
             "id": "panel-1",
             "shape": "rect",
-            "x": 82,
-            "y": 122,
-            "w": 62,
-            "h": 44,
+            "x": 164,
+            "y": 244,
+            "w": 124,
+            "h": 88,
             "order": 13,
             "role": "panel"
           },
           {
             "id": "panel-2",
             "shape": "rect",
-            "x": 150,
-            "y": 122,
-            "w": 62,
-            "h": 44,
+            "x": 300,
+            "y": 244,
+            "w": 124,
+            "h": 88,
             "order": 14,
             "role": "panel"
           },
           {
             "id": "panel-3",
             "shape": "rect",
-            "x": 218,
-            "y": 122,
-            "w": 62,
-            "h": 44,
+            "x": 436,
+            "y": 244,
+            "w": 124,
+            "h": 88,
             "order": 15,
             "role": "panel"
           },
           {
             "id": "panel-4",
             "shape": "rect",
-            "x": 286,
-            "y": 122,
-            "w": 62,
-            "h": 44,
+            "x": 572,
+            "y": 244,
+            "w": 124,
+            "h": 88,
             "order": 16,
             "role": "panel"
           }
@@ -1170,40 +1279,40 @@
           {
             "id": "latch-top",
             "shape": "rect",
-            "x": 56,
-            "y": 50,
-            "w": 400,
-            "h": 44,
+            "x": 214,
+            "y": 280,
+            "w": 52,
+            "h": 98,
             "order": 1,
             "role": "latch",
             "fx": {
               "k": "press",
               "s": 0.94,
-              "lit": 1.18
+              "lit": 1.25
             }
           },
           {
             "id": "latch-bot",
             "shape": "rect",
-            "x": 56,
-            "y": 338,
-            "w": 400,
-            "h": 46,
+            "x": 318,
+            "y": 274,
+            "w": 42,
+            "h": 68,
             "order": 2,
             "role": "latch",
             "fx": {
               "k": "press",
               "s": 0.94,
-              "lit": 1.18
+              "lit": 1.25
             }
           },
           {
             "id": "lid",
             "shape": "rect",
-            "x": 190,
-            "y": 148,
-            "w": 128,
-            "h": 146,
+            "x": 386,
+            "y": 204,
+            "w": 50,
+            "h": 94,
             "order": 3,
             "role": "lid",
             "band": [
@@ -1212,8 +1321,8 @@
             ],
             "fx": {
               "k": "press",
-              "s": 0.96,
-              "lit": 1.16
+              "s": 0.94,
+              "lit": 1.25
             }
           },
           {
@@ -1274,77 +1383,77 @@
         "label": "医疗无人机 · 探针校准",
         "image": "res://assets/plates/medbot.png",
         "size": [
-          512,
-          512
+          1024,
+          1024
         ],
         "crop": [
-          16,
-          14,
-          478,
-          440
+          32,
+          28,
+          956,
+          880
         ],
         "spots": [
           {
             "id": "probe-1",
             "shape": "rect",
-            "x": 56,
-            "y": 384,
-            "w": 48,
-            "h": 48,
+            "x": 112,
+            "y": 768,
+            "w": 96,
+            "h": 96,
             "order": 1,
             "role": "probe",
             "to": [
-              132,
-              168
+              264,
+              336
             ],
-            "toR": 34,
+            "toR": 68,
             "hole": {
-              "x": 112,
-              "y": 148,
-              "w": 40,
-              "h": 40
+              "x": 224,
+              "y": 296,
+              "w": 80,
+              "h": 80
             }
           },
           {
             "id": "probe-2",
             "shape": "rect",
-            "x": 232,
-            "y": 398,
-            "w": 48,
-            "h": 48,
+            "x": 464,
+            "y": 796,
+            "w": 96,
+            "h": 96,
             "order": 2,
             "role": "probe",
             "to": [
-              250,
-              214
+              500,
+              428
             ],
-            "toR": 34,
+            "toR": 68,
             "hole": {
-              "x": 230,
-              "y": 194,
-              "w": 40,
-              "h": 40
+              "x": 460,
+              "y": 388,
+              "w": 80,
+              "h": 80
             }
           },
           {
             "id": "probe-3",
             "shape": "rect",
-            "x": 408,
-            "y": 384,
-            "w": 48,
-            "h": 48,
+            "x": 816,
+            "y": 768,
+            "w": 96,
+            "h": 96,
             "order": 3,
             "role": "probe",
             "to": [
-              368,
-              168
+              736,
+              336
             ],
-            "toR": 34,
+            "toR": 68,
             "hole": {
-              "x": 348,
-              "y": 148,
-              "w": 40,
-              "h": 40
+              "x": 696,
+              "y": 296,
+              "w": 80,
+              "h": 80
             }
           }
         ],
@@ -1355,59 +1464,62 @@
         "label": "扳手 · 三个螺栓",
         "image": "res://assets/plates/tool-wrench.png",
         "size": [
-          512,
-          512
+          1024,
+          1024
         ],
         "crop": [
-          8,
-          160,
-          496,
-          200
+          16,
+          320,
+          992,
+          400
         ],
         "spots": [
           {
             "id": "bolt-1",
             "shape": "rect",
-            "x": 288,
-            "y": 214,
-            "w": 48,
-            "h": 48,
+            "x": 576,
+            "y": 428,
+            "w": 96,
+            "h": 96,
             "order": 1,
             "role": "bolt",
             "fx": {
               "k": "turn",
               "clip": "circle",
-              "deg": -90
+              "deg": 180,
+              "lit": 1.2
             }
           },
           {
             "id": "bolt-2",
             "shape": "rect",
-            "x": 192,
-            "y": 236,
-            "w": 48,
-            "h": 48,
+            "x": 384,
+            "y": 472,
+            "w": 96,
+            "h": 96,
             "order": 2,
             "role": "bolt",
             "fx": {
               "k": "turn",
               "clip": "circle",
-              "deg": -90
+              "deg": 180,
+              "lit": 1.2
             }
           },
           {
             "id": "bolt-3",
             "shape": "rect",
-            "x": 78,
-            "y": 232,
-            "w": 48,
-            "h": 48,
+            "x": 156,
+            "y": 464,
+            "w": 96,
+            "h": 96,
             "order": 3,
             "role": "bolt",
             "fx": {
               "k": "turn",
               "clip": "circle",
-              "deg": -90
+              "deg": 180,
+              "lit": 1.2
             }
           }
         ],
@@ -1418,23 +1530,23 @@
         "label": "闸刀 · 三段行程",
         "image": "res://assets/plates/panel-breaker.png",
         "size": [
-          768,
-          768
+          1024,
+          1024
         ],
         "crop": [
-          214,
-          30,
-          348,
-          720
+          285,
+          40,
+          464,
+          960
         ],
         "spots": [
           {
             "id": "lever-1",
             "shape": "rect",
-            "x": 352,
-            "y": 150,
-            "w": 68,
-            "h": 116,
+            "x": 469,
+            "y": 200,
+            "w": 91,
+            "h": 155,
             "order": 1,
             "role": "lever",
             "fx": {
@@ -1445,10 +1557,10 @@
           {
             "id": "lever-2",
             "shape": "rect",
-            "x": 352,
-            "y": 292,
-            "w": 68,
-            "h": 116,
+            "x": 469,
+            "y": 389,
+            "w": 91,
+            "h": 155,
             "order": 2,
             "role": "lever",
             "fx": {
@@ -1459,10 +1571,10 @@
           {
             "id": "lever-3",
             "shape": "rect",
-            "x": 352,
-            "y": 434,
-            "w": 68,
-            "h": 116,
+            "x": 469,
+            "y": 579,
+            "w": 91,
+            "h": 155,
             "order": 3,
             "role": "lever",
             "fx": {
@@ -1556,24 +1668,24 @@
         "label": "生命维持罐 · 表盘与阀轮",
         "image": "res://assets/plates/tank-gauge.png",
         "size": [
-          768,
-          768
+          1024,
+          1024
         ],
         "crop": [
-          100,
-          110,
-          560,
-          540
+          133,
+          147,
+          747,
+          720
         ],
         "skin": "dirty",
         "spots": [
           {
             "id": "gauge-1",
             "shape": "rect",
-            "x": 362,
-            "y": 347,
-            "w": 66,
-            "h": 66,
+            "x": 392,
+            "y": 265,
+            "w": 96,
+            "h": 96,
             "order": 1,
             "role": "gauge",
             "band": [
@@ -1588,10 +1700,10 @@
           {
             "id": "gauge-2",
             "shape": "rect",
-            "x": 362,
-            "y": 422,
-            "w": 66,
-            "h": 66,
+            "x": 472,
+            "y": 312,
+            "w": 96,
+            "h": 96,
             "order": 2,
             "role": "gauge",
             "band": [
@@ -1606,10 +1718,10 @@
           {
             "id": "gauge-3",
             "shape": "rect",
-            "x": 362,
-            "y": 497,
-            "w": 66,
-            "h": 66,
+            "x": 552,
+            "y": 358,
+            "w": 96,
+            "h": 96,
             "order": 3,
             "role": "gauge",
             "band": [
@@ -1624,31 +1736,33 @@
           {
             "id": "valve-1",
             "shape": "rect",
-            "x": 485,
-            "y": 360,
-            "w": 80,
-            "h": 80,
+            "x": 344,
+            "y": 406,
+            "w": 100,
+            "h": 100,
             "order": 4,
             "role": "valve",
             "fx": {
               "k": "turn",
               "clip": "circle",
-              "deg": -90
+              "deg": 180,
+              "lit": 1.22
             }
           },
           {
             "id": "valve-2",
             "shape": "rect",
-            "x": 580,
-            "y": 280,
-            "w": 80,
-            "h": 80,
+            "x": 426,
+            "y": 452,
+            "w": 100,
+            "h": 100,
             "order": 5,
             "role": "valve",
             "fx": {
               "k": "turn",
               "clip": "circle",
-              "deg": -90
+              "deg": 180,
+              "lit": 1.22
             }
           }
         ],
@@ -1659,24 +1773,24 @@
         "label": "餐台 · 托盘与餐具",
         "image": "res://assets/plates/galley.png",
         "size": [
-          768,
-          768
+          1024,
+          1024
         ],
         "crop": [
-          70,
-          80,
-          640,
-          620
+          93,
+          107,
+          853,
+          827
         ],
         "skin": "dirty",
         "spots": [
           {
             "id": "tray-1",
             "shape": "rect",
-            "x": 435,
-            "y": 155,
-            "w": 130,
-            "h": 90,
+            "x": 580,
+            "y": 207,
+            "w": 173,
+            "h": 91,
             "order": 1,
             "role": "dish",
             "fx": {
@@ -1688,10 +1802,10 @@
           {
             "id": "tray-2",
             "shape": "rect",
-            "x": 435,
-            "y": 225,
-            "w": 130,
-            "h": 80,
+            "x": 580,
+            "y": 300,
+            "w": 173,
+            "h": 107,
             "order": 2,
             "role": "dish",
             "fx": {
@@ -1703,10 +1817,10 @@
           {
             "id": "sink",
             "shape": "rect",
-            "x": 315,
-            "y": 365,
-            "w": 150,
-            "h": 110,
+            "x": 420,
+            "y": 487,
+            "w": 200,
+            "h": 147,
             "order": 3,
             "role": "dish",
             "fx": {
@@ -1718,10 +1832,10 @@
           {
             "id": "cup-utensil",
             "shape": "rect",
-            "x": 135,
-            "y": 345,
-            "w": 80,
-            "h": 90,
+            "x": 180,
+            "y": 460,
+            "w": 107,
+            "h": 120,
             "order": 4,
             "role": "dish",
             "fx": {
@@ -1733,10 +1847,10 @@
           {
             "id": "cup-metal",
             "shape": "rect",
-            "x": 215,
-            "y": 370,
-            "w": 60,
-            "h": 80,
+            "x": 287,
+            "y": 493,
+            "w": 80,
+            "h": 107,
             "order": 5,
             "role": "dish",
             "fx": {
@@ -1753,22 +1867,22 @@
         "label": "娱乐桌 · 发光键位",
         "image": "res://assets/plates/rec-table.png",
         "size": [
-          768,
-          768
+          1024,
+          1024
         ],
         "crop": [
-          50,
-          120,
-          660,
-          510
+          220,
+          210,
+          580,
+          500
         ],
         "spots": [
           {
             "id": "key-1",
             "shape": "rect",
-            "x": 215,
-            "y": 360,
-            "w": 70,
+            "x": 425,
+            "y": 385,
+            "w": 62,
             "h": 60,
             "order": 1,
             "role": "key",
@@ -1782,9 +1896,9 @@
           {
             "id": "key-2",
             "shape": "rect",
-            "x": 295,
-            "y": 320,
-            "w": 70,
+            "x": 472,
+            "y": 358,
+            "w": 62,
             "h": 60,
             "order": 2,
             "role": "key",
@@ -1798,9 +1912,9 @@
           {
             "id": "key-3",
             "shape": "rect",
-            "x": 300,
-            "y": 410,
-            "w": 70,
+            "x": 518,
+            "y": 332,
+            "w": 62,
             "h": 60,
             "order": 3,
             "role": "key",
@@ -1814,9 +1928,9 @@
           {
             "id": "key-4",
             "shape": "rect",
-            "x": 370,
-            "y": 285,
-            "w": 70,
+            "x": 564,
+            "y": 306,
+            "w": 62,
             "h": 60,
             "order": 4,
             "role": "key",
@@ -1830,9 +1944,9 @@
           {
             "id": "key-5",
             "shape": "rect",
-            "x": 430,
-            "y": 235,
-            "w": 70,
+            "x": 468,
+            "y": 414,
+            "w": 62,
             "h": 60,
             "order": 5,
             "role": "key",
@@ -1846,9 +1960,9 @@
           {
             "id": "key-6",
             "shape": "rect",
-            "x": 425,
-            "y": 200,
-            "w": 70,
+            "x": 514,
+            "y": 388,
+            "w": 62,
             "h": 60,
             "order": 6,
             "role": "key",
@@ -1862,9 +1976,9 @@
           {
             "id": "key-7",
             "shape": "rect",
-            "x": 495,
-            "y": 240,
-            "w": 70,
+            "x": 560,
+            "y": 362,
+            "w": 62,
             "h": 60,
             "order": 7,
             "role": "key",
@@ -1878,9 +1992,9 @@
           {
             "id": "key-8",
             "shape": "rect",
-            "x": 435,
-            "y": 305,
-            "w": 70,
+            "x": 606,
+            "y": 336,
+            "w": 62,
             "h": 60,
             "order": 8,
             "role": "key",
@@ -1899,85 +2013,77 @@
         "label": "点唱机 · 四个音键",
         "image": "res://assets/plates/jukebox.png",
         "size": [
-          512,
-          512
+          1024,
+          1024
         ],
         "crop": [
-          30,
-          110,
-          460,
-          300
+          60,
+          220,
+          920,
+          600
         ],
         "spots": [
           {
             "id": "key-1",
             "shape": "rect",
-            "x": 84,
-            "y": 214,
-            "w": 76,
+            "x": 482,
+            "y": 530,
+            "w": 72,
             "h": 76,
             "order": 1,
             "role": "key",
             "fx": {
               "k": "press",
-              "clip": "circle",
-              "dy": 0.02,
-              "s": 0.95,
-              "lit": 1.18,
+              "s": 0.94,
+              "lit": 1.25,
               "glow": true
             }
           },
           {
             "id": "key-2",
             "shape": "rect",
-            "x": 162,
-            "y": 214,
-            "w": 76,
+            "x": 526,
+            "y": 510,
+            "w": 72,
             "h": 76,
             "order": 2,
             "role": "key",
             "fx": {
               "k": "press",
-              "clip": "circle",
-              "dy": 0.02,
-              "s": 0.95,
-              "lit": 1.18,
+              "s": 0.94,
+              "lit": 1.25,
               "glow": true
             }
           },
           {
             "id": "key-3",
             "shape": "rect",
-            "x": 245,
-            "y": 212,
-            "w": 76,
+            "x": 568,
+            "y": 490,
+            "w": 72,
             "h": 76,
             "order": 3,
             "role": "key",
             "fx": {
               "k": "press",
-              "clip": "circle",
-              "dy": 0.02,
-              "s": 0.95,
-              "lit": 1.18,
+              "s": 0.94,
+              "lit": 1.25,
               "glow": true
             }
           },
           {
             "id": "key-4",
             "shape": "rect",
-            "x": 329,
-            "y": 214,
-            "w": 76,
+            "x": 608,
+            "y": 470,
+            "w": 72,
             "h": 76,
             "order": 4,
             "role": "key",
             "fx": {
               "k": "press",
-              "clip": "circle",
-              "dy": 0.02,
-              "s": 0.95,
-              "lit": 1.18,
+              "s": 0.94,
+              "lit": 1.25,
               "glow": true
             }
           }
@@ -1989,62 +2095,56 @@
         "label": "变压器 · 三枚芯螺栓",
         "image": "res://assets/plates/transformer.png",
         "size": [
-          512,
-          512
+          1024,
+          1024
         ],
         "crop": [
-          40,
-          100,
-          450,
-          330
+          110,
+          140,
+          800,
+          740
         ],
         "spots": [
           {
             "id": "bolt-1",
             "shape": "rect",
-            "x": 129,
-            "y": 199,
-            "w": 72,
-            "h": 72,
+            "x": 360,
+            "y": 250,
+            "w": 130,
+            "h": 110,
             "order": 1,
             "role": "bolt",
             "fx": {
-              "k": "turn",
-              "clip": "circle",
-              "deg": -90,
-              "dim": 0.35
+              "k": "press",
+              "dim": 0.65
             }
           },
           {
             "id": "bolt-2",
             "shape": "rect",
-            "x": 247,
-            "y": 196,
-            "w": 72,
-            "h": 72,
+            "x": 440,
+            "y": 300,
+            "w": 130,
+            "h": 110,
             "order": 2,
             "role": "bolt",
             "fx": {
-              "k": "turn",
-              "clip": "circle",
-              "deg": -90,
-              "dim": 0.35
+              "k": "press",
+              "dim": 0.65
             }
           },
           {
             "id": "bolt-3",
             "shape": "rect",
-            "x": 359,
-            "y": 201,
-            "w": 72,
-            "h": 72,
+            "x": 520,
+            "y": 350,
+            "w": 130,
+            "h": 110,
             "order": 3,
             "role": "bolt",
             "fx": {
-              "k": "turn",
-              "clip": "circle",
-              "deg": -90,
-              "dim": 0.35
+              "k": "press",
+              "dim": 0.65
             }
           }
         ],
@@ -2055,77 +2155,77 @@
         "label": "手术台 · 探针校准",
         "image": "res://assets/plates/surgery.png",
         "size": [
-          768,
-          768
+          1024,
+          1024
         ],
         "crop": [
-          100,
-          50,
-          500,
-          650
+          130,
+          70,
+          760,
+          860
         ],
         "spots": [
           {
             "id": "probe-1",
             "shape": "rect",
-            "x": 265,
-            "y": 445,
-            "w": 70,
-            "h": 70,
+            "x": 505,
+            "y": 480,
+            "w": 80,
+            "h": 80,
             "order": 1,
             "role": "probe",
             "to": [
-              390,
-              420
+              470,
+              405
             ],
-            "toR": 36,
+            "toR": 72,
             "hole": {
-              "x": 370,
-              "y": 400,
-              "w": 40,
-              "h": 40
+              "x": 444,
+              "y": 379,
+              "w": 52,
+              "h": 52
             }
           },
           {
             "id": "probe-2",
             "shape": "rect",
-            "x": 465,
-            "y": 330,
-            "w": 70,
-            "h": 70,
+            "x": 535,
+            "y": 500,
+            "w": 80,
+            "h": 80,
             "order": 2,
             "role": "probe",
             "to": [
-              470,
-              265
+              515,
+              435
             ],
-            "toR": 36,
+            "toR": 72,
             "hole": {
-              "x": 450,
-              "y": 245,
-              "w": 40,
-              "h": 40
+              "x": 489,
+              "y": 409,
+              "w": 52,
+              "h": 52
             }
           },
           {
             "id": "probe-3",
             "shape": "rect",
-            "x": 165,
-            "y": 195,
-            "w": 70,
-            "h": 70,
+            "x": 570,
+            "y": 520,
+            "w": 80,
+            "h": 80,
             "order": 3,
             "role": "probe",
             "to": [
-              450,
-              430
+              560,
+              460
             ],
-            "toR": 36,
+            "toR": 72,
             "hole": {
-              "x": 430,
-              "y": 410,
-              "w": 40,
-              "h": 40
+              "x": 534,
+              "y": 434,
+              "w": 52,
+              "h": 52
             }
           }
         ],
@@ -2136,65 +2236,65 @@
         "label": "靶道 · 滑轨与亮带",
         "image": "res://assets/plates/target-lane.png",
         "size": [
-          768,
-          768
+          1280,
+          720
         ],
         "crop": [
-          20,
-          220,
-          740,
-          340
+          0,
+          0,
+          1280,
+          720
         ],
         "spots": [
           {
             "id": "rail",
             "shape": "rect",
-            "x": 370,
-            "y": 350,
-            "w": 60,
-            "h": 60,
+            "x": 590,
+            "y": 310,
+            "w": 100,
+            "h": 100,
             "order": 1,
             "role": "rail"
           }
         ],
         "lanes": [
           {
-            "x": 30,
-            "y": 250,
-            "w": 720,
-            "h": 290,
+            "x": 110,
+            "y": 260,
+            "w": 1060,
+            "h": 200,
             "band": [
-              0.46,
+              0.43,
               0.57
             ],
             "period": 1.55
           }
         ],
-        "imageSource": "assets/scene/v4/facility/target-lane.png"
+        "imageSource": "assets/minigame/target-lane.png"
       },
       "shelf": {
         "id": "shelf",
         "label": "货架 · 四层校准",
         "image": "res://assets/plates/shelf.png",
         "size": [
-          768,
-          768
+          1024,
+          1024
         ],
         "crop": [
-          140,
+          190,
           80,
-          480,
-          600
+          640,
+          860
         ],
         "skin": "dirty",
         "spots": [
           {
             "id": "deck-1",
             "shape": "rect",
-            "x": 220,
-            "y": 235,
-            "w": 300,
-            "h": 70,
+            "x": 300,
+            "y": 265,
+            "w": 420,
+            "h": 110,
             "order": 1,
             "role": "deck",
             "band": [
@@ -2210,10 +2310,10 @@
           {
             "id": "deck-2",
             "shape": "rect",
-            "x": 220,
-            "y": 345,
-            "w": 300,
-            "h": 70,
+            "x": 300,
+            "y": 400,
+            "w": 420,
+            "h": 110,
             "order": 2,
             "role": "deck",
             "band": [
@@ -2229,10 +2329,10 @@
           {
             "id": "deck-3",
             "shape": "rect",
-            "x": 220,
-            "y": 460,
-            "w": 300,
-            "h": 70,
+            "x": 300,
+            "y": 535,
+            "w": 420,
+            "h": 110,
             "order": 3,
             "role": "deck",
             "band": [
@@ -2248,10 +2348,10 @@
           {
             "id": "deck-4",
             "shape": "rect",
-            "x": 220,
-            "y": 555,
-            "w": 300,
-            "h": 70,
+            "x": 300,
+            "y": 670,
+            "w": 420,
+            "h": 110,
             "order": 4,
             "role": "deck",
             "band": [
@@ -2266,35 +2366,1586 @@
           }
         ],
         "imageSource": "assets/scene/v4/facility/shelf.png"
+      },
+      "cargo-seal": {
+        "id": "cargo-seal",
+        "label": "货箱封条 · 磁力锁扣",
+        "image": "res://assets/plates/cargo-seal.png",
+        "size": [
+          1024,
+          1024
+        ],
+        "crop": [
+          0,
+          120,
+          1024,
+          784
+        ],
+        "spots": [
+          {
+            "id": "seal-1",
+            "shape": "rect",
+            "x": 46,
+            "y": 365,
+            "w": 120,
+            "h": 290,
+            "order": 1,
+            "role": "seal",
+            "fx": {
+              "k": "press",
+              "lit": 1.25,
+              "glow": true
+            }
+          },
+          {
+            "id": "seal-2",
+            "shape": "rect",
+            "x": 312,
+            "y": 365,
+            "w": 120,
+            "h": 290,
+            "order": 2,
+            "role": "seal",
+            "fx": {
+              "k": "press",
+              "lit": 1.25,
+              "glow": true
+            }
+          },
+          {
+            "id": "seal-3",
+            "shape": "rect",
+            "x": 574,
+            "y": 365,
+            "w": 120,
+            "h": 290,
+            "order": 3,
+            "role": "seal",
+            "fx": {
+              "k": "press",
+              "lit": 1.25,
+              "glow": true
+            }
+          },
+          {
+            "id": "seal-4",
+            "shape": "rect",
+            "x": 836,
+            "y": 365,
+            "w": 120,
+            "h": 290,
+            "order": 4,
+            "role": "seal",
+            "fx": {
+              "k": "press",
+              "lit": 1.25,
+              "glow": true
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/cargo-seal.png"
+      },
+      "outbound-scan": {
+        "id": "outbound-scan",
+        "label": "出库扫描 · 激光识读",
+        "image": "res://assets/plates/outbound-scan.png",
+        "size": [
+          1024,
+          1024
+        ],
+        "crop": [
+          0,
+          120,
+          1024,
+          784
+        ],
+        "spots": [
+          {
+            "id": "tag-1",
+            "shape": "rect",
+            "x": 220,
+            "y": 330,
+            "w": 180,
+            "h": 90,
+            "order": 1,
+            "role": "tag",
+            "fx": {
+              "k": "press",
+              "lit": 1.3,
+              "glow": true
+            }
+          },
+          {
+            "id": "tag-2",
+            "shape": "rect",
+            "x": 610,
+            "y": 330,
+            "w": 180,
+            "h": 90,
+            "order": 2,
+            "role": "tag",
+            "fx": {
+              "k": "press",
+              "lit": 1.3,
+              "glow": true
+            }
+          },
+          {
+            "id": "tag-3",
+            "shape": "rect",
+            "x": 220,
+            "y": 580,
+            "w": 180,
+            "h": 90,
+            "order": 3,
+            "role": "tag",
+            "fx": {
+              "k": "press",
+              "lit": 1.3,
+              "glow": true
+            }
+          },
+          {
+            "id": "tag-4",
+            "shape": "rect",
+            "x": 610,
+            "y": 580,
+            "w": 180,
+            "h": 90,
+            "order": 4,
+            "role": "tag",
+            "fx": {
+              "k": "press",
+              "lit": 1.3,
+              "glow": true
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/outbound-scan.png"
+      },
+      "parts-cart": {
+        "id": "parts-cart",
+        "label": "零件车 · 机械归槽",
+        "image": "res://assets/plates/parts-cart.png",
+        "size": [
+          1024,
+          1024
+        ],
+        "crop": [
+          0,
+          60,
+          1024,
+          880
+        ],
+        "spots": [
+          {
+            "id": "part-1",
+            "shape": "rect",
+            "x": 88,
+            "y": 157,
+            "w": 208,
+            "h": 208,
+            "order": 1,
+            "role": "part",
+            "to": [
+              830,
+              266
+            ],
+            "toR": 108,
+            "hole": {
+              "x": 726,
+              "y": 162,
+              "w": 208,
+              "h": 208
+            },
+            "fx": {
+              "k": "press",
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "part-2",
+            "shape": "rect",
+            "x": 45,
+            "y": 412,
+            "w": 280,
+            "h": 184,
+            "order": 2,
+            "role": "part",
+            "to": [
+              786,
+              506
+            ],
+            "toR": 110,
+            "hole": {
+              "x": 646,
+              "y": 414,
+              "w": 280,
+              "h": 184
+            },
+            "fx": {
+              "k": "press",
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "part-3",
+            "shape": "rect",
+            "x": 0,
+            "y": 660,
+            "w": 455,
+            "h": 185,
+            "order": 3,
+            "role": "part",
+            "to": [
+              792,
+              758
+            ],
+            "toR": 115,
+            "hole": {
+              "x": 565,
+              "y": 665,
+              "w": 455,
+              "h": 185
+            },
+            "fx": {
+              "k": "press",
+              "lit": 1.2
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/parts-cart.png"
+      },
+      "archive-desk": {
+        "id": "archive-desk",
+        "label": "录像归档 · 磁带入槽",
+        "image": "res://assets/plates/archive-desk.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "tape-1",
+            "shape": "rect",
+            "x": 174,
+            "y": 58,
+            "w": 318,
+            "h": 184,
+            "order": 1,
+            "role": "tape",
+            "to": [
+              944,
+              150
+            ],
+            "toR": 120,
+            "hole": {
+              "x": 785,
+              "y": 58,
+              "w": 318,
+              "h": 184
+            }
+          },
+          {
+            "id": "tape-2",
+            "shape": "rect",
+            "x": 174,
+            "y": 274,
+            "w": 318,
+            "h": 184,
+            "order": 2,
+            "role": "tape",
+            "to": [
+              944,
+              366
+            ],
+            "toR": 120,
+            "hole": {
+              "x": 785,
+              "y": 274,
+              "w": 318,
+              "h": 184
+            }
+          },
+          {
+            "id": "tape-3",
+            "shape": "rect",
+            "x": 174,
+            "y": 490,
+            "w": 318,
+            "h": 184,
+            "order": 3,
+            "role": "tape",
+            "to": [
+              944,
+              582
+            ],
+            "toR": 120,
+            "hole": {
+              "x": 785,
+              "y": 490,
+              "w": 318,
+              "h": 184
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/archive-desk.png"
+      },
+      "oxygen-vents": {
+        "id": "oxygen-vents",
+        "label": "氧气循环 · 四叶风口",
+        "image": "res://assets/plates/oxygen-vents.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "vent-1",
+            "shape": "rect",
+            "x": 110,
+            "y": 110,
+            "w": 220,
+            "h": 520,
+            "order": 1,
+            "role": "vent",
+            "fx": {
+              "k": "slide",
+              "dy": -0.08,
+              "lit": 1.25
+            }
+          },
+          {
+            "id": "vent-2",
+            "shape": "rect",
+            "x": 390,
+            "y": 110,
+            "w": 220,
+            "h": 520,
+            "order": 2,
+            "role": "vent",
+            "fx": {
+              "k": "slide",
+              "dy": -0.08,
+              "lit": 1.25
+            }
+          },
+          {
+            "id": "vent-3",
+            "shape": "rect",
+            "x": 670,
+            "y": 110,
+            "w": 220,
+            "h": 520,
+            "order": 3,
+            "role": "vent",
+            "fx": {
+              "k": "slide",
+              "dy": -0.08,
+              "lit": 1.25
+            }
+          },
+          {
+            "id": "vent-4",
+            "shape": "rect",
+            "x": 950,
+            "y": 110,
+            "w": 220,
+            "h": 520,
+            "order": 4,
+            "role": "vent",
+            "fx": {
+              "k": "slide",
+              "dy": -0.08,
+              "lit": 1.25
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/oxygen-vents.png"
+      },
+      "tool-rack": {
+        "id": "tool-rack",
+        "label": "工具台 · 器具挂架",
+        "image": "res://assets/plates/tool-rack.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "tool-1",
+            "shape": "rect",
+            "x": 90,
+            "y": 90,
+            "w": 492,
+            "h": 146,
+            "order": 1,
+            "role": "tool",
+            "to": [
+              942,
+              163
+            ],
+            "toR": 130,
+            "hole": {
+              "x": 696,
+              "y": 90,
+              "w": 492,
+              "h": 146
+            }
+          },
+          {
+            "id": "tool-2",
+            "shape": "rect",
+            "x": 84,
+            "y": 316,
+            "w": 500,
+            "h": 86,
+            "order": 2,
+            "role": "tool",
+            "to": [
+              936,
+              359
+            ],
+            "toR": 130,
+            "hole": {
+              "x": 686,
+              "y": 316,
+              "w": 500,
+              "h": 86
+            }
+          },
+          {
+            "id": "tool-3",
+            "shape": "rect",
+            "x": 128,
+            "y": 472,
+            "w": 420,
+            "h": 176,
+            "order": 3,
+            "role": "tool",
+            "to": [
+              944,
+              560
+            ],
+            "toR": 130,
+            "hole": {
+              "x": 734,
+              "y": 472,
+              "w": 420,
+              "h": 176
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/tool-rack.png"
+      },
+      "inventory-bay": {
+        "id": "inventory-bay",
+        "label": "库存盘点 · 货架条码扫描",
+        "image": "res://assets/plates/inventory-bay.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "bay-1",
+            "shape": "rect",
+            "x": 110,
+            "y": 112,
+            "w": 1060,
+            "h": 86,
+            "order": 1,
+            "role": "deck"
+          },
+          {
+            "id": "bay-2",
+            "shape": "rect",
+            "x": 110,
+            "y": 262,
+            "w": 1060,
+            "h": 86,
+            "order": 2,
+            "role": "deck"
+          },
+          {
+            "id": "bay-3",
+            "shape": "rect",
+            "x": 110,
+            "y": 412,
+            "w": 1060,
+            "h": 86,
+            "order": 3,
+            "role": "deck"
+          },
+          {
+            "id": "bay-4",
+            "shape": "rect",
+            "x": 110,
+            "y": 562,
+            "w": 1060,
+            "h": 86,
+            "order": 4,
+            "role": "deck"
+          }
+        ],
+        "imageSource": "assets/minigame/inventory-bay.png"
+      },
+      "transformer-core": {
+        "id": "transformer-core",
+        "label": "变压器换芯 · 电芯装填",
+        "image": "res://assets/plates/transformer-core.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "core-1",
+            "shape": "rect",
+            "x": 138,
+            "y": 108,
+            "w": 416,
+            "h": 136,
+            "order": 1,
+            "role": "core",
+            "to": [
+              940,
+              176
+            ],
+            "toR": 115,
+            "hole": {
+              "x": 732,
+              "y": 108,
+              "w": 416,
+              "h": 136
+            }
+          },
+          {
+            "id": "core-2",
+            "shape": "rect",
+            "x": 138,
+            "y": 294,
+            "w": 416,
+            "h": 136,
+            "order": 2,
+            "role": "core",
+            "to": [
+              940,
+              362
+            ],
+            "toR": 115,
+            "hole": {
+              "x": 732,
+              "y": 294,
+              "w": 416,
+              "h": 136
+            }
+          },
+          {
+            "id": "core-3",
+            "shape": "rect",
+            "x": 138,
+            "y": 482,
+            "w": 416,
+            "h": 136,
+            "order": 3,
+            "role": "core",
+            "to": [
+              940,
+              550
+            ],
+            "toR": 115,
+            "hole": {
+              "x": 732,
+              "y": 482,
+              "w": 416,
+              "h": 136
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/transformer-core.png"
+      },
+      "armory-bench": {
+        "id": "armory-bench",
+        "label": "工作台 · 枪械螺栓旋紧",
+        "image": "res://assets/plates/armory-bench.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "abolt-1",
+            "shape": "rect",
+            "x": 272,
+            "y": 303,
+            "w": 112,
+            "h": 112,
+            "order": 1,
+            "role": "bolt",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 270,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "abolt-2",
+            "shape": "rect",
+            "x": 583,
+            "y": 303,
+            "w": 112,
+            "h": 112,
+            "order": 2,
+            "role": "bolt",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 270,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "abolt-3",
+            "shape": "rect",
+            "x": 891,
+            "y": 303,
+            "w": 112,
+            "h": 112,
+            "order": 3,
+            "role": "bolt",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 270,
+              "lit": 1.2
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/armory-bench.png"
+      },
+      "galley-clean": {
+        "id": "galley-clean",
+        "label": "餐台清洁 · 餐盘擦拭",
+        "image": "res://assets/plates/galley-clean.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "tray-1",
+            "shape": "rect",
+            "x": 96,
+            "y": 235,
+            "w": 196,
+            "h": 250,
+            "order": 1,
+            "role": "dish"
+          },
+          {
+            "id": "tray-2",
+            "shape": "rect",
+            "x": 318,
+            "y": 235,
+            "w": 196,
+            "h": 250,
+            "order": 2,
+            "role": "dish"
+          },
+          {
+            "id": "tray-3",
+            "shape": "rect",
+            "x": 542,
+            "y": 235,
+            "w": 196,
+            "h": 250,
+            "order": 3,
+            "role": "dish"
+          },
+          {
+            "id": "tray-4",
+            "shape": "rect",
+            "x": 764,
+            "y": 235,
+            "w": 196,
+            "h": 250,
+            "order": 4,
+            "role": "dish"
+          },
+          {
+            "id": "tray-5",
+            "shape": "rect",
+            "x": 988,
+            "y": 235,
+            "w": 196,
+            "h": 250,
+            "order": 5,
+            "role": "dish"
+          }
+        ],
+        "imageSource": "assets/minigame/galley-clean.png"
+      },
+      "surgery-cal": {
+        "id": "surgery-cal",
+        "label": "手术台校准 · 探针归位",
+        "image": "res://assets/plates/surgery-cal.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "sprobe-1",
+            "shape": "rect",
+            "x": 112,
+            "y": 112,
+            "w": 454,
+            "h": 122,
+            "order": 1,
+            "role": "probe",
+            "to": [
+              950,
+              173
+            ],
+            "toR": 125,
+            "hole": {
+              "x": 723,
+              "y": 112,
+              "w": 454,
+              "h": 122
+            }
+          },
+          {
+            "id": "sprobe-2",
+            "shape": "rect",
+            "x": 112,
+            "y": 298,
+            "w": 454,
+            "h": 124,
+            "order": 2,
+            "role": "probe",
+            "to": [
+              950,
+              360
+            ],
+            "toR": 125,
+            "hole": {
+              "x": 723,
+              "y": 298,
+              "w": 454,
+              "h": 124
+            }
+          },
+          {
+            "id": "sprobe-3",
+            "shape": "rect",
+            "x": 112,
+            "y": 488,
+            "w": 454,
+            "h": 120,
+            "order": 3,
+            "role": "probe",
+            "to": [
+              950,
+              548
+            ],
+            "toR": 125,
+            "hole": {
+              "x": 723,
+              "y": 488,
+              "w": 454,
+              "h": 120
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/surgery-cal.png"
+      },
+      "galley-ration": {
+        "id": "galley-ration",
+        "label": "配餐台盘点 · 餐盒上架",
+        "image": "res://assets/plates/galley-ration.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "pack-1",
+            "shape": "rect",
+            "x": 190,
+            "y": 122,
+            "w": 336,
+            "h": 128,
+            "order": 1,
+            "role": "pack",
+            "to": [
+              940,
+              182
+            ],
+            "toR": 115,
+            "hole": {
+              "x": 772,
+              "y": 118,
+              "w": 336,
+              "h": 128
+            }
+          },
+          {
+            "id": "pack-2",
+            "shape": "rect",
+            "x": 190,
+            "y": 298,
+            "w": 336,
+            "h": 128,
+            "order": 2,
+            "role": "pack",
+            "to": [
+              940,
+              360
+            ],
+            "toR": 115,
+            "hole": {
+              "x": 772,
+              "y": 296,
+              "w": 336,
+              "h": 128
+            }
+          },
+          {
+            "id": "pack-3",
+            "shape": "rect",
+            "x": 190,
+            "y": 476,
+            "w": 336,
+            "h": 128,
+            "order": 3,
+            "role": "pack",
+            "to": [
+              940,
+              538
+            ],
+            "toR": 115,
+            "hole": {
+              "x": 772,
+              "y": 474,
+              "w": 336,
+              "h": 128
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/galley-ration.png"
+      },
+      "rec-board": {
+        "id": "rec-board",
+        "label": "娱乐桌 · 全息圆盘归位",
+        "image": "res://assets/plates/rec-board.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "puck-1",
+            "shape": "rect",
+            "x": 162,
+            "y": 106,
+            "w": 148,
+            "h": 148,
+            "order": 1,
+            "role": "puck",
+            "to": [
+              1039,
+              181
+            ],
+            "toR": 86,
+            "hole": {
+              "x": 965,
+              "y": 107,
+              "w": 148,
+              "h": 148
+            }
+          },
+          {
+            "id": "puck-2",
+            "shape": "rect",
+            "x": 162,
+            "y": 285,
+            "w": 148,
+            "h": 148,
+            "order": 2,
+            "role": "puck",
+            "to": [
+              1039,
+              358
+            ],
+            "toR": 86,
+            "hole": {
+              "x": 965,
+              "y": 284,
+              "w": 148,
+              "h": 148
+            }
+          },
+          {
+            "id": "puck-3",
+            "shape": "rect",
+            "x": 162,
+            "y": 467,
+            "w": 148,
+            "h": 148,
+            "order": 3,
+            "role": "puck",
+            "to": [
+              1040,
+              539
+            ],
+            "toR": 86,
+            "hole": {
+              "x": 966,
+              "y": 465,
+              "w": 148,
+              "h": 148
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/rec-board.png"
+      },
+      "cam-wall": {
+        "id": "cam-wall",
+        "label": "监控墙重连 · 旋钮调频",
+        "image": "res://assets/plates/cam-wall.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "dial-1",
+            "shape": "rect",
+            "x": 93,
+            "y": 429,
+            "w": 184,
+            "h": 184,
+            "order": 1,
+            "role": "channel",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "dial-2",
+            "shape": "rect",
+            "x": 395,
+            "y": 429,
+            "w": 184,
+            "h": 184,
+            "order": 2,
+            "role": "channel",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "dial-3",
+            "shape": "rect",
+            "x": 699,
+            "y": 429,
+            "w": 184,
+            "h": 184,
+            "order": 3,
+            "role": "channel",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "dial-4",
+            "shape": "rect",
+            "x": 1003,
+            "y": 429,
+            "w": 184,
+            "h": 184,
+            "order": 4,
+            "role": "channel",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/cam-wall.png"
+      },
+      "jukebox-panel": {
+        "id": "jukebox-panel",
+        "label": "点唱机 · 均衡器调音",
+        "image": "res://assets/plates/jukebox-panel.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "eq-1",
+            "shape": "rect",
+            "x": 215,
+            "y": 138,
+            "w": 92,
+            "h": 444,
+            "order": 1,
+            "role": "key"
+          },
+          {
+            "id": "eq-2",
+            "shape": "rect",
+            "x": 458,
+            "y": 138,
+            "w": 92,
+            "h": 444,
+            "order": 2,
+            "role": "key"
+          },
+          {
+            "id": "eq-3",
+            "shape": "rect",
+            "x": 700,
+            "y": 138,
+            "w": 92,
+            "h": 444,
+            "order": 3,
+            "role": "key"
+          },
+          {
+            "id": "eq-4",
+            "shape": "rect",
+            "x": 942,
+            "y": 138,
+            "w": 92,
+            "h": 444,
+            "order": 4,
+            "role": "key"
+          }
+        ],
+        "imageSource": "assets/minigame/jukebox-panel.png"
+      },
+      "bridge-console": {
+        "id": "bridge-console",
+        "label": "操作台 · 五路拨杆激活",
+        "image": "res://assets/plates/bridge-console.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "sw-1",
+            "shape": "rect",
+            "x": 162,
+            "y": 205,
+            "w": 150,
+            "h": 420,
+            "order": 1,
+            "role": "key"
+          },
+          {
+            "id": "sw-2",
+            "shape": "rect",
+            "x": 365,
+            "y": 205,
+            "w": 150,
+            "h": 420,
+            "order": 2,
+            "role": "key"
+          },
+          {
+            "id": "sw-3",
+            "shape": "rect",
+            "x": 565,
+            "y": 205,
+            "w": 150,
+            "h": 420,
+            "order": 3,
+            "role": "key"
+          },
+          {
+            "id": "sw-4",
+            "shape": "rect",
+            "x": 768,
+            "y": 205,
+            "w": 150,
+            "h": 420,
+            "order": 4,
+            "role": "key"
+          },
+          {
+            "id": "sw-5",
+            "shape": "rect",
+            "x": 968,
+            "y": 205,
+            "w": 150,
+            "h": 420,
+            "order": 5,
+            "role": "key"
+          }
+        ],
+        "imageSource": "assets/minigame/bridge-console.png"
+      },
+      "shelf-hydraulic": {
+        "id": "shelf-hydraulic",
+        "label": "货架校准 · 液压水平调平",
+        "image": "res://assets/plates/shelf-hydraulic.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "jack-1",
+            "shape": "rect",
+            "x": 205,
+            "y": 245,
+            "w": 150,
+            "h": 325,
+            "order": 1,
+            "role": "deck"
+          },
+          {
+            "id": "jack-2",
+            "shape": "rect",
+            "x": 445,
+            "y": 245,
+            "w": 150,
+            "h": 325,
+            "order": 2,
+            "role": "deck"
+          },
+          {
+            "id": "jack-3",
+            "shape": "rect",
+            "x": 685,
+            "y": 245,
+            "w": 150,
+            "h": 325,
+            "order": 3,
+            "role": "deck"
+          },
+          {
+            "id": "jack-4",
+            "shape": "rect",
+            "x": 925,
+            "y": 245,
+            "w": 150,
+            "h": 325,
+            "order": 4,
+            "role": "deck"
+          }
+        ],
+        "imageSource": "assets/minigame/shelf-hydraulic.png"
+      },
+      "sterilize-chamber": {
+        "id": "sterilize-chamber",
+        "label": "消毒循环 · 紫外压力手轮",
+        "image": "res://assets/plates/sterilize-chamber.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "val-1",
+            "shape": "rect",
+            "x": 145,
+            "y": 449,
+            "w": 190,
+            "h": 190,
+            "order": 1,
+            "role": "valve",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "val-2",
+            "shape": "rect",
+            "x": 412,
+            "y": 449,
+            "w": 190,
+            "h": 190,
+            "order": 2,
+            "role": "valve",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "val-3",
+            "shape": "rect",
+            "x": 677,
+            "y": 449,
+            "w": 190,
+            "h": 190,
+            "order": 3,
+            "role": "valve",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          },
+          {
+            "id": "val-4",
+            "shape": "rect",
+            "x": 947,
+            "y": 449,
+            "w": 190,
+            "h": 190,
+            "order": 4,
+            "role": "valve",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 240,
+              "lit": 1.2
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/sterilize-chamber.png"
+      },
+      "med-case": {
+        "id": "med-case",
+        "label": "药柜 · 三枚金属锁扣",
+        "image": "res://assets/plates/med-case.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "mlatch-1",
+            "shape": "rect",
+            "x": 250,
+            "y": 445,
+            "w": 124,
+            "h": 230,
+            "order": 1,
+            "role": "latch"
+          },
+          {
+            "id": "mlatch-2",
+            "shape": "rect",
+            "x": 578,
+            "y": 445,
+            "w": 124,
+            "h": 230,
+            "order": 2,
+            "role": "latch"
+          },
+          {
+            "id": "mlatch-3",
+            "shape": "rect",
+            "x": 906,
+            "y": 445,
+            "w": 124,
+            "h": 230,
+            "order": 3,
+            "role": "latch"
+          }
+        ],
+        "imageSource": "assets/minigame/med-case.png"
+      },
+      "ammo-load": {
+        "id": "ammo-load",
+        "label": "弹药清点 · 五路装填",
+        "image": "res://assets/plates/ammo-load.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "round-1",
+            "shape": "rect",
+            "x": 108,
+            "y": 65,
+            "w": 128,
+            "h": 590,
+            "order": 1,
+            "role": "round"
+          },
+          {
+            "id": "round-2",
+            "shape": "rect",
+            "x": 342,
+            "y": 65,
+            "w": 128,
+            "h": 590,
+            "order": 2,
+            "role": "round"
+          },
+          {
+            "id": "round-3",
+            "shape": "rect",
+            "x": 576,
+            "y": 65,
+            "w": 128,
+            "h": 590,
+            "order": 3,
+            "role": "round"
+          },
+          {
+            "id": "round-4",
+            "shape": "rect",
+            "x": 810,
+            "y": 65,
+            "w": 128,
+            "h": 590,
+            "order": 4,
+            "role": "round"
+          },
+          {
+            "id": "round-5",
+            "shape": "rect",
+            "x": 1044,
+            "y": 65,
+            "w": 128,
+            "h": 590,
+            "order": 5,
+            "role": "round"
+          }
+        ],
+        "imageSource": "assets/minigame/ammo-load.png"
+      },
+      "engine-sync": {
+        "id": "engine-sync",
+        "label": "引擎组同步 · 涡轮相位校准",
+        "image": "res://assets/plates/engine-sync.png",
+        "size": [
+          1280,
+          720
+        ],
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "id": "turb-1",
+            "shape": "rect",
+            "x": 144,
+            "y": 248,
+            "w": 224,
+            "h": 224,
+            "order": 1,
+            "role": "turbine",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 270,
+              "lit": 1.22
+            }
+          },
+          {
+            "id": "turb-2",
+            "shape": "rect",
+            "x": 399,
+            "y": 248,
+            "w": 224,
+            "h": 224,
+            "order": 2,
+            "role": "turbine",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 270,
+              "lit": 1.22
+            }
+          },
+          {
+            "id": "turb-3",
+            "shape": "rect",
+            "x": 655,
+            "y": 248,
+            "w": 224,
+            "h": 224,
+            "order": 3,
+            "role": "turbine",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 270,
+              "lit": 1.22
+            }
+          },
+          {
+            "id": "turb-4",
+            "shape": "rect",
+            "x": 910,
+            "y": 248,
+            "w": 224,
+            "h": 224,
+            "order": 4,
+            "role": "turbine",
+            "fx": {
+              "k": "turn",
+              "clip": "circle",
+              "deg": 270,
+              "lit": 1.22
+            }
+          }
+        ],
+        "imageSource": "assets/minigame/engine-sync.png"
       }
     },
     "byLabel": {
       "电路维修": "panel-fix",
       "保险盘接线": "panel-fix",
-      "零件车": "panel-fix",
-      "变压器换芯": "transformer",
-      "弹药清点": "supply-ammo",
-      "库存盘点": "shelf",
+      "零件车": "parts-cart",
+      "变压器换芯": "transformer-core",
+      "弹药清点": "ammo-load",
+      "库存盘点": "inventory-bay",
       "靶道校准": "target-lane",
-      "配餐台盘点": "galley",
-      "引擎组同步": "breaker",
+      "配餐台盘点": "galley-ration",
+      "引擎组同步": "engine-sync",
       "温控面板": "breaker",
-      "氧气循环": "pipe-port-ecosys",
+      "氧气循环": "oxygen-vents",
       "培养罐补液": "tank-gauge",
-      "药柜": "supply-med",
-      "餐台清洁": "galley",
-      "手术台校准": "surgery",
-      "工具台": "tool-wrench",
-      "工作台": "tool-wrench",
-      "消毒循环": "panel-breaker",
-      "货箱封条": "door-panel",
-      "出库扫描": "door-panel",
-      "货架校准": "shelf",
-      "监控墙重连": "monitor",
-      "操作台": "monitor",
-      "录像归档": "monitor",
-      "娱乐桌": "rec-table",
-      "点唱机": "jukebox"
+      "药柜": "med-case",
+      "餐台清洁": "galley-clean",
+      "手术台校准": "surgery-cal",
+      "工具台": "tool-rack",
+      "工作台": "armory-bench",
+      "消毒循环": "sterilize-chamber",
+      "货箱封条": "cargo-seal",
+      "出库扫描": "outbound-scan",
+      "货架校准": "shelf-hydraulic",
+      "监控墙重连": "cam-wall",
+      "操作台": "bridge-console",
+      "录像归档": "archive-desk",
+      "娱乐桌": "rec-board",
+      "点唱机": "jukebox-panel"
     }
   }
 }

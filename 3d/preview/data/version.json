@@ -2,22 +2,22 @@
   "schema_version": 2,
   "name": "新返航录",
   "product": "新返航录 3D 版",
-  "version": "V0.2",
-  "semver": "0.2.0",
-  "channel": "preview",
-  "build": "2026-11-27",
+  "version": "V2.0",
+  "semver": "2.0.0",
+  "channel": "release",
+  "build": "2026-12-15",
   "license": "MIT",
   "repos": {
     "github": "https://github.com/hxj-2888/returnlog",
     "gitee": "https://gitee.com/hxj-2888/returnlog"
   },
   "base": {
-    "version": "返航录V1.1",
-    "semver": "1.1.0"
+    "version": "返航录V2.2",
+    "semver": "2.2.0"
   },
   "sources": {
-    "3d/version.json": "7f44f252da8c",
-    "js/config/version.js": "2c52d726bc1a",
-    "package.json": "a66de53eb94e"
+    "3d/version.json": "56f85a850c4f",
+    "js/config/version.js": "13e143c6ec70",
+    "package.json": "a89823126e15"
   }
 }

@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-22T13:21:51.278Z",
+  "generated_at": "2026-12-15T03:26:44.161Z",
   "note": "本文件由 3d/tools/export-sim.cjs 生成，勿手改。只含\"一局怎么开始、多少分算赢、天亮怎么推进\"的非发言规则；台词另见 data/lines.json（S 轨，2026-11-08 已接）。",
   "sources": {
-    "js/ai/sanity.js": "6443b7f91301",
-    "js/t2/space.js": "d6b5223fc97d",
+    "js/ai/sanity.js": "e9ef8ed6f746",
+    "js/t2/space.js": "a0709875e82c",
     "js/data/names.js": "96414d4fb89c",
     "3d/preview/data/map_v2.json": "96cdb7dc3a7b",
-    "3d/preview/data/minigames.json": "b620ec9b2ec8"
+    "3d/preview/data/minigames.json": "2e982f3cb05d"
   },
   "roles": {
     "agents": 15,
@@ -17,7 +17,7 @@
     "normal_per_agent": 3
   },
   "win": {
-    "pts": 48,
+    "pts": 45,
     "fault_penalty": 5,
     "task_pts": {
       "hard": 2,
@@ -26,15 +26,15 @@
     "ghost_task_cap": 1
   },
   "night": {
-    "len": 75
+    "len": 85
   },
   "rules": {
     "WIN": {
-      "pts": 48,
+      "pts": 45,
       "faultPenalty": 5
     },
     "NIGHT": {
-      "len": 75
+      "len": 85
     },
     "MEET": {
       "perNight": 2,
@@ -53,6 +53,8 @@
     "STAND": {
       "fix": 10,
       "revive": 5,
+      "selfRevive": 12,
+      "reviveStun": 8,
       "search": 1.2,
       "qual": 0.75,
       "ammo": 5,
@@ -65,7 +67,12 @@
       "fix": 2
     },
     "PIPE": {
-      "cooldown": 10
+      "cooldown": 10,
+      "burstDur": 0.5,
+      "burstMul": 1.5,
+      "burstReachBonus": 1.8,
+      "burstChaseAdd": 1.5,
+      "taskPipeBonus": 1.2
     },
     "SIGHT": {
       "humanLightR": 5.5,
@@ -89,17 +96,27 @@
       "witnessCap": 1,
       "minConceal": 0.58,
       "outSec": 30,
-      "doorScanSec": 2
+      "doorScanSec": 2,
+      "sealKillBonus": 6.5,
+      "sealKillMaxWatchers": 1,
+      "sealKillRange": 10
     },
     "KNIFE": {
-      "discoverHorizon": 1.8,
+      "discoverHorizon": 2.1,
       "witnessCap": 3,
-      "minConceal": 0.34,
-      "boldBase": 0.5,
+      "minConceal": 0.29,
+      "boldBase": 0.6,
       "boldSpan": 0.16,
+      "singleWitnessRiskCap": 0.6,
       "lockAtStart": 0,
       "victimCert": -999,
-      "victimGrudge": -70
+      "victimGrudge": -70,
+      "cooldown": 55,
+      "regenCap": 1,
+      "rushWinSec": 30,
+      "rushRiskMul": 0.78,
+      "rushChaseAdd": 3.1,
+      "preReadySec": 14
     },
     "RED_BODY": {
       "dur": 0.5
@@ -108,6 +125,7 @@
       "dur": 1,
       "mul": 2,
       "decay": true,
+      "decayPow": 2,
       "alienOnly": true
     },
     "HUNT": {
@@ -133,7 +151,11 @@
       "alienFireP": 0.7,
       "alienMedbotP": 0.01,
       "alienSecbotP": 0.0025,
-      "botShotCheck": 10
+      "botShotCheck": 10,
+      "panicMinSec": 3,
+      "panicFullSec": 15,
+      "panicCheckCD": 0.4,
+      "panicDecayMul": 1.5
     },
     "VOTE": {
       "need": 4,

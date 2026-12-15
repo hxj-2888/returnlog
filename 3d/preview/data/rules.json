@@ -2,25 +2,35 @@
   "schema_version": 1,
   "note": "2.5D / 3D 推理与发言的唯一规则真源快照。勿手改；改 js/ 后重跑 npm run 3d:export:rules，check-parity 会拦截漂移。玩家输入映射、地形/A*/碰撞/LOS、美术允许各自实现。",
   "sources": {
-    "js/ai/sanity.js": "003faa70d6fa",
-    "js/ai/traits.js": "1de4db5b6b98",
+    "js/ai/sanity.js": "bfbabf6c30af",
+    "js/ai/traits.js": "c791667a46d9",
     "js/t2/ai.js": "5a7513eeb3cb",
     "js/t2/decision.js": "3c2ab6dc5558",
-    "js/game.js": "97578e385d26",
-    "js/data/lines.js": "4bf7b80a3c9e"
+    "js/game.js": "e657fcde0826",
+    "js/ai/cognition.js": "74b9813c3c42",
+    "js/engine/meeting.js": "5076ffb4b1ce",
+    "js/ai/night-ai.js": "4fc9c2d45aad",
+    "js/data/lines.js": "64bcb860535d"
   },
   "tables": {
     "SKSanity": {
       "TRAIT_GAIN": 0.45,
       "KNIFE": {
-        "discoverHorizon": 1.8,
+        "discoverHorizon": 2.1,
         "witnessCap": 3,
-        "minConceal": 0.34,
-        "boldBase": 0.5,
+        "minConceal": 0.29,
+        "boldBase": 0.6,
         "boldSpan": 0.16,
+        "singleWitnessRiskCap": 0.6,
         "lockAtStart": 0,
         "victimCert": -999,
-        "victimGrudge": -70
+        "victimGrudge": -70,
+        "cooldown": 55,
+        "regenCap": 1,
+        "rushWinSec": 30,
+        "rushRiskMul": 0.78,
+        "rushChaseAdd": 3.1,
+        "preReadySec": 14
       },
       "RED_BODY": {
         "dur": 0.5
@@ -29,6 +39,7 @@
         "dur": 1,
         "mul": 2,
         "decay": true,
+        "decayPow": 2,
         "alienOnly": true
       },
       "SIGHT": {
@@ -67,16 +78,19 @@
         "cd": 9
       },
       "TASK_ABORT": {
-        "hearRate": 0.035
+        "hearRate": 0.018
       },
       "TASK_FOCUS": {
-        "skipSide": 0.15
+        "skipSide": 0.35
       },
       "SABOTAGE": {
         "witnessCap": 1,
         "minConceal": 0.58,
         "outSec": 30,
-        "doorScanSec": 2
+        "doorScanSec": 2,
+        "sealKillBonus": 6.5,
+        "sealKillMaxWatchers": 1,
+        "sealKillRange": 10
       },
       "BREAKER": {
         "witnessCap": 1,
@@ -96,12 +110,12 @@
         "fakeRepairR": 12,
         "dur": {
           "fake": [
-            5,
-            4
+            9,
+            2
           ],
           "fakeTask": [
-            4,
-            4
+            5,
+            7
           ]
         },
         "spotR": 11,
@@ -112,7 +126,8 @@
         "susMin": 0.25,
         "audInf": 0.6,
         "socMin": 60,
-        "planValue": 6,
+        "planValue": 2.6,
+        "realTaskStopLeft": 6,
         "risk": {
           "redHot": 0.35,
           "donePoint": 0.25,
@@ -604,7 +619,7 @@
         "minPlan": 5.2
       },
       "MISLEAD": {
-        "base": 0.4,
+        "base": 0.28,
         "hotSus": 0.35,
         "hotGain": 0.2,
         "hotMax": 3,
@@ -616,7 +631,10 @@
         "seenPenalty": 0.45,
         "biasLo": 0.85,
         "biasHi": 1.15,
-        "threshold": 0.3,
+        "threshold": 0.4,
+        "reportRoll": 0.5,
+        "downedRoll": 0.32,
+        "mateBetrayCap": 0.15,
         "hardLine": 0.55,
         "chance": 0.9,
         "knifeRatio": 0.55,
@@ -639,15 +657,17 @@
         "frameFollow": 0.55
       },
       "NIGHT": {
-        "len": 75
+        "len": 85
       },
       "WIN": {
-        "pts": 48,
+        "pts": 45,
         "faultPenalty": 5
       },
       "STAND": {
         "fix": 10,
         "revive": 5,
+        "selfRevive": 12,
+        "reviveStun": 8,
         "search": 1.2,
         "qual": 0.75,
         "ammo": 5,
@@ -667,13 +687,38 @@
         "alienFireP": 0.7,
         "alienMedbotP": 0.01,
         "alienSecbotP": 0.0025,
-        "botShotCheck": 10
+        "botShotCheck": 10,
+        "panicMinSec": 3,
+        "panicFullSec": 15,
+        "panicCheckCD": 0.4,
+        "panicDecayMul": 1.5
       },
       "PIPE": {
-        "cooldown": 10
+        "cooldown": 10,
+        "burstDur": 0.5,
+        "burstMul": 1.5,
+        "burstReachBonus": 1.8,
+        "burstChaseAdd": 1.5,
+        "taskPipeBonus": 1.2
+      },
+      "BOT": {
+        "secbotHp": 1,
+        "medbotHp": 1,
+        "medbotCooldown": 20,
+        "medbotReviveStun": 8
       },
       "SUPPLY": {
-        "cooldown": 20
+        "cooldown": 20,
+        "medWeightHuman": 1.45,
+        "medWeightAlien": 0.75,
+        "ammoWeight": 1,
+        "medDownedMul": 2,
+        "ammoKnownBonus": 0.8,
+        "medDistBias": 0.04,
+        "interruptRange": 10,
+        "interruptSus": 0.45,
+        "interruptGrudge": 0.25,
+        "interruptDragT": 3
       },
       "AMBUSH": {
         "dur": 10,
@@ -687,6 +732,7 @@
         "knifeR": 14,
         "shotR": 20,
         "screamR": 15,
+        "medbotR": 12,
         "alienActMul": 0.5
       },
       "LOOT": {
@@ -739,11 +785,9 @@
         },
         "knifeReach": {
           "__fn": true,
-          "sha": "a83e4867b0e9",
+          "sha": "f19fe5d88ae2",
           "nums": [
-            1.5,
-            1,
-            0.22
+            1.5
           ]
         },
         "knifeBold": {
@@ -1051,15 +1095,6 @@
         "十四": 14,
         "十五": 15
       }
-    },
-    "SKTeam": {
-      "FIX_CREW_CAP": 3,
-      "FIX_REACT": 4,
-      "FIX_TRUST_SKIP": 0.62,
-      "BOT_SEC_VALUE": 8,
-      "BOT_MED_VALUE": 8,
-      "BREAKER_VALUE": 14,
-      "SABOTAGE_VALUE": 8
     }
   },
   "functions": {
@@ -1160,8 +1195,7 @@
       "stopChatter",
       "meetLater",
       "sayStreakOK"
-    ],
-    "SKTeam": []
+    ]
   },
   "fn_fingerprints": {
     "SKSanity.clamp": {
@@ -2282,17 +2316,6 @@
       "saw_sabotage": 1,
       "saw_red": 1
     },
-    "AGGR_FLOOR": 60,
-    "QUAL_AT": [
-      3,
-      5
-    ],
-    "QUAL_CAP": 2,
-    "FOLLOW_SUS": {
-      "pack": 2,
-      "hot": 0.1,
-      "normal": 0.18
-    },
     "MEET_SCHED_note": "MEET_SCHED 是运行时定时器状态（decision.js:163），不是规则，不导出值"
   },
   "dispatch": {
@@ -2320,15 +2343,14 @@
     "alienLineCap": 6
   },
   "stats": {
-    "modules": 5,
-    "table_keys": 69,
+    "modules": 4,
+    "table_keys": 63,
     "functions": 90,
     "fn_count": {
       "SKSanity": 16,
       "SKTrait": 3,
       "SKT2AI": 58,
-      "SKT2Decision": 13,
-      "SKTeam": 0
+      "SKT2Decision": 13
     }
   }
 }

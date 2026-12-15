@@ -1,6 +1,6 @@
 # AGENTS.md — 新返航录 3D 版（独立工程）
 
-> **版本**：3D `V0.1`（真源 `3d/version.json`）· 移植基线 `返航录V1.0`（只读标识见 `package.json`）。
+> **版本**：3D `V0.2`（真源 `3d/version.json`）· 移植基线 `返航录V1.1`（只读标识见 `package.json`）。
 > **接手顺序**：本文件 → `docs/ASSET_GOVERNANCE.md` → `3d/ARCHITECTURE.md` → `3d/CORE_RULES.md`（规则语义唯一真源，不得擅改）→ `BASELINE.md` → `3d/HANDOFF.md` → `3d/PORTING_PROTOCOL.md`。
 
 ## ⚡ 首要红线（所有 AI 必读 · 置顶速览）
