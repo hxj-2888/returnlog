@@ -1436,6 +1436,8 @@
     }
     function fpsTick(ts,paintMs){
       const e=fpsHud();
+      if(global.SKMiniGame&&SKMiniGame.isOpen()){e.style.display='none';return;}
+      if(FPS.on&&e.style.display==='none')e.style.display='block';
       if(!FPS.on){ e.style.display='none'; return; }
       e.style.display='block';
       const gap=FPS.lastTs?ts-FPS.lastTs:0; FPS.lastTs=ts;

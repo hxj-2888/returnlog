@@ -1160,7 +1160,7 @@
     };
     node.style.setProperty('--mg-accent', (task && task.color) || '#F0C674');
     node.querySelector('#mg-t').textContent = opts.title || '任务';
-    node.querySelector('#mg-f').textContent = kind === 'plate' ? '直接操作图面部件 · Esc 中断' : ((task && task.hint) || HINT[kind]);
+    node.querySelector('#mg-f').textContent = kind === 'plate' ? '直接操作图面部件 · Esc 中断' : 'Esc 或点击右侧按钮可中断';
     node.querySelector('#mg-s').textContent = '—';
     node.querySelector('#mg-tm').textContent = '保底 ' + api.limit + 's';
     node.querySelector('#mg-p').style.width = '0%';

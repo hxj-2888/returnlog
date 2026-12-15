@@ -52,7 +52,7 @@
         what: 'pipe', acc: '#E0574F',
         note: '<h4>内鬼 · 猎杀与破坏</h4>每夜一次出刀、一次破坏技，可以钻这 ' + M.pipes.length + ' 个管道口' +
           '（<b>' + pipeNames + '</b>）瞬移。' +
-          '同类之间没有队友名单——只有亲眼看见对方出刀 / 钻管道 / 破坏，才会认出他是队友。' +
+          '__MATE_RULE__' +
           '近身视野 <b>' + AD_R + ' 格</b>。'
       };
     })(),
@@ -157,7 +157,15 @@
     });
     var note = document.getElementById('home-note');
     if (note) {
-      note.innerHTML = a.note;
+      var html = a.note;
+      if (role === 'alien') {
+        var modeEl = document.querySelector('[data-mode].on');
+        var isBlind = modeEl && modeEl.getAttribute('data-mode') === 'blind';
+        html = html.replace('__MATE_RULE__', isBlind
+          ? '同类之间没有队友名单——只有亲眼看见对方出刀 / 钻管道 / 破坏，才会认出他是队友。'
+          : '明鬼模式：开局即与同类互相认出（头顶标有 <b>◆同族</b>）。');
+      }
+      note.innerHTML = html;
       note.classList.add('show');
     }
   }
@@ -198,6 +206,12 @@
       var card = e.target.closest ? e.target.closest('[data-role]') : null;
       if (card) {
         highlight(card.getAttribute('data-role'));
+        return;
+      }
+      var modeBtn = e.target.closest ? e.target.closest('[data-mode]') : null;
+      if (modeBtn) {
+        var onRole = document.querySelector('[data-role].on');
+        if (onRole) setTimeout(function () { highlight(onRole.getAttribute('data-role')); }, 0);
         return;
       }
       var link = e.target.closest ? e.target.closest('[data-home-info]') : null;
