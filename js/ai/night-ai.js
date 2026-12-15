@@ -260,19 +260,7 @@
         aiHear('drag',a.x,a.y,8,{actor:a});
         if(a!==G.me)hear(a.x,a.y,'drag',0.6);
       }
-      /* R20.4：被拖者也有视野 —— 他看得见是谁在拖自己。
-         只对**还活着的濒死者**记（真尸体没有认知），玩家自己拖/被拖跳过。
-         这条必须写在 noticeAction 之外：那圈循环用 `w.downed` 把被拖者
-         直接排除了，正是"被拖走就失忆"的根因。 */
-      if(v.alive&&v!==G.me&&!v.alien){
-        if(observerVisionAt(v.x,v.y,v.alien,agentAimAng(v),a.x,a.y)){
-          if(!v.mind)mindReset(v);
-          const evD={kind:'saw_drag',x:+a.x.toFixed(1),y:+a.y.toFixed(1),
-            room:roomIdAt(a.x,a.y),subj:a.i,victim:v.i,conf:1,src:'sight'};
-          evPush(v,evD);
-          credAdd(v,a.i,(SKSanity.WITNESS&&SKSanity.WITNESS.dragToMed!=null)?SKSanity.WITNESS.dragToMed:EV_W.saw_drag,'dragToMed');
-        }
-      }
+      /* 濒死致盲（2026-12-15）：被击倒期间无法分辨拖尸者身份，不写 saw_drag / credAdd */
       /* R20.5：尸体被拖走的那一刻，所有正在搜它 / 正在救它的人都要中断 ——
          不许出现"人已经把尸体拖出半张图，另一个人还在原地读条"。
          施救同一条（2026-11-20 用户裁定）：**被拖拽期间救不活**，两侧一致。 */
@@ -858,6 +846,62 @@
       }
       return best;
     }
+    /* 追击恐慌状态更新（人类 AI 与内鬼 AI 共用，仅基于视野内可观测朝向与移动） */
+    function updatePursuitPanic(a,dt){ const G=getG();
+      if(!G||!a||!a.alive||a.downed||a.detained){if(a)a._pursuit=null;return null;}
+      const SH=SKSanity.SHOT||{};
+      const decay=(SH.panicDecayMul!=null?SH.panicDecayMul:1.5);
+      let pursuer=null, bestD=1e9;
+      for(const o of G.agents){
+        if(!o||o===a||!o.alive||o.downed||o.detained)continue;
+        if(a.alien&&isMate(a,o.i))continue;
+        const dx=a.x-o.x, dy=a.y-o.y, d=Math.hypot(dx,dy);
+        if(d>10.5||!aiCanSee(a,o.x,o.y))continue;
+        const moving=!!(o.moving||(o.path&&o.path.length));
+        if(!moving&&d>3.2)continue;
+        const angToMe=Math.atan2(dy,dx);
+        const oAim=(o===G.me&&!G.spectMode&&G.aimX!=null&&G.aimY!=null)
+          ?Math.atan2(G.aimY-o.y,G.aimX-o.x):agentAimAng(o);
+        if(moving&&Math.cos(angToMe-oAim)<0.35&&d>3.2)continue;
+        if(d<bestD){bestD=d;pursuer=o;}
+      }
+      if(pursuer){
+        if(!a._pursuit||a._pursuit.by!==pursuer.i)a._pursuit={by:pursuer.i,t:dt};
+        else a._pursuit.t=Math.min(30,a._pursuit.t+dt);
+      }else if(a._pursuit){
+        a._pursuit.t-=dt*decay;
+        if(a._pursuit.t<=0)a._pursuit=null;
+      }
+      return a._pursuit;
+    }
+    /* 追击恐慌开枪：连续被追击越久越可能用子弹射击追击者，满 panicFullSec(15s) 必定开枪 */
+    function pursuitPanicShot(a,dt){ const G=getG();
+      if(!G||!a||!a.alive||a.downed||a.detained||(a.stunT||0)>0||a.bullet<=0)return false;
+      const ps=a._pursuit;
+      if(!ps)return false;
+      const SH=SKSanity.SHOT||{};
+      const minS=SH.panicMinSec!=null?SH.panicMinSec:3;
+      const fullS=SH.panicFullSec!=null?SH.panicFullSec:15;
+      if(ps.t<minS)return false;
+      const p=G.agents[ps.by];
+      if(!p||!p.alive||p.downed||p.detained)return false;
+      if(a.alien&&isMate(a,p.i))return false;
+      const d=Math.hypot(p.x-a.x,p.y-a.y);
+      if(d>(SH.range||8)||!losNow(a.x,a.y,p.x,p.y))return false;
+      const ratio=Math.max(0,Math.min(1,(ps.t-minS)/Math.max(0.5,fullS-minS)));
+      if(ps.t<fullS){
+        if((a._panicShotCD=(a._panicShotCD||0)-dt)>0)return false;
+        a._panicShotCD=SH.panicCheckCD!=null?SH.panicCheckCD:0.4;
+        if(Math.random()>=Math.pow(ratio,1.6))return false;
+      }
+      a.path=null;a._aimAng=Math.atan2(p.y-a.y,p.x-a.x);
+      if(fireShot(a,p)){
+        a._pursuit=null;a._rest=0.2;
+        if(G.simMode&&G.simStats)G.simStats.panicShots=(G.simStats.panicShots||0)+1;
+        return true;
+      }
+      return false;
+    }
     /* 被追逐效用评估（人类与内鬼共用）：检测视野内快速逼近的威胁者，信任分越低逃跑效用越高 */
     function chaseThreat(a){ const G=getG();
       if(!G||!a||!a.alive||a.downed||a.detained)return null;
@@ -888,7 +932,11 @@
           threat=armed*(a.knife<=0?1.15:0.75)+sus*0.35;
         }
         if(threat<=0.20)continue;
-        const u=threat*(13.5/Math.max(1.8,d));
+        const SHp=SKSanity.SHOT||{};
+        const minS=SHp.panicMinSec!=null?SHp.panicMinSec:3, fullS=SHp.panicFullSec!=null?SHp.panicFullSec:15;
+        const panicBoost=(a._pursuit&&a._pursuit.by===o.i&&a._pursuit.t>=minS)
+          ?(4.5*Math.min(1,(a._pursuit.t-minS)/Math.max(0.5,fullS-minS))):0;
+        const u=threat*(13.5/Math.max(1.8,d))+panicBoost;
         if(u>bestU){bestU=u;best={t:o,u:u,d:d,knife:d<=4.4};}
       }
       return best;
@@ -968,6 +1016,8 @@
           }
         }
       }
+      updatePursuitPanic(a,dt);
+      if(a.bullet>0&&pursuitPanicShot(a,dt))return;
       if(a._fleeT>0){
         a._fleeT-=dt;
         if(gunDodgeStep(a,dt))return;
@@ -1059,6 +1109,8 @@
       /* 有枪：**确证异形优先**（2026-11-20 终结者明牌后尤其重要）。
          旧写法只从 suspect / bestSusTarget 选靶，明牌写了 known 却没人读 ——
          人类明明知道谁是异形，仍然不对他开枪。现在 known 直接排第一。 */
+      updatePursuitPanic(a,dt);
+      if(a.bullet>0&&pursuitPanicShot(a,dt))return;
       if(a.bullet>0){
         let si=a.suspect;
         /* 明牌后才把 known 直接排第一（2026-11-20）：平时人类即使"确证"过，
@@ -1592,7 +1644,7 @@
       const WIT=SKSanity.WITNESS, base=WIT.taskDoing;
       const push=(o)=>{
         const ck=o.kind==='realFix'?'fixDone':(o.kind==='realRevive'?'revive':
-          (o.kind==='breakerOn'?'breakerOn':null));
+          (o.kind==='realTask'?'taskDone':(o.kind==='breakerOn'?'breakerOn':null)));
         o.credKey=ck||null;
         o.valueMul=ck&&WIT[ck]!=null?WIT[ck]/base:(o.kind==='fakeTask'?0.55:1);
         o.hot=hot[o.room]||0;
@@ -1623,8 +1675,26 @@
             room:roomIdAt(v.x,v.y),subj:v.i});
         }
       }
-      /* ③ 当众合闸：闸杆太远就不为它跑一趟（和任务点同一个 spotR）。
-         与假动作同闸：只有 cooldown + 分数门槛，不设"每夜一次"。 */
+      /* ②b 真做普通任务：走与人类相同的 startTask 入口（加维修进度 + 拿 taskDone 信任 + 攒申请单）；
+         维修进度条快拉满（距 WIN.pts ≤ realTaskStopLeft）时禁用，不强制卡死。 */
+      if((G.prog||0)<SKSanity.WIN.pts-(D.realTaskStopLeft||6)){
+        let rBest=null,rDist=D.spotR,rHot=null,rHotD=D.spotR;
+        for(let i=0;i<M.points.length;i++){
+          const p=M.points[i];
+          if(G.roomOut&&G.roomOut[p.room]>0)continue;
+          const doneAt=G.pointDone&&G.pointDone[i];
+          if(doneAt!=null&&now-doneAt<D.doneWindow)continue;
+          const f=nearestFree(p.x,p.y);
+          const dd=Math.hypot(f[0]-a.x,f[1]-a.y);
+          if(dd>D.spotR)continue;
+          if(!rBest||dd<rDist){rBest={i,f,dd,room:p.room,dur:p.dur||D.dur.fakeTask[0]};rDist=dd;}
+          if((hot[p.room]||0)>0&&(!rHot||dd<rHotD)){rHot={i,f,dd,room:p.room,dur:p.dur||D.dur.fakeTask[0]};rHotD=dd;}
+        }
+        const rPick=rHot||rBest;
+        if(rPick)push({kind:'realTask',x:rPick.f[0],y:rPick.f[1],dur:rPick.dur,pt:rPick.i,
+          real:true,key:'realtask:'+rPick.i,done:false,dist:rPick.dd,room:rPick.room});
+      }
+      /* 与假动作同闸：只有 cooldown + 分数门槛，不设"每夜一次"。 */
       if(G.lightState===2){
         const br=M.facility.find(f=>f.kind==='breaker');
         if(br){
@@ -1718,18 +1788,31 @@
       if(br&&G.lightState!==2&&!a.sabUsed&&a._breakerSkip!==G.night){
         scBr=SKTeam.BREAKER_VALUE*left-breakerOffTime()*1.5-walk(Math.hypot(br.x-a.x,br.y-a.y));
       }
-      let scSb=-1,sbRoom=null;
+      let scSb=-1,sbRoom=null,sbSealPrey=null;
+      const SB=SKSanity.SABOTAGE||{};
+      const sealPrey=(a.knife>0&&knifeLockLeft()<=0&&!G.terminator&&a.target&&a.target.alive&&!a.target.downed&&
+        (!isMate(a,a.target.i)||mateBetrayKillAllowed(a,a.target)))?a.target:null;
+      const sealPreyRoom=sealPrey?roomIdAt(sealPrey.x,sealPrey.y):null;
       if(!a.sabUsed){
         for(const r of M.rooms){
           if(r.id==='bridge'||!sabRoomOk(r.id))continue;
           /* 刚因为"有人看着"放弃过的舱室，8 秒内不再选 —— 否则每 0.5 秒重算
-             又选回同一间，异形会在门口反复横跳 */
+             又选回同一间，内鬼会在门口反复横跳 */
           if(a._sabSkipRoom===r.id&&evNow()<a._sabSkipUntil)continue;
           const sp=sabSpot(r.id); if(!sp)continue;
           let s=SKTeam.SABOTAGE_VALUE*left-walk(Math.hypot(sp.x-a.x,sp.y-a.y))-1;
           /* 配电室里还没断电时，拆「电路维修点」意义不大 —— 先拉闸，拆设备放到断电之后 */
           if(r.id==='power'&&G.lightState!==2)s-=4;
-          if(s>scSb){scSb=s;sbRoom=r.id;}
+          /* 进阶策略「封舱猎杀」：目标在该舱室且附近非队友目击者极少时，先破坏封门熄灯再出刀 */
+          let spPrey=null;
+          if(sealPrey&&sealPreyRoom===r.id&&Math.hypot(sealPrey.x-a.x,sealPrey.y-a.y)<=(SB.sealKillRange||10)){
+            const others=G.agents.filter(w=>w.alive&&!w.downed&&w!==a&&w!==sealPrey&&!isMate(a,w.i)&&roomIdAt(w.x,w.y)===r.id).length;
+            if(others<=(SB.sealKillMaxWatchers!=null?SB.sealKillMaxWatchers:1)){
+              s+=(SB.sealKillBonus||6.5);
+              spPrey=sealPrey.i;
+            }
+          }
+          if(s>scSb){scSb=s;sbRoom=r.id;sbSealPrey=spPrey;}
         }
       }
       /* 拆机器人也进效用表（2026-12-14）：有刀可用刀砍，没刀时也可用破坏停摆机器人（消耗 sabUsed、对应舱室停电、不红身） */
@@ -1749,7 +1832,8 @@
       const inRushWin=(NIGHT-G.t)<=(K.rushWinSec||0);
       const chaseBase=(a.knife>0&&knifeLockLeft()<=0)?
         (td<SKTrait.C.knifeReach(a)?12:(td<5?9:2)):0;
-      const chase=(chaseBase>0&&inRushWin&&td<5)?(chaseBase+(K.rushChaseAdd||2.5)):chaseBase;
+      const chase=((chaseBase>0&&inRushWin&&td<5)?(chaseBase+(K.rushChaseAdd||2.5)):chaseBase)
+        +(chaseBase>0&&a.pipeRushT>0?((SKSanity.PIPE&&SKSanity.PIPE.burstChaseAdd)||1.5):0);
       /* ---- 伪装进效用表（2026-11-03）----
          旧版伪装挂在 alienSupport 里的一个硬前置：
            if(!a._supportGoal && (a.knife<=0 || close>8) && !(a._fakeCD>0))
@@ -1780,7 +1864,22 @@
             const risk=SKSanity.disguiseRisk(disguiseRiskParts(a,aud,spot));
             const sc=SKSanity.disguiseScore({audience:aud.weight,duration:spot.dur,
               risk:risk,valueMul:spot.valueMul});
-            const s=DG.planValue*sc-walk(spot.dist);
+            const effDist=(()=>{
+              if((a._pipeCD||0)>0||(G&&G.terminator)||!M.pipes||M.pipes.length<2)return spot.dist;
+              let bestP=spot.dist;
+              for(const pin of M.pipes){
+                const dIn=Math.hypot(pin.x-a.x,pin.y-a.y);
+                if(dIn>4.5)continue;
+                for(const pout of M.pipes){
+                  if(pout===pin)continue;
+                  const dp=dIn+Math.hypot(spot.x-pout.x,spot.y-pout.y)-(SKSanity.PIPE.burstReachBonus||0);
+                  if(dp<bestP)bestP=dp;
+                }
+              }
+              return bestP;
+            })();
+            const pipeBonus=effDist<spot.dist-2?((SKSanity.PIPE&&SKSanity.PIPE.taskPipeBonus)||0):0;
+            const s=DG.planValue*sc+pipeBonus-walk(Math.max(0,effDist));
             /* 小概率通道要能拿到"分数不够"的合闸候选，所以先存一份再走门槛。
                其余候选仍然只在 sc >= minScore 且 s > 0 时进入正常比分。 */
             if(spot.kind==='breakerOn'&&brPlan==null){
@@ -1825,7 +1924,7 @@
       if(best<=chase)return{id:'chase',room:null,score:chase};
       if(best===scBot)return{id:'bot',kind:botKind,score:scBot};
       if(best===scBr)return{id:'breaker',room:null,score:scBr};
-      return{id:'sabotage',room:sbRoom,score:scSb};
+      return{id:'sabotage',room:sbRoom,score:scSb,sealPrey:sbSealPrey};
     }
     function alienSupport(a,dt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!a||!a.alien||a.doing>0||a.drag!=null)return false;
@@ -2048,7 +2147,9 @@
       return null;
     }
     function alienPipeMove(a,dt,tgt,td){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
-      if(!tgt||td<=15||a._pipeCD>0||a.drag!=null||(G&&G.terminator)){a._pipePlan=null;return false;}
+      const burstBonus=(SKSanity.PIPE&&SKSanity.PIPE.burstReachBonus)||0;
+      const minTd=(a.knife>0?Math.max(10,15-burstBonus):15);
+      if(!tgt||td<=minTd||a._pipeCD>0||a.drag!=null||(G&&G.terminator)){a._pipePlan=null;return false;}
       const from=nearPipe(a);
       if(from){
         let best=null,bd=1e9;
@@ -2057,8 +2158,9 @@
           const d=Math.hypot(q.x-tgt.x,q.y-tgt.y);
           if(d<bd){bd=d;best=q;}
         }
-        if(best&&bd<td-4){
+        if(best&&bd<td-(4-burstBonus)){
           a.x=best.x;a.y=best.y;a.path=null;a._pipeCD=SKSanity.PIPE.cooldown;a._pipePlan=null;
+          a.pipeRushT=(SKSanity.PIPE&&SKSanity.PIPE.burstDur)||0.5;
           a._pipeSeeks=(a._pipeSeeks||0)+1;
           if(G.simMode&&G.simStats)G.simStats.alienPipes++;
           G.fx.push({type:'pipefx',x:best.x,y:best.y,t:0.8,dur:0.8});
@@ -2073,7 +2175,7 @@
       }
       if((a._pipeSeeks||0)<2){
         if(!a._pipePlan){
-          let plan=null,gain=5;
+          let plan=null,gain=Math.max(2,5-burstBonus);
           for(const pin of M.pipes){
             let out=null,bd=1e9;
             for(const q of M.pipes){
@@ -2093,6 +2195,7 @@
           if(Math.hypot(a.x-pin.x,a.y-pin.y)<1.2){
             const out=a._pipePlan.out;
             a.x=out.x;a.y=out.y;a.path=null;a._pipeCD=SKSanity.PIPE.cooldown;a._pipePlan=null;
+            a.pipeRushT=(SKSanity.PIPE&&SKSanity.PIPE.burstDur)||0.5;
             a._pipeSeeks=(a._pipeSeeks||0)+1;
             if(G.simMode&&G.simStats)G.simStats.alienPipes++;
             G.fx.push({type:'pipefx',x:out.x,y:out.y,t:0.8,dur:0.8});
@@ -2198,6 +2301,8 @@
         }
         return;
       }
+      updatePursuitPanic(a,dt);
+      if(a.bullet>0&&pursuitPanicShot(a,dt))return;
       if(a._fleeT>0){
         a._fleeT-=dt;
         if(gunDodgeStep(a,dt))return;
@@ -2553,6 +2658,12 @@
               }
               return;
             }
+            if(g.kind==='realTask'){
+              if((G.prog||0)<SKSanity.WIN.pts-(SKSanity.DISGUISE.realTaskStopLeft||6)&&M.points[g.pt]){
+                startTask(a,M.points[g.pt],false);
+              }else{a._doing=null;a.doing=0;}
+              return;
+            }
             a._breakerGoal=null;
             a._fakeKind=(g.kind==='fakeTask')?'task':(g.kind==='breakerOn'?'breaker':'repair');
             a._fakePt=(g.pt!=null?g.pt:null);
@@ -2581,9 +2692,15 @@
                但异形本人不必"蹲在设备前拆"—— 那样既不拟真，也让破坏变得很难做成。
                玩家侧 sabTick 同口径：进入舱室即引爆。 */
             if(roomIdAt(a.x,a.y)===a._plan.room||Math.hypot(a.x-sp.x,a.y-sp.y)<SKSanity.REACH.sabotage){
-              const rid=a._plan.room;
+              const rid=a._plan.room, preyIdx=a._plan.sealPrey;
               a._plan=null;a._sabSpot=null;
               damageRoom(a,rid,sp);
+              if(preyIdx!=null){
+                const pv=G.agents[preyIdx];
+                if(pv&&pv.alive&&!pv.downed){
+                  a.target=pv;a._tgtPos={x:pv.x,y:pv.y};a.path=null;
+                }
+              }
               return;
             }
             if(!a.path||!a.path.length)walkTo(a,sp.x,sp.y);
@@ -2703,7 +2820,7 @@
       }
       const preReady=a.knife<=0&&(a.knifeCD||0)>0&&(a.knifeCD||0)<=((SKSanity.KNIFE&&SKSanity.KNIFE.preReadySec)||12);
       if(a.knife<=0&&!preReady&&alienSupport(a,dt))return;
-      /* 有刀但附近无可下手目标：也顺手翻尸/补给/装忙，不是只会直线追人 */
+      /* 杀人优先、物资后置：有刀且附近 12 格内有目标时先追杀；仅当附近无可下手目标时才顺手领物资/装忙 */
       if(a.knife>0&&td>12&&alienSupport(a,dt))return;
       /* 管道排在补给/伪装之后、没刀游荡之前，否则刀用完永远走不到管道口 */
       if(alienPipeMove(a,dt,pipeTgt,pipeD))return;

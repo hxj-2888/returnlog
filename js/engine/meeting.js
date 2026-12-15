@@ -570,7 +570,7 @@
           if(s&&s!==a&&s.alive&&!s.downed){
             a.accuse=si;
             a.accuseWhy=kn?{kind:kn.known.kind,room:kn.known.room||null,
-              reason:'确证异形',known:true,solid:true}:
+              reason:'确证内鬼',known:true,solid:true}:
               (al&&si===al.i?{kind:'almost',room:null,reason:'基本确定',almost:true,solid:true}:
               (evidenceReason(a,si)||(a.suspect!=null?
                 {kind:'saw_alien',room:null,reason:'亲眼目击',solid:true}:
@@ -1304,7 +1304,7 @@
     function actWord(kind){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       const m={saw_pipe:'钻管道',saw_knife:'出刀',saw_sabotage:'破坏设备',
         saw_bot:'停摆机器人',saw_shot:'开枪',saw_breaker:'拉闸',
-        terminator:'身份公开是异形',saw_drag:'拖尸体',saw_drag_away:'拖尸体'};
+        terminator:'身份公开是内鬼',saw_drag:'拖尸体',saw_drag_away:'拖尸体'};
       return m[kind]||'带着刚出刀的红光';
     }
     /* 证言的"四要素核"：时间 / 位置 / 动作 / 对象。
@@ -1328,8 +1328,8 @@
       /* 终结者明牌不是"我看见他出刀"，是公开身份 —— 台词不能伪造目击动作 */
       if(knownHit&&kn.known&&kn.known.kind==='terminator'){
         return {
-          lead:'终结者时刻身份已经公开，我确认他是异形。',
-          tail:'他的身份是公开的异形。',
+          lead:'终结者时刻身份已经公开，我确认他是内鬼。',
+          tail:'他的身份是公开的内鬼。',
         };
       }
       if(why&&typeof why.reason==='string'&&why.reason==='followed'&&t){
@@ -1391,7 +1391,7 @@
       const fakeKnown=!kn&&a.alien&&why0&&why0.solid;
       /* 终结者明牌：不是"我看见他出刀"，而是"身份已经公开" */
       if(kn&&kn.i===a.accuse&&kn.known&&kn.known.kind==='terminator')
-        return '身份已经公开：'+t.name+'是异形。我投'+t.name+'。';
+        return '身份已经公开：'+t.name+'是内鬼。我投'+t.name+'。';
       if((kn&&kn.i===a.accuse)||fakeKnown){
         const k=(kn&&kn.i===a.accuse)?kn.known.kind:why0.kind;
         const rm=(kn&&kn.i===a.accuse)
@@ -1853,7 +1853,7 @@
           push(()=>say(asker.name,pickLine(asker,'ask_player_pre',0,{u:G.me.name})));
         }
         const tail=cands[cands.length-1];
-        push(()=>sysSay('提示：异形会拉闸 / 钻管道 / 破坏设备 / 停摆机器人；亲眼看见可以直接在会议里点破。'));
+        push(()=>sysSay('提示：内鬼会拉闸 / 钻管道 / 破坏设备 / 停摆机器人；亲眼看见可以直接在会议里点破。'));
         scheduleLeaderOrders(push);
         pushEndorse(push,cands);
         push(()=>say(tail.name,pickLine(tail,'pre_hype',0,{})));
@@ -2188,7 +2188,7 @@
               }
               defenseNote(def,mate);
               push(()=>say(def.name,'我'+whenWord()+'在'+alibiOf(def).room+'，'+mate.name+
-                '不是异形，别投他。'));
+                '不是内鬼，别投他。'));
               trustAdd(mate,def.i,SKSanity.GRATITUDE.defended);
               break;
             }
@@ -2580,7 +2580,7 @@
           const act=k.kind==='saw_pipe'?'钻了管道':(k.kind==='saw_knife'?'出刀':
             (k.kind==='saw_red'?'身上带着刚出刀的红光':'破坏了设备'));
           meetLater(m,600+Math.random()*500,()=>say(sameKnown.name,
-            '我同意'+G.me.name+'。'+t.name+'在'+rm+act+'，我亲眼看见的——他就是异形。'));
+            '我同意'+G.me.name+'。'+t.name+'在'+rm+act+'，我亲眼看见的——他就是内鬼。'));
           return;
         }
         /* 辩护走语料池（2026-11-01）：按性格选 hot/cold，房间名由 alibiOf 注入；
@@ -3909,7 +3909,7 @@
         for(const a of aliveAliens)a.knife=(a.knife||0)+1;
         logEvent('alien_evo',{stage:2,alive:aliveAliens.length,night:G.night});
         if(!G.simMode){
-          banner('异形进化 · 存活异形本晚 +1 刀',3.2);
+          banner('内鬼进化 · 存活内鬼本晚 +1 刀',3.2);
           SND.alarm();
           toast('内鬼进化：已有 2 名内鬼出局，存活内鬼本晚获得额外 1 刀');
         }
@@ -3926,7 +3926,7 @@
         if(first){
           logEvent('alien_evo',{stage:1,alive:1,night:G.night});
           if(!G.simMode){
-            banner('异形终极进化 · 每晚 2 刀 + 全图透视',3.6);
+            banner('内鬼终极进化 · 每晚 2 刀 + 全图透视',3.6);
             SND.alarm();
             toast('内鬼终极进化：仅剩 1 名内鬼，获得每晚 2 刀与全图透视！');
           }
@@ -3973,7 +3973,7 @@
         mindReset(a);a.suspect=null;a.accuseWhy=null;a._abstain=false;
         a._reportT=0;a._reportBody=null;a._reportGo=null;a._sawBody=null;a._scanT=0;a._reportMemo={};
         /* 拖拽 / 红身 / 藏尸 / 断电响应 / 管道规划：全部按夜清空 */
-        a.drag=null;a.draggedBy=null;a.redT=0;a.rushT=0;a.stunT=0;a._dragSnd=0;a._dragAiT=0;
+        a.drag=null;a.draggedBy=null;a.redT=0;a.rushT=0;a.pipeRushT=0;a.stunT=0;a._dragSnd=0;a._dragAiT=0;
         a._dragAway=false;a._dragMedD0=0;a._dragAwaySeen={};
         a._hideSpot=null;a._hideRoom=null;a._hideCD=0;a._hides=0;
         a._lightGo=false;a._pipePlan=null;a._pipeSeeks=0;a._secAvoidT=0;a._botCD=0;

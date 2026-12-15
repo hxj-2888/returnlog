@@ -1442,6 +1442,8 @@
       return(GHOST_GLOW=c);
     }
     function drawNameTag(a,x,y,isMe){
+      /* 濒死致盲（2026-12-15）：被击倒期间仍可看见视野内人员与状态，但看不到他人头顶身份/编号 */
+      if(!isMe&&!G.spectMode&&!G.dev&&G.me&&G.me.alive&&G.me.downed)return;
       const no=seatNo(a), nm=a.name;
       ctx.save();
       ctx.font='600 10.5px system-ui';

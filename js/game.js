@@ -346,7 +346,7 @@
         ghost:false,ghostPts:0,deathCause:null,deathAt:0,deathRoom:null,deathX:null,deathY:null,
         killedBy:null,bodyX:null,bodyY:null,bodyGone:false,bodyMoved:false,
         downX:null,downY:null,downRoom:null,woundCause:null,draggedBy:null,searched:false,
-        drag:null,redT:0,rushT:0,stunT:0,knifeCD:0,_dragSnd:0,_dragAiT:0,_hideSpot:null,_hideRoom:null,_hideCD:0,_hides:0,
+        drag:null,redT:0,rushT:0,pipeRushT:0,stunT:0,knifeCD:0,_dragSnd:0,_dragAiT:0,_hideSpot:null,_hideRoom:null,_hideCD:0,_hides:0,
         _lightGo:false,_pipePlan:null,_pipeSeeks:0,_secAvoidT:0,_botCD:0,
         _killBody:null,_killAt:0,_killDecided:true,_reportPlan:null,
         _avoid:{},_fleeT:0,_fleeFrom:null,_pathCD:0,_alienTaskN:0,
@@ -852,6 +852,7 @@
         const curve=R.decay?(1-Math.pow(1-frac,p)):1;
         sp*=(1+(R.mul-1)*curve);
       }
+      if(a&&a.pipeRushT>0)sp*=(SKSanity.PIPE.burstMul||1.5);
       if(G&&G.terminator&&a&&a.alien)sp*=1.5;
       return sp;
     }
@@ -1030,6 +1031,7 @@
       me.x=to.x;me.y=to.y;me.path=null;me.moving=false;me._stepAcc=0;
       /* 冷却在**真的钻过去之后**才计（打开选择框又取消不该罚）；与 AI 同一个 PIPE.cooldown */
       me._pipeCD=SKSanity.PIPE.cooldown;
+      if(me.alien)me.pipeRushT=SKSanity.PIPE.burstDur||0.5;
       G.pipePick=null;
       document.getElementById('pipe').classList.add('hide');
       G.fx.push({type:'pipefx',x:to.x,y:to.y,t:0.8,dur:0.8});
@@ -1254,7 +1256,8 @@
          旧的 a.alien?8:5.5 是 AI 专属扫描半径，玩家能看见的人它却记不住，
          又是一处"AI 和玩家玩的不是同一个游戏"。 */
       const scanR=Math.max(HUMAN_LIGHT_R,sightRangeAt(a.x,a.y));
-      for(const w of G.agents){
+      /* 濒死致盲（2026-12-15）：被击倒期间保留所在舱室/状况感知，但无法分辨他人身份 */
+      if(!a.downed)for(const w of G.agents){
         if(w===a||!w.alive||w.downed)continue;
         if(Math.hypot(w.x-a.x,w.y-a.y)>scanR)continue;
         if(aiCanSee(a,w.x,w.y,scanR)){
@@ -1743,6 +1746,7 @@
         /* 红身与击杀加速各自独立递减 —— 时长相等只是巧合，不许互相推导 */
         if(a.redT>0)a.redT=Math.max(0,a.redT-dt);
         if(a.rushT>0)a.rushT=Math.max(0,a.rushT-dt);
+        if(a.pipeRushT>0)a.pipeRushT=Math.max(0,a.pipeRushT-dt);
         if(a.stunT>0)a.stunT=Math.max(0,a.stunT-dt);
         /* 钻管道冷却：玩家与 AI 同一个计时（以前只有 AI 那条路递减，玩家根本不进这里） */
         if(a._pipeCD>0)a._pipeCD=Math.max(0,a._pipeCD-dt);
@@ -1819,37 +1823,7 @@
           continue;
         }
         anyHit=true;
-        /* 被击倒者的第一视角（2026-11-18 用户裁定 #9：**只在视野内**认得出攻击者，
-           沿用 20% 认错率）。三个顺序约束，缺一个这条机制就是死的：
-           ① 必须在 `setAct(v,'hurt',...)` **之前**；
-           ② 必须在 `v.downed=true` **之前**；
-           ③ 只写 mind（sus / grudge），不写 known。
-           玩家受害者跳过：玩家的判断由玩家自己看屏幕决定，不由引擎代写认知。 */
-        if(!v.alien&&v!==G.me){
-          const vx=v.x,vy=v.y;
-          if(observerVisionAt(vx,vy,v.alien,agentAimAng(v),killer.x,killer.y)){
-            const mis=misIdPick(v,killer.i,vx,vy,6);
-            const kidx=mis?mis.i:killer.i;
-            const evSelf={kind:'saw_knife_self',x:+killer.x.toFixed(1),y:+killer.y.toFixed(1),
-              room:roomIdAt(killer.x,killer.y),subj:kidx,conf:1,src:'sight'};
-            susAdd(v,kidx,0.01,'saw_knife_self',evSelf);
-            trustCert(v,kidx,true);
-            emoAdd(v,kidx,SKSanity.EMOTE.knifeVictim,'knife_victim');
-            evPush(v,evSelf);
-          }
-        }else if(v.alien&&v!==G.me){
-          /* 异形被攻击（含同族互殴或玩家攻击）：视野内看清攻击者即记仇恨，同族则记入背叛账 */
-          if(observerVisionAt(v.x,v.y,v.alien,agentAimAng(v),killer.x,killer.y)){
-            if(killer.alien){
-              markMate(v,killer,'saw_knife_self');
-              if(!v.mind)mindReset(v);
-              v.mind.mateBetrayed=v.mind.mateBetrayed||{};
-              v.mind.mateBetrayed[killer.i]=(v.mind.mateBetrayed[killer.i]||0)+1;
-            }
-            grudgeAdd(v,killer.i,0.75);
-            emoAdd(v,killer.i,-65,'attacked_alien');
-          }
-        }
+        /* 濒死致盲（2026-12-15）：被击倒者无法分辨攻击者身份（不写 saw_knife_self / trustCert / markMate） */
         setAct(v,'hurt',0.6,{ang:vang});
         G.fx.push({type:'slash',x:v.x,y:v.y,t:0.5,dur:0.5,ang:vang,by:killer.i});
         G.fx.push({type:'blood',x:v.x,y:v.y,t:0.9,dur:0.9,ang:vang});
@@ -2880,18 +2854,7 @@
       }
       target.downed=true; target.downAt=G.t; target.path=null; target.doing=0;
       target.downSeq=(target.downSeq||0)+1;   /* 同上：每次倒下都是新一次"发现" */
-      if(target.alien&&target!==G.me&&shooter&&shooter!==target){
-        if(observerVisionAt(target.x,target.y,target.alien,agentAimAng(target),shooter.x,shooter.y)){
-          if(shooter.alien){
-            markMate(target,shooter,'saw_shot_self');
-            if(!target.mind)mindReset(target);
-            target.mind.mateBetrayed=target.mind.mateBetrayed||{};
-            target.mind.mateBetrayed[shooter.i]=(target.mind.mateBetrayed[shooter.i]||0)+1;
-          }
-          grudgeAdd(target,shooter.i,0.75);
-          emoAdd(target,shooter.i,-65,'shot_alien');
-        }
-      }
+      /* 濒死致盲（2026-12-15）：被击倒后无法分辨攻击者身份 */
       target._doing=null; target._fix=null; target._rv=null; target._sv=null; target._taskPt=null;
       target.downX=target.x; target.downY=target.y; target.killedBy=shooter.i;
       /* 开枪把人放倒同样给异形加速（与出刀同一个授予入口、同一条 alienOnly 规则） */
@@ -3420,7 +3383,7 @@
         return {bullet:a.bullet|0,medkit:a.medkit|0,qual:a.qual|0,searched:!!a.searched};},
       /* 门禁隔离用：把某个 AI 的子状态（拖尸/藏尸/管道规划/断电响应）清干净 */
       resetAiState:i=>{const a=G.agents[i];if(!a)return null;
-        a.drag=null;a.draggedBy=null;a.redT=0;a.rushT=0;a.stunT=0;a._dragSnd=0;a._dragAiT=0;
+        a.drag=null;a.draggedBy=null;a.redT=0;a.rushT=0;a.pipeRushT=0;a.stunT=0;a._dragSnd=0;a._dragAiT=0;
         a._dragAway=false;a._dragMedD0=0;a._dragAwaySeen={};
         a._hideSpot=null;a._hideRoom=null;a._hideCD=0;a._hides=0;
         a._pipePlan=null;a._pipeSeeks=0;a._secAvoidT=0;a._lightGo=false;a._botCD=0;

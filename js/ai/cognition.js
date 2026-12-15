@@ -787,7 +787,7 @@
           w.mind.susNight=w.mind.susNight||{};
           w.mind.susNight[kidx]=G.night;
           w.mind.why[kidx]=(w.mind.why[kidx]||[]).concat([{
-            w:1,reason:'确证异形',kind:'saw_'+kind,night:G.night,t:ev.t,x,y,room:ev.room}]).slice(-8);
+            w:1,reason:'确证内鬼',kind:'saw_'+kind,night:G.night,t:ev.t,x,y,room:ev.room}]).slice(-8);
           /* 硬覆盖：亲眼看见的事实盖掉所有统计性印象（删 almost.friend、清 cred） */
           knownOverride(w,kidx);
         }else if((alienAct||breakerOff)&&!near){
