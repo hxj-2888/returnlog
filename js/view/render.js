@@ -1662,6 +1662,18 @@
         ctx.strokeText('目标 · '+roomNameById(t.room),SX(t.x),SY(t.y)-2.3*VIEW.s);
         ctx.fillStyle='#C9BCFF';ctx.fillText('目标 · '+roomNameById(t.room),SX(t.x),SY(t.y)-2.3*VIEW.s);
       }
+      if(G.tutorialMode&&G.tutTarget){
+        const tt=G.tutTarget;
+        ctx.save();
+        ctx.strokeStyle='rgba(240,198,116,'+(0.5+0.35*Math.sin(T*5)).toFixed(2)+')';
+        ctx.lineWidth=2.5;ctx.setLineDash([8,5]);ctx.lineDashOffset=-T*18;
+        ctx.beginPath();ctx.arc(SX(tt.x),SY(tt.y),1.6*VIEW.s,0,7);ctx.stroke();
+        ctx.restore();
+        ctx.font='600 12.5px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.lineWidth=3.5;ctx.strokeStyle='rgba(8,10,16,.9)';
+        ctx.strokeText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-2.1*VIEW.s);
+        ctx.fillStyle='#F0C674';ctx.fillText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-2.1*VIEW.s);
+      }
       // 靠近可交互物：W 收集所有选项，多项时提示打开交互轮盘
       if(!G.spectMode&&me.alive&&!me.downed&&!me.detained&&me.doing<=0&&!G.meet&&!G.over){
         const items=collectInteractions(me);

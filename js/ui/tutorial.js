@@ -278,39 +278,52 @@
     var mob = isTouch();
     return [
       {
-        title: '① 完成 1 个维修任务',
-        desc: mob ? '前往任意高亮任务点，点击右侧 [交互] 完成一次小游戏，攒下维修进度与申请单。'
-                  : '前往任意黄色任务点，按 [W] 完成一次维修小游戏，攒下维修进度与申请单。',
-        cond: '目标：完成 1 个任务点（tIdx ≥ 1 或 prog > 0）',
+        title: '① 维修任务与拿申请单',
+        desc: mob ? '跟随船上金色目标圈走到任务点，点右侧 [交互] 完成一次小游戏，攒维修进度与申请单。'
+                  : '跟随船上金色目标圈走到任务点，按 [W] 完成一次维修小游戏，攒维修进度与申请单。',
+        cond: '目标：完成 1 次任务（或点击下一步跳过）',
         done: function (G) { return G.me.tIdx > 0 || G.prog > 0; },
       },
       {
-        title: '② 圆桌领单并兑换医疗包',
-        desc: mob ? '回中央会议室圆桌点 [交互] 领申请单，再去医疗间补给点兑换 1 个医疗包。'
-                  : '回中央会议室圆桌按 [W] 领申请单，再去医疗间补给点按 [W] 兑换医疗包。',
-        cond: '目标：获得医疗包（medkit ≥ 1）',
-        done: function (G) { return (G.me.medkit | 0) >= 1; },
+        title: '② 圆桌领单与开枪射击',
+        desc: mob ? '已为你配发测试子弹：瞄准前方靶子点击 [开枪] 击倒对方（正式局需在圆桌领单→军械库换弹）。'
+                  : '已为你配发测试子弹：鼠标瞄准前方靶子按 [B] 开枪击倒对方（正式局需圆桌领单→军械库换弹）。',
+        cond: '目标：按 [B]/开枪 击中靶子',
+        done: function (G) { return (G.me.bullet | 0) < 1; },
       },
       {
-        title: '③ 施救伤员并体验 ' + N.stun + 's 瘫痪',
-        desc: mob ? '靠近中央附近的濒死靶子按 [施救]（5s）；施救与自救起身后均有 ' + N.stun + 's 复苏瘫痪。'
-                  : '靠近中央附近的濒死靶子按 [F] 施救（5s）；施救、自救与无人机救起均有 ' + N.stun + 's 瘫痪。',
-        cond: '目标：救起濒死靶子或完成 1 次施救',
+        title: '③ 拖拽伤员与施救（' + N.stun + 's 瘫痪）',
+        desc: mob ? '靠近伤员点 [拖拽] 移动一段距离再放下，然后点 [施救]（5s）救起并观察 ' + N.stun + 's 复苏瘫痪。'
+                  : '靠近伤员按 [D] 拖拽（可拖进医疗间给无人机），再按 [D] 放下并按 [F] 施救，观察 ' + N.stun + 's 瘫痪。',
+        cond: '目标：体验拖拽并完成 1 次施救',
         done: function (G) { return !!(G.stats && G.stats.medkitRevives > 0); },
       },
       {
-        title: '④ 切换内鬼：试出刀 / 钻管 / 破坏',
-        desc: mob ? '点下方「切为内鬼」后，对靶子点 [出刀]、走近管道点 [交互]，或点 [破坏] 体验 ' + N.fault + 's 断电。'
-                  : '点下方「切为内鬼」后，对靶子按 [A] 出刀、进管道按 [W]，或按 [H] 体验 ' + N.fault + 's 断电。',
-        cond: '目标：切换内鬼并完成出刀或破坏',
-        done: function (G) { return !!G.me.alien && ((G.me.knife | 0) < 1 || !!G.me.sabUsed || (G.me._pipeCD || 0) > 0); },
+        title: '④ 搜尸取证（' + N.searchR + ' 格小圈）与报案',
+        desc: mob ? '贴近靶子 ' + N.searchR + ' 格内点 [搜尸] 查看伤口与时间线；正式局按 [报告] 可拉铃开会。'
+                  : '贴近靶子 ' + N.searchR + ' 格内按 [S] 搜尸查看伤口与时间线；正式局按 [R] 可拉铃开会。',
+        cond: '目标：完成 1 次搜尸',
+        done: function (G) { return G.me._doing === 'search' || G.agents.some(function (x) { return x.searched; }); },
       },
       {
-        title: '⑤ ' + N.searchR + ' 格搜尸与报案',
-        desc: mob ? '在倒地靶子 ' + N.searchR + ' 格内点 [搜尸]，随后点 [报告] 进入会议体验投票即可完成训练！'
-                  : '在倒地靶子 ' + N.searchR + ' 格内按 [S] 搜尸，随后按 [R] 发起会议体验投票即可完成训练！',
-        cond: '目标：完成 1 次搜尸或发起会议',
-        done: function (G) { return G.me._doing === 'search' || !!G.meet || G.agents.some(function (x) { return x.searched; }); },
+        title: '⑤ 内鬼演练：出刀与钻管道',
+        desc: mob ? '已切为内鬼：靠近靶子点 [出刀]（' + N.red + 's 红身/' + N.knifeCD + 's 回刀），再站上管道口点 [交互] 瞬移。'
+                  : '已切为内鬼：靠近靶子按 [A] 出刀（' + N.red + 's 红身/' + N.knifeCD + 's 回刀），再站管道口按 [W] 瞬移。',
+        cond: '目标：出刀或钻管道各试 1 次',
+        done: function (G) { return (G.me._pipeCD || 0) > 0; },
+      },
+      {
+        title: '⑥ 破坏舱室 / 停摆无人机 / 拉闸',
+        desc: mob ? '点 [破坏] 选舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分），或去配电室点 [交互] 拉断全船电闸。'
+                  : '按 [H] 破坏舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分，贴近无人机可停摆），或按 [W] 拉断电闸。',
+        cond: '目标：发动 1 次破坏或拉闸',
+        done: function (G) { return !!G.me.sabUsed || G.lightState === 2 || !!G.medbotDead || !!G.secbotDead; },
+      },
+      {
+        title: '⑦ 躲避追击与绕掩体脱困（5 秒）',
+        desc: '后方内鬼靶子正在追击你！利用移动与掩体拉开距离、练习走位躲避坚持 5 秒即完成全部训练。',
+        cond: '存活演练中…',
+        done: function (G, st) { return (st.chaseSurvive || 0) >= 5; },
       },
     ];
   }
@@ -334,9 +347,7 @@
     var st = state.steps[state.idx];
     if (!st) { finishTut(G); return; }
     var total = state.steps.length;
-    var roleBtn = (state.isTrain && state.idx === 3 && !G.me.alien)
-      ? '<button type="button" class="th-b pri" id="th-to-alien">切为内鬼试玩</button>'
-      : '';
+    var roleBtn = '';
     var nextTxt = (state.idx + 1 >= total) ? '完成教程' : '下一步';
     var exitTxt = state.isTrain ? '结束训练' : '跳过教程';
     hud.innerHTML =
@@ -364,12 +375,10 @@
     hud.querySelector('#th-next').onclick = function () {
       state.idx++;
       if (state.idx >= state.steps.length) finishTut(G);
-      else renderHud(G);
-    };
-    var ab = hud.querySelector('#th-to-alien');
-    if (ab) ab.onclick = function () {
-      if (global.SKV3 && global.SKV3.setTutorialRole) global.SKV3.setTutorialRole(true);
-      renderHud(G);
+      else {
+        if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(state.idx + 1);
+        renderHud(G);
+      }
     };
   }
 
@@ -382,8 +391,13 @@
       saveCfg(cfg);
     }
     state.closed = true;
+    if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(0);
     var hud = document.getElementById('tut-hud');
     if (hud && hud.parentNode) hud.parentNode.removeChild(hud);
+    if (state.isTrain && global.SKV3 && global.SKV3.stop) {
+      onGameStop();
+      global.SKV3.stop();
+    }
   }
 
   function onGameStart(G) {
@@ -401,24 +415,36 @@
       isTrain: isTrain,
       idx: 0,
       moved: 0,
+      chaseSurvive: 0,
+      lastT: performance.now(),
       lx: G.me.x,
       ly: G.me.y,
       steps: isTrain ? buildTrainingSteps() : buildInGameSteps(!!G.me.alien),
       closed: false,
     };
+    if (isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(1);
     renderHud(G);
   }
 
   function tick(G) {
     if (!state || state.closed || !G || !G.me) return;
+    var now = performance.now();
+    var dt = Math.min(0.1, Math.max(0, (now - (state.lastT || now)) / 1000));
+    state.lastT = now;
     state.moved += Math.hypot(G.me.x - state.lx, G.me.y - state.ly);
     state.lx = G.me.x;
     state.ly = G.me.y;
+    if (state.isTrain && state.idx === 6) {
+      state.chaseSurvive = (state.chaseSurvive || 0) + dt;
+    }
     var st = state.steps[state.idx];
     if (st && st.done(G, state)) {
       state.idx++;
       if (state.idx >= state.steps.length) finishTut(G);
-      else renderHud(G);
+      else {
+        if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(state.idx + 1);
+        renderHud(G);
+      }
     }
   }
 

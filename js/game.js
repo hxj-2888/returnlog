@@ -393,16 +393,27 @@
         me.alien=false; me.knife=0;
         const spots=bridgeSpawnSpots(br,3);
         if(spots[0]){me.x=spots[0][0];me.y=spots[0][1];}
+        /* 把离中央会议室最近的任务点排在第一位，避免第 1 步跑太远 */
+        if(me.tasks&&me.tasks.length>1){
+          let bestIdx=0,bd=1e9;
+          for(let ti=0;ti<me.tasks.length;ti++){
+            const pt=M.points[me.tasks[ti]];
+            if(!pt)continue;
+            const d=Math.hypot(pt.x-me.x,pt.y-me.y);
+            if(d<bd){bd=d;bestIdx=ti;}
+          }
+          if(bestIdx>0){const tmp=me.tasks[0];me.tasks[0]=me.tasks[bestIdx];me.tasks[bestIdx]=tmp;}
+        }
         for(let i=0;i<agents.length;i++){
           const ag=agents[i];
           if(ag===me)continue;
           if(ag.i===((meIdx+1)%agents.length)){
             ag.alien=false;ag.alive=true;ag.downed=true;ag.downAt=0;ag.medkit=0;
-            const p1=spots[1]||[me.x+2.2,me.y];
+            const p1=spots[1]||[me.x+2.4,me.y];
             ag.x=p1[0];ag.y=p1[1];ag.downX=p1[0];ag.downY=p1[1];ag.downRoom='bridge';
           }else if(ag.i===((meIdx+2)%agents.length)){
-            ag.alien=false;ag.alive=true;ag.downed=false;
-            const p2=spots[2]||[me.x-2.2,me.y];
+            ag.alien=true;ag.alive=true;ag.downed=false;ag.knife=0;
+            const p2=spots[2]||[me.x-3.0,me.y];
             ag.x=p2[0];ag.y=p2[1];
           }else{
             ag.alive=false;ag.exiled=true;ag.downed=false;ag.ghost=false;
@@ -1646,6 +1657,16 @@
         SKTouch.sync(G,{items,nearBody});
       }
       // AI：死者变幽灵（只给幽灵/DEV 看，活人看不到就不必模拟）
+      if(G.tutorialMode&&G.tutorialChase){
+        const ch=G.agents.find(a=>a!==me&&a.alive&&!a.downed);
+        if(ch){
+          if(!ch.path||!ch.path.length||(ch._repathT=(ch._repathT||0)+dt)>=0.25){
+            ch._repathT=0;
+            walkTo(ch,me.x,me.y);
+          }
+          stepMove(ch,dt,moveSpeed(ch)*0.82);
+        }
+      }
       if(!DZ&&!G.tutorialMode)for(const a of G.agents){
         if(a===me&&!G.spectMode)continue;
         if(!a.alive){ aiGhost(a,dt); continue; }
@@ -1709,7 +1730,7 @@
       }
       // 濒死计时：到天亮才死
       if(!DZ&&G.t<=0) dawn();
-      if(!DZ)checkWin();
+      if(!DZ&&!G.tutorialMode)checkWin();
       /* 监控台状态条：断电/恢复要在画面上立刻可见 */
       if(G.camView){
         G.camMetaT=(G.camMetaT||0)+dt;
@@ -2164,6 +2185,7 @@
     }
     
     function dawn(){
+      if(G.tutorialMode)return;
       logEvent('dawn',{prog:G.prog});
       for(const a of G.agents) if(a.downed&&a.alive) die(a,'bled',a.killedBy);
       G.t=0;
@@ -2212,7 +2234,7 @@
     function botTick(dt){ return _ensureBots().botTick(dt); }
 
     function checkWin(){
-      if(G.over)return true;
+      if(G.over||G.designMode||G.tutorialMode)return true;
       const humans=G.agents.filter(a=>!a.alien&&a.alive).length;
       const aliens=G.agents.filter(a=>a.alien&&a.alive).length;
       if(G.prog>=WIN_PTS){ endGame(true,'维修 '+WIN_PTS+' 分达成'); return true; }
@@ -4088,6 +4110,41 @@
         G.me.sabUsed=false;
         syncHud();
         toast(isAlien?'已切换为内鬼：可试出刀 [A] / 钻管道 [W] / 破坏 [H]':'已切换为人类');
+      },
+      prepTutorialStage:stage=>{
+        if(!G||!G.tutorialMode||!G.me)return;
+        const me=G.me;
+        G.tutorialChase=false;
+        const ch=G.agents.find(a=>a!==me&&a.alive&&!a.downed);
+        const dwn=G.agents.find(a=>a!==me&&a.alive&&a.downed)||G.agents.find(a=>a!==me&&a!==ch);
+        if(stage===1){
+          const pt=M.points[me.tasks[me.tIdx]]||M.points[0];
+          G.tutTarget=pt?{x:pt.x,y:pt.y,label:'按 [W] 维修 '+pt.label}:null;
+        }else if(stage===2){
+          me.bullet=Math.max(me.bullet|0,1);
+          if(ch){ch.alive=true;ch.downed=false;ch.x=me.x+3.5;ch.y=me.y;ch.path=null;G.tutTarget={x:ch.x,y:ch.y,label:'瞄准开枪 [B]'};}
+        }else if(stage===3){
+          me.medkit=Math.max(me.medkit|0,1);
+          if(dwn){dwn.alive=true;dwn.downed=true;dwn.draggedBy=null;dwn.x=me.x+2.0;dwn.y=me.y;dwn.downX=dwn.x;dwn.downY=dwn.y;G.tutTarget={x:dwn.x,y:dwn.y,label:'[D] 拖拽 / [F] 施救'};}
+        }else if(stage===4){
+          if(dwn){dwn.alive=true;dwn.downed=true;dwn.draggedBy=null;dwn.searched=false;dwn.x=me.x+1.1;dwn.y=me.y;G.tutTarget={x:dwn.x,y:dwn.y,label:'1.3 格内按 [S] 搜证'};}
+        }else if(stage===5){
+          me.alien=true;me.knife=1;me.knifeCD=0;me.sabUsed=false;
+          if(ch){ch.alive=true;ch.downed=false;ch.alien=false;ch.x=me.x+2.2;ch.y=me.y;ch.path=null;}
+          let np=M.pipes[0],bd=1e9;
+          for(const q of M.pipes){const d=Math.hypot(q.x-me.x,q.y-me.y);if(d<bd){bd=d;np=q;}}
+          G.tutTarget=np?{x:np.x,y:np.y,label:'出刀 [A] & 钻管道 [W]'}:null;
+        }else if(stage===6){
+          me.alien=true;me.sabUsed=false;
+          const br=M.facility.find(f=>f.kind==='breaker');
+          G.tutTarget=br?{x:br.x,y:br.y,label:'破坏 [H] 或拉闸 [W]'}:null;
+        }else if(stage===7){
+          me.alien=false;me.knife=0;G.tutorialChase=true;
+          if(ch){ch.alive=true;ch.downed=false;ch.alien=true;ch.x=me.x-4.5;ch.y=me.y;ch.path=null;G.tutTarget={x:ch.x,y:ch.y,label:'躲避追击 5s'};}
+        }else{
+          G.tutTarget=null;
+        }
+        syncHud();
       },
       togglePauseGame:()=>{ if(G&&!G.over&&!G.meet&&!G.inspect) togglePause(); },
       isPaused:()=>!!(G&&G.paused),
