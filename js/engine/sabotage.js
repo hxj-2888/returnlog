@@ -283,7 +283,8 @@
       if (a._doing === 'search') {
         const b = a._sv != null ? G.agents[a._sv] : null;
         const bp = b && bodyPos ? bodyPos(b) : null;
-        if (!b || !bp || Math.hypot(bp[0] - a.x, bp[1] - a.y) > 2.5) {
+        const sr = (global.SKSanity && global.SKSanity.REACH && global.SKSanity.REACH.search) || 1.3;
+        if (!b || !bp || Math.hypot(bp[0] - a.x, bp[1] - a.y) > sr) {
           a.doing = 0; a._doing = null; a._sv = null; a._standDoing = null; a._moveHit = false;
           if (!G.spectMode && a === G.me) toast('距离过远，搜查中断');
           return;

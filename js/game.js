@@ -1931,7 +1931,8 @@
       if(a._doing==='search'){
         const b=a._sv!=null?G.agents[a._sv]:null;
         const bp=b?bodyPos(b):null;
-        if(!b||!bp||Math.hypot(bp[0]-a.x,bp[1]-a.y)>2.5){
+        const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
+        if(!b||!bp||Math.hypot(bp[0]-a.x,bp[1]-a.y)>sr){
           a._doing=null; a._sv=null;
           if(actor)toast('距离过远，搜查中断');
           return;
@@ -2580,8 +2581,9 @@
       if(nb){
         const bp=bodyPos(nb);
         if(bp&&visibleAt(bp[0],bp[1])){
-          /* R20.5：被拖动的尸体不显示搜查入口（与 searchBody 的拦截同一条判据）。 */
-          if(nb.draggedBy==null&&!nb.alive&&!nb.searched)out.push({id:'search',x:bp[0],y:bp[1],
+          /* R20.5：被拖动的尸体不显示搜查入口；且必须在 search 半径小圈内 */
+          const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
+          if(nb.draggedBy==null&&!nb.alive&&!nb.searched&&Math.hypot(bp[0]-me.x,bp[1]-me.y)<=sr)out.push({id:'search',x:bp[0],y:bp[1],
             short:'搜尸（取证）',pill:'[S] 搜尸 · 取得伤口与时间线',
             accent:'rgba(127,211,240,.8)',fg:'#BFE9F7',run:()=>searchBody()});
           if(nb.draggedBy==null&&nb.alive&&!nb.searched)out.push({id:'search',x:bp[0],y:bp[1],
@@ -3037,7 +3039,8 @@
       if(!me.alive){toast('幽灵无法触碰尸体');return;}
       if(me.downed||me.detained){toast('你现在动不了');return;}
       if(me.doing>0)return;
-      const b=bodyNear(2.2);
+      const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
+      const b=bodyNear(sr);
       if(!b){toast('附近没有尸体或伤者');return;}
       if(!b.searched){
         /* R20.5：尸体被拖动时不能搜查 —— 与 AI 的扫描共用 draggedBy==null 这一条判据，
@@ -3100,7 +3103,8 @@
       if(!me.alive){toast('幽灵无法拖拽');return;}
       if(me.downed||me.detained){toast('你现在动不了');return;}
       if(G.drag!=null){ releaseDrag(); return; }
-      const b=bodyNear(2.2);
+      const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
+      const b=bodyNear(sr);
       if(!b){toast('附近没有尸体或伤者');return;}
       if(b.draggedBy!=null){toast('已经有人在拖这具身体');return;}
       if(startDrag(me,b,true)){

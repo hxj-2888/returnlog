@@ -355,7 +355,8 @@
       const busySearch=G.agents.some(x=>x!==a&&x._doing==='search'&&x._sv===best.i);
       const wantEvidence=!a.alien&&!best.searched;
       const wantLoot=aiWantsLoot(a,best);
-      if(!rescue&&!busySearch&&!a.drag&&best.draggedBy==null&&bd<2.2&&
+      const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
+      if(!rescue&&!busySearch&&!a.drag&&best.draggedBy==null&&bd<sr&&
         a.doing<=0&&!a._fixGo&&!a._lightGo&&(wantEvidence||wantLoot)){
         a.path=null;a.moving=false;
         a.doing=SKSanity.LOOT.aiSearchTime;a._dur=SKSanity.LOOT.aiSearchTime;a._doing='search';a._sv=best.i;
@@ -546,7 +547,8 @@
       if(a.alien&&G.simMode&&G.simStats)G.simStats.alienLootTries++;
       if(a._lootMem)delete a._lootMem[v.i];
       const d=Math.hypot(bp[0]-a.x,bp[1]-a.y);
-      if(d<2.2){
+      const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
+      if(d<sr){
         a.path=null;a.moving=false;
         a.doing=SKSanity.LOOT.aiSearchTime;a._dur=SKSanity.LOOT.aiSearchTime;a._doing='search';a._sv=v.i;
         return true;
@@ -1938,7 +1940,8 @@
         const kp=kv?bodyPos(kv):null;
         if(kp&&!kv.alive&&kv.draggedBy==null&&aiWantsLoot(a,kv)){
           const d=Math.hypot(kp[0]-a.x,kp[1]-a.y);
-          if(d<2.2){
+          const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
+      if(d<sr){
             a.path=null;a.moving=false;
             a.doing=SKSanity.LOOT.aiSearchTime;a._dur=SKSanity.LOOT.aiSearchTime;a._doing='search';a._sv=kv.i;
             return true;
