@@ -1587,6 +1587,8 @@
             if(seen){
               toast('还有船员留在仓库里看到了你！已重置回门口重来');
               me.x=36.8;me.y=15.8;me.path=null;me.knife=1;me.knifeCD=0;me._pipeCD=0;
+              me.rushT=0;me.redT=0;me.pipeRushT=0;me.stunT=0;me.doing=0;me._doing=null;
+              if(G.drag!=null)releaseDrag();
               G.tutKilledWh=false;G.tutEnteredWh=false;G.tutPreyCorner=false;G.tutStage1T=0;
               if(n1){n1.alive=true;n1.downed=false;n1.draggedBy=null;n1.x=62;n1.y=8.5;n1.path=null;n1.deathCause=null;}
               if(n2){n2.x=41;n2.y=9;n2.path=null;}
@@ -1601,16 +1603,16 @@
           [n1,n2,n3,n4].forEach((npc,idx)=>{
             if(!npc||!npc.alive)return;
             if(!npc._tutWp)npc._tutWp=0;
-            const wp=wpts[(npc._tutWp+idx)%wpts.length];
-            if(moveNpc(npc,wp[0],wp[1],moveSpeed(npc)*0.72))npc._tutWp=(npc._tutWp+1)%wpts.length;
+            const wp=(idx===0&&roomIdAt(me.x,me.y)==='ecosys')?[me.x,me.y]:wpts[(npc._tutWp+idx)%wpts.length];
+            if(moveNpc(npc,wp[0],wp[1],moveSpeed(npc)))npc._tutWp=(npc._tutWp+1)%wpts.length;
           });
         }else if(st===4){
           if(G.lightState===2){
             G.tutTarget={x:62.5,y:56.5,label:'全船已变黑！按 [D] 把尸体拖入右下暗角藏好'};
             if(n3&&n3.draggedBy==null&&n3.bodyX>=60.5&&n3.bodyY>=54.5)G.tutHidBody=true;
             G.tutPowerDelay=(G.tutPowerDelay||0)+dt;
-            if(n1&&G.tutPowerDelay>1.2)moveNpc(n1,55,54,moveSpeed(n1));
-            if(n2&&G.tutPowerDelay>2.8)moveNpc(n2,56,55,moveSpeed(n2));
+            if(n1&&G.tutPowerDelay>0.8)moveNpc(n1,me.x,me.y,moveSpeed(n1)*0.8);
+            if(n2&&G.tutPowerDelay>2.0)moveNpc(n2,me.x,me.y,moveSpeed(n2)*0.8);
           }else{
             if(n1&&n1.alive)if(moveNpc(n1,n1._tutDir?48:41,54,moveSpeed(n1)))n1._tutDir=!n1._tutDir;
             if(n2&&n2.alive)if(moveNpc(n2,n2._tutDir?40:46,55,moveSpeed(n2)))n2._tutDir=!n2._tutDir;
@@ -1627,11 +1629,13 @@
               if(G.lightState===2)pullBreaker(n2);
               toast('预设人机合上配电室电闸 · 全船恢复灯光！');
             }
+          }else if(G.tutBreakerRestored&&n2&&n2.alive){
+            moveNpc(n2,me.x,me.y,moveSpeed(n2)*0.75);
           }
         }else if(st===6){
           if(!G.tutDraggedOut){
-            if(n2&&n2.alive)moveNpc(n2,78,74,moveSpeed(n2)*0.45);
-            if(n3&&n3.alive)moveNpc(n3,78,71,moveSpeed(n3)*0.45);
+            if(n2&&n2.alive)moveNpc(n2,me.x,me.y,moveSpeed(n2)*0.45);
+            if(n3&&n3.alive)moveNpc(n3,me.x,me.y,moveSpeed(n3)*0.4);
             G.tutAlien6T=Math.max(0,(G.tutAlien6T||0)-dt);
             if(n1&&n1.draggedBy===me.i&&Math.hypot(n1.x-76,n1.y-84)>=2.6){
               G.tutDraggedOut=true;me.knife=1;me.knifeCD=0;
@@ -1641,18 +1645,22 @@
             }else if(!n1||!n1.downed||G.tutAlien6T<=0){
               toast('超时未能拖开伤员，无人机已完成救援！重置医疗间门口重来');
               me.x=64.5;me.y=84;me.path=null;if(G.drag!=null)releaseDrag();
+              me.knife=1;me.knifeCD=0;me._pipeCD=0;me.rushT=0;me.redT=0;me.doing=0;me._doing=null;
               G.tutAlien6T=20;G.tutDraggedOut=false;G.medbotDead=false;G.medbotLeft=2;G.medbotT=0;G.medbotCD=0;
               if(n1){n1.alive=true;n1.downed=true;n1.draggedBy=null;n1.searched=false;n1.medkit=1;n1.qual=1;n1.x=76;n1.y=84;}
+              if(n2){n2.x=78;n2.y=68;n2.path=null;}
+              if(n3){n3.x=78;n3.y=66;n3.path=null;}
             }
           }else if(G.medbotDead&&n1&&n1.searched){
             const pipe=M.pipes.find(q=>q.room==='med');
             if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'快！上方来人了，赶在被发现前钻医疗间管道跑路'};
             if(n2&&roomIdAt(me.x,me.y)!=='bridge'){
-              moveNpc(n2,78,82,moveSpeed(n2)*0.82);
-              if(n3)moveNpc(n3,78,79,moveSpeed(n3)*0.75);
+              moveNpc(n2,me.x,me.y,moveSpeed(n2)*0.8);
+              if(n3)moveNpc(n3,me.x,me.y,moveSpeed(n3)*0.72);
               if(aiCanSee(n2,me.x,me.y,12)||(n3&&aiCanSee(n3,me.x,me.y,12))){
                 toast('被从医疗间上方赶来的人发现！重置回医疗间门口重来');
                 me.x=64.5;me.y=84;me.path=null;if(G.drag!=null)releaseDrag();
+                me.knife=1;me.knifeCD=0;me._pipeCD=0;me.rushT=0;me.redT=0;me.doing=0;me._doing=null;
                 G.tutAlien6T=20;G.tutDraggedOut=false;G.medbotDead=false;G.medbotLeft=2;G.medbotT=0;G.medbotCD=0;
                 if(n1){n1.alive=true;n1.downed=true;n1.draggedBy=null;n1.searched=false;n1.medkit=1;n1.qual=1;n1.x=76;n1.y=84;}
                 n2.x=78;n2.y=68;n2.path=null;
@@ -1684,8 +1692,8 @@
             moveNpc(n4,me.x,me.y,moveSpeed(n4)*0.82);
             if(Math.hypot(n4.x-me.x,n4.y-me.y)<=1.45){
               toast('被内鬼刀到了！已重置回娱乐室门口，再试一次躲避 6 秒');
-              me.x=103;me.y=60.2;me.path=null;
-              n4.x=109;n4.y=53;n4.path=null;
+              me.x=103;me.y=60.2;me.path=null;me.doing=0;me._doing=null;me.stunT=0;
+              n4.x=109;n4.y=53;n4.path=null;n4.knife=1;n4.knifeCD=0;
               G.tutChaseT=0;
             }
           }
@@ -4317,6 +4325,8 @@
         G.tutPipeRooms=null;
         G.tutLockedDoors=null;
         G.tutOpenRooms={bridge:1,transit:1,med:1,armory:1,fun:1,cam:1};
+        me.doing=0;me._doing=null;me.stunT=0;me.rushT=0;me.redT=0;me.pipeRushT=0;me._pipeCD=0;
+        if(G.drag!=null)releaseDrag();
         const pool=G.agents.filter(a=>a!==me).slice(0,4);
         const n1=pool[0],n2=pool[1],n3=pool[2],n4=pool[3];
         const resetNpc=(a,alive,downed,alien,x,y)=>{
