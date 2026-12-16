@@ -27,10 +27,30 @@
   @keyframes hpulse{0%,100%{opacity:.45}50%{opacity:1}}
   #pick h1{font-size:clamp(24px,3vw,36px);font-weight:500;letter-spacing:9px;color:#F0C674;
     line-height:1.15;margin:0}
-  #pick .sub{font-size:12px;line-height:1.85;color:#7C8798;max-width:33em;margin:0}
-  #pick .sub b{color:#A9B6C6;font-weight:500}
-  /* 对局模式切换（2026-11-21 用户裁定：从身份卡列表里提出来，放到卡片上方） */
-  #pick .modebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+  /* 教程引导卡（替换左上角长文本，引导新手直接开始） */
+  #pick .tut-card{margin-top:10px;padding:11px 13px;border:1px solid rgba(240,198,116,.38);
+    border-radius:11px;background:rgba(15,22,32,.88);display:flex;flex-direction:column;gap:8px;
+    box-shadow:0 0 22px -12px rgba(240,198,116,.45)}
+  #pick .tut-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #pick .tut-title{font-size:13px;font-weight:600;letter-spacing:1px;color:#F0C674;display:flex;align-items:center;gap:6px}
+  #pick .tut-badge{font-size:9.5px;padding:1px 6px;border-radius:999px;border:1px solid rgba(240,198,116,.45);
+    color:#F0C674;letter-spacing:1px}
+  #pick .tut-desc{font-size:11px;line-height:1.65;color:#9BA8B8;margin:0}
+  #pick .tut-acts{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+  #pick .tut-go{padding:7px 12px;border:none;border-radius:8px;background:#F0C674;color:#0A0E14;
+    font:600 11.5px/1 inherit;letter-spacing:.8px;cursor:pointer;transition:.16s}
+  #pick .tut-go:hover{filter:brightness(1.07)}
+  #pick .tut-sec{padding:7px 11px;border:1px solid #2A3544;border-radius:8px;background:#101824;
+    color:#D6E0EC;font:500 11px/1 inherit;cursor:pointer;transition:.16s}
+  #pick .tut-sec:hover{border-color:#7FD3F0;color:#fff}
+  #pick .tut-chk{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:10.5px;color:#8A98AA;cursor:pointer}
+  #pick .tut-chk input{accent-color:#F0C674;cursor:pointer}
+  /* 对局模式切换（经典 / 盲鬼 / 联机开发中） */
+  #pick .modebar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 10px}
+  #pick .mode.mode-dev{opacity:.68;border-style:dashed;cursor:not-allowed}
+  #pick .mode.mode-dev:hover{border-color:#3A4759;background:rgba(13,18,26,.72)}
+  #pick .mode .dev-pill{font-style:normal;font-size:9px;padding:1px 5px;margin-left:4px;
+    border-radius:999px;border:1px solid #4E5A69;color:#9BA8B8;letter-spacing:.5px;vertical-align:middle}
   #pick .mode{display:flex;flex-direction:column;gap:2px;align-items:flex-start;
     padding:9px 12px;border:1px solid #232C39;border-radius:11px;
     background:rgba(13,18,26,.72);cursor:pointer;transition:.18s;text-align:left;
@@ -292,21 +312,31 @@
 <div id="pick">
   <section class="panel">
     <div class="brand">
-      <div class="mark"><i></i>RETURN LOG · 正式版 · <span data-version>返航录V2.0</span></div>
+      <div class="mark"><i></i>RETURN LOG · 正式版 · <span data-version>返航录V2.2.3</span></div>
       <h1>新 返 航 录</h1>
-      <p class="sub">同一艘船上，人类与内鬼共处 —— <b>经典局 15 人 3 鬼</b>（三名内鬼互相认脸）、
-        <b>盲鬼局 15 人 4 鬼</b>（互不相识）。
-        白天在会议桌前凭证据投票，夜里在手电照不到的地方被出刀。
-        修满 <b>45 分</b>返航，或者一个人都回不去。</p>
+      <div class="tut-card" id="home-tut-card">
+        <div class="tut-top">
+          <div class="tut-title">新手教程 · 1 分钟上手 <span class="tut-badge">推荐</span></div>
+          <label class="tut-chk"><input type="checkbox" id="home-auto-guide" checked><span>首次开局轻引导</span></label>
+        </div>
+        <p class="tut-desc">先试 1 分钟交互训练关，或翻看 4 页图文速览，快速掌握视野声纹、申请单补给、自救与破坏。</p>
+        <div class="tut-acts">
+          <button type="button" class="tut-go" id="btn-tut-train">开始训练关</button>
+          <button type="button" class="tut-sec" id="btn-tut-guide">4 页图文指南</button>
+        </div>
+      </div>
     </div>
 
     <div class="modecap">对 局 模 式</div>
     <div class="modebar" id="home-mode">
       <button class="mode sel" style="--acc:#F0A26B" data-mode="trio">
-        <b>经 典 局</b><span>15 人 · 3 内鬼 · 三名内鬼互相认脸</span>
+        <b>经 典 局</b><span>15 人 · 3 内鬼 · 互相认脸</span>
       </button>
       <button class="mode" style="--acc:#8FA6C0" data-mode="classic">
-        <b>盲 鬼 局</b><span>15 人 · 4 内鬼 · 开局互不相识</span>
+        <b>盲 鬼 局</b><span>15 人 · 4 内鬼 · 互不相识</span>
+      </button>
+      <button class="mode mode-dev" style="--acc:#6D7C8D" data-mode="online" aria-disabled="true" title="联机模式正在开发中">
+        <b>联 机 模 式<i class="dev-pill">开发中</i></b><span>多人实时联机 · 筹备中</span>
       </button>
     </div>
     <div class="roles" id="home-roles">
@@ -449,6 +479,7 @@
 <script src="js/view/render.js?v=20261129e"></script>
 <script src="js/ui/mobile.js?v=20261130f"></script>
 <script src="js/game.js?v=20261130f"></script>
+<script src="js/ui/tutorial.js"></script>
 <script src="js/main.js"></script>
 <script src="js/ui/home.js?v=20261129e"></script>
 <script src="js/ui/replay.js"></script>

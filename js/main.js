@@ -189,6 +189,15 @@
   function selectMode(el) {
     var m = el.getAttribute('data-mode');
     if (!m) return;
+    if (m === 'online') {
+      var loadTxt = $('home-load-txt');
+      var loadBox = $('home-load');
+      if (loadBox && loadTxt) {
+        loadBox.hidden = false;
+        loadTxt.textContent = '联机模式正在开发中，敬请期待（当前请体验单人经典/盲鬼模式）';
+      }
+      return;
+    }
     pickedMode = (m === 'trio') ? 'trio' : 'classic';
     document.querySelectorAll('[data-mode]').forEach(function (x) {
       x.classList.toggle('sel', x === el);

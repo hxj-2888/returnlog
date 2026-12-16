@@ -110,7 +110,7 @@
     /* 'trio' 作为一键入口：玩家固定异形 + trio 模式（互认只有异形侧能感知） */
     GAME_MODE = (mode === 'trio' || role === 'trio') ? 'trio' : 'classic';
     ROLE_WANT = (role === 'alien' || role === 'trio') ? 'alien'
-      : (role === 'spect' ? 'spect' : (role === 'design' ? 'design' : 'human'));
+      : (role === 'spect' ? 'spect' : (role === 'design' ? 'design' : (role === 'tutorial' ? 'tutorial' : 'human')));
     ROLE_ROSTER = (roster && typeof roster === 'object') ? {
       me: String(roster.me || '').slice(0, 12),
       ai: Array.isArray(roster.ai)
@@ -138,6 +138,7 @@
   }
 
   function stop() {
+    if (global.SKTutorial && global.SKTutorial.onGameStop) global.SKTutorial.onGameStop();
     if (shutdown) { try { shutdown(); } catch (e) {} shutdown = null; }
     if (global.SKReplay && global.SKReplay.isOpen && global.SKReplay.isOpen()) global.SKReplay.close();
     const r = document.getElementById('v3-root');
@@ -388,6 +389,26 @@
       /* 号召力（2026-11-03 用户裁定）：每局抽一次，重尾、两端不截断 ——
          可能一个人都不听，也可能全船都听。没有领袖时为 0（不影响任何人）。 */
       const leaderCharisma=leader==null?0:SKSanity.rollCharisma(Math.random);
+      if(ROLE_WANT==='tutorial'){
+        me.alien=false; me.knife=0;
+        const spots=bridgeSpawnSpots(br,3);
+        if(spots[0]){me.x=spots[0][0];me.y=spots[0][1];}
+        for(let i=0;i<agents.length;i++){
+          const ag=agents[i];
+          if(ag===me)continue;
+          if(ag.i===((meIdx+1)%agents.length)){
+            ag.alien=false;ag.alive=true;ag.downed=true;ag.downAt=0;ag.medkit=0;
+            const p1=spots[1]||[me.x+2.2,me.y];
+            ag.x=p1[0];ag.y=p1[1];ag.downX=p1[0];ag.downY=p1[1];ag.downRoom='bridge';
+          }else if(ag.i===((meIdx+2)%agents.length)){
+            ag.alien=false;ag.alive=true;ag.downed=false;
+            const p2=spots[2]||[me.x-2.2,me.y];
+            ag.x=p2[0];ag.y=p2[1];
+          }else{
+            ag.alive=false;ag.exiled=true;ag.downed=false;ag.ghost=false;
+          }
+        }
+      }
       G={agents,me,mode:GAME_MODE,leader,leaderCharisma,night:1,t:NIGHT,prog:0,over:null,overWhy:'',meet:null,
          priorT:null,priorTPrev:null,
          /* pointDone：任务点 → 最近一次被完成的模拟时刻。异形"假装做任务"要避开
@@ -415,6 +436,7 @@
            世界不推进（夜钟/AI/会议/结算全停），15 席位不绘制，
            本人按幽灵口径穿墙飞行，26 个任务点与 8 个管道口全部开放交互。 */
          designMode:(ROLE_WANT==='design'),
+         tutorialMode:(ROLE_WANT==='tutorial'),
          events:[],frames:[],playT:0,_frameAcc:0,
         /* 局内统计（2026-10-31）：医疗无人机救治 / 医疗包施救 / 幽灵任务 / 幽灵修故障。
            只累加、不参与任何判定，供结束页与复盘报告读取。 */
@@ -459,12 +481,13 @@
       syncDevUi();
       /* 设计者局连相位时钟都不建：夜钟不走是模式定义的一部分，
          不留一个"建了但不用"的 phase 给暂停补偿/门禁去猜。 */
-      if(G.designMode){
+      if(G.designMode||G.tutorialMode){
         G.t=NIGHT;
       }else if(TEST){
         G.t=NIGHT;
         G.phase=SKClock.newPhase('night',performance.now(),NIGHT*1000);
       }else setTimeout(()=>openMeeting('pre',null,null),60);
+      if(global.SKTutorial&&global.SKTutorial.onGameStart)global.SKTutorial.onGameStart(G);
       /* 门禁探针一次性：下一局回默认口径。 */
       SEAT_FORCE=null; ROSTER_FORCE=null;
       recomputePrior();
@@ -1526,6 +1549,8 @@
       if(G.simMode){
         G.simT=Math.max(0,(G.simT==null?NIGHT:G.simT)-dt);
         G.t=G.simT;
+      }else if(G.tutorialMode){
+        G.t=NIGHT;
       }else if(!DZ){
         if(!G.phase) G.phase=SKClock.newPhase('night',performance.now(),NIGHT*1000);
         G.t=SKClock.remaining(G.phase,performance.now())/1000;
@@ -1621,7 +1646,7 @@
         SKTouch.sync(G,{items,nearBody});
       }
       // AI：死者变幽灵（只给幽灵/DEV 看，活人看不到就不必模拟）
-      if(!DZ)for(const a of G.agents){
+      if(!DZ&&!G.tutorialMode)for(const a of G.agents){
         if(a===me&&!G.spectMode)continue;
         if(!a.alive){ aiGhost(a,dt); continue; }
         if(a.downed){ aiDowned(a,dt); continue; }
@@ -1649,6 +1674,7 @@
         if(Math.hypot(a.x-ox0,a.y-oy0)<1e-4)a.moving=false;
         if(G.simDebug&&G.simMode)console.log('SIM ai done '+a.i);
       }
+      if(global.SKTutorial&&global.SKTutorial.tick)global.SKTutorial.tick(G);
       tickActs(dt);
       if(!DZ){
         G.trackT=(G.trackT||0)+dt;
@@ -4054,6 +4080,15 @@
       getFpsEnabled:()=>!!FPS.on,
       setSpectDev:v=>{ if(G){ G.spectDev=!!v; syncDevUi(); } },
       getSpectDev:()=>G?G.spectDev!==false:true,
+      setTutorialRole:isAlien=>{
+        if(!G||!G.tutorialMode||!G.me)return;
+        G.me.alien=!!isAlien;
+        G.me.knife=isAlien?1:0;
+        G.me.knifeCD=0;
+        G.me.sabUsed=false;
+        syncHud();
+        toast(isAlien?'已切换为内鬼：可试出刀 [A] / 钻管道 [W] / 破坏 [H]':'已切换为人类');
+      },
       togglePauseGame:()=>{ if(G&&!G.over&&!G.meet&&!G.inspect) togglePause(); },
       isPaused:()=>!!(G&&G.paused),
       playSfx:n=>{ const f=SND[n]; if(typeof f==='function'){try{f(0.8);}catch(e){}} }
