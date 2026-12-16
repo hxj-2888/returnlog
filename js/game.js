@@ -1564,6 +1564,7 @@
             }
           }
           if(n1&&(n1.downed||!n1.alive))G.tutKilledWh=true;
+          else if(n1)G.tutTarget={x:n1.x,y:n1.y,noRing:true,label:'追杀仓库落单目标'};
           const exits=[
             {a:n2,t:0.2,x:36.8,y:30.0},
             {a:n3,t:2.0,x:69.4,y:30.0},
@@ -1593,7 +1594,7 @@
               if(n2){n2.x=41;n2.y=9;n2.path=null;}
               if(n3){n3.x=60;n3.y=11;n3.path=null;}
               if(n4){n4.x=43;n4.y=11;n4.path=null;}
-              G.tutTarget={x:38,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀目标并钻管道'};
+              G.tutTarget={x:38,y:8.5,noRing:true,label:'等 3 名船员陆续走出两侧通道后，追杀目标并钻管道'};
             }
           }
         }else if(st===3){
@@ -1640,7 +1641,7 @@
               G.tutDraggedOut=true;me.knife=1;me.knifeCD=0;
               toast('成功打断无人机！刀已冷却好：搜尸偷物资并刀掉无人机');
               const mb=G.bots&&G.bots.medbot;
-              G.tutTarget=mb?{x:mb.x,y:mb.y,label:'[S] 搜尸偷物资 + [A] 刀掉无人机，再钻医疗间管道'}:G.tutTarget;
+              G.tutTarget=mb?{x:mb.x,y:mb.y,noRing:true,label:'[S] 搜尸偷物资 + [A] 刀掉无人机，再钻医疗间管道'}:G.tutTarget;
             }else if(!n1||!n1.downed||G.tutAlien6T<=0){
               toast('超时未能拖开伤员，无人机已完成救援！重置医疗间门口重来');
               me.x=64.5;me.y=84;me.path=null;if(G.drag!=null)releaseDrag();
@@ -1650,6 +1651,9 @@
               if(n2){n2.x=78;n2.y=68;n2.path=null;}
               if(n3){n3.x=78;n3.y=66;n3.path=null;}
             }
+          }else if(!G.medbotDead){
+            const mb=G.bots&&G.bots.medbot;
+            if(mb)G.tutTarget={x:mb.x,y:mb.y,noRing:true,label:'[S] 搜尸偷物资 + [A] 刀掉医疗无人机'};
           }else if(G.medbotDead&&n1&&n1.searched){
             const pipe=M.pipes.find(q=>q.room==='med');
             if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'快！上方来人了，赶在被发现前钻医疗间管道跑路'};
@@ -1681,7 +1685,7 @@
             const tx=n3._tutDir?106.5:100.5;
             if(moveNpc(n3,tx,68.0,moveSpeed(n3)*0.85))n3._tutDir=!n3._tutDir;
           }
-          if((me.bullet|0)>=1&&n3)G.tutTarget={x:n3.x,y:n3.y,label:'瞄准开阔地的内鬼靶子按 [B] 开枪击倒'};
+          if((me.bullet|0)>=1&&n3)G.tutTarget={x:n3.x,y:n3.y,noRing:true,label:'瞄准开阔地的内鬼靶子按 [B] 开枪击倒'};
         }else if(st===6&&G.tutorialChase){
           if(roomIdAt(me.x,me.y)==='fun'){
             G.tutTarget=null;
@@ -4370,7 +4374,7 @@
             resetNpc(n3,true,false,false,60,11);
             resetNpc(n4,true,false,false,43,11);
             parkRest([n1,n2,n3,n4]);
-            G.tutTarget={x:38,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀目标并钻管道'};
+            G.tutTarget={x:38,y:8.5,noRing:true,label:'等 3 名船员陆续走出两侧通道后，追杀目标并钻管道'};
           }else if(stage===2){
             G.tutOpenRooms={engine:1};
             me.knife=0;me.knifeCD=45;me.sabUsed=false;

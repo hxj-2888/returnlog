@@ -1664,15 +1664,17 @@
       }
       if(G.tutorialMode&&G.tutTarget){
         const tt=G.tutTarget;
-        ctx.save();
-        ctx.strokeStyle='rgba(240,198,116,'+(0.5+0.35*Math.sin(T*5)).toFixed(2)+')';
-        ctx.lineWidth=2.5;ctx.setLineDash([8,5]);ctx.lineDashOffset=-T*18;
-        ctx.beginPath();ctx.arc(SX(tt.x),SY(tt.y),1.4*VIEW.s,0,7);ctx.stroke();
-        ctx.restore();
-        ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.lineWidth=3.5;ctx.strokeStyle='rgba(8,10,16,.9)';
-        ctx.strokeText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-1.8*VIEW.s);
-        ctx.fillStyle='#F0C674';ctx.fillText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-1.8*VIEW.s);
+        if(!tt.noRing){
+          ctx.save();
+          ctx.strokeStyle='rgba(240,198,116,'+(0.5+0.35*Math.sin(T*5)).toFixed(2)+')';
+          ctx.lineWidth=2.5;ctx.setLineDash([8,5]);ctx.lineDashOffset=-T*18;
+          ctx.beginPath();ctx.arc(SX(tt.x),SY(tt.y),1.4*VIEW.s,0,7);ctx.stroke();
+          ctx.restore();
+          ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.lineWidth=3.5;ctx.strokeStyle='rgba(8,10,16,.9)';
+          ctx.strokeText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-1.8*VIEW.s);
+          ctx.fillStyle='#F0C674';ctx.fillText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-1.8*VIEW.s);
+        }
         /* 人物脚下指示箭头：紧贴玩家脚底指向目标方向 */
         const dx=tt.x-me.x, dy=tt.y-me.y, dist=Math.hypot(dx,dy);
         if(dist>1.1){
