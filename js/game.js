@@ -3173,7 +3173,7 @@
     cv.addEventListener('mousemove',e=>{if(DEAD||!G)return;if(global.SKTouch&&SKTouch.isTouchMode())return;G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);});
     
     /* ---------------- HUD（已拆至 js/view/hud.js#SKHud） ---------------- */
-    const _hudCtx={getG:()=>G,M,isSim:()=>SIM_RUN,winPts:WIN_PTS,ghostTaskCap:GHOST_TASK_CAP,roomNameById,seatNo};
+    const _hudCtx={getG:()=>G,M,isSim:()=>SIM_RUN,winPts:WIN_PTS,ghostTaskCap:GHOST_TASK_CAP,roomNameById,seatNo,knifeLockLeft};
     function renderTaskList(){ return SKHud.renderTaskList(_hudCtx); }
     function syncHud(){ return SKHud.sync(_hudCtx); }
     document.getElementById('m-send').onclick=()=>sendPlayerSpeech(

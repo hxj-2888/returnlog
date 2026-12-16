@@ -101,6 +101,36 @@
     hudText('bl', G.me.bullet);
     hudText('md', G.me.medkit);
     hudText('rp', Math.max(0, G.me.reportLeft | 0));
+    const kw = hudEl('knife-wrap');
+    const kf = hudEl('kf');
+    const showKnife = !!(G.me.alien && G.me.alive && !spectator && !G.designMode);
+    if (kw) kw.classList.toggle('hide', !showKnife);
+    let knifeTag = '';
+    if (showKnife) {
+      const lock = ctx.knifeLockLeft ? ctx.knifeLockLeft() : 0;
+      const kCount = G.me.knife | 0;
+      let kTxt = '', kCol = '';
+      if (kCount >= 1) {
+        if (lock > 0) {
+          kTxt = '禁刀 ' + Math.ceil(lock) + 's';
+          kCol = '#F0C674';
+          knifeTag = '开夜禁刀 ' + Math.ceil(lock) + 's';
+        } else {
+          kTxt = kCount > 1 ? ('就绪×' + kCount) : '就绪';
+          kCol = '#57DB70';
+          knifeTag = kCount > 1 ? ('就绪×' + kCount) : '就绪';
+        }
+      } else {
+        const cd = Math.max(0, Math.ceil(G.me.knifeCD || 0));
+        kTxt = '冷却 ' + cd + 's';
+        kCol = '#FF8A80';
+        knifeTag = '冷却 ' + cd + 's';
+      }
+      if (kf) {
+        hudText('kf', kTxt);
+        if (kf.style.color !== kCol) kf.style.color = kCol;
+      }
+    }
     const mtEl = hudEl('mt');
     if (mtEl) {
       hudText('mt', Math.max(0, (G.nightMeets || 0)));
@@ -176,7 +206,7 @@
                   : (G.me.detained
                     ? '被保安机器人锁住：' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + ' 秒后自动释放 · 不能移动'
                     : (G.me.alien
-                      ? '移动=点击地面 · W 交互/钻道 · A 出刀 · B 开枪 · H 破坏 · R 报告 · S 搜尸 · D 拖/放 · ESC 暂停'
+                      ? '移动=点击地面 · W 交互/钻道 · A 出刀(' + (knifeTag || '就绪') + ') · B 开枪 · H 破坏 · R 报告 · S 搜尸 · D 拖/放 · ESC 暂停'
                       : '移动=点击地面 · W 交互（多目标按 1-9） · R 报告 · S 搜尸 · D 拖/放 · F 施救 · B 开枪 · ESC 暂停'))))))));
       if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)
         t = '复苏瘫痪中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
