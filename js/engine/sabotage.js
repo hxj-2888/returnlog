@@ -163,7 +163,7 @@
       G.fx.push({ type: 'spark', x: sp.x, y: sp.y, t: 1.6, dur: 1.6 });
       G.fx.push({ type: 'alarm', x: sp.x, y: sp.y, t: 2.8, dur: 2.8 });
       if (G.tutorialMode && a === G.me && typeof global !== 'undefined') {
-        toast('破坏生效：「' + sp.label + '」断电 ' + SAB_TIME + 's · 门锁封控 · 超时扣 3 分');
+        toast('破坏生效：「' + sp.label + '」断电 ' + SAB_TIME + 's · 门锁封控 · 超时扣 ' + SKSanity.WIN.faultPenalty + ' 分');
       }
       hear(sp.x, sp.y, 'power', 1.0);
       if (SND) SND.sabotage();
@@ -176,7 +176,7 @@
       }
       aiHear('sabotage', sp.x, sp.y, 20, { actor: a });
       envNotice('fault', sp.x, sp.y, 0.55);
-      toast('警报：' + roomNameById(rid) + '「' + sp.label + '」被损毁 · 40 秒内修复，否则维修进度 -3');
+      toast('警报：' + roomNameById(rid) + '「' + sp.label + '」被损毁 · ' + SAB_TIME + ' 秒内修复，否则维修进度 -' + SKSanity.WIN.faultPenalty);
       return true;
     }
 
@@ -337,7 +337,7 @@
           G.fx.push({ type: 'alarm', x: d.x, y: d.y, t: 1.4, dur: 1.4 });
           G.fx.push({ type: 'spark', x: d.x, y: d.y, t: 1.0, dur: 1.0 });
           hear(d.x, d.y, 'power', 1.0);
-          toast('故障未修复：' + roomNameById(d.room) + '「' + d.label + '」· 维修进度 -5');
+          toast('故障未修复：' + roomNameById(d.room) + '「' + d.label + '」· 维修进度 -' + SKSanity.WIN.faultPenalty);
         }
         G.dmg.splice(i, 1);
         for (const a of G.agents) {

@@ -2779,7 +2779,7 @@
       const out=[],ghost=!me.alive&&!DZ,ml=DZ?M.points.map((p,i)=>i):me.tasks.slice(me.tIdx);
       const fd=nearDmg(me);
       if(fd&&(!ghost||!me.alien))out.push({id:'fix',x:fd.x,y:fd.y,short:'维修故障',
-        pill:'[W] 维修故障 '+fd.label+' 10s · 剩余 '+Math.max(0,Math.ceil(fd.left))+'s',
+        pill:'[W] 维修故障 '+fd.label+' '+FIX_TIME+'s · 剩余 '+Math.max(0,Math.ceil(fd.left))+'s',
         accent:'rgba(255,107,97,.8)',fg:'#FFB3AC',run:()=>startFix(me,fd)});
       if(!ghost){
         const pipe=nearPipe(me);
@@ -2840,7 +2840,7 @@
             pill:'[R] 报告尸体 · 立即开会',accent:'rgba(255,107,97,.75)',fg:'#FFB3AC',
             run:()=>tryReport()});
           if(nb.alive&&nb.downed&&me.medkit>0)out.push({id:'revive',x:bp[0],y:bp[1],short:'施救',
-            pill:'[F] 施救 5s · 消耗医疗包',accent:'rgba(63,191,140,.8)',fg:'#B9F5DA',
+            pill:'[F] 施救 '+SKSanity.STAND.revive+'s · 消耗医疗包',accent:'rgba(63,191,140,.8)',fg:'#B9F5DA',
             run:()=>rescue()});
         }
       }
