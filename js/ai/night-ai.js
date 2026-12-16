@@ -1061,20 +1061,20 @@
       }
       /* 已经在拖人：人进了医疗间就松手（无人机会自己飞过来）；高威胁追逐概率打断拖拽逃命；拖拽中状态失效就松手 */
       /* 发现高敌对单位正在自救且周围安全 → 主动拖拽打断其自救 */
-      if(!a.drag&&interruptHostileSelfRevive(a,dt))return;
+      if(!a.drag&&interruptHostileSelfRevive(a,dt))return true;
       if(a.drag!=null&&a._dragHostile!=null&&a.drag===a._dragHostile){
         const v=G.agents[a.drag];
         a._dragHostileT=(a._dragHostileT||0)-dt;
         const seen=watchersAt(a,a.x,a.y,6.5).filter(w=>!isMate(a,w.i));
         if(!v||!v.alive||!v.downed||a._dragHostileT<=0||(seen.length&&a._dragHostileT<=(SKSanity.SUPPLY.interruptDragT||3)-0.6)){
-          releaseDragBy(a,true);return;
+          releaseDragBy(a,true);return false;
         }
         if(!a.path||!a.path.length){
           const spot=hideSpotFor(roomIdAt(a.x,a.y));
           if(spot)walkTo(a,spot[0],spot[1]);
         }
         if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
-        return;
+        return true;
       }
       if(a.drag!=null){
         const ctDrag=chaseThreat(a);
@@ -2029,20 +2029,20 @@
       if(!a||!a.alien||a.doing>0)return false;
       /* 若正在拖着已知濒死队友前往医疗间：送达后放下交给医疗机器人 */
       /* 发现高敌对单位正在自救且周围安全 → 主动拖拽打断其自救 */
-      if(!a.drag&&interruptHostileSelfRevive(a,dt))return;
+      if(!a.drag&&interruptHostileSelfRevive(a,dt))return true;
       if(a.drag!=null&&a._dragHostile!=null&&a.drag===a._dragHostile){
         const v=G.agents[a.drag];
         a._dragHostileT=(a._dragHostileT||0)-dt;
         const seen=watchersAt(a,a.x,a.y,6.5).filter(w=>!isMate(a,w.i));
         if(!v||!v.alive||!v.downed||a._dragHostileT<=0||(seen.length&&a._dragHostileT<=(SKSanity.SUPPLY.interruptDragT||3)-0.6)){
-          releaseDragBy(a,true);return;
+          releaseDragBy(a,true);return false;
         }
         if(!a.path||!a.path.length){
           const spot=hideSpotFor(roomIdAt(a.x,a.y));
           if(spot)walkTo(a,spot[0],spot[1]);
         }
         if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
-        return;
+        return true;
       }
       if(a.drag!=null){
         const dv=G.agents[a.drag];
@@ -2748,20 +2748,20 @@
       /* 正在拖尸：先拖到藏尸点；若活人贴脸且看得见，松手应战。
          计划性的破坏技优先于机会性的藏尸，所以这一段排在破坏之后。 */
       /* 发现高敌对单位正在自救且周围安全 → 主动拖拽打断其自救 */
-      if(!a.drag&&interruptHostileSelfRevive(a,dt))return;
+      if(!a.drag&&interruptHostileSelfRevive(a,dt))return true;
       if(a.drag!=null&&a._dragHostile!=null&&a.drag===a._dragHostile){
         const v=G.agents[a.drag];
         a._dragHostileT=(a._dragHostileT||0)-dt;
         const seen=watchersAt(a,a.x,a.y,6.5).filter(w=>!isMate(a,w.i));
         if(!v||!v.alive||!v.downed||a._dragHostileT<=0||(seen.length&&a._dragHostileT<=(SKSanity.SUPPLY.interruptDragT||3)-0.6)){
-          releaseDragBy(a,true);return;
+          releaseDragBy(a,true);return false;
         }
         if(!a.path||!a.path.length){
           const spot=hideSpotFor(roomIdAt(a.x,a.y));
           if(spot)walkTo(a,spot[0],spot[1]);
         }
         if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
-        return;
+        return true;
       }
       if(a.drag!=null){
         const ctDragA=chaseThreat(a);
