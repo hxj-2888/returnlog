@@ -427,9 +427,9 @@
     var roleBtn = '';
     var nextTxt = (state.idx + 1 >= total) ? '完成教程' : '下一步';
     var exitTxt = state.isTrain ? '结束训练' : '跳过教程';
-    var prevBtn = state.isTrain && state.idx > 0
-      ? '<button type="button" class="tg-btn th-b" id="th-prev">上一步</button>'
-      : '';
+    var navBtns = state.isTrain
+      ? ''
+      : ('<button type="button" class="th-b" id="th-next">' + nextTxt + '</button>');
     hud.innerHTML =
       '<div class="th-box">' +
       '  <div class="th-top">' +
@@ -439,19 +439,10 @@
       '  </div>' +
       '  <p class="th-desc">' + st.desc + '</p>' +
       '  <div class="th-acts"><span class="th-cond">' + st.cond + '</span>' +
-      '    <div class="th-btns">' + roleBtn + prevBtn +
-      '      <button type="button" class="th-b" id="th-next">' + nextTxt + '</button>' +
+      '    <div class="th-btns">' + roleBtn + navBtns +
       '    </div>' +
       '  </div>' +
       '</div>';
-    var btnPrev = hud.querySelector('#th-prev');
-    if (btnPrev) btnPrev.onclick = function () {
-      if (state.idx > 0) {
-        state.idx--;
-        if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(state.idx + 1, true);
-        renderHud(G);
-      }
-    };
     hud.querySelector('#th-exit').onclick = function () {
       if (state.isTrain && global.SKV3 && global.SKV3.stop) {
         onGameStop();
@@ -460,7 +451,8 @@
         finishTut(G);
       }
     };
-    hud.querySelector('#th-next').onclick = function () {
+    var btnNext = hud.querySelector('#th-next');
+    if (btnNext) btnNext.onclick = function () {
       state.idx++;
       if (state.idx >= state.steps.length) finishTut(G);
       else {

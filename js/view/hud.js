@@ -30,6 +30,12 @@
     const M = ctx.M;
     const box = document.getElementById('tasks');
     if (!box || !G) return;
+    if (G.tutorialMode && (!G.me || !G.me.tasks || !G.me.tasks.length)) {
+      box.style.display = 'none';
+      G.taskKey = 'tut-empty';
+      return;
+    }
+    box.style.display = '';
     const me = G.me, key = me.tIdx + '|' + me.tasks.join(',');
     if (G.designMode) {
       const dk = 'design|' + M.points.length;
