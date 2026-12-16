@@ -774,10 +774,10 @@
     rail.appendChild(fill);
     const stage = el('div', 'lever-stage');
     const bg = el('img', 'lever-bg');
-    bg.src = 'assets/minigame/panel-breaker.png';
+    bg.src = 'assets/minigame/panel-breaker.webp';
     bg.alt = '配电室电闸';
     const armImg = el('img', 'lever-arm-img');
-    armImg.src = 'assets/scene/v4/facility/breaker-lever.png';
+    armImg.src = 'assets/scene/v4/facility/breaker-lever.webp';
     armImg.alt = '电闸拉杆';
     const sheet = el('div', 'lever-sheet');
     const arc = el('div', 'lever-arc');

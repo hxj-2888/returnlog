@@ -62,6 +62,10 @@
   var ALIST = audioList();
 
   function ok(im) { return !!im && (im.naturalWidth ? im.naturalWidth > 0 : im.width > 0); }
+  /* 2026-12-15：CDN 前缀（Cloudflare R2 自定义域）。由 index.html 里的 window.SK_CDN_BASE 注入，
+     留空 = 全走相对路径（file:// 与 Pages 同源照旧）。CDN 首次失败后的重试一律回退本地相对路径。 */
+  var CDN = String(global.SK_CDN_BASE || '').replace(/\/+$/, '');
+  function cdnUrl(u, n) { return (CDN && !n && /^(assets|audio)\//.test(u)) ? CDN + '/' + u : u; }
   function srcUrl(src) { return /^(assets\/|audio\/|https?:|file:)/.test(src) ? src : A + src; }
 
   function notify() {
@@ -99,10 +103,14 @@
     var i = imgCount(), a = audCount();
     var total = i.total + a.total, done = i.done + a.done, failed = i.failed + a.failed;
     var pending = Math.max(0, total - done - failed);
+    /* 2026-12-15 补丁：BGM 约 3.7MB，新设备冷缓存首次下载很慢，不得拖住进场闸门；
+       仍计入 aud.total，但未结算时不算 pending，后台加载完即可用。 */
+    var bst = AST[BGM];
+    if (bst && !bst.ready && !bst.failed) pending = Math.max(0, pending - 1);
     /* 放行口径（2026-11-22）：只有底图/船壳（core）是硬门槛；其余贴图与音效
        在绘制/播放处都有回退，全部「已结算」（成功或重试用尽）即放行，
        失败项以 degraded 标出并保留重试入口 —— 单张非关键图缺失不能把整局锁死。 */
-    var ready = i.total > 0 && pending === 0 && !i.coreFailed &&
+    var ready = i.total > 0 && !i.coreFailed &&
       ok(IMG.base) && ok(IMG.hull);
     return { pct: total ? Math.floor((done + failed) * 100 / total) : 0,
       ready: ready, failed: failed, degraded: ready && failed > 0,
@@ -156,10 +164,21 @@
   function preload() {
     if (!AUDIO_START) {
       AUDIO_START = true;
-      for (var i = 0; i < ALIST.length; i++) loadAudio(ALIST[i], 0);
+      for (var i = 0; i < ALIST.length; i++) if (ALIST[i] !== BGM) loadAudio(ALIST[i], 0);
+      /* BGM 延后：等图片/音效闸门放行（或 6s 兜底）再取，避免与首屏素材抢带宽 */
+      AST[BGM] = { n: 0, ready: false, failed: false };
+      onChange(function () { var p = progress(); if (p.ready && p.pending === 0) startBgmLoad(); });
+      setTimeout(startBgmLoad, 15000);
     }
     notify();
     return progress();
+  }
+
+  var BGM_STARTED = false;
+  function startBgmLoad() {
+    if (BGM_STARTED) return;
+    BGM_STARTED = true;
+    loadAudio(BGM, 0);
   }
 
   function audioEl(src) {
@@ -207,12 +226,12 @@
       if (ASEQ[src] !== my || settled) return;
       if (el.readyState >= 3) settle(true);
       else settle(false);
-    }, 20000);
-    if (src === BGM && n === 0 && el.getAttribute('src')) {
+    }, src === BGM ? 120000 : 20000);
+    if (src === BGM && n === 0 && el.getAttribute('src') && !CDN) {
       if (el.readyState >= 4) { settle(true); return; }
       if (el.networkState !== 2) { try { el.load(); } catch (e) {} }
     } else {
-      el.src = src + (n ? '?r=' + n : '');
+      el.src = cdnUrl(src, n) + (n ? '?r=' + n : '');
       try { el.load(); } catch (e) {}
     }
     if (el.readyState >= 4) settle(true);
@@ -244,7 +263,7 @@
         if (SEQ[k] === my) loadImg(k, src, n + 1);
       }, wait);
     });
-    im.src = srcUrl(src) + (n ? '?r=' + n : '');
+    im.src = cdnUrl(srcUrl(src), n) + (n ? '?r=' + n : '');
     return im;
   }
 
@@ -293,7 +312,7 @@
     setTimeout(function () { preload(); }, 0);
   }
 
-  global.SKAssets = { IMG: IMG, SFX: SFX, BGM: BGM, loadImg: loadImg, loadOptional: loadOptional,
+  global.SKAssets = { IMG: IMG, SFX: SFX, BGM: BGM, url: function (u) { return cdnUrl(u, 0); }, loadImg: loadImg, loadOptional: loadOptional,
     rtImg: rtImg,
     mapReady: function (im) { return ok(im); }, stats: stats, retryFailed: retryFailed,
     preload: preload, progress: progress, onChange: onChange };

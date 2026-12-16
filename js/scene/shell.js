@@ -62,7 +62,7 @@
     /* ---- 地板：整间平铺 ---- */
     html += '<defs><pattern id="' + fpat + '" width="' + PT + '" height="' + PT
       + '" patternUnits="userSpaceOnUse"><image href="' + ASSET + 'tiles/' + r.floor
-      + '.png" width="' + PT + '" height="' + PT
+      + '.webp" width="' + PT + '" height="' + PT
       + '" image-rendering="pixelated"/></pattern></defs>';
     html += '<rect x="' + ox + '" y="' + oy + '" width="' + ow + '" height="' + oh
       + '" fill="url(#' + fpat + ')"/>';
@@ -97,7 +97,7 @@
          底座负责"这面墙是什么颜色"，装饰负责"上面挂了什么"，两者不能混用。
        放在这里而不是用到的地方 —— url(#…) 前向引用在部分浏览器下取不到。 */
     html += '<defs><pattern id="' + wpat + '" width="' + TILE + '" height="' + (TILE * 2)
-      + '" patternUnits="userSpaceOnUse"><image href="' + ASSET + 'tiles/wall.png" width="'
+      + '" patternUnits="userSpaceOnUse"><image href="' + ASSET + 'tiles/wall.webp" width="'
       + TILE + '" height="' + (TILE * 2) + '" image-rendering="pixelated"/></pattern></defs>';
     html += '<defs><clipPath id="' + wclip + '"><rect x="' + ox + '" y="' + oy
       + '" width="' + ow + '" height="' + (TILE * 2) + '"/></clipPath></defs>';
@@ -109,7 +109,7 @@
     for (let k = 0; k < tiles.length; k++) {
       const col = Math.round((k + 1) * nCols / (tiles.length + 1)) - 1;
       if (col < 1 || col > nCols - 2) continue;
-      html += '<image href="' + ASSET + 'tiles/' + tiles[k] + '.png" x="' + (ox + col * TILE)
+      html += '<image href="' + ASSET + 'tiles/' + tiles[k] + '.webp" x="' + (ox + col * TILE)
         + '" y="' + oy + '" width="' + TILE + '" height="' + (TILE * 2)
         + '" image-rendering="pixelated"/>';
     }
@@ -140,7 +140,7 @@
 
   function corridorHtml(M) {
     let html = '<defs><pattern id="sk-floor-corridor" width="' + TILE + '" height="' + TILE
-      + '" patternUnits="userSpaceOnUse"><image href="' + ASSET + 'tiles/floor-grate.png" width="'
+      + '" patternUnits="userSpaceOnUse"><image href="' + ASSET + 'tiles/floor-grate.webp" width="'
       + TILE + '" height="' + TILE + '" image-rendering="pixelated"/></pattern></defs>';
     html += '<g class="sk-corridors">';
     const W = M.CORRIDOR_W * TILE;

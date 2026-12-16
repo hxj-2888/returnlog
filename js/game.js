@@ -154,11 +154,11 @@
   const rtImg=SKAssets.rtImg;
   const mapReady=SKAssets.mapReady;
   const loadImg=SKAssets.loadImg;
-  const FLOOR={bridge:'cozy/tiles/floor-carpet-blue.png',ecosys:'cozy/tiles/floor-grate.png',
-    engine:'cozy/tiles/floor-grate.png',power:'cozy/tiles/floor-steel-vent.png',
-    transit:'cozy/tiles/floor-carpet-beige.png',fun:'cozy/tiles/floor-carpet-beige.png',warehouse:'cozy/tiles/floor-steel.png',
-    cam:'cozy/tiles/floor-steel-bolts.png',med:'cozy/tiles/floor-lab.png',
-    armory:'cozy/tiles/floor-hazard.png'};
+  const FLOOR={bridge:'cozy/tiles/floor-carpet-blue.webp',ecosys:'cozy/tiles/floor-grate.webp',
+    engine:'cozy/tiles/floor-grate.webp',power:'cozy/tiles/floor-steel-vent.webp',
+    transit:'cozy/tiles/floor-carpet-beige.webp',fun:'cozy/tiles/floor-carpet-beige.webp',warehouse:'cozy/tiles/floor-steel.webp',
+    cam:'cozy/tiles/floor-steel-bolts.webp',med:'cozy/tiles/floor-lab.webp',
+    armory:'cozy/tiles/floor-hazard.webp'};
   const FURN={table:'table',console:'console',pillar:'locker',tank:'cooler',tree:'plant',
     pond:'rug',machine:'rack',crate:'crate',breaker:'console',sofa:'sofa',chair:'chair',
     bed:'bed',fridge:'fridge',rack:'rack',warehouse_rack:'rack',counter:'table',plate_stack:'table',pot:'console',
@@ -194,37 +194,37 @@
   const furnSprite=k=>FURN_V2[k]||FURN[k]||'crate';
   function preloadSceneAssets(){
     /* 大图先发：base/hull 是加载页的主要耗时，先占队列再补小图 */
-    loadImg('base','v4/base-lit.png');
-    loadImg('hull','v4/hull-deck.png');
-    loadImg('door','v4/tex/door-panel.png');
+    loadImg('base','v4/base-lit.webp');
+    loadImg('hull','v4/hull-deck.webp');
+    loadImg('door','v4/tex/door-panel.webp');
     for(const k in FLOOR) loadImg('fl_'+k,FLOOR[k]);
     const FSET=new Set(Object.values(FURN));
-    for(const f of FSET) loadImg('fu_'+f,'cozy/furniture/'+f+'.png');
-    for(let i=1;i<=15;i++) loadImg('cr_'+i,'crew/crew-'+String(i).padStart(2,'0')+'.png');
+    for(const f of FSET) loadImg('fu_'+f,'cozy/furniture/'+f+'.webp');
+    for(let i=1;i<=15;i++) loadImg('cr_'+i,'crew/crew-'+String(i).padStart(2,'0')+'.webp');
     /* 设施 2.5D 贴图（tools/gen-facility-sprites.py · SDXL 出图 + 统一调色抠图）：
        与 Blender 底图共用同一套冷暗配色；未就绪时 drawFacilities 自动回退到
        原来的 Canvas 造型，file:// 冷启动也不会出现空白设施。 */
-    loadImg('fx_medbot','v4/facility/medbot.png');
-    loadImg('fx_secbot','v4/facility/secbot.png');
+    loadImg('fx_medbot','v4/facility/medbot.webp');
+    loadImg('fx_secbot','v4/facility/secbot.webp');
     /* 特效贴图（tools/gen-facility-sprites.py --fx · 纯黑底 + 加色混合）：
        完成任务 = 全息完成光环 / 维修 = 焊花。没就绪时 drawFx 自动回退矢量画法。 */
-    loadImg('fx_task','v4/facility/fx-task.png');
-    loadImg('fx_weld','v4/facility/fx-weld.png');
-    loadImg('fx_arc','v4/facility/fx-arc.png');
+    loadImg('fx_task','v4/facility/fx-task.webp');
+    loadImg('fx_weld','v4/facility/fx-weld.webp');
+    loadImg('fx_arc','v4/facility/fx-arc.webp');
     /* 补给站：tools/blender-fx.py 用 Blender 渲染（SDXL 材质 + 与底图同一台相机/同一套灯）。
        fx-weld / fx-arc 是 2×2 图集（4 帧），fx-task 是单帧。 */
-    loadImg('tool_wrench','v4/facility/tool-wrench.png');
+    loadImg('tool_wrench','v4/facility/tool-wrench.webp');
     /* 电闸拉杆（2026-11-20 用户裁定「拉电闸做一个专门的动画，就和电路维修一样」）：
        千问本地模型出图 → 白底抠图 → breaker-lever.png。拉闸/合闸时随进度扳动，
        与 tool_wrench 同一套「放大工具贴图 + 火花 + 进度弧」表现，未就绪时回退矢量画法。
        2026-11-22：该图尚未出图入仓，登记为可选贴图 —— 缺图只走矢量回退，不再卡住加载门。
        出图落盘到 assets/scene/v4/facility/breaker-lever.png 后自动生效，无需改代码。 */
-    SKAssets.loadOptional('tool_breaker_lever','v4/facility/breaker-lever.png');
-    loadImg('fx_supply_ammo','v4/facility/supply-ammo.png');
-    loadImg('fx_supply_med','v4/facility/supply-med.png');
+    SKAssets.loadOptional('tool_breaker_lever','v4/facility/breaker-lever.webp');
+    loadImg('fx_supply_ammo','v4/facility/supply-ammo.webp');
+    loadImg('fx_supply_med','v4/facility/supply-med.webp');
     /* 通风管道口（2026-11-10 写实版）：千问出百叶风口贴图 + Blender 渲染 8 舱精灵，
        边圈按 PIPE_TINT 舱室配色；不再矢量直接画。冷启动未加载完时回退暗色矩形不留白。 */
-    for(const q of MAP.pipes) loadImg('pipe_'+q.room,'v4/facility/pipe-port-'+q.room+'.png');
+    for(const q of MAP.pipes) loadImg('pipe_'+q.room,'v4/facility/pipe-port-'+q.room+'.webp');
     /* 监控台 / 电闸的贴图不再进运行时：它们的本体由 Blender 底图烘出来，
        面板与屏幕材质走 assets/scene/v4/tex/facility-*.png（见 tools/blender-ship.py）。
        assets/scene/v4/facility/monitor.png / breaker.png 保留为素材库。 */

@@ -33,7 +33,7 @@
     'panel-fix': {
       id: 'panel-fix',
       label: '电路维修 · 断线重接',
-      image: 'assets/minigame/panel-fix.png',
+      image: 'assets/minigame/panel-fix.webp',
       size: [1024, 1024],
       crop: [357, 504, 379, 379],
       cut: { w: 21, h: 40 },
@@ -84,7 +84,7 @@
     'supply-ammo': {
       id: 'supply-ammo',
       label: '弹药清点 · 逐颗点按',
-      image: 'assets/scene/v4/facility/supply-ammo.png',
+      image: 'assets/scene/v4/facility/supply-ammo.webp',
       size: [512, 512],
       crop: [50, 120, 412, 340],
       skin: 'dirty',
@@ -104,7 +104,7 @@
     breaker: {
       id: 'breaker',
       label: '电闸柜 · 加热管与拨钮',
-      image: 'assets/scene/v4/facility/breaker.png',
+      image: 'assets/scene/v4/facility/breaker.webp',
       size: [1024, 1024],
       crop: [48, 24, 928, 928],
       spots: [
@@ -121,7 +121,7 @@
     'door-panel': {
       id: 'door-panel',
       label: '舱门板 · 灯带与封条',
-      image: 'assets/scene/v4/tex/door-panel.png',
+      image: 'assets/scene/v4/tex/door-panel.webp',
       size: [1536, 1536],
       crop: [0, 0, 1536, 1536],
       skin: 'off',
@@ -141,7 +141,7 @@
     monitor: {
       id: 'monitor',
       label: '监控台 · 屏幕与键盘',
-      image: 'assets/scene/v4/facility/monitor.png',
+      image: 'assets/scene/v4/facility/monitor.webp',
       size: [1024, 1024],
       crop: [80, 16, 864, 600],
       spots: [
@@ -168,7 +168,7 @@
     'supply-med': {
       id: 'supply-med',
       label: '医疗箱 · 锁扣与补液',
-      image: 'assets/scene/v4/facility/supply-med.png',
+      image: 'assets/scene/v4/facility/supply-med.webp',
       size: [512, 512],
       crop: [20, 16, 470, 470],
       skin: 'dirty',
@@ -188,7 +188,7 @@
     medbot: {
       id: 'medbot',
       label: '医疗无人机 · 探针校准',
-      image: 'assets/scene/v4/facility/medbot.png',
+      image: 'assets/scene/v4/facility/medbot.webp',
       size: [1024, 1024],
       crop: [32, 28, 956, 880],
       spots: [
@@ -202,7 +202,7 @@
     'tool-wrench': {
       id: 'tool-wrench',
       label: '扳手 · 三个螺栓',
-      image: 'assets/scene/v4/facility/tool-wrench.png',
+      image: 'assets/scene/v4/facility/tool-wrench.webp',
       size: [1024, 1024],
       crop: [16, 320, 992, 400],
       spots: [
@@ -216,7 +216,7 @@
     'panel-breaker': {
       id: 'panel-breaker',
       label: '闸刀 · 三段行程',
-      image: 'assets/minigame/panel-breaker.png',
+      image: 'assets/minigame/panel-breaker.webp',
       size: [1024, 1024],
       crop: [285, 40, 464, 960],
       spots: [
@@ -230,7 +230,7 @@
     'pipe-port-ecosys': {
       id: 'pipe-port-ecosys',
       label: '生态通风口 · 四片通风叶',
-      image: 'assets/scene/v4/facility/pipe-port-ecosys.png',
+      image: 'assets/scene/v4/facility/pipe-port-ecosys.webp',
       size: [512, 512],
       crop: [40, 90, 432, 320],
       spots: [
@@ -244,7 +244,7 @@
     'tank-gauge': {
       id: 'tank-gauge',
       label: '生命维持罐 · 表盘与阀轮',
-      image: 'assets/scene/v4/facility/tank-gauge.png',
+      image: 'assets/scene/v4/facility/tank-gauge.webp',
       size: [1024, 1024],
       crop: [133, 147, 747, 720],
       skin: 'dirty',
@@ -259,7 +259,7 @@
     galley: {
       id: 'galley',
       label: '餐台 · 托盘与餐具',
-      image: 'assets/scene/v4/facility/galley.png',
+      image: 'assets/scene/v4/facility/galley.webp',
       size: [1024, 1024],
       crop: [93, 107, 853, 827],
       skin: 'dirty',
@@ -274,7 +274,7 @@
     'rec-table': {
       id: 'rec-table',
       label: '娱乐桌 · 发光键位',
-      image: 'assets/scene/v4/facility/rec-table.png',
+      image: 'assets/scene/v4/facility/rec-table.webp',
       size: [1024, 1024],
       crop: [220, 210, 580, 500],
       spots: [
@@ -292,7 +292,7 @@
     jukebox: {
       id: 'jukebox',
       label: '点唱机 · 四个音键',
-      image: 'assets/scene/v4/facility/jukebox.png',
+      image: 'assets/scene/v4/facility/jukebox.webp',
       size: [1024, 1024],
       crop: [60, 220, 920, 600],
       spots: [
@@ -306,7 +306,7 @@
     transformer: {
       id: 'transformer',
       label: '变压器 · 三枚芯螺栓',
-      image: 'assets/scene/v4/facility/transformer.png',
+      image: 'assets/scene/v4/facility/transformer.webp',
       size: [1024, 1024],
       crop: [110, 140, 800, 740],
       spots: [
@@ -318,7 +318,7 @@
     surgery: {
       id: 'surgery',
       label: '手术台 · 探针校准',
-      image: 'assets/scene/v4/facility/surgery.png',
+      image: 'assets/scene/v4/facility/surgery.webp',
       size: [1024, 1024],
       crop: [130, 70, 760, 860],
       spots: [
@@ -330,7 +330,7 @@
     'target-lane': {
       id: 'target-lane',
       label: '靶道 · 滑轨与亮带',
-      image: 'assets/minigame/target-lane.png',
+      image: 'assets/minigame/target-lane.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -341,7 +341,7 @@
     shelf: {
       id: 'shelf',
       label: '货架 · 四层校准',
-      image: 'assets/scene/v4/facility/shelf.png',
+      image: 'assets/scene/v4/facility/shelf.webp',
       size: [1024, 1024],
       crop: [190, 80, 640, 860],
       skin: 'dirty',
@@ -355,7 +355,7 @@
     'cargo-seal': {
       id: 'cargo-seal',
       label: '货箱封条 · 磁力锁扣',
-      image: 'assets/minigame/cargo-seal.png',
+      image: 'assets/minigame/cargo-seal.webp',
       size: [1024, 1024],
       crop: [0, 120, 1024, 784],
       spots: [
@@ -368,7 +368,7 @@
     'outbound-scan': {
       id: 'outbound-scan',
       label: '出库扫描 · 激光识读',
-      image: 'assets/minigame/outbound-scan.png',
+      image: 'assets/minigame/outbound-scan.webp',
       size: [1024, 1024],
       crop: [0, 120, 1024, 784],
       spots: [
@@ -381,7 +381,7 @@
     'parts-cart': {
       id: 'parts-cart',
       label: '零件车 · 机械归槽',
-      image: 'assets/minigame/parts-cart.png',
+      image: 'assets/minigame/parts-cart.webp',
       size: [1024, 1024],
       crop: [0, 60, 1024, 880],
       spots: [
@@ -393,7 +393,7 @@
     'archive-desk': {
       id: 'archive-desk',
       label: '录像归档 · 磁带入槽',
-      image: 'assets/minigame/archive-desk.png',
+      image: 'assets/minigame/archive-desk.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -405,7 +405,7 @@
     'oxygen-vents': {
       id: 'oxygen-vents',
       label: '氧气循环 · 四叶风口',
-      image: 'assets/minigame/oxygen-vents.png',
+      image: 'assets/minigame/oxygen-vents.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -418,7 +418,7 @@
     'tool-rack': {
       id: 'tool-rack',
       label: '工具台 · 器具挂架',
-      image: 'assets/minigame/tool-rack.png',
+      image: 'assets/minigame/tool-rack.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -430,7 +430,7 @@
     'inventory-bay': {
       id: 'inventory-bay',
       label: '库存盘点 · 货架条码扫描',
-      image: 'assets/minigame/inventory-bay.png',
+      image: 'assets/minigame/inventory-bay.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -443,7 +443,7 @@
     'transformer-core': {
       id: 'transformer-core',
       label: '变压器换芯 · 电芯装填',
-      image: 'assets/minigame/transformer-core.png',
+      image: 'assets/minigame/transformer-core.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -455,7 +455,7 @@
     'armory-bench': {
       id: 'armory-bench',
       label: '工作台 · 枪械螺栓旋紧',
-      image: 'assets/minigame/armory-bench.png',
+      image: 'assets/minigame/armory-bench.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -467,7 +467,7 @@
     'galley-clean': {
       id: 'galley-clean',
       label: '餐台清洁 · 餐盘擦拭',
-      image: 'assets/minigame/galley-clean.png',
+      image: 'assets/minigame/galley-clean.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -481,7 +481,7 @@
     'surgery-cal': {
       id: 'surgery-cal',
       label: '手术台校准 · 探针归位',
-      image: 'assets/minigame/surgery-cal.png',
+      image: 'assets/minigame/surgery-cal.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -493,7 +493,7 @@
     'galley-ration': {
       id: 'galley-ration',
       label: '配餐台盘点 · 餐盒上架',
-      image: 'assets/minigame/galley-ration.png',
+      image: 'assets/minigame/galley-ration.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -505,7 +505,7 @@
     'rec-board': {
       id: 'rec-board',
       label: '娱乐桌 · 全息圆盘归位',
-      image: 'assets/minigame/rec-board.png',
+      image: 'assets/minigame/rec-board.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -517,7 +517,7 @@
     'cam-wall': {
       id: 'cam-wall',
       label: '监控墙重连 · 旋钮调频',
-      image: 'assets/minigame/cam-wall.png',
+      image: 'assets/minigame/cam-wall.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -530,7 +530,7 @@
     'jukebox-panel': {
       id: 'jukebox-panel',
       label: '点唱机 · 均衡器调音',
-      image: 'assets/minigame/jukebox-panel.png',
+      image: 'assets/minigame/jukebox-panel.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -543,7 +543,7 @@
     'bridge-console': {
       id: 'bridge-console',
       label: '操作台 · 五路拨杆激活',
-      image: 'assets/minigame/bridge-console.png',
+      image: 'assets/minigame/bridge-console.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -557,7 +557,7 @@
     'shelf-hydraulic': {
       id: 'shelf-hydraulic',
       label: '货架校准 · 液压水平调平',
-      image: 'assets/minigame/shelf-hydraulic.png',
+      image: 'assets/minigame/shelf-hydraulic.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -570,7 +570,7 @@
     'sterilize-chamber': {
       id: 'sterilize-chamber',
       label: '消毒循环 · 紫外压力手轮',
-      image: 'assets/minigame/sterilize-chamber.png',
+      image: 'assets/minigame/sterilize-chamber.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -583,7 +583,7 @@
     'med-case': {
       id: 'med-case',
       label: '药柜 · 三枚金属锁扣',
-      image: 'assets/minigame/med-case.png',
+      image: 'assets/minigame/med-case.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -595,7 +595,7 @@
     'ammo-load': {
       id: 'ammo-load',
       label: '弹药清点 · 五路装填',
-      image: 'assets/minigame/ammo-load.png',
+      image: 'assets/minigame/ammo-load.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
@@ -609,7 +609,7 @@
     'engine-sync': {
       id: 'engine-sync',
       label: '引擎组同步 · 涡轮相位校准',
-      image: 'assets/minigame/engine-sync.png',
+      image: 'assets/minigame/engine-sync.webp',
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [

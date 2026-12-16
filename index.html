@@ -387,7 +387,7 @@
     <button id="set-exit">退出到开始页</button>
   </div>
 </div></div>
-<audio id="bgm" src="audio/music-bgm.m4a" loop preload="auto"></audio>
+<audio id="bgm" src="audio/music-bgm.m4a" loop preload="none"></audio>
 <div id="orient-hint" role="status" aria-live="polite">
   <span>横屏视野更佳，旋转手机自动切换</span>
   <button type="button" id="orient-hint-close" aria-label="关闭横屏建议">×</button>
@@ -412,8 +412,8 @@
   </div>
 </div></div>
 
-<link rel="preload" as="image" href="assets/scene/v4/base-lit.png">
-<link rel="preload" as="image" href="assets/scene/v4/hull-deck.png">
+<link rel="preload" as="image" href="assets/scene/v4/base-lit.webp">
+<link rel="preload" as="image" href="assets/scene/v4/hull-deck.webp">
 <!-- 加载顺序即依赖顺序：版本 → 数据 → 模板 → 引擎 → 对局 → 入口 → 主页 → 复盘 -->
 <script src="js/config/version.js?v=20261130d"></script>
 <script src="js/data/map.js?v=20261130c"></script>
@@ -424,7 +424,8 @@
 <script src="js/engine/clock.js"></script>
 <script src="js/engine/invariants.js"></script>
 <script src="js/engine/geo.js"></script>
-<script src="js/engine/assets.js"></script>
+<script>window.SK_CDN_BASE = '';</script>
+  <script src="js/engine/assets.js"></script>
 <script src="js/engine/audio.js"></script>
 <script src="js/engine/bots.js"></script>
 <script src="js/engine/sabotage.js?v=20261130f"></script>
