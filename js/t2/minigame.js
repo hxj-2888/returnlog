@@ -428,17 +428,19 @@
     setTimeout(function () { if (api === mine) close(); fire(); }, 700);
   }
 
-  /* 没有限时，也不再自动结算：必须完成全部交互点才能算完成。 */
+  /* 保底计时：到点自动完成（不是限时清零，防止手慢或卡住无法结算）。 */
   function tick() {
     if (!api || api.done) return;
     const el2 = (performance.now() - api.t0) / 1000;
     const left = api.limit - el2;
     if (left <= 0) {
-      node.querySelector('#mg-tm').textContent = '请完成全部交互点';
+      node.querySelector('#mg-tm').textContent = '保底完成';
       node.querySelector('#mg-p').style.width = '100%';
+      if (api.need > 0) setProg(api.need, api.need);
+      settle(true, '保底时间到 · 自动完成');
       return;
     }
-    node.querySelector('#mg-tm').textContent = '参考 ' + Math.ceil(left) + 's';
+    node.querySelector('#mg-tm').textContent = '保底 ' + Math.ceil(left) + 's';
     node.querySelector('#mg-p').style.width = Math.min(100, el2 / api.limit * 100).toFixed(1) + '%';
     api.raf = requestAnimationFrame(tick);
   }
