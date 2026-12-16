@@ -1601,9 +1601,10 @@
         if(me.path) stepMove(me,dt,moveSpeed(me));
         tickDoing(me,dt);
       }else if(me.alive&&me.downed&&!me.detained){
-        if(me.draggedBy!=null&&me._doing==='selfRevive'){
+        if((me.draggedBy!=null||(me.medkit|0)<=0)&&me._doing==='selfRevive'){
+          const hadDrag=me.draggedBy!=null;
           me.doing=0;me._doing=null;me._dur=0;me._rv=null;
-          toast('被拖拽，自救中断');
+          toast(hadDrag?'被拖拽，自救中断':'医疗包被拿走，自救中断');
         }else if(me._doing==='selfRevive'){
           tickDoing(me,dt);
         }
@@ -1942,6 +1943,9 @@
           b.searched=true;
           /* 玩家查看只取证；AI 仍按原逻辑自动取走自己缺的物资 */
           const got=actor?{bullet:0,medkit:0,qual:0,none:true}:lootBody(a,b);
+          if(got.medkit&&b._doing==='selfRevive'&&(b.medkit|0)<=0){
+            b.doing=0;b._dur=0;b._doing=null;b._rv=null;
+          }
           const bp=bodyPos(b);
           logEvent('search',{actor:a.i,victim:b.i,first:first,none:!!got.none,
             room:bp?roomIdAt(bp[0],bp[1]):null,
@@ -2683,12 +2687,7 @@
       if(target.kind==='secbot'){G.secbotDead=true;G.botHp.secbot=0;}
       else{G.medbotDead=true;G.medbotLeft=0;G.botHp.medbot=0;}
       const rid=roomIdAt(tp.x,tp.y);
-      /* 与舱室破坏一致：破坏停摆机器人同样触发对应舱室停电（不红身） */
-      if(rid&&SKSanity.SABOTAGE&&SKSanity.SABOTAGE.outSec){
-        if(!G.roomOut)G.roomOut={};
-        G.roomOut[rid]=SKSanity.SABOTAGE.outSec;
-        applyRoomOut();
-      }
+      /* 停摆机器人不再触发对应舱室停电（2026-12-16 用户裁定） */
       logEvent('bot_down',{actor:a.i,bot:target.kind,method:'sabotage',
         room:rid,x:+tp.x.toFixed(1),y:+tp.y.toFixed(1)});
       G.fx.push({type:'spark',x:tp.x,y:tp.y,t:1.4,dur:1.4});

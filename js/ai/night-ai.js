@@ -132,7 +132,7 @@
        被拘留或被拖拽时无法自救且立即打断进行中的自救。 */
     function aiDowned(a,dt){ const G=getG();
       if(!a||!a.alive||!a.downed||G.meet||G.over)return;
-      if(a.detained||a.draggedBy!=null){
+      if(a.detained||a.draggedBy!=null||(a.medkit|0)<=0){
         if(a._doing==='selfRevive'){
           a.doing=0;a._dur=0;a._doing=null;a._rv=null;
         }
@@ -1815,7 +1815,7 @@
           if(s>scSb){scSb=s;sbRoom=r.id;sbSealPrey=spPrey;}
         }
       }
-      /* 拆机器人也进效用表（2026-12-14）：有刀可用刀砍，没刀时也可用破坏停摆机器人（消耗 sabUsed、对应舱室停电、不红身） */
+      /* 拆机器人也进效用表（2026-12-16）：有刀可用刀砍，没刀时也可用破坏停摆机器人（消耗 sabUsed、不红身、不触发断电） */
       let scBot=-1,botKind=null;
       if(a.knife>0||(!a.sabUsed&&!G.terminator)){
         const sec=q=>{if(G.secbotDead)return null;const p2=botPos('secbot');
@@ -2595,7 +2595,7 @@
         a._planCD=0.5;a._plan=alienPlan(a,td);
       }
       if(a._plan&&a._plan.id!=='chase'){
-        /* 拆机器人：有刀走 knifeBot（与玩家同源），无刀且未破坏时走 sabotageBot（停摆+对应舱室停电+不红身） */
+        /* 拆机器人：有刀走 knifeBot（与玩家同源），无刀且未破坏时走 sabotageBot（停摆+不红身+不断电） */
         if(a._plan.id==='bot'&&a._plan.kind){
           const q=botPos(a._plan.kind);
           if(q){

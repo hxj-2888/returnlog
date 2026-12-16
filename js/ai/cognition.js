@@ -1003,6 +1003,9 @@
       if(!me||!b||G.over||G.meet)return;
       if(!me.alive||me.downed||me.detained){toast('你现在不能拿取物资');return;}
       const got=lootBody(me,b),bp=bodyPos(b);
+      if(got.medkit&&b._doing==='selfRevive'&&(b.medkit|0)<=0){
+        b.doing=0;b._dur=0;b._doing=null;b._rv=null;
+      }
       logEvent('loot',{actor:me.i,victim:b.i,room:bp?roomIdAt(bp[0],bp[1]):null,bullet:got.bullet,medkit:got.medkit,qual:got.qual});toast(lootText(got,b));
       if(G.inspect&&G.inspect.agent===b)openBodyCard(b);
     }
