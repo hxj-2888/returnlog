@@ -280,6 +280,14 @@
         if (!G.spectMode && a === G.me) toast('被拖拽，自救中断');
         return;
       }
+      if (a._doing === 'revive') {
+        const rv = a._rv;
+        if (!rv || !rv.alive || !rv.downed || rv.draggedBy != null) {
+          a.doing = 0; a._doing = null; a._rv = null; a._standDoing = null; a._moveHit = false;
+          if (!G.spectMode && a === G.me) toast('伤者状态变化，施救中断');
+          return;
+        }
+      }
       if (a._doing === 'search') {
         const b = a._sv != null ? G.agents[a._sv] : null;
         const bp = b && bodyPos ? bodyPos(b) : null;

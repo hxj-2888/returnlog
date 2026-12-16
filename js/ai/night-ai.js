@@ -1090,6 +1090,13 @@
         return;
       }
       if(a.doing>0){
+        if(a._doing==='revive'){
+          const rv=a._rv;
+          if(!rv||!rv.alive||!rv.downed||rv.draggedBy!=null){a.doing=0;a._doing=null;a._rv=null;}
+        }
+        if(a.doing>0&&(a._doing==='ammo'||a._doing==='med')&&supplyCoolLeft(a._doing)>0){
+          a.doing=0;a._doing=null;
+        }
         if(a._doing==='search'){
           const b=a._sv!=null?G.agents[a._sv]:null, bp=b?bodyPos(b):null;
           const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
@@ -2336,6 +2343,13 @@
               return;
             }
           }
+        }
+        if(a.doing>0&&a._doing==='revive'){
+          const rv=a._rv;
+          if(!rv||!rv.alive||!rv.downed||rv.draggedBy!=null){a.doing=0;a._doing=null;a._rv=null;}
+        }
+        if(a.doing>0&&(a._doing==='ammo'||a._doing==='med')&&supplyCoolLeft(a._doing)>0){
+          a.doing=0;a._doing=null;
         }
         if(a.doing>0&&a._doing==='search'){
           const b=a._sv!=null?G.agents[a._sv]:null, bp=b?bodyPos(b):null;

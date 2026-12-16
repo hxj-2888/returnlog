@@ -2588,7 +2588,7 @@
           if(nb.draggedBy==null&&!nb.alive&&!nb.searched&&Math.hypot(bp[0]-me.x,bp[1]-me.y)<=sr)out.push({id:'search',x:bp[0],y:bp[1],
             short:'搜尸（取证）',pill:'[S] 搜尸 · 取得伤口与时间线',
             accent:'rgba(127,211,240,.8)',fg:'#BFE9F7',run:()=>searchBody()});
-          if(nb.draggedBy==null&&nb.alive&&!nb.searched)out.push({id:'search',x:bp[0],y:bp[1],
+          if(nb.draggedBy==null&&nb.alive&&!nb.searched&&Math.hypot(bp[0]-me.x,bp[1]-me.y)<=sr)out.push({id:'search',x:bp[0],y:bp[1],
             short:'查看伤情',pill:'[S] 检查伤情 · 取得伤口与时间线',
             accent:'rgba(127,211,240,.8)',fg:'#BFE9F7',run:()=>searchBody()});
           if(nb.searched)out.push({id:'inspect',x:bp[0],y:bp[1],short:'查看记录',
@@ -2794,7 +2794,7 @@
     }
     function stab(){
       const me=G.me;
-      if(me.knife<1){toast(me.knifeCD>0?('利刃冷却中：还需 '+Math.ceil(me.knifeCD)+' 秒'):'今晚的刀已经用掉了');return;}
+      if(me.knife<1){toast(me.knifeCD>0?('利刃冷却中：还需 '+Math.ceil(me.knifeCD)+' 秒'):'利刃暂不可用');return;}
       let best=null,bd=1e9,botKind=null;
       for(const a of G.agents){
         if(a===me||!a.alive||a.downed)continue;
@@ -2877,8 +2877,8 @@
       else if(!G.spectMode&&shooter===G.me) toast('开枪击中 '+target.name);
       return true;
     }
-    /* 出刀打机器人的公共入口：玩家 Q 与 AI 异形共用，
-       必须消耗刀数并按装甲 HP（保安 2 / 医疗 1）结算，不允许"一刀拆死" */
+    /* 出刀打机器人的公共入口：玩家与 AI 异形共用，
+       必须消耗刀数并按装甲 HP（SKSanity.BOT）结算 */
     function knifeBot(a,kind){
       if(!a||a.knife<1)return false;
       if(botDead(kind))return false;
@@ -2886,7 +2886,7 @@
       if(Math.hypot(p.x-a.x,p.y-a.y)>=1.8)return false;
       if(!losNow(a.x,a.y,p.x,p.y))return false;
       a.knife--;
-      if(a.alien&&(a.knife|0)<1&&!(a.knifeCD>0))a.knifeCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60;
+      if(a.alien&&(a.knife|0)<1&&!(a.knifeCD>0))a.knifeCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||55;
       if(!damageBot(kind,a,'knife')){ a.knife++; a.knifeCD=0; return false; }
       return true;
     }
