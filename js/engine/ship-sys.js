@@ -72,12 +72,24 @@
       if (SND) SND.doorAuto(SND.volAt(d.x, d.y, 0.85));
     }
 
+    const TUT_OPEN_ROOMS = { bridge: 1, transit: 1, med: 1, armory: 1, fun: 1, cam: 1 };
+    function isDoorLocked(G, d) {
+      const parts = String((d && d.id) || '').split(':');
+      const cid = parts[0], dRoom = parts[parts.length - 1];
+      if (G.terminator && dRoom !== 'bridge') return true;
+      if (G.tutorialMode) {
+        if (!TUT_OPEN_ROOMS[dRoom]) return true;
+        const cor = M.corridors.find(q => q.id === cid);
+        if (cor && (!TUT_OPEN_ROOMS[cor.a] || !TUT_OPEN_ROOMS[cor.b])) return true;
+      }
+      return false;
+    }
+
     function doorTick(dt) {
       const G = getG();
       if (!G || !G.doors || G.meet || G.over) return;
       for (const d of G.doors) {
-        const dRoom = String(d.id || '').split(':').pop();
-        if (G.terminator && dRoom !== 'bridge') {
+        if (isDoorLocked(G, d)) {
           d.scanT = 0; d.target = 0;
         } else {
           const scanRule = doorScanRule(d);
@@ -110,7 +122,7 @@
       if (!G || !G.doors) return false;
       for (const d of G.doors) {
         if (!segX([x1, y1], [x2, y2], [d.x1, d.y1], [d.x2, d.y2])) continue;
-        if (G.terminator && String(d.id || '').split(':').pop() !== 'bridge') return true;
+        if (isDoorLocked(G, d)) return true;
         if (doorScanRule(d) && (d.scanT || 0) < DOOR_SCAN_TIME) return true;
         if (d.open > DOOR_PASS) continue;
         return true;
@@ -123,7 +135,7 @@
       if (!los(x1, y1, x2, y2)) return false;
       if (!G || !G.doors) return true;
       for (const d of G.doors) {
-        const locked = G.terminator && String(d.id || '').split(':').pop() !== 'bridge';
+        const locked = isDoorLocked(G, d);
         if (!locked && d.open > DOOR_PASS) continue;
         if (segX([x1, y1], [x2, y2], [d.x1, d.y1], [d.x2, d.y2])) return false;
       }

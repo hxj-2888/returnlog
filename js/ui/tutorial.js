@@ -123,10 +123,10 @@
       '.tg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #222D3D}' +
       '.tg-btn{padding:7px 12px;border-radius:8px;border:1px solid #2A3648;background:#151F2D;color:#DDE3EC;font-size:12px;cursor:pointer}' +
       '.tg-btn.pri{background:#F0C674;color:#0A0E14;border-color:#F0C674;font-weight:600}' +
-      '#tut-hud{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:10020;width:min(560px,92vw);' +
+      '#tut-hud{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:10020;width:min(500px,88vw);' +
       'pointer-events:none;font-family:inherit}' +
       '#tut-hud .th-box{pointer-events:auto;background:rgba(12,18,27,.92);border:1px solid rgba(240,198,116,.55);' +
-      'border-radius:11px;padding:10px 13px;color:#E6ECF4;box-shadow:0 12px 30px rgba(0,0,0,.45)}' +
+      'border-radius:11px;padding:8px 12px;color:#E6ECF4;box-shadow:0 12px 30px rgba(0,0,0,.45)}' +
       '#tut-hud .th-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}' +
       '#tut-hud .th-step{padding:2px 7px;border-radius:6px;background:#F0C674;color:#0B0F16;font-size:10.5px;font-weight:700}' +
       '#tut-hud .th-title{font-size:13px;font-weight:600;color:#fff;margin-left:6px}' +
@@ -280,51 +280,44 @@
     var mob = isTouch();
     return [
       {
-        title: '① 维修任务与拿申请单',
-        desc: mob ? '跟随船上金色目标圈走到任务点，点右侧 [交互] 完成一次小游戏，攒维修进度与申请单。'
-                  : '跟随船上金色目标圈走到任务点，按 [W] 完成一次维修小游戏，攒维修进度与申请单。',
-        cond: '目标：完成 1 次任务（或点击下一步跳过）',
-        done: function (G) { return G.me.tIdx > 0 || G.prog > 0; },
+        title: '① 中央会议室 · 领物资申请单',
+        desc: mob ? '按脚下金色箭头走到中央圆桌，点右侧 [交互] 领取申请单（其他非训练舱室门已锁死）。'
+                  : '按脚下金色箭头走到中央圆桌，按 [W] 领取申请单（其余非训练舱室门已锁死）。',
+        cond: '目标：圆桌领取申请单（qual ≥ 1）',
+        done: function (G) { return (G.me.qual | 0) >= 1; },
       },
       {
-        title: '② 圆桌领单与开枪射击',
-        desc: mob ? '已为你配发测试子弹：瞄准前方靶子点击 [开枪] 击倒对方（正式局需在圆桌领单→军械库换弹）。'
-                  : '已为你配发测试子弹：鼠标瞄准前方靶子按 [B] 开枪击倒对方（正式局需圆桌领单→军械库换弹）。',
-        cond: '目标：按 [B]/开枪 击中靶子',
+        title: '② 医疗间 · 拖拽、施救（' + N.stun + 's 瘫痪）与搜证',
+        desc: mob ? '沿箭头前往医疗间：对伤员试 [拖拽]，再 [施救]（' + N.stun + 's 瘫痪），贴近 ' + N.searchR + ' 格可 [搜尸] 或做医疗任务。'
+                  : '沿箭头前往医疗间：对伤员按 [D] 拖拽放下、按 [F] 施救（' + N.stun + 's 瘫痪），或在 ' + N.searchR + ' 格内按 [S] 搜证。',
+        cond: '目标：到达医疗间并完成施救 / 搜证 / 任务之一',
+        done: function (G) { return !!(G.stats && G.stats.medkitRevives > 0) || G.me._doing === 'search' || G.me.tIdx > 0; },
+      },
+      {
+        title: '③ 军械库 · 做任务与开枪射击',
+        desc: mob ? '前往军械库：可点 [交互] 维修任务或换弹，瞄准前方靶子点击 [开枪] 击倒目标。'
+                  : '前往军械库：可按 [W] 维修任务或换弹，鼠标瞄准靶子按 [B] 开枪击倒目标。',
+        cond: '目标：在军械库开枪命中',
         done: function (G) { return (G.me.bullet | 0) < 1; },
       },
       {
-        title: '③ 拖拽伤员与施救（' + N.stun + 's 瘫痪）',
-        desc: mob ? '靠近伤员点 [拖拽] 移动一段距离再放下，然后点 [施救]（5s）救起并观察 ' + N.stun + 's 复苏瘫痪。'
-                  : '靠近伤员按 [D] 拖拽（可拖进医疗间给无人机），再按 [D] 放下并按 [F] 施救，观察 ' + N.stun + 's 瘫痪。',
-        cond: '目标：体验拖拽并完成 1 次施救',
-        done: function (G) { return !!(G.stats && G.stats.medkitRevives > 0); },
+        title: '④ 军械库 → 监控室 · 切内鬼出刀与钻管道',
+        desc: mob ? '已切为内鬼：点 [出刀] 感受 ' + N.red + 's 红身（' + N.knifeCD + 's 回刀），再站管道口点 [交互] 瞬移。'
+                  : '已切为内鬼：按 [A] 出刀感受 ' + N.red + 's 红身（' + N.knifeCD + 's 回刀），再站管道口按 [W] 瞬移。',
+        cond: '目标：出刀或钻管道 1 次',
+        done: function (G) { return (G.me._pipeCD || 0) > 0 || (G.me.knife | 0) < 1; },
       },
       {
-        title: '④ 搜尸取证（' + N.searchR + ' 格小圈）与报案',
-        desc: mob ? '贴近靶子 ' + N.searchR + ' 格内点 [搜尸] 查看伤口与时间线；正式局按 [报告] 可拉铃开会。'
-                  : '贴近靶子 ' + N.searchR + ' 格内按 [S] 搜尸查看伤口与时间线；正式局按 [R] 可拉铃开会。',
-        cond: '目标：完成 1 次搜尸',
-        done: function (G) { return G.me._doing === 'search' || G.agents.some(function (x) { return x.searched; }); },
+        title: '⑤ 监控室 · 破坏舱室（' + N.fault + 's / -' + N.pen + ' 分）与看监控',
+        desc: mob ? '来到监控室：点 [破坏] 选舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分），也可体验全船监控与任务。'
+                  : '来到监控室：按 [H] 破坏舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分），也可按 [V] 看监控或做任务。',
+        cond: '目标：发动 1 次破坏或开启监控',
+        done: function (G) { return !!G.me.sabUsed || !!G.camView || !!G.medbotDead || !!G.secbotDead; },
       },
       {
-        title: '⑤ 内鬼演练：出刀与钻管道',
-        desc: mob ? '已切为内鬼：靠近靶子点 [出刀]（' + N.red + 's 红身/' + N.knifeCD + 's 回刀），再站上管道口点 [交互] 瞬移。'
-                  : '已切为内鬼：靠近靶子按 [A] 出刀（' + N.red + 's 红身/' + N.knifeCD + 's 回刀），再站管道口按 [W] 瞬移。',
-        cond: '目标：出刀或钻管道各试 1 次',
-        done: function (G) { return (G.me._pipeCD || 0) > 0; },
-      },
-      {
-        title: '⑥ 破坏舱室 / 停摆无人机 / 拉闸',
-        desc: mob ? '点 [破坏] 选舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分），或去配电室点 [交互] 拉断全船电闸。'
-                  : '按 [H] 破坏舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分，贴近无人机可停摆），或按 [W] 拉断电闸。',
-        cond: '目标：发动 1 次破坏或拉闸',
-        done: function (G) { return !!G.me.sabUsed || G.lightState === 2 || !!G.medbotDead || !!G.secbotDead; },
-      },
-      {
-        title: '⑦ 躲避追击与绕掩体脱困（5 秒）',
-        desc: '后方内鬼靶子正在追击你！利用移动与掩体拉开距离、练习走位躲避坚持 5 秒即完成全部训练。',
-        cond: '存活演练中…',
+        title: '⑥ 绕回中央会议室 · 躲避追击（5 秒）',
+        desc: '内鬼靶子正在追击你！绕回中央会议室躲避追击坚持 5 秒即完成整圈新手训练。',
+        cond: '存活并绕回会议室…',
         done: function (G, st) { return (st.chaseSurvive || 0) >= 5; },
       },
     ];

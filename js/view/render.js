@@ -1662,40 +1662,32 @@
         ctx.strokeText('目标 · '+roomNameById(t.room),SX(t.x),SY(t.y)-2.3*VIEW.s);
         ctx.fillStyle='#C9BCFF';ctx.fillText('目标 · '+roomNameById(t.room),SX(t.x),SY(t.y)-2.3*VIEW.s);
       }
-      if(G.tutorialMode&&G.tutFence){
-        const fn=G.tutFence;
-        ctx.save();
-        ctx.strokeStyle='rgba(255,118,96,0.55)';
-        ctx.lineWidth=2.5;ctx.setLineDash([10,6]);ctx.lineDashOffset=T*14;
-        ctx.strokeRect(SX(fn.x0),SY(fn.y0),(fn.x1-fn.x0)*VIEW.s,(fn.y1-fn.y0)*VIEW.s);
-        ctx.restore();
-      }
       if(G.tutorialMode&&G.tutTarget){
         const tt=G.tutTarget;
         ctx.save();
         ctx.strokeStyle='rgba(240,198,116,'+(0.5+0.35*Math.sin(T*5)).toFixed(2)+')';
         ctx.lineWidth=2.5;ctx.setLineDash([8,5]);ctx.lineDashOffset=-T*18;
-        ctx.beginPath();ctx.arc(SX(tt.x),SY(tt.y),1.6*VIEW.s,0,7);ctx.stroke();
+        ctx.beginPath();ctx.arc(SX(tt.x),SY(tt.y),1.4*VIEW.s,0,7);ctx.stroke();
         ctx.restore();
-        ctx.font='600 12.5px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.lineWidth=3.5;ctx.strokeStyle='rgba(8,10,16,.9)';
-        ctx.strokeText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-2.1*VIEW.s);
-        ctx.fillStyle='#F0C674';ctx.fillText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-2.1*VIEW.s);
-        /* 玩家身旁实时方向箭头：即使目标在屏幕外也能清晰看清前往方向与距离 */
+        ctx.strokeText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-1.8*VIEW.s);
+        ctx.fillStyle='#F0C674';ctx.fillText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-1.8*VIEW.s);
+        /* 人物脚下指示箭头：紧贴玩家脚底指向目标方向 */
         const dx=tt.x-me.x, dy=tt.y-me.y, dist=Math.hypot(dx,dy);
-        if(dist>1.2){
+        if(dist>1.1){
           const ang=Math.atan2(dy,dx);
-          const arR=1.75*VIEW.s, ax=SX(me.x)+Math.cos(ang)*arR, ay=SY(me.y)+Math.sin(ang)*arR;
+          const arR=0.78*VIEW.s, ax=SX(me.x)+Math.cos(ang)*arR, ay=SY(me.y)+Math.sin(ang)*arR;
           ctx.save();
           ctx.translate(ax,ay);ctx.rotate(ang);
-          ctx.fillStyle='#F0C674';ctx.strokeStyle='rgba(8,10,16,.9)';ctx.lineWidth=2.5;
-          ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-7,-7);ctx.lineTo(-3,0);ctx.lineTo(-7,7);ctx.closePath();
+          ctx.fillStyle='#F0C674';ctx.strokeStyle='rgba(8,10,16,.92)';ctx.lineWidth=2.5;
+          ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-6,-6.5);ctx.lineTo(-2.5,0);ctx.lineTo(-6,6.5);ctx.closePath();
           ctx.stroke();ctx.fill();
           ctx.restore();
-          ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.font='600 10.5px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
           ctx.strokeStyle='rgba(8,10,16,.9)';ctx.lineWidth=3;
-          ctx.strokeText(dist.toFixed(1)+'格',ax,ay-14);
-          ctx.fillStyle='#FFE0A3';ctx.fillText(dist.toFixed(1)+'格',ax,ay-14);
+          ctx.strokeText(dist.toFixed(1)+'格',ax,ay+13);
+          ctx.fillStyle='#FFE0A3';ctx.fillText(dist.toFixed(1)+'格',ax,ay+13);
         }
       }
       // 靠近可交互物：W 收集所有选项，多项时提示打开交互轮盘
@@ -2036,9 +2028,9 @@
           ctx.strokeStyle='rgba(240,198,116,.55)';ctx.lineWidth=1;
           ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,12);ctx.fill();ctx.stroke();
           ctx.fillStyle='#F0C674';ctx.font='600 13px system-ui';
-          ctx.fillText('TERMINATOR',cx,cy-h/2+24);
-          ctx.fillStyle='#FFF3D0';ctx.font='600 26px system-ui';
-          ctx.fillText(b.text,cx,cy+6);
+          ctx.fillText(G.tutorialMode?'新手训练':'TERMINATOR',cx,cy-h/2+24);
+          ctx.fillStyle='#FFF3D0';ctx.font=(b.text&&b.text.length>14?'600 19px system-ui':'600 26px system-ui');
+          ctx.fillText(b.text,cx,cy+8);
           ctx.restore();
         }
         if(b.t<=0)G.banner=null;

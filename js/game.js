@@ -390,30 +390,23 @@
          可能一个人都不听，也可能全船都听。没有领袖时为 0（不影响任何人）。 */
       const leaderCharisma=leader==null?0:SKSanity.rollCharisma(Math.random);
       if(ROLE_WANT==='tutorial'){
-        me.alien=false; me.knife=0;
+        me.alien=false; me.knife=0; me.qualPending=1;
         const spots=bridgeSpawnSpots(br,3);
         if(spots[0]){me.x=spots[0][0];me.y=spots[0][1];}
-        /* 把离中央会议室最近的任务点排在第一位，避免第 1 步跑太远 */
-        if(me.tasks&&me.tasks.length>1){
-          let bestIdx=0,bd=1e9;
-          for(let ti=0;ti<me.tasks.length;ti++){
-            const pt=M.points[me.tasks[ti]];
-            if(!pt)continue;
-            const d=Math.hypot(pt.x-me.x,pt.y-me.y);
-            if(d<bd){bd=d;bestIdx=ti;}
-          }
-          if(bestIdx>0){const tmp=me.tasks[0];me.tasks[0]=me.tasks[bestIdx];me.tasks[bestIdx]=tmp;}
-        }
+        /* 训练路线任务点只从 开放的 6 间（会议室/食堂/医疗间/军械库/娱乐室/监控室）挑 */
+        const tutPts=M.points.map((pt,idx)=>({pt,idx})).filter(o=>o.pt&&['bridge','transit','med','armory','fun','cam'].includes(o.pt.room));
+        if(tutPts.length)me.tasks=tutPts.slice(0,4).map(o=>o.idx);
+        const medR=M.rooms.find(r=>r.id==='med'), armR=M.rooms.find(r=>r.id==='armory');
         for(let i=0;i<agents.length;i++){
           const ag=agents[i];
           if(ag===me)continue;
           if(ag.i===((meIdx+1)%agents.length)){
             ag.alien=false;ag.alive=true;ag.downed=true;ag.downAt=0;ag.medkit=0;
-            const p1=spots[1]||[me.x+2.4,me.y];
-            ag.x=p1[0];ag.y=p1[1];ag.downX=p1[0];ag.downY=p1[1];ag.downRoom='bridge';
+            const p1=medR?randIn(medR):(spots[1]||[me.x+2.4,me.y]);
+            ag.x=p1[0];ag.y=p1[1];ag.downX=p1[0];ag.downY=p1[1];ag.downRoom='med';
           }else if(ag.i===((meIdx+2)%agents.length)){
             ag.alien=true;ag.alive=true;ag.downed=false;ag.knife=0;
-            const p2=spots[2]||[me.x-3.0,me.y];
+            const p2=armR?randIn(armR):(spots[2]||[me.x-3.0,me.y]);
             ag.x=p2[0];ag.y=p2[1];
           }else{
             ag.alive=false;ag.exiled=true;ag.downed=false;ag.ghost=false;
@@ -978,16 +971,6 @@
       /* 围墙兜底：活人永远留在船体可行走面内；幽灵与设计者才允许穿墙 */
       if(!freeFly(a)&&!free(a.x,a.y)){
         const f=nearestFree(a.x,a.y); a.x=f[0]; a.y=f[1];
-      }
-      /* 训练关空气墙：限制玩家只能在当前引导目标区域内活动，防止乱跑偏离流程 */
-      if(G.tutorialMode&&a===G.me&&G.tutFence){
-        const fn=G.tutFence;
-        if(a.x<fn.x0||a.x>fn.x1||a.y<fn.y0||a.y>fn.y1){
-          a.x=Math.max(fn.x0,Math.min(fn.x1,a.x));
-          a.y=Math.max(fn.y0,Math.min(fn.y1,a.y));
-          a.path=null;a.moving=false;
-          if((a._fenceToastT||0)<=0){toast('请按当前引导完成本步操作');a._fenceToastT=1.2;}
-        }
       }
       /* 拐角卡死兜底：路径还在但连续 0.7 秒没有位移 ⇒ 从最近可走点重寻路 */
       if(!freeFly(a)&&a.path&&a.path.length){
@@ -1967,13 +1950,19 @@
         toast('你已阵亡 · 幽灵态：穿墙、全视，仍可做自己剩下的任务（1.6×，最多 2 分）');
         SND.ghost();
         if(stage>=1&&stage<=7){
-          const fnPad=(stage===7)?8.5:3.8;
+          const fnPad=(stage===7)?8.5:4.5;
           const tt=G.tutTarget||{x:me.x,y:me.y,label:'训练'};
+          const route=[[me.x,me.y]].concat(astar(me.x,me.y,tt.x,tt.y)||[[tt.x,tt.y]]);
+          let x0=me.x,y0=me.y,x1=me.x,y1=me.y;
+          for(const pt of route){
+            if(pt[0]<x0)x0=pt[0];if(pt[0]>x1)x1=pt[0];
+            if(pt[1]<y0)y0=pt[1];if(pt[1]>y1)y1=pt[1];
+          }
           G.tutFence={
-            x0:Math.min(me.x,tt.x)-fnPad,
-            y0:Math.min(me.y,tt.y)-fnPad,
-            x1:Math.max(me.x,tt.x)+fnPad,
-            y1:Math.max(me.y,tt.y)+fnPad,
+            x0:x0-fnPad,
+            y0:y0-fnPad,
+            x1:x1+fnPad,
+            y1:y1+fnPad,
           };
           banner('训练 '+stage+'/7 · '+tt.label,3.6);
         }else{
@@ -4133,13 +4122,19 @@
         G.me.knifeCD=0;
         G.me.sabUsed=false;
         if(stage>=1&&stage<=7){
-          const fnPad=(stage===7)?8.5:3.8;
+          const fnPad=(stage===7)?8.5:4.5;
           const tt=G.tutTarget||{x:me.x,y:me.y,label:'训练'};
+          const route=[[me.x,me.y]].concat(astar(me.x,me.y,tt.x,tt.y)||[[tt.x,tt.y]]);
+          let x0=me.x,y0=me.y,x1=me.x,y1=me.y;
+          for(const pt of route){
+            if(pt[0]<x0)x0=pt[0];if(pt[0]>x1)x1=pt[0];
+            if(pt[1]<y0)y0=pt[1];if(pt[1]>y1)y1=pt[1];
+          }
           G.tutFence={
-            x0:Math.min(me.x,tt.x)-fnPad,
-            y0:Math.min(me.y,tt.y)-fnPad,
-            x1:Math.max(me.x,tt.x)+fnPad,
-            y1:Math.max(me.y,tt.y)+fnPad,
+            x0:x0-fnPad,
+            y0:y0-fnPad,
+            x1:x1+fnPad,
+            y1:y1+fnPad,
           };
           banner('训练 '+stage+'/7 · '+tt.label,3.6);
         }else{
@@ -4154,45 +4149,44 @@
         G.tutorialChase=false;
         const ch=G.agents.find(a=>a!==me&&a.alive&&!a.downed);
         const dwn=G.agents.find(a=>a!==me&&a.alive&&a.downed)||G.agents.find(a=>a!==me&&a!==ch);
+        const medR=M.rooms.find(r=>r.id==='med'), armR=M.rooms.find(r=>r.id==='armory'),
+              camR=M.rooms.find(r=>r.id==='cam'), brR=M.rooms.find(r=>r.id==='bridge');
+        const centerOf=r=>r?nearestFree(r.rect[0]+r.rect[2]/2,r.rect[1]+r.rect[3]/2):[me.x,me.y];
         if(stage===1){
-          const pt=M.points[me.tasks[me.tIdx]]||M.points[0];
-          G.tutTarget=pt?{x:pt.x,y:pt.y,label:'按 [W] 维修 '+pt.label}:null;
+          me.qualPending=Math.max(me.qualPending|0,1);
+          const q=roundTableClaimSpot();
+          G.tutTarget=q?{x:q.x,y:q.y,label:'圆桌按 [W] 领申请单'}:null;
         }else if(stage===2){
-          me.bullet=Math.max(me.bullet|0,1);
-          if(ch){ch.alive=true;ch.downed=false;ch.x=me.x+3.5;ch.y=me.y;ch.path=null;G.tutTarget={x:ch.x,y:ch.y,label:'瞄准开枪 [B]'};}
-        }else if(stage===3){
           me.medkit=Math.max(me.medkit|0,1);
-          if(dwn){dwn.alive=true;dwn.downed=true;dwn.draggedBy=null;dwn.x=me.x+2.0;dwn.y=me.y;dwn.downX=dwn.x;dwn.downY=dwn.y;G.tutTarget={x:dwn.x,y:dwn.y,label:'[D] 拖拽 / [F] 施救'};}
+          const mp=centerOf(medR);
+          if(dwn){dwn.alive=true;dwn.downed=true;dwn.draggedBy=null;dwn.searched=false;dwn.x=mp[0];dwn.y=mp[1];dwn.downX=mp[0];dwn.downY=mp[1];dwn.downRoom='med';}
+          G.tutTarget={x:mp[0],y:mp[1],label:'去医疗间：[D]拖拽 / [F]施救 / [S]搜证'};
+        }else if(stage===3){
+          me.bullet=Math.max(me.bullet|0,1);
+          const ap=centerOf(armR);
+          if(ch){ch.alive=true;ch.downed=false;ch.alien=true;ch.x=ap[0]+1.6;ch.y=ap[1];ch.path=null;}
+          G.tutTarget={x:ap[0],y:ap[1],label:'去军械库：任务 / 换弹 / [B]开枪'};
         }else if(stage===4){
-          if(dwn){dwn.alive=true;dwn.downed=true;dwn.draggedBy=null;dwn.searched=false;dwn.x=me.x+1.1;dwn.y=me.y;G.tutTarget={x:dwn.x,y:dwn.y,label:'1.3 格内按 [S] 搜证'};}
-        }else if(stage===5){
           me.alien=true;me.knife=1;me.knifeCD=0;me.sabUsed=false;
-          if(ch){ch.alive=true;ch.downed=false;ch.alien=false;ch.x=me.x+2.2;ch.y=me.y;ch.path=null;}
-          let np=M.pipes[0],bd=1e9;
-          for(const q of M.pipes){const d=Math.hypot(q.x-me.x,q.y-me.y);if(d<bd){bd=d;np=q;}}
-          G.tutTarget=np?{x:np.x,y:np.y,label:'出刀 [A] & 钻管道 [W]'}:null;
-        }else if(stage===6){
+          const ap=centerOf(armR);
+          if(ch){ch.alive=true;ch.downed=false;ch.alien=false;ch.x=ap[0]+1.2;ch.y=ap[1];ch.path=null;}
+          const pipe=M.pipes.find(q=>q.room==='armory')||M.pipes[0];
+          G.tutTarget=pipe?{x:pipe.x,y:pipe.y,label:'军械库出刀 [A] & 钻管道 [W]'}:null;
+        }else if(stage===5){
           me.alien=true;me.sabUsed=false;
-          const br=M.facility.find(f=>f.kind==='breaker');
-          G.tutTarget=br?{x:br.x,y:br.y,label:'破坏 [H] 或拉闸 [W]'}:null;
-        }else if(stage===7){
+          const cp=centerOf(camR);
+          const camPt=M.points.find(p=>p.room==='cam');
+          G.tutTarget=camPt?{x:camPt.x,y:camPt.y,label:'监控室：[V]监控 / [H]破坏断电40s'}:{x:cp[0],y:cp[1],label:'去监控室破坏 [H]'};
+        }else if(stage===6){
           me.alien=false;me.knife=0;G.tutorialChase=true;
-          if(ch){ch.alive=true;ch.downed=false;ch.alien=true;ch.x=me.x-4.5;ch.y=me.y;ch.path=null;G.tutTarget={x:ch.x,y:ch.y,label:'躲避追击 5s'};}
+          const bp=centerOf(brR);
+          if(ch){ch.alive=true;ch.downed=false;ch.alien=true;const cp=centerOf(camR);ch.x=cp[0];ch.y=cp[1];ch.path=null;}
+          G.tutTarget={x:bp[0],y:bp[1],label:'躲避追击 · 绕回中央会议室'};
         }else{
           G.tutTarget=null;
         }
-        if(stage>=1&&stage<=7){
-          const fnPad=(stage===7)?8.5:3.8;
-          const tt=G.tutTarget||{x:me.x,y:me.y,label:'训练'};
-          G.tutFence={
-            x0:Math.min(me.x,tt.x)-fnPad,
-            y0:Math.min(me.y,tt.y)-fnPad,
-            x1:Math.max(me.x,tt.x)+fnPad,
-            y1:Math.max(me.y,tt.y)+fnPad,
-          };
-          banner('训练 '+stage+'/7 · '+tt.label,3.6);
-        }else{
-          G.tutFence=null;
+        if(stage>=1&&stage<=6&&G.tutTarget){
+          banner('训练 '+stage+'/6 · '+G.tutTarget.label,3.6);
         }
         syncHud();
       },
