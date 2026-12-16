@@ -979,6 +979,16 @@
       if(!freeFly(a)&&!free(a.x,a.y)){
         const f=nearestFree(a.x,a.y); a.x=f[0]; a.y=f[1];
       }
+      /* 训练关空气墙：限制玩家只能在当前引导目标区域内活动，防止乱跑偏离流程 */
+      if(G.tutorialMode&&a===G.me&&G.tutFence){
+        const fn=G.tutFence;
+        if(a.x<fn.x0||a.x>fn.x1||a.y<fn.y0||a.y>fn.y1){
+          a.x=Math.max(fn.x0,Math.min(fn.x1,a.x));
+          a.y=Math.max(fn.y0,Math.min(fn.y1,a.y));
+          a.path=null;a.moving=false;
+          if((a._fenceToastT||0)<=0){toast('请按当前引导完成本步操作');a._fenceToastT=1.2;}
+        }
+      }
       /* 拐角卡死兜底：路径还在但连续 0.7 秒没有位移 ⇒ 从最近可走点重寻路 */
       if(!freeFly(a)&&a.path&&a.path.length){
         if(Math.hypot(a.x-ox,a.y-oy)<0.004)a._stuckT=(a._stuckT||0)+dt;
@@ -1657,6 +1667,7 @@
         SKTouch.sync(G,{items,nearBody});
       }
       // AI：死者变幽灵（只给幽灵/DEV 看，活人看不到就不必模拟）
+      if(G.tutorialMode&&G.me&&G.me._fenceToastT>0)G.me._fenceToastT=Math.max(0,G.me._fenceToastT-dt);
       if(G.tutorialMode&&G.tutorialChase){
         const ch=G.agents.find(a=>a!==me&&a.alive&&!a.downed);
         if(ch){
@@ -1955,6 +1966,19 @@
         G.fogOn=false;
         toast('你已阵亡 · 幽灵态：穿墙、全视，仍可做自己剩下的任务（1.6×，最多 2 分）');
         SND.ghost();
+        if(stage>=1&&stage<=7){
+          const fnPad=(stage===7)?8.5:3.8;
+          const tt=G.tutTarget||{x:me.x,y:me.y,label:'训练'};
+          G.tutFence={
+            x0:Math.min(me.x,tt.x)-fnPad,
+            y0:Math.min(me.y,tt.y)-fnPad,
+            x1:Math.max(me.x,tt.x)+fnPad,
+            y1:Math.max(me.y,tt.y)+fnPad,
+          };
+          banner('训练 '+stage+'/7 · '+tt.label,3.6);
+        }else{
+          G.tutFence=null;
+        }
         syncHud();
       }
       return true;
@@ -4108,6 +4132,19 @@
         G.me.knife=isAlien?1:0;
         G.me.knifeCD=0;
         G.me.sabUsed=false;
+        if(stage>=1&&stage<=7){
+          const fnPad=(stage===7)?8.5:3.8;
+          const tt=G.tutTarget||{x:me.x,y:me.y,label:'训练'};
+          G.tutFence={
+            x0:Math.min(me.x,tt.x)-fnPad,
+            y0:Math.min(me.y,tt.y)-fnPad,
+            x1:Math.max(me.x,tt.x)+fnPad,
+            y1:Math.max(me.y,tt.y)+fnPad,
+          };
+          banner('训练 '+stage+'/7 · '+tt.label,3.6);
+        }else{
+          G.tutFence=null;
+        }
         syncHud();
         toast(isAlien?'已切换为内鬼：可试出刀 [A] / 钻管道 [W] / 破坏 [H]':'已切换为人类');
       },
@@ -4143,6 +4180,19 @@
           if(ch){ch.alive=true;ch.downed=false;ch.alien=true;ch.x=me.x-4.5;ch.y=me.y;ch.path=null;G.tutTarget={x:ch.x,y:ch.y,label:'躲避追击 5s'};}
         }else{
           G.tutTarget=null;
+        }
+        if(stage>=1&&stage<=7){
+          const fnPad=(stage===7)?8.5:3.8;
+          const tt=G.tutTarget||{x:me.x,y:me.y,label:'训练'};
+          G.tutFence={
+            x0:Math.min(me.x,tt.x)-fnPad,
+            y0:Math.min(me.y,tt.y)-fnPad,
+            x1:Math.max(me.x,tt.x)+fnPad,
+            y1:Math.max(me.y,tt.y)+fnPad,
+          };
+          banner('训练 '+stage+'/7 · '+tt.label,3.6);
+        }else{
+          G.tutFence=null;
         }
         syncHud();
       },

@@ -1662,6 +1662,14 @@
         ctx.strokeText('目标 · '+roomNameById(t.room),SX(t.x),SY(t.y)-2.3*VIEW.s);
         ctx.fillStyle='#C9BCFF';ctx.fillText('目标 · '+roomNameById(t.room),SX(t.x),SY(t.y)-2.3*VIEW.s);
       }
+      if(G.tutorialMode&&G.tutFence){
+        const fn=G.tutFence;
+        ctx.save();
+        ctx.strokeStyle='rgba(255,118,96,0.55)';
+        ctx.lineWidth=2.5;ctx.setLineDash([10,6]);ctx.lineDashOffset=T*14;
+        ctx.strokeRect(SX(fn.x0),SY(fn.y0),(fn.x1-fn.x0)*VIEW.s,(fn.y1-fn.y0)*VIEW.s);
+        ctx.restore();
+      }
       if(G.tutorialMode&&G.tutTarget){
         const tt=G.tutTarget;
         ctx.save();
@@ -1673,6 +1681,22 @@
         ctx.lineWidth=3.5;ctx.strokeStyle='rgba(8,10,16,.9)';
         ctx.strokeText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-2.1*VIEW.s);
         ctx.fillStyle='#F0C674';ctx.fillText('训练目标 · '+tt.label,SX(tt.x),SY(tt.y)-2.1*VIEW.s);
+        /* 玩家身旁实时方向箭头：即使目标在屏幕外也能清晰看清前往方向与距离 */
+        const dx=tt.x-me.x, dy=tt.y-me.y, dist=Math.hypot(dx,dy);
+        if(dist>1.2){
+          const ang=Math.atan2(dy,dx);
+          const arR=1.75*VIEW.s, ax=SX(me.x)+Math.cos(ang)*arR, ay=SY(me.y)+Math.sin(ang)*arR;
+          ctx.save();
+          ctx.translate(ax,ay);ctx.rotate(ang);
+          ctx.fillStyle='#F0C674';ctx.strokeStyle='rgba(8,10,16,.9)';ctx.lineWidth=2.5;
+          ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-7,-7);ctx.lineTo(-3,0);ctx.lineTo(-7,7);ctx.closePath();
+          ctx.stroke();ctx.fill();
+          ctx.restore();
+          ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.strokeStyle='rgba(8,10,16,.9)';ctx.lineWidth=3;
+          ctx.strokeText(dist.toFixed(1)+'格',ax,ay-14);
+          ctx.fillStyle='#FFE0A3';ctx.fillText(dist.toFixed(1)+'格',ax,ay-14);
+        }
       }
       // 靠近可交互物：W 收集所有选项，多项时提示打开交互轮盘
       if(!G.spectMode&&me.alive&&!me.downed&&!me.detained&&me.doing<=0&&!G.meet&&!G.over){
