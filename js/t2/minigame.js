@@ -85,7 +85,7 @@
       color:'#3DC7F2', hint:'转动四枚调频旋钮至绿色刻度带，消除上方监控屏雪花噪点' },
     '操作台': { k:'multiLever', sheet:'assets/minigame/bridge-console-anim-sheet.webp', n:5,
       dirs:['up','down','up','down','up'],
-      color:'#73A7FF', hint:'高难 · 按箭头方向逐一上下拨动 5 路重型拨杆激活舰桥系统' },
+      color:'#73A7FF', hint:'按箭头方向逐一上下拨动 5 路重型拨杆激活监控操作台' },
     '录像归档': { k:'plate', plate:'archive-desk', verb:'drag', use:'tape', n:3, cross:true,
       color:'#5AD1C0', hint:'按住左侧带「拖」标的录像带，沿虚线拖入右侧归档插槽' },
 
@@ -99,8 +99,9 @@
     /* ---- 仓储 · 舱门板与货位 ---- */
     '库存盘点': { k:'plate', plate:'inventory-bay', verb:'scan', use:'deck', n:4, stamp:'已入库 ✓',
       color:'#F5A64A', hint:'拖住激光扫描条上下扫过四层条码货架完成库存盘点' },
-    '货架校准': { k:'animHold', mode:'dwellBalance', sheet:'assets/minigame/shelf-hydraulic-anim-sheet.webp', band:[46, 68], dur:2.2, dwell:0.8, n:3,
-      btn:'按住调平 · 绿区稳住', color:'#F0C674', hint:'按住舞台或按钮推动液压杆，使气泡在绿色居中区稳住 0.8 秒（共 3 组）' },
+    '货架校准': { k:'multiLever', sheet:'assets/minigame/shelf-hydraulic-anim-sheet.webp', n:4,
+      dirs:['up','down','up','down'], band:[46, 68], dwell:0.45,
+      color:'#F0C674', hint:'高难 · 按箭头方向拖动 4 组液压调平杆，在绿色居中区稳住 0.45 秒完成校准' },
     '货箱封条': { k:'multiLever', sheet:'assets/minigame/cargo-seal-anim-sheet.webp', n:4,
       dirs:['down','down','down','down'],
       color:'#F0C674', hint:'逐一向下拉动 4 道磁力封条到底部锁紧' },
