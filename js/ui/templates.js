@@ -281,7 +281,7 @@
   <div id="dmgline" class="hide"></div>
   <div id="devline" class="hide">DEV <b>无敌 · 全知</b> · 断言 <b id="inv">0</b> 失败</div>
 </div>
-<div id="tip">移动=点击地面 · W 交互（多目标按 1-9 选择） · R 报告 · S 搜尸 · D 拖/放 · F 施救 · B 开枪 · ESC 暂停</div>
+<div id="tip">移动=点击地面 · W 交互（多目标按 1-9 选择） · R 报告 · S 搜尸 · D 拖/放 · F 施救/自救 · B 开枪 · ESC 暂停</div>
 <div id="dragtag" class="hide" title="点击或按 D 放下">拖拽中 · 按 D 或点这里放下</div>
 <div id="invfail" class="hide"></div>
 <div id="dev" class="hide">
@@ -303,7 +303,7 @@
 </div></div>
 
 <div id="sabot" class="ov hide"><div class="card pipe-card">
-  <h2>破坏 · 选择目标舱室</h2><div class="sub" id="sabot-sub">每夜一次 · 抵达目标舱室后损毁设备 · 30 秒内未修复则维修进度 -5</div>
+  <h2>破坏 · 选择目标舱室</h2><div class="sub" id="sabot-sub">每夜一次 · 抵达目标舱室后损毁设备 · 40 秒内未修复则维修进度 -3</div>
   <div class="pipe-list" id="sabot-list"></div>
   <div class="btns"><button id="sabot-cancel">取消</button></div>
 </div></div>

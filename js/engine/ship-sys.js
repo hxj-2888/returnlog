@@ -157,8 +157,9 @@
     function outBlocksDoing(a) {
       const G = getG();
       if (!a || !G || !G.roomOut) return false;
-      if (a._doing !== 'task') return false;
-      const rid = (a._taskPt != null && M.points[a._taskPt]) ? M.points[a._taskPt].room : null;
+      if (a._doing !== 'task' && a._doing !== 'fake') return false;
+      const ptIdx = a._doing === 'fake' ? a._fakePt : a._taskPt;
+      const rid = (ptIdx != null && M.points[ptIdx]) ? M.points[ptIdx].room : (a._doing === 'fake' ? roomIdAt(a.x, a.y) : null);
       return !!(rid && G.roomOut[rid] > 0);
     }
 

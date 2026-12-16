@@ -871,7 +871,7 @@
       a._stuckT=0;
       if(G&&G.terminator&&!freeFly(a)){
         const tr=roomAt(x,y), cr=roomAt(a.x,a.y);
-        if(tr&&tr.id!=='bridge'&&cr!==tr){
+        if(cr!==tr){
           const fb=cr||M.rooms.find(q=>q.id==='bridge')||M.rooms[0];
           const sp=SKT2Space.idleSpot(fb); x=sp[0]; y=sp[1];
         }
@@ -912,7 +912,7 @@
        门阻挡、围墙兜底、拐角重寻路三处都读它，不要在各分支里各写一遍条件。 */
     function freeFly(a){ return !!(G&&G.designMode)||(a.ghost&&!a.alive); }
     function stepMove(a,dt,sp){
-      /* stunT：僵直计时，与保安拘留同样只挡移动（医疗无人机救起僵直已移除，MEDBOT_REVIVE_STUN=0） */
+      /* stunT：僵直计时，与保安拘留同样只挡移动（医疗包施救/自救/医疗无人机救起均为 6 秒） */
       if(a.detained||(a.stunT||0)>0){a.moving=false;return true;}
       if(!a.path||!a.path.length){a.moving=false;a._vx=0;a._vy=0;return true;}
       a.moving=true;
@@ -1188,7 +1188,7 @@
 
     /* ---------------- 异形破坏 / 故障维修 ----------------
        每个异形每晚一次破坏技：选一个非会议室舱室，抵达后损毁该舱室的设备。
-       故障 30 秒内没人连续修满 10 秒就扣 5 点维修进度；天亮前没修完不追罚。
+       故障 40 秒内没人连续修满 10 秒就扣 3 点维修进度；天亮前没修完不追罚。
        幽灵不能破坏（但可以参与维修），破坏必须在活着的异形手里。 */
     /* 破坏技能（2026-11-01 探查结论）：使用率 30% / 命中率 9.6% 只是表象，
        根因是 AI 调度耦合（td>5 门槛 / 与拉闸共名额 / 随机选房跨图）与
@@ -1536,7 +1536,7 @@
         if(G._frameAcc>=FRAME_DT){G._frameAcc=0;recordFrame();}
       }
       const me=G.me;
-      /* 故障：30 秒倒计时（只在夜里 update 里走），到点未修扣 5 分 */
+      /* 故障：40 秒倒计时（只在夜里 update 里走），到点未修扣 3 分 */
       dmgTick(dt);
       if(!G.spectMode)sabTick();
       /* 被擒 / 倒下 / 死亡时立刻退出监控台、地道与破坏选择，避免卡在遮罩里 */
@@ -1641,7 +1641,7 @@
         const ox0=a.x,oy0=a.y;
         if(a.alien) aiAlien(a,dt); else aiHuman(a,dt);
         aiScanBodies(a,dt);
-        if(!G.meet&&!G.over&&a.alive&&!a.downed&&!a.detained&&(a.stunT||0)<=0&&!(a.doing>0)&&!(a._doorWaitT>0)&&
+        if(!G.meet&&!G.over&&a.alive&&!a.downed&&!a.detained&&(a.stunT||0)<=0&&!(a.doing>0)&&!(a._doorWaitT>0)&&!(a._rest>0)&&
            Math.hypot(a.x-ox0,a.y-oy0)<1e-4&&!(a._reportPlan&&a._reportPlan.direct&&a._reportPlan.wait>0)){
           a._pathCD=0;if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
           if(Math.hypot(a.x-ox0,a.y-oy0)<1e-4){a.path=null;aiIdleRoam(a,dt);}
@@ -2020,7 +2020,7 @@
       if(a._doing==='fix'){finishFix(a);return;}
       if(a._doing==='selfRevive'){
         if(a.downed&&a.alive&&!a.detained&&a.draggedBy==null&&a.medkit>0){
-          const stun=(SKSanity.STAND&&SKSanity.STAND.reviveStun!=null)?SKSanity.STAND.reviveStun:8;
+          const stun=(SKSanity.STAND&&SKSanity.STAND.reviveStun!=null)?SKSanity.STAND.reviveStun:6;
           a.downed=false;a.downAt=0;a.killedBy=null;a.medkit=0;
           a.stunT=stun;a.path=null;a.moving=false;
           a.woundCause=null;a.downRoom=null;a.downX=null;a.downY=null;a.searched=false;
@@ -2039,7 +2039,9 @@
         /* 被拖拽期间救不活（2026-11-20 用户裁定）：这里不再撒手拖拽再强行救起，
            拖拽中直接作废本次读条 —— 与 startDrag 的中断循环同一条，两侧一致。 */
         if(v&&v.downed&&v.alive&&v.draggedBy==null){
+          const stun=(SKSanity.STAND&&SKSanity.STAND.reviveStun!=null)?SKSanity.STAND.reviveStun:6;
           v.downed=false;v.downAt=0;v.killedBy=null;a.medkit=0;
+          v.stunT=stun;v.path=null;v.moving=false;
           v.woundCause=null;v.downRoom=null;v.downX=null;v.downY=null;v.searched=false;
           G.fx.push({type:'heal',x:v.x,y:v.y,t:1.2,dur:1.2});
           setAct(v,'heal',0.7,{ang:0});
@@ -2052,9 +2054,9 @@
             emoAdd(v,a.i,g2.e,'gratitude');          /* 被救者的高额信任情绪 */
             credAdd(v,a.i,g2.t,'reviveSelf');        /* 额外 +30 信任分（T） */
           }
-          logEvent('revive',{actor:a.i,victim:v.i,method:'medkit',room:roomIdAt(v.x,v.y),
+          logEvent('revive',{actor:a.i,victim:v.i,method:'medkit',stun:stun,room:roomIdAt(v.x,v.y),
             x:+v.x.toFixed(1),y:+v.y.toFixed(1)});
-          if(actor){toast('救起 '+v.name);SND.revive();}
+          if(actor){toast(stun>0?('救起 '+v.name+' · '+stun+'s 内无法移动'):('救起 '+v.name));SND.revive();}
           if(G.stats)G.stats.medkitRevives=(G.stats.medkitRevives||0)+1;
           if(G.simMode&&G.simStats){G.simStats.revives++;G.simStats.medkitRevives++;}
         }
@@ -2739,7 +2741,7 @@
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
       if(!me.alive||me.detained||me.doing>0)return;
-      /* 濒死自救（2026-12-14）：拥有医疗包且未被拖拽时，按施救键 F 触发 10 秒自救 */
+      /* 濒死自救（2026-12-16）：拥有医疗包且未被拖拽时，按施救键 F 触发 12 秒自救（成功后瘫痪 6 秒） */
       if(me.downed){
         if(me.medkit<1){toast('没有医疗包');return;}
         if(me.draggedBy!=null){toast('正在被拖拽 · 无法自救');return;}

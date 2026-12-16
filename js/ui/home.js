@@ -26,6 +26,12 @@
   if (!M) return;
   /* 胜利目标分的唯一真源是 js/ai/sanity.js#SKSanity.WIN.pts（game.js 的 WIN_PTS 同源）。 */
   var WIN = (global.SKSanity && global.SKSanity.WIN) ? global.SKSanity.WIN.pts : '—';
+  var KNIFE_CD = (global.SKSanity && global.SKSanity.KNIFE && global.SKSanity.KNIFE.cooldown != null) ? global.SKSanity.KNIFE.cooldown : 55;
+  var PIPE_CD = (global.SKSanity && global.SKSanity.PIPE && global.SKSanity.PIPE.cooldown != null) ? global.SKSanity.PIPE.cooldown : 10;
+  var FAULT_SEC = (global.SKSanity && global.SKSanity.STAND && global.SKSanity.STAND.fault != null) ? global.SKSanity.STAND.fault : 40;
+  var FAULT_PEN = (global.SKSanity && global.SKSanity.WIN && global.SKSanity.WIN.faultPenalty != null) ? global.SKSanity.WIN.faultPenalty : 3;
+  var REVIVE_STUN = (global.SKSanity && global.SKSanity.STAND && global.SKSanity.STAND.reviveStun != null) ? global.SKSanity.STAND.reviveStun : 6;
+  var SELF_REV = (global.SKSanity && global.SKSanity.STAND && global.SKSanity.STAND.selfRevive != null) ? global.SKSanity.STAND.selfRevive : 12;
   var SG = (global.SKSanity && global.SKSanity.SIGHT) || {};
   var HL_R = SG.humanLightR != null ? SG.humanLightR : 5.5;
   var HD_R = SG.humanDarkR != null ? SG.humanDarkR.toFixed(1) : '2.0';
@@ -50,8 +56,8 @@
       return {
         rooms: pipeRooms,
         what: 'pipe', acc: '#E0574F',
-        note: '<h4>内鬼 · 猎杀与破坏</h4>每夜一次出刀、一次破坏技，可以钻这 ' + M.pipes.length + ' 个管道口' +
-          '（<b>' + pipeNames + '</b>）瞬移。' +
+        note: '<h4>内鬼 · 猎杀与破坏</h4>入夜解锁 1 把刀（随后每 ' + KNIFE_CD + ' 秒回复 1 把，上限 1）、每夜一次破坏技，可以钻这 ' + M.pipes.length + ' 个管道口' +
+          '（<b>' + pipeNames + '</b>，冷却 ' + PIPE_CD + ' 秒）瞬移。' +
           '__MATE_RULE__' +
           '近身视野 <b>' + AD_R + ' 格</b>。'
       };
@@ -223,8 +229,8 @@
         note.innerHTML = '<h4>一局怎么玩</h4>昼夜循环：白天<b>会议</b>（发言 → 投票 → 驱逐）' +
           '→ 夜晚（各自行动）→ 天亮结算维修进度。夜晚<b>点击地面</b>移动，' +
           '<code>W/E</code> 交互、<code>A</code> 出刀（内鬼）、<code>S</code> 搜尸、' +
-          '<code>D</code> 收尸；亮舱整间可见，暗舱只有手电锥。' +
-          '故障 30 秒没人修好扣 5 分；人类修满 <code>' + WIN + '</code> 分或清出全部内鬼即胜利。' +
+          '<code>D</code> 收尸、<code>F</code> 施救/自救（' + SELF_REV + 's）、<code>B</code> 开枪；亮舱整间可见，暗舱只有手电锥。' +
+          '故障 ' + FAULT_SEC + ' 秒没人修好扣 ' + FAULT_PEN + ' 分；医疗包施救/自救与医疗无人机救起均带 ' + REVIVE_STUN + ' 秒复苏瘫痪；人类修满 <code>' + WIN + '</code> 分或清出全部内鬼即胜利。' +
           '死亡后变幽灵：穿墙全视，只能做自己剩下的任务（1.6×，最多 1 分）。' +
           '看不见的动静会以<b>声纹环</b>标出方位（越近越亮，不显示身份）。' +
           '报告有全局额度，会议不限每晚一次，但报告即开会时尸体会清场。';

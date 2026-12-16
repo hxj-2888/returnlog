@@ -190,7 +190,7 @@
           : (G.camView
             ? '监控台：ESC 退出 · 配电室拉闸会切断全部 ' + M.rooms.length + ' 路信号'
             : (G.sabTarget && G.me.alien && !G.me.sabUsed
-              ? '破坏目标：' + ctx.roomNameById(G.sabTarget.room) + '「' + G.sabTarget.label + '」· 进入舱室自动下手 · 30 秒内可被修复'
+              ? '破坏目标：' + ctx.roomNameById(G.sabTarget.room) + '「' + G.sabTarget.label + '」· 进入舱室自动下手 · 40 秒内可被修复'
               : (!G.me.alive
                 ? (G.me.alien
                   ? '内鬼幽灵：点击穿墙移动 · ' + (G.alienGhostSabUsed ? '幽灵破坏已用尽' : 'H 发动幽灵破坏（全局仅一次）') + ' · 不能出刀/报告/投票'
@@ -201,7 +201,7 @@
                     : (G.me.medkit > 0
                       ? (G.me._doing === 'selfRevive'
                         ? '自救中 ' + Math.max(0, G.me.doing || 0).toFixed(1) + 's · 被拖拽会中断'
-                        : '你已濒死：按 F 使用医疗包自救（' + ((global.SKSanity && global.SKSanity.STAND && global.SKSanity.STAND.selfRevive) || 10) + 's），或等队友施救/被拖进医疗间')
+                        : '你已濒死：按 F 使用医疗包自救（' + ((global.SKSanity && global.SKSanity.STAND && global.SKSanity.STAND.selfRevive) || 12) + 's），或等队友施救/被拖进医疗间')
                       : '你已濒死：等队友 F 施救，或被拖进医疗间'))
                   : (G.me.detained
                     ? '被保安机器人锁住：' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + ' 秒后自动释放 · 不能移动'

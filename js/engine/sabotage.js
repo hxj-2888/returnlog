@@ -91,8 +91,8 @@
       [...box.children].forEach(btn => { btn.onclick = () => pickSabRoom(btn.dataset.room); });
       const sub = document.getElementById('sabot-sub');
       if (sub) sub.textContent = ghostSab
-        ? '幽灵破坏 · 全局仅一次 · 选中目标舱室后立即损毁设备 · 30 秒内未修复则维修进度 -5'
-        : '每夜一次 · 抵达目标舱室后损毁设备 · 30 秒内未修复则维修进度 -5';
+        ? '幽灵破坏 · 全局仅一次 · 选中目标舱室后立即损毁设备 · 40 秒内未修复则维修进度 -3'
+        : '每夜一次 · 抵达目标舱室后损毁设备 · 40 秒内未修复则维修进度 -3';
       document.getElementById('sabot').classList.remove('hide');
       if (SND) SND.interact();
       return true;
@@ -173,7 +173,7 @@
       }
       aiHear('sabotage', sp.x, sp.y, 20, { actor: a });
       envNotice('fault', sp.x, sp.y, 0.55);
-      toast('警报：' + roomNameById(rid) + '「' + sp.label + '」被损毁 · 30 秒内修复，否则维修进度 -5');
+      toast('警报：' + roomNameById(rid) + '「' + sp.label + '」被损毁 · 40 秒内修复，否则维修进度 -3');
       return true;
     }
 
@@ -300,12 +300,15 @@
         if (!G.spectMode && a === G.me) toast('移动打断了' + label);
         return;
       }
-      if (playerMiniGame(a)) return;
       if (a.doing > 0 && outBlocksDoing(a)) {
-        a._outT = (a._outT || 0) - dt;
-        if (a._outT <= 0 && !G.spectMode && a === G.me) { toast('该舱室断电：维修暂停，来电后继续'); a._outT = 1.5; }
+        noticeTaskAbandon(a, a._doing);
+        a.doing = 0; a._doing = null; a._fix = null; a._rv = null; a._sv = null; a._standDoing = null; a._moveHit = false;
+        a._taskPt = null;
+        closePlayerMiniGame(a);
+        if (!G.spectMode && a === G.me) toast('该舱室断电：任务中断');
         return;
       }
+      if (playerMiniGame(a)) return;
       a.doing -= dt;
       if (a.doing <= 0) finishDoing(a);
     }

@@ -20,9 +20,9 @@
     MEDBOT_CHARGES: 2,
     MEDBOT_HEAL_TIME: 7,
     MEDBOT_COOLDOWN: (global.SKSanity && global.SKSanity.BOT && global.SKSanity.BOT.medbotCooldown != null) ? global.SKSanity.BOT.medbotCooldown : 10,
-    MEDBOT_REVIVE_STUN: (global.SKSanity && global.SKSanity.BOT && global.SKSanity.BOT.medbotReviveStun != null) ? global.SKSanity.BOT.medbotReviveStun : 0,
+    MEDBOT_REVIVE_STUN: (global.SKSanity && global.SKSanity.BOT && global.SKSanity.BOT.medbotReviveStun != null) ? global.SKSanity.BOT.medbotReviveStun : 6,
     MEDBOT_TOUCH_R: 1.15,
-    MEDBOT_FLY_SPEED: 4.6,
+    MEDBOT_FLY_SPEED: 4.1,
     MEDBOT_R: 12,
   };
 
