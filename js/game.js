@@ -396,8 +396,7 @@
         me.qualPending=(tutTrack==='human'?1:0); me.qual=0; me.medkit=0; me.bullet=0;
         const spots=bridgeSpawnSpots(br,5);
         if(spots[0]){me.x=spots[0][0];me.y=spots[0][1];}
-        const tutPts=M.points.map((pt,idx)=>({pt,idx})).filter(o=>o.pt&&['bridge','transit','med','armory','fun','cam'].includes(o.pt.room));
-        if(tutPts.length)me.tasks=tutPts.slice(0,4).map(o=>o.idx);
+        me.tasks=[];me.tIdx=0;
         let kept=0;
         for(let i=0;i<agents.length;i++){
           const ag=agents[i];
@@ -1590,11 +1589,11 @@
               me.rushT=0;me.redT=0;me.pipeRushT=0;me.stunT=0;me.doing=0;me._doing=null;
               if(G.drag!=null)releaseDrag();
               G.tutKilledWh=false;G.tutEnteredWh=false;G.tutPreyCorner=false;G.tutStage1T=0;
-              if(n1){n1.alive=true;n1.downed=false;n1.draggedBy=null;n1.x=62;n1.y=8.5;n1.path=null;n1.deathCause=null;}
+              if(n1){n1.alive=true;n1.downed=false;n1.draggedBy=null;n1.x=38;n1.y=8.5;n1.path=null;n1.deathCause=null;}
               if(n2){n2.x=41;n2.y=9;n2.path=null;}
               if(n3){n3.x=60;n3.y=11;n3.path=null;}
               if(n4){n4.x=43;n4.y=11;n4.path=null;}
-              G.tutTarget={x:62,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀角落目标并钻管道'};
+              G.tutTarget={x:38,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀目标并钻管道'};
             }
           }
         }else if(st===3){
@@ -4326,6 +4325,7 @@
         G.tutLockedDoors=null;
         G.tutOpenRooms={bridge:1,transit:1,med:1,armory:1,fun:1,cam:1};
         me.doing=0;me._doing=null;me.stunT=0;me.rushT=0;me.redT=0;me.pipeRushT=0;me._pipeCD=0;
+        me.tasks=[];me.tIdx=0;
         if(G.drag!=null)releaseDrag();
         const pool=G.agents.filter(a=>a!==me).slice(0,4);
         const n1=pool[0],n2=pool[1],n3=pool[2],n4=pool[3];
@@ -4365,12 +4365,12 @@
             G.tutUsedPipe1=false;G.tutEnteredWh=false;G.tutKilledWh=false;G.tutPreyCorner=false;G.tutStage1T=0;
             me.knife=1;me.knifeCD=0;me._pipeCD=0;me.sabUsed=false;
             if(fromNext){me.x=36.8;me.y=18;me.path=null;}
-            resetNpc(n1,true,false,false,62,8.5);
+            resetNpc(n1,true,false,false,38,8.5);
             resetNpc(n2,true,false,false,41,9);
             resetNpc(n3,true,false,false,60,11);
             resetNpc(n4,true,false,false,43,11);
             parkRest([n1,n2,n3,n4]);
-            G.tutTarget={x:62,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀角落目标并钻管道'};
+            G.tutTarget={x:38,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀目标并钻管道'};
           }else if(stage===2){
             G.tutOpenRooms={engine:1};
             me.knife=0;me.knifeCD=45;me.sabUsed=false;
