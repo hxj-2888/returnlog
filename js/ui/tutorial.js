@@ -66,22 +66,22 @@
       },
       {
         tag: '信息边界',
-        title: '视野、手电与声纹环',
-        badge: '亮舱全视 · 暗区手电 · ' + N.red + 's 红身',
+        title: '视野、声纹与倒地致盲',
+        badge: '亮舱全视 · 暗区手电 · 倒地致盲',
         points: [
           '玩家与 AI 视野完全同源：亮舱整间可见，暗舱靠 7 格 60° 手电锥 + 近身圆。',
           '视野外的脚步、枪声、刀风、拖拽与管道声会以声纹环提示方位，不显示身份。',
-          '内鬼出刀后仅 ' + N.red + 's 红身，且被击倒者在濒死期间看不清周围人头顶名字。',
+          '倒地致盲规则：被击倒后仍能看清周围动作，但看不到任何人头顶名字，无法直接指认凶手。',
         ],
       },
       {
-        tag: '生存与救援',
-        title: '物资链、自救与 ' + N.stun + 's 复苏瘫痪',
-        badge: '申请单 → 补给 · 自救 ' + N.selfRev + 's · 瘫痪 ' + N.stun + 's',
+        tag: '生存与幽灵',
+        title: '自救、' + N.stun + 's 瘫痪与幽灵续战',
+        badge: '自救 ' + N.selfRev + 's · 瘫痪 ' + N.stun + 's · 幽灵不退场',
         points: [
-          '完成任务攒申请单 → 回中央会议室圆桌领单 → 去军械库换子弹 / 医疗间换医疗包。',
-          '持有医疗包可施救队友（' + N.revive + 's），濒死且未被拖拽时也能自救（' + N.selfRev + 's）。',
-          '无论医疗无人机救起、医疗包施救还是自救，起身后均会带 ' + N.stun + 's 复苏瘫痪（不可移动）。',
+          '持医疗包可施救队友（' + N.revive + 's）或濒死按 [F] 自救（' + N.selfRev + 's）；救起后均带 ' + N.stun + 's 瘫痪，且自救时医疗包被偷会立刻打断。',
+          '人类幽灵：被淘汰后可穿墙继续做任务、修故障，帮队友攒满 ' + N.win + ' 分仍可翻盘。',
+          '内鬼幽灵：被放逐或击杀后仍保留全局 1 次「幽灵破坏」（除中央会议室外）。',
         ],
       },
       {
@@ -114,7 +114,7 @@
       '.tg-tab.on{background:#F0C674;color:#0B0F16;border-color:#F0C674;font-weight:600}' +
       '.tg-body{padding:14px 0;display:grid;grid-template-columns:1fr 190px;gap:14px;align-items:center}' +
       '@media(max-width:640px){.tg-body{grid-template-columns:1fr}}' +
-      '.tg-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#1A2636;color:#7FD3F0;font-size:11px;margin-bottom:6px}' +
+      '.tg-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#161E2B;border:1px solid #2A3648;color:#F0C674;font-size:11px;margin-bottom:6px}' +
       '.tg-title{margin:0 0 8px;font-size:16px;color:#fff}' +
       '.tg-list{margin:0;padding-left:18px;font-size:12.5px;line-height:1.75;color:#CBD6E4}' +
       '.tg-badgebox{padding:14px 12px;border-radius:10px;border:1px solid #263244;background:#0B1018;text-align:center}' +
@@ -125,14 +125,14 @@
       '.tg-btn.pri{background:#F0C674;color:#0A0E14;border-color:#F0C674;font-weight:600}' +
       '#tut-hud{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:10020;width:min(500px,88vw);' +
       'pointer-events:none;font-family:inherit}' +
-      '#tut-hud .th-box{pointer-events:auto;background:rgba(12,18,27,.92);border:1px solid rgba(240,198,116,.55);' +
-      'border-radius:11px;padding:8px 12px;color:#E6ECF4;box-shadow:0 12px 30px rgba(0,0,0,.45)}' +
+      '#tut-hud .th-box{pointer-events:auto;background:rgba(13,18,26,.92);border:1px solid #2A3544;' +
+      'border-radius:11px;padding:9px 13px;color:#DDE3EC;box-shadow:0 12px 30px rgba(0,0,0,.5)}' +
       '#tut-hud .th-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}' +
-      '#tut-hud .th-step{padding:2px 7px;border-radius:6px;background:#F0C674;color:#0B0F16;font-size:10.5px;font-weight:700}' +
-      '#tut-hud .th-title{font-size:13px;font-weight:600;color:#fff;margin-left:6px}' +
-      '#tut-hud .th-desc{font-size:12px;line-height:1.6;color:#C4D0DE;margin:0}' +
+      '#tut-hud .th-step{padding:2px 7px;border-radius:6px;background:rgba(240,198,116,.16);border:1px solid rgba(240,198,116,.45);color:#F0C674;font-size:10.5px;font-weight:600}' +
+      '#tut-hud .th-title{font-size:13px;font-weight:600;color:#E6ECF4;margin-left:6px}' +
+      '#tut-hud .th-desc{font-size:12px;line-height:1.6;color:#9BA8B8;margin:0}' +
       '#tut-hud .th-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}' +
-      '#tut-hud .th-cond{font-size:11px;color:#7FD3F0}' +
+      '#tut-hud .th-cond{font-size:11px;color:#D8B467}' +
       '#tut-hud .th-btns{display:flex;gap:6px}' +
       '#tut-hud .th-b{padding:4px 9px;border-radius:6px;border:1px solid #2E3B4E;background:#16202F;color:#DDE3EC;font-size:11px;cursor:pointer}' +
       '#tut-hud .th-b.pri{background:#F0C674;color:#0B0F16;border-color:#F0C674;font-weight:600}';
@@ -198,11 +198,12 @@
     if (el) el.classList.add('hide');
   }
 
-  function startTraining() {
+  function startTraining(track) {
     var go = document.getElementById('home-go');
     if (go && go.disabled) return;
     var roster = (global.SKHome && global.SKHome.roster) ? global.SKHome.roster() : null;
-    if (global.SKV3 && global.SKV3.start) global.SKV3.start('tutorial', roster, 'classic');
+    var want = (track === 'alien') ? 'tutorial_alien' : 'tutorial_human';
+    if (global.SKV3 && global.SKV3.start) global.SKV3.start(want, roster, 'classic');
   }
 
   /* ---------------- 局内轻引导 & 1 分钟独立训练关 ---------------- */
@@ -275,52 +276,132 @@
     ];
   }
 
-  function buildTrainingSteps() {
+  function buildHumanTrainingSteps() {
     var N = nums();
     var mob = isTouch();
     return [
       {
-        title: '① 中央会议室 · 领物资申请单',
-        desc: mob ? '按脚下金色箭头走到中央圆桌，点右侧 [交互] 领取申请单（其他非训练舱室门已锁死）。'
-                  : '按脚下金色箭头走到中央圆桌，按 [W] 领取申请单（其余非训练舱室门已锁死）。',
-        cond: '目标：圆桌领取申请单（qual ≥ 1）',
+        title: '① 中央会议室 · 领初始申请单',
+        desc: mob ? '按脚下箭头走到圆桌，点 [交互] 领取初始物资申请单（非本关门已锁死）。'
+                  : '按脚下箭头走到圆桌，按 [W] 领取初始物资申请单（其余舱室门已锁死）。',
+        cond: '目标：领取初始申请单',
         done: function (G) { return (G.me.qual | 0) >= 1; },
       },
       {
-        title: '② 医疗间 · 拖拽、施救（' + N.stun + 's 瘫痪）与搜证',
-        desc: mob ? '沿箭头前往医疗间：对伤员试 [拖拽]，再 [施救]（' + N.stun + 's 瘫痪），贴近 ' + N.searchR + ' 格可 [搜尸] 或做医疗任务。'
-                  : '沿箭头前往医疗间：对伤员按 [D] 拖拽放下、按 [F] 施救（' + N.stun + 's 瘫痪），或在 ' + N.searchR + ' 格内按 [S] 搜证。',
-        cond: '目标：到达医疗间并完成施救 / 搜证 / 任务之一',
-        done: function (G) { return !!(G.stats && G.stats.medkitRevives > 0) || G.me._doing === 'search' || G.me.tIdx > 0; },
+        title: '② 食堂 · 普通任务维修',
+        desc: mob ? '通往食堂的门已解锁！到食堂任务点点 [交互] 完成一次普通维修。'
+                  : '通往食堂的门已解锁！到食堂任务点按 [W] 完成一次普通维修。',
+        cond: '目标：完成食堂维修任务',
+        done: function (G) { return (G.me.tIdx | 0) >= 1 || G.prog > 0; },
       },
       {
-        title: '③ 军械库 · 做任务与开枪射击',
-        desc: mob ? '前往军械库：可点 [交互] 维修任务或换弹，瞄准前方靶子点击 [开枪] 击倒目标。'
-                  : '前往军械库：可按 [W] 维修任务或换弹，鼠标瞄准靶子按 [B] 开枪击倒目标。',
-        cond: '目标：在军械库开枪命中',
-        done: function (G) { return (G.me.bullet | 0) < 1; },
+        title: '③ 医疗间 · 搜尸点领申请单 → 拖入 → 残电无人机救援',
+        desc: mob ? '医疗间门口有伤员：点 [搜尸] 打开面板后手动点击领取第 2 张申请单，再 [拖拽] 进医疗间交无人机救起。'
+                  : '医疗间门口有伤员：按 [S] 打开搜尸面板手动点击领取第 2 张申请单，再按 [D] 拖入医疗间交无人机救起。',
+        cond: '目标：搜尸 + 拖进医疗间由无人机救起（耗尽电量）',
+        done: function (G) {
+          var npc = G.agents.find(function (a) { return a !== G.me && !a.exiled; });
+          return !!(G.tutSearched3 && npc && !npc.downed && (G.medbotLeft | 0) <= 0);
+        },
       },
       {
-        title: '④ 军械库 → 监控室 · 切内鬼出刀与钻管道',
-        desc: mob ? '已切为内鬼：点 [出刀] 感受 ' + N.red + 's 红身（' + N.knifeCD + 's 回刀），再站管道口点 [交互] 瞬移。'
-                  : '已切为内鬼：按 [A] 出刀感受 ' + N.red + 's 红身（' + N.knifeCD + 's 回刀），再站管道口按 [W] 瞬移。',
-        cond: '目标：出刀或钻管道 1 次',
-        done: function (G) { return (G.me._pipeCD || 0) > 0 || (G.me.knife | 0) < 1; },
+        title: '④ 医疗间 → 军械库走廊 · 换医疗包救人',
+        desc: mob ? '无人机已耗尽电量！用 1 张申请单在医疗间点 [交互] 换医疗包，去军械库上方走廊点 [施救] 救起伤员。'
+                  : '无人机已耗尽电量！用 1 张申请单在医疗间按 [W] 换医疗包，去军械库上方走廊按 [F] 救起伤员。',
+        cond: '目标：换医疗包并救起走廊伤员（带 ' + N.stun + 's 瘫痪）',
+        done: function (G) {
+          var npc = G.agents.find(function (a) { return a !== G.me && !a.exiled; });
+          return !!(npc && !npc.downed && (G.stats && G.stats.medkitRevives > 0));
+        },
       },
       {
-        title: '⑤ 监控室 · 破坏舱室（' + N.fault + 's / -' + N.pen + ' 分）与看监控',
-        desc: mob ? '来到监控室：点 [破坏] 选舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分），也可体验全船监控与任务。'
-                  : '来到监控室：按 [H] 破坏舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分），也可按 [V] 看监控或做任务。',
-        cond: '目标：发动 1 次破坏或开启监控',
-        done: function (G) { return !!G.me.sabUsed || !!G.camView || !!G.medbotDead || !!G.secbotDead; },
+        title: '⑤ 军械库 · 申请单换子弹 → 射杀目标',
+        desc: mob ? '字幕提示：进军械库用申请单点 [交互] 领子弹，瞄准目标点 [开枪] 击倒。'
+                  : '字幕提示：进军械库用申请单按 [W] 领子弹，瞄准目标按 [B] 开枪击倒。',
+        cond: '目标：换子弹并射杀军械库内鬼目标',
+        done: function (G) {
+          var npc = G.agents.find(function (a) { return a !== G.me && !a.exiled; });
+          return !!(npc && (npc.downed || !npc.alive));
+        },
       },
       {
-        title: '⑥ 绕回中央会议室 · 躲避追击（5 秒）',
-        desc: '内鬼靶子正在追击你！绕回中央会议室躲避追击坚持 5 秒即完成整圈新手训练。',
-        cond: '存活并绕回会议室…',
-        done: function (G, st) { return (st.chaseSurvive || 0) >= 5; },
+        title: '⑥ 娱乐室 · 躲避内鬼追逐 6 秒',
+        desc: '内鬼正在追你！在娱乐室躲避追逐 6 秒不被刀到；若被刀到会直接重置回娱乐室门口重来。',
+        cond: '目标：6 秒内不被内鬼刀到',
+        done: function (G) { return (G.tutChaseT || 0) >= 6; },
+      },
+      {
+        title: '⑦ 监控室 · 修故障 → 高难任务 → 看监控',
+        desc: mob ? '进门突发故障且内鬼逃向走廊！按顺序：[交互] 修故障 → 完成高难任务 → 打开 [监控]。'
+                  : '进门突发故障且内鬼逃向走廊！按顺序：[W] 修故障 → 完成高难任务 → [W] 看监控。',
+        cond: '目标：修故障 + 高难任务 + 按 [W] 看监控',
+        done: function (G) { return !!(G.tutEnteredCam && G.tutFixedCam && G.tutTaskCam && G.tutSawCam); },
+      },
+      {
+        title: '⑧ 会议室领单 → 走廊遇尸按 R 召开会议',
+        desc: mob ? '回中央会议室圆桌领新申请单，再去走廊尸体旁点 [报告] 进入正式会议并完成投票。'
+                  : '回中央会议室圆桌按 [W] 领新申请单，再去走廊尸体旁按 [R] 进入正式会议并完成投票。',
+        cond: '目标：领单 + 按 [R] 完成会议流程',
+        done: function (G) { return !!G.tutMeetDone; },
       },
     ];
+  }
+
+  function buildAlienTrainingSteps() {
+    var mob = isTouch();
+    return [
+      {
+        title: '① 仓库 · 等人群离开后追杀落单并钻管逃离',
+        desc: mob ? '先等仓库里的 3 名船员走出去！确认落单后再追上点 [出刀]，趁击杀加速冲进右侧管道（被尚未离开的人看到则重来）。'
+                  : '先等仓库里的 3 名船员走出去！确认落单后再追上按 [A] 出刀，趁击杀加速按 [W] 钻右侧管道（被尚未离开的人看到则重来）。',
+        cond: '目标：等 3 人离开仓库后击杀并钻管道抵达引擎',
+        done: function (G) { return !!G.tutUsedPipe1; },
+      },
+      {
+        title: '② 引擎 · 刀冷却期间发动破坏',
+        desc: mob ? '此时出刀正在冷却！直接点 [破坏] 选舱室发动破坏。'
+                  : '此时出刀正在冷却！直接按 [H] 打开破坏面板发动破坏。',
+        cond: '目标：发动 1 次舱室破坏',
+        done: function (G) { return !!G.me.sabUsed; },
+      },
+      {
+        title: '③ 生态舱 · 在人群中假装做任务',
+        desc: mob ? '生态舱内有多名船员巡逻！走到任务点点 [交互] 读条假装做任务混过视野。'
+                  : '生态舱内有多名船员巡逻！走到任务点按 [W] 读条假装做任务混过视野。',
+        cond: '目标：完成 1 次假装做任务',
+        done: function (G) { return !!G.tutFakeDone || (G.me._fakeCD || 0) > 0; },
+      },
+      {
+        title: '④ 配电室 · 拉闸断电全船变黑 → 拖尸藏人',
+        desc: mob ? '进配电室先点 [拉闸] 让全船由白变黑，再 [拖拽] 尸体藏入右下角暗处放下。'
+                  : '进配电室先按 [W] 拉闸让全船由白变黑，再按 [D] 拖尸藏入右下角暗处放下。',
+        cond: '目标：拉闸断电 + 把尸体藏入暗角',
+        done: function (G) { return G.lightState === 2 && !!G.tutHidBody; },
+      },
+      {
+        title: '⑤ 走廊 · 复电过渡与搜尸拾取物资',
+        desc: mob ? '离开配电室走向医疗间走廊（外围人机将进入合闸复电），途中靠近尸体点 [搜尸] 并手动拾取零星物资。'
+                  : '离开配电室走向医疗间走廊（外围人机将进入合闸复电），途中靠近尸体按 [S] 搜尸并手动拾取零星物资。',
+        cond: '目标：全船复电并搜索走廊尸体',
+        done: function (G) {
+          var corp = G.agents.find(function (a) { return a !== G.me && !a.alive && !a.exiled; });
+          return G.lightState !== 2 && !!(corp && corp.searched);
+        },
+      },
+      {
+        title: '⑥ 医疗间 · 拖开打断 → 搜尸偷物资 → 刀无人机 → 钻管逃回',
+        desc: mob ? '限时把伤员 [拖离] 无人机打断救援 → [搜尸] 偷物资 → [出刀] 刀掉无人机 → 不被发现钻医疗间管道回会议室！'
+                  : '限时把伤员 [D] 拖离无人机 → [S] 搜尸偷物资 → [A] 刀掉无人机 → 不被发现按 [W] 钻管道回会议室！',
+        cond: '目标：打断救援 + 偷物资 + 刀无人机 + 钻管回会议室',
+        done: function (G) {
+          return !!G.medbotDead && !!G.tutDraggedOut && (G.me.x >= 32 && G.me.x <= 74 && G.me.y >= 25 && G.me.y <= 41);
+        },
+      },
+    ];
+  }
+
+  function buildTrainingSteps(track) {
+    return track === 'alien' ? buildAlienTrainingSteps() : buildHumanTrainingSteps();
   }
 
   function ensureHud() {
@@ -346,6 +427,9 @@
     var roleBtn = '';
     var nextTxt = (state.idx + 1 >= total) ? '完成教程' : '下一步';
     var exitTxt = state.isTrain ? '结束训练' : '跳过教程';
+    var prevBtn = state.isTrain && state.idx > 0
+      ? '<button type="button" class="tg-btn th-b" id="th-prev">上一步</button>'
+      : '';
     hud.innerHTML =
       '<div class="th-box">' +
       '  <div class="th-top">' +
@@ -355,11 +439,19 @@
       '  </div>' +
       '  <p class="th-desc">' + st.desc + '</p>' +
       '  <div class="th-acts"><span class="th-cond">' + st.cond + '</span>' +
-      '    <div class="th-btns">' + roleBtn +
+      '    <div class="th-btns">' + roleBtn + prevBtn +
       '      <button type="button" class="th-b" id="th-next">' + nextTxt + '</button>' +
       '    </div>' +
       '  </div>' +
       '</div>';
+    var btnPrev = hud.querySelector('#th-prev');
+    if (btnPrev) btnPrev.onclick = function () {
+      if (state.idx > 0) {
+        state.idx--;
+        if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(state.idx + 1, true);
+        renderHud(G);
+      }
+    };
     hud.querySelector('#th-exit').onclick = function () {
       if (state.isTrain && global.SKV3 && global.SKV3.stop) {
         onGameStop();
@@ -372,27 +464,56 @@
       state.idx++;
       if (state.idx >= state.steps.length) finishTut(G);
       else {
-        if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(state.idx + 1);
+        if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(state.idx + 1, true);
         renderHud(G);
       }
     };
   }
 
+  function showTrainDoneModal(track) {
+    ensureTutStyle();
+    var m = document.getElementById('tut-done-modal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'tut-done-modal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(6,9,14,.82);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)';
+      document.body.appendChild(m);
+    }
+    var isAlien = track === 'alien';
+    m.innerHTML =
+      '<div class="tg-card" style="max-width:440px;text-align:center">' +
+      '  <div class="tg-head" style="justify-content:center"><h3>教程结束 · 训练已完成</h3></div>' +
+      '  <p style="margin:14px 0 16px;font-size:13.5px;line-height:1.75;color:#D6E0EC">' +
+      (isAlien ? '恭喜完成<b style="color:#F0C674">内鬼左半圈训练</b>！已掌握追杀逃逸、破坏、伪装、拉闸藏尸与打断无人机。'
+               : '恭喜完成<b style="color:#F0C674">人类右半圈训练</b>！已掌握领单补给、拖尸救援、开枪、躲避、修故障与会议投票。') +
+      '  </p>' +
+      '  <div class="tg-foot" style="justify-content:center">' +
+      '    <button type="button" class="tg-btn pri" id="tdone-home">结束并返回主页</button>' +
+      '  </div>' +
+      '</div>';
+    m.querySelector('#tdone-home').onclick = function () {
+      if (m.parentNode) m.parentNode.removeChild(m);
+      onGameStop();
+      if (global.SKV3 && global.SKV3.stop) global.SKV3.stop();
+    };
+  }
+
   function finishTut(G) {
     if (!state) return;
-    if (!state.isTrain) {
+    var wasTrain = !!state.isTrain;
+    var track = state.track || 'human';
+    if (!wasTrain) {
       var cfg = loadCfg();
       if (G && G.me && G.me.alien) cfg.doneAlien = true;
       else cfg.doneHuman = true;
       saveCfg(cfg);
     }
     state.closed = true;
-    if (state.isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(0);
+    if (wasTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(0);
     var hud = document.getElementById('tut-hud');
     if (hud && hud.parentNode) hud.parentNode.removeChild(hud);
-    if (state.isTrain && global.SKV3 && global.SKV3.stop) {
-      onGameStop();
-      global.SKV3.stop();
+    if (wasTrain) {
+      showTrainDoneModal(track);
     }
   }
 
@@ -409,13 +530,14 @@
     }
     state = {
       isTrain: isTrain,
+      track: isTrain ? (G.tutorialTrack || 'human') : null,
       idx: 0,
       moved: 0,
       chaseSurvive: 0,
       lastT: performance.now(),
       lx: G.me.x,
       ly: G.me.y,
-      steps: isTrain ? buildTrainingSteps() : buildInGameSteps(!!G.me.alien),
+      steps: isTrain ? buildTrainingSteps(G.tutorialTrack || 'human') : buildInGameSteps(!!G.me.alien),
       closed: false,
     };
     if (isTrain && global.SKV3 && global.SKV3.prepTutorialStage) global.SKV3.prepTutorialStage(1);
@@ -430,9 +552,6 @@
     state.moved += Math.hypot(G.me.x - state.lx, G.me.y - state.ly);
     state.lx = G.me.x;
     state.ly = G.me.y;
-    if (state.isTrain && state.idx === 6) {
-      state.chaseSurvive = (state.chaseSurvive || 0) + dt;
-    }
     var st = state.steps[state.idx];
     if (st && st.done(G, state)) {
       state.idx++;
@@ -448,6 +567,47 @@
     state = null;
     var hud = document.getElementById('tut-hud');
     if (hud && hud.parentNode) hud.parentNode.removeChild(hud);
+    var dm = document.getElementById('tut-deduct-modal');
+    if (dm && dm.parentNode) dm.parentNode.removeChild(dm);
+    var tm = document.getElementById('tut-done-modal');
+    if (tm && tm.parentNode) tm.parentNode.removeChild(tm);
+  }
+
+  function onReportBody(G) {
+    if (!G || !G.tutorialMode) return;
+    ensureTutStyle();
+    var m = document.getElementById('tut-deduct-modal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'tut-deduct-modal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(6,9,14,.84);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)';
+      document.body.appendChild(m);
+    }
+    m.innerHTML =
+      '<div class="tg-card">' +
+      '  <div class="tg-head"><h3>紧急会议 · 小剧情推演</h3><span class="tg-tag">按 R 报告触发</span></div>' +
+      '  <div style="padding:12px 0;font-size:13px;line-height:1.75;color:#D6E0EC">' +
+      '    <p style="margin:0 0 8px"><b style="color:#F0C674">案发现场：</b>监控室通往中央会议室的走廊发现尸体。</p>' +
+      '    <ul class="tg-list">' +
+      '      <li><b>线索 1（你的目击）：</b>刚才一进监控室就发生故障，有黑影直接往走廊逃跑。</li>' +
+      '      <li><b>线索 2（食堂证言）：</b>1 号船员一直在食堂修机械，有完整不在场证明。</li>' +
+      '      <li><b>线索 3（监控回放）：</b>3 号目标曾在监控室与走廊交界徘徊且无任务记录。</li>' +
+      '    </ul>' +
+      '    <p style="margin:10px 0 6px;color:#7FD3F0"><b>请结合线索投票放逐最可疑的目标：</b></p>' +
+      '  </div>' +
+      '  <div class="tg-foot" style="justify-content:flex-end">' +
+      '    <button type="button" class="tg-btn" id="td-v1">投 1 号（食堂船员）</button>' +
+      '    <button type="button" class="tg-btn pri" id="td-v3">投 3 号（监控室逃窜者）</button>' +
+      '  </div>' +
+      '</div>';
+    m.querySelector('#td-v1').onclick = function () {
+      var p = m.querySelector('p:last-of-type');
+      if (p) p.innerHTML = '<b style="color:#FF8A7A">1 号在食堂有完整维修记录！再核对监控室逃跑路线试试。</b>';
+    };
+    m.querySelector('#td-v3').onclick = function () {
+      if (m.parentNode) m.parentNode.removeChild(m);
+      G.tutMeetDone = true;
+    };
   }
 
   function bindHome() {
@@ -462,8 +622,10 @@
         saveCfg(c);
       };
     }
-    var btnTrain = document.getElementById('btn-tut-train');
-    if (btnTrain) btnTrain.onclick = startTraining;
+    var btnHuman = document.getElementById('btn-tut-human') || document.getElementById('btn-tut-train');
+    if (btnHuman) btnHuman.onclick = function () { startTraining('human'); };
+    var btnAlien = document.getElementById('btn-tut-alien');
+    if (btnAlien) btnAlien.onclick = function () { startTraining('alien'); };
     var btnGuide = document.getElementById('btn-tut-guide');
     if (btnGuide) btnGuide.onclick = function () { openGuide(0); };
   }
@@ -475,6 +637,7 @@
     openGuide: openGuide,
     closeGuide: closeGuide,
     startTraining: startTraining,
+    onReportBody: onReportBody,
     onGameStart: onGameStart,
     onGameStop: onGameStop,
     tick: tick,

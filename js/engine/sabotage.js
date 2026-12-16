@@ -161,7 +161,10 @@
       a.sabRoom = null; a.target = null; a.path = null;
       if (!G.spectMode && a === G.me) G.sabTarget = null;
       G.fx.push({ type: 'spark', x: sp.x, y: sp.y, t: 1.6, dur: 1.6 });
-      G.fx.push({ type: 'alarm', x: sp.x, y: sp.y, t: 1.3, dur: 1.3 });
+      G.fx.push({ type: 'alarm', x: sp.x, y: sp.y, t: 2.8, dur: 2.8 });
+      if (G.tutorialMode && a === G.me && typeof global !== 'undefined') {
+        toast('破坏生效：「' + sp.label + '」断电 ' + SAB_TIME + 's · 门锁封控 · 超时扣 3 分');
+      }
       hear(sp.x, sp.y, 'power', 1.0);
       if (SND) SND.sabotage();
       if (!ghost) witnessAlienAction(a, a.x, a.y, 6, 'sabotage');

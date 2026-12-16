@@ -110,7 +110,7 @@
     /* 'trio' 作为一键入口：玩家固定异形 + trio 模式（互认只有异形侧能感知） */
     GAME_MODE = (mode === 'trio' || role === 'trio') ? 'trio' : 'classic';
     ROLE_WANT = (role === 'alien' || role === 'trio') ? 'alien'
-      : (role === 'spect' ? 'spect' : (role === 'design' ? 'design' : (role === 'tutorial' ? 'tutorial' : 'human')));
+      : (role === 'spect' ? 'spect' : (role === 'design' ? 'design' : ((role === 'tutorial' || role === 'tutorial_human' || role === 'tutorial_alien') ? role : 'human')));
     ROLE_ROSTER = (roster && typeof roster === 'object') ? {
       me: String(roster.me || '').slice(0, 12),
       ai: Array.isArray(roster.ai)
@@ -314,11 +314,11 @@
       const MODE=(SKSanity.MODE&&SKSanity.MODE[GAME_MODE])||{aliens:4,matesKnown:false};
       const N_ALIEN=MODE.aliens||4;
       const aliens=new Set();
-      if(ROLE_WANT==='alien'&&meIdx>=0)aliens.add(meIdx);
+      if((ROLE_WANT==='alien'||ROLE_WANT==='tutorial_alien')&&meIdx>=0)aliens.add(meIdx);
       if(ROLE_WANT==='spect'){
         while(aliens.size<N_ALIEN)aliens.add(1+Math.floor(Math.random()*14));
       }else{
-        const avoid=(ROLE_WANT==='human'||ROLE_WANT==='design')?meIdx:-1;
+        const avoid=(ROLE_WANT==='human'||ROLE_WANT==='design'||ROLE_WANT==='tutorial'||ROLE_WANT==='tutorial_human')?meIdx:-1;
         while(aliens.size<N_ALIEN){
           const i=Math.floor(Math.random()*NAMES.length);
           if(i===avoid)continue;
@@ -389,25 +389,24 @@
       /* 号召力（2026-11-03 用户裁定）：每局抽一次，重尾、两端不截断 ——
          可能一个人都不听，也可能全船都听。没有领袖时为 0（不影响任何人）。 */
       const leaderCharisma=leader==null?0:SKSanity.rollCharisma(Math.random);
-      if(ROLE_WANT==='tutorial'){
-        me.alien=false; me.knife=0; me.qualPending=1;
-        const spots=bridgeSpawnSpots(br,3);
+      const isTut=(ROLE_WANT==='tutorial'||ROLE_WANT==='tutorial_human'||ROLE_WANT==='tutorial_alien');
+      const tutTrack=(ROLE_WANT==='tutorial_alien')?'alien':'human';
+      if(isTut){
+        me.alien=(tutTrack==='alien'); me.knife=(tutTrack==='alien'?1:0);
+        me.qualPending=(tutTrack==='human'?1:0); me.qual=0; me.medkit=0; me.bullet=0;
+        const spots=bridgeSpawnSpots(br,5);
         if(spots[0]){me.x=spots[0][0];me.y=spots[0][1];}
-        /* 训练路线任务点只从 开放的 6 间（会议室/食堂/医疗间/军械库/娱乐室/监控室）挑 */
         const tutPts=M.points.map((pt,idx)=>({pt,idx})).filter(o=>o.pt&&['bridge','transit','med','armory','fun','cam'].includes(o.pt.room));
         if(tutPts.length)me.tasks=tutPts.slice(0,4).map(o=>o.idx);
-        const medR=M.rooms.find(r=>r.id==='med'), armR=M.rooms.find(r=>r.id==='armory');
+        let kept=0;
         for(let i=0;i<agents.length;i++){
           const ag=agents[i];
           if(ag===me)continue;
-          if(ag.i===((meIdx+1)%agents.length)){
-            ag.alien=false;ag.alive=true;ag.downed=true;ag.downAt=0;ag.medkit=0;
-            const p1=medR?randIn(medR):(spots[1]||[me.x+2.4,me.y]);
-            ag.x=p1[0];ag.y=p1[1];ag.downX=p1[0];ag.downY=p1[1];ag.downRoom='med';
-          }else if(ag.i===((meIdx+2)%agents.length)){
-            ag.alien=true;ag.alive=true;ag.downed=false;ag.knife=0;
-            const p2=armR?randIn(armR):(spots[2]||[me.x-3.0,me.y]);
-            ag.x=p2[0];ag.y=p2[1];
+          if(kept<4){
+            kept++;
+            ag.alien=false;ag.alive=true;ag.downed=false;ag.exiled=false;ag.knife=0;
+            const sp=spots[kept]||[me.x+1.5,me.y];
+            ag.x=sp[0];ag.y=sp[1];
           }else{
             ag.alive=false;ag.exiled=true;ag.downed=false;ag.ghost=false;
           }
@@ -440,7 +439,9 @@
            世界不推进（夜钟/AI/会议/结算全停），15 席位不绘制，
            本人按幽灵口径穿墙飞行，26 个任务点与 8 个管道口全部开放交互。 */
          designMode:(ROLE_WANT==='design'),
-         tutorialMode:(ROLE_WANT==='tutorial'),
+         tutorialMode:isTut,
+         tutorialTrack:tutTrack,
+         tutOpenRooms:null,tutLockedDoors:null,tutPipeRooms:null,tutStage:0,
          events:[],frames:[],playT:0,_frameAcc:0,
         /* 局内统计（2026-10-31）：医疗无人机救治 / 医疗包施救 / 幽灵任务 / 幽灵修故障。
            只累加、不参与任何判定，供结束页与复盘报告读取。 */
@@ -1013,7 +1014,7 @@
       for(const q of M.pipes){ const d=Math.hypot(q.x-a.x,q.y-a.y); if(d<bd){bd=d;best=q;} }
       return best;
     }
-    function pipeOpts(from){ return M.pipes.map((q,i)=>({q,i})).filter(o=>o.q!==from); }
+    function pipeOpts(from){ return M.pipes.map((q,i)=>({q,i})).filter(o=>o.q!==from&&(!G||!G.tutorialMode||!G.tutPipeRooms||G.tutPipeRooms[o.q.room])); }
     function openPipePick(from){
       if(!G||G.meet||G.over||G.inspect||G.camView||G.sabPick)return false;
       const me=G.me;
@@ -1540,6 +1541,190 @@
         }
       }
     }
+    function tutTick(dt){
+      if(!G||!G.tutorialMode||!G.me)return;
+      const me=G.me,st=G.tutStage|0;
+      const pool=G.agents.filter(a=>a!==me).slice(0,4);
+      const n1=pool[0],n2=pool[1],n3=pool[2],n4=pool[3];
+      const moveNpc=(a,tx,ty,spd)=>{
+        if(!a||!a.alive||a.downed)return false;
+        if(Math.hypot(tx-a.x,ty-a.y)<0.45){a.moving=false;a.path=null;return true;}
+        if(!a.path||!a.path.length||(a._repathT=(a._repathT||0)+dt)>=0.25){a._repathT=0;walkTo(a,tx,ty);}
+        stepMove(a,dt,spd||moveSpeed(a));
+        return false;
+      };
+      if(G.tutorialTrack==='alien'){
+        if(st===1){
+          G.tutStage1T=(G.tutStage1T||0)+dt;
+          if(roomIdAt(me.x,me.y)==='warehouse')G.tutEnteredWh=true;
+          if(n1&&n1.alive&&!n1.downed&&(G.tutEnteredWh||Math.hypot(n1.x-me.x,n1.y-me.y)<10)){
+            if(!G.tutPreyCorner){
+              if(moveNpc(n1,69.5,12.5,moveSpeed(n1)))G.tutPreyCorner=true;
+            }else{
+              moveNpc(n1,70.5,5.5,moveSpeed(n1));
+            }
+          }
+          if(n1&&(n1.downed||!n1.alive))G.tutKilledWh=true;
+          const exits=[
+            {a:n2,t:0.2,x:36.8,y:30.0},
+            {a:n3,t:2.0,x:69.4,y:30.0},
+            {a:n4,t:3.8,x:36.8,y:31.2},
+          ];
+          for(const ex of exits){
+            const w=ex.a; if(!w||!w.alive||G.tutStage1T<ex.t)continue;
+            if(!w._tutExited){
+              if(moveNpc(w,ex.x,ex.y,moveSpeed(w)))w._tutExited=true;
+            }else{
+              const bx=w._tutDir?66:38;
+              if(moveNpc(w,bx,33,moveSpeed(w)*0.85))w._tutDir=!w._tutDir;
+            }
+          }
+          if(G.tutKilledWh){
+            const pipe=M.pipes.find(q=>q.room==='warehouse');
+            if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'钻进右侧管道逃往引擎！'};
+            if(roomIdAt(me.x,me.y)==='engine'){G.tutUsedPipe1=true;return;}
+            const seen=[n2,n3,n4].some(w=>w&&w.alive&&roomIdAt(w.x,w.y)==='warehouse'&&aiCanSee(w,me.x,me.y,12));
+            if(seen){
+              toast('还有船员留在仓库里看到了你！已重置回门口重来');
+              me.x=36.8;me.y=15.8;me.path=null;me.knife=1;me.knifeCD=0;me._pipeCD=0;
+              G.tutKilledWh=false;G.tutEnteredWh=false;G.tutPreyCorner=false;G.tutStage1T=0;
+              if(n1){n1.alive=true;n1.downed=false;n1.draggedBy=null;n1.x=62;n1.y=8.5;n1.path=null;n1.deathCause=null;}
+              if(n2){n2.x=41;n2.y=9;n2.path=null;}
+              if(n3){n3.x=60;n3.y=11;n3.path=null;}
+              if(n4){n4.x=43;n4.y=11;n4.path=null;}
+              G.tutTarget={x:62,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀角落目标并钻管道'};
+            }
+          }
+        }else if(st===3){
+          if((me._fakeCD||0)>0)G.tutFakeDone=true;
+          const wpts=[[26,51],[40,51],[28,58],[41,58]];
+          [n1,n2,n3,n4].forEach((npc,idx)=>{
+            if(!npc||!npc.alive)return;
+            if(!npc._tutWp)npc._tutWp=0;
+            const wp=wpts[(npc._tutWp+idx)%wpts.length];
+            if(moveNpc(npc,wp[0],wp[1],moveSpeed(npc)*0.72))npc._tutWp=(npc._tutWp+1)%wpts.length;
+          });
+        }else if(st===4){
+          if(G.lightState===2){
+            G.tutTarget={x:62.5,y:56.5,label:'全船已变黑！按 [D] 把尸体拖入右下暗角藏好'};
+            if(n3&&n3.draggedBy==null&&n3.bodyX>=60.5&&n3.bodyY>=54.5)G.tutHidBody=true;
+            G.tutPowerDelay=(G.tutPowerDelay||0)+dt;
+            if(n1&&G.tutPowerDelay>1.2)moveNpc(n1,55,54,moveSpeed(n1));
+            if(n2&&G.tutPowerDelay>2.8)moveNpc(n2,56,55,moveSpeed(n2));
+          }else{
+            if(n1&&n1.alive)if(moveNpc(n1,n1._tutDir?48:41,54,moveSpeed(n1)))n1._tutDir=!n1._tutDir;
+            if(n2&&n2.alive)if(moveNpc(n2,n2._tutDir?40:46,55,moveSpeed(n2)))n2._tutDir=!n2._tutDir;
+          }
+        }else if(st===5){
+          if(roomIdAt(me.x,me.y)!=='power')G.tutLeftPower=true;
+          if(!G.tutLeftPower&&n2&&n2.alive){
+            if(moveNpc(n2,n2._tutDir?50:44,54,moveSpeed(n2)))n2._tutDir=!n2._tutDir;
+          }
+          if(G.tutLeftPower&&!G.tutBreakerRestored&&n2){
+            const br=M.facility.find(f=>f.kind==='breaker');
+            if(br&&moveNpc(n2,br.x,br.y,moveSpeed(n2))){
+              G.tutBreakerRestored=true;
+              if(G.lightState===2)pullBreaker(n2);
+              toast('预设人机合上配电室电闸 · 全船恢复灯光！');
+            }
+          }
+        }else if(st===6){
+          if(!G.tutDraggedOut){
+            if(n2&&n2.alive)moveNpc(n2,78,74,moveSpeed(n2)*0.45);
+            if(n3&&n3.alive)moveNpc(n3,78,71,moveSpeed(n3)*0.45);
+            G.tutAlien6T=Math.max(0,(G.tutAlien6T||0)-dt);
+            if(n1&&n1.draggedBy===me.i&&Math.hypot(n1.x-76,n1.y-84)>=2.6){
+              G.tutDraggedOut=true;me.knife=1;me.knifeCD=0;
+              toast('成功打断无人机！刀已冷却好：搜尸偷物资并刀掉无人机');
+              const mb=G.bots&&G.bots.medbot;
+              G.tutTarget=mb?{x:mb.x,y:mb.y,label:'[S] 搜尸偷物资 + [A] 刀掉无人机，再钻医疗间管道'}:G.tutTarget;
+            }else if(!n1||!n1.downed||G.tutAlien6T<=0){
+              toast('超时未能拖开伤员，无人机已完成救援！重置医疗间门口重来');
+              me.x=64.5;me.y=84;me.path=null;if(G.drag!=null)releaseDrag();
+              G.tutAlien6T=20;G.tutDraggedOut=false;G.medbotDead=false;G.medbotLeft=2;G.medbotT=0;G.medbotCD=0;
+              if(n1){n1.alive=true;n1.downed=true;n1.draggedBy=null;n1.searched=false;n1.medkit=1;n1.qual=1;n1.x=76;n1.y=84;}
+            }
+          }else if(G.medbotDead&&n1&&n1.searched){
+            const pipe=M.pipes.find(q=>q.room==='med');
+            if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'快！上方来人了，赶在被发现前钻医疗间管道跑路'};
+            if(n2&&roomIdAt(me.x,me.y)!=='bridge'){
+              moveNpc(n2,78,82,moveSpeed(n2)*0.82);
+              if(n3)moveNpc(n3,78,79,moveSpeed(n3)*0.75);
+              if(aiCanSee(n2,me.x,me.y,12)||(n3&&aiCanSee(n3,me.x,me.y,12))){
+                toast('被从医疗间上方赶来的人发现！重置回医疗间门口重来');
+                me.x=64.5;me.y=84;me.path=null;if(G.drag!=null)releaseDrag();
+                G.tutAlien6T=20;G.tutDraggedOut=false;G.medbotDead=false;G.medbotLeft=2;G.medbotT=0;G.medbotCD=0;
+                if(n1){n1.alive=true;n1.downed=true;n1.draggedBy=null;n1.searched=false;n1.medkit=1;n1.qual=1;n1.x=76;n1.y=84;}
+                n2.x=78;n2.y=68;n2.path=null;
+                if(n3){n3.x=78;n3.y=66;n3.path=null;}
+              }
+            }
+          }
+        }
+      }else{
+        if(st===3){
+          if(n1&&n1.searched){
+            G.tutSearched3=true;
+            G.tutTarget={x:75,y:84,label:'按 [D] 把伤员拖进医疗间，由残电无人机救起'};
+          }
+        }else if(st===4){
+          if((me.medkit|0)>=1&&n2)G.tutTarget={x:n2.x,y:n2.y,label:'无人机电量耗尽！带医疗包去上方走廊按 [F] 救人'};
+        }else if(st===5){
+          if(n3&&n3.alive&&!n3.downed){
+            const tx=n3._tutDir?106.5:100.5;
+            if(moveNpc(n3,tx,68.0,moveSpeed(n3)*0.85))n3._tutDir=!n3._tutDir;
+          }
+          if((me.bullet|0)>=1&&n3)G.tutTarget={x:n3.x,y:n3.y,label:'瞄准开阔地的内鬼靶子按 [B] 开枪击倒'};
+        }else if(st===6&&G.tutorialChase){
+          if(roomIdAt(me.x,me.y)==='fun'){
+            G.tutTarget=null;
+            G.tutChaseT=(G.tutChaseT||0)+dt;
+          }
+          if(n4&&n4.alive&&!n4.downed){
+            moveNpc(n4,me.x,me.y,moveSpeed(n4)*0.82);
+            if(Math.hypot(n4.x-me.x,n4.y-me.y)<=1.45){
+              toast('被内鬼刀到了！已重置回娱乐室门口，再试一次躲避 6 秒');
+              me.x=103;me.y=60.2;me.path=null;
+              n4.x=109;n4.y=53;n4.path=null;
+              G.tutChaseT=0;
+            }
+          }
+        }else if(st===7){
+          if(!G.tutEnteredCam&&roomIdAt(me.x,me.y)==='cam'){
+            G.tutEnteredCam=true;
+            if(n4){n4.sabUsed=false;damageRoom(n4,'cam',null,false);}
+            toast('监控室突发故障！内鬼已逃往中央会议室，先修好故障');
+          }
+          if(G.tutEnteredCam&&n4){
+            if(!G.tutCamKillerInBridge){
+              if(roomIdAt(n4.x,n4.y)==='cam'&&n4.x>97.5){n4.x=95;n4.y=32;n4.path=null;}
+              if(moveNpc(n4,62,33,moveSpeed(n4)))G.tutCamKillerInBridge=true;
+            }else{
+              const bx=G.tutCamPatrolDir?62:44;
+              if(moveNpc(n4,bx,33,moveSpeed(n4)*0.85))G.tutCamPatrolDir=!G.tutCamPatrolDir;
+            }
+          }
+          if(G.tutEnteredCam&&G.dmg.every(d=>d.room!=='cam')&&!(G.roomOut&&G.roomOut.cam>0))G.tutFixedCam=true;
+          if(G.tutEnteredCam&&(me.tIdx|0)>=1)G.tutTaskCam=true;
+          if(G.tutEnteredCam&&G.camView)G.tutSawCam=true;
+          if(G.tutEnteredCam){
+            if(!G.tutFixedCam){
+              const dm=G.dmg.find(d=>d.room==='cam');
+              if(dm)G.tutTarget={x:dm.x,y:dm.y,label:'[W] 修复监控室故障'};
+            }else if(!G.tutTaskCam){
+              const pt=M.points[me.tasks[me.tIdx]];
+              if(pt)G.tutTarget={x:pt.x,y:pt.y,label:'[W] 完成监控室高难任务'};
+            }else if(!G.tutSawCam){
+              const mon=M.facility.find(f=>f.kind==='monitor');
+              if(mon)G.tutTarget={x:mon.x,y:mon.y,label:'按 [W] 查看监控台'};
+            }
+          }
+        }else if(st===8){
+          if((me.qualPending|0)<=0)G.tutClaimed8=true;
+          if(G.tutClaimed8&&n3)G.tutTarget={x:n3.x,y:n3.y,label:'去走廊靠近尸体按 [R] 报告并进入会议推演'};
+        }
+      }
+    }
     function update(dt){
       /* 设计者纯净模式（2026-11-09）：世界不自己演化 —— 夜钟不走、AI 不动、不开会、
          不结算、不录回放帧；但设计者亲手按出来的东西照常结算
@@ -1651,16 +1836,7 @@
       }
       // AI：死者变幽灵（只给幽灵/DEV 看，活人看不到就不必模拟）
       if(G.tutorialMode&&G.me&&G.me._fenceToastT>0)G.me._fenceToastT=Math.max(0,G.me._fenceToastT-dt);
-      if(G.tutorialMode&&G.tutorialChase){
-        const ch=G.agents.find(a=>a!==me&&a.alive&&!a.downed);
-        if(ch){
-          if(!ch.path||!ch.path.length||(ch._repathT=(ch._repathT||0)+dt)>=0.25){
-            ch._repathT=0;
-            walkTo(ch,me.x,me.y);
-          }
-          stepMove(ch,dt,moveSpeed(ch)*0.82);
-        }
-      }
+      if(G.tutorialMode)tutTick(dt);
       if(!DZ&&!G.tutorialMode)for(const a of G.agents){
         if(a===me&&!G.spectMode)continue;
         if(!a.alive){ aiGhost(a,dt); continue; }
@@ -1949,25 +2125,6 @@
         G.fogOn=false;
         toast('你已阵亡 · 幽灵态：穿墙、全视，仍可做自己剩下的任务（1.6×，最多 2 分）');
         SND.ghost();
-        if(stage>=1&&stage<=7){
-          const fnPad=(stage===7)?8.5:4.5;
-          const tt=G.tutTarget||{x:me.x,y:me.y,label:'训练'};
-          const route=[[me.x,me.y]].concat(astar(me.x,me.y,tt.x,tt.y)||[[tt.x,tt.y]]);
-          let x0=me.x,y0=me.y,x1=me.x,y1=me.y;
-          for(const pt of route){
-            if(pt[0]<x0)x0=pt[0];if(pt[0]>x1)x1=pt[0];
-            if(pt[1]<y0)y0=pt[1];if(pt[1]>y1)y1=pt[1];
-          }
-          G.tutFence={
-            x0:x0-fnPad,
-            y0:y0-fnPad,
-            x1:x1+fnPad,
-            y1:y1+fnPad,
-          };
-          banner('训练 '+stage+'/7 · '+tt.label,3.6);
-        }else{
-          G.tutFence=null;
-        }
         syncHud();
       }
       return true;
@@ -2127,6 +2284,13 @@
          守卫：只有 _doing === 'task' 才允许走任务结算，防止故障被队友修好/超时或其它状态残留时误记正式任务。 */
       if(a._doing!=='task'){a._doing=null;a.doing=0;a._taskPt=null;return;}
       a._doing=null;a.doing=0;
+      /* 教程模式：内鬼假装做任务不加维修分，直接标记完成演戏 */
+      if(G.tutorialMode&&a.alien){
+        a._taskPt=null;
+        G.tutFakeDone=true;
+        if(actor){SND.done();toast('假装做任务完成 · 成功混过视野');}
+        return;
+      }
       /* 设计者模式：任务点只验交互与小游戏，不动 a.tasks / tIdx / G.prog。
          设计者派发的 4 个任务里通常没有他刚修的那个点，走下面的交换记账
          会把另一个任务记成完成，还会把维修进度推到 WIN_PTS 触发结算。 */
@@ -2590,7 +2754,8 @@
       /* 记住实际修的任务点：玩家可以乱序修自己的任意剩余任务，
          结算时不能按 tasks[tIdx] 记账（否则会出现“修 C 记 A 完成”） */
       me._taskPt=M.points.indexOf(p);
-      me.doing=ghost?p.dur*1.6:p.dur; me._dur=me.doing; me._doing='task';
+      me.doing=G.tutorialMode?(me.alien?1.5:Math.min(p.dur,2.5)):(ghost?p.dur*1.6:p.dur);
+      me._dur=me.doing; me._doing='task';
       if(ghost){if(me===G.me&&!G.spectMode)toast('幽灵维修「'+p.label+'」 '+me.doing.toFixed(1)+'s');}
       else toast('开始维修「'+p.label+'」 '+me.doing+'s'+
         (miniGameOn()?' · 玩通即完成，中途退出要重做':' · 站桩，移动会打断'));
@@ -2636,7 +2801,7 @@
         }
         const mon=nearMonitor(me);
         if(mon)out.push({id:'cams',x:mon.x,y:mon.y,short:'全船监控',
-          pill:'[V] 全船监控'+(G.lightState===2?'（信号中断）':''),
+          pill:'[W] 全船监控'+(G.lightState===2?'（信号中断）':''),
           accent:'rgba(95,224,168,.75)',fg:'#B9F5DA',run:()=>openCams()});
       }
       /* 尸体操作收口：查验 / 搜尸取物资 / 收尸 / 报告 / 施救都能从 E 轮盘做 */
@@ -3110,7 +3275,8 @@
            不许出现"人正被拖着走，另一边还能对着他读条取证"。已检查过的只读记录，不受限。 */
         if(b.draggedBy!=null){toast('尸体正被拖动，无法搜查');return;}
         me.path=null;me.moving=false;
-        me.doing=SKSanity.STAND.search; me._dur=SKSanity.STAND.search; me._doing='search'; me._sv=b.i;
+        const sDur=G.tutorialMode?1.0:SKSanity.STAND.search;
+        me.doing=sDur; me._dur=sDur; me._doing='search'; me._sv=b.i;
         SND.search();
         toast(b.alive?'检查伤情中…':'搜尸取证中…');
         return;
@@ -4143,51 +4309,186 @@
         syncHud();
         toast(isAlien?'已切换为内鬼：可试出刀 [A] / 钻管道 [W] / 破坏 [H]':'已切换为人类');
       },
-      prepTutorialStage:stage=>{
+      prepTutorialStage:(stage,fromNext)=>{
         if(!G||!G.tutorialMode||!G.me)return;
         const me=G.me;
+        G.tutStage=stage|0;
         G.tutorialChase=false;
-        const ch=G.agents.find(a=>a!==me&&a.alive&&!a.downed);
-        const dwn=G.agents.find(a=>a!==me&&a.alive&&a.downed)||G.agents.find(a=>a!==me&&a!==ch);
-        const medR=M.rooms.find(r=>r.id==='med'), armR=M.rooms.find(r=>r.id==='armory'),
-              camR=M.rooms.find(r=>r.id==='cam'), brR=M.rooms.find(r=>r.id==='bridge');
+        G.tutPipeRooms=null;
+        G.tutLockedDoors=null;
+        G.tutOpenRooms={bridge:1,transit:1,med:1,armory:1,fun:1,cam:1};
+        const pool=G.agents.filter(a=>a!==me).slice(0,4);
+        const n1=pool[0],n2=pool[1],n3=pool[2],n4=pool[3];
+        const resetNpc=(a,alive,downed,alien,x,y)=>{
+          if(!a)return;
+          a.alive=alive;a.downed=!!downed;a.alien=!!alien;a.exiled=false;
+          a.draggedBy=null;a.drag=null;a.searched=false;a.reported=false;
+          a.sabUsed=false;a.bodyGone=false;
+          a.knife=alien?1:0;a.knifeCD=0;a.medkit=0;a.bullet=0;a.qual=0;
+          a.path=null;a.moving=false;a._tutMove=null;
+          a.x=x;a.y=y;
+          if(!alive){a.deathCause='knife';a.deathAt=NIGHT;a.deathX=x;a.deathY=y;a.bodyX=x;a.bodyY=y;a.deathRoom=roomIdAt(x,y);}
+          else{a.deathCause=null;a.deathAt=0;if(downed){a.downX=x;a.downY=y;a.downRoom=roomIdAt(x,y);}}
+        };
+        const parkRest=(used)=>{
+          for(const a of pool){
+            if(used.includes(a))continue;
+            a.alive=false;a.exiled=true;a.bodyGone=true;a.deathCause='vote';a.downed=false;a.draggedBy=null;a._tutMove=null;
+          }
+        };
+        const medR=M.rooms.find(r=>r.id==='med'),armR=M.rooms.find(r=>r.id==='armory'),
+              camR=M.rooms.find(r=>r.id==='cam'),brR=M.rooms.find(r=>r.id==='bridge');
         const centerOf=r=>r?nearestFree(r.rect[0]+r.rect[2]/2,r.rect[1]+r.rect[3]/2):[me.x,me.y];
-        if(stage===1){
-          me.qualPending=Math.max(me.qualPending|0,1);
-          const q=roundTableClaimSpot();
-          G.tutTarget=q?{x:q.x,y:q.y,label:'圆桌按 [W] 领申请单'}:null;
-        }else if(stage===2){
-          me.medkit=Math.max(me.medkit|0,1);
-          const mp=centerOf(medR);
-          if(dwn){dwn.alive=true;dwn.downed=true;dwn.draggedBy=null;dwn.searched=false;dwn.x=mp[0];dwn.y=mp[1];dwn.downX=mp[0];dwn.downY=mp[1];dwn.downRoom='med';}
-          G.tutTarget={x:mp[0],y:mp[1],label:'去医疗间：[D]拖拽 / [F]施救 / [S]搜证'};
-        }else if(stage===3){
-          me.bullet=Math.max(me.bullet|0,1);
-          const ap=centerOf(armR);
-          if(ch){ch.alive=true;ch.downed=false;ch.alien=true;ch.x=ap[0]+1.6;ch.y=ap[1];ch.path=null;}
-          G.tutTarget={x:ap[0],y:ap[1],label:'去军械库：任务 / 换弹 / [B]开枪'};
-        }else if(stage===4){
-          me.alien=true;me.knife=1;me.knifeCD=0;me.sabUsed=false;
-          const ap=centerOf(armR);
-          if(ch){ch.alive=true;ch.downed=false;ch.alien=false;ch.x=ap[0]+1.2;ch.y=ap[1];ch.path=null;}
-          const pipe=M.pipes.find(q=>q.room==='armory')||M.pipes[0];
-          G.tutTarget=pipe?{x:pipe.x,y:pipe.y,label:'军械库出刀 [A] & 钻管道 [W]'}:null;
-        }else if(stage===5){
-          me.alien=true;me.sabUsed=false;
-          const cp=centerOf(camR);
-          const camPt=M.points.find(p=>p.room==='cam');
-          G.tutTarget=camPt?{x:camPt.x,y:camPt.y,label:'监控室：[V]监控 / [H]破坏断电40s'}:{x:cp[0],y:cp[1],label:'去监控室破坏 [H]'};
-        }else if(stage===6){
-          me.alien=false;me.knife=0;G.tutorialChase=true;
-          const bp=centerOf(brR);
-          if(ch){ch.alive=true;ch.downed=false;ch.alien=true;const cp=centerOf(camR);ch.x=cp[0];ch.y=cp[1];ch.path=null;}
-          G.tutTarget={x:bp[0],y:bp[1],label:'躲避追击 · 绕回中央会议室'};
+        const firstPt=(rid,kind)=>{
+          let idx=M.points.findIndex(p=>p.room===rid&&(!kind||p.kind===kind));
+          if(idx<0)idx=M.points.findIndex(p=>p.room===rid);
+          return idx;
+        };
+        const allPts=(rid)=>M.points.map((p,i)=>p.room===rid?i:-1).filter(i=>i>=0);
+        if(stage<=0){G.tutTarget=null;G.tutOpenRooms=null;return;}
+        if(G.tutorialTrack==='alien'){
+          me.alien=true;
+          if(stage===1){
+            G.tutOpenRooms={bridge:1,warehouse:1};
+            G.tutLockedDoors=null;
+            G.tutPipeRooms={engine:1};
+            G.tutUsedPipe1=false;G.tutEnteredWh=false;G.tutKilledWh=false;G.tutPreyCorner=false;G.tutStage1T=0;
+            me.knife=1;me.knifeCD=0;me._pipeCD=0;me.sabUsed=false;
+            if(fromNext){me.x=36.8;me.y=18;me.path=null;}
+            resetNpc(n1,true,false,false,62,8.5);
+            resetNpc(n2,true,false,false,41,9);
+            resetNpc(n3,true,false,false,60,11);
+            resetNpc(n4,true,false,false,43,11);
+            parkRest([n1,n2,n3,n4]);
+            G.tutTarget={x:62,y:8.5,label:'等 3 名船员陆续走出两侧通道后，追杀角落目标并钻管道'};
+          }else if(stage===2){
+            G.tutOpenRooms={engine:1};
+            me.knife=0;me.knifeCD=45;me.sabUsed=false;
+            if(fromNext){me.x=12.2;me.y=57.2;me.path=null;}
+            parkRest([]);
+            const ep=centerOf(M.rooms.find(r=>r.id==='engine'));
+            G.tutTarget={x:ep[0],y:ep[1],label:'引擎内刀在冷却：按 [H] 触发舱室破坏'};
+          }else if(stage===3){
+            G.tutOpenRooms={engine:1,ecosys:1};
+            G.tutFakeDone=false;me._fakeCD=0;
+            if(fromNext){me.x=25;me.y=53;me.path=null;}
+            const eps=allPts('ecosys');
+            if(eps.length){me.tasks=eps;me.tIdx=0;}
+            const ep=eps.length?M.points[eps[0]]:{x:34,y:55};
+            resetNpc(n1,true,false,false,28,52);
+            resetNpc(n2,true,false,false,38,52);
+            resetNpc(n3,true,false,false,30,58);
+            resetNpc(n4,true,false,false,40,57);
+            parkRest([n1,n2,n3,n4]);
+            G.tutTarget={x:ep.x,y:ep.y,label:'生态舱：人多眼杂，站在任务点按 [W] 假装做任务'};
+          }else if(stage===4){
+            G.tutOpenRooms={ecosys:1,power:1};
+            G.powerFixed=true;G.lightState=1;refreshLight();
+            G.tutHidBody=false;G.tutPowerDelay=0;
+            if(fromNext){me.x=54.5;me.y=54;me.path=null;}
+            resetNpc(n1,true,false,false,45,54);
+            resetNpc(n2,true,false,false,42,55);
+            resetNpc(n3,false,false,false,58,53);
+            parkRest([n1,n2,n3]);
+            const br=M.facility.find(f=>f.kind==='breaker');
+            G.tutTarget=br?{x:br.x,y:br.y,label:'配电室：先 [W] 拉闸断电，再 [D] 拖尸藏入暗角'}:{x:59,y:51,label:'配电室拉闸断电并藏尸'};
+          }else if(stage===5){
+            G.tutOpenRooms={ecosys:1,power:1,med:1};
+            G.tutLockedDoors={'c6:med':1};
+            G.tutLeftPower=false;G.tutBreakerRestored=false;
+            if(fromNext){me.x=54.5;me.y=54;me.path=null;}
+            resetNpc(n2,true,false,false,47,54);
+            resetNpc(n4,false,false,false,36,72);n4.qual=1;n4.medkit=1;
+            parkRest([n2,n4]);
+            G.tutTarget={x:36,y:72,label:'离开配电室走向医疗间走廊，[S] 搜尸并拾取零星物资'};
+          }else if(stage===6){
+            G.tutOpenRooms={ecosys:1,med:1,transit:1};
+            G.tutLockedDoors={'c2:bridge':1,'c2:transit':1};
+            G.tutPipeRooms={bridge:1};
+            G.medbotDead=false;G.medbotLeft=2;G.medbotCD=0;G.medbotT=0;G.botHp.medbot=1;
+            G.tutAlien6T=20;G.tutDraggedOut=false;G.tutAlienEscT=0;
+            if(fromNext){me.x=64.5;me.y=84;me.path=null;}
+            resetNpc(n1,true,true,false,76,84);n1.medkit=1;n1.qual=1;
+            resetNpc(n2,true,false,false,78,68);
+            resetNpc(n3,true,false,false,78,66);
+            parkRest([n1,n2,n3]);
+            G.tutTarget={x:76,y:84,label:'限时拖开伤员打断无人机 → 搜尸偷物资 → 刀无人机 → 钻管回会议室'};
+          }
         }else{
-          G.tutTarget=null;
+          me.alien=false;me.knife=0;
+          if(stage===1){
+            G.tutOpenRooms={bridge:1};
+            me.qualPending=Math.max(me.qualPending|0,1);
+            parkRest([]);
+            const q=roundTableClaimSpot();
+            G.tutTarget=q?{x:q.x,y:q.y,label:'中央会议室圆桌按 [W] 领初始申请单'}:null;
+          }else if(stage===2){
+            G.tutOpenRooms={bridge:1,transit:1};
+            if(fromNext){me.x=78;me.y=56;me.path=null;}
+            const tps=allPts('transit');
+            if(tps.length){me.tasks=tps;me.tIdx=0;}
+            const tp=tps.length?M.points[tps[0]]:{x:79,y:59};
+            parkRest([]);
+            G.tutTarget={x:tp.x,y:tp.y,label:'前往食堂 · 按 [W] 完成普通维修任务'};
+          }else if(stage===3){
+            G.tutOpenRooms={bridge:1,transit:1,med:1};
+            G.tutLockedDoors={'c11:armory':1,'c6:med':1};
+            G.medbotDead=false;G.medbotLeft=1;G.medbotCD=0;G.medbotT=0;G.stats.medbotRevives=0;G.tutSearched3=false;
+            if(!G.bots)resetBots();
+            if(G.bots&&G.bots.medbot){G.bots.medbot.x=73;G.bots.medbot.y=84;G.bots.medbot.path=null;}
+            if(fromNext){me.x=78;me.y=72;me.path=null;}
+            resetNpc(n1,true,true,false,78,76.2);n1.qual=1;
+            parkRest([n1]);
+            G.tutTarget={x:78,y:76.2,label:'医疗间门口：[S] 搜尸领单 → [D] 拖入医疗间交无人机救援'};
+          }else if(stage===4){
+            G.tutOpenRooms={transit:1,med:1,armory:1};
+            G.tutLockedDoors={'c11:armory':1,'c6:med':1};
+            G.supplyCD.med=0;me.qual=Math.max(me.qual|0,1);G.stats.medkitRevives=0;
+            if(fromNext){me.x=80;me.y=84;me.path=null;}
+            resetNpc(n2,true,true,false,89.5,77);n2.searched=true;
+            parkRest([n2]);
+            const ms=M.facility.find(f=>f.kind==='supply'&&f.item==='med');
+            G.tutTarget=ms?{x:ms.x,y:ms.y,label:'医疗间用申请单换医疗包 → 去军械库上方走廊 [F] 救人'}:{x:89.5,y:77,label:'去走廊救人'};
+          }else if(stage===5){
+            G.tutOpenRooms={med:1,armory:1};
+            G.supplyCD.ammo=0;me.qual=Math.max(me.qual|0,1);
+            if(fromNext){me.x=97;me.y=71;me.path=null;}
+            resetNpc(n3,true,false,true,103.5,68.0);n3.knife=0;
+            parkRest([n3]);
+            const as=M.facility.find(f=>f.kind==='supply'&&f.item==='ammo');
+            G.tutTarget=as?{x:as.x,y:as.y,label:'军械库用申请单换子弹 → [B] 射杀开阔地内鬼靶子'}:{x:103.5,y:68.0,label:'军械库射杀目标'};
+          }else if(stage===6){
+            G.tutOpenRooms={armory:1,fun:1};
+            G.tutorialChase=true;G.tutChaseT=0;
+            if(fromNext){me.x=103;me.y=60.2;me.path=null;}
+            resetNpc(n4,true,false,true,109,53);n4.knife=1;n4.knifeCD=0;
+            parkRest([n4]);
+            G.tutTarget=null;
+          }else if(stage===7){
+            G.tutOpenRooms={fun:1,cam:1};
+            G.tutLockedDoors={'c3:cam':1};
+            G.dmg=G.dmg.filter(d=>d.room!=='cam');
+            G.tutEnteredCam=false;G.tutFixedCam=false;G.tutTaskCam=false;G.tutSawCam=false;
+            G.tutCamKillerInBridge=false;G.tutCamPatrolDir=false;
+            if(fromNext){me.x=104;me.y=42;me.path=null;}
+            const ci=firstPt('cam','hard');
+            if(ci>=0){me.tasks=[ci];me.tIdx=0;}
+            resetNpc(n4,true,false,true,103.5,32);n4.knife=0;n4.sabUsed=false;
+            parkRest([n4]);
+            const cp=centerOf(camR);
+            G.tutTarget={x:cp[0],y:cp[1],label:'进入监控室：修故障 → 高难任务 → 看监控台'};
+          }else if(stage===8){
+            G.tutOpenRooms={cam:1,bridge:1};
+            me.qualPending=Math.max(me.qualPending|0,1);
+            G.tutClaimed8=false;G.tutMeetDone=false;
+            if(fromNext){me.x=99;me.y=32;me.path=null;}
+            resetNpc(n3,false,false,false,85,32);
+            parkRest([n3]);
+            const q=roundTableClaimSpot();
+            G.tutTarget=q?{x:q.x,y:q.y,label:'回中央会议室领申请单，再对走廊尸体按 [R] 报告'}:{x:85,y:32,label:'去会议室领单并按 R 报告'};
+          }
         }
-        if(stage>=1&&stage<=6&&G.tutTarget){
-          banner('训练 '+stage+'/6 · '+G.tutTarget.label,3.6);
-        }
+        if(G.tutTarget)banner('训练 '+(G.tutorialTrack==='alien'?'内鬼 ':'人类 ')+stage+' · '+G.tutTarget.label,3.6);
         syncHud();
       },
       togglePauseGame:()=>{ if(G&&!G.over&&!G.meet&&!G.inspect) togglePause(); },

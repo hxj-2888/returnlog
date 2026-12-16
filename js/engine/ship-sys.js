@@ -78,9 +78,11 @@
       const cid = parts[0], dRoom = parts[parts.length - 1];
       if (G.terminator && dRoom !== 'bridge') return true;
       if (G.tutorialMode) {
-        if (!TUT_OPEN_ROOMS[dRoom]) return true;
+        if (G.tutLockedDoors && d && G.tutLockedDoors[d.id]) return true;
+        const openMap = G.tutOpenRooms || TUT_OPEN_ROOMS;
+        if (!openMap[dRoom]) return true;
         const cor = M.corridors.find(q => q.id === cid);
-        if (cor && (!TUT_OPEN_ROOMS[cor.a] || !TUT_OPEN_ROOMS[cor.b])) return true;
+        if (cor && (!openMap[cor.a] || !openMap[cor.b])) return true;
       }
       return false;
     }
@@ -199,6 +201,7 @@
 
     function breakerPullTime() {
       const G = getG();
+      if (G && G.tutorialMode) return 1.2;
       return G.lightState === 2 ? breakerOnTime() : breakerOffTime();
     }
 

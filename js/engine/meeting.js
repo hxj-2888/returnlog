@@ -3804,6 +3804,7 @@
       }
       G.meet=null;
       document.getElementById('meet').classList.add('hide');
+      if(G.tutorialMode){G.tutMeetDone=true;return;}
       checkWin(); if(G.over)return;
       if(kind==='day') startNight(true);
       else if(kind==='pre') startNight(false);
