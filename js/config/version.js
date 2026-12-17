@@ -24,8 +24,8 @@
 
   global.SKConfig = Object.freeze({
     name: '新返航录',
-    version: '返航录V2.4',
-    build: '2026-12-16',
+    version: '返航录V2.4.1',
+    build: '2026-12-17',
     license: 'MIT',
     repos: Object.freeze({
       github: 'https://github.com/hxj-2888/returnlog',

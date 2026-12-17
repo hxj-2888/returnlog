@@ -1443,7 +1443,7 @@
     }
     function drawNameTag(a,x,y,isMe){
       /* 濒死致盲（2026-12-15）：被击倒期间仍可看见视野内人员与状态，但看不到他人头顶身份/编号 */
-      if(!isMe&&!G.spectMode&&!G.dev&&G.me&&G.me.alive&&G.me.downed)return;
+      if(!isMe&&!G.spectMode&&!G.dev&&G.me&&G.me.alive&&(G.me.downed||(G.me.stunT||0)>0))return;
       const no=seatNo(a), nm=a.name;
       ctx.save();
       ctx.font='600 10.5px system-ui';
@@ -1693,7 +1693,7 @@
         }
       }
       // 靠近可交互物：W 收集所有选项，多项时提示打开交互轮盘
-      if(!G.spectMode&&me.alive&&!me.downed&&!me.detained&&me.doing<=0&&!G.meet&&!G.over){
+      if(!G.spectMode&&me.alive&&!me.downed&&!me.detained&&(me.stunT||0)<=0&&me.doing<=0&&!G.meet&&!G.over){
         const items=collectInteractions(me);
         const np=nearPoint(me);
         const npMine=!!(np&&myLeft.indexOf(M.points.indexOf(np))>=0);
@@ -1947,7 +1947,7 @@
       }
       drawFog();
       /* 持有子弹时显示 8 格 60° 攻击范围锥（与视野解耦，画在迷雾之上） */
-      if(!G.spectMode&&!G.designMode&&me.alive&&!me.downed&&(me.bullet|0)>0){
+      if(!G.spectMode&&!G.designMode&&me.alive&&!me.downed&&!me.detained&&(me.stunT||0)<=0&&(me.bullet|0)>0){
         const rad=SKSanity.SHOT.range||8, span=SKSanity.SHOT.cone||Math.PI/3;
         const a0=shotAimAng(me), N=28;
         ctx.save();

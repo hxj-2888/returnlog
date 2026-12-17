@@ -74,7 +74,7 @@
       if (!G || G.over || G.meet || G.inspect || G.camView || G.pipePick) return false;
       const me = G.me;
       const ghostSab = !!(me && !me.alive && me.ghost && me.alien && !G.designMode);
-      if ((!me.alive && !ghostSab) || me.downed || me.detained) { toast('当前状态无法破坏'); return false; }
+      if ((!me.alive && !ghostSab) || me.downed || me.detained || (me.stunT || 0) > 0) { toast('当前状态无法破坏'); return false; }
       if (!me.alien && !G.designMode) { toast('你做不到'); return false; }
       if (ghostSab && G.alienGhostSabUsed) { toast('幽灵破坏本局已用尽（全局仅一次）'); return false; }
       if (!ghostSab && me.sabUsed && !G.designMode) { toast('今晚已经破坏过了'); return false; }

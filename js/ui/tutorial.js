@@ -202,7 +202,15 @@
     var go = document.getElementById('home-go');
     if (go && go.disabled) return;
     var roster = (global.SKHome && global.SKHome.roster) ? global.SKHome.roster() : null;
-    var want = (track === 'alien') ? 'tutorial_alien' : 'tutorial_human';
+    var map = {
+      alien: 'tutorial_alien',
+      alien_medbot: 'tutorial_medbot',
+      alien_secbot: 'tutorial_secbot',
+      self_revive: 'tutorial_selfrevive',
+      ghost: 'tutorial_ghost',
+      human: 'tutorial_human',
+    };
+    var want = map[track] || 'tutorial_human';
     if (global.SKV3 && global.SKV3.start) global.SKV3.start(want, roster, 'classic');
   }
 
@@ -389,19 +397,111 @@
         },
       },
       {
-        title: '⑥ 医疗间 · 拖开伤员 → 刀无人机 → 钻管逃回',
-        desc: mob ? '限时把伤员 [拖离] 无人机打断救援 → [出刀] 刀掉无人机 → 钻医疗间管道回会议室！'
-                  : '限时把伤员 [D] 拖离无人机 → [A] 刀掉无人机 → 按 [W] 钻医疗间管道回会议室！',
-        cond: '目标：拖开伤员 + 刀掉无人机 + 钻管回会议室',
+        title: '⑥ 医疗间 · 把伤员拖离无人机 → 钻管回会议室',
+        desc: mob ? '限时把伤员 [拖离] 医疗无人机打断救援，随后直接钻医疗间管道回到中央会议室！'
+                  : '限时把伤员 [D] 拖离医疗无人机打断救援，随后直接按 [W] 钻医疗间管道回中央会议室！',
+        cond: '目标：拖开伤员 + 钻管道回会议室',
         done: function (G) {
-          return !!G.medbotDead && !!G.tutDraggedOut && (G.me.x >= 32 && G.me.x <= 74 && G.me.y >= 25 && G.me.y <= 41);
+          return !!G.tutDraggedOut && (G.me.x >= 32 && G.me.x <= 74 && G.me.y >= 25 && G.me.y <= 41);
         },
       },
     ];
   }
 
+  function buildMedbotSteps() {
+    var mob = isTouch();
+    return [
+      {
+        title: '内鬼专项 · 刀掉医疗无人机',
+        desc: mob ? '靠近医疗间内的医疗无人机，点击 [出刀] 将其击毁（停摆本夜医疗救援）。'
+                  : '靠近医疗间内的医疗无人机，按 [A] 出刀将其击毁（停摆本夜医疗救援）。',
+        cond: '目标：刀掉医疗无人机',
+        done: function (G) { return !!G.medbotDead; },
+      },
+    ];
+  }
+
+  function buildSecbotSteps() {
+    var mob = isTouch();
+    return [
+      {
+        title: '① 保安周旋 · 不被逮捕并刀杀游荡者',
+        desc: mob ? '避开保安机器人扇形区（被逮捕即失败），趁游荡船员走出视野盲区时点 [出刀] 击倒。'
+                  : '避开保安机器人扇形区（被逮捕即失败），趁游荡船员走出视野盲区时按 [A] 出刀击倒。',
+        cond: '目标：不被逮捕并刀杀目标',
+        done: function (G) { return !!G.tutSecStage1Ok; },
+      },
+      {
+        title: '② 保安周旋 · 不被逮捕并开枪击杀游荡者',
+        desc: mob ? '同样避开保安扇形视野！瞄准游荡船员点 [开枪] 击倒（被逮捕重置）。'
+                  : '同样避开保安扇形视野！瞄准游荡船员按 [B] 开枪击倒（被逮捕重置）。',
+        cond: '目标：不被逮捕并开枪击倒目标',
+        done: function (G) { return !!G.tutSecStage2Ok; },
+      },
+      {
+        title: '③ 保安拆解 · 绕后刀掉保安机器人',
+        desc: mob ? '绕到保安机器人背后，点 [出刀] 直接将其击毁。'
+                  : '绕到保安机器人背后，按 [A] 直接将其击毁。',
+        cond: '目标：刀掉保安机器人',
+        done: function (G) { return !!G.secbotDead; },
+      },
+    ];
+  }
+
+  function buildSelfReviveSteps() {
+    var N = nums();
+    var mob = isTouch();
+    return [
+      {
+        title: '① 医疗间 · 领取医疗包',
+        desc: mob ? '先用申请单在医疗间补给点点击 [交互] 领取 1 个医疗包。'
+                  : '先用申请单在医疗间补给点按 [W] 领取 1 个医疗包。',
+        cond: '目标：持有医疗包（medkit ≥ 1）',
+        done: function (G) { return (G.me.medkit | 0) >= 1; },
+      },
+      {
+        title: '② 濒死自救 · 抢在人机拖走前按 F',
+        desc: mob ? '你已被内鬼击伤！人机正在赶来，趁它把你拖走打断前赶紧点 [自救]（' + N.selfRev + 's）。'
+                  : '你已被内鬼击伤！人机正在赶来，趁它把你拖走打断前赶紧按 [F] 自救（' + N.selfRev + 's）。',
+        cond: '目标：在人机赶到前完成自救',
+        done: function (G) { return !!G.tutSelfRevHit && !G.me.downed; },
+      },
+      {
+        title: '③ 完全瘫痪 · 僵直 ' + N.stun + ' 秒等待恢复',
+        desc: '自救起身后会进入 ' + N.stun + ' 秒完全瘫痪：看不见周围人名字、无法移动和任何交互，撑过 6 秒恢复正常！',
+        cond: '目标：等待 6 秒瘫痪结束',
+        done: function (G) { return (G.me.stunT || 0) <= 0; },
+      },
+    ];
+  }
+
+  function buildGhostSteps() {
+    var mob = isTouch();
+    return [
+      {
+        title: '① 人类幽灵 · 穿墙全视修任务',
+        desc: mob ? '人类死后变幽灵可穿墙飞行且全图可见！直接穿墙飞到食堂点 [交互] 修完 1 分任务。'
+                  : '人类死后变幽灵可穿墙飞行且全图可见！直接穿墙飞到食堂按 [W] 修完 1 分任务。',
+        cond: '目标：幽灵完成 1 分维修任务',
+        done: function (G) { return (G.me.ghostPts || 0) >= 1; },
+      },
+      {
+        title: '② 内鬼幽灵 · 全局 1 次幽灵破坏',
+        desc: mob ? '已切为内鬼幽灵！点击 [破坏] 选任意外舱发动全局仅 1 次的「幽灵破坏」。'
+                  : '已切为内鬼幽灵！按 [H] 选任意外舱发动全局仅 1 次的「幽灵破坏」。',
+        cond: '目标：发动 1 次幽灵破坏',
+        done: function (G) { return !!G.alienGhostSabUsed; },
+      },
+    ];
+  }
+
   function buildTrainingSteps(track) {
-    return track === 'alien' ? buildAlienTrainingSteps() : buildHumanTrainingSteps();
+    if (track === 'alien') return buildAlienTrainingSteps();
+    if (track === 'alien_medbot') return buildMedbotSteps();
+    if (track === 'alien_secbot') return buildSecbotSteps();
+    if (track === 'self_revive') return buildSelfReviveSteps();
+    if (track === 'ghost') return buildGhostSteps();
+    return buildHumanTrainingSteps();
   }
 
   function ensureHud() {
@@ -471,13 +571,19 @@
       m.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(6,9,14,.82);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)';
       document.body.appendChild(m);
     }
-    var isAlien = track === 'alien';
+    var summaryMap = {
+      alien: '恭喜完成<b style="color:#F0C674">内鬼左半圈训练</b>！已掌握追杀逃逸、破坏、伪装、拉闸藏尸与打断无人机。',
+      alien_medbot: '恭喜完成<b style="color:#F0C674">刀掉医疗无人机</b>专项训练！',
+      alien_secbot: '恭喜完成<b style="color:#F0C674">刀掉保安机器人</b>专项训练！',
+      self_revive: '恭喜完成<b style="color:#F0C674">倒地自救与 6s 完全瘫痪</b>专项训练！',
+      ghost: '恭喜完成<b style="color:#F0C674">幽灵态续战（人类幽灵 & 内鬼幽灵）</b>专项训练！',
+      human: '恭喜完成<b style="color:#F0C674">人类右半圈训练</b>！已掌握领单补给、拖尸救援、开枪、躲避、修故障与会议投票。',
+    };
     m.innerHTML =
       '<div class="tg-card" style="max-width:440px;text-align:center">' +
       '  <div class="tg-head" style="justify-content:center"><h3>教程结束 · 训练已完成</h3></div>' +
       '  <p style="margin:14px 0 16px;font-size:13.5px;line-height:1.75;color:#D6E0EC">' +
-      (isAlien ? '恭喜完成<b style="color:#F0C674">内鬼左半圈训练</b>！已掌握追杀逃逸、破坏、伪装、拉闸藏尸与打断无人机。'
-               : '恭喜完成<b style="color:#F0C674">人类右半圈训练</b>！已掌握领单补给、拖尸救援、开枪、躲避、修故障与会议投票。') +
+      (summaryMap[track] || summaryMap.human) +
       '  </p>' +
       '  <div class="tg-foot" style="justify-content:center">' +
       '    <button type="button" class="tg-btn pri" id="tdone-home">结束并返回主页</button>' +
@@ -602,6 +708,51 @@
     };
   }
 
+  function openSubModal() {
+    ensureTutStyle();
+    var m = document.getElementById('tut-sub-modal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'tut-sub-modal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(6,9,14,.82);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)';
+      document.body.appendChild(m);
+      m.addEventListener('click', function (e) { if (e.target === m) closeSubModal(); });
+    }
+    var items = [
+      { track: 'alien_medbot', tag: '内鬼专项', title: '刀掉医疗无人机', desc: '潜入医疗间击毁医疗无人机，瘫痪本夜远程自动救援。' },
+      { track: 'alien_secbot', tag: '内鬼专项', title: '保安机器人对抗（3 关）', desc: '不被逮捕下分别用刀、用枪击杀游荡船员，再绕后刀掉保安机器人。' },
+      { track: 'self_revive', tag: '人类专项', title: '倒地自救与 6s 完全瘫痪', desc: '领医疗包被击伤后抢在人机拖走前按 [F] 自救，并体验 6 秒完全瘫痪。' },
+      { track: 'ghost', tag: '通用专项', title: '幽灵态续战', desc: '体验人类幽灵穿墙修任务与内鬼幽灵全局 1 次幽灵破坏。' },
+    ];
+    m.innerHTML =
+      '<div class="tg-card" style="max-width:560px">' +
+      '  <div class="tg-head"><h3>子教程栏目</h3><button type="button" class="tg-btn" id="tsub-close">关闭</button></div>' +
+      '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 0">' +
+      items.map(function (it) {
+        return '<button type="button" class="tg-btn" data-sub="' + it.track + '" style="text-align:left;padding:12px;display:flex;flex-direction:column;gap:5px;border-radius:10px">' +
+          '<span class="tg-tag" style="align-self:flex-start;margin:0">' + it.tag + '</span>' +
+          '<b style="font-size:13px;color:#E6ECF4">' + it.title + '</b>' +
+          '<span style="font-size:11.5px;color:#9BA8B8;line-height:1.5">' + it.desc + '</span>' +
+          '</button>';
+      }).join('') +
+      '  </div>' +
+      '</div>';
+    m.classList.remove('hide');
+    m.style.display = 'flex';
+    m.querySelector('#tsub-close').onclick = closeSubModal;
+    m.querySelectorAll('[data-sub]').forEach(function (b) {
+      b.onclick = function () {
+        var tr = b.getAttribute('data-sub');
+        closeSubModal();
+        startTraining(tr);
+      };
+    });
+  }
+  function closeSubModal() {
+    var m = document.getElementById('tut-sub-modal');
+    if (m) m.style.display = 'none';
+  }
+
   function bindHome() {
     var cfg = loadCfg();
     var chk = document.getElementById('home-auto-guide');
@@ -618,6 +769,8 @@
     if (btnHuman) btnHuman.onclick = function () { startTraining('human'); };
     var btnAlien = document.getElementById('btn-tut-alien');
     if (btnAlien) btnAlien.onclick = function () { startTraining('alien'); };
+    var btnSub = document.getElementById('btn-tut-sub');
+    if (btnSub) btnSub.onclick = openSubModal;
     var btnGuide = document.getElementById('btn-tut-guide');
     if (btnGuide) btnGuide.onclick = function () { openGuide(0); };
   }

@@ -34,7 +34,7 @@
     /* 还能不能再开一场夜晚会议（2026-11-02）：本夜没开满、且当前不在会议里。
        **在消耗报告额度之前**必须先问这一句，否则额度会被一次开不起来的报告吃掉。 */
     function tryReport(){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
-      if(!G.me.alive||G.me.downed||G.meet||G.over)return;
+      if(!G.me.alive||G.me.downed||G.me.detained||(G.me.stunT||0)>0||G.meet||G.over)return;
       if(G.terminator){toast('终结者时刻已取消会议，请直接决战');return;}
       /* 报告距离的唯一真源是 SKSanity.MEET.reportR（R10.1）。
          2026-11-18：这里原来写死 2.4，而 AI 的两条报案路径放行到 5.8 / 2.6 格 ——
