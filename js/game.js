@@ -1660,39 +1660,22 @@
           }
         }else if(st===6){
           if(!G.tutDraggedOut){
-            if(n2&&n2.alive)moveNpc(n2,me.x,me.y,moveSpeed(n2)*0.45);
-            if(n3&&n3.alive)moveNpc(n3,me.x,me.y,moveSpeed(n3)*0.4);
             G.tutAlien6T=Math.max(0,(G.tutAlien6T||0)-dt);
             if(n1&&n1.draggedBy===me.i&&Math.hypot(n1.x-76,n1.y-84)>=2.6){
               G.tutDraggedOut=true;
               toast('成功打断无人机救援！快钻医疗间管道逃回中央会议室');
               const pipe=M.pipes.find(q=>q.room==='med');
-              if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'快！上方来人了，钻医疗间管道回中央会议室'};
+              if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'钻医疗间管道回中央会议室'};
             }else if(!n1||!n1.downed||G.tutAlien6T<=0){
               toast('超时未能拖开伤员，无人机已完成救援！重置医疗间门口重来');
               restoreTutCheckpoint();
               me.x=64.5;me.y=84;
               G.tutAlien6T=20;G.tutDraggedOut=false;
               if(n1){n1.alive=true;n1.downed=true;n1.draggedBy=null;n1.searched=false;n1.medkit=0;n1.qual=0;n1.x=76;n1.y=84;}
-              if(n2){n2.x=78;n2.y=68;n2.path=null;}
-              if(n3){n3.x=78;n3.y=66;n3.path=null;}
             }
           }else{
             const pipe=M.pipes.find(q=>q.room==='med');
-            if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'快！上方来人了，钻医疗间管道回中央会议室'};
-            if(n2&&roomIdAt(me.x,me.y)!=='bridge'){
-              moveNpc(n2,me.x,me.y,moveSpeed(n2)*0.8);
-              if(n3)moveNpc(n3,me.x,me.y,moveSpeed(n3)*0.72);
-              if(aiCanSee(n2,me.x,me.y,12)||(n3&&aiCanSee(n3,me.x,me.y,12))){
-                toast('被从医疗间上方赶来的人发现！重置回医疗间门口重来');
-                restoreTutCheckpoint();
-                me.x=64.5;me.y=84;
-                G.tutAlien6T=20;G.tutDraggedOut=false;
-                if(n1){n1.alive=true;n1.downed=true;n1.draggedBy=null;n1.searched=false;n1.medkit=0;n1.qual=0;n1.x=76;n1.y=84;}
-                n2.x=78;n2.y=68;n2.path=null;
-                if(n3){n3.x=78;n3.y=66;n3.path=null;}
-              }
-            }
+            if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'钻医疗间管道回中央会议室'};
           }
         }
       }else if(G.tutorialTrack==='alien_medbot'){
@@ -4536,9 +4519,7 @@
             G.tutAlien6T=20;G.tutDraggedOut=false;G.tutAlienEscT=0;
             if(fromNext){me.x=64.5;me.y=84;me.path=null;}
             resetNpc(n1,true,true,false,76,84);
-            resetNpc(n2,true,false,false,78,68);
-            resetNpc(n3,true,false,false,78,66);
-            parkRest([n1,n2,n3]);
+            parkRest([n1]);
             G.tutTarget={x:76,y:84,label:'限时把伤员拖离医疗无人机，再钻医疗间管道回会议室'};
           }
         }else if(G.tutorialTrack==='alien_medbot'){
