@@ -1827,8 +1827,7 @@
             }
           }
         }else if(st===8){
-          if((me.qualPending|0)<=0)G.tutClaimed8=true;
-          if(G.tutClaimed8&&n3)G.tutTarget={x:n3.x,y:n3.y,label:'去走廊靠近尸体按 [R] 报告并进入会议推演'};
+          if(n3)G.tutTarget={x:n3.x,y:n3.y,label:'前往走廊尸体旁按 [R] 报告并完成会议'};
         }
       }
     }
@@ -2511,6 +2510,7 @@
     }
     function secArcOk(sec,x,y){ return _ensureBots().secArcOk(sec,x,y); }
     function secbotWouldSee(x,y){ return _ensureBots().secbotWouldSee(x,y); }
+    function secPreemptArrest(attacker){ return _ensureBots().secPreemptArrest(attacker); }
     function resetBots(){ return _ensureBots().resetBots(); }
     function botPos(kind){ return _ensureBots().botPos(kind); }
     function secJail(){ return _ensureBots().secJail(); }
@@ -3147,6 +3147,10 @@
       }
       if(!best&&!botKind){toast('前方半圆内没有目标（'+SKSanity.REACH.knife+' 格、无遮挡）');return;}
       if(botKind){
+        if(botKind==='secbot'&&secbotWouldSee(me.x,me.y)&&!G.secCatch){
+          knifeBot(me,botKind);
+          return;
+        }
         if(!knifeBot(me,botKind)){toast('这一刀没有砍到机器人');return;}
         toast('出刀：'+(botKind==='secbot'?'保安机器人':'医疗无人机')+'装甲受击 · 刀数 -1');
         return;
@@ -3200,6 +3204,7 @@
       killRushStart(shooter);
       target.woundCause='shot'; target.downRoom=roomIdAt(target.x,target.y);
       target.searched=false;
+      if(secPreemptArrest(shooter)&&shooter===G.me)toast('在保安视野内开枪，被直接拘捕！');
       logEvent('shoot',{actor:shooter.i,victim:target.i,room:target.downRoom,
         x:+target.x.toFixed(1),y:+target.y.toFixed(1)});
       screamFor(target);
@@ -3219,6 +3224,10 @@
       const p=botPos(kind); if(!p)return false;
       if(Math.hypot(p.x-a.x,p.y-a.y)>=1.8)return false;
       if(!losNow(a.x,a.y,p.x,p.y))return false;
+      if(kind==='secbot'&&secPreemptArrest(a)){
+        if(a===G.me)toast('在保安视野内正面出刀，被先发制人拘捕！');
+        return false;
+      }
       a.knife--;
       if(a.alien&&(a.knife|0)<1&&!(a.knifeCD>0))a.knifeCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||55;
       if(!damageBot(kind,a,'knife')){ a.knife++; a.knifeCD=0; return false; }
@@ -3314,6 +3323,10 @@
       if(!shooter||shooter.bullet<1||botDead(kind))return false;
       const p=botPos(kind); if(!p)return false;
       if(!inShotCone(shooter,p.x,p.y))return false;
+      if(kind==='secbot'&&secPreemptArrest(shooter)){
+        if(shooter===G.me)toast('在保安视野内开枪，被先发制人拘捕！');
+        return false;
+      }
       shooter.bullet--;
       if(G.simMode&&G.simStats){
         G.simStats.shots++;
@@ -4427,6 +4440,8 @@
         G.tutLockedDoors=null;
         G.tutOpenRooms={bridge:1,transit:1,med:1,armory:1,fun:1,cam:1};
         me.doing=0;me._doing=null;me.stunT=0;me.rushT=0;me.redT=0;me.pipeRushT=0;me._pipeCD=0;
+        me.detained=false;me.detainedT=0;me.act=null;
+        G.secCatch=null;G.pendingCrime=null;G.secbotT=0;
         me.tasks=[];me.tIdx=0;
         if(G.drag!=null)releaseDrag();
         const pool=G.agents.filter(a=>a!==me).slice(0,4);
@@ -4657,13 +4672,11 @@
             G.tutTarget={x:cp[0],y:cp[1],label:'进入监控室：修故障 → 高难任务 → 看监控台'};
           }else if(stage===8){
             G.tutOpenRooms={cam:1,bridge:1};
-            me.qualPending=Math.max(me.qualPending|0,1);
-            G.tutClaimed8=false;G.tutMeetDone=false;
+            G.tutMeetDone=false;
             if(fromNext){me.x=99;me.y=32;me.path=null;}
             resetNpc(n3,false,false,false,85,32);
             parkRest([n3]);
-            const q=roundTableClaimSpot();
-            G.tutTarget=q?{x:q.x,y:q.y,label:'回中央会议室领申请单，再对走廊尸体按 [R] 报告'}:{x:85,y:32,label:'去会议室领单并按 R 报告'};
+            G.tutTarget={x:n3.x,y:n3.y,label:'前往走廊尸体旁按 [R] 报告并完成会议'};
           }
         }
         saveTutCheckpoint();

@@ -319,9 +319,21 @@
       }
     }
 
+    function secPreemptArrest(attacker) {
+      const G = R.getG();
+      if (!G || !attacker || !attacker.alive || attacker.downed || attacker.detained) return false;
+      if (G.secbotDead || (G.secbotUses || 0) >= SEC_USES_MAX || G.secCatch) return false;
+      const sec = botPos('secbot');
+      if (!sec || !secbotWouldSee(attacker.x, attacker.y)) return false;
+      G.pendingCrime = null;
+      secCatchStart(attacker, sec);
+      return true;
+    }
+
     return {
       secArcOk,
       secbotWouldSee,
+      secPreemptArrest,
       resetBots,
       botPos,
       secJail,
