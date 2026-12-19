@@ -40,7 +40,7 @@
 
     function sabRoomOk(rid) {
       const G = getG();
-      if (G && G.terminator) return false;
+      if (G && (G.terminator || G.brawlMode)) return false;
       return !!rid && rid !== 'bridge' && M.rooms.some(r => r.id === rid) && !dmgOfRoom(rid);
     }
 

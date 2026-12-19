@@ -30,9 +30,9 @@
     const M = ctx.M;
     const box = document.getElementById('tasks');
     if (!box || !G) return;
-    if (G.tutorialMode && (!G.me || !G.me.tasks || !G.me.tasks.length)) {
+    if ((G.tutorialMode || G.brawlMode) && (!G.me || !G.me.tasks || !G.me.tasks.length)) {
       box.style.display = 'none';
-      G.taskKey = 'tut-empty';
+      G.taskKey = G.brawlMode ? 'brawl-empty' : 'tut-empty';
       return;
     }
     box.style.display = '';
@@ -172,9 +172,10 @@
     if (roleEl) {
       const txt = G.designMode ? '设计者 · 纯净视图 · 世界已冻结' :
         (spectator ? '旁观者 · 不参与对局' :
+        (G.brawlMode ? ('人鬼大战 · 存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + 's · 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 · ' + (G.me.alien ? '内鬼（无限复活/无CD）' : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类（子弹 ' + (G.me.bullet | 0) + '/2' + ((G.me.bullet | 0) < 2 ? (' · ' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's回弹') : ' · 已满') + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1）')))) :
         (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.me.alien ? '内鬼' : '人类') +
           (!G.me.alive ? ' · 幽灵' : (G.me.downed ? ' · 濒死' :
-          (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : '')))));
+          (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : ''))))));
       if (roleEl.textContent !== txt) roleEl.textContent = txt;
     }
     const tip = document.getElementById('tip');

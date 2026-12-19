@@ -252,6 +252,14 @@
   const MODE = {
     classic: { total: 15, aliens: 4, matesKnown: false },
     trio:    { total: 15, aliens: 3, matesKnown: true },
+    brawl:   { total: 15, aliens: 12, matesKnown: true },
+  };
+  const BRAWL = {
+    dur: 90,
+    bulletStart: 2,
+    bulletMax: 2,
+    bulletRegenSec: 3,
+    alienRespawnSec: 3.5,
   };
   const SABOTAGE = {
     witnessCap: 1,        /* 有 1 个非队友**能看见**就不破坏（2026-11-18：原 crowdR/crowdN
@@ -1503,7 +1511,7 @@
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
-    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT,
+    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };
 })(window);

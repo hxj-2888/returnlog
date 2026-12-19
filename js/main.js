@@ -198,7 +198,7 @@
       }
       return;
     }
-    pickedMode = (m === 'trio') ? 'trio' : 'classic';
+    pickedMode = (m === 'trio') ? 'trio' : (m === 'brawl' ? 'brawl' : 'classic');
     document.querySelectorAll('[data-mode]').forEach(function (x) {
       x.classList.toggle('sel', x === el);
     });

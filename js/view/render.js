@@ -1452,11 +1452,15 @@
          trio 互认 / 局中 markMate 认出的队友，头顶直接标「◆同族」。
          2026-11-22：判据抽成 isMyMate，与投票名单共用同一条（红线 15）。
          !isMe 保留在调用处：旁观模式下 isMe 恒 false，行为与改造前一致。 */
-      const mateTag=!isMe&&isMyMate(a);
+      const myAlien=!!(G.me&&G.me.alien);
+      const brawlFoe=G.brawlMode&&(!!a.alien!==myAlien);
+      const brawlTag=G.brawlMode?(brawlFoe?'◆敌方':'◆友方'):'';
+      const mateTag=!G.brawlMode&&!isMe&&isMyMate(a);
       const resTag=(!isMe&&a.alive&&!G.spectMode&&lastAlienEvo(G.me))
         ?(' 弹'+(a.bullet|0)+' 药'+(a.medkit|0)+' 单'+(a.qual|0)):'';
       const wRes=resTag?textW(resTag):0;
-      const w=wNo+wNm+17+(mateTag?34:0)+wRes, h=15;
+      const wRole=brawlTag?34:(mateTag?34:0);
+      const w=wNo+wNm+17+wRole+wRes, h=15;
       /* 同屏标签互相压住时向上错开，保证编号和名字始终可读 */
       for(let k=0;k<12;k++){
         let hit=false;
@@ -1467,22 +1471,26 @@
         y-=h+2;
       }
       TAG_RECTS.push({x,y,w,h});
-      ctx.fillStyle=mateTag?'rgba(46,12,12,.94)'
-        :(isMe?'rgba(40,31,12,.92)':'rgba(8,11,16,.84)');
+      const redTag=mateTag||brawlFoe;
+      ctx.fillStyle=redTag?'rgba(46,12,12,.94)'
+        :(G.brawlMode?'rgba(12,28,48,.92)':(isMe?'rgba(40,31,12,.92)':'rgba(8,11,16,.84)'));
       ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,4);ctx.fill();
-      ctx.strokeStyle=mateTag?'rgba(224,87,79,.9)'
-        :(isMe?'rgba(240,198,116,.8)':'rgba(126,142,164,.4)');
-      ctx.lineWidth=mateTag?1.2:1;ctx.stroke();
+      ctx.strokeStyle=redTag?'rgba(224,87,79,.9)'
+        :(G.brawlMode?'rgba(77,163,255,.9)':(isMe?'rgba(240,198,116,.8)':'rgba(126,142,164,.4)'));
+      ctx.lineWidth=(redTag||G.brawlMode)?1.2:1;ctx.stroke();
       ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.fillStyle='#F0C674';ctx.fillText(no,x-w/2+7,y+0.5);
       ctx.fillStyle='#E8EEF6';ctx.fillText(nm,x-w/2+7+wNo+5,y+0.5);
-      if(mateTag){
+      if(brawlTag){
+        ctx.fillStyle=brawlFoe?'#E0574F':'#4DA3FF';
+        ctx.fillText(brawlTag,x-w/2+7+wNo+5+wNm+6,y+0.5);
+      }else if(mateTag){
         ctx.fillStyle='#E0574F';
         ctx.fillText('◆同族',x-w/2+7+wNo+5+wNm+6,y+0.5);
       }
       if(resTag){
         ctx.fillStyle='#7FD3F0';
-        ctx.fillText(resTag,x-w/2+7+wNo+5+wNm+(mateTag?34:0)+2,y+0.5);
+        ctx.fillText(resTag,x-w/2+7+wNo+5+wNm+wRole+2,y+0.5);
       }
       ctx.restore();
     }
@@ -2217,14 +2225,16 @@
         ctx.strokeStyle='rgba(255,190,180,.9)';ctx.lineWidth=.8;
         ctx.beginPath();ctx.arc(x+dm.x*k,my+dm.y*k,3.6,0,7);ctx.stroke();
       }
-      /* DEV / 终结者时刻 / 经典局最后一名异形透视可见的其他席位（设计者模式连蓝图上的人点也不画） */
-      if((G.dev||G.terminator||(!G.spectMode&&lastAlienEvo(G.me)))&&!G.designMode){
+      /* DEV / 终结者时刻 / 人鬼大战 / 经典局最后一名异形透视可见的其他席位（设计者模式连蓝图上的人点也不画） */
+      if((G.dev||G.terminator||G.brawlMode||(!G.spectMode&&lastAlienEvo(G.me)))&&!G.designMode){
+        const myAl=!!(G.me&&G.me.alien);
         for(const a of G.agents){
           if(a===G.me)continue;
-          if(!G.dev&&!a.alive)continue;
+          if(!G.dev&&(!a.alive||a.downed))continue;
           const bp=bodyPos(a);
-          ctx.fillStyle=!a.alive?'rgba(127,211,240,.65)':(a.alien?'#E0574F':'#DDE3EC');
-          ctx.beginPath();ctx.arc(x+(bp?bp[0]:a.x)*k,my+(bp?bp[1]:a.y)*k,1.7,0,7);ctx.fill();
+          ctx.fillStyle=!a.alive?'rgba(127,211,240,.65)'
+            :(G.brawlMode?((!!a.alien!==myAl)?'#E0574F':'#4DA3FF'):(a.alien?'#E0574F':'#DDE3EC'));
+          ctx.beginPath();ctx.arc(x+(bp?bp[0]:a.x)*k,my+(bp?bp[1]:a.y)*k,G.brawlMode?2.2:1.7,0,7);ctx.fill();
         }
       }
       /* 自己 / 旁观相机：金色脉冲 */
