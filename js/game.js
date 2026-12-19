@@ -103,6 +103,7 @@
   let ROLE_WANT = 'human';
   /* 对局模式（2026-11-21）：classic = 15 人 4 形不互认；trio = 15 人 3 形互认 */
   let GAME_MODE = 'classic';
+  let BRAWL_DUR_WANT = 90;
   /* 开始页传来的本局名单（玩家名 + 14 个 AI 名）。null = 用默认 15 名。 */
   let ROLE_ROSTER = null;
   function start(role, roster, mode) {
@@ -391,6 +392,8 @@
       const leaderCharisma=leader==null?0:SKSanity.rollCharisma(Math.random);
       const isTut=String(ROLE_WANT||'').startsWith('tutorial');
       const isBrawl=(GAME_MODE==='brawl'&&!isTut);
+      const isBrawlEndless=(isBrawl&&BRAWL_DUR_WANT===0);
+      const brawlDur=isBrawlEndless?0:(BRAWL_DUR_WANT||90);
       const BRW=SKSanity.BRAWL||{dur:90,bulletStart:2,bulletMax:2,bulletRegenSec:3,alienRespawnSec:3.5};
       const tutTrack=ROLE_WANT==='tutorial_alien'?'alien'
         :(ROLE_WANT==='tutorial_medbot'?'alien_medbot'
@@ -452,7 +455,7 @@
          /* pointDone：任务点 → 最近一次被完成的模拟时刻。异形"假装做任务"要避开
             已经被人做过的点（重复劳动本身就是破绽，见 SKSanity.DISGUISE.risk.donePoint）。 */
          pointDone:{}, terminator:false, revealAll:isBrawl,
-         brawlMode:isBrawl, brawlT:BRW.dur||90,
+         brawlMode:isBrawl, brawlEndless:isBrawlEndless, brawlDur:brawlDur, brawlT:isBrawlEndless?0:brawlDur, brawlKills:0,
          /* 本局台词去重（pickLine 用）：键是模板，值是说过几次 */
          lineUsed:{},
          lit:{},litBase:{},roomOut:{},blackout:false,vis:null,fogOn:!isBrawl,camMode:'follow',fx:[],waves:[],clickFx:null,lightState:0,
@@ -525,9 +528,9 @@
       if(G.designMode||G.tutorialMode){
         G.t=NIGHT;
       }else if(G.brawlMode){
-        G.t=G.brawlT||90;
-        G.phase=SKClock.newPhase('night',performance.now(),(G.brawlT||90)*1000);
-        if(!G.simMode)banner('人鬼大战 · 全员明牌 · 人类存活 90 秒即胜（内鬼无限复活/无冷却）',4.5);
+        G.t=G.brawlT||0;
+        G.phase=SKClock.newPhase('night',performance.now(),(G.brawlEndless?9999:(G.brawlDur||90))*1000);
+        if(!G.simMode)banner(G.brawlEndless?'人鬼大战 · 无尽守卫（全员明牌 · 竭力存活，击倒内鬼冷却 -2s）':('人鬼大战 · 全员明牌 · 人类存活 '+(G.brawlDur||90)+' 秒即胜（内鬼无限复活/无冷却）'),4.5);
       }else if(TEST){
         G.t=NIGHT;
         G.phase=SKClock.newPhase('night',performance.now(),NIGHT*1000);
@@ -1608,7 +1611,8 @@
       if(!G||!G.brawlMode||G.over)return;
       const BRW=SKSanity.BRAWL||{dur:90,bulletStart:2,bulletMax:2,bulletRegenSec:3,alienRespawnSec:3.5};
       const regenSec=BRW.bulletRegenSec||3, bMax=BRW.bulletMax||2, respSec=BRW.alienRespawnSec||3.5;
-      G.brawlT=Math.max(0,(G.brawlT||0)-dt);
+      if(G.brawlEndless) G.brawlT=(G.brawlT||0)+dt;
+      else G.brawlT=Math.max(0,(G.brawlT||0)-dt);
       G.t=G.brawlT;
       const otherRooms=M.rooms.filter(r=>r.id!=='bridge');
       let aliveHumans=0, respawningHumans=0;
@@ -1660,15 +1664,17 @@
         }
       }
       if(aliveHumans+respawningHumans<=0){
-        endGame(false,'人类全灭（人鬼大战 · 内鬼胜利）');
-      }else if(G.brawlT<=0){
-        endGame(true,'人类成功存活 90 秒（人鬼大战 · 人类胜利）');
+        if(G.brawlEndless) endGame(false,'无尽守卫结束 · 人类坚持了 '+Math.floor(G.brawlT||0)+' 秒（击倒内鬼 '+(G.brawlKills|0)+' 次）');
+        else endGame(false,'人类全灭（人鬼大战 · 内鬼胜利）');
+      }else if(!G.brawlEndless&&G.brawlT<=0){
+        endGame(true,'人类成功存活 '+(G.brawlDur||90)+' 秒（人鬼大战 · 人类胜利）');
       }
     }
     function brawlAiTick(a,dt){
       if(!a||!a.alive||a.downed||a.detained||(a.stunT||0)>0)return;
       if(a.alien){
         a.knife=1;a.knifeCD=0;
+        if((a._pipeCD||0)>0)a._pipeCD=Math.max(0,a._pipeCD-dt);
         let tgt=null,bd=1e9;
         for(const h of G.agents){
           if(h.alien||!h.alive||h.downed)continue;
@@ -1681,53 +1687,106 @@
           a.knife=1;a.knifeCD=0;
           return;
         }
-        a._brawlPathT=(a._brawlPathT||0)-dt;
-        if(a._brawlPathT<=0||!a.path||!a.path.length){
-          a._brawlPathT=0.35;
-          walkTo(a,tgt.x,tgt.y);
+        if((a._pipeCD||0)<=0&&bd>7.5){
+          const np=nearPipe(a);
+          if(np){
+            let bestOut=null,bestOutD=bd-4.5;
+            for(const o of pipeOpts(np)){
+              const dd=Math.hypot(o.q.x-tgt.x,o.q.y-tgt.y);
+              if(dd<bestOutD){bestOutD=dd;bestOut=o.q;}
+            }
+            if(bestOut){
+              a.x=bestOut.x;a.y=bestOut.y;a.path=null;a.moving=false;
+              a._pipeCD=(SKSanity.PIPE&&SKSanity.PIPE.cooldown)||10;
+              a.pipeRushT=(SKSanity.PIPE&&SKSanity.PIPE.burstDur)||0.5;
+              G.fx.push({type:'pipefx',x:bestOut.x,y:bestOut.y,t:0.8,dur:0.8});
+              hear(bestOut.x,bestOut.y,'pipe',1.1);
+              a._brawlPathT=0;
+              return;
+            }
+          }else{
+            let bestIn=null,bestSave=5.5;
+            for(const p of M.pipes){
+              const dIn=Math.hypot(p.x-a.x,p.y-a.y);
+              if(dIn>4.5)continue;
+              for(const o of pipeOpts(p)){
+                const save=bd-(dIn+Math.hypot(o.q.x-tgt.x,o.q.y-tgt.y));
+                if(save>bestSave){bestSave=save;bestIn=p;}
+              }
+            }
+            if(bestIn){
+              a._brawlPathT=(a._brawlPathT||0)-dt;
+              if(a._brawlPathT<=0||!a.path||!a.path.length){
+                a._brawlPathT=0.3;a._pathCD=0;
+                walkTo(a,bestIn.x,bestIn.y);
+              }
+              stepMove(a,dt,moveSpeed(a));
+              return;
+            }
+          }
         }
+        if(bd<3.2&&pathClear(a.x,a.y,tgt.x,tgt.y)){
+          a.path=[[tgt.x,tgt.y]];
+        }else{
+          a._brawlPathT=(a._brawlPathT||0)-dt;
+          if(a._brawlPathT<=0||!a.path||!a.path.length){
+            a._brawlPathT=0.3;
+            a._pathCD=0;
+            walkTo(a,tgt.x,tgt.y);
+          }
+        }
+        const ox=a.x,oy=a.y;
         stepMove(a,dt,moveSpeed(a));
+        if(Math.hypot(a.x-ox,a.y-oy)<1e-4){a.path=null;a._brawlPathT=0;}
       }else{
-        let threat=null,bd=1e9;
+        const threats=[];
+        let nearest=null,bd=1e9;
         for(const al of G.agents){
           if(!al.alien||!al.alive||al.downed)continue;
           const d=Math.hypot(al.x-a.x,al.y-a.y);
-          if(d<bd){bd=d;threat=al;}
+          threats.push({a:al,d});
+          if(d<bd){bd=d;nearest=al;}
         }
-        if(!threat)return;
-        if((a.bullet|0)>0&&bd<=(SKSanity.SHOT.range||8)&&losNow(a.x,a.y,threat.x,threat.y)){
-          firePierceShot(a,Math.atan2(threat.y-a.y,threat.x-a.x));
+        if(!nearest)return;
+        const range=(SKSanity.SHOT&&SKSanity.SHOT.range)||8;
+        if((a.bullet|0)>0&&bd<=range&&losNow(a.x,a.y,nearest.x,nearest.y)){
+          fireShot(a,nearest);
         }
-        if(bd<12.0){
-          const away=Math.atan2(a.y-threat.y,a.x-threat.x);
-          let moved=false;
-          for(const off of [0,0.45,-0.45,0.95,-0.95,1.45,-1.45]){
-            const ang=away+off;
-            const tx=a.x+Math.cos(ang)*1.8, ty=a.y+Math.sin(ang)*1.8;
-            if(free(tx,ty)){
-              a.path=[[tx,ty]];
-              stepMove(a,dt,moveSpeed(a));
-              moved=true;break;
+        a._brawlKiteT=(a._brawlKiteT||0)-dt;
+        const curRoom=roomIdAt(a.x,a.y);
+        const dangerClose=bd<5.5;
+        if(a._brawlKiteT<=0||!a.path||!a.path.length||(dangerClose&&a._brawlKiteT<0.6)){
+          let bestPt=null,bestScore=-1e9;
+          for(const rm of M.rooms){
+            const cx=rm.rect[0]+rm.rect[2]/2, cy=rm.rect[1]+rm.rect[3]/2;
+            let minAlD=1e9;
+            for(const th of threats){
+              const dd=Math.hypot(cx-th.a.x,cy-th.a.y);
+              if(dd<minAlD)minAlD=dd;
             }
-          }
-          if(!moved){
-            a._brawlKiteT=(a._brawlKiteT||0)-dt;
-            if(a._brawlKiteT<=0||!a.path||!a.path.length){
-              let bestRm=null,bestD=-1;
-              for(const rm of M.rooms){
-                const cx=rm.rect[0]+rm.rect[2]/2, cy=rm.rect[1]+rm.rect[3]/2;
-                const dd=Math.hypot(cx-threat.x,cy-threat.y);
-                if(dd>bestD){bestD=dd;bestRm=rm;}
-              }
-              if(bestRm){
-                const sp=randIn(bestRm);
-                walkTo(a,sp[0],sp[1]);
-              }
-              a._brawlKiteT=1.2;
+            let dirPenalty=0;
+            const toRmAng=Math.atan2(cy-a.y,cx-a.x);
+            for(const th of threats){
+              if(th.d>9)continue;
+              const toThAng=Math.atan2(th.a.y-a.y,th.a.x-a.x);
+              let diff=Math.abs(toRmAng-toThAng);
+              if(diff>Math.PI)diff=2*Math.PI-diff;
+              if(diff<0.9)dirPenalty+=(9-th.d)*2.2;
             }
-            stepMove(a,dt,moveSpeed(a));
+            const distSelf=Math.hypot(cx-a.x,cy-a.y);
+            const sameBonus=(rm.id===curRoom&&bd>10)?4:0;
+            const sc=minAlD*1.5-distSelf*0.28-dirPenalty+sameBonus;
+            if(sc>bestScore){bestScore=sc;bestPt=randIn(rm);}
           }
+          if(bestPt){
+            a._pathCD=0;
+            walkTo(a,bestPt[0],bestPt[1]);
+          }
+          a._brawlKiteT=dangerClose?0.55:1.1;
         }
+        const ox=a.x,oy=a.y;
+        stepMove(a,dt,moveSpeed(a));
+        if(Math.hypot(a.x-ox,a.y-oy)<1e-4){a.path=null;a._brawlKiteT=0;}
       }
     }
     function tutTick(dt){
@@ -3364,49 +3423,20 @@
         closeWheel(true);closeCams(true);closePipePick(true);closeSabPick(true);G.sabTarget=null;toast('你被击中，濒死');
       }
       else if(!G.spectMode&&shooter===G.me) toast('开枪击中 '+target.name);
+      if(G.brawlMode&&!shooter.alien&&target.alien){
+        G.brawlKills=(G.brawlKills|0)+1;
+        const regenSec=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletRegenSec)||3;
+        const bMax=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletMax)||2;
+        if((shooter.bullet|0)<bMax){
+          shooter._brawlBulletT=Math.max(0,(shooter._brawlBulletT==null?regenSec:shooter._brawlBulletT)-2);
+          if(shooter._brawlBulletT<=0){
+            shooter.bullet=Math.min(bMax,(shooter.bullet|0)+1);
+            shooter._brawlBulletT=regenSec;
+          }
+        }
+        if(!G.spectMode&&shooter===G.me)toast('击倒 '+target.name+' · 子弹冷却 -2s');
+      }
       return true;
-    }
-    /* 人鬼大战娱乐模式：直线穿透射击，命中沿途直线（8 格、无墙门遮挡）的所有敌方单位 */
-    function inPierceLine(shooter,tx,ty,ang,range){
-      const d=Math.hypot(tx-shooter.x,ty-shooter.y);
-      if(d>range)return false;
-      if(!losNow(shooter.x,shooter.y,tx,ty))return false;
-      const cx=Math.cos(ang), sy=Math.sin(ang);
-      const proj=(tx-shooter.x)*cx+(ty-shooter.y)*sy;
-      if(proj<=0)return false;
-      const perp=Math.abs(-(tx-shooter.x)*sy+(ty-shooter.y)*cx);
-      return perp<=0.9;
-    }
-    function firePierceShot(shooter,ang){
-      if(!shooter||!shooter.alive||shooter.downed||(shooter.bullet|0)<1)return [];
-      const range=(SKSanity.SHOT&&SKSanity.SHOT.range)||8;
-      const hits=[];
-      for(const t of G.agents){
-        if(t===shooter||!t.alive||t.downed||t.alien===shooter.alien)continue;
-        if(inPierceLine(shooter,t.x,t.y,ang,range))hits.push(t);
-      }
-      shooter.bullet--;
-      setAct(shooter,'shoot',0.55,{ang});
-      let maxD=range;
-      if(hits.length){
-        maxD=Math.max(...hits.map(t=>Math.hypot(t.x-shooter.x,t.y-shooter.y)));
-      }
-      G.fx.push({type:'tracer',x1:shooter.x,y1:shooter.y,x2:shooter.x+Math.cos(ang)*maxD,y2:shooter.y+Math.sin(ang)*maxD,t:0.45,dur:0.45,ang});
-      G.fx.push({type:'muzzle',x:shooter.x+Math.cos(ang)*0.55,y:shooter.y+Math.sin(ang)*0.55,t:0.2,dur:0.2,ang});
-      if(playerAudibleAt(shooter.x,shooter.y,SKSanity.SOUND.shotR))SND.shot(SND.volAt(shooter.x,shooter.y,0.95));
-      for(const target of hits){
-        setAct(target,'hurt',0.55,{ang});
-        G.fx.push({type:'impact',x:target.x,y:target.y,t:0.55,dur:0.55});
-        G.fx.push({type:'blood',x:target.x,y:target.y,t:0.9,dur:0.9,ang});
-        target.downed=true;target.downAt=G.t;target.path=null;target.doing=0;
-        target._doing=null;target._fix=null;target._rv=null;target._sv=null;target._taskPt=null;
-        target.downX=target.x;target.downY=target.y;target.killedBy=shooter.i;
-        target.woundCause='shot';target.downRoom=roomIdAt(target.x,target.y);
-      }
-      if(!G.spectMode&&shooter===G.me){
-        toast(hits.length?('穿透射击命中 '+hits.length+' 名内鬼！'):'空枪（直线范围内无敌方目标）');
-      }
-      return hits;
     }
     /* 出刀打机器人的公共入口：玩家与 AI 异形共用，
        必须消耗刀数并按装甲 HP（SKSanity.BOT）结算 */
@@ -3557,14 +3587,6 @@
         if(aimD<1.2&&inShotCone(me,p.x,p.y)){
           bd=d;best=null;botKind=kind;
         }
-      }
-      if(G.brawlMode){
-        let ang=shotAimAng(me);
-        const range=(SKSanity.SHOT&&SKSanity.SHOT.range)||8;
-        const lineHit=G.agents.some(a=>a!==me&&a.alive&&!a.downed&&a.alien!==me.alien&&inPierceLine(me,a.x,a.y,ang,range));
-        if(!lineHit&&best)ang=Math.atan2(best.y-me.y,best.x-me.x);
-        firePierceShot(me,ang);
-        return;
       }
       if(!best&&!botKind){const deg=Math.round((SKSanity.SHOT.cone||Math.PI/3)*180/Math.PI);toast('射程锥内没有目标（'+(SKSanity.SHOT.range||8)+' 格 · '+deg+'°）');return;}
       if(botKind){fireShotBot(me,botKind);return;}
@@ -4910,5 +4932,5 @@
   bindEntry();
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bindEntry);
 
-  global.SKV3 = { start: start, stop: stop, isOpen: function () { return booted; } };
+  global.SKV3 = { start: start, stop: stop, isOpen: function () { return booted; }, setBrawlDur: function (d) { BRAWL_DUR_WANT = Number(d) || 0; return BRAWL_DUR_WANT; } };
 })(window);
