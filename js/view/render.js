@@ -1883,6 +1883,11 @@
           ctx.lineWidth=(a._brawlInvulnT||0)>0?2.6:1.8;
           ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),15,0,7);ctx.stroke();
         }
+        if(G.brawlMode&&a.alien&&(a._brawlShield|0)>0){
+          ctx.strokeStyle='rgba(255,140,100,.9)';
+          ctx.lineWidth=2.0;
+          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),15,0,7);ctx.stroke();
+        }
         if(a===me&&!G.spectMode){ctx.strokeStyle='rgba(240,198,116,.7)';ctx.lineWidth=1.4;
           ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),11,0,7);ctx.stroke();}
         if(G.brawlMode&&a.alien&&a._knifeCharge&&!a._knifeCharge.fired){

@@ -444,6 +444,7 @@
             ag.x=sp[0];ag.y=sp[1];
             ag.bullet=0;ag.knife=1;ag.knifeCD=0;
             ag._brawlRespawnT=null;ag._brawlThrowCD=0;ag._knifeCharge=null;
+            ag._brawlDeathStreak=0;ag._brawlShield=0;ag._brawlSwingCD=0;
             aIdx++;
           }
         }
@@ -1687,6 +1688,7 @@
         }else{
           if(a.alive&&!a.downed){
             a.knife=1;a.knifeCD=0;
+            if((a._brawlSwingCD||0)>0)a._brawlSwingCD=Math.max(0,a._brawlSwingCD-dt);
             if((a._brawlThrowCD||0)>0)a._brawlThrowCD=Math.max(0,a._brawlThrowCD-dt);
             if(G.brawlFrenzy)a._pipeCD=0;
           }else{
@@ -1699,6 +1701,10 @@
               a.draggedBy=null;a.drag=null;a.stunT=0;a.knife=1;a.knifeCD=0;
               a._brawlRespawnT=null;a.path=null;a.moving=false;
               a.x=sp[0];a.y=sp[1];
+              if((a._brawlDeathStreak|0)>=5){
+                a._brawlShield=(a._brawlShield|0)+1;
+                if(a===G.me&&!G.spectMode)toast('连续阵亡 '+a._brawlDeathStreak+' 次复活 · 获得 1 层护盾！');
+              }
               G.fx.push({type:'pipefx',x:sp[0],y:sp[1],t:0.7,dur:0.7});
             }
           }
@@ -1748,9 +1754,11 @@
         }
         if(!tgt)return;
         if(bd<=(SKSanity.REACH.knife||1.5)&&losNow(a.x,a.y,tgt.x,tgt.y)){
-          a._knifeCharge=null;
-          knife(a,tgt);
-          a.knife=1;a.knifeCD=0;
+          if((a._brawlSwingCD||0)<=0){
+            a._knifeCharge=null;
+            knife(a,tgt);
+            a.knife=1;a.knifeCD=0;
+          }
           return;
         }
         if(a._knifeCharge&&!a._knifeCharge.fired){
@@ -2453,6 +2461,7 @@
       /* 先扣刀再进 DEV 免伤分支：否则 AI 对 DEV 玩家能无限连刀，刀数永远用不掉
          （与「DEV 免伤也必须先扣子弹」同一口径） */
       killer.knife--;
+      if(G.brawlMode&&killer.alien)killer._brawlSwingCD=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeSwingCD)||0.5;
       if(killer.alien&&(killer.knife|0)<1&&!(killer.knifeCD>0))killer.knifeCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60;
       if(G.simMode&&G.simStats)G.simStats.knives++;
       /* 1.5 秒红身：让目击者一眼认出刚出刀的人（纯表现，不改变判定） */
@@ -2497,6 +2506,7 @@
         }
         anyHit=true;
         hitList.push(v);
+        if(G.brawlMode&&killer&&killer.alien&&!v.alien)killer._brawlDeathStreak=0;
         /* 濒死致盲（2026-12-15）：被击倒者无法分辨攻击者身份（不写 saw_knife_self / trustCert / markMate） */
         setAct(v,'hurt',0.6,{ang:vang});
         G.fx.push({type:'slash',x:v.x,y:v.y,t:0.5,dur:0.5,ang:vang,by:killer.i});
@@ -3488,6 +3498,7 @@
       v.path=null;v.doing=0;v._doing=null;v._fix=null;v._rv=null;v._sv=null;v._taskPt=null;
       v.downX=v.x;v.downY=v.y;v.killedBy=killer?killer.i:null;
       v.woundCause='knife';v.downRoom=roomIdAt(v.x,v.y);v.searched=false;
+      if(G.brawlMode&&killer&&killer.alien&&!v.alien)killer._brawlDeathStreak=0;
       if(playerAudibleAt(v.x,v.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(v.x,v.y,0.9));
       if(!G.spectMode&&v===G.me)toast('你被飞刀击倒！');
       else if(!G.spectMode&&killer===G.me)toast('飞刀命中 '+v.name+'！');
@@ -3496,7 +3507,7 @@
     function throwKnife(thrower,ang){
       if(!G||!G.brawlMode||!thrower||!thrower.alien||!thrower.alive||thrower.downed)return false;
       if((thrower._brawlThrowCD||0)>0)return false;
-      const spd=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowSpeed)||4;
+      const spd=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowSpeed)||8;
       const cd=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowCD)||10;
       thrower._brawlThrowCD=cd;
       G.thrownKnives=G.thrownKnives||[];
@@ -3504,7 +3515,7 @@
       G.fx.push({type:'slash',x:thrower.x,y:thrower.y,t:0.35,dur:0.35,ang,by:thrower.i});
       setAct(thrower,'stab',0.34,{ang,lunge:0.35});
       if(playerAudibleAt(thrower.x,thrower.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(thrower.x,thrower.y,0.9));
-      if(!G.spectMode&&thrower===G.me)toast('掷出飞刀！（4 格/秒 · 冷却 '+cd+'s）');
+      if(!G.spectMode&&thrower===G.me)toast('掷出飞刀！（'+spd+' 格/秒 · 冷却 '+cd+'s）');
       return true;
     }
     function attack(){
@@ -3538,6 +3549,7 @@
     }
     function stab(){
       const me=G.me;
+      if(G.brawlMode&&me.alien&&(me._brawlSwingCD||0)>0)return;
       if(me.knife<1){toast(me.knifeCD>0?('利刃冷却中：还需 '+Math.ceil(me.knifeCD)+' 秒'):'利刃暂不可用');return;}
       let best=null,bd=1e9,botKind=null;
       for(const a of G.agents){
@@ -3599,6 +3611,13 @@
       hear(shooter.x,shooter.y,'shot',1.15,shooter===G.me);
       noticeAction(shooter,shooter.x,shooter.y,7,'shot',target);
       aiHear('shot',shooter.x,shooter.y,SKSanity.SOUND.shotR,{actor:shooter,victim:target});
+      if(G.brawlMode&&target.alien&&(target._brawlShield|0)>0){
+        target._brawlShield=(target._brawlShield|0)-1;
+        G.fx.push({type:'shield',x:target.x,y:target.y,t:0.8,dur:0.8});
+        if(!G.spectMode&&target===G.me)toast('护盾抵挡了一次枪击！（剩余护盾 '+target._brawlShield+' 层）');
+        else if(!G.spectMode&&shooter===G.me)toast(target.name+' 的护盾抵挡了你的子弹！');
+        return true;
+      }
       setAct(target,'hurt',0.55,{ang});
       G.fx.push({type:'impact',x:target.x,y:target.y,t:0.55,dur:0.55});
       G.fx.push({type:'blood',x:target.x,y:target.y,t:0.9,dur:0.9,ang});
@@ -3627,6 +3646,7 @@
       }
       else if(!G.spectMode&&shooter===G.me) toast('开枪击中 '+target.name);
       if(G.brawlMode&&!shooter.alien&&target.alien){
+        target._brawlDeathStreak=(target._brawlDeathStreak|0)+1;
         G.brawlKills=(G.brawlKills|0)+1;
         const regenSec=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletRegenSec)||3;
         const bMax=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletMax)||2;

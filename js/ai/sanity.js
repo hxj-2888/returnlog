@@ -267,9 +267,10 @@
     shieldMax: 1,
     shieldInvulnSec: 2,
     knifeThrowHoldSec: 1.5,
-    knifeThrowSpeed: 4,
+    knifeThrowSpeed: 8,
     knifeThrowCD: 10,
     knifeThrowSlow: 0.8,
+    knifeSwingCD: 0.5,
     frenzyAtSec: 30,
     alienRespawnSec: 3.5,
   };
