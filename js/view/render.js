@@ -1878,8 +1878,48 @@
           const topY=SY(a.y)-(ready(im)?(1.25*VIEW.s*ch/cw)*0.86:0)-9;
           drawNameTag(a,SX(a.x),topY,!G.spectMode&&a===me);
         }
+        if(G.brawlMode&&!a.alien&&((a._brawlShield|0)>0||(a._brawlInvulnT||0)>0)){
+          ctx.strokeStyle=(a._brawlInvulnT||0)>0?'rgba(255,255,255,.92)':'rgba(100,220,255,.85)';
+          ctx.lineWidth=(a._brawlInvulnT||0)>0?2.6:1.8;
+          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),15,0,7);ctx.stroke();
+        }
         if(a===me&&!G.spectMode){ctx.strokeStyle='rgba(240,198,116,.7)';ctx.lineWidth=1.4;
           ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),11,0,7);ctx.stroke();}
+        if(G.brawlMode&&a.alien&&a._knifeCharge&&!a._knifeCharge.fired){
+          const pct=Math.min(1,(a._knifeCharge.t||0)/1.5);
+          const bx=SX(a.x)-17, by=SY(a.y)-46;
+          ctx.fillStyle='rgba(10,14,20,.88)';ctx.fillRect(bx,by,34,5);
+          ctx.fillStyle='#FF6B61';ctx.fillRect(bx+1,by+1,32*pct,3);
+          ctx.strokeStyle='rgba(255,107,97,.75)';ctx.lineWidth=1;ctx.strokeRect(bx,by,34,5);
+          const cAng=(a===me)?Math.atan2(G.aimY-a.y,G.aimX-a.x):(a._knifeCharge.ang||0);
+          ctx.save();
+          ctx.strokeStyle='rgba(255,107,97,'+(0.25+0.45*pct).toFixed(2)+')';
+          ctx.lineWidth=1.6;ctx.setLineDash([5,5]);
+          ctx.beginPath();ctx.moveTo(SX(a.x),SY(a.y));
+          ctx.lineTo(SX(a.x+Math.cos(cAng)*9),SY(a.y+Math.sin(cAng)*9));
+          ctx.stroke();ctx.restore();
+        }
+      }
+      if(G.brawlMode&&G.thrownKnives&&G.thrownKnives.length){
+        for(const tk of G.thrownKnives){
+          const sx0=SX(tk.sx!=null?tk.sx:tk.x), sy0=SY(tk.sy!=null?tk.sy:tk.y);
+          const kx=SX(tk.x), ky=SY(tk.y);
+          ctx.save();
+          ctx.strokeStyle='rgba(255,90,82,.35)';ctx.lineWidth=5;
+          ctx.beginPath();ctx.moveTo(sx0,sy0);ctx.lineTo(kx,ky);ctx.stroke();
+          ctx.strokeStyle='rgba(255,215,205,.82)';ctx.lineWidth=1.6;ctx.setLineDash([6,4]);
+          ctx.beginPath();ctx.moveTo(sx0,sy0);ctx.lineTo(kx,ky);ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.translate(kx,ky);ctx.rotate(tk.ang);
+          const g=ctx.createLinearGradient(-28,0,10,0);
+          g.addColorStop(0,'rgba(255,107,97,0)');g.addColorStop(1,'rgba(255,120,110,.9)');
+          ctx.strokeStyle=g;ctx.lineWidth=3.5;
+          ctx.beginPath();ctx.moveTo(-28,0);ctx.lineTo(-4,0);ctx.stroke();
+          ctx.fillStyle='#FFFFFF';ctx.strokeStyle='#FF5A52';ctx.lineWidth=1.2;
+          ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-5,-4.5);ctx.lineTo(-2,0);ctx.lineTo(-5,4.5);ctx.closePath();
+          ctx.fill();ctx.stroke();
+          ctx.restore();
+        }
       }
       // 幽灵：半透明 + 青色光晕（活人看不见，幽灵与 DEV 看得见）
       if(!G.designMode)for(const a of G.agents){

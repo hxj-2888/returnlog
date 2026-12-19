@@ -259,6 +259,18 @@
     bulletStart: 2,
     bulletMax: 2,
     bulletRegenSec: 3,
+    medStart: 1,
+    medMax: 2,
+    medRegenSec: 10,
+    reviveSec: 2,
+    shieldKills: 5,
+    shieldMax: 1,
+    shieldInvulnSec: 2,
+    knifeThrowHoldSec: 1.5,
+    knifeThrowSpeed: 4,
+    knifeThrowCD: 10,
+    knifeThrowSlow: 0.8,
+    frenzyAtSec: 30,
     alienRespawnSec: 3.5,
   };
   const SABOTAGE = {
