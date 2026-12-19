@@ -530,7 +530,7 @@
       }else if(G.brawlMode){
         G.t=G.brawlT||0;
         G.phase=SKClock.newPhase('night',performance.now(),(G.brawlEndless?9999:(G.brawlDur||90))*1000);
-        if(!G.simMode)banner(G.brawlEndless?'人鬼大战 · 无尽守卫（全员明牌 · 竭力存活，击倒内鬼冷却 -2s）':('人鬼大战 · 全员明牌 · 人类存活 '+(G.brawlDur||90)+' 秒即胜（内鬼无限复活/无冷却）'),4.5);
+        if(!G.simMode)banner(G.brawlEndless?'人鬼大战 · 无尽守卫（全员明牌 · 竭力存活，击倒内鬼冷却 -0.5s）':('人鬼大战 · 全员明牌 · 人类存活 '+(G.brawlDur||90)+' 秒即胜（内鬼无限复活/无冷却）'),4.5);
       }else if(TEST){
         G.t=NIGHT;
         G.phase=SKClock.newPhase('night',performance.now(),NIGHT*1000);
@@ -3428,13 +3428,13 @@
         const regenSec=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletRegenSec)||3;
         const bMax=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletMax)||2;
         if((shooter.bullet|0)<bMax){
-          shooter._brawlBulletT=Math.max(0,(shooter._brawlBulletT==null?regenSec:shooter._brawlBulletT)-2);
+          shooter._brawlBulletT=Math.max(0,(shooter._brawlBulletT==null?regenSec:shooter._brawlBulletT)-0.5);
           if(shooter._brawlBulletT<=0){
             shooter.bullet=Math.min(bMax,(shooter.bullet|0)+1);
             shooter._brawlBulletT=regenSec;
           }
         }
-        if(!G.spectMode&&shooter===G.me)toast('击倒 '+target.name+' · 子弹冷却 -2s');
+        if(!G.spectMode&&shooter===G.me)toast('击倒 '+target.name+' · 子弹冷却 -0.5s');
       }
       return true;
     }
