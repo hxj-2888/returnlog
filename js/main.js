@@ -442,6 +442,7 @@
       }
       var meta = getFeedbackMeta();
       var payload = {
+        project: 'returnlog',
         kind: ($('fb-kind') && $('fb-kind').value) || 'bug',
         mode: ($('fb-mode') && $('fb-mode').value) || meta.mode,
         message: text,

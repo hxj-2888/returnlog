@@ -1,7 +1,8 @@
 // ===== functions/api/feedback.js — 游戏内玩家反馈工单接口（D1 持久化 + 云端日志双写） =====
 
+const ALLOWED_PROJECTS = new Set(['returnlog', 'returnlog-3d', 'delta-force', 'ping-pong-duel', 'realtime-terminal', 'other']);
 const ALLOWED_KINDS = new Set(['bug', 'balance', 'ux', 'copy', 'idea', 'other']);
-const ALLOWED_MODES = new Set(['classic', 'trio', 'brawl', 'bio', 'tutorial', 'other']);
+const ALLOWED_MODES = new Set(['classic', 'trio', 'brawl', 'bio', 'tutorial', '3d', '2d', 'pvp', 'ai', 'query', 'other']);
 const MIN_MSG_LEN = 5;
 const MAX_MSG_LEN = 1500;
 const MAX_CONTACT_LEN = 80;
@@ -24,6 +25,9 @@ function corsHeaders(request) {
   const allow =
     origin === 'null' ||
     /^https:\/\/([a-z0-9-]+\.)?returnlog\.pages\.dev$/i.test(origin) ||
+    /^https:\/\/([a-z0-9-]+\.)?returnlog-3d\.pages\.dev$/i.test(origin) ||
+    /^https:\/\/([a-z0-9-]+\.)?delta-force-v5\.pages\.dev$/i.test(origin) ||
+    /^https:\/\/([a-z0-9-]+\.)?ping-pong-duel\.pages\.dev$/i.test(origin) ||
     /^https:\/\/([a-z0-9-]+\.)?portfolio-ji\.pages\.dev$/i.test(origin) ||
     /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
       ? origin
@@ -111,13 +115,20 @@ export async function onRequestGet(context) {
     return json(request, { ok: false, error: '未授权访问反馈列表' }, 401);
   }
   const limit = Math.max(1, Math.min(200, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
+  const projectFilter = cleanText(url.searchParams.get('project'), 32).toLowerCase();
   if (env && env.FEEDBACK_DB) {
-    const { results } = await env.FEEDBACK_DB
-      .prepare(
-        'SELECT id, created_at, kind, mode, message, contact, version, control_mode, vision_mode, screen, status FROM feedback ORDER BY id DESC LIMIT ?1'
-      )
-      .bind(limit)
-      .all();
+    const stmt = projectFilter && ALLOWED_PROJECTS.has(projectFilter)
+      ? env.FEEDBACK_DB
+          .prepare(
+            'SELECT id, created_at, project, kind, mode, message, contact, version, control_mode, vision_mode, screen, status FROM feedback WHERE project = ?1 ORDER BY id DESC LIMIT ?2'
+          )
+          .bind(projectFilter, limit)
+      : env.FEEDBACK_DB
+          .prepare(
+            'SELECT id, created_at, project, kind, mode, message, contact, version, control_mode, vision_mode, screen, status FROM feedback ORDER BY id DESC LIMIT ?1'
+          )
+          .bind(limit);
+    const { results } = await stmt.all();
     return json(request, { ok: true, storage: 'd1', count: results.length, items: results });
   }
   return json(request, { ok: false, error: '未绑定 FEEDBACK_DB，请在 Cloudflare Observability 日志搜索 [feedback]' }, 503);
@@ -142,6 +153,8 @@ export async function onRequestPost(context) {
     return json(request, { ok: true, id: 'ok', storage: 'noop', createdAt: bjTime(now) });
   }
 
+  const projectRaw = cleanText(body && body.project, 32).toLowerCase();
+  const project = ALLOWED_PROJECTS.has(projectRaw) ? projectRaw : 'returnlog';
   const kindRaw = cleanText(body && body.kind, 20).toLowerCase();
   const kind = ALLOWED_KINDS.has(kindRaw) ? kindRaw : 'other';
   const modeRaw = cleanText(body && body.mode, 20).toLowerCase();
@@ -166,6 +179,7 @@ export async function onRequestPost(context) {
 
   const record = {
     createdAt,
+    project,
     kind,
     mode,
     version,
@@ -184,9 +198,9 @@ export async function onRequestPost(context) {
     try {
       const res = await env.FEEDBACK_DB
         .prepare(
-          'INSERT INTO feedback (created_at, kind, mode, message, contact, version, control_mode, vision_mode, screen, ua, ip_hash, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING id'
+          'INSERT INTO feedback (created_at, project, kind, mode, message, contact, version, control_mode, vision_mode, screen, ua, ip_hash, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) RETURNING id'
         )
-        .bind(createdAt, kind, mode, message, contact, version, controlMode, visionMode, screen, ua, ipHash, 'open')
+        .bind(createdAt, project, kind, mode, message, contact, version, controlMode, visionMode, screen, ua, ipHash, 'open')
         .first();
       if (res && res.id != null) {
         id = String(res.id);
