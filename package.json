@@ -3,11 +3,11 @@
   "displayName": "新返航录",
   "version": "2.5.4",
   "gameVersion": "返航录V2.5.4",
-  "description": "《新返航录》2.5D 正式版 V1.5——15 人太空船社会推理与实时对抗网页游戏（经典局 12v3 / 单人局 11v4，零依赖前端，file:// 可直接运行）",
+  "description": "《新返航录》2.5D 正式版 V2.5.4——15 人太空船社会推理与实时生存对抗网页游戏（三人协同/经典盲鬼/人鬼大战/生化模式，14 人自主认知 AI，零依赖前端，file:// 双击即玩）",
   "author": "hxj-2888",
   "license": "MIT",
   "private": true,
-  "homepage": "https://github.com/hxj-2888/returnlog",
+  "homepage": "https://returnlog.pages.dev",
   "repository": {
     "type": "git",
     "url": "https://github.com/hxj-2888/returnlog.git"

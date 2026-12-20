@@ -117,3 +117,5 @@ docs/_worklog/
 # 只用于云端上传；ship.cjs 走 git add -A，必须在此排除。
 dist/
 *.qoder.site
+tests/mc-*.json
+tests/reports/mc-*.csv
