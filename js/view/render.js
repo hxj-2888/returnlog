@@ -2171,6 +2171,38 @@
           ctx.restore();
         }
       }
+      if(G.bullets&&G.bullets.length){
+        for(const bl of G.bullets){
+          const bx=SX(bl.x), by=SY(bl.y);
+          const tailLen=bl.isBurst?18:24;
+          ctx.save();
+          ctx.translate(bx,by);ctx.rotate(bl.ang);
+          const g=ctx.createLinearGradient(-tailLen,0,2,0);
+          g.addColorStop(0,'rgba(250,204,21,0)');
+          g.addColorStop(0.65,'rgba(250,204,21,.55)');
+          g.addColorStop(1,'rgba(254,240,138,.95)');
+          ctx.strokeStyle=g;
+          ctx.lineWidth=bl.isBurst?2.6:3.2;
+          ctx.lineCap='round';
+          ctx.beginPath();ctx.moveTo(-tailLen,0);ctx.lineTo(-2,0);ctx.stroke();
+          /* 黄色尖锐子弹弹头（与红色飞刀形成鲜明区分） */
+          const len=bl.isBurst?9.5:11.5, hw=bl.isBurst?2.4:2.8;
+          ctx.fillStyle='#FACC15';
+          ctx.strokeStyle='#A16207';
+          ctx.lineWidth=1.0;
+          ctx.beginPath();
+          ctx.moveTo(len,0);
+          ctx.quadraticCurveTo(len*0.25,-hw,-4.5,-hw*0.85);
+          ctx.lineTo(-5.5,0);
+          ctx.lineTo(-4.5,hw*0.85);
+          ctx.quadraticCurveTo(len*0.25,hw,len,0);
+          ctx.closePath();
+          ctx.fill();ctx.stroke();
+          ctx.fillStyle='#FEF9C3';
+          ctx.beginPath();ctx.moveTo(len*0.9,0);ctx.lineTo(1,-hw*0.42);ctx.lineTo(1,hw*0.42);ctx.closePath();ctx.fill();
+          ctx.restore();
+        }
+      }
       if(G.brawlMode&&G.thrownKnives&&G.thrownKnives.length){
         for(const tk of G.thrownKnives){
           const sx0=SX(tk.sx!=null?tk.sx:tk.x), sy0=SY(tk.sy!=null?tk.sy:tk.y);
@@ -2421,7 +2453,9 @@
       const padT=18, legH=22;
       const h=mh+padT+legH;
       const x=isMob?Math.round((innerWidth-w)/2):innerWidth-w-16;
-      const y=isMob?Math.max(12,Math.round((innerHeight-h)/2)):16, my=y+padT;
+      const _devEl=(!isMob&&typeof document!=='undefined')?document.getElementById('dev'):null;
+      const _devH=(_devEl&&!_devEl.classList.contains('hide'))?(_devEl.offsetHeight||0):0;
+      const y=isMob?Math.max(12,Math.round((innerHeight-h)/2)):Math.max(16,_devH+14), my=y+padT;
       const T=performance.now()/1000;
       const mine=G.spectMode?[]:G.me.tasks.slice(G.me.tIdx);
       const c=target||ctx;
@@ -2434,7 +2468,7 @@
       c.textAlign='left';c.textBaseline='middle';
       /* 终结者时刻：小地图标题带上"你是谁"——身份已经公开，玩家不必再记
          （这里只标自己的阵营，**不透视别人的位置**：亮身份 ≠ 开全图）。 */
-      c.fillText('船体蓝图'+(G.revealAll?(' · 你是'+(G.me.alien?'内鬼':'人类')):''),x,y+3);
+      c.fillText('船体蓝图'+(G.spectMode?' · 旁观视角':(G.revealAll?(' · 你是'+(G.me.alien?'内鬼':'人类')):'')),x,y+3);
       c.textAlign='right';c.fillStyle='rgba(120,138,158,.7)';
       c.fillText(M.bounds.w+' × '+M.bounds.h,x+w,y+3);
       /* 蓝图网格 */

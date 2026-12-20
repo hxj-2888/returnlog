@@ -239,7 +239,7 @@
          沿用"AI 不许拖着尸体满速跑"那条教训。 */
   const RUSH = {
     dur: 1.0,             /* 放倒人之后加速多少秒（2026-11-21 用户裁定 2 → 1） */
-    mul: 2.0,             /* 初始速度倍率 +100%（2.0×，2026-11-30 回调 2.5 → 2.0，避免弹射起步感，保留凹形加速衰减） */
+    mul: 1.75,            /* 初始速度倍率 +75%（1.75×，2026-12-20 加速统一 ×0.75，原 2.0） */
     decay: true,          /* true = 在 dur 秒内从 mul 衰减至 1.0 */
     decayPow: 2,          /* 凹形加速衰减指数：curve = 1 - (1 - frac)^decayPow（前期保高速，后期加速回落，均效比 2/3） */
     alienOnly: true,      /* 只有内鬼获得；人类放倒人（合法击倒内鬼）不加速 */
@@ -270,7 +270,7 @@
     supplyTotal: 12,
     supplyPerRoomMax: 3,
     supplyPickupCD: 10,
-    supplyBoostMul: 1.5,
+    supplyBoostMul: 1.375,     /* 2026-12-20 加速统一 ×0.75：+50% → +37.5% */
     supplyBoostSec: 2,
     supplyEvoDefault: 1,       /* 物资箱基础进化进度：开局箱 + 前三批刷新（15/30/45s） */
     supplyEvoHigh: 2,          /* 第 60 秒起刷新的物资箱进化进度 */
@@ -285,7 +285,7 @@
     alienDashCDSec: 15,        /* 内鬼主动技能「短期加速」冷却 15s，按 W 开启 */
     alienDashEvolvedCDSec: 10, /* 内鬼二档：加速技能冷却 15s → 10s */
     alienDashDurSec: 4,        /* 加速持续 4s */
-    alienDashSpeedMul: 1.5,    /* 加速期间移速 +50%（技能只加速，无护盾） */
+    alienDashSpeedMul: 1.375,  /* 加速期间移速 +37.5%（2026-12-20 加速统一 ×0.75，原 +50%） */
     aiDashUseRange: 14,        /* 内鬼 AI：目标距离 ≤ 此值时开启短期加速 */
     knifeThrowHoldSec: 1.5,
     knifeThrowSpeed: 12,       /* 内鬼飞刀速度 8 → 12 格/秒（2026-12-19 调整） */
@@ -297,6 +297,9 @@
     aiSupplyHumanSafeR: 8.5,   /* 人类 AI 权重：击杀 > 存活 > 物资箱 > 闲逛；内鬼≤此距离时不抢箱 */
     aiSupplyAlienChaseR: 10,   /* 内鬼 AI 权重：目标人类≤此距离时优先击杀/追击，不抢箱 */
     aiHumanAimDelaySec: 0.25,  /* 人类 AI 瞄准延迟：锁定同一目标持续可见 0.25s 后才开枪（2026-12-20 调整自 0.15s） */
+    aiHumanTurnRateDeg: 360,   /* 人类 AI 转身角速度（人鬼大战）：360°/s（2026-12-20 调整自 180） */
+    bulletSpeed: 30,           /* 乱斗/生化子弹飞行速度：30 格/秒（2026-12-20 调整自 20） */
+    bulletMaxDist: 54,         /* 乱斗/生化子弹最远飞行距离：与飞刀一致（12×4.5 = 54 格，撞墙/关门提前截断） */
     aiAlienTurnDelayMul: 1.125,/* 内鬼 AI 灵敏度小幅下调：追击/拿箱重选路径间隔 ×1.125（约慢 12.5%，不降基础数值） */
     wHoldPipeSec: 0.45,        /* 内鬼人鬼大战：长按 W 超过此秒数打开地道选择；短按 W 触发冲刺加速 */
   };
@@ -313,10 +316,10 @@
     evoNeed1: 3,
     evoNeed2: 6,
     evoNeed3: 9,
-    evoSpeedMul: 1.25,
+    evoSpeedMul: 1.1875,       /* +18.75%（原 +25%） */
     ultHumanCount: 2,
     ultHpMax: 5,
-    ultSpeedMul: 1.25,
+    ultSpeedMul: 1.1875,       /* +18.75%（原 +25%） */
     ultSlashRange: 3.0,
     ultSlashDmg: 3,
     ultSlashCD: 8,
@@ -329,10 +332,11 @@
     zombieEvoNeed1: 3,
     zombieEvoNeed2: 6,
     zombieEvoNeed3: 9,
-    zombieEvo3SpeedMul: 1.10,
+    zombieEvo3SpeedMul: 1.075, /* +7.5%（原 +10%） */
     zombieEvo6CDMul: 0.80,
     zombieRespawnSec: 5,
     knifeSwingCD: 1.5,
+    aiHumanTurnRateDeg: 180,   /* 人类 AI 转身角速度（生化模式）：180°/s */
   };
   const SABOTAGE = {
     witnessCap: 1,        /* 有 1 个非队友**能看见**就不破坏（2026-11-18：原 crowdR/crowdN
@@ -1122,7 +1126,7 @@
   const PIPE = {
     cooldown: 10,         /* 钻管道冷却 10 秒（2026-12-15 用户裁定） */
     burstDur: 0.5,        /* 钻管道后 0.5 秒爆发加速 */
-    burstMul: 1.5,        /* 钻管道后 +50% 移速倍率 */
+    burstMul: 1.375,      /* 钻管道后 +37.5% 移速倍率（2026-12-20 加速统一 ×0.75，原 +50%） */
     burstReachBonus: 1.8, /* AI 决策计入钻管道爆发加速后的等效距离收益 */
     burstChaseAdd: 1.5,   /* 处于管道爆发加速窗口时追击加权 */
     taskPipeBonus: 1.2,   /* 管道可达任务点的效用加权（纳入做任务/伪装权重） */

@@ -21,7 +21,7 @@
   'use strict';
 
   var KEY = 'sk.settings.v1';
-  var DEFAULTS = { music: 0.35, sfx: 0.8, musicOn: true, sfxOn: true, fps: true, spectDev: true };
+  var DEFAULTS = { music: 0.35, sfx: 0.8, musicOn: true, sfxOn: true, fps: true, spectDev: true, controlMode: 'click' };
   var S = load();
   var bgmStarted = false;
 
@@ -35,7 +35,8 @@
         musicOn: typeof raw.musicOn === 'boolean' ? raw.musicOn : DEFAULTS.musicOn,
         sfxOn: typeof raw.sfxOn === 'boolean' ? raw.sfxOn : DEFAULTS.sfxOn,
         fps: typeof raw.fps === 'boolean' ? raw.fps : (fpsRaw === '0' ? false : DEFAULTS.fps),
-        spectDev: typeof raw.spectDev === 'boolean' ? raw.spectDev : DEFAULTS.spectDev
+        spectDev: typeof raw.spectDev === 'boolean' ? raw.spectDev : DEFAULTS.spectDev,
+        controlMode: raw.controlMode === 'wasd' ? 'wasd' : 'click'
       };
     } catch (e) {
       return Object.assign({}, DEFAULTS);
@@ -73,6 +74,7 @@
     if (window.SKV3 && SKV3.setSfxVolume) SKV3.setSfxVolume(S.sfxOn ? S.sfx : 0);
     if (window.SKV3 && SKV3.setFpsEnabled) SKV3.setFpsEnabled(S.fps);
     if (window.SKV3 && SKV3.setSpectDev) SKV3.setSpectDev(S.spectDev);
+    if (window.SKV3 && SKV3.setControlMode) SKV3.setControlMode(S.controlMode);
   }
   function playBgm() {
     var bgm = bgmEl();
@@ -99,6 +101,8 @@
     if ($('set-fps-v')) $('set-fps-v').textContent = S.fps ? '开' : '关';
     if ($('set-spect-dev')) $('set-spect-dev').checked = !!S.spectDev;
     if ($('set-spect-dev-v')) $('set-spect-dev-v').textContent = S.spectDev ? '开' : '关';
+    if ($('set-control-mode')) $('set-control-mode').value = S.controlMode === 'wasd' ? 'wasd' : 'click';
+    if ($('set-control-mode-v')) $('set-control-mode-v').textContent = S.controlMode === 'wasd' ? 'WASD' : '点击';
     var pb = $('set-pause');
     if (pb) {
       var live = !!(window.SKV3 && SKV3.isOpen && SKV3.isOpen());
@@ -150,6 +154,12 @@
     if (sdEl) sdEl.addEventListener('change', function () {
       S.spectDev = !!sdEl.checked;
       if ($('set-spect-dev-v')) $('set-spect-dev-v').textContent = S.spectDev ? '开' : '关';
+      apply(); save();
+    });
+    var cmEl = $('set-control-mode');
+    if (cmEl) cmEl.addEventListener('change', function () {
+      S.controlMode = cmEl.value === 'wasd' ? 'wasd' : 'click';
+      if ($('set-control-mode-v')) $('set-control-mode-v').textContent = S.controlMode === 'wasd' ? 'WASD' : '点击';
       apply(); save();
     });
     var m = $('set-music');
@@ -356,7 +366,7 @@
     close: closeSettings,
     isOpen: settingsOpen,
     apply: apply,
-    get: function () { return { music: S.music, sfx: S.sfx }; }
+    get: function () { return { music: S.music, sfx: S.sfx, controlMode: S.controlMode }; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

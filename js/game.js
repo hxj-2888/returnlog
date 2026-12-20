@@ -893,7 +893,7 @@
       const place=()=>{
         /* 横栏高度按运行时实测，窄屏会从 8 列变 5/3 列，别写死 134。 */
         const off=on&&dev?dev.offsetHeight:0;
-        if(hud)hud.style.top=on?Math.max(96,off+18)+'px':'';
+        if(hud)hud.style.top=on?Math.max(96,off+14)+'px':'';
         /* T3（2026-11-05）：DEV / 旁观顶栏贴顶时，会议卡与结算卡改为"从栏底开始"。
            不用 margin-top —— 覆盖层是 flex 居中，margin 会被折半，窄屏仍可能被盖。
            改成 padding-top + align-items:flex-start，位移等于实测栏高。 */
@@ -914,6 +914,7 @@
       };
       place();
       if(on&&typeof requestAnimationFrame==='function')requestAnimationFrame(place);
+      if(on)setTimeout(place,80);
       /* 濒死人数是对局隐藏信息：只有 DEV / 旁观全知才显示 */
       const dnw=document.getElementById('dnwrap');
       if(dnw)dnw.classList.toggle('hide',!on);
@@ -962,32 +963,32 @@
         const curve=R.decay?(1-Math.pow(1-frac,p)):1;
         sp*=(1+(R.mul-1)*curve);
       }
-      if(a&&a.pipeRushT>0)sp*=(SKSanity.PIPE.burstMul||1.5);
-      if(G&&G.terminator&&a&&a.alien)sp*=1.5;
+      if(a&&a.pipeRushT>0)sp*=(SKSanity.PIPE.burstMul||1.375);
+      if(G&&G.terminator&&a&&a.alien)sp*=1.375;
       if(G&&G.brawlMode&&a){
-        if((a._brawlBoostT||0)>0)sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.supplyBoostMul)||1.5);
+        if((a._brawlBoostT||0)>0)sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.supplyBoostMul)||1.375);
         if(!a.alien){
           const lost=G.brawlLostHumans|0;
           if(G.bioMode){
-            if(a._brawlBioSpeed)sp*=((SKSanity.BIO&&SKSanity.BIO.evoSpeedMul)||1.25);
-            if(a._brawlUlt)sp*=((SKSanity.BIO&&SKSanity.BIO.ultSpeedMul)||1.25);
+            if(a._brawlBioSpeed)sp*=((SKSanity.BIO&&SKSanity.BIO.evoSpeedMul)||1.1875);
+            if(a._brawlUlt)sp*=((SKSanity.BIO&&SKSanity.BIO.ultSpeedMul)||1.1875);
             if(a._brawlBurst&&a._brawlBurst.left>0)sp*=((SKSanity.BIO&&SKSanity.BIO.ultBurstSlow)||0.8);
           }else{
-            if(lost>=2)sp*=1.5;
-            else if(lost===1)sp*=1.25;
+            if(lost>=2)sp*=1.375;
+            else if(lost===1)sp*=1.1875;
           }
         }else{
           if(G.bioMode){
-            if((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed1)||3))sp*=((SKSanity.BIO&&SKSanity.BIO.zombieEvo3SpeedMul)||1.10);
+            if((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed1)||3))sp*=((SKSanity.BIO&&SKSanity.BIO.zombieEvo3SpeedMul)||1.075);
           }
-          if(G.brawlFrenzy)sp*=1.25;
+          if(G.brawlFrenzy)sp*=1.1875;
         }
         const noSlow=G.bioMode?((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||9)):_brawlAlienEvolved(a);
         if(a.alien&&a._knifeCharge&&!a._knifeCharge.fired&&!noSlow){
           sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowSlow)||0.8);
         }
         if(a.alien&&(a._brawlDashT||0)>0){
-          sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.alienDashSpeedMul)||1.5);
+          sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.alienDashSpeedMul)||1.375);
         }
       }
       return sp;
@@ -1738,7 +1739,7 @@
         a._brawlHp=Math.min(nm,(a._brawlHp||1)+diff);
       }
       if(!G.spectMode&&a===G.me){
-        if(prev<n1&&a._brawlEvo>=n1)toast('僵尸进化 '+n1+' 档：移速 +10%！');
+        if(prev<n1&&a._brawlEvo>=n1)toast('僵尸进化 '+n1+' 档：移速 +7.5%！');
         if(prev<n2&&a._brawlEvo>=n2)toast('僵尸进化 '+n2+' 档：血量上限 +1 · 飞刀与加速冷却 -20%！');
         if(prev<n3&&a._brawlEvo>=n3)toast('僵尸进化 '+n3+' 档：血量上限 +1 · 蓄力飞刀不再减速！');
       }
@@ -1848,7 +1849,7 @@
           out.t3=true;a._brawlBioSpeed=true;
           a._brawlHpMax=Math.max(a._brawlHpMax||1,2);
           a._brawlHp=Math.min(a._brawlHpMax,(a._brawlHp|0)+1);
-          if(!G.spectMode&&a===G.me)toast('生化进化 '+n3+' 点：冷却 3s · 移速 +25% · 血量上限 +1！');
+          if(!G.spectMode&&a===G.me)toast('生化进化 '+n3+' 点：冷却 3s · 移速 +18.75% · 血量上限 +1！');
         }
         return out;
       }
@@ -1878,7 +1879,7 @@
       if(!a||!a.alien)return false;
       return (a._brawlEvo|0)>=((SKSanity.BRAWL&&SKSanity.BRAWL.alienEvoNeedT2)||6);
     }
-    /* 内鬼主动技能「短期加速」：按 W 开启，15s 冷却；4s 移速 +50%（只加速，无护盾） */
+    /* 内鬼主动技能「短期加速」：按 W 开启，15s 冷却；4s 移速 +37.5%（2026-12-20 加速统一 ×0.75） */
     function brawlAlienDash(a){
       if(!G||!G.brawlMode||!a||!a.alien||!a.alive||a.downed||a.detained)return false;
       if((a._brawlDashCD||0)>0)return false;
@@ -1887,10 +1888,10 @@
         ?(((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15)*((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed2)||6)?((SKSanity.BIO&&SKSanity.BIO.zombieEvo6CDMul)||0.8):1))
         :(_brawlAlienEvolved(a)?((BRW.alienDashEvolvedCDSec!=null)?BRW.alienDashEvolvedCDSec:10):((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15));
       const dur=(BRW.alienDashDurSec!=null)?BRW.alienDashDurSec:4;
-      const mul=(BRW.alienDashSpeedMul!=null)?BRW.alienDashSpeedMul:1.5;
+      const mul=(BRW.alienDashSpeedMul!=null)?BRW.alienDashSpeedMul:1.375;
       a._brawlDashCD=cd;
       a._brawlDashT=dur;
-      if(!G.spectMode&&a===G.me)toast('开启短期加速！'+dur+'s 内移速 +'+Math.round((mul-1)*100)+'%（冷却 '+cd+'s）');
+      if(!G.spectMode&&a===G.me)toast('开启短期加速！'+dur+'s 内移速 +'+((mul-1)*100).toFixed(1).replace(/\.0$/,'')+'%（冷却 '+cd+'s）');
       return true;
     }
     function brawlTick(dt){
@@ -1937,9 +1938,17 @@
         if(picker){
           picker._brawlSupplyCD=supCD;
           picker._brawlBoostT=boostSec;
-          /* 2026-12-20 补给箱加强：领取后刷新所有技能冷却 */
+          /* 2026-12-20 补给箱加强：领取后刷新所有技能冷却；无尽模式下人类/人类英雄/内鬼均额外恢复 2 点生命 */
           picker._brawlUltSlashCD=0;picker._brawlBurstCD=0;
           if(picker.alien){picker._brawlThrowCD=0;picker._brawlDashCD=0;picker._brawlSwingCD=0;picker._pipeCD=0;}
+          let endlessHeal=0;
+          if(G.brawlEndless){
+            const hpMax=Math.max(1,(picker._brawlHpMax|0)||1);
+            const hpBefore=Math.max(0,Math.min(hpMax,picker._brawlHp==null?hpMax:(picker._brawlHp|0)));
+            picker._brawlHp=Math.min(hpMax,hpBefore+2);
+            endlessHeal=picker._brawlHp-hpBefore;
+          }
+          const eHealTag=G.brawlEndless?(endlessHeal>0?(' · 生命 +'+endlessHeal+'（'+picker._brawlHp+'/'+picker._brawlHpMax+'）'):' · 生命已满'):'';
           G.brawlSupplies.splice(si,1);
           G.fx.push({type:'heal',x:sc.x,y:sc.y,t:0.7,dur:0.7});
           const gain=Math.max(1,(sc.evo==null?1:(sc.evo|0)));
@@ -1950,7 +1959,7 @@
               if(picker===G.me&&!G.spectMode){
                 const B=SKSanity.BIO||{};
                 const n3=B.evoNeed3||9;
-                toast('拾取物资 · 全部技能冷却已刷新 · 子弹已回满（'+picker.bullet+'/'+_brawlHumanBulletMax(picker)+'） · 生化进化进度 '+Math.min(n3,picker._brawlEvo|0)+'/'+n3+(gain>1?('（+'+gain+'）'):''));
+                toast('拾取物资 · 全部技能冷却已刷新'+eHealTag+' · 子弹已回满（'+picker.bullet+'/'+_brawlHumanBulletMax(picker)+'） · 生化进化进度 '+Math.min(n3,picker._brawlEvo|0)+'/'+n3+(gain>1?('（+'+gain+'）'):''));
               }
             }else if(!picker._brawlEvoDone){
               const crossed=brawlHumanEvoGain(picker,gain);
@@ -1961,19 +1970,21 @@
                 if(crossed.t2)bits.push('人类进化二档（'+humanEvoT2+'/'+humanEvoT2+'）！血量上限提升至 2 · 子弹回复冷却缩短至 '+humanT2Regen+' 秒');
                 if(!bits.length)bits.push('人类进化进度 '+picker._brawlEvo+'/'+humanEvoT2+(gain>1?('（+'+gain+'）'):''));
                 else if(!picker._brawlEvoDone)bits.push('进度 '+picker._brawlEvo+'/'+humanEvoT2);
-                toast('拾取物资 · '+bits.join(' · '));
+                toast('拾取物资'+eHealTag+' · '+bits.join(' · '));
               }
             }else{
               picker.bullet=_brawlHumanBulletMax(picker);
-              if(picker===G.me&&!G.spectMode)toast('拾取物资（人类进化已达上限）');
+              if(picker===G.me&&!G.spectMode)toast('拾取物资'+eHealTag+'（人类进化已达上限）');
             }
           }else{
-            if(G.bioMode)_bioZombieEvoGain(picker,gain);
-            else{
+            if(G.bioMode){
+              _bioZombieEvoGain(picker,gain);
+              if(picker===G.me&&!G.spectMode&&G.brawlEndless)toast('拾取物资 · 全部技能冷却已刷新'+eHealTag);
+            }else{
               picker._brawlEvo=(picker._brawlEvo|0)+gain;
               if(picker===G.me&&!G.spectMode){
                 const tierTag=picker._brawlEvo>=alienEvoT2?'（二档：复活护盾·飞刀无冷却·蓄力不减速）':(picker._brawlEvo>=alienEvoT1?'（一档：复活护盾）':'');
-                toast('拾取物资 · 内鬼进化进度 '+Math.min(alienEvoT2,picker._brawlEvo)+'/'+alienEvoT2+(gain>1?('（+'+gain+'）'):'')+tierTag);
+                toast('拾取物资'+eHealTag+' · 内鬼进化进度 '+Math.min(alienEvoT2,picker._brawlEvo)+'/'+alienEvoT2+(gain>1?('（+'+gain+'）'):'')+tierTag);
               }
             }
           }
@@ -1985,7 +1996,7 @@
       if(!G.brawlEndless&&(G.brawlT||0)<=frenzyAt&&(!G.bioMode||G.bioInfected)){
         if(!G.brawlFrenzy){
           G.brawlFrenzy=true;
-          if(!G.simMode)banner('最后 '+frenzyAt+' 秒 · '+(G.bioMode?'僵尸':'内鬼')+'狂暴：全员移速 +25% · 管道无冷却！',4.0);
+          if(!G.simMode)banner('最后 '+frenzyAt+' 秒 · '+(G.bioMode?'僵尸':'内鬼')+'狂暴：全员移速 +18.75% · 管道无冷却！',4.0);
         }
       }
       if(G.bioMode&&!G.bioInfected){
@@ -2032,16 +2043,12 @@
               }
               const sweepOff=Math.sin(a._brawlBurst.left*1.05)*halfArc*0.82;
               const ang=bestZ?Math.atan2(bestZ.y-a.y,bestZ.x-a.x):(baseAng+sweepOff);
-              const endD=bestZ?bestD:range;
-              G.fx.push({type:'tracer',x1:a.x,y1:a.y,x2:a.x+Math.cos(ang)*endD,y2:a.y+Math.sin(ang)*endD,t:0.25,dur:0.25,ang});
+              const bSpd=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletSpeed)||30;
+              const bDist=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletMaxDist)||((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowSpeed)||12)*4.5;
+              G.bullets=G.bullets||[];
+              G.bullets.push({owner:a.i,x:a.x,y:a.y,vx:Math.cos(ang)*bSpd,vy:Math.sin(ang)*bSpd,ang,t:bDist/bSpd,isBurst:true});
+              G.fx.push({type:'muzzle',x:a.x+Math.cos(ang)*0.55,y:a.y+Math.sin(ang)*0.55,t:0.16,dur:0.16,ang});
               if(playerAudibleAt(a.x,a.y,SKSanity.SOUND.shotR))SND.shot(SND.volAt(a.x,a.y,0.65));
-              if(bestZ){
-                if(!G.spectMode&&bestZ===G.me&&G.dev){
-                  G.fx.push({type:'shield',x:bestZ.x,y:bestZ.y,t:0.5,dur:0.5});
-                  toast('DEV 无敌：免疫扫射');
-                }else if((bestZ._brawlShield|0)>0){bestZ._brawlShield=(bestZ._brawlShield|0)-1;G.fx.push({type:'shield',x:bestZ.x,y:bestZ.y,t:0.6,dur:0.6});}
-                else{bestZ.downed=true;bestZ.downAt=G.t;bestZ.path=null;bestZ.woundCause='shot';bestZ._brawlEvo=(bestZ._brawlEvo|0)+1;G.brawlKills=(G.brawlKills|0)+1;G.fx.push({type:'blood',x:bestZ.x,y:bestZ.y,t:0.7,dur:0.7,ang});}
-              }
               if(a._brawlBurst.left<=0){a._brawlBurst=null;a._brawlBurstCD=B.ultBurstCD||8;}
             }
           }
@@ -2147,6 +2154,11 @@
           if(hit)G.thrownKnives.splice(i,1);
         }
       }
+      if(G.brawlBullets&&G.brawlBullets.length){
+        /* 兼容迁移：统一交由 tickBullets(dt) 在主循环中推进 */
+        G.bullets=(G.bullets||[]).concat(G.brawlBullets);
+        G.brawlBullets=[];
+      }
       if(G.bioMode&&G.bioInfected){
         const ultN=(SKSanity.BIO&&SKSanity.BIO.ultHumanCount)||2;
         if(aliveHumans>0&&aliveHumans<=ultN){
@@ -2162,7 +2174,7 @@
           }
           if(anyNew&&!G.bioUltShown){
             G.bioUltShown=true;
-            if(!G.simMode)banner('终极人类降临！血量 5 · [A] 2格横扫（8s冷却）· 长按 [B] 8发扫射！',5.0);
+            if(!G.simMode)banner('终极人类降临！血量 5 · 额外移速+18.75% · [A] 3格横扫（伤3·8s冷却）· 长按 [B] 0.5s 8发扫射！',5.0);
           }
         }
       }
@@ -2361,15 +2373,42 @@
           return;
         }
         const range=(SKSanity.SHOT&&SKSanity.SHOT.range)||8;
+        const turnRate=(G.bioMode
+          ?((SKSanity.BIO&&SKSanity.BIO.aiHumanTurnRateDeg)||180)
+          :((SKSanity.BRAWL&&SKSanity.BRAWL.aiHumanTurnRateDeg)||360))*Math.PI/180;
+        const hasLosToNearest=bd<=range&&losNow(a.x,a.y,nearest.x,nearest.y);
+        if(a._brawlFaceAng==null)a._brawlFaceAng=dirAng(a.dir||'right');
+        const wantAng=hasLosToNearest
+          ?Math.atan2(nearest.y-a.y,nearest.x-a.x)
+          :((a.path&&a.path.length)?Math.atan2(a.path[0][1]-a.y,a.path[0][0]-a.x):a._brawlFaceAng);
+        let dAng=wantAng-a._brawlFaceAng;
+        while(dAng>Math.PI)dAng-=Math.PI*2;
+        while(dAng<-Math.PI)dAng+=Math.PI*2;
+        const maxStep=turnRate*dt;
+        if(Math.abs(dAng)<=maxStep)a._brawlFaceAng=wantAng;
+        else a._brawlFaceAng+=Math.sign(dAng)*maxStep;
+        if(Math.abs(Math.cos(a._brawlFaceAng))>=Math.abs(Math.sin(a._brawlFaceAng)))a.dir=Math.cos(a._brawlFaceAng)>=0?'right':'left';
+        else a.dir=Math.sin(a._brawlFaceAng)>=0?'down':'up';
+        let aimErr=Math.atan2(nearest.y-a.y,nearest.x-a.x)-a._brawlFaceAng;
+        while(aimErr>Math.PI)aimErr-=Math.PI*2;
+        while(aimErr<-Math.PI)aimErr+=Math.PI*2;
+        const aligned=hasLosToNearest&&Math.abs(aimErr)<=0.14;
         if(G.bioMode&&a._brawlUlt){
           if((a._brawlUltSlashCD||0)<=0&&bd<=((SKSanity.BIO&&SKSanity.BIO.ultSlashRange)||3.0)){
             ultHumanSlash(a);
-          }else if((a._brawlBurstCD||0)<=0&&!(a._brawlBurst&&a._brawlBurst.left>0)&&bd<=range&&losNow(a.x,a.y,nearest.x,nearest.y)){
-            startUltBurst(a,Math.atan2(nearest.y-a.y,nearest.x-a.x));
+          }else if((a._brawlBurstCD||0)<=0&&!(a._brawlBurst&&a._brawlBurst.left>0)&&aligned){
+            const bHold=(SKSanity.BIO&&SKSanity.BIO.ultBurstHoldSec)||0.5;
+            a._brawlBurstChargeT=(a._brawlBurstChargeT||0)+dt;
+            if(a._brawlBurstChargeT>=bHold){
+              a._brawlBurstChargeT=0;
+              startUltBurst(a,a._brawlFaceAng);
+            }
+          }else{
+            a._brawlBurstChargeT=0;
           }
         }
-        /* 瞄准延迟（2026-12-20）：持续锁定同一目标并保持视线 0.25s 后才开枪；换目标/丢失视线则重新计时 */
-        if((a.bullet|0)>0&&bd<=range&&losNow(a.x,a.y,nearest.x,nearest.y)){
+        /* 瞄准延迟（2026-12-20）：需以 180°/s 转身对准目标（误差 ≤ 8°）并持续保持视线 0.25s 后才开枪 */
+        if((a.bullet|0)>0&&aligned){
           if(a._brawlAimTgt!==nearest.i){a._brawlAimTgt=nearest.i;a._brawlAimT=0;}
           a._brawlAimT=(a._brawlAimT||0)+dt;
           if(a._brawlAimT>=aimDelay){
@@ -2771,6 +2810,38 @@
         if(Math.abs(_tj.vx)>Math.abs(_tj.vy)) me.dir=_tj.vx>0?'right':'left'; else me.dir=_tj.vy>0?'down':'up';
         me._faceAng=Math.atan2(_tj.vy,_tj.vx);
       }
+      if(!_tj&&CONTROL_MODE==='wasd'&&!G.spectMode&&((DZ)||(me.alive&&!me.downed&&!me.detained)||(!me.alive&&me.ghost))){
+        const wx=(WASD.d?1:0)-(WASD.a?1:0), wy=(WASD.s?1:0)-(WASD.w?1:0);
+        if(wx||wy){
+          if(me.doing>0){me.doing=0;me._doing=null;}
+          const ml=Math.hypot(wx,wy)||1, vx=wx/ml, vy=wy/ml;
+          let moved=false;
+          for(const step of [0.44,0.22,0.10]){
+            const tx=me.x+vx*step, ty=me.y+vy*step;
+            if(freeFly(me)||free(tx,ty)){me.path=[[tx,ty]];moved=true;break;}
+            if(Math.abs(vx)>0.15&&free(tx,me.y)){me.path=[[tx,me.y]];moved=true;break;}
+            if(Math.abs(vy)>0.15&&free(me.x,ty)){me.path=[[me.x,ty]];moved=true;break;}
+          }
+          if(!moved&&!freeFly(me)){
+            const baseAng=Math.atan2(vy,vx);
+            for(const off of [0.49,-0.49,0.96,-0.96]){
+              const aa=baseAng+off, tx=me.x+Math.cos(aa)*0.18, ty=me.y+Math.sin(aa)*0.18;
+              if(free(tx,ty)){me.path=[[tx,ty]];moved=true;break;}
+            }
+          }
+          if(!moved)me.path=null;
+          me._wasdMoving=true;
+        }else if(me._wasdMoving){
+          me.path=null;me.moving=false;me._wasdMoving=false;
+        }
+        /* WASD 模式下角色朝向始终跟随鼠标瞄准 */
+        if(G.aimX!=null&&G.aimY!=null){
+          const aAng=Math.atan2(G.aimY-me.y,G.aimX-me.x);
+          me._faceAng=aAng;
+          if(Math.abs(Math.cos(aAng))>=Math.abs(Math.sin(aAng)))me.dir=Math.cos(aAng)>=0?'right':'left';
+          else me.dir=Math.sin(aAng)>=0?'down':'up';
+        }
+      }
       if(global.SKTouch&&SKTouch.isTouchMode()&&!G.spectMode){
         if(me._faceAng==null) me._faceAng=dirAng(me.dir||'right');
         G.aimX=me.x+Math.cos(me._faceAng)*5;
@@ -2810,6 +2881,7 @@
       if(G.tutorialMode&&G.me&&G.me._fenceToastT>0)G.me._fenceToastT=Math.max(0,G.me._fenceToastT-dt);
       if(G.tutorialMode)tutTick(dt);
       if(G.brawlMode)brawlTick(dt);
+      if(!DZ)tickBullets(dt);
       if(G.brawlMode&&G._wPress&&!G._wPress.held&&me&&me.alien&&me.alive&&!me.downed&&!me.detained){
         const holdMs=Math.max(150,(((SKSanity.BRAWL&&SKSanity.BRAWL.wHoldPipeSec)||0.45)*1000));
         if(performance.now()-G._wPress.t>=holdMs){
@@ -3462,7 +3534,7 @@
           (a.deathCause==='bled'?(a.woundCause==='shot'?'shot':'knife'):null);
         return m==='shot'?'枪击':(m==='knife'?'刀击':null);
       };
-      const fateOf=a=>a.alive?(a.downed?'濒死存活':'存活')
+      const fateOf=a=>a.alive?(a.downed?(G.brawlMode?'阵亡':'濒死'):'存活')
         :(a.deathCause==='vote'?'被驱逐':(a.deathCause==='knife'?'被刀击':
           (a.deathCause==='shot'?'被枪击':(a.deathCause==='bled'?'天亮失血':'死亡'))));
       const add=(host,cls,text)=>{
@@ -3518,11 +3590,15 @@
       /* 结算卡同样要给 DEV / 旁观横栏让位，否则标题被压住（T3） */
       if(!G.simMode)syncDevUi();
       document.getElementById('e-t').textContent=win?'人类胜利':'内鬼胜利';
-      /* 结算摘要带上本局新增的三项统计（2026-10-31）：医疗无人机救治 / 幽灵任务 / 幽灵修故障 */
-      const st=G.stats||{};
-      document.getElementById('e-s').textContent=why+' · 维修 '+G.prog+'/'+WIN_PTS+' · 第 '+G.night+' 夜'
-        +' · 无人机救治 '+(st.medbotRevives||0)+' 次 · 幽灵任务 '+(st.ghostTasks||0)+' 个'
-        +' · 幽灵修故障 '+(st.ghostFixes||0)+' 次';
+      /* 结算摘要：乱斗/生化模式隐藏无关经典统计项，只显示本模式核心信息 */
+      if(G.brawlMode){
+        document.getElementById('e-s').textContent=why+((G.brawlKills|0)>0?(' · 总击倒 '+(G.brawlKills|0)+' 次'):'');
+      }else{
+        const st=G.stats||{};
+        document.getElementById('e-s').textContent=why+' · 维修 '+G.prog+'/'+WIN_PTS+' · 第 '+G.night+' 夜'
+          +' · 无人机救治 '+(st.medbotRevives||0)+' 次 · 幽灵任务 '+(st.ghostTasks||0)+' 个'
+          +' · 幽灵修故障 '+(st.ghostFixes||0)+' 次';
+      }
       if(win)SND.win(); else SND.lose();
       if(!G.simMode)renderEndTables();          /* 批量模拟不碰 DOM */
     }
@@ -3636,10 +3712,56 @@
       G.clickFx={x:tx,y:ty,t:0.55};
       return {ok:true};
     }
+    let CONTROL_MODE=(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd')?'wasd':'click';
+    const WASD={w:false,a:false,s:false,d:false};
+    const clearWasd=()=>{WASD.w=WASD.a=WASD.s=WASD.d=false;};
+    addEventListener('blur',clearWasd);
+    const _wasdShootDown=(isRepeat)=>{
+      if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained){
+        if(!isRepeat&&!G._bPress)G._bPress={t:performance.now(),held:false};
+        return;
+      }
+      shoot();
+    };
+    const _wasdShootUp=()=>{
+      const bp=G._bPress;if(!bp)return;
+      G._bPress=null;
+      if(!G.bioMode||!G.me||G.me.alien||!G.me._brawlUlt||!G.me.alive||G.me.downed||G.me.detained)return;
+      if(!bp.held)shoot();
+    };
+    const _wasdAttackDown=(isRepeat)=>{
+      if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed){ultHumanSlash(G.me);return;}
+      if(G.brawlMode&&G.me&&G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained){
+        if((G.me._brawlThrowCD||0)>0){if(!isRepeat)attack();return;}
+        if(!isRepeat&&!G.me._knifeCharge)G.me._knifeCharge={t:0,fired:false};
+        return;
+      }
+      attack();
+    };
+    const _wasdAttackUp=()=>{
+      if(!G.me||!G.me._knifeCharge)return;
+      const h=G.me._knifeCharge;G.me._knifeCharge=null;
+      if(!h.fired)attack();
+    };
+    cv.addEventListener('contextmenu',e=>{if(CONTROL_MODE==='wasd')e.preventDefault();});
+    cv.addEventListener('mousedown',e=>{
+      if(CONTROL_MODE!=='wasd'||DEAD||!G||G.paused||G.over||G.meet||G.inspect||G.camView||G.pipePick||G.sabPick||G.wheel)return;
+      if(G.spectMode||(global.SKTouch&&SKTouch.isTouchMode()))return;
+      const me=G.me;if(!me||!me.alive||me.downed||me.detained)return;
+      G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);
+      if(e.button===0){e.preventDefault();_wasdShootDown(false);}
+      else if(e.button===2){e.preventDefault();_wasdAttackDown(false);}
+    });
+    addEventListener('mouseup',e=>{
+      if(CONTROL_MODE!=='wasd'||DEAD||!G||!G.me)return;
+      if(e.button===0)_wasdShootUp();
+      else if(e.button===2)_wasdAttackUp();
+    });
     cv.addEventListener('click',e=>{
       if(DEAD||!G||G.paused||G.over||G.meet||G.inspect||G.camView||G.pipePick||G.sabPick||G.wheel)return;
       const me=G.me;
       if(!G.spectMode){
+        if(CONTROL_MODE==='wasd')return;
         if(!me.alive&&!me.ghost)return;
         if(me.downed)return;
         if(me.detained)return;
@@ -3733,6 +3855,25 @@
          旧别名 E / Q / X 与 P 已移除；暂停只走 ESC。
          2026-11-20 用户裁定：G 作为「放下」的专用别名保留（HUD 一直写着"按 G 放下"），
          只在拖拽中生效，不承担第二个动作。 */
+      if(CONTROL_MODE==='wasd'){
+        if(k==='w'||k==='a'||k==='s'||k==='d'){WASD[k]=true;e.preventDefault();return;}
+        if(k==='e'){
+          if(G.brawlMode&&G.me&&G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained){
+            if(G.inspect){closeBodyCard();return;}
+            if(e.repeat)return;
+            G._wPress={t:performance.now(),held:false};
+            return;
+          }
+          if(G.inspect)closeBodyCard();else interact();return;
+        }
+        if(k==='q'){_wasdAttackDown(e.repeat);return;}
+        if(k===' '||e.code==='Space'){e.preventDefault();_wasdShootDown(e.repeat);return;}
+        if(k==='c'){e.preventDefault();if(G.inspect)closeBodyCard();else searchBody();return;}
+        if(k==='g'){e.preventDefault();toggleDrag();return;}
+        if(k==='f'){rescue();return;}
+        if(k==='z'){sabotage();return;}
+        return;
+      }
       if(k==='w'){
         if(G.brawlMode&&G.me&&G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained){
           if(G.inspect){closeBodyCard();return;}
@@ -3773,6 +3914,20 @@
     addEventListener('keyup',e=>{
       if(DEAD||!G||!G.me)return;
       const k=(e.key||'').toLowerCase();
+      if(CONTROL_MODE==='wasd'){
+        if(k==='w'||k==='a'||k==='s'||k==='d'){WASD[k]=false;return;}
+        if(k==='e'){
+          const wp=G._wPress;if(!wp)return;
+          G._wPress=null;
+          if(!G.brawlMode||!G.me.alien||!G.me.alive||G.me.downed||G.me.detained)return;
+          if(wp.held||G.pipePick)return;
+          if(!brawlAlienDash(G.me)&&!G.spectMode&&(G.me._brawlDashCD||0)>0)toast('短期加速冷却中：还需 '+Math.ceil(G.me._brawlDashCD)+' 秒');
+          return;
+        }
+        if(k===' '||e.code==='Space'){_wasdShootUp();return;}
+        if(k==='q'){_wasdAttackUp();return;}
+        return;
+      }
       if(k==='w'){
         const wp=G._wPress;
         if(!wp)return;
@@ -4197,121 +4352,126 @@
     }
     /* 开枪的公共结算：玩家与 AI 共用一套射程 / 遮挡 / 声纹 / 目击逻辑，
        AI 开枪同样要留下 pendingCrime，保安机器人才能按规则抓人 */
+    function tickBullets(dt){
+      if(!G||!G.bullets||!G.bullets.length)return;
+      for(let i=G.bullets.length-1;i>=0;i--){
+        const bl=G.bullets[i];
+        bl.t-=dt;
+        const nx=bl.x+bl.vx*dt, ny=bl.y+bl.vy*dt;
+        if(bl.t<=0||!free(nx,ny)||doorBlockedSegment(bl.x,bl.y,nx,ny)){
+          G.fx.push({type:'spark',x:bl.x,y:bl.y,t:0.22,dur:0.22});
+          G.bullets.splice(i,1);
+          continue;
+        }
+        const ox=bl.x, oy=bl.y;
+        bl.x=nx;bl.y=ny;
+        const owner=G.agents[bl.owner];
+        if(!owner)continue;
+        let hit=false;
+        for(const tg of G.agents){
+          if(tg===owner||!tg.alive||tg.downed)continue;
+          if(G.brawlMode&&tg.alien===owner.alien)continue;
+          if(d2seg(tg.x,tg.y,ox,oy,nx,ny)<=0.55){
+            applyBrawlBulletHit(owner,tg,bl.ang,bl.isBurst);
+            hit=true;break;
+          }
+        }
+        if(hit)G.bullets.splice(i,1);
+      }
+    }
+    function applyBrawlBulletHit(shooter,tg,tang,isBurst){
+      if(!shooter||!tg||!tg.alive||tg.downed)return false;
+      if(!G.spectMode&&tg===G.me&&G.dev){
+        G.fx.push({type:'shield',x:tg.x,y:tg.y,t:0.5,dur:0.5});
+        toast(isBurst?'DEV 无敌：免疫扫射':'DEV 无敌：这一枪没有生效');
+        return false;
+      }
+      const BRW=SKSanity.BRAWL||{};
+      const evoNeedT1=BRW.humanEvoNeedT1||5, evoNeedT2=BRW.humanEvoNeedT2||8;
+      const t2Regen=(BRW.humanT2BulletRegenSec!=null)?BRW.humanT2BulletRegenSec:1.5;
+      if(G.brawlMode&&tg.alien&&(tg._brawlShield|0)>0){
+        tg._brawlShield=(tg._brawlShield|0)-1;
+        G.fx.push({type:'shield',x:tg.x,y:tg.y,t:0.7,dur:0.7});
+        if(!G.spectMode&&tg===G.me)toast('护盾抵挡了一次枪击！（剩余护盾 '+tg._brawlShield+' 层）');
+        else if(!G.spectMode&&shooter===G.me)toast(tg.name+' 的护盾抵挡了你的子弹！');
+        return true;
+      }
+      if(G.bioMode&&tg.alien&&(tg._brawlHp|0)>1){
+        tg._brawlHp=(tg._brawlHp|0)-1;
+        G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
+        if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._brawlHp+'/'+(tg._brawlHpMax||1));
+        else if(!G.spectMode&&shooter===G.me)toast('击中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
+        return true;
+      }
+      if(G.bioMode&&tg.alien)_bioZombieEvoGain(tg,1);
+      else if(G.brawlMode&&tg.alien)tg._brawlEvo=(tg._brawlEvo|0)+1;
+      setAct(tg,'hurt',0.55,{ang:tang});
+      G.fx.push({type:'impact',x:tg.x,y:tg.y,t:0.55,dur:0.55});
+      G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.9,dur:0.9,ang:tang});
+      if(playerAudibleAt(shooter.x,shooter.y,SKSanity.SOUND.shotR))SND.flesh(SND.volAt(tg.x,tg.y,0.5));
+      tg.downed=true;tg.downAt=G.t;tg.path=null;tg.doing=0;
+      tg.downSeq=(tg.downSeq||0)+1;
+      tg._doing=null;tg._fix=null;tg._rv=null;tg._sv=null;tg._taskPt=null;
+      tg.downX=tg.x;tg.downY=tg.y;tg.killedBy=shooter.i;
+      killRushStart(shooter);
+      tg.woundCause='shot';tg.downRoom=roomIdAt(tg.x,tg.y);tg.searched=false;
+      logEvent('shoot',{actor:shooter.i,victim:tg.i,room:tg.downRoom,x:+tg.x.toFixed(1),y:+tg.y.toFixed(1)});
+      screamFor(tg);
+      if(G.brawlMode&&!shooter.alien&&tg.alien){
+        G.brawlKills=(G.brawlKills|0)+1;
+        const crossed=brawlHumanEvoGain(shooter);
+        const healKills=BRW.killHealKills||4;
+        shooter._brawlKillProg=(shooter._brawlKillProg|0)+1;
+        if(shooter._brawlKillProg>=healKills){
+          const hpMax=shooter._brawlHpMax||1;
+          if((shooter._brawlHp|0)<hpMax){
+            shooter._brawlKillProg-=healKills;
+            shooter._brawlHp=Math.min(hpMax,(shooter._brawlHp|0)+1);
+          }
+        }
+        if(!G.spectMode&&shooter===G.me&&!G.bioMode){
+          if(crossed.t1)toast('人类进化一档（'+evoNeedT1+'/'+evoNeedT1+'）！');
+          if(crossed.t2)toast('人类进化二档（'+evoNeedT2+'/'+evoNeedT2+'）！血量上限 2 · 回充 '+t2Regen+'s');
+        }
+      }
+      if(!G.spectMode&&tg===G.me){
+        if(global.SKMiniGame&&SKMiniGame.isOpen())SKMiniGame.close();
+        tg._mg=false;
+        closeWheel(true);closeCams(true);closePipePick(true);closeSabPick(true);G.sabTarget=null;toast('你被击中，濒死');
+      }
+      return true;
+    }
+    function spawnBullet(shooter,ang,isBurst){
+      if(!shooter||!shooter.alive||shooter.downed)return false;
+      const BRW=SKSanity.BRAWL||{};
+      const bSpd=BRW.bulletSpeed||30;
+      const bDist=BRW.bulletMaxDist||((BRW.knifeThrowSpeed||12)*4.5);
+      setAct(shooter,'shoot',0.35,{ang});
+      G.bullets=G.bullets||[];
+      G.bullets.push({owner:shooter.i,x:shooter.x,y:shooter.y,vx:Math.cos(ang)*bSpd,vy:Math.sin(ang)*bSpd,ang,t:bDist/bSpd,isBurst:!!isBurst});
+      G.fx.push({type:'muzzle',x:shooter.x+Math.cos(ang)*0.55,y:shooter.y+Math.sin(ang)*0.55,t:0.18,dur:0.18,ang});
+      if(playerAudibleAt(shooter.x,shooter.y,SKSanity.SOUND.shotR))SND.shot(SND.volAt(shooter.x,shooter.y,0.95));
+      hear(shooter.x,shooter.y,'shot',1.15,shooter===G.me);
+      if(!G.brawlMode){
+        noticeAction(shooter,shooter.x,shooter.y,7,'shot',null);
+        aiHear('shot',shooter.x,shooter.y,SKSanity.SOUND.shotR,{actor:shooter,victim:null});
+        if(secPreemptArrest(shooter)&&shooter===G.me)toast('在保安视野内开枪，被直接拘捕！');
+      }
+      return true;
+    }
     function fireShot(shooter,target){
       if(!shooter||!target||!target.alive||target.downed)return false;
       if(G.brawlMode&&shooter.alien===target.alien)return false;
       if(shooter.bullet<1)return false;
-      const BRW=SKSanity.BRAWL||{};
-      const evoNeedT1=BRW.humanEvoNeedT1||5, evoNeedT2=BRW.humanEvoNeedT2||8;
-      const t2Regen=(BRW.humanT2BulletRegenSec!=null)?BRW.humanT2BulletRegenSec:1.5;
-      const targets=[target];
       shooter.bullet--;
       if(G.simMode&&G.simStats){
         G.simStats.shots++;
         if(shooter.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
       }
       G.pendingCrime=shooter.i;
-      if(!G.spectMode&&target===G.me&&G.dev){
-        const ang=Math.atan2(target.y-shooter.y,target.x-shooter.x);
-        setAct(shooter,'shoot',0.5,{ang});
-        G.fx.push({type:'shield',x:target.x,y:target.y,t:0.6,dur:0.6});
-        if(shooter!==G.me){shooter.target=null;shooter.path=null;}
-        toast('DEV 无敌：这一枪没有生效');
-        return false;
-      }
       const ang=Math.atan2(target.y-shooter.y,target.x-shooter.x);
-      setAct(shooter,'shoot',0.55,{ang});
-      for(const tg of targets){
-        const tang=Math.atan2(tg.y-shooter.y,tg.x-shooter.x);
-        G.fx.push({type:'tracer',x1:shooter.x,y1:shooter.y,x2:tg.x,y2:tg.y,t:0.45,dur:0.45,ang:tang});
-      }
-      G.fx.push({type:'muzzle',x:shooter.x+Math.cos(ang)*0.55,y:shooter.y+Math.sin(ang)*0.55,t:0.2,dur:0.2,ang});
-      if(playerAudibleAt(shooter.x,shooter.y,SKSanity.SOUND.shotR)){
-        SND.shot(SND.volAt(shooter.x,shooter.y,0.95));
-      }
-      hear(shooter.x,shooter.y,'shot',1.15,shooter===G.me);
-      noticeAction(shooter,shooter.x,shooter.y,7,'shot',target);
-      aiHear('shot',shooter.x,shooter.y,SKSanity.SOUND.shotR,{actor:shooter,victim:target});
-      if(secPreemptArrest(shooter)&&shooter===G.me)toast('在保安视野内开枪，被直接拘捕！');
-      const pBits=[];
-      for(const tg of targets){
-        const tang=Math.atan2(tg.y-shooter.y,tg.x-shooter.x);
-        if(G.brawlMode&&tg.alien&&(tg._brawlShield|0)>0){
-          tg._brawlShield=(tg._brawlShield|0)-1;
-          G.fx.push({type:'shield',x:tg.x,y:tg.y,t:0.8,dur:0.8});
-          if(!G.spectMode&&tg===G.me)toast('护盾抵挡了一次枪击！（剩余护盾 '+tg._brawlShield+' 层）');
-          else if(!G.spectMode&&shooter===G.me)pBits.push(tg.name+' 的护盾抵挡了你的子弹！');
-          continue;
-        }
-        if(G.bioMode&&tg.alien&&(tg._brawlHp|0)>1){
-          tg._brawlHp=(tg._brawlHp|0)-1;
-          G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
-          if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._brawlHp+'/'+(tg._brawlHpMax||1));
-          else if(!G.spectMode&&shooter===G.me)pBits.push('击中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
-          continue;
-        }
-        if(G.bioMode&&tg.alien)_bioZombieEvoGain(tg,1);
-        setAct(tg,'hurt',0.55,{ang:tang});
-        G.fx.push({type:'impact',x:tg.x,y:tg.y,t:0.55,dur:0.55});
-        G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.9,dur:0.9,ang:tang});
-        /* 玩家音频与 AI 听觉共用 SOUND.shotR（20 格）；超出半径不播，
-           与刀声/惨叫同一条门限，避免"远处只听到枪声没有下文"。 */
-        if(playerAudibleAt(shooter.x,shooter.y,SKSanity.SOUND.shotR)){
-          SND.flesh(SND.volAt(tg.x,tg.y,0.5));
-        }
-        tg.downed=true; tg.downAt=G.t; tg.path=null; tg.doing=0;
-        tg.downSeq=(tg.downSeq||0)+1;   /* 同上：每次倒下都是新一次"发现" */
-        /* 濒死致盲（2026-12-15）：被击倒后无法分辨攻击者身份 */
-        tg._doing=null; tg._fix=null; tg._rv=null; tg._sv=null; tg._taskPt=null;
-        tg.downX=tg.x; tg.downY=tg.y; tg.killedBy=shooter.i;
-        /* 开枪把人放倒同样给异形加速（与出刀同一个授予入口、同一条 alienOnly 规则） */
-        killRushStart(shooter);
-        tg.woundCause='shot'; tg.downRoom=roomIdAt(tg.x,tg.y);
-        tg.searched=false;
-        logEvent('shoot',{actor:shooter.i,victim:tg.i,room:tg.downRoom,
-          x:+tg.x.toFixed(1),y:+tg.y.toFixed(1)});
-        screamFor(tg);
-        if(!G.spectMode&&tg===G.me){
-          if(global.SKMiniGame&&SKMiniGame.isOpen())SKMiniGame.close();
-          tg._mg=false;
-          closeWheel(true);closeCams(true);closePipePick(true);closeSabPick(true);G.sabTarget=null;toast('你被击中，濒死');
-        }
-        if(G.brawlMode&&!shooter.alien&&tg.alien){
-          tg._brawlEvo=(tg._brawlEvo|0)+1;   /* 内鬼每被击杀一次 +1 进化进度 */
-          G.brawlKills=(G.brawlKills|0)+1;
-          const crossed=brawlHumanEvoGain(shooter); /* 人类每击杀一只内鬼 +1 进化进度 */
-          const healKills=BRW.killHealKills||4;
-          shooter._brawlKillProg=(shooter._brawlKillProg|0)+1;
-          let gotHeal=false;
-          if(shooter._brawlKillProg>=healKills){
-            const hpMax=shooter._brawlHpMax||1;
-            if((shooter._brawlHp|0)<hpMax){
-              shooter._brawlKillProg-=healKills;
-              shooter._brawlHp=Math.min(hpMax,(shooter._brawlHp|0)+1);
-              gotHeal=true;
-              G.fx.push({type:'heal',x:shooter.x,y:shooter.y,t:0.9,dur:0.9});
-            }else{
-              shooter._brawlKillProg=healKills;   /* 满血时保留满进度，受伤后下一次击杀即可回复 */
-            }
-          }
-          if(!G.spectMode&&shooter===G.me){
-            const bits=[gotHeal
-              ? ('击杀满 '+healKills+' 名内鬼 · 回复 1 点生命（'+shooter._brawlHp+'/'+(shooter._brawlHpMax||1)+'）')
-              : ('击倒 '+tg.name)];
-            if(crossed.t1)bits.push('人类进化一档（'+evoNeedT1+'/'+evoNeedT1+'）！子弹回复冷却缩短至 '+((BRW.humanT1BulletRegenSec!=null)?BRW.humanT1BulletRegenSec:2)+' 秒');
-            if(crossed.t2)bits.push('人类进化二档（'+evoNeedT2+'/'+evoNeedT2+'）！血量上限提升至 2 · 子弹回复冷却缩短至 '+t2Regen+' 秒');
-            if(!crossed.t1&&!crossed.t2&&!shooter._brawlEvoDone)bits.push('进化 '+(shooter._brawlEvo|0)+'/'+evoNeedT2);
-            pBits.push(...bits);
-          }
-        }else if(!G.spectMode&&shooter===G.me){
-          pBits.push('开枪击中 '+tg.name);
-        }
-      }
-      if(!G.spectMode&&shooter===G.me&&pBits.length)toast(pBits.join(' · '));
-      return true;
+      return spawnBullet(shooter,ang,false);
     }
-    /* 出刀打机器人的公共入口：玩家与 AI 异形共用，
-       必须消耗刀数并按装甲 HP（SKSanity.BOT）结算 */
     function knifeBot(a,kind){
       if(!a||a.knife<1)return false;
       if(botDead(kind))return false;
@@ -4460,9 +4620,15 @@
           bd=d;best=null;botKind=kind;
         }
       }
-      if(!best&&!botKind){const deg=Math.round((SKSanity.SHOT.cone||Math.PI/3)*180/Math.PI);toast('射程锥内没有目标（'+(SKSanity.SHOT.range||8)+' 格 · '+deg+'°）');return;}
       if(botKind){fireShotBot(me,botKind);return;}
-      fireShot(me,best);
+      /* 2026-12-20：所有模式统一改为自由发射 30 格/秒 实体子弹（不再强制秒锁锥内目标） */
+      me.bullet--;
+      G.pendingCrime=me.i;
+      if(G.simMode&&G.simStats){
+        G.simStats.shots++;
+        if(me.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
+      }
+      spawnBullet(me,shotAimAng(me),false);
     }
 
     /* ---------------- 搜尸 / 拖拽 ---------------- */
@@ -5496,6 +5662,12 @@
       setFpsEnabled:v=>{ FPS.on=!!v; try{localStorage.setItem('sk_fps',FPS.on?'1':'0');}catch(_){} const e=fpsHud(); if(e)e.style.display=FPS.on?'block':'none'; },
       getFpsEnabled:()=>!!FPS.on,
       setSpectDev:v=>{ if(G){ G.spectDev=!!v; syncDevUi(); } },
+      setControlMode:v=>{
+        const next=(v==='wasd')?'wasd':'click';
+        CONTROL_MODE=next;
+        clearWasd();
+        if(G&&G.me&&next==='click'){G.me._wasdMoving=false;}
+      },
       getSpectDev:()=>G?G.spectDev!==false:true,
       setTutorialRole:isAlien=>{
         if(!G||!G.tutorialMode||!G.me)return;
