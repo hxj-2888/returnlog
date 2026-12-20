@@ -291,7 +291,7 @@
     knifeThrowSpeed: 12,       /* 内鬼飞刀速度 8 → 12 格/秒（2026-12-19 调整） */
     knifeThrowCD: 10,
     knifeThrowSlow: 0.8,
-    knifeSwingCD: 1.0,
+    knifeSwingCD: 1.5,
     frenzyAtSec: 30,
     alienRespawnSec: 5,        /* 内鬼复活等待 3.5 → 5 秒（2026-12-19 用户裁定） */
     aiSupplyHumanSafeR: 8.5,   /* 人类 AI 权重：击杀 > 存活 > 物资箱 > 闲逛；内鬼≤此距离时不抢箱 */
@@ -316,12 +316,15 @@
     evoSpeedMul: 1.25,
     ultHumanCount: 2,
     ultHpMax: 5,
-    ultSlashRange: 2.0,
+    ultSpeedMul: 1.25,
+    ultSlashRange: 3.0,
+    ultSlashDmg: 3,
     ultSlashCD: 8,
     ultSlashStunSec: 2,
     ultBurstCount: 8,
-    ultBurstInterval: 0.14,
+    ultBurstInterval: 0.25,
     ultBurstSlow: 0.8,
+    ultBurstHoldSec: 0.5,
     ultBurstCD: 8,
     zombieEvoNeed1: 3,
     zombieEvoNeed2: 6,
@@ -329,7 +332,7 @@
     zombieEvo3SpeedMul: 1.10,
     zombieEvo6CDMul: 0.80,
     zombieRespawnSec: 5,
-    knifeSwingCD: 1.0,
+    knifeSwingCD: 1.5,
   };
   const SABOTAGE = {
     witnessCap: 1,        /* 有 1 个非队友**能看见**就不破坏（2026-11-18：原 crowdR/crowdN

@@ -969,7 +969,8 @@
         if(!a.alien){
           const lost=G.brawlLostHumans|0;
           if(G.bioMode){
-            if(a._brawlBioSpeed||a._brawlUlt)sp*=((SKSanity.BIO&&SKSanity.BIO.evoSpeedMul)||1.25);
+            if(a._brawlBioSpeed)sp*=((SKSanity.BIO&&SKSanity.BIO.evoSpeedMul)||1.25);
+            if(a._brawlUlt)sp*=((SKSanity.BIO&&SKSanity.BIO.ultSpeedMul)||1.25);
             if(a._brawlBurst&&a._brawlBurst.left>0)sp*=((SKSanity.BIO&&SKSanity.BIO.ultBurstSlow)||0.8);
           }else{
             if(lost>=2)sp*=1.5;
@@ -1744,6 +1745,11 @@
     }
     function bioInfectVictim(killer,v,vang){
       if(!v)return;
+      if(!G.spectMode&&v===G.me&&G.dev){
+        G.fx.push({type:'shield',x:v.x,y:v.y,t:0.5,dur:0.5});
+        toast('DEV 无敌：感染被拦截');
+        return;
+      }
       setAct(v,'hurt',0.6,{ang:vang||0});
       G.fx.push({type:'slash',x:v.x,y:v.y,t:0.5,dur:0.5,ang:vang||0,by:killer?killer.i:null});
       G.fx.push({type:'blood',x:v.x,y:v.y,t:0.9,dur:0.9,ang:vang||0});
@@ -1765,34 +1771,51 @@
       if(!G||!G.bioMode||!a||a.alien||!a._brawlUlt||!a.alive||a.downed)return false;
       if((a._brawlUltSlashCD||0)>0)return false;
       const B=SKSanity.BIO||{};
-      const R=B.ultSlashRange||2.0, cd=B.ultSlashCD||8, stunSec=(B.ultSlashStunSec!=null)?B.ultSlashStunSec:2;
+      const R=B.ultSlashRange||3.0, dmg=Math.max(1,(B.ultSlashDmg!=null?B.ultSlashDmg:3)|0), cd=B.ultSlashCD||8, stunSec=(B.ultSlashStunSec!=null)?B.ultSlashStunSec:2;
       a._brawlUltSlashCD=cd;
       G.fx.push({type:'alarm',x:a.x,y:a.y,t:0.5,dur:0.5});
       G.fx.push({type:'slash',x:a.x,y:a.y,t:0.4,dur:0.4,ang:shotAimAng(a),by:a.i});
+      /* 大面积圆形出刀：环形血液溅射 + 微抖动（2026-12-20） */
+      for(let bi=0;bi<8;bi++){
+        const bang=(bi/8)*Math.PI*2+Math.random()*0.25;
+        const br=R*(0.35+Math.random()*0.55);
+        G.fx.push({type:'blood',x:a.x+Math.cos(bang)*br,y:a.y+Math.sin(bang)*br,t:0.65+Math.random()*0.25,dur:0.9,ang:bang});
+      }
       if(playerAudibleAt(a.x,a.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(a.x,a.y,0.95));
       let hits=0;
       for(const z of G.agents){
         if(!z.alien||!z.alive||z.downed)continue;
         if(Math.hypot(z.x-a.x,z.y-a.y)<=R){
           hits++;
+          if(!G.spectMode&&z===G.me&&G.dev){
+            G.fx.push({type:'shield',x:z.x,y:z.y,t:0.5,dur:0.5});
+            toast('DEV 无敌：免疫终极横扫');
+            continue;
+          }
           z.stunT=Math.max(z.stunT||0,stunSec);
           z.path=null;z.moving=false;
+          const zAng=Math.atan2(z.y-a.y,z.x-a.x);
+          G.fx.push({type:'blood',x:z.x,y:z.y,t:0.95,dur:0.95,ang:zAng});
+          G.fx.push({type:'blood',x:z.x+Math.cos(zAng)*0.55,y:z.y+Math.sin(zAng)*0.55,t:0.8,dur:0.8,ang:zAng+0.35});
           if((z._brawlShield|0)>0){
             z._brawlShield=(z._brawlShield|0)-1;
             G.fx.push({type:'shield',x:z.x,y:z.y,t:0.7,dur:0.7});
-          }else if((z._brawlHp|0)>1){
-            z._brawlHp=(z._brawlHp|0)-1;
-            G.fx.push({type:'blood',x:z.x,y:z.y,t:0.7,dur:0.7,ang:Math.atan2(z.y-a.y,z.x-a.x)});
+          }else if((z._brawlHp|0)>dmg){
+            z._brawlHp=(z._brawlHp|0)-dmg;
           }else{
             z._brawlHp=0;
             z.downed=true;z.downAt=G.t;z.woundCause='knife';
             _bioZombieEvoGain(z,1);
             G.brawlKills=(G.brawlKills|0)+1;
-            G.fx.push({type:'blood',x:z.x,y:z.y,t:0.8,dur:0.8,ang:Math.atan2(z.y-a.y,z.x-a.x)});
           }
         }
       }
-      if(!G.spectMode&&a===G.me)toast(hits?('终极横扫命中 '+hits+' 名僵尸！（眩晕 '+stunSec+'s · 冷却 '+cd+'s）'):('终极横扫未命中（冷却 '+cd+'s）'));
+      if(!G.spectMode&&G.me&&(a===G.me||Math.hypot(a.x-G.me.x,a.y-G.me.y)<=R+6)){
+        G._shakeDur=hits?0.24:0.16;
+        G._shakeT=G._shakeDur;
+        G._shakeMag=hits?6.5:3.5;
+      }
+      if(!G.spectMode&&a===G.me)toast(hits?('终极横扫命中 '+hits+' 名僵尸！（伤'+dmg+' · 眩晕 '+stunSec+'s · 冷却 '+cd+'s）'):('终极横扫未命中（冷却 '+cd+'s）'));
       return true;
     }
     function startUltBurst(a,ang){
@@ -1820,7 +1843,7 @@
         const gain=Math.max(1,(amount==null?1:(amount|0)));
         a._brawlEvo=prev+gain;
         if(prev<n1&&a._brawlEvo>=n1){out.t1=true;if(!G.spectMode&&a===G.me)toast('生化进化 '+n1+' 点：子弹上限提升至 2！');}
-        if(prev<n2&&a._brawlEvo>=n2){out.t2=true;a._brawlHp=Math.min(a._brawlHpMax||1,(a._brawlHp|0)+1);if(!G.spectMode&&a===G.me)toast('生化进化 '+n2+' 点：子弹冷却缩短至 6s！');}
+        if(prev<n2&&a._brawlEvo>=n2){out.t2=true;a._brawlHp=Math.min(a._brawlHpMax||1,(a._brawlHp|0)+1);if(!G.spectMode&&a===G.me)toast('生化进化 '+n2+' 点：子弹冷却缩短至 6s · 恢复 1 点生命！');}
         if(prev<n3&&a._brawlEvo>=n3){
           out.t3=true;a._brawlBioSpeed=true;
           a._brawlHpMax=Math.max(a._brawlHpMax||1,2);
@@ -1914,14 +1937,24 @@
         if(picker){
           picker._brawlSupplyCD=supCD;
           picker._brawlBoostT=boostSec;
-          if(!picker.alien)picker.bullet=bMax;
-          else picker._brawlThrowCD=0;
+          /* 2026-12-20 补给箱加强：领取后刷新所有技能冷却 */
+          picker._brawlUltSlashCD=0;picker._brawlBurstCD=0;
+          if(picker.alien){picker._brawlThrowCD=0;picker._brawlDashCD=0;picker._brawlSwingCD=0;picker._pipeCD=0;}
           G.brawlSupplies.splice(si,1);
           G.fx.push({type:'heal',x:sc.x,y:sc.y,t:0.7,dur:0.7});
           const gain=Math.max(1,(sc.evo==null?1:(sc.evo|0)));
           if(!picker.alien){
-            if(!picker._brawlEvoDone){
+            if(G.bioMode){
+              brawlHumanEvoGain(picker,gain);
+              picker.bullet=_brawlHumanBulletMax(picker);
+              if(picker===G.me&&!G.spectMode){
+                const B=SKSanity.BIO||{};
+                const n3=B.evoNeed3||9;
+                toast('拾取物资 · 全部技能冷却已刷新 · 子弹已回满（'+picker.bullet+'/'+_brawlHumanBulletMax(picker)+'） · 生化进化进度 '+Math.min(n3,picker._brawlEvo|0)+'/'+n3+(gain>1?('（+'+gain+'）'):''));
+              }
+            }else if(!picker._brawlEvoDone){
               const crossed=brawlHumanEvoGain(picker,gain);
+              picker.bullet=_brawlHumanBulletMax(picker);
               if(picker===G.me&&!G.spectMode){
                 const bits=[];
                 if(crossed.t1)bits.push('人类进化一档（'+humanEvoT1+'/'+humanEvoT1+'）！子弹回复冷却缩短至 '+humanT1Regen+' 秒');
@@ -1930,8 +1963,9 @@
                 else if(!picker._brawlEvoDone)bits.push('进度 '+picker._brawlEvo+'/'+humanEvoT2);
                 toast('拾取物资 · '+bits.join(' · '));
               }
-            }else if(picker===G.me&&!G.spectMode){
-              toast('拾取物资（人类进化已达上限）');
+            }else{
+              picker.bullet=_brawlHumanBulletMax(picker);
+              if(picker===G.me&&!G.spectMode)toast('拾取物资（人类进化已达上限）');
             }
           }else{
             if(G.bioMode)_bioZombieEvoGain(picker,gain);
@@ -1981,21 +2015,31 @@
             a._brawlBurst.t-=dt;
             if(a._brawlBurst.t<=0){
               const B=SKSanity.BIO||{};
-              a._brawlBurst.t=B.ultBurstInterval||0.14;
+              a._brawlBurst.t=B.ultBurstInterval||0.25;
               a._brawlBurst.left--;
               const range=(SKSanity.SHOT&&SKSanity.SHOT.range)||8;
+              const baseAng=(a===G.me&&!G.spectMode)?shotAimAng(a):((a._brawlBurst.ang!=null)?a._brawlBurst.ang:shotAimAng(a));
+              a._brawlBurst.ang=baseAng;
+              const halfArc=Math.PI/2;
               let bestZ=null,bestD=range;
               for(const z of G.agents){
                 if(!z.alien||!z.alive||z.downed)continue;
                 const d=Math.hypot(z.x-a.x,z.y-a.y);
-                if(d<=bestD&&losNow(a.x,a.y,z.x,z.y)){bestD=d;bestZ=z;}
+                if(d>bestD||!losNow(a.x,a.y,z.x,z.y))continue;
+                let diff=Math.abs(Math.atan2(z.y-a.y,z.x-a.x)-baseAng);
+                if(diff>Math.PI)diff=2*Math.PI-diff;
+                if(diff<=halfArc){bestD=d;bestZ=z;}
               }
-              const ang=bestZ?Math.atan2(bestZ.y-a.y,bestZ.x-a.x):(a._brawlBurst.ang||shotAimAng(a));
+              const sweepOff=Math.sin(a._brawlBurst.left*1.05)*halfArc*0.82;
+              const ang=bestZ?Math.atan2(bestZ.y-a.y,bestZ.x-a.x):(baseAng+sweepOff);
               const endD=bestZ?bestD:range;
               G.fx.push({type:'tracer',x1:a.x,y1:a.y,x2:a.x+Math.cos(ang)*endD,y2:a.y+Math.sin(ang)*endD,t:0.25,dur:0.25,ang});
               if(playerAudibleAt(a.x,a.y,SKSanity.SOUND.shotR))SND.shot(SND.volAt(a.x,a.y,0.65));
               if(bestZ){
-                if((bestZ._brawlShield|0)>0){bestZ._brawlShield=(bestZ._brawlShield|0)-1;G.fx.push({type:'shield',x:bestZ.x,y:bestZ.y,t:0.6,dur:0.6});}
+                if(!G.spectMode&&bestZ===G.me&&G.dev){
+                  G.fx.push({type:'shield',x:bestZ.x,y:bestZ.y,t:0.5,dur:0.5});
+                  toast('DEV 无敌：免疫扫射');
+                }else if((bestZ._brawlShield|0)>0){bestZ._brawlShield=(bestZ._brawlShield|0)-1;G.fx.push({type:'shield',x:bestZ.x,y:bestZ.y,t:0.6,dur:0.6});}
                 else{bestZ.downed=true;bestZ.downAt=G.t;bestZ.path=null;bestZ.woundCause='shot';bestZ._brawlEvo=(bestZ._brawlEvo|0)+1;G.brawlKills=(G.brawlKills|0)+1;G.fx.push({type:'blood',x:bestZ.x,y:bestZ.y,t:0.7,dur:0.7,ang});}
               }
               if(a._brawlBurst.left<=0){a._brawlBurst=null;a._brawlBurstCD=B.ultBurstCD||8;}
@@ -2036,7 +2080,7 @@
               a.draggedBy=null;a.drag=null;a.stunT=0;a.path=null;a.moving=false;
               a.x=sp[0];a.y=sp[1];
               const effRegen=_brawlHumanBulletRegenSec(a);
-              a.bullet=BRW.bulletStart||2;a._brawlBulletT=effRegen;
+              a.bullet=Math.min(_brawlHumanBulletMax(a),BRW.bulletStart||2);a._brawlBulletT=effRegen;
               a._brawlMedT=medRegen;
               a._brawlHp=a._brawlHpMax||1;
               a._brawlInvulnT=(BRW.respawnInvulnSec!=null)?BRW.respawnInvulnSec:3;
@@ -2146,18 +2190,42 @@
       a[timerKey]=(a[timerKey]||0)-dt;
       const backoffKey=timerKey+'Backoff';
       if((a[backoffKey]||0)>0)a[backoffKey]=Math.max(0,a[backoffKey]-dt);
+      let didWalkTo=false;
       if((a[backoffKey]||0)<=0&&(a[timerKey]<=0||!a.path||!a.path.length)){
         a[timerKey]=0.85*k;
         walkTo(a,sup.sc.x,sup.sc.y);
+        didWalkTo=true;
       }
+      const hadPath=!!(a.path&&a.path.length);
       const ox=a.x,oy=a.y;
       stepMove(a,dt,moveSpeed(a));
-      if((a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
+      if((didWalkTo||hadPath)&&(a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
         a.path=null;
         a[timerKey]=Math.max(a[timerKey]||0,0.45);
-        a[backoffKey]=Math.max(a[backoffKey]||0,0.45);
+        a[backoffKey]=0.45;
       }
       return true;
+    }
+    function brawlRoam(a,dt,timerKey){
+      a[timerKey]=(a[timerKey]||0)-dt;
+      const backoffKey=timerKey+'Backoff';
+      if((a[backoffKey]||0)>0)a[backoffKey]=Math.max(0,a[backoffKey]-dt);
+      let didWalkTo=false;
+      if((a[backoffKey]||0)<=0&&(a[timerKey]<=0||!a.path||!a.path.length)){
+        const rm=M.rooms[Math.floor(Math.random()*M.rooms.length)];
+        const sp=randIn(rm);
+        walkTo(a,sp[0],sp[1]);
+        a[timerKey]=2.2;
+        didWalkTo=true;
+      }
+      const hadPath=!!(a.path&&a.path.length);
+      const ox=a.x,oy=a.y;
+      stepMove(a,dt,moveSpeed(a));
+      if((didWalkTo||hadPath)&&(a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
+        a.path=null;
+        a[timerKey]=Math.max(a[timerKey]||0,0.45);
+        a[backoffKey]=0.45;
+      }
     }
     function brawlAiTick(a,dt){
       if(!a||!a.alive||a.downed||a.detained||(a.stunT||0)>0)return;
@@ -2166,13 +2234,7 @@
       if((a._brawlKiteTBackoff||0)>0)a._brawlKiteTBackoff=Math.max(0,a._brawlKiteTBackoff-dt);
       if(G.bioMode&&!G.bioInfected){
         if((a._brawlSupplyCD||0)<=0&&brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT',1.0))return;
-        a._brawlKiteT=(a._brawlKiteT||0)-dt;
-        if((a._brawlKiteTBackoff||0)<=0&&(a._brawlKiteT<=0||!a.path||!a.path.length)){
-          const rm=M.rooms[Math.floor(Math.random()*M.rooms.length)];
-          const sp=randIn(rm);walkTo(a,sp[0],sp[1]);
-          a._brawlKiteT=2.2;
-        }
-        stepMove(a,dt,moveSpeed(a));
+        brawlRoam(a,dt,'_brawlKiteT');
         return;
       }
       if(a.alien){
@@ -2186,7 +2248,8 @@
           if(d<bd){bd=d;tgt=h;}
         }
         if(!tgt){
-          if((a._brawlSupplyCD||0)<=0)brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlPathT',alienTurnDelayMul);
+          if((a._brawlSupplyCD||0)<=0&&brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlPathT',alienTurnDelayMul))return;
+          brawlRoam(a,dt,'_brawlPathT');
           return;
         }
         /* 物资箱权重低于击杀：仅当目标人类在追击半径外且未在蓄力时，顺手去拿最近的物资箱 */
@@ -2258,6 +2321,7 @@
             }
           }
         }
+        let didWalkTo=false;
         if(bd<3.2&&pathClear(a.x,a.y,tgt.x,tgt.y)&&!doorBlockedSegment(a.x,a.y,tgt.x,tgt.y)){
           a.path=[[tgt.x,tgt.y]];
         }else{
@@ -2265,14 +2329,16 @@
           if((a._brawlPathTBackoff||0)<=0&&(a._brawlPathT<=0||!a.path||!a.path.length)){
             a._brawlPathT=0.65*alienTurnDelayMul;
             walkTo(a,tgt.x,tgt.y);
+            didWalkTo=true;
           }
         }
+        const hadPath=!!(a.path&&a.path.length);
         const ox=a.x,oy=a.y;
         stepMove(a,dt,moveSpeed(a));
-        if((a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
+        if((didWalkTo||hadPath)&&(a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
           a.path=null;
           a._brawlPathT=Math.max(a._brawlPathT||0,0.45);
-          a._brawlPathTBackoff=Math.max(a._brawlPathTBackoff||0,0.45);
+          a._brawlPathTBackoff=0.45;
         }
       }else{
         if((a.doing||0)>0){
@@ -2288,10 +2354,15 @@
           threats.push({a:al,d});
           if(d<bd){bd=d;nearest=al;}
         }
-        if(!nearest){a._brawlAimT=0;a._brawlAimTgt=null;return;}
+        if(!nearest){
+          a._brawlAimT=0;a._brawlAimTgt=null;
+          if((a._brawlSupplyCD||0)<=0&&brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT',1.0))return;
+          brawlRoam(a,dt,'_brawlKiteT');
+          return;
+        }
         const range=(SKSanity.SHOT&&SKSanity.SHOT.range)||8;
         if(G.bioMode&&a._brawlUlt){
-          if((a._brawlUltSlashCD||0)<=0&&bd<=((SKSanity.BIO&&SKSanity.BIO.ultSlashRange)||2.0)){
+          if((a._brawlUltSlashCD||0)<=0&&bd<=((SKSanity.BIO&&SKSanity.BIO.ultSlashRange)||3.0)){
             ultHumanSlash(a);
           }else if((a._brawlBurstCD||0)<=0&&!(a._brawlBurst&&a._brawlBurst.left>0)&&bd<=range&&losNow(a.x,a.y,nearest.x,nearest.y)){
             startUltBurst(a,Math.atan2(nearest.y-a.y,nearest.x-a.x));
@@ -2339,6 +2410,7 @@
           if(brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT'))return;
         }
         a._brawlKiteT=(a._brawlKiteT||0)-dt;
+        let didWalkTo=false;
         if((a._brawlKiteTBackoff||0)<=0&&(a._brawlKiteT<=0||!a.path||!a.path.length||(dangerClose&&a._brawlKiteT<0.6))){
           let bestPt=null,bestScore=-1e9;
           for(const rm of M.rooms){
@@ -2364,15 +2436,17 @@
           }
           if(bestPt){
             walkTo(a,bestPt[0],bestPt[1]);
+            didWalkTo=true;
           }
           a._brawlKiteT=dangerClose?0.65:1.25;
         }
+        const hadPath=!!(a.path&&a.path.length);
         const ox=a.x,oy=a.y;
         stepMove(a,dt,moveSpeed(a));
-        if((a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
+        if((didWalkTo||hadPath)&&(a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
           a.path=null;
           a._brawlKiteT=Math.max(a._brawlKiteT||0,0.45);
-          a._brawlKiteTBackoff=Math.max(a._brawlKiteTBackoff||0,0.45);
+          a._brawlKiteTBackoff=0.45;
         }
       }
     }
@@ -2743,6 +2817,13 @@
           if(!G.pipePick&&!G.paused&&!G.meet&&!G.over&&!G.inspect&&!G.camView&&!G.sabPick&&!G.wheel&&!(me.stunT>0))openPipePick();
         }
       }
+      if(G.bioMode&&G._bPress&&!G._bPress.held&&me&&!me.alien&&me._brawlUlt&&me.alive&&!me.downed&&!me.detained){
+        const holdMs=Math.max(150,(((SKSanity.BIO&&SKSanity.BIO.ultBurstHoldSec)||0.5)*1000));
+        if(performance.now()-G._bPress.t>=holdMs){
+          G._bPress.held=true;
+          if(!G.paused&&!G.meet&&!G.over&&!G.inspect&&!(me.stunT>0))startUltBurst(me,shotAimAng(me));
+        }
+      }
       if(G.brawlMode&&me&&me._knifeCharge&&!me._knifeCharge.fired){
         if(!me.alive||me.downed||me.detained||!me.alien){me._knifeCharge=null;}
         else{
@@ -2941,7 +3022,7 @@
       /* 先扣刀再进 DEV 免伤分支：否则 AI 对 DEV 玩家能无限连刀，刀数永远用不掉
          （与「DEV 免伤也必须先扣子弹」同一口径） */
       killer.knife--;
-      if(G.brawlMode&&killer.alien)killer._brawlSwingCD=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeSwingCD)||1.0;
+      if(G.brawlMode&&killer.alien)killer._brawlSwingCD=(G.bioMode?(SKSanity.BIO&&SKSanity.BIO.knifeSwingCD):(SKSanity.BRAWL&&SKSanity.BRAWL.knifeSwingCD))||1.5;
       if(killer.alien&&(killer.knife|0)<1&&!(killer.knifeCD>0))killer.knifeCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60;
       if(G.simMode&&G.simStats)G.simStats.knives++;
       /* 1.5 秒红身：让目击者一眼认出刚出刀的人（纯表现，不改变判定） */
@@ -3682,8 +3763,8 @@
       if(k==='f'){rescue();return;}
       if(k==='h'){sabotage();return;}
       if(k==='b'){
-        if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!e.repeat){
-          if(!startUltBurst(G.me,shotAimAng(G.me)))shoot();
+        if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained){
+          if(!e.repeat&&!G._bPress)G._bPress={t:performance.now(),held:false};
           return;
         }
         shoot();return;
@@ -3699,6 +3780,14 @@
         if(!G.brawlMode||!G.me.alien||!G.me.alive||G.me.downed||G.me.detained)return;
         if(wp.held||G.pipePick)return;
         if(!brawlAlienDash(G.me)&&!G.spectMode&&(G.me._brawlDashCD||0)>0)toast('短期加速冷却中：还需 '+Math.ceil(G.me._brawlDashCD)+' 秒');
+        return;
+      }
+      if(k==='b'){
+        const bp=G._bPress;
+        if(!bp)return;
+        G._bPress=null;
+        if(!G.bioMode||!G.me||G.me.alien||!G.me._brawlUlt||!G.me.alive||G.me.downed||G.me.detained)return;
+        if(!bp.held)shoot();
         return;
       }
       if(!G.me._knifeCharge)return;
@@ -3992,6 +4081,11 @@
     }
     function applyBrawlKnifeHit(killer,v,vang){
       if(!v||!v.alive||v.downed)return false;
+      if(!G.spectMode&&v===G.me&&G.dev){
+        G.fx.push({type:'shield',x:v.x,y:v.y,t:0.5,dur:0.5});
+        toast('DEV 无敌：这一记飞刀没有生效');
+        return false;
+      }
       if((v._brawlInvulnT||0)>0){
         G.fx.push({type:'shield',x:v.x,y:v.y,t:0.5,dur:0.5});
         if(!G.spectMode&&v===G.me)toast('无敌中，免疫本次飞刀！');
@@ -4066,7 +4160,10 @@
     }
     function stab(){
       const me=G.me;
-      if(G.brawlMode&&me.alien&&(me._brawlSwingCD||0)>0)return;
+      if(G.brawlMode&&me.alien&&(me._brawlSwingCD||0)>0){
+        if(!G.spectMode)toast('出刀冷却中：还需 '+Math.max(0.1,me._brawlSwingCD).toFixed(1)+' 秒');
+        return;
+      }
       if(me.knife<1){toast(me.knifeCD>0?('利刃冷却中：还需 '+Math.ceil(me.knifeCD)+' 秒'):'利刃暂不可用');return;}
       let best=null,bd=1e9,botKind=null;
       for(const a of G.agents){
