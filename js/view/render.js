@@ -2156,6 +2156,7 @@
       }
       if(G.brawlMode&&G.brawlSupplies&&G.brawlSupplies.length){
         for(const sc of G.brawlSupplies){
+          if(G.brawlFog&&!G.dev&&!G.spectMode&&!visibleAt(sc.x,sc.y))continue;
           const sx=SX(sc.x), sy=SY(sc.y);
           const pulse=0.5+0.4*Math.sin((sc.t||0)*4.5);
           const hi=(sc.evo|0)>=2;   /* 第 60 秒起刷新：每次领取 +2 进化进度，黄色标识（+1 为绿色） */
@@ -2340,12 +2341,14 @@
       if(G.dev||G.spectMode||G.revealAll){
         const omniscient=!!(G.dev||G.spectMode);
         for(const a of G.agents){
+          const isHero=!!(G.bioMode&&a._brawlUlt&&a.alive&&!a.downed);
+          if(!omniscient&&G.brawlMode&&G.brawlFog&&a!==G.me&&!isHero&&!visibleAt(a.x,a.y))continue;
           const y=SY(a.y)-(a.alive&&!a.downed?1.55:0.9)*VIEW.s;
-          let txt=tagName(a)+(a.alien?' · 内鬼':' · 人类');
+          let txt=tagName(a)+(isHero?' · 人类英雄':(a.alien?' · 内鬼':' · 人类'));
           if(!a.alive)txt+=' · 幽灵';
           else if(a.downed)txt+=' · 濒死';
           else if(a.detained)txt+=' · 被擒';
-          const fg=a.alien?'#FF7B72':((!G.spectMode&&a===G.me)?'#F0C674':'#7FD3F0');
+          const fg=isHero?'#F0C674':(a.alien?'#FF7B72':((!G.spectMode&&a===G.me)?'#F0C674':'#7FD3F0'));
           const sp=labelSprite(txt,fg,'rgba(8,11,16,.82)');
           ctx.drawImage(sp.c,SX(a.x)-sp.w/2,y-sp.h/2,sp.w,sp.h);
           const bp=bodyPos(a);
@@ -2577,13 +2580,22 @@
       /* DEV / 终结者时刻 / 人鬼大战 / 经典局最后一名异形透视可见的其他席位（设计者模式连蓝图上的人点也不画） */
       if((G.dev||G.terminator||G.brawlMode||(!G.spectMode&&lastAlienEvo(G.me)))&&!G.designMode){
         const myAl=!!(G.me&&G.me.alien);
+        const fogStrict=!!(G.brawlMode&&G.brawlFog&&!G.dev&&!G.spectMode);
         for(const a of G.agents){
           if(a===G.me)continue;
+          const isHero=!!(G.bioMode&&a._brawlUlt&&a.alive&&!a.downed);
+          if(fogStrict&&!isHero)continue;
           if(!G.dev&&(!a.alive||a.downed))continue;
           const bp=bodyPos(a);
-          ctx.fillStyle=!a.alive?'rgba(127,211,240,.65)'
-            :(G.brawlMode?((!!a.alien!==myAl)?'#E0574F':'#4DA3FF'):(a.alien?'#E0574F':'#DDE3EC'));
-          ctx.beginPath();ctx.arc(x+(bp?bp[0]:a.x)*k,my+(bp?bp[1]:a.y)*k,G.brawlMode?2.2:1.7,0,7);ctx.fill();
+          const mx=x+(bp?bp[0]:a.x)*k, my2=my+(bp?bp[1]:a.y)*k;
+          if(isHero){
+            const hp=0.5+0.4*Math.sin(T*6);
+            ctx.strokeStyle='rgba(240,198,116,'+hp.toFixed(2)+')';ctx.lineWidth=1.2;
+            ctx.beginPath();ctx.arc(mx,my2,4.2,0,7);ctx.stroke();
+          }
+          ctx.fillStyle=isHero?'#F0C674':(!a.alive?'rgba(127,211,240,.65)'
+            :(G.brawlMode?((!!a.alien!==myAl)?'#E0574F':'#4DA3FF'):(a.alien?'#E0574F':'#DDE3EC')));
+          ctx.beginPath();ctx.arc(mx,my2,isHero?2.7:(G.brawlMode?2.2:1.7),0,7);ctx.fill();
         }
       }
       /* 自己 / 旁观相机：金色脉冲 */
@@ -2689,7 +2701,7 @@
           o.closePath();o.fill();
         };
         punch(HUMAN_LIGHT_R,Math.PI/3);
-        punch(me.alien?ALIEN_DARK_R:HUMAN_DARK_R,Math.PI*2);
+        punch((me.alien||(G.bioMode&&me._brawlUlt))?ALIEN_DARK_R:HUMAN_DARK_R,Math.PI*2);
         o.beginPath();o.arc(SX(ax),SY(ay),1.5*VIEW.s,0,7);o.fill();
       }
       o.globalCompositeOperation='source-over';

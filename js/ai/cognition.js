@@ -612,7 +612,7 @@
       if(!a)return false;
       /* maxD 只保留为调用方"我至少关心这么远"的历史参数，不再扩视野；
          AI 能不能看见只由 observerVisionAt 决定。 */
-      return observerVisionAt(a.x,a.y,a.alien,agentAimAng(a),x,y);
+      return observerVisionAt(a.x,a.y,a.alien||!!(G&&G.bioMode&&a._brawlUlt),agentAimAng(a),x,y);
     }
     function aiHear(kind,x,y,rad,extra){ const G=getG();
       if(!G||G.over||G.meet)return;

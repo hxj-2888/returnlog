@@ -197,6 +197,7 @@
   /* 对局模式（2026-11-22：经典局=trio 三形互认；单人局=classic 四形互不相识） */
   var pickedMode = 'trio';
   var pickedBrawlDur = 90;
+  var pickedBrawlFog = 0;
   function selectMode(el) {
     var m = el.getAttribute('data-mode');
     if (!m) return;
@@ -246,6 +247,13 @@
     if (d == null) return;
     pickedBrawlDur = parseInt(d, 10) || 0;
     document.querySelectorAll('[data-brawl-dur]').forEach(function (x) {
+      x.classList.toggle('sel', x === el);
+    });
+  }
+  function selectBrawlFog(el) {
+    var v = parseInt(el.getAttribute('data-brawl-fog'), 10);
+    pickedBrawlFog = (v === 1 || v === 2) ? v : 0;
+    document.querySelectorAll('[data-brawl-fog]').forEach(function (x) {
       x.classList.toggle('sel', x === el);
     });
   }
@@ -317,6 +325,7 @@
        role 决定玩家席位。旧入口 role='trio' 仍兼容（start 内部会兜成 trio 模式）。 */
     var md = mode || pickedMode || null;
     if (window.SKV3 && window.SKV3.setBrawlDur) window.SKV3.setBrawlDur(pickedBrawlDur);
+    if (window.SKV3 && window.SKV3.setBrawlFog) window.SKV3.setBrawlFog(pickedBrawlFog);
     if (window.SKV3) window.SKV3.start(role, roster, md);
     setTimeout(function () { apply(); syncSettings(); }, 0);
   }
@@ -327,6 +336,9 @@
     });
     document.querySelectorAll('[data-brawl-dur]').forEach(function (el) {
       el.addEventListener('click', function () { selectBrawlDur(el); });
+    });
+    document.querySelectorAll('[data-brawl-fog]').forEach(function (el) {
+      el.addEventListener('click', function () { selectBrawlFog(el); });
     });
   }
 

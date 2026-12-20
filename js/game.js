@@ -104,6 +104,7 @@
   /* 对局模式（2026-11-21）：classic = 15 人 4 形不互认；trio = 15 人 3 形互认 */
   let GAME_MODE = 'classic';
   let BRAWL_DUR_WANT = 90;
+  let BRAWL_FOG_WANT = 0; /* 0=明亮版(透视) 1=正常版(经典视野) 2=迷雾版(全船断电+经典视野) */
   /* 开始页传来的本局名单（玩家名 + 14 个 AI 名）。null = 用默认 15 名。 */
   let ROLE_ROSTER = null;
   function start(role, roster, mode) {
@@ -489,12 +490,12 @@
          /* pointDone：任务点 → 最近一次被完成的模拟时刻。异形"假装做任务"要避开
             已经被人做过的点（重复劳动本身就是破绽，见 SKSanity.DISGUISE.risk.donePoint）。 */
          pointDone:{}, terminator:false, revealAll:isBrawl,
-         brawlMode:isBrawl, bioMode:isBio, bioInfected:!isBio, bioInfectT:isBio?(BIOC.infectDelaySec||10):0, bioZeroSet:isBio?Array.from(bioZeroSet):[], bioUltShown:false,
+         brawlMode:isBrawl, bioMode:isBio, brawlFog:(isBrawl&&BRAWL_FOG_WANT>=1), brawlVis:(isBrawl?BRAWL_FOG_WANT:0), brawlBlackout:(isBrawl&&BRAWL_FOG_WANT===2), bioInfected:!isBio, bioInfectT:isBio?(BIOC.infectDelaySec||10):0, bioZeroSet:isBio?Array.from(bioZeroSet):[], bioUltShown:false,
          brawlEndless:isBrawlEndless, brawlDur:brawlDur, brawlT:isBrawlEndless?0:brawlDur, brawlKills:0, brawlLostHumans:0, brawlFrenzy:false, thrownKnives:[], _wPress:null,
          brawlSupplies:isBrawl?brawlSupplyTopUp([],BRW.supplyTotal||12,BRW.supplyEvoDefault||1):[], brawlSupplyT:BRW.supplyIntervalSec||15, brawlElapsed:0,
          /* 本局台词去重（pickLine 用）：键是模板，值是说过几次 */
          lineUsed:{},
-         lit:{},litBase:{},roomOut:{},blackout:false,vis:null,fogOn:!isBrawl,camMode:'follow',fx:[],waves:[],clickFx:null,lightState:0,
+         lit:{},litBase:{},roomOut:{},blackout:false,vis:null,fogOn:(!isBrawl||BRAWL_FOG_WANT>=1),camMode:'follow',fx:[],waves:[],clickFx:null,lightState:(isBrawl&&BRAWL_FOG_WANT===2)?2:0,
          corrLit:true,paused:false,pauseAt:0,pauseMeet:false,taskKey:'',camView:false,pipePick:null,powerFixed:false,
          secbotUsed:false,secbotUses:0,secbotDead:isBrawl,medbotUsed:false,medbotDead:isBrawl,medbotT:0,medbotCD:0,secbotT:0,
          medbotTarget:null,supplyCD:{ammo:0,med:0},
@@ -567,8 +568,9 @@
         G.t=G.brawlT||0;
         G.phase=SKClock.newPhase('night',performance.now(),(G.brawlEndless?9999:(G.brawlDur||90))*1000);
         if(!G.simMode){
-          if(G.bioMode)banner('生化模式 · 10 秒后爆发 3 名初始僵尸（'+(G.brawlEndless?'无尽守卫':('存活 '+(G.brawlDur||120)+' 秒即胜'))+'）',4.5);
-          else banner(G.brawlEndless?'人鬼大战 · 无尽守卫（全员明牌 · 竭力存活，击倒内鬼进化 +1）':('人鬼大战 · 全员明牌 · 人类存活 '+(G.brawlDur||90)+' 秒即胜（内鬼无限复活/1s1刀）'),4.5);
+          const fogTag=G.brawlBlackout?' · 迷雾版（全船断电）':(G.brawlFog?' · 正常版':' · 明亮版');
+          if(G.bioMode)banner('生化模式'+fogTag+' · 10 秒后爆发 3 名初始僵尸（'+(G.brawlEndless?'无尽守卫':('存活 '+(G.brawlDur||120)+' 秒即胜'))+'）',4.5);
+          else banner(G.brawlEndless?('人鬼大战'+fogTag+' · 无尽守卫（竭力存活，击倒内鬼进化 +1）'):('人鬼大战'+fogTag+' · 人类存活 '+(G.brawlDur||90)+' 秒即胜（内鬼无限复活/1s1刀）'),4.5);
         }
       }else if(TEST){
         G.t=NIGHT;
@@ -2237,10 +2239,11 @@
     }
     /* 人鬼大战 AI 权重：击杀 > 存活 > 物资箱 > 闲逛。
        物资箱只是略高于闲逛的低权重目标：人类无近距离威胁时去拿，内鬼无击杀目标/目标过远时去拿。 */
-    function nearestBrawlSupply(a){
+    function nearestBrawlSupply(a,requireVis){
       const list=(G&&G.brawlSupplies)||[];
       let best=null,bd=1e9;
       for(const sc of list){
+        if(requireVis&&!aiCanSee(a,sc.x,sc.y))continue;
         const d=Math.hypot(sc.x-a.x,sc.y-a.y);
         if(d<bd){bd=d;best=sc;}
       }
@@ -2295,7 +2298,8 @@
       if((a._brawlPathTBackoff||0)>0)a._brawlPathTBackoff=Math.max(0,a._brawlPathTBackoff-dt);
       if((a._brawlKiteTBackoff||0)>0)a._brawlKiteTBackoff=Math.max(0,a._brawlKiteTBackoff-dt);
       if(G.bioMode&&!G.bioInfected){
-        if((a._brawlSupplyCD||0)<=0&&brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT',1.0))return;
+        const supVis=nearestBrawlSupply(a,!!G.brawlFog);
+        if((a._brawlSupplyCD||0)<=0&&supVis&&brawlWalkToSupply(a,dt,supVis,'_brawlKiteT',1.0))return;
         brawlRoam(a,dt,'_brawlKiteT');
         return;
       }
@@ -2306,17 +2310,38 @@
         let tgt=null,bd=1e9;
         for(const h of G.agents){
           if(h.alien||!h.alive||h.downed)continue;
+          /* 人类英雄一旦出现，无论明亮/正常/迷雾哪一档，全员均知其位置 */
+          if(G.brawlFog&&!h._brawlUlt&&!aiCanSee(a,h.x,h.y))continue;
           const d=Math.hypot(h.x-a.x,h.y-a.y);
           if(d<bd){bd=d;tgt=h;}
         }
+        if(G.brawlFog){
+          if(tgt)a._brawlLastSeen={x:tgt.x,y:tgt.y,t:G.t||0};
+          else if(a._brawlLastSeen&&((G.t||0)-a._brawlLastSeen.t)>10)a._brawlLastSeen=null;
+        }
         if(!tgt){
-          if((a._brawlSupplyCD||0)<=0&&brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlPathT',alienTurnDelayMul))return;
+          if(G.brawlFog&&a._brawlLastSeen){
+            const lsd=Math.hypot(a._brawlLastSeen.x-a.x,a._brawlLastSeen.y-a.y);
+            if(lsd>1.2){
+              a._brawlPathT=(a._brawlPathT||0)-dt;
+              if((a._brawlPathTBackoff||0)<=0&&(a._brawlPathT<=0||!a.path||!a.path.length)){
+                a._brawlPathT=0.65*alienTurnDelayMul;
+                walkTo(a,a._brawlLastSeen.x,a._brawlLastSeen.y);
+              }
+              stepMove(a,dt,moveSpeed(a));
+              return;
+            }
+            a._brawlLastSeen=null;
+          }
+          const supVis=nearestBrawlSupply(a,!!G.brawlFog);
+          if((a._brawlSupplyCD||0)<=0&&supVis&&brawlWalkToSupply(a,dt,supVis,'_brawlPathT',alienTurnDelayMul))return;
           brawlRoam(a,dt,'_brawlPathT');
           return;
         }
         /* 物资箱权重低于击杀：仅当目标人类在追击半径外且未在蓄力时，顺手去拿最近的物资箱 */
         if(bd>((SKSanity.BRAWL&&SKSanity.BRAWL.aiSupplyAlienChaseR)||10)&&(a._brawlSupplyCD||0)<=0&&!(a._knifeCharge&&!a._knifeCharge.fired)){
-          if(brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlPathT',alienTurnDelayMul))return;
+          const supVis=nearestBrawlSupply(a,!!G.brawlFog);
+          if(supVis&&brawlWalkToSupply(a,dt,supVis,'_brawlPathT',alienTurnDelayMul))return;
         }
         /* AI 与玩家同权使用短期加速：目标在追击半径内且未贴身时开启（冷却 15s 与玩家共用同一配置） */
         if(bd>2&&bd<=((SKSanity.BRAWL&&SKSanity.BRAWL.aiDashUseRange)||14)&&(a._brawlDashCD||0)<=0)brawlAlienDash(a);
@@ -2412,13 +2437,15 @@
         let nearest=null,bd=1e9;
         for(const al of G.agents){
           if(!al.alien||!al.alive||al.downed)continue;
+          if(G.brawlFog&&!aiCanSee(a,al.x,al.y))continue;
           const d=Math.hypot(al.x-a.x,al.y-a.y);
           threats.push({a:al,d});
           if(d<bd){bd=d;nearest=al;}
         }
         if(!nearest){
           a._brawlAimT=0;a._brawlAimTgt=null;
-          if((a._brawlSupplyCD||0)<=0&&brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT',1.0))return;
+          const supVis=nearestBrawlSupply(a,!!G.brawlFog);
+          if((a._brawlSupplyCD||0)<=0&&supVis&&brawlWalkToSupply(a,dt,supVis,'_brawlKiteT',1.0))return;
           brawlRoam(a,dt,'_brawlKiteT');
           return;
         }
@@ -2472,6 +2499,7 @@
           let mate=null,md=10.5;
           for(const h of G.agents){
             if(h===a||h.alien||!h.alive||!h.downed||h.draggedBy!=null)continue;
+            if(G.brawlFog&&!aiCanSee(a,h.x,h.y))continue;
             const d=Math.hypot(h.x-a.x,h.y-a.y);
             if(d<md){md=d;mate=h;}
           }
@@ -2496,7 +2524,8 @@
         /* 物资箱权重低于击杀/存活：只有脱离近距离威胁且内鬼在安全距离外时，才把物资箱当作闲逛的替代目标 */
         const safeR=(SKSanity.BRAWL&&SKSanity.BRAWL.aiSupplyHumanSafeR)||8.5;
         if(!dangerClose&&bd>=safeR&&(a._brawlSupplyCD||0)<=0){
-          if(brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT'))return;
+          const supVis=nearestBrawlSupply(a,!!G.brawlFog);
+          if(supVis&&brawlWalkToSupply(a,dt,supVis,'_brawlKiteT'))return;
         }
         a._brawlKiteT=(a._brawlKiteT||0)-dt;
         let didWalkTo=false;
@@ -4916,9 +4945,9 @@
       return null;
     }
     function visibleAt(x,y){
-      if(G.dev||!G.fogOn||G.brawlMode||!G.me.alive||(!G.spectMode&&lastAlienEvo(G.me)))return true;
+      if(G.dev||!G.fogOn||(G.brawlMode&&!G.brawlFog)||!G.me.alive||(!G.spectMode&&lastAlienEvo(G.me)))return true;
       const me=G.me;
-      return observerVisionAt(me.x,me.y,me.alien,
+      return observerVisionAt(me.x,me.y,me.alien||!!(G.bioMode&&me._brawlUlt),
         Math.atan2(G.aimY-me.y,G.aimX-me.x),x,y);
     }
     function canSee(a){
@@ -6117,5 +6146,5 @@
   bindEntry();
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bindEntry);
 
-  global.SKV3 = { start: start, stop: stop, isOpen: function () { return booted; }, setBrawlDur: function (d) { BRAWL_DUR_WANT = Number(d) || 0; return BRAWL_DUR_WANT; } };
+  global.SKV3 = { start: start, stop: stop, isOpen: function () { return booted; }, setBrawlDur: function (d) { BRAWL_DUR_WANT = Number(d) || 0; return BRAWL_DUR_WANT; }, setBrawlFog: function (f) { const n=(f===true)?1:parseInt(f,10); BRAWL_FOG_WANT = (n===1||n===2)?n:0; return BRAWL_FOG_WANT; } };
 })(window);
