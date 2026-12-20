@@ -2266,7 +2266,7 @@
           tickDoing(a,dt);
           return;
         }
-        const aimDelay=Math.max(0,(SKSanity.BRAWL&&SKSanity.BRAWL.aiHumanAimDelaySec!=null)?SKSanity.BRAWL.aiHumanAimDelaySec:0.15);
+        const aimDelay=Math.max(0,(SKSanity.BRAWL&&SKSanity.BRAWL.aiHumanAimDelaySec!=null)?SKSanity.BRAWL.aiHumanAimDelaySec:0.25);
         const threats=[];
         let nearest=null,bd=1e9;
         for(const al of G.agents){
@@ -2284,7 +2284,7 @@
             startUltBurst(a,Math.atan2(nearest.y-a.y,nearest.x-a.x));
           }
         }
-        /* 瞄准延迟（2026-12-19）：持续锁定同一目标并保持视线 0.15s 后才开枪；换目标/丢失视线则重新计时 */
+        /* 瞄准延迟（2026-12-20）：持续锁定同一目标并保持视线 0.25s 后才开枪；换目标/丢失视线则重新计时 */
         if((a.bullet|0)>0&&bd<=range&&losNow(a.x,a.y,nearest.x,nearest.y)){
           if(a._brawlAimTgt!==nearest.i){a._brawlAimTgt=nearest.i;a._brawlAimT=0;}
           a._brawlAimT=(a._brawlAimT||0)+dt;
