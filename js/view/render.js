@@ -1720,7 +1720,8 @@
           if(!_mobHud){
             const nearItem=items.slice().sort((a,b)=>
               Math.hypot(a.x-me.x,a.y-me.y)-Math.hypot(b.x-me.x,b.y-me.y))[0];
-            const label=items.length>1?('[W] 选择交互 · '+items.length+' 项'):items[0].pill;
+            const _isW=!!(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd');
+            const label=items.length>1?('['+(_isW?'E':'W')+'] 选择交互 · '+items.length+' 项'):items[0].pill;
             pill(label,SX(nearItem.x),SY(nearItem.y)-2.4*VIEW.s,nearItem.accent,nearItem.fg);
           }
         }else{
@@ -1751,7 +1752,7 @@
           if(nb){
             const bp=bodyPos(nb);
             if(bp&&visibleAt(bp[0],bp[1])){
-              const lbl=nb.alive?'[R] 报告 · [S] 查看伤情 · [D] 收尸 · [F] 施救':'[R] 报告 · [S] 搜尸取物资 · [D] 收尸';
+              const lbl=nb.alive?'[R] 报告 · [C] 查看伤情 · [X] 收尸 · [F] 施救':'[R] 报告 · [C] 搜尸取物资 · [X] 收尸';
               pill(lbl,SX(bp[0]),SY(bp[1])-1.15*VIEW.s,'rgba(255,176,32,.85)','#FFE0A3');
             }
           }
@@ -2063,6 +2064,8 @@
           const BRW=(typeof SKSanity!=='undefined'&&SKSanity.BRAWL)||{};
           const BIO=(typeof SKSanity!=='undefined'&&SKSanity.BIO)||{};
           const sLeft=v=>Math.max(0,Math.ceil(v||0));
+          const _isW=!!(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd');
+          const _kUse='E', _kAtk=_isW?'右键/Q':'Q', _kSht=_isW?'左键/空格':'空格';
           const rows=[];
           if(!a.alien){
             const hpMax=Math.max(1,(a._brawlHpMax|0)||1);
@@ -2077,8 +2080,8 @@
               if(!G.bioMode)rows.push({k:'医疗包',v:(a.medkit|0)>0?((a.medkit|0)+'/'+medMax+((a.medkit|0)<medMax?('（'+sLeft(a._brawlMedT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._brawlMedT)+'s'),ready:(a.medkit|0)>0,cd:(a.medkit|0)<=0});
             }
             if(G.bioMode&&a._brawlUlt){
-              rows.push({k:'横扫[A]',v:(a._brawlUltSlashCD||0)>0?('冷却 '+sLeft(a._brawlUltSlashCD)+'s'):'就绪（3格/伤3/眩晕2s）',ready:(a._brawlUltSlashCD||0)<=0,cd:(a._brawlUltSlashCD||0)>0});
-              rows.push({k:'扫射[长按B]',v:(a._brawlBurst&&a._brawlBurst.left>0)?('扫射中 剩'+a._brawlBurst.left+'发'):((a._brawlBurstCD||0)>0?('冷却 '+sLeft(a._brawlBurstCD)+'s'):'就绪（长按0.5s·8发/8格）'),ready:!(a._brawlBurst&&a._brawlBurst.left>0)&&(a._brawlBurstCD||0)<=0,cd:(a._brawlBurstCD||0)>0});
+              rows.push({k:'横扫['+_kAtk+']',v:(a._brawlUltSlashCD||0)>0?('冷却 '+sLeft(a._brawlUltSlashCD)+'s'):'就绪（3格/伤3/眩晕2s）',ready:(a._brawlUltSlashCD||0)<=0,cd:(a._brawlUltSlashCD||0)>0});
+              rows.push({k:'扫射[长按'+_kSht+']',v:(a._brawlBurst&&a._brawlBurst.left>0)?('扫射中 剩'+a._brawlBurst.left+'发'):((a._brawlBurstCD||0)>0?('冷却 '+sLeft(a._brawlBurstCD)+'s'):'就绪（长按0.5s·8发/8格）'),ready:!(a._brawlBurst&&a._brawlBurst.left>0)&&(a._brawlBurstCD||0)<=0,cd:(a._brawlBurstCD||0)>0});
             }
             if((a._brawlInvulnT||0)>0)rows.push({k:'无敌',v:'剩余 '+sLeft(a._brawlInvulnT)+'s',ready:true,cd:false});
             const regenNow=G.bioMode
@@ -2089,26 +2092,26 @@
             const hpMax=Math.max(1,(a._brawlHpMax|0)||1);
             const hpCur=Math.max(0,Math.min(hpMax,a._brawlHp==null?hpMax:(a._brawlHp|0)));
             rows.push({k:'生命',v:hpCur+'/'+hpMax,ready:hpCur>0,cd:hpCur===1&&hpMax>1});
-            if((a._brawlDashT||0)>0)rows.push({k:'冲刺[W短]',v:'加速中 '+sLeft(a._brawlDashT)+'s',ready:true,cd:false});
-            else if((a._brawlDashCD||0)>0)rows.push({k:'冲刺[W短]',v:'冷却 '+sLeft(a._brawlDashCD)+'s',ready:false,cd:true});
+            if((a._brawlDashT||0)>0)rows.push({k:'冲刺['+_kUse+'短]',v:'加速中 '+sLeft(a._brawlDashT)+'s',ready:true,cd:false});
+            else if((a._brawlDashCD||0)>0)rows.push({k:'冲刺['+_kUse+'短]',v:'冷却 '+sLeft(a._brawlDashCD)+'s',ready:false,cd:true});
             else {
               const dashCD=G.bioMode
                 ?Math.round(((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15)*((a._brawlEvo|0)>=(BIO.zombieEvoNeed2||6)?((BIO.zombieEvo6CDMul)||0.8):1))
                 :(((a._brawlEvo|0)>=((BRW.alienEvoNeedT2!=null)?BRW.alienEvoNeedT2:6))?((BRW.alienDashEvolvedCDSec!=null)?BRW.alienDashEvolvedCDSec:10):((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15));
-              rows.push({k:'冲刺[W短]',v:'就绪（冷却'+dashCD+'s）',ready:true,cd:false});
+              rows.push({k:'冲刺['+_kUse+'短]',v:'就绪（冷却'+dashCD+'s）',ready:true,cd:false});
             }
             {
               const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
               const pcd=a._pipeCD||0;
-              rows.push({k:'地道[W长]',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
+              rows.push({k:'地道['+_kUse+'长]',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
             }
-            if((a._brawlSwingCD||0)>0)rows.push({k:'出刀[A]',v:'冷却 '+Math.max(0.1,a._brawlSwingCD).toFixed(1)+'s',ready:false,cd:true});
-            else rows.push({k:'出刀[A]',v:'就绪（1.5s）',ready:true,cd:false});
+            if((a._brawlSwingCD||0)>0)rows.push({k:'出刀['+_kAtk+']',v:'冷却 '+Math.max(0.1,a._brawlSwingCD).toFixed(1)+'s',ready:false,cd:true});
+            else rows.push({k:'出刀['+_kAtk+']',v:'就绪（1.5s）',ready:true,cd:false});
             if(a._knifeCharge&&!a._knifeCharge.fired){
               const holdNeed=(BRW.knifeThrowHoldSec||1.5);
-              rows.push({k:'飞刀[长按A]',v:'蓄力 '+sLeft(holdNeed-(a._knifeCharge.t||0))+'s',ready:false,cd:true});
-            }else if((a._brawlThrowCD||0)>0)rows.push({k:'飞刀[长按A]',v:'冷却 '+sLeft(a._brawlThrowCD)+'s',ready:false,cd:true});
-            else rows.push({k:'飞刀[长按A]',v:'就绪',ready:true,cd:false});
+              rows.push({k:'飞刀[长按'+_kAtk+']',v:'蓄力 '+sLeft(holdNeed-(a._knifeCharge.t||0))+'s',ready:false,cd:true});
+            }else if((a._brawlThrowCD||0)>0)rows.push({k:'飞刀[长按'+_kAtk+']',v:'冷却 '+sLeft(a._brawlThrowCD)+'s',ready:false,cd:true});
+            else rows.push({k:'飞刀[长按'+_kAtk+']',v:'就绪',ready:true,cd:false});
             if((a._brawlShield|0)>0)rows.push({k:'护盾',v:'×'+(a._brawlShield|0),ready:true,cd:false});
             if(a.downed)rows.push({k:'复活',v:(a._brawlRespawnT!=null?('等待 '+sLeft(a._brawlRespawnT)+'s'):'等待复活'),ready:false,cd:true});
           }

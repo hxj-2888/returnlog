@@ -281,8 +281,8 @@
   <div id="dmgline" class="hide"></div>
   <div id="devline" class="hide">DEV <b>无敌 · 全知</b> · 断言 <b id="inv">0</b> 失败</div>
 </div>
-<div id="tip">移动=点击地面 · W 交互（多目标按 1-9 选择） · R 报告 · S 搜尸 · D 拖/放 · F 施救/自救 · B 开枪 · ESC 暂停</div>
-<div id="dragtag" class="hide" title="点击或按 D 放下">拖拽中 · 按 D 或点这里放下</div>
+<div id="tip">移动=点击地面/WASD · 瞄准=鼠标 · E 交互（多目标按 1-9 选择） · R 报告 · C 搜尸 · X 拖/放 · F 施救/自救 · 空格 开枪 · Q 出刀 · Z 破坏 · ESC 暂停</div>
+<div id="dragtag" class="hide" title="点击或按 X 放下">拖拽中 · 按 X 或点这里放下</div>
 <div id="invfail" class="hide"></div>
 <div id="dev" class="hide">
   <div class="dt"><span>DEV · 全知总览</span><span class="dt2">F2 关闭 · 攻击与驱逐对你无效 · 尸体信息显示凶手 · 每人资源见卡片</span></div>

@@ -252,7 +252,7 @@
       if(a===G.me&&!G.spectMode){
         G.drag=v.i;
         const tag=document.getElementById('dragtag'); if(tag)tag.classList.remove('hide');
-        if(!silent){SND.drag(0.7);hear(a.x,a.y,'drag',0.8);toast('拖拽 '+v.name+' · 移动变慢，再按 D 放下');}
+        if(!silent){SND.drag(0.7);hear(a.x,a.y,'drag',0.8);toast('拖拽 '+v.name+' · 移动变慢，再按 X 放下');}
       }
       if(!silent){
         const bp=bodyPos(v);
