@@ -1586,6 +1586,26 @@
       shortfall: +(Math.max(0, need - dt)).toFixed(2) };
   }
 
+  /* 计分与战绩单配置（2026-12-20 用户确认上线） */
+  const SCORE = {
+    dmg: 2,
+    killAlien: 6,
+    killHuman: 10,
+    crate: 3,
+    revive: 8,
+    ult: 5,
+    surviveTickSec: 15,
+    survivePts: 1,
+    task: 4,
+    ghostTask: 3,
+    hardTask: 6,
+    search: 3,
+    sab: 5,
+    voteOk: 10,
+    voteBad: -4,
+    win: 15,
+  };
+
   global.SKSanity = {
     TRAIT_GAIN,
     clamp, witnessWeight, escapeCost, exposure,
@@ -1594,7 +1614,7 @@
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
-    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO,
+    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, SCORE,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };
 })(window);

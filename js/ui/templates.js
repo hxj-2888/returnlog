@@ -383,6 +383,7 @@
   <h2 id="e-t">结束</h2><div class="sub" id="e-s"></div>
   <!-- 结算页不再只给一行字（2026-11-03 调研报告 P1-4）：
        身份表 + 投票矩阵都在事件流里，只差渲染；点「复盘」仍是完整时间轴。 -->
+  <div class="eblk"><div class="eh">本局战绩单</div><div id="e-score" class="etbl" style="max-height:260px;overflow:auto"></div></div>
   <div class="eblk"><div class="eh">本局身份</div><div id="e-ids" class="etbl"></div></div>
   <div class="eblk"><div class="eh">谁投了谁</div><div id="e-votes" class="etbl"></div></div>
   <div class="btns"><button class="p" id="e-r">再来一局</button>
