@@ -1493,6 +1493,7 @@
         ctx.fillText(resTag,x-w/2+7+wNo+5+wNm+wRole+2,y+0.5);
       }
       ctx.restore();
+      return y;
     }
 
     /* 任务目标高亮（2026-11-02 重做）：**红色包边沿物体轮廓 + 呼吸闪烁**。
@@ -1876,28 +1877,27 @@
         if(!G.dev){
           const cw=(im&&im.naturalWidth?im.naturalWidth/4:96),ch=(im&&im.naturalHeight?im.naturalHeight/5:160);
           const topY=SY(a.y)-(ready(im)?(1.25*VIEW.s*ch/cw)*0.86:0)-9;
-          drawNameTag(a,SX(a.x),topY,!G.spectMode&&a===me);
-          /* 分格血条（2026-12-20）：乱斗/生化模式下在每个存活玩家名牌下方画分格血条，一眼读清血量与终极人类/高阶僵尸上限 */
+          const tagY=drawNameTag(a,SX(a.x),topY,!G.spectMode&&a===me);
+          /* 分格血条（2026-12-20）：固定总宽 58px 画在名牌正上方（绝不遮挡名字），
+             血量上限提升时在同一总宽内均分成更多格（1→整条，2→两格，5→五格） */
           if(G.brawlMode&&a.alive&&!a.downed){
             const hpMax=Math.max(1,(a._brawlHpMax|0)||1);
             const hpCur=Math.max(0,Math.min(hpMax,a._brawlHp==null?hpMax:(a._brawlHp|0)));
-            const gap=2;
-            const barW=Math.min(62,Math.max(30,hpMax*11+(hpMax-1)*gap));
-            const barH=6;
+            const barW=58, barH=6, gap=hpMax>1?2:0;
             const bx=SX(a.x)-barW/2;
-            const by=topY-1;
+            const by=(tagY!=null?tagY:topY)-7.5-barH-3;
             const segW=(barW-(hpMax-1)*gap)/hpMax;
             const isFoe=!!a.alien!==!!(me&&me.alien);
             const fillCol=a._brawlUlt?'#FBBF24':(isFoe?'#F87171':'#4ADE80');
             ctx.save();
-            ctx.fillStyle='rgba(8,12,18,.82)';
+            ctx.fillStyle='rgba(8,12,18,.84)';
             ctx.beginPath();ctx.roundRect(bx-1.5,by-1.5,barW+3,barH+3,3);ctx.fill();
-            ctx.strokeStyle=(a._brawlShield|0)>0?'rgba(255,170,110,.95)':'rgba(255,255,255,.22)';
+            ctx.strokeStyle=(a._brawlShield|0)>0?'rgba(255,170,110,.95)':'rgba(255,255,255,.24)';
             ctx.lineWidth=1;
             ctx.stroke();
             for(let hi=0;hi<hpMax;hi++){
               const sx=bx+hi*(segW+gap);
-              ctx.fillStyle=hi<hpCur?fillCol:'rgba(30,41,59,.85)';
+              ctx.fillStyle=hi<hpCur?fillCol:'rgba(30,41,59,.88)';
               ctx.fillRect(sx,by,segW,barH);
             }
             ctx.restore();
