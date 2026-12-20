@@ -199,12 +199,37 @@
       }
       return;
     }
-    pickedMode = (m === 'trio') ? 'trio' : (m === 'brawl' ? 'brawl' : 'classic');
+    pickedMode = (m === 'trio') ? 'trio' : (m === 'brawl' ? 'brawl' : (m === 'bio' ? 'bio' : 'classic'));
     document.querySelectorAll('[data-mode]').forEach(function (x) {
       x.classList.toggle('sel', x === el);
     });
     var durBox = $('home-brawl-dur');
-    if (durBox) durBox.hidden = (pickedMode !== 'brawl');
+    if (durBox) {
+      durBox.hidden = (pickedMode !== 'brawl' && pickedMode !== 'bio');
+      if (pickedMode === 'bio' || pickedMode === 'brawl') {
+        var capEl = $('home-brawl-dur-cap');
+        if (capEl) capEl.textContent = pickedMode === 'bio' ? '生 化 模 式 · 存 活 时 长' : '人 鬼 大 战 · 存 活 时 长';
+        var defs = pickedMode === 'bio'
+          ? [{ d: '90', t: '90 秒', s: '速战节奏' }, { d: '120', t: '120 秒', s: '标准模式' }, { d: '150', t: '150 秒', s: '持久防守' }, { d: '0', t: '无尽守卫', s: '极限存活 · 击倒计数' }]
+          : [{ d: '60', t: '60 秒', s: '速战节奏' }, { d: '90', t: '90 秒', s: '标准模式' }, { d: '120', t: '120 秒', s: '持久防守' }, { d: '0', t: '无尽守卫', s: '极限存活 · 击倒计数' }];
+        var btns = durBox.querySelectorAll('[data-brawl-dur]');
+        var foundSel = false;
+        btns.forEach(function (b, idx) {
+          var cfg = defs[idx]; if (!cfg) return;
+          b.setAttribute('data-brawl-dur', cfg.d);
+          var bi = b.querySelector('b'), si = b.querySelector('span');
+          if (bi) bi.textContent = cfg.t;
+          if (si) si.textContent = cfg.s;
+          var match = (String(pickedBrawlDur) === cfg.d);
+          b.classList.toggle('sel', match);
+          if (match) foundSel = true;
+        });
+        if (!foundSel && btns[1]) {
+          pickedBrawlDur = parseInt(defs[1].d, 10) || 0;
+          btns[1].classList.add('sel');
+        }
+      }
+    }
   }
   function selectBrawlDur(el) {
     var d = el.getAttribute('data-brawl-dur');

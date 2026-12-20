@@ -1878,15 +1878,20 @@
           const topY=SY(a.y)-(ready(im)?(1.25*VIEW.s*ch/cw)*0.86:0)-9;
           drawNameTag(a,SX(a.x),topY,!G.spectMode&&a===me);
         }
-        if(G.brawlMode&&!a.alien&&((a._brawlShield|0)>0||(a._brawlInvulnT||0)>0)){
-          ctx.strokeStyle=(a._brawlInvulnT||0)>0?'rgba(255,255,255,.92)':'rgba(100,220,255,.85)';
-          ctx.lineWidth=(a._brawlInvulnT||0)>0?2.6:1.8;
+        if(G.brawlMode&&!a.alien&&(a._brawlInvulnT||0)>0){
+          ctx.strokeStyle='rgba(255,255,255,.92)';
+          ctx.lineWidth=2.6;
           ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),15,0,7);ctx.stroke();
         }
         if(G.brawlMode&&a.alien&&(a._brawlShield|0)>0){
           ctx.strokeStyle='rgba(255,140,100,.9)';
           ctx.lineWidth=2.0;
           ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),15,0,7);ctx.stroke();
+        }
+        if(G.brawlMode&&a.alien&&(a._brawlDashT||0)>0){
+          ctx.strokeStyle='rgba(240,198,116,.85)';
+          ctx.lineWidth=1.6;
+          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),23,0,7);ctx.stroke();
         }
         if(a===me&&!G.spectMode){ctx.strokeStyle='rgba(240,198,116,.7)';ctx.lineWidth=1.4;
           ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),11,0,7);ctx.stroke();}
@@ -1903,6 +1908,111 @@
           ctx.beginPath();ctx.moveTo(SX(a.x),SY(a.y));
           ctx.lineTo(SX(a.x+Math.cos(cAng)*9),SY(a.y+Math.sin(cAng)*9));
           ctx.stroke();ctx.restore();
+        }
+        /* 人物旁冷却条（2026-12-19 用户裁定）：玩家角色的全部可用动作与冷却直接写在角色右侧，
+           不用来回看顶部 HUD；冷却中显示倒计时，就绪为绿色，蓄力/等待为红色。 */
+        if(G.brawlMode&&a===me&&!G.spectMode&&!G.designMode){
+          const BRW=(typeof SKSanity!=='undefined'&&SKSanity.BRAWL)||{};
+          const BIO=(typeof SKSanity!=='undefined'&&SKSanity.BIO)||{};
+          const sLeft=v=>Math.max(0,Math.ceil(v||0));
+          const rows=[];
+          if(!a.alien){
+            const bMax=G.bioMode?((a._brawlUlt||(a._brawlEvo|0)>=(BIO.evoNeed1||3))?(BIO.bulletMaxEvo3||2):(BIO.bulletMaxBase||1)):(BRW.bulletMax||2);
+            const medMax=BRW.medMax||2;
+            if(a.downed){
+              rows.push({k:'复活',v:(a._brawlRevivesLeft|0)>0?('等待 '+sLeft(a._brawlRespawnT==null?(BRW.humanRespawnSec||4):a._brawlRespawnT)+'s'):'已用尽',ready:false,cd:(a._brawlRevivesLeft|0)>0});
+            }else{
+              rows.push({k:'弹',v:(a.bullet|0)>0?((a.bullet|0)+'/'+bMax+((a.bullet|0)<bMax?(' '+sLeft(a._brawlBulletT)+'s'):'')):('恢复 '+sLeft(a._brawlBulletT)+'s'),ready:(a.bullet|0)>0,cd:false});
+              if(!G.bioMode)rows.push({k:'药',v:(a.medkit|0)>0?((a.medkit|0)+'/'+medMax+((a.medkit|0)<medMax?(' '+sLeft(a._brawlMedT)+'s'):'')):('恢复 '+sLeft(a._brawlMedT)+'s'),ready:(a.medkit|0)>0,cd:false});
+            }
+            if(G.bioMode&&a._brawlUlt){
+              rows.push({k:'横扫[A]',v:(a._brawlUltSlashCD||0)>0?('冷却 '+sLeft(a._brawlUltSlashCD)+'s'):'就绪',ready:(a._brawlUltSlashCD||0)<=0,cd:(a._brawlUltSlashCD||0)>0});
+              rows.push({k:'扫射[B]',v:(a._brawlBurst&&a._brawlBurst.left>0)?('剩'+a._brawlBurst.left+'发'):((a._brawlBurstCD||0)>0?('冷却 '+sLeft(a._brawlBurstCD)+'s'):'就绪'),ready:!(a._brawlBurst&&a._brawlBurst.left>0)&&(a._brawlBurstCD||0)<=0,cd:(a._brawlBurstCD||0)>0});
+            }
+            if((a._brawlInvulnT||0)>0)rows.push({k:'无敌',v:sLeft(a._brawlInvulnT)+'s',ready:true,cd:false});
+            const regenNow=G.bioMode
+              ?((a._brawlUlt||(a._brawlEvo|0)>=(BIO.evoNeed3||9))?(BIO.bulletRegenEvo9Sec||3):((a._brawlEvo|0)>=(BIO.evoNeed2||6)?(BIO.bulletRegenEvo6Sec||6):(BIO.bulletRegenBaseSec||10)))
+              :(a._brawlEvoDone?((BRW.humanT2BulletRegenSec!=null)?BRW.humanT2BulletRegenSec:1.5):(a._brawlEvoT1?((BRW.humanT1BulletRegenSec!=null)?BRW.humanT1BulletRegenSec:2):(BRW.bulletRegenSec||3)));
+            rows.push({k:'回充',v:regenNow+'s',ready:true,cd:false});
+          }else{
+            if((a._brawlDashT||0)>0)rows.push({k:'冲刺[W短]',v:'加速 '+sLeft(a._brawlDashT)+'s',ready:true,cd:false});
+            else if((a._brawlDashCD||0)>0)rows.push({k:'冲刺[W短]',v:'冷却 '+sLeft(a._brawlDashCD)+'s',ready:false,cd:true});
+            else {
+              const dashCD=G.bioMode
+                ?Math.round(((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15)*((a._brawlEvo|0)>=(BIO.zombieEvoNeed2||6)?((BIO.zombieEvo6CDMul)||0.8):1))
+                :(((a._brawlEvo|0)>=((BRW.alienEvoNeedT2!=null)?BRW.alienEvoNeedT2:6))?((BRW.alienDashEvolvedCDSec!=null)?BRW.alienDashEvolvedCDSec:10):((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15));
+              rows.push({k:'冲刺[W短]',v:'就绪 '+dashCD+'s',ready:true,cd:false});
+            }
+            {
+              const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
+              const pcd=a._pipeCD||0;
+              rows.push({k:'地道[W长]',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
+            }
+            if(a._knifeCharge&&!a._knifeCharge.fired){
+              const holdNeed=(BRW.knifeThrowHoldSec||1.5);
+              rows.push({k:'飞刀[A]',v:'蓄力 '+sLeft(holdNeed-(a._knifeCharge.t||0))+'s',ready:false,cd:true});
+            }else if((a._brawlThrowCD||0)>0)rows.push({k:'飞刀[A]',v:'冷却 '+sLeft(a._brawlThrowCD)+'s',ready:false,cd:true});
+            else rows.push({k:'飞刀[A]',v:'就绪',ready:true,cd:false});
+            if((a._brawlShield|0)>0)rows.push({k:'护盾',v:'×'+(a._brawlShield|0),ready:true,cd:false});
+            if(a.downed)rows.push({k:'复活',v:(a._brawlRespawnT!=null?('等待 '+sLeft(a._brawlRespawnT)+'s'):'等待复活'),ready:false,cd:true});
+          }
+          if(rows.length){
+            const bx=SX(a.x)+20, by0=SY(a.y)-8;
+            ctx.save();
+            ctx.font='600 10px system-ui';
+            ctx.textAlign='left';ctx.textBaseline='middle';
+            const padX=5, rowH=14;
+            for(let ri=0;ri<rows.length;ri++){
+              const r=rows[ri], txt=r.k+' '+r.v;
+              const w=ctx.measureText(txt).width+padX*2;
+              const y=by0+ri*rowH;
+              ctx.fillStyle='rgba(8,12,18,.80)';
+              ctx.beginPath();ctx.roundRect(bx,y-6.5,w,13,4);ctx.fill();
+              ctx.strokeStyle=r.cd?'rgba(255,140,120,.6)':(r.ready?'rgba(99,224,168,.7)':'rgba(160,170,185,.45)');
+              ctx.lineWidth=1;ctx.stroke();
+              ctx.fillStyle=r.cd?'#FFB3AC':(r.ready?'#BFF5DF':'#CBD5E1');
+              ctx.fillText(txt,bx+padX,y+0.5);
+            }
+            ctx.restore();
+          }
+        }
+      }
+      /* 内鬼复活预计位置（2026-12-19 用户裁定）：倒地等待复活的期间，在预定复活点画红圈 + 倒计时 */
+      if(G.brawlMode&&!G.spectMode&&G.agents){
+        for(const a of G.agents){
+          if(!a.alien||(a.alive&&!a.downed)||!a._brawlRespawnPt)continue;
+          const rp=a._brawlRespawnPt, rx=SX(rp.x), ry=SY(rp.y);
+          const pulse=0.55+0.35*Math.sin(T*6+a.i);
+          ctx.save();
+          ctx.strokeStyle='rgba(255,70,70,'+pulse.toFixed(2)+')';
+          ctx.fillStyle='rgba(255,70,70,.10)';
+          ctx.lineWidth=2.2;
+          ctx.beginPath();ctx.arc(rx,ry,16,0,7);ctx.fill();ctx.stroke();
+          ctx.beginPath();ctx.arc(rx,ry,4,0,7);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(rx-22,ry);ctx.lineTo(rx+22,ry);ctx.moveTo(rx,ry-22);ctx.lineTo(rx,ry+22);ctx.stroke();
+          ctx.fillStyle='rgba(255,120,110,.95)';ctx.font='600 10px system-ui';ctx.textAlign='center';
+          ctx.fillText('内鬼复活 '+Math.max(0,Math.ceil(a._brawlRespawnT||0))+'s',rx,ry-24);
+          ctx.restore();
+        }
+      }
+      if(G.brawlMode&&G.brawlSupplies&&G.brawlSupplies.length){
+        for(const sc of G.brawlSupplies){
+          const sx=SX(sc.x), sy=SY(sc.y);
+          const pulse=0.5+0.4*Math.sin((sc.t||0)*4.5);
+          const hi=(sc.evo|0)>=2;   /* 第 60 秒起刷新：每次领取 +2 进化进度，黄色标识（+1 为绿色） */
+          const rc=hi?'255,224,92':'99,224,168';
+          const hc=hi?'#FFE05C':'#63E0A8';
+          ctx.save();
+          ctx.strokeStyle='rgba('+rc+','+pulse.toFixed(2)+')';
+          ctx.lineWidth=1.8;
+          ctx.beginPath();ctx.arc(sx,sy,13,0,7);ctx.stroke();
+          ctx.fillStyle=hi?'#3A341C':'#1C2B3A';ctx.strokeStyle=hc;ctx.lineWidth=1.6;
+          ctx.beginPath();ctx.roundRect(sx-9,sy-8,18,16,3);ctx.fill();ctx.stroke();
+          ctx.fillStyle=hc;
+          ctx.fillRect(sx-1.5,sy-5,3,10);ctx.fillRect(sx-5,sy-1.5,10,3);
+          ctx.font='600 9px system-ui';ctx.textAlign='center';ctx.fillStyle=hi?'#FFF6C4':'#D6FFF0';
+          ctx.fillText(hi?'物资+2':'物资',sx,sy-13);
+          ctx.restore();
         }
       }
       if(G.brawlMode&&G.thrownKnives&&G.thrownKnives.length){

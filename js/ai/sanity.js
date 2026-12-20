@@ -253,6 +253,7 @@
     classic: { total: 15, aliens: 4, matesKnown: false },
     trio:    { total: 15, aliens: 3, matesKnown: true },
     brawl:   { total: 15, aliens: 12, matesKnown: true },
+    bio:     { total: 15, aliens: 3, matesKnown: true },
   };
   const BRAWL = {
     dur: 90,
@@ -261,18 +262,74 @@
     bulletRegenSec: 3,
     medStart: 1,
     medMax: 2,
-    medRegenSec: 10,
-    reviveSec: 2,
-    shieldKills: 5,
-    shieldMax: 1,
-    shieldInvulnSec: 2,
+    medRegenSec: 20,
+    reviveSec: 1.6,
+    humanRespawnSec: 4,
+    respawnInvulnSec: 3,
+    supplyIntervalSec: 15,
+    supplyTotal: 12,
+    supplyPerRoomMax: 3,
+    supplyPickupCD: 10,
+    supplyBoostMul: 1.5,
+    supplyBoostSec: 2,
+    supplyEvoDefault: 1,       /* 物资箱基础进化进度：开局箱 + 前三批刷新（15/30/45s） */
+    supplyEvoHigh: 2,          /* 第 60 秒起刷新的物资箱进化进度 */
+    supplyEvoHighAtSec: 60,    /* 第 60 秒开始的刷新批次起，物资箱每次领取 +2 进化进度 */
+    humanEvoNeedT1: 5,         /* 人类一档进化阈值（2026-12-19 调整：4 → 5；一档子弹回复冷却 2s） */
+    humanEvoNeedT2: 8,         /* 人类二档进化阈值（2026-12-19 调整：6 → 8；二档血量上限 2 + 子弹回充 1.5s） */
+    alienEvoNeedT1: 4,         /* 内鬼一档进化阈值 */
+    alienEvoNeedT2: 6,         /* 内鬼二档进化阈值 */
+    humanT1BulletRegenSec: 2,  /* 人类一档：子弹回复冷却缩短至 2s（原 2.5s，2026-12-19 调整） */
+    humanT2BulletRegenSec: 1.5,/* 人类二档：子弹回复冷却缩短至 1.5s（不再获得额外子弹） */
+    killHealKills: 4,          /* 人类每击杀 4 只内鬼回复 1 点生命（2026-12-19 调整：5 → 4） */
+    alienDashCDSec: 15,        /* 内鬼主动技能「短期加速」冷却 15s，按 W 开启 */
+    alienDashEvolvedCDSec: 10, /* 内鬼二档：加速技能冷却 15s → 10s */
+    alienDashDurSec: 4,        /* 加速持续 4s */
+    alienDashSpeedMul: 1.5,    /* 加速期间移速 +50%（技能只加速，无护盾） */
+    aiDashUseRange: 14,        /* 内鬼 AI：目标距离 ≤ 此值时开启短期加速 */
     knifeThrowHoldSec: 1.5,
-    knifeThrowSpeed: 8,
+    knifeThrowSpeed: 12,       /* 内鬼飞刀速度 8 → 12 格/秒（2026-12-19 调整） */
     knifeThrowCD: 10,
     knifeThrowSlow: 0.8,
-    knifeSwingCD: 0.5,
+    knifeSwingCD: 1.0,
     frenzyAtSec: 30,
-    alienRespawnSec: 3.5,
+    alienRespawnSec: 5,        /* 内鬼复活等待 3.5 → 5 秒（2026-12-19 用户裁定） */
+    aiSupplyHumanSafeR: 8.5,   /* 人类 AI 权重：击杀 > 存活 > 物资箱 > 闲逛；内鬼≤此距离时不抢箱 */
+    aiSupplyAlienChaseR: 10,   /* 内鬼 AI 权重：目标人类≤此距离时优先击杀/追击，不抢箱 */
+    aiHumanAimDelaySec: 0.15,  /* 人类 AI 瞄准延迟：锁定同一目标持续可见 0.15s 后才开枪（2026-12-19 新增） */
+    aiAlienTurnDelayMul: 1.125,/* 内鬼 AI 灵敏度小幅下调：追击/拿箱重选路径间隔 ×1.125（约慢 12.5%，不降基础数值） */
+    wHoldPipeSec: 0.45,        /* 内鬼人鬼大战：长按 W 超过此秒数打开地道选择；短按 W 触发冲刺加速 */
+  };
+  /* 生化模式（2026-12-20）：15 人，开局 10s 后随机感染 3 名初始僵尸 */
+  const BIO = {
+    infectDelaySec: 10,
+    infectStartR: 2.2,
+    bulletStart: 1,
+    bulletMaxBase: 1,
+    bulletMaxEvo3: 2,
+    bulletRegenBaseSec: 10,
+    bulletRegenEvo6Sec: 6,
+    bulletRegenEvo9Sec: 3,
+    evoNeed1: 3,
+    evoNeed2: 6,
+    evoNeed3: 9,
+    evoSpeedMul: 1.25,
+    ultHumanCount: 2,
+    ultHpMax: 5,
+    ultSlashRange: 2.0,
+    ultSlashCD: 8,
+    ultSlashStunSec: 2,
+    ultBurstCount: 8,
+    ultBurstInterval: 0.14,
+    ultBurstSlow: 0.8,
+    ultBurstCD: 8,
+    zombieEvoNeed1: 3,
+    zombieEvoNeed2: 6,
+    zombieEvoNeed3: 9,
+    zombieEvo3SpeedMul: 1.10,
+    zombieEvo6CDMul: 0.80,
+    zombieRespawnSec: 5,
+    knifeSwingCD: 1.0,
   };
   const SABOTAGE = {
     witnessCap: 1,        /* 有 1 个非队友**能看见**就不破坏（2026-11-18：原 crowdR/crowdN
@@ -1524,7 +1581,7 @@
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
-    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL,
+    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };
 })(window);

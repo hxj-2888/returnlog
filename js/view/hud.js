@@ -170,12 +170,28 @@
     }
     const roleEl = document.getElementById('role');
     if (roleEl) {
+      const BRAWLCFG = (global.SKSanity && global.SKSanity.BRAWL) || {};
+      const humanEvoNeedT1 = BRAWLCFG.humanEvoNeedT1 || 5;
+      const humanEvoNeedT2 = BRAWLCFG.humanEvoNeedT2 || 8;
+      const alienEvoNeedT1 = BRAWLCFG.alienEvoNeedT1 || 4;
+      const alienEvoNeedT2 = BRAWLCFG.alienEvoNeedT2 || 6;
+      const humanT2Regen = BRAWLCFG.humanT2BulletRegenSec != null ? BRAWLCFG.humanT2BulletRegenSec : 1.5;
+      const healKills = BRAWLCFG.killHealKills || 4;
       const txt = G.designMode ? '设计者 · 纯净视图 · 世界已冻结' :
         (spectator ? '旁观者 · 不参与对局' :
-        (G.brawlMode ? ('人鬼大战 · ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' · 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 · ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼（狂暴+25%·无管CD' : '内鬼（无限复活/无CD') + ' · 飞刀' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 盾' + G.me._brawlShield) : '') + ' · 连死' + (G.me._brawlDeathStreak | 0) + '/5）') : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类（弹 ' + (G.me.bullet | 0) + '/2' + ((G.me.bullet | 0) < 2 ? ('·' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's') : '') + ' · 药 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('·' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's') : '') + ' · 盾 ' + (G.me._brawlShield | 0) + '/1' + ((G.me._brawlInvulnT || 0) > 0 ? ('·无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+50%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+25%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1）')))) :
+        (G.bioMode
+          ? ('生化模式 · '
+            + (!G.bioInfected ? ('感染倒计时 ' + Math.max(0, Math.ceil(G.bioInfectT || 0)) + 's') : (G.brawlEndless ? ('无尽 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's') : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')))
+            + ' · 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/15 · '
+            + (G.me.alien
+              ? ('僵尸（血' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · ' + (G.brawlFrenzy ? '狂暴+25%·' : '') + '飞刀' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? ('·盾' + G.me._brawlShield) : '') + ' · 进化' + (G.me._brawlEvo | 0) + '/9）')
+              : (G.me._brawlUlt
+                ? ('终极人类（血' + (G.me._brawlHp | 0) + '/5 · [A]横扫' + ((G.me._brawlUltSlashCD || 0) > 0 ? (Math.ceil(G.me._brawlUltSlashCD) + 's') : '就绪') + ' · [B]8发扫射' + ((G.me._brawlBurst && G.me._brawlBurst.left > 0) ? ('剩余' + G.me._brawlBurst.left) : ((G.me._brawlBurstCD || 0) > 0 ? (Math.ceil(G.me._brawlBurstCD) + 's') : '就绪')) + '）')
+                : ('人类（血' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹' + (G.me.bullet | 0) + '/' + ((G.me._brawlEvo | 0) >= 3 ? 2 : 1) + '·' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's · 进化' + (G.me._brawlEvo | 0) + '/9）'))))
+          : (G.brawlMode ? ('人鬼大战 · ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' · 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 · ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼（狂暴+25%·无管CD' : '内鬼（无限复活/1s1刀') + ' · 飞刀' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 盾' + G.me._brawlShield) : '') + ' · 冲刺' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? ('冷却' + Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（二档：飞刀无CD·蓄力不减速·冲刺冷却10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：复活护盾）' : '')) + '）') : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类（血' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹' + (G.me.bullet | 0) + '/2' + ((G.me.bullet | 0) < 2 ? ('·' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's') : '') + ' · 药' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('·' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's') : '') + ' · 击杀' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? ('·无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化' + (G.me._brawlEvoDone ? ('满·回充' + humanT2Regen + 's') : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '·一档' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+50%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+25%' : '')) + ' · 复活' + (G.me._brawlRevivesLeft | 0) + '/1）')))) :
         (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.me.alien ? '内鬼' : '人类') +
           (!G.me.alive ? ' · 幽灵' : (G.me.downed ? ' · 濒死' :
-          (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : ''))))));
+          (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : '')))))));
       if (roleEl.textContent !== txt) roleEl.textContent = txt;
     }
     const tip = document.getElementById('tip');
@@ -213,7 +229,7 @@
                   : (G.me.detained
                     ? '被保安机器人锁住：' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + ' 秒后自动释放 · 不能移动'
                     : (G.me.alien
-                      ? '移动=点击地面 · W 交互/钻道 · A 出刀(' + (knifeTag || '就绪') + ') · B 开枪 · H 破坏 · R 报告 · S 搜尸 · D 拖/放 · ESC 暂停'
+                      ? '移动=点击地面 · ' + (G.brawlMode ? 'W短按=加速 / W长按=钻道' : 'W 交互/钻道') + ' · A 出刀(' + (knifeTag || '就绪') + ') · B 开枪 · H 破坏 · R 报告 · S 搜尸 · D 拖/放 · ESC 暂停'
                       : '移动=点击地面 · W 交互（多目标按 1-9） · R 报告 · S 搜尸 · D 拖/放 · F 施救 · B 开枪 · ESC 暂停'))))))));
       if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)
         t = '复苏瘫痪中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
