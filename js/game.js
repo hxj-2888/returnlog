@@ -2037,7 +2037,10 @@
           const zeroSet=new Set(G.bioZeroSet||[]);
           const infR=(SKSanity.BIO&&SKSanity.BIO.infectStartR)||2.2;
           for(const ag of G.agents){
-            if(zeroSet.has(ag.i))bioInfectVictim(null,ag,0);
+            if(zeroSet.has(ag.i)){
+              ag._bioMother=true;
+              bioInfectVictim(null,ag,0);
+            }
           }
           const zeros=G.agents.filter(ag=>ag.alien);
           for(const z of zeros){
@@ -2200,6 +2203,7 @@
           for(const h of G.agents){
             if(h.alien||!h.alive||h.downed||h._brawlUlt)continue;
             h._brawlUlt=true;
+            h._bioWasHero=true;
             addStat(h,(SKSanity.SCORE&&SKSanity.SCORE.ult)||5,'ult',1);
             h._brawlHpMax=(SKSanity.BIO&&SKSanity.BIO.ultHpMax)||5;
             h._brawlHp=h._brawlHpMax;
@@ -3635,8 +3639,12 @@
       list.forEach((it,idx)=>{
         const a=it.a, st=it.st;
         const kd=st.d>0?(st.k/st.d).toFixed(1):(st.k>0?(st.k.toFixed(1)):'0.0');
-        const camp=G.bioMode?(a.alien?'僵尸':(a._brawlUlt?'终极人':'人类')):(a.alien?'内鬼':'人类');
-        const campCol=a.alien?'#FF8A7A':(a._brawlUlt?'#F0C674':'#7FD3F0');
+        const camp=G.bioMode
+          ?(a._bioMother?'母体':(a._bioWasHero?'人类英雄':(a.alien?'僵尸':'人类')))
+          :(a.alien?'内鬼':'人类');
+        const campCol=G.bioMode
+          ?(a._bioMother?'#FF5E57':(a._bioWasHero?'#F0C674':(a.alien?'#FF8A7A':'#7FD3F0')))
+          :(a.alien?'#FF8A7A':'#7FD3F0');
         const extras=[];
         if(st.infect)extras.push('感染'+st.infect);
         if(st.revive)extras.push('救'+st.revive);
@@ -3689,7 +3697,10 @@
         ids.innerHTML='';
         for(const a of G.agents){
           const row=document.createElement('div');row.className='row';
-          add(row,a.alien?'ali':'hum',tagName(a)+(a.alien?' · 内鬼':' · 人类'));
+          const roleTag=G.bioMode
+            ?(a._bioMother?' · 母体':(a._bioWasHero?' · 人类英雄':(a.alien?' · 僵尸':' · 人类')))
+            :(a.alien?' · 内鬼':' · 人类');
+          add(row,a.alien?'ali':'hum',tagName(a)+roleTag);
           add(row,'dead',fateOf(a)+(a.deathRoom?(' · '+(roomNameById(a.deathRoom)||a.deathRoom)):''));
           if(a.killedBy!=null&&a.killedBy!==a.i){
             const kw=killWord(a);

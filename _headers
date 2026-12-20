@@ -1,6 +1,6 @@
-# Cloudflare Pages 响应头（2026-12-16）
-# 静态素材已全量转为 WebP 并同源分发；长缓存 + 后台续期大幅减少二次加载回源。
-# 入口 HTML 仍保持每次校验，避免版本更新被缓存挡住。
+# Cloudflare Pages 响应头（2026-12-20）
+# 静态素材与音频仍走长缓存；JS / CSS 改为每次协商校验（no-cache），
+# 避免无查询串版本号时老玩家卡在旧版脚本/样式。
 
 /assets/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400, stale-if-error=604800
@@ -9,4 +9,7 @@
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400, stale-if-error=604800
 
 /js/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=86400, stale-if-error=86400
+  Cache-Control: no-cache
+
+/css/*
+  Cache-Control: no-cache
