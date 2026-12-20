@@ -180,15 +180,30 @@
       const txt = G.designMode ? '设计者 · 纯净视图 · 世界已冻结' :
         (spectator ? '旁观者 · 不参与对局' :
         (G.bioMode
-          ? ('生化模式 · '
+          ? ('生化模式 | '
             + (!G.bioInfected ? ('感染倒计时 ' + Math.max(0, Math.ceil(G.bioInfectT || 0)) + 's') : (G.brawlEndless ? ('无尽 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's') : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')))
-            + ' · 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/15 · '
+            + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/15 | '
             + (G.me.alien
-              ? ('僵尸（血' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · ' + (G.brawlFrenzy ? '狂暴+25%·' : '') + '飞刀' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? ('·盾' + G.me._brawlShield) : '') + ' · 进化' + (G.me._brawlEvo | 0) + '/9）')
+              ? ('僵尸 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1)
+                + (G.brawlFrenzy ? ' · 狂暴+25%' : '')
+                + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪')
+                + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '')
+                + ' · 进化 ' + Math.min(9, G.me._brawlEvo | 0) + '/9'
+                + ((G.me._brawlEvo | 0) >= 9 ? '（已满：血3·蓄力不减速）' : ((G.me._brawlEvo | 0) >= 6 ? '（下档9：血3·蓄力不减速）' : ((G.me._brawlEvo | 0) >= 3 ? '（下档6：血2·冷却-20%）' : '（下档3：移速+10%）'))))
               : (G.me._brawlUlt
-                ? ('终极人类（血' + (G.me._brawlHp | 0) + '/5 · [A]横扫' + ((G.me._brawlUltSlashCD || 0) > 0 ? (Math.ceil(G.me._brawlUltSlashCD) + 's') : '就绪') + ' · [B]8发扫射' + ((G.me._brawlBurst && G.me._brawlBurst.left > 0) ? ('剩余' + G.me._brawlBurst.left) : ((G.me._brawlBurstCD || 0) > 0 ? (Math.ceil(G.me._brawlBurstCD) + 's') : '就绪')) + '）')
-                : ('人类（血' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹' + (G.me.bullet | 0) + '/' + ((G.me._brawlEvo | 0) >= 3 ? 2 : 1) + '·' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's · 进化' + (G.me._brawlEvo | 0) + '/9）'))))
-          : (G.brawlMode ? ('人鬼大战 · ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' · 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 · ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼（狂暴+25%·无管CD' : '内鬼（无限复活/1s1刀') + ' · 飞刀' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 盾' + G.me._brawlShield) : '') + ' · 冲刺' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? ('冷却' + Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（二档：飞刀无CD·蓄力不减速·冲刺冷却10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：复活护盾）' : '')) + '）') : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类（血' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹' + (G.me.bullet | 0) + '/2' + ((G.me.bullet | 0) < 2 ? ('·' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's') : '') + ' · 药' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('·' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's') : '') + ' · 击杀' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? ('·无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化' + (G.me._brawlEvoDone ? ('满·回充' + humanT2Regen + 's') : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '·一档' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+50%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+25%' : '')) + ' · 复活' + (G.me._brawlRevivesLeft | 0) + '/1）')))) :
+                ? ('终极人类 · 生命 ' + (G.me._brawlHp | 0) + '/5 · 横扫[A] '
+                  + ((G.me._brawlUltSlashCD || 0) > 0 ? (Math.ceil(G.me._brawlUltSlashCD) + 's') : '就绪(2格/眩晕2s)')
+                  + ' · 扫射[B] '
+                  + ((G.me._brawlBurst && G.me._brawlBurst.left > 0) ? ('扫射中(剩' + G.me._brawlBurst.left + '发)') : ((G.me._brawlBurstCD || 0) > 0 ? (Math.ceil(G.me._brawlBurstCD) + 's') : '就绪(8发/8格)')))
+                : (function () {
+                  const evo = G.me._brawlEvo | 0;
+                  const bMax = evo >= 3 ? 2 : 1;
+                  const bCur = G.me.bullet | 0;
+                  const bTxt = bCur + '/' + bMax + (bCur < bMax ? ('(' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's+1)') : '(满)');
+                  const next = evo >= 9 ? '（已满：3s/发·移速+25%·血2）' : (evo >= 6 ? '（下档9：3s/发·移速+25%·血2）' : (evo >= 3 ? '（下档6：6s/发·回血）' : '（下档3：弹上限2）'));
+                  return '人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 子弹 ' + bTxt + ' · 进化 ' + Math.min(9, evo) + '/9' + next;
+                })())))
+          : (G.brawlMode ? ('人鬼大战 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+25%·管道无冷却' : '内鬼 · 无限复活·1秒1刀') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：复活护盾）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 子弹 ' + (G.me.bullet | 0) + '/2' + ((G.me.bullet | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's+1)') : '(满)') + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? ('已满(回充' + humanT2Regen + 's)') : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+50%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+25%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
         (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.me.alien ? '内鬼' : '人类') +
           (!G.me.alive ? ' · 幽灵' : (G.me.downed ? ' · 濒死' :
           (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : '')))))));
