@@ -93,41 +93,93 @@
       return res;
     }
     let ASTAR_N=0;   /* A* 调用计数：门禁 A10 用它盯"重排风暴"（每 0.2 秒一次是上限） */
+    /* 零分配 A* 工作区（2026-12-20）：预分配定长缓冲区 + 世代戳（stamp），彻底消除每次寻路 403KB GC 与 O(N²) open 数组扫描 */
+    const _AN=GW*GH;
+    const _aG=new Float32Array(_AN);
+    const _aF=new Float32Array(_AN);
+    const _aPrev=new Int32Array(_AN);
+    const _aSeen=new Uint32Array(_AN);
+    const _aClosed=new Uint32Array(_AN);
+    const _aHeap=new Int32Array(_AN+1);
+    let _aStamp=0;
     function astar(sx,sy,tx,ty){
       ASTAR_N++;
       const s=nearestFree(sx,sy),t=nearestFree(tx,ty);
-      let s0=[Math.floor(s[0]/GS),Math.floor(s[1]/GS)],t0=[Math.floor(t[0]/GS),Math.floor(t[1]/GS)];
+      const s0x=Math.floor(s[0]/GS),s0y=Math.floor(s[1]/GS),t0x=Math.floor(t[0]/GS),t0y=Math.floor(t[1]/GS);
       /* 目标/起点可能被 nearestFree 原样返回地图外坐标：必须先越界退出，
          否则 idx 为负，prev[负数] === undefined，重建路径会死循环。 */
-      if(s0[0]<0||s0[1]<0||s0[0]>=GW||s0[1]>=GH||
-         t0[0]<0||t0[1]<0||t0[0]>=GW||t0[1]>=GH)return null;
-      if(s0[0]===t0[0]&&s0[1]===t0[1])return[[t[0],t[1]]];
-      const N=GW*GH,gS=idx(s0[0],s0[1]),gT=idx(t0[0],t0[1]);
-      if(gS<0||gT<0||gS>=N||gT>=N||!walk[gS]||!walk[gT])return null;
-      const g=new Float32Array(N).fill(1e9),f=new Float32Array(N).fill(1e9);
-      const prev=new Int32Array(N).fill(-1),open=[gS],inOpen=new Uint8Array(N);
-      g[gS]=0;f[gS]=0;inOpen[gS]=1;
-      const H=(i)=>{const x=i%GW,y=(i/GW)|0;return Math.hypot(x-t0[0],y-t0[1]);};
+      if(s0x<0||s0y<0||s0x>=GW||s0y>=GH||
+         t0x<0||t0y<0||t0x>=GW||t0y>=GH)return null;
+      if(s0x===t0x&&s0y===t0y)return[[t[0],t[1]]];
+      const gS=s0y*GW+s0x,gT=t0y*GW+t0x;
+      if(gS<0||gT<0||gS>=_AN||gT>=_AN||!walk[gS]||!walk[gT])return null;
+      _aStamp=(_aStamp+1)|0;
+      if(_aStamp===0){_aSeen.fill(0);_aClosed.fill(0);_aStamp=1;}
+      const st=_aStamp;
+      const g=_aG,f=_aF,prev=_aPrev,seen=_aSeen,closed=_aClosed,heap=_aHeap;
+      let hLen=0;
+      const hPush=(node)=>{
+        let i=++hLen;
+        const fn=f[node];
+        while(i>1){
+          const p=i>>1,pn=heap[p];
+          if(f[pn]<=fn)break;
+          heap[i]=pn;i=p;
+        }
+        heap[i]=node;
+      };
+      const hPop=()=>{
+        const top=heap[1];
+        const last=heap[hLen--];
+        if(hLen>0){
+          let i=1;const fl=f[last];
+          while(true){
+            let l=i<<1;
+            if(l>hLen)break;
+            let best=l,bf=f[heap[l]];
+            const r=l+1;
+            if(r<=hLen&&f[heap[r]]<bf){best=r;bf=f[heap[r]];}
+            if(fl<=bf)break;
+            heap[i]=heap[best];i=best;
+          }
+          heap[i]=last;
+        }
+        return top;
+      };
+      seen[gS]=st;g[gS]=0;f[gS]=Math.hypot(s0x-t0x,s0y-t0y);prev[gS]=-1;
+      hPush(gS);
       let guard=0;
-      while(open.length&&guard++<40000){
-        let bi=0;for(let i=1;i<open.length;i++)if(f[open[i]]<f[open[bi]])bi=i;
-        const cur=open.splice(bi,1)[0];inOpen[cur]=0;
+      while(hLen>0&&guard++<40000){
+        const cur=hPop();
+        if(closed[cur]===st)continue;
+        closed[cur]=st;
         if(cur===gT)break;
-        const cx=cur%GW,cy=(cur/GW)|0;
-        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-          if(!dx&&!dy)continue;
-          const nx=cx+dx,ny=cy+dy;
-          if(nx<0||ny<0||nx>=GW||ny>=GH)continue;
-          const ni=ny*GW+nx; if(!walk[ni])continue;
-          if(dx&&dy&&(!walk[cy*GW+nx]||!walk[ny*GW+cx]))continue;
-          const ng=g[cur]+(dx&&dy?1.414:1);
-          if(ng<g[ni]-1e-6){g[ni]=ng;f[ni]=ng+H(ni);prev[ni]=cur;
-            if(!inOpen[ni]){open.push(ni);inOpen[ni]=1;}}
+        const cx=cur%GW,cy=(cur/GW)|0,gc=g[cur];
+        for(let dy=-1;dy<=1;dy++){
+          const ny=cy+dy;
+          if(ny<0||ny>=GH)continue;
+          const row=ny*GW,crow=cy*GW;
+          for(let dx=-1;dx<=1;dx++){
+            if(!dx&&!dy)continue;
+            const nx=cx+dx;
+            if(nx<0||nx>=GW)continue;
+            const ni=row+nx;
+            if(!walk[ni]||closed[ni]===st)continue;
+            if(dx&&dy&&(!walk[crow+nx]||!walk[row+cx]))continue;
+            const ng=gc+(dx&&dy?1.414:1);
+            if(seen[ni]!==st||ng<g[ni]-1e-6){
+              seen[ni]=st;g[ni]=ng;
+              const hx=nx-t0x,hy=ny-t0y;
+              f[ni]=ng+Math.sqrt(hx*hx+hy*hy);
+              prev[ni]=cur;
+              hPush(ni);
+            }
+          }
         }
       }
-      if(prev[gT]<0&&gT!==gS)return null;
+      if(seen[gT]!==st||prev[gT]<0)return null;
       const out=[];let c=gT,gr=0;
-      while(c!==-1&&c!==gS&&gr++<N){
+      while(c!==-1&&c!==gS&&gr++<_AN){
         out.push([(c%GW+.5)*GS,(((c/GW)|0)+.5)*GS]);
         c=prev[c];
       }

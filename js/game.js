@@ -2144,24 +2144,33 @@
       if(!a||!sup||sup.d<=1.2)return false;
       const k=(mul&&mul>0)?mul:1;
       a[timerKey]=(a[timerKey]||0)-dt;
-      if(a[timerKey]<=0||!a.path||!a.path.length){
-        a[timerKey]=0.55*k;
+      const backoffKey=timerKey+'Backoff';
+      if((a[backoffKey]||0)>0)a[backoffKey]=Math.max(0,a[backoffKey]-dt);
+      if((a[backoffKey]||0)<=0&&(a[timerKey]<=0||!a.path||!a.path.length)){
+        a[timerKey]=0.85*k;
         walkTo(a,sup.sc.x,sup.sc.y);
       }
       const ox=a.x,oy=a.y;
       stepMove(a,dt,moveSpeed(a));
-      if(Math.hypot(a.x-ox,a.y-oy)<1e-4){a.path=null;a[timerKey]=Math.max(a[timerKey]||0,0.45);}
+      if((a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
+        a.path=null;
+        a[timerKey]=Math.max(a[timerKey]||0,0.45);
+        a[backoffKey]=Math.max(a[backoffKey]||0,0.45);
+      }
       return true;
     }
     function brawlAiTick(a,dt){
       if(!a||!a.alive||a.downed||a.detained||(a.stunT||0)>0)return;
+      if((a._pathCD||0)>0)a._pathCD=Math.max(0,a._pathCD-dt);
+      if((a._brawlPathTBackoff||0)>0)a._brawlPathTBackoff=Math.max(0,a._brawlPathTBackoff-dt);
+      if((a._brawlKiteTBackoff||0)>0)a._brawlKiteTBackoff=Math.max(0,a._brawlKiteTBackoff-dt);
       if(G.bioMode&&!G.bioInfected){
         if((a._brawlSupplyCD||0)<=0&&brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT',1.0))return;
         a._brawlKiteT=(a._brawlKiteT||0)-dt;
-        if(a._brawlKiteT<=0||!a.path||!a.path.length){
+        if((a._brawlKiteTBackoff||0)<=0&&(a._brawlKiteT<=0||!a.path||!a.path.length)){
           const rm=M.rooms[Math.floor(Math.random()*M.rooms.length)];
           const sp=randIn(rm);walkTo(a,sp[0],sp[1]);
-          a._brawlKiteT=2.0;
+          a._brawlKiteT=2.2;
         }
         stepMove(a,dt,moveSpeed(a));
         return;
@@ -2249,18 +2258,22 @@
             }
           }
         }
-        if(bd<3.2&&pathClear(a.x,a.y,tgt.x,tgt.y)){
+        if(bd<3.2&&pathClear(a.x,a.y,tgt.x,tgt.y)&&!doorBlockedSegment(a.x,a.y,tgt.x,tgt.y)){
           a.path=[[tgt.x,tgt.y]];
         }else{
           a._brawlPathT=(a._brawlPathT||0)-dt;
-          if(a._brawlPathT<=0||!a.path||!a.path.length){
-            a._brawlPathT=0.45*alienTurnDelayMul;
+          if((a._brawlPathTBackoff||0)<=0&&(a._brawlPathT<=0||!a.path||!a.path.length)){
+            a._brawlPathT=0.65*alienTurnDelayMul;
             walkTo(a,tgt.x,tgt.y);
           }
         }
         const ox=a.x,oy=a.y;
         stepMove(a,dt,moveSpeed(a));
-        if(Math.hypot(a.x-ox,a.y-oy)<1e-4){a.path=null;a._brawlPathT=Math.max(a._brawlPathT||0,0.45);}
+        if((a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
+          a.path=null;
+          a._brawlPathT=Math.max(a._brawlPathT||0,0.45);
+          a._brawlPathTBackoff=Math.max(a._brawlPathTBackoff||0,0.45);
+        }
       }else{
         if((a.doing||0)>0){
           tickDoing(a,dt);
@@ -2326,7 +2339,7 @@
           if(brawlWalkToSupply(a,dt,nearestBrawlSupply(a),'_brawlKiteT'))return;
         }
         a._brawlKiteT=(a._brawlKiteT||0)-dt;
-        if(a._brawlKiteT<=0||!a.path||!a.path.length||(dangerClose&&a._brawlKiteT<0.6)){
+        if((a._brawlKiteTBackoff||0)<=0&&(a._brawlKiteT<=0||!a.path||!a.path.length||(dangerClose&&a._brawlKiteT<0.6))){
           let bestPt=null,bestScore=-1e9;
           for(const rm of M.rooms){
             const cx=rm.rect[0]+rm.rect[2]/2, cy=rm.rect[1]+rm.rect[3]/2;
@@ -2352,11 +2365,15 @@
           if(bestPt){
             walkTo(a,bestPt[0],bestPt[1]);
           }
-          a._brawlKiteT=dangerClose?0.55:1.1;
+          a._brawlKiteT=dangerClose?0.65:1.25;
         }
         const ox=a.x,oy=a.y;
         stepMove(a,dt,moveSpeed(a));
-        if(Math.hypot(a.x-ox,a.y-oy)<1e-4){a.path=null;a._brawlKiteT=Math.max(a._brawlKiteT||0,0.45);}
+        if((a._doorWaitT||0)<=0&&Math.hypot(a.x-ox,a.y-oy)<1e-4){
+          a.path=null;
+          a._brawlKiteT=Math.max(a._brawlKiteT||0,0.45);
+          a._brawlKiteTBackoff=Math.max(a._brawlKiteTBackoff||0,0.45);
+        }
       }
     }
     function tutTick(dt){
@@ -2759,10 +2776,14 @@
         const ox0=a.x,oy0=a.y;
         if(a.alien) aiAlien(a,dt); else aiHuman(a,dt);
         aiScanBodies(a,dt);
+        if((a._idleBackoff||0)>0)a._idleBackoff=Math.max(0,a._idleBackoff-dt);
         if(!G.meet&&!G.over&&a.alive&&!a.downed&&!a.detained&&(a.stunT||0)<=0&&!(a.doing>0)&&!(a._doorWaitT>0)&&!(a._rest>0)&&
            Math.hypot(a.x-ox0,a.y-oy0)<1e-4&&!(a._reportPlan&&a._reportPlan.direct&&a._reportPlan.wait>0)){
-          a._pathCD=0;if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
-          if(Math.hypot(a.x-ox0,a.y-oy0)<1e-4){a.path=null;aiIdleRoam(a,dt);}
+          if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+          if((a._doorWaitT||0)<=0&&Math.hypot(a.x-ox0,a.y-oy0)<1e-4&&(a._idleBackoff||0)<=0){
+            a.path=null;aiIdleRoam(a,dt);
+            if(Math.hypot(a.x-ox0,a.y-oy0)<1e-4&&(!a.path||!a.path.length))a._idleBackoff=0.45;
+          }
         }
         if(Math.hypot(a.x-ox0,a.y-oy0)<1e-4)a.moving=false;
         if(G.simDebug&&G.simMode)console.log('SIM ai done '+a.i);
