@@ -1,0 +1,12 @@
+# 新返航录 Cloudflare Pages 配置
+name = "returnlog"
+pages_build_output_dir = "."
+compatibility_date = "2026-01-01"
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "FEEDBACK_DB"
+database_name = "returnlog-feedback"
+database_id = "e489cba4-a342-47d0-be6d-5391706c3eaa"

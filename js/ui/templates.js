@@ -387,7 +387,7 @@
   <div class="eblk"><div class="eh">本局身份</div><div id="e-ids" class="etbl"></div></div>
   <div class="eblk"><div class="eh">谁投了谁</div><div id="e-votes" class="etbl"></div></div>
   <div class="btns"><button class="p" id="e-r">再来一局</button>
-    <button id="e-rep">复盘</button><button id="e-save">保存回放</button></div>
+    <button id="e-rep">复盘</button><button id="e-save">保存回放</button><button id="e-feedback">提交反馈</button></div>
 </div></div>
 
 <div id="pause" class="ov hide"><div class="card">
@@ -398,6 +398,7 @@
   <div class="btns">
     <button class="p" id="p-resume">继续</button>
     <button id="p-set">设置</button>
+    <button id="p-feedback">提交反馈</button>
     <button id="p-restart">重开本局</button>
     <button id="p-exit">退出到开始页</button>
   </div>

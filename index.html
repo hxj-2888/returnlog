@@ -258,6 +258,32 @@
   #settings .ss{color:#7C8798;font-size:12px;margin-bottom:16px}
   #settings .sr{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #1F2733;font-size:13px}
   #settings .sr span{width:46px;color:#8A94A3}
+  /* 内置意见反馈工单面板 */
+  #feedback{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;
+    background:rgba(6,8,12,.88);backdrop-filter:blur(2px)}
+  #feedback.hide{display:none}
+  #feedback .fc{background:#12161E;border:1px solid #2A3240;border-radius:14px;padding:22px 26px;
+    width:min(480px,92vw);max-height:90vh;overflow:auto;color:#DDE3EC;
+    font-family:system-ui,"Microsoft YaHei",sans-serif;box-sizing:border-box}
+  #feedback h2{margin:0 0 4px;font-size:16px;font-weight:500;color:#fff}
+  #feedback .fs{color:#7C8798;font-size:12px;margin-bottom:14px}
+  #feedback .frow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  #feedback label{display:block;font-size:11.5px;color:#8A94A3;margin-bottom:4px}
+  #feedback select,#feedback input[type=text],#feedback textarea{width:100%;box-sizing:border-box;
+    background:#0D121A;color:#E8EEF6;border:1px solid rgba(148,163,184,.28);border-radius:8px;
+    padding:8px 10px;font-size:13px;font-family:inherit;outline:none}
+  #feedback select:focus,#feedback input[type=text]:focus,#feedback textarea:focus{border-color:#7FD3F0}
+  #feedback textarea{min-height:112px;resize:vertical;line-height:1.5}
+  #feedback .fmeta{margin-top:8px;font-size:11px;color:#6E7A8D;line-height:1.5}
+  #feedback .fmsg{margin-top:10px;min-height:18px;font-size:12px;color:#F0C674}
+  #feedback .fmsg.ok{color:#63E0A8}
+  #feedback .fmsg.err{color:#FF7B72}
+  #feedback .fbtns{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+  #feedback .fbtns button{background:#1B222E;color:#DDE3EC;border:1px solid #2A3240;border-radius:8px;
+    padding:7px 14px;font-size:12.5px;cursor:pointer}
+  #feedback .fbtns button.p{background:#235E4B;border-color:#63E0A8;color:#E8FFF4}
+  #feedback .fbtns button:disabled{opacity:.55;cursor:not-allowed}
+  #feedback .fhp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}
   #settings .sr input{flex:1;accent-color:#F0C674}
   #settings .sr b{width:34px;text-align:right;color:#F0C674;font-weight:500;font-variant-numeric:tabular-nums}
   #settings .sbtns{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
@@ -415,6 +441,7 @@
       <button class="go" id="home-go" disabled>正在加载…</button>
       <button class="ghost" data-home-info="rules">玩法说明</button>
       <button class="ghost" id="btn-settings">设 置</button>
+      <button class="ghost" id="btn-feedback">提交反馈</button>
     </div>
 
     <div class="load" id="home-load" aria-live="polite">
@@ -453,6 +480,47 @@
     <button class="p" id="set-close">关闭</button>
     <button id="set-pause">暂停游戏</button>
     <button id="set-exit">退出到开始页</button>
+  </div>
+</div></div>
+<div id="feedback" class="hide" role="dialog" aria-modal="true" aria-labelledby="fb-title"><div class="fc">
+  <h2 id="fb-title">提交反馈工单</h2>
+  <div class="fs">Bug、数值平衡、操作手感或新想法都可直接发往云端，作者会在后台日志与工单库里查看。</div>
+  <div class="frow">
+    <div>
+      <label for="fb-kind">反馈类型</label>
+      <select id="fb-kind">
+        <option value="bug">Bug 反馈</option>
+        <option value="balance">平衡性建议</option>
+        <option value="ux">操作与体验</option>
+        <option value="copy">文案错误</option>
+        <option value="idea">新功能想法</option>
+        <option value="other">其他</option>
+      </select>
+    </div>
+    <div>
+      <label for="fb-mode">相关模式</label>
+      <select id="fb-mode">
+        <option value="classic">经典盲鬼局</option>
+        <option value="trio">三人协同局</option>
+        <option value="brawl">人鬼大战</option>
+        <option value="bio">生化模式</option>
+        <option value="tutorial">新手教程</option>
+        <option value="other">其他 / 全局</option>
+      </select>
+    </div>
+  </div>
+  <label for="fb-text">具体内容（5–1500 字）</label>
+  <textarea id="fb-text" maxlength="1500" placeholder="请描述遇到的问题或修改建议，例如：哪个模式、哪一步操作、你期望的效果…"></textarea>
+  <div style="margin-top:10px">
+    <label for="fb-contact">昵称 / 联系方式（选填）</label>
+    <input id="fb-contact" type="text" maxlength="80" autocomplete="off" placeholder="选填，如 QQ / 邮箱 / 游戏昵称">
+  </div>
+  <input id="fb-hp" class="fhp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="fmeta" id="fb-meta"></div>
+  <div class="fmsg" id="fb-msg" aria-live="polite"></div>
+  <div class="fbtns">
+    <button type="button" id="fb-close">关闭</button>
+    <button type="button" class="p" id="fb-submit">提交工单</button>
   </div>
 </div></div>
 <audio id="bgm" src="audio/music-bgm.m4a" loop preload="none"></audio>

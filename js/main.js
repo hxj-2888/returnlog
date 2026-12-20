@@ -357,12 +357,135 @@
     if (go) go.addEventListener('click', function () { startRole(picked, pickedMode); });
   }
 
+  function feedbackApiUrl() {
+    if (location.protocol === 'file:' || !/^https?:$/i.test(location.protocol)) {
+      return 'https://returnlog.pages.dev/api/feedback';
+    }
+    if (/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
+      return 'https://returnlog.pages.dev/api/feedback';
+    }
+    return '/api/feedback';
+  }
+  function getFeedbackMeta() {
+    var ver = (window.SKVersion && (window.SKVersion.label || window.SKVersion.version)) || '返航录V2.5.4';
+    var mode = pickedMode || 'classic';
+    var vision = mode === 'brawl' || mode === 'bio'
+      ? (pickedBrawlFog === 2 ? '迷雾版' : (pickedBrawlFog === 1 ? '正常版' : '明亮版'))
+      : '经典';
+    return {
+      version: String(ver),
+      mode: mode,
+      controlMode: S.controlMode === 'wasd' ? 'wasd' : 'click',
+      visionMode: vision,
+      screen: window.innerWidth + 'x' + window.innerHeight
+    };
+  }
+  function setFbMsg(text, cls) {
+    var m = $('fb-msg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'fmsg' + (cls ? (' ' + cls) : '');
+  }
+  function openFeedback(presetMode) {
+    var el = $('feedback');
+    if (!el) return;
+    var meta = getFeedbackMeta();
+    var modeEl = $('fb-mode');
+    if (modeEl) {
+      var want = presetMode || meta.mode;
+      if (['classic', 'trio', 'brawl', 'bio', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
+    }
+    var metaEl = $('fb-meta');
+    if (metaEl) {
+      metaEl.textContent = '自动附带上下文：' + meta.version + ' · 操控 ' + (meta.controlMode === 'wasd' ? 'WASD' : '点击') + ' · 视野 ' + meta.visionMode + ' · 屏幕 ' + meta.screen;
+    }
+    setFbMsg('', '');
+    el.classList.remove('hide');
+    var ta = $('fb-text');
+    if (ta) setTimeout(function () { ta.focus(); }, 30);
+  }
+  function closeFeedback() {
+    var el = $('feedback');
+    if (el) el.classList.add('hide');
+  }
+  function feedbackOpen() {
+    var el = $('feedback');
+    return !!(el && !el.classList.contains('hide'));
+  }
+  function bindFeedback() {
+    var close = $('fb-close');
+    if (close) close.addEventListener('click', closeFeedback);
+    var modal = $('feedback');
+    if (modal) modal.addEventListener('click', function (ev) {
+      if (ev.target === modal) closeFeedback();
+    });
+    // 统一委托首页、暂停页与结算页的「提交反馈」按钮（模板在 boot 后注入）
+    document.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('#btn-feedback,#p-feedback,#e-feedback') : null;
+      if (!t) return;
+      ev.preventDefault();
+      playBgm();
+      openFeedback();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && feedbackOpen()) {
+        ev.stopPropagation();
+        closeFeedback();
+      }
+    }, true);
+    var submit = $('fb-submit');
+    if (submit) submit.addEventListener('click', function () {
+      var text = ($('fb-text') && $('fb-text').value || '').trim();
+      if (text.length < 5) {
+        setFbMsg('请至少输入 5 个字再提交。', 'err');
+        return;
+      }
+      var meta = getFeedbackMeta();
+      var payload = {
+        kind: ($('fb-kind') && $('fb-kind').value) || 'bug',
+        mode: ($('fb-mode') && $('fb-mode').value) || meta.mode,
+        message: text,
+        contact: ($('fb-contact') && $('fb-contact').value || '').trim(),
+        website: ($('fb-hp') && $('fb-hp').value) || '',
+        version: meta.version,
+        controlMode: meta.controlMode,
+        visionMode: meta.visionMode,
+        screen: meta.screen
+      };
+      submit.disabled = true;
+      setFbMsg('正在提交至云端…', '');
+      fetch(feedbackApiUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: res.ok && data && data.ok, status: res.status, data: data };
+        });
+      }).then(function (r) {
+        if (!r.ok) {
+          setFbMsg((r.data && r.data.error) || ('提交失败（HTTP ' + r.status + '），请稍后重试。'), 'err');
+          return;
+        }
+        var idTag = r.data && r.data.id ? (' #' + r.data.id) : '';
+        var storeTag = (r.data && r.data.storage === 'd1') ? '（已写入云端工单库 + 日志）' : '（已写入云端日志）';
+        setFbMsg('感谢反馈！工单' + idTag + '已收到' + storeTag + '。', 'ok');
+        if ($('fb-text')) $('fb-text').value = '';
+      }).catch(function () {
+        setFbMsg('网络异常，无法连接反馈接口，请检查网络后重试。', 'err');
+      }).finally(function () {
+        submit.disabled = false;
+      });
+    });
+  }
+
   function boot() {
     fillVersion();
     bindLoader();
     bindMode();
     bindRoles();
     bindSettings();
+    bindFeedback();
     apply();
     // 浏览器要求用户手势后才能播放音频。
     // 旧写法是「首次 pointerdown 试一次，不管成没成都摘掉监听」——
@@ -372,6 +495,12 @@
       if (!bgmStarted) playBgm();
     });
   }
+
+  window.SKFeedback = {
+    open: openFeedback,
+    close: closeFeedback,
+    isOpen: feedbackOpen
+  };
 
   window.SKSettings = {
     open: openSettings,
