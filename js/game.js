@@ -2444,6 +2444,24 @@
         }
         if(!nearest){
           a._brawlAimT=0;a._brawlAimTgt=null;
+          /* 人类英雄互相知道位置：迷雾/正常版下未见敌人时，优先向另一名人类英雄靠拢汇合 */
+          if(G.bioMode&&a._brawlUlt&&G.brawlFog){
+            let mateH=null,md=1e9;
+            for(const h of G.agents){
+              if(h===a||h.alien||!h.alive||h.downed||!h._brawlUlt)continue;
+              const d=Math.hypot(h.x-a.x,h.y-a.y);
+              if(d<md){md=d;mateH=h;}
+            }
+            if(mateH&&md>3.5){
+              a._brawlKiteT=(a._brawlKiteT||0)-dt;
+              if(a._brawlKiteT<=0||!a.path||!a.path.length){
+                a._brawlKiteT=0.7;
+                walkTo(a,mateH.x,mateH.y);
+              }
+              stepMove(a,dt,moveSpeed(a));
+              return;
+            }
+          }
           const supVis=nearestBrawlSupply(a,!!G.brawlFog);
           if((a._brawlSupplyCD||0)<=0&&supVis&&brawlWalkToSupply(a,dt,supVis,'_brawlKiteT',1.0))return;
           brawlRoam(a,dt,'_brawlKiteT');
