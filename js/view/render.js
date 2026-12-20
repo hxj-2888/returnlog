@@ -2044,7 +2044,7 @@
         }
         if(a===me&&!G.spectMode){ctx.strokeStyle='rgba(240,198,116,.7)';ctx.lineWidth=1.4;
           ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),11,0,7);ctx.stroke();}
-        if(G.brawlMode&&a.alien&&a._knifeCharge&&!a._knifeCharge.fired){
+        if(G.brawlMode&&a.alien&&a._knifeCharge&&!a._knifeCharge.fired&&a._knifeCharge.charging!==false){
           const pct=Math.min(1,(a._knifeCharge.t||0)/1.5);
           const bx=SX(a.x)-17, by=SY(a.y)-46;
           ctx.fillStyle='rgba(10,14,20,.88)';ctx.fillRect(bx,by,34,5);
@@ -2107,7 +2107,7 @@
             }
             if((a._brawlSwingCD||0)>0)rows.push({k:'出刀['+_kAtk+']',v:'冷却 '+Math.max(0.1,a._brawlSwingCD).toFixed(1)+'s',ready:false,cd:true});
             else rows.push({k:'出刀['+_kAtk+']',v:'就绪（1.5s）',ready:true,cd:false});
-            if(a._knifeCharge&&!a._knifeCharge.fired){
+            if(a._knifeCharge&&!a._knifeCharge.fired&&a._knifeCharge.charging!==false){
               const holdNeed=(BRW.knifeThrowHoldSec||1.5);
               rows.push({k:'飞刀[长按'+_kAtk+']',v:'蓄力 '+sLeft(holdNeed-(a._knifeCharge.t||0))+'s',ready:false,cd:true});
             }else if((a._brawlThrowCD||0)>0)rows.push({k:'飞刀[长按'+_kAtk+']',v:'冷却 '+sLeft(a._brawlThrowCD)+'s',ready:false,cd:true});

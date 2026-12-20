@@ -984,7 +984,7 @@
           if(G.brawlFrenzy)sp*=1.2;
         }
         const noSlow=G.bioMode?((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||9)):_brawlAlienEvolved(a);
-        if(a.alien&&a._knifeCharge&&!a._knifeCharge.fired&&!noSlow){
+        if(a.alien&&a._knifeCharge&&!a._knifeCharge.fired&&a._knifeCharge.charging!==false&&!noSlow){
           sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowSlow)||0.8);
         }
         if(a.alien&&(a._brawlDashT||0)>0){
@@ -2950,7 +2950,9 @@
         if(!me.alive||me.downed||me.detained||!me.alien){me._knifeCharge=null;}
         else{
           const holdNeed=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowHoldSec)||1.5;
+          const chargeDelay=0.2;
           me._knifeCharge.t+=dt;
+          if(!me._knifeCharge.charging&&me._knifeCharge.t>=chargeDelay)me._knifeCharge.charging=true;
           if(me._knifeCharge.t>=holdNeed){
             me._knifeCharge.fired=true;
             throwKnife(me,shotAimAng(me));
@@ -3896,7 +3898,8 @@
       if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed){ultHumanSlash(G.me);return;}
       if(G.brawlMode&&G.me&&G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained){
         if((G.me._brawlThrowCD||0)>0){if(!isRepeat)attack();return;}
-        if(!isRepeat&&!G.me._knifeCharge)G.me._knifeCharge={t:0,fired:false};
+        /* 仅在按住满 0.2s 后才真正进入蓄力（减速+蓄力条），快速点按松手直接出刀 */
+        if(!isRepeat&&!G.me._knifeCharge)G.me._knifeCharge={t:0,charging:false,fired:false};
         return;
       }
       attack();
@@ -4046,12 +4049,6 @@
       }
       if(k===' '||e.code==='Space'){_wasdShootUp();return;}
       if(k==='q'){_wasdAttackUp();return;}
-      if(!G.me._knifeCharge)return;
-      if(k==='a'){
-        const h=G.me._knifeCharge;
-        G.me._knifeCharge=null;
-        if(!h.fired)attack();
-      }
     });
     
     /* ---------------- 交互轮盘 ----------------
