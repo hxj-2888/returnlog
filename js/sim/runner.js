@@ -109,9 +109,36 @@
           }
           G.simStats.reliaSpread = cnt ? +(hi - lo).toFixed(3) : 0;
         }
+        /* 扩展（写实战术）模式快照：供蒙特卡洛按模式输出带标签的读数（护送 VIP 等） */
+        let extSnap = null;
+        if (G.extMode) {
+          const stx = G.modeState || {};
+          const vx = (G.agents || []).find(function (a) { return a && a._isVip; }) || null;
+          const wpx = Array.isArray(stx.wps) ? stx.wps : [];
+          const wpi = Math.max(0, Math.min(wpx.length - 1, stx.wpIdx | 0));
+          const wpNow = wpx[wpi] || null;
+          extSnap = {
+            mode: G.extMode,
+            vipHp: vx ? Math.max(0, vx._extHp | 0) : 0,
+            vipHpMax: vx ? Math.max(1, vx._extHpMax | 0) : 0,
+            vipDead: !!stx.vipDead,
+            vipArrived: !!stx.vipArrived,
+            wpIdx: wpi,
+            wpCount: wpx.length,
+            wpRoom: wpNow ? (wpNow.rid || '') : '',
+            timeLeft: +(+((stx.timeLeft != null ? stx.timeLeft : G.t) || 0)).toFixed(1),
+            medHealGained: stx.medHealGained | 0,
+            medHealDone: !!stx.medHealDone,
+            medbotDead: !!G.medbotDead,
+            secbotDead: !!G.secbotDead,
+            guardsAlive: (G.agents || []).filter(function (a) { return a && a.alive && !a._isVip && !a.alien; }).length,
+            ambushAlive: (G.agents || []).filter(function (a) { return a && a.alive && a.alien; }).length,
+          };
+        }
         result = {
           seed, winner: G.over ? (G.overWin ? 'human' : 'alien') : 'timeout',
           why: G.over ? (G.overWhy || '') : 'timeout', nights: G.night, prog: G.prog, steps,
+          ext: extSnap,
           humans, aliens, downed, meetings: G.simStats.meetings, knives: G.simStats.knives,
           shots: G.simStats.shots, sabotages: G.simStats.sabotages,
           exiles: G.simStats.exiles, humanExiles: G.simStats.humanExiles,

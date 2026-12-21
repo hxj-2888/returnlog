@@ -1,0 +1,1914 @@
+/* =============================================================
+ * SKModes · 护送博士模式（Escort VIP）
+ * -------------------------------------------------------------
+ * 职责：11 名护卫方（10 护卫 + 博士 50 HP，圈内伏击≥2 时触发 6.5 格全圆扫射）沿全船外环巡检 10 舱；
+ *       医疗间非满血停留 10s（前5s每秒+1，后5s每秒+2）；激活军械库保安机器人；4 名伏击方 25s 管道冷却 + 全局 1 次断电。
+ * 数值真源：SKSanity.MODES_EXT.escort（js/ai/sanity.js）
+ * 依赖：window.SKModes（js/modes/registry.js）、SKSanity、SKGeo
+ * ============================================================= */
+(function (global) {
+  'use strict';
+
+  if (!global.SKModes || !global.SKModes.register) return;
+
+  function getCfg(ctx) {
+    if (ctx && ctx.cfg && Object.keys(ctx.cfg).length) return ctx.cfg;
+    return (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT.escort) || {};
+  }
+
+  function shuffleInPlace(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function calcPath(ctx, sx, sy, tx, ty) {
+    if (ctx && typeof ctx.findPath === 'function') return ctx.findPath(sx, sy, tx, ty);
+    if (global.SKGeo && typeof global.SKGeo.astar === 'function') return global.SKGeo.astar(sx, sy, tx, ty);
+    return [[tx, ty]];
+  }
+
+  function getVip(G) {
+    if (!G || !G.agents) return null;
+    const st = G.modeState;
+    if (st && st.vipIdx != null && G.agents[st.vipIdx] && G.agents[st.vipIdx]._isVip) {
+      return G.agents[st.vipIdx];
+    }
+    for (let i = 0; i < G.agents.length; i++) {
+      if (G.agents[i] && G.agents[i]._isVip) return G.agents[i];
+    }
+    return null;
+  }
+
+  function buildWaypoints(ctx, cfg) {
+    const ids = (Array.isArray(cfg.waypoints) && cfg.waypoints.length)
+      ? cfg.waypoints
+      : ['bridge', 'warehouse', 'cam', 'fun', 'armory', 'med', 'transit', 'power', 'ecosys', 'engine', 'bridge'];
+    const wps = [];
+    for (let i = 0; i < ids.length; i++) {
+      const rid = ids[i];
+      const rm = ctx.roomById ? ctx.roomById(rid) : null;
+      if (!rm || !rm.rect) continue;
+      const cx = rm.rect[0] + rm.rect[2] / 2;
+      const cy = rm.rect[1] + rm.rect[3] / 2;
+      const p = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+      wps.push({
+        rid: rid,
+        name: ctx.roomNameById ? ctx.roomNameById(rid) : rid,
+        x: p[0],
+        y: p[1]
+      });
+    }
+    return wps;
+  }
+
+  function pathLength(pts) {
+    if (!pts || pts.length < 2) return 0;
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) {
+      len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    }
+    return len;
+  }
+
+  function buildRouteSegs(ctx, wps) {
+    const segs = [];
+    const lens = [];
+    if (!wps || wps.length < 2) return { segs: segs, lens: lens };
+    for (let i = 1; i < wps.length; i++) {
+      const a = wps[i - 1];
+      const b = wps[i];
+      const raw = calcPath(ctx, a.x, a.y, b.x, b.y);
+      const pts = [[a.x, a.y]];
+      if (Array.isArray(raw) && raw.length) {
+        for (let k = 0; k < raw.length; k++) {
+          const p = raw[k];
+          if (!p || p.length < 2) continue;
+          const prev = pts[pts.length - 1];
+          if (Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 0.05) {
+            pts.push([p[0], p[1]]);
+          }
+        }
+      }
+      const tail = pts[pts.length - 1];
+      if (Math.hypot(b.x - tail[0], b.y - tail[1]) > 0.05) {
+        pts.push([b.x, b.y]);
+      }
+      segs.push(pts);
+      lens.push(Math.max(0.001, pathLength(pts)));
+    }
+    return { segs: segs, lens: lens };
+  }
+
+  function computeVipProg(vip, st) {
+    if (!st || !st.wps || st.wps.length < 2) return 0;
+    if (st.vipArrived) return 1;
+    if (!vip) return 0;
+    const wps = st.wps;
+    const segLens = (Array.isArray(st.segLens) && st.segLens.length === wps.length - 1) ? st.segLens : null;
+    let total = 0;
+    const lens = [];
+    for (let i = 1; i < wps.length; i++) {
+      const len = segLens ? segLens[i - 1] : Math.max(0.001, Math.hypot(wps[i].x - wps[i - 1].x, wps[i].y - wps[i - 1].y));
+      lens.push(len);
+      total += len;
+    }
+    if (total <= 0.001) return 0;
+    const curIdx = Math.max(1, Math.min(wps.length - 1, st.wpIdx | 0));
+    let done = 0;
+    for (let i = 1; i < curIdx; i++) {
+      done += lens[i - 1];
+    }
+    const curr = wps[curIdx];
+    const segLen = lens[curIdx - 1];
+    let rem = Math.hypot(curr.x - vip.x, curr.y - vip.y);
+    if (vip.path && vip.path.length) {
+      rem = Math.hypot(vip.path[0][0] - vip.x, vip.path[0][1] - vip.y) + pathLength(vip.path);
+    }
+    const curPart = Math.max(0, Math.min(segLen, segLen - rem));
+    return Math.max(0, Math.min(1, (done + curPart) / total));
+  }
+
+  function spawnNearPipe(ctx, rid, idx) {
+    const M = ctx.M;
+    const pipe = (M && M.pipes) ? M.pipes.find(function (p) { return p.room === rid; }) : null;
+    const rm = ctx.roomById ? ctx.roomById(rid) : null;
+    if (pipe) {
+      const ang = (idx * 1.7) % (Math.PI * 2);
+      const tx = pipe.x + Math.cos(ang) * 1.3;
+      const ty = pipe.y + Math.sin(ang) * 1.3;
+      const pt = ctx.nearestFree ? ctx.nearestFree(tx, ty) : [tx, ty];
+      if (!ctx.free || ctx.free(pt[0], pt[1])) return pt;
+      const pt0 = ctx.nearestFree ? ctx.nearestFree(pipe.x, pipe.y) : [pipe.x, pipe.y];
+      return pt0;
+    }
+    if (rm && ctx.randIn) return ctx.randIn(rm);
+    return [50, 33];
+  }
+
+  function pathAgentTo(ctx, a, tx, ty, cdSec) {
+    if (!a) return;
+    if ((a._pathCD || 0) <= 0 || !a.path || !a.path.length) {
+      a._pathCD = cdSec || 0.55;
+      const p = calcPath(ctx, a.x, a.y, tx, ty);
+      if (p && p.length) a.path = p;
+      else a.path = [[tx, ty]];
+    }
+  }
+
+  function clearAgentAction(a) {
+    a.alive = true;
+    a.downed = false;
+    a.exiled = false;
+    a.detained = false;
+    a.ghost = false;
+    a.path = null;
+    a.moving = false;
+    a.doing = 0;
+    a._doing = null;
+    a.stunT = 0;
+    a.drag = null;
+    a.draggedBy = null;
+    a.tasks = [];
+    a.tIdx = 0;
+    a.qual = 0;
+    a.qualPending = 0;
+    a._respawnT = null;
+    a._pathCD = 0;
+    a._aiFireCD = 0;
+    a._aiKnifeCD = 0;
+    a._wpTargetIdx = -1;
+  }
+
+  function pointInRoom(rm, x, y) {
+    if (!rm || !rm.rect) return false;
+    const rc = rm.rect;
+    if (x < rc[0] || x > rc[0] + rc[2] || y < rc[1] || y > rc[1] + rc[3]) return false;
+    const poly = rm.poly;
+    if (!poly || poly.length < 3) return true;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1];
+      const xj = poly[j][0], yj = poly[j][1];
+      const hit = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi);
+      if (hit) inside = !inside;
+    }
+    return inside;
+  }
+
+  function roomNameAtPos(M, roomNameById, x, y) {
+    const rooms = (M && M.rooms) ? M.rooms : [];
+    for (let i = 0; i < rooms.length; i++) {
+      if (pointInRoom(rooms[i], x, y)) {
+        return roomNameById ? roomNameById(rooms[i].id) : (rooms[i].name || rooms[i].id);
+      }
+    }
+    return '走廊';
+  }
+
+  function getRoomAnchor(ctx, rid) {
+    const M = ctx.M;
+    const pipe = (M && M.pipes) ? M.pipes.find(function (p) { return p.room === rid; }) : null;
+    if (pipe) return [pipe.x, pipe.y];
+    const rm = ctx.roomById ? ctx.roomById(rid) : null;
+    if (rm && rm.rect) return [rm.rect[0] + rm.rect[2] / 2, rm.rect[1] + rm.rect[3] / 2];
+    return null;
+  }
+
+  function evalAmbushRoomSafety(ctx, rid, vip, guards) {
+    const pt = getRoomAnchor(ctx, rid);
+    if (!pt) return { ok: false, dVip: 0, minGuardD: 0 };
+    const dVip = vip ? Math.hypot(pt[0] - vip.x, pt[1] - vip.y) : 999;
+    let minGuardD = 999;
+    for (let i = 0; i < guards.length; i++) {
+      const g = guards[i];
+      if (!g || g.alien || g._isVip || !g.alive || g.downed || g.detained) continue;
+      const d = Math.hypot(pt[0] - g.x, pt[1] - g.y);
+      if (d < minGuardD) minGuardD = d;
+    }
+    return { ok: dVip >= 12 && minGuardD >= 8, dVip: dVip, minGuardD: minGuardD };
+  }
+
+  function collectAliveGuards(G) {
+    const out = [];
+    const agents = (G && G.agents) ? G.agents : [];
+    for (let i = 0; i < agents.length; i++) {
+      const g = agents[i];
+      if (g && !g.alien && !g._isVip && g.alive && !g.downed && !g.detained) out.push(g);
+    }
+    return out;
+  }
+
+  function pickAmbushSpawnRoom(ctx, st, vip) {
+    const G = ctx.G;
+    const guards = collectAliveGuards(G);
+    const wps = (st && Array.isArray(st.wps) && st.wps.length) ? st.wps : [];
+    if (!wps.length) return 'warehouse';
+
+    const curIdx = Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0));
+    const isClosedRing = wps.length > 2 && wps[0].rid === wps[wps.length - 1].rid;
+    const ringLen = isClosedRing ? (wps.length - 1) : wps.length;
+
+    function resolveAheadIdx(offset) {
+      const raw = curIdx + offset;
+      if (raw < wps.length) return raw;
+      if (isClosedRing && ringLen > 1) return 1 + ((raw - 1) % ringLen);
+      return raw % wps.length;
+    }
+
+    const nearAhead = [];
+    const seen = Object.create(null);
+    for (let off = 1; off <= 3; off++) {
+      const idx = resolveAheadIdx(off);
+      const rid = wps[idx] && wps[idx].rid;
+      if (rid && !seen[rid]) {
+        seen[rid] = true;
+        nearAhead.push(rid);
+      }
+    }
+
+    const farAhead = [];
+    for (let off = 4; off <= wps.length + 1; off++) {
+      const idx = resolveAheadIdx(off);
+      const rid = wps[idx] && wps[idx].rid;
+      if (rid && !seen[rid]) {
+        seen[rid] = true;
+        farAhead.push(rid);
+      }
+    }
+
+    const validNear = [];
+    for (let i = 0; i < nearAhead.length; i++) {
+      const ev = evalAmbushRoomSafety(ctx, nearAhead[i], vip, guards);
+      if (ev.ok) validNear.push(nearAhead[i]);
+    }
+    if (validNear.length) {
+      return validNear[Math.floor(Math.random() * validNear.length)];
+    }
+
+    const validFar = [];
+    for (let i = 0; i < farAhead.length; i++) {
+      const ev = evalAmbushRoomSafety(ctx, farAhead[i], vip, guards);
+      if (ev.ok) validFar.push(farAhead[i]);
+    }
+    if (validFar.length) {
+      return validFar[Math.floor(Math.random() * validFar.length)];
+    }
+
+    // 若 1~3 舱与扩展航点均有护卫布防，优先选距博士 >= 12 格且离护卫最远的航点
+    let bestRid = nearAhead[0] || wps[curIdx].rid || 'warehouse';
+    let bestScore = -1;
+    const allCand = nearAhead.concat(farAhead);
+    for (let i = 0; i < allCand.length; i++) {
+      const rid = allCand[i];
+      const ev = evalAmbushRoomSafety(ctx, rid, vip, guards);
+      const score = (ev.dVip >= 12 ? 1000 : 0) + Math.min(ev.dVip, ev.minGuardD);
+      if (score > bestScore) {
+        bestScore = score;
+        bestRid = rid;
+      }
+    }
+    return bestRid;
+  }
+
+  function pickGuardSpawnRoom(ctx, st, vip, fallbackRid) {
+    const wps = (st && Array.isArray(st.wps) && st.wps.length) ? st.wps : [];
+    if (!wps.length || !vip) return fallbackRid || 'bridge';
+
+    let vipRid = ctx.roomIdAt ? ctx.roomIdAt(vip.x, vip.y) : null;
+    /* roomIdAt 对走廊/船体未知区会返回 'corridor'/'unknown'；只有真实舱室才可当复活候选 */
+    if (vipRid && ctx.roomById && !ctx.roomById(vipRid)) vipRid = null;
+    const curIdx = Math.max(1, Math.min(wps.length - 1, (st.wpIdx | 0) || 1));
+
+    /* 2026-12-21 用户裁定：护卫复活优先落在「博士当前所在舱室」与
+       「博士预计抵达的下一个舱室」（不再回落到已走过的上一舱）；两者皆可取时随机其一。 */
+    let nextRid = null;
+    for (let i = curIdx; i < wps.length; i++) {
+      const rid = wps[i] && wps[i].rid;
+      if (rid && rid !== vipRid) {
+        nextRid = rid;
+        break;
+      }
+    }
+
+    const cands = [];
+    if (vipRid) cands.push(vipRid);
+    if (nextRid && nextRid !== vipRid) cands.push(nextRid);
+    if (cands.length) {
+      return cands[Math.floor(Math.random() * cands.length)];
+    }
+    return fallbackRid || 'bridge';
+  }
+
+  function respawnEscortAgent(ctx, a, cfg) {
+    const G = ctx.G;
+    if (!a || a._isVip) return;
+    if (a.draggedBy != null && G && G.agents && G.agents[a.draggedBy]) {
+      G.agents[a.draggedBy].drag = null;
+    }
+    a.draggedBy = null;
+    if (a.alien) {
+      const st = G && G.modeState;
+      const vip = getVip(G);
+      const rid = pickAmbushSpawnRoom(ctx, st, vip);
+      const sp = spawnNearPipe(ctx, rid, a.i | 0);
+      a.x = sp[0];
+      a.y = sp[1];
+      a.alive = true;
+      a.downed = false;
+      a.exiled = false;
+      a.detained = false;
+      a.path = null;
+      a.doing = 0;
+      a._doing = null;
+      a.stunT = 0;
+      a.drag = null;
+    } else {
+      const st = G && G.modeState;
+      const vip = getVip(G);
+      const rid = pickGuardSpawnRoom(ctx, st, vip, cfg.startRoom || 'bridge');
+      if (ctx.respawnAgent) {
+        ctx.respawnAgent(a, rid);
+      } else {
+        const rm = ctx.roomById(rid);
+        const sp = rm ? ctx.randIn(rm) : [50, 33];
+        a.x = sp[0];
+        a.y = sp[1];
+        a.alive = true;
+        a.downed = false;
+        a.exiled = false;
+        a.detained = false;
+        a.path = null;
+        a.doing = 0;
+        a._doing = null;
+        a.stunT = 0;
+        a.drag = null;
+      }
+    }
+    a.ghost = false;
+    a._respawnT = null;
+    a._pathCD = 0;
+    const gHp = cfg.guardHp != null ? cfg.guardHp : 2;
+    const aHp = cfg.ambushHp != null ? cfg.ambushHp : 2;
+    const aBMax = cfg.ambushBulletMax != null ? cfg.ambushBulletMax : 2;
+    const aBRegen = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
+    if (!a.alien) {
+      a._extHp = gHp;
+      a._extHpMax = gHp;
+      a._extShield = 0;
+      a.bullet = cfg.bulletMax != null ? cfg.bulletMax : 2;
+      a.medkit = cfg.medStart != null ? cfg.medStart : 1;
+      a.knife = 0;
+      a.knifeCD = 0;
+      a._bulletRegenT = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
+    } else {
+      a._extHp = aHp;
+      a._extHpMax = aHp;
+      a._extShield = 0;
+      a.knife = 1;
+      a.knifeCD = 0;
+      a.bullet = aBMax;
+      a.medkit = 0;
+      a._pipeCD = 0;
+      a._bulletRegenT = aBRegen;
+    }
+    if (G && G.fx) {
+      G.fx.push({ type: 'shield', x: a.x, y: a.y, t: 0.7, dur: 0.7 });
+    }
+    if (G && !G.simMode && !G.spectMode && a === G.me && ctx.toast) {
+      ctx.toast('已重生返回战场！');
+    }
+  }
+
+  global.SKModes.register('escort', {
+    noMeeting: true,
+
+    init: function (ctx) {
+      const cfg = getCfg(ctx);
+      const G = ctx.G;
+      const agents = G.agents || [];
+      const ambushWant = Math.max(1, Math.min(agents.length - 2, cfg.ambushCount != null ? cfg.ambushCount : 4));
+
+      for (let i = 0; i < agents.length; i++) {
+        clearAgentAction(agents[i]);
+        agents[i]._isVip = false;
+        agents[i].mates = {};
+      }
+
+      const ambushSet = new Set();
+      if (G.me && !G.spectMode && G.me.alien) {
+        ambushSet.add(G.me.i);
+      }
+      const candidates = [];
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
+        if (!G.spectMode && a === G.me) continue;
+        candidates.push(a);
+      }
+      shuffleInPlace(candidates);
+      for (let i = 0; i < candidates.length && ambushSet.size < ambushWant; i++) {
+        ambushSet.add(candidates[i].i);
+      }
+
+      const escortPool = [];
+      const ambushList = [];
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
+        a.alien = ambushSet.has(a.i);
+        if (a.alien) ambushList.push(a);
+        else escortPool.push(a);
+      }
+
+      // 优先选择 AI 护卫成员担任 VIP，确保玩家可自由战斗与护航
+      let vip = null;
+      for (let i = 0; i < escortPool.length; i++) {
+        if (G.spectMode || escortPool[i] !== G.me) {
+          vip = escortPool[i];
+          break;
+        }
+      }
+      if (!vip && escortPool.length) vip = escortPool[0];
+
+      const startRid = cfg.startRoom || 'bridge';
+      const startRm = ctx.roomById ? ctx.roomById(startRid) : null;
+      const wps = buildWaypoints(ctx, cfg);
+
+      if (vip) {
+        vip._isVip = true;
+        vip._extHp = cfg.vipHp != null ? cfg.vipHp : 50;
+        vip._extHpMax = vip._extHp;
+        vip._vipBurstCD = 0;
+        vip._vipBurst = null;
+        vip.bullet = 0;
+        vip.medkit = 0;
+        vip.knife = 0;
+        vip.knifeCD = 0;
+        if (wps.length) {
+          const vp = ctx.nearestFree ? ctx.nearestFree(wps[0].x, wps[0].y) : [wps[0].x, wps[0].y];
+          vip.x = vp[0];
+          vip.y = vp[1];
+        } else if (startRm && ctx.randIn) {
+          const vp = ctx.randIn(startRm);
+          vip.x = vp[0];
+          vip.y = vp[1];
+        }
+      }
+
+      const bStart = cfg.bulletStart != null ? cfg.bulletStart : 2;
+      const mStart = cfg.medStart != null ? cfg.medStart : 1;
+      const bRegen = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
+      const gHp = cfg.guardHp != null ? cfg.guardHp : 2;
+      const aHp = cfg.ambushHp != null ? cfg.ambushHp : 2;
+      const aBMax = cfg.ambushBulletMax != null ? cfg.ambushBulletMax : 2;
+      const aBRegen = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
+
+      for (let i = 0; i < escortPool.length; i++) {
+        const g = escortPool[i];
+        if (g === vip) continue;
+        g._isVip = false;
+        g.bullet = bStart;
+        g.medkit = mStart;
+        g.knife = 0;
+        g.knifeCD = 0;
+        g._extHp = gHp;
+        g._extHpMax = gHp;
+        g._extShield = 0;
+        g._bulletRegenT = bRegen;
+        if (startRm && ctx.randIn) {
+          const sp = ctx.randIn(startRm);
+          g.x = sp[0];
+          g.y = sp[1];
+        }
+      }
+
+      const initAmbushCandidates = ['warehouse', 'cam', 'fun', 'armory'];
+      const safeInitRooms = [];
+      for (let i = 0; i < initAmbushCandidates.length; i++) {
+        const ev = evalAmbushRoomSafety(ctx, initAmbushCandidates[i], vip, escortPool);
+        if (ev.ok) safeInitRooms.push(initAmbushCandidates[i]);
+      }
+      const ambushRooms = safeInitRooms.length ? safeInitRooms : initAmbushCandidates;
+      const roomSabUses = cfg.roomSabUsesPerAmbush != null ? cfg.roomSabUsesPerAmbush : 1;
+      for (let i = 0; i < ambushList.length; i++) {
+        const al = ambushList[i];
+        al._isVip = false;
+        al.knife = 1;
+        al.knifeCD = 0;
+        al.bullet = aBMax;
+        al.medkit = 0;
+        al._extHp = aHp;
+        al._extHpMax = aHp;
+        al._extShield = 0;
+        al._pipeCD = 0;
+        al._roomSabLeft = roomSabUses;
+        al._bulletRegenT = aBRegen;
+        const rid = ambushRooms[i % ambushRooms.length];
+        const sp = spawnNearPipe(ctx, rid, i);
+        al.x = sp[0];
+        al.y = sp[1];
+        for (let j = 0; j < ambushList.length; j++) {
+          if (i !== j) al.mates[ambushList[j].i] = { t: 0, kind: 'pact' };
+        }
+      }
+
+      // 启用医疗间医疗无人机（无限电量） & 激活军械库保安机器人
+      G.medbotDead = false;
+      G.medbotUsed = false;
+      G.medbotLeft = 999;
+      G.secbotDead = false;
+      G.secbotUsed = false;
+      G.secbotUses = 0;
+      G.secCatch = null;
+      G.botHp = G.botHp || { secbot: 2, medbot: 2 };
+      G.botHp.medbot = cfg.medbotHp != null ? cfg.medbotHp : 2;
+      G.botHp.secbot = cfg.secbotHp != null ? cfg.secbotHp : 2;
+      G.bots = G.bots || {};
+      const medRm = ctx.roomById ? ctx.roomById('med') : null;
+      if (medRm && medRm.rect) {
+        const mx = medRm.rect[0] + medRm.rect[2] / 2;
+        const my = medRm.rect[1] + medRm.rect[3] / 2;
+        const mp = ctx.nearestFree ? ctx.nearestFree(mx, my) : [mx, my];
+        if (!G.bots.medbot) {
+          G.bots.medbot = { x: mp[0], y: mp[1], path: null, face: 1, ang: 0 };
+        } else {
+          G.bots.medbot.x = mp[0];
+          G.bots.medbot.y = mp[1];
+          G.bots.medbot.path = null;
+        }
+      }
+      const armRm = ctx.roomById ? ctx.roomById('armory') : null;
+      if (armRm && armRm.rect) {
+        const ax = armRm.rect[0] + armRm.rect[2] / 2;
+        const ay = armRm.rect[1] + armRm.rect[3] / 2;
+        const ap = ctx.nearestFree ? ctx.nearestFree(ax, ay) : [ax, ay];
+        if (!G.bots.secbot) {
+          G.bots.secbot = { x: ap[0], y: ap[1], path: null, face: 1, ang: 0, homeX: ap[0], homeY: ap[1] };
+        } else {
+          G.bots.secbot.x = ap[0];
+          G.bots.secbot.y = ap[1];
+          G.bots.secbot.path = null;
+        }
+      }
+
+      const durSec = cfg.durSec != null ? cfg.durSec : 240;
+      const builtRoute = buildRouteSegs(ctx, wps);
+      G.modeState = {
+        timeLeft: durSec,
+        vipIdx: vip ? vip.i : -1,
+        wps: wps,
+        routeSegs: builtRoute.segs,
+        segLens: builtRoute.lens,
+        wpIdx: wps.length > 1 ? 1 : 0,
+        vipMoving: false,
+        vipProg: 0,
+        vipDead: false,
+        vipArrived: false,
+        inspectT: 0,
+        inspectRoom: '',
+        medHealing: false,
+        medHealT: 0,
+        medHealElapsed: 0,
+        medHealAcc: 0,
+        medHealLastHp: 0,
+        medHealGained: 0,
+        medHealDone: false,
+        medHealStartHp: 0,
+        medFxT: 0,
+        medInvulnDone: false,
+        vipBurstResetDone: false,
+        guardsNear: 0,
+        ambushNear: 0
+      };
+      G.t = durSec;
+
+      if (!G.simMode && ctx.banner) {
+        if (!G.spectMode && G.me && G.me.alien) {
+          ctx.banner('护送博士 · 伏击方（4v11）：管道独立 25s 冷却、全局 1 次 [E] 断电，警惕军械库保安机器人与博士 6.5 格全圆扫射！', 5.2);
+        } else {
+          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + (cfg.vipHp != null ? cfg.vipHp : 50) + ' 血）：巡检全船 10 舱返航；医疗间 ' + (cfg.medHealSec != null ? cfg.medHealSec : 10) + 's（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '/s，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '/s），军械库保安机器人已激活！', 5.2);
+        }
+      }
+    },
+
+    tick: function (ctx, dt) {
+      const G = ctx.G;
+      const st = G && G.modeState;
+      if (!st || G.over) return;
+      const cfg = getCfg(ctx);
+
+      st.timeLeft = Math.max(0, (st.timeLeft != null ? st.timeLeft : (cfg.durSec || 150)) - dt);
+      G.t = st.timeLeft;
+
+      // 阵亡/倒地非 VIP 重生、护卫回弹、伏击刀与子弹回复
+      const guardRespSec = cfg.guardRespawnSec != null ? cfg.guardRespawnSec : 5.5;
+      const ambRespSec = cfg.ambushRespawnSec != null ? cfg.ambushRespawnSec : 5.5;
+      const bMax = cfg.bulletMax != null ? cfg.bulletMax : 2;
+      const bRegen = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
+      const ambKnifeMaxCD = cfg.ambushKnifeCD != null ? cfg.ambushKnifeCD : 8.0;
+      const ambBMax = cfg.ambushBulletMax != null ? cfg.ambushBulletMax : 2;
+      const ambBRegen = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
+
+      for (let i = 0; i < G.agents.length; i++) {
+        const a = G.agents[i];
+        if (!a || a._isVip) continue;
+
+        if (!a.alive || a.downed) {
+          if (a._respawnT == null) a._respawnT = a.alien ? ambRespSec : guardRespSec;
+          a._respawnT -= dt;
+          if (a._respawnT <= 0) {
+            respawnEscortAgent(ctx, a, cfg);
+          }
+          continue;
+        }
+
+        if (!a.alien) {
+          if ((a.bullet | 0) < bMax) {
+            a._bulletRegenT = (a._bulletRegenT != null ? a._bulletRegenT : bRegen) - dt;
+            if (a._bulletRegenT <= 0) {
+              a.bullet = Math.min(bMax, (a.bullet | 0) + 1);
+              a._bulletRegenT = bRegen;
+            }
+          } else {
+            a._bulletRegenT = bRegen;
+          }
+        } else {
+          if ((a.knife | 0) < 1) {
+            if (!(a.knifeCD > 0) || a.knifeCD > ambKnifeMaxCD) a.knifeCD = ambKnifeMaxCD;
+            a.knifeCD = Math.max(0, a.knifeCD - dt);
+            if (a.knifeCD <= 0) {
+              a.knife = 1;
+              a.knifeCD = 0;
+              if (!G.simMode && !G.spectMode && a === G.me && ctx.toast) {
+                ctx.toast('利刃冷却完毕，已恢复 1 把刀');
+              }
+            }
+          } else {
+            a.knifeCD = 0;
+          }
+          if ((a.bullet | 0) < ambBMax) {
+            a._bulletRegenT = (a._bulletRegenT != null ? a._bulletRegenT : ambBRegen) - dt;
+            if (a._bulletRegenT <= 0) {
+              a.bullet = Math.min(ambBMax, (a.bullet | 0) + 1);
+              a._bulletRegenT = ambBRegen;
+            }
+          } else {
+            a._bulletRegenT = ambBRegen;
+          }
+        }
+      }
+
+      // VIP 护送推进判定
+      const vip = getVip(G);
+      if (!vip || !vip.alive || vip.downed) {
+        st.vipDead = true;
+        st.vipMoving = false;
+        if (vip) vip._vipBurst = null;
+        return;
+      }
+
+      if ((vip._extInvulnT || 0) > 0) vip._extInvulnT = Math.max(0, vip._extInvulnT - dt);
+      if ((G.medbotInvulnT || 0) > 0) G.medbotInvulnT = Math.max(0, G.medbotInvulnT - dt);
+
+      // 博士首次进入医疗间时，博士与医疗无人机同时获得 2 秒无敌
+      if (!st.medInvulnDone) {
+        const vipRidNow = ctx.roomIdAt ? ctx.roomIdAt(vip.x, vip.y) : null;
+        if (vipRidNow === 'med') {
+          const invSec = cfg.medEnterInvulnSec != null ? cfg.medEnterInvulnSec : 2.0;
+          st.medInvulnDone = true;
+          vip._extInvulnT = Math.max(vip._extInvulnT || 0, invSec);
+          G.medbotInvulnT = Math.max(G.medbotInvulnT || 0, invSec);
+          if (G.fx) {
+            G.fx.push({ type: 'shield', x: vip.x, y: vip.y, t: invSec, dur: invSec });
+            if (G.bots && G.bots.medbot && !G.medbotDead) {
+              G.fx.push({ type: 'shield', x: G.bots.medbot.x, y: G.bots.medbot.y, t: invSec, dur: invSec });
+            }
+          }
+          if (!G.simMode && ctx.toast) ctx.toast('博士进入医疗间：博士与医疗无人机获得 ' + invSec + 's 无敌保护！');
+        }
+      }
+
+      const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
+      let guardsNear = 0;
+      let ambushNear = 0;
+      for (let i = 0; i < G.agents.length; i++) {
+        const a = G.agents[i];
+        if (!a || !a.alive || a.downed || a.detained || a._isVip) continue;
+        const d = Math.hypot(a.x - vip.x, a.y - vip.y);
+        if (d <= auraR) {
+          if (a.alien) ambushNear++;
+          else guardsNear++;
+        }
+      }
+      st.guardsNear = guardsNear;
+      st.ambushNear = ambushNear;
+
+      // 博士自保扫射（6.5 格半径 360° 全圆 8 发扫射，15s 冷却；当感应圈内伏击者 >= 2 名时触发）
+      const burstCount = cfg.vipBurstCount != null ? cfg.vipBurstCount : 8;
+      const burstIntv = cfg.vipBurstInterval != null ? cfg.vipBurstInterval : 0.22;
+      const burstCD = cfg.vipBurstCD != null ? cfg.vipBurstCD : 15;
+      const burstResetHp = cfg.vipBurstResetHp != null ? cfg.vipBurstResetHp : 30;
+      const burstRange = cfg.vipBurstRange != null ? cfg.vipBurstRange : 6.5;
+      const burstMinAmbush = cfg.vipBurstMinAmbush != null ? cfg.vipBurstMinAmbush : 2;
+      const burstFull = cfg.vipBurstFullCircle !== false;
+      if ((vip._vipBurstCD || 0) > 0) vip._vipBurstCD = Math.max(0, vip._vipBurstCD - dt);
+
+      // 首次血量低于 30 时立刻刷新反击冷却
+      if (!st.vipBurstResetDone && (vip._extHp | 0) < burstResetHp) {
+        st.vipBurstResetDone = true;
+        vip._vipBurstCD = 0;
+        if (G.fx) G.fx.push({ type: 'shield', x: vip.x, y: vip.y, t: 0.85, dur: 0.85 });
+        if (!G.simMode && ctx.banner) {
+          ctx.banner('博士血量首次低于 ' + burstResetHp + '！反击扫射冷却已立刻刷新！', 3.5);
+        }
+      }
+
+      if (!vip._vipBurst && (vip._vipBurstCD || 0) <= 0 && ambushNear >= burstMinAmbush) {
+        let nearThreat = null;
+        let nearThreatD = burstRange;
+        for (let i = 0; i < G.agents.length; i++) {
+          const al = G.agents[i];
+          if (!al || !al.alien || !al.alive || al.downed) continue;
+          const d = Math.hypot(al.x - vip.x, al.y - vip.y);
+          if (d <= nearThreatD && (!ctx.losNow || ctx.losNow(vip.x, vip.y, al.x, al.y))) {
+            nearThreatD = d;
+            nearThreat = al;
+          }
+        }
+        if (nearThreat) {
+          const initAng = Math.atan2(nearThreat.y - vip.y, nearThreat.x - vip.x);
+          vip._vipBurst = {
+            left: burstCount,
+            total: burstCount,
+            t: 0,
+            baseAng: initAng,
+            ang: initAng,
+            fullCircle: burstFull
+          };
+          if (G.fx) G.fx.push({ type: 'shield', x: vip.x, y: vip.y, t: 0.65, dur: 0.65 });
+          if (!G.simMode && ctx.toast) {
+            const dMe = (!G.spectMode && G.me) ? Math.hypot(G.me.x - vip.x, G.me.y - vip.y) : 0;
+            if (G.spectMode || dMe <= 16) ctx.toast('博士触发 6.5 格全圆自保扫射！');
+          }
+        }
+      }
+
+      if (vip._vipBurst && vip._vipBurst.left > 0) {
+        vip._vipBurst.t -= dt;
+        if (vip._vipBurst.t <= 0) {
+          vip._vipBurst.t = burstIntv;
+          const shotIdx = Math.max(0, (vip._vipBurst.total || burstCount) - vip._vipBurst.left);
+          vip._vipBurst.left--;
+          const baseAng = vip._vipBurst.baseAng != null ? vip._vipBurst.baseAng : (vip._vipBurst.ang || 0);
+          const isFull = !!vip._vipBurst.fullCircle;
+          // 6.5 格 360° 全圆范围：优先锁定 6.5 格内任意方向可见伏击者，同时奇数发 360° 环形扫射清场
+          let bestAl = null;
+          let bestAlD = burstRange;
+          for (let i = 0; i < G.agents.length; i++) {
+            const al = G.agents[i];
+            if (!al || !al.alien || !al.alive || al.downed) continue;
+            const d = Math.hypot(al.x - vip.x, al.y - vip.y);
+            if (d > bestAlD || (ctx.losNow && !ctx.losNow(vip.x, vip.y, al.x, al.y))) continue;
+            if (!isFull) {
+              let diff = Math.abs(Math.atan2(al.y - vip.y, al.x - vip.x) - baseAng);
+              if (diff > Math.PI) diff = 2 * Math.PI - diff;
+              if (diff > Math.PI / 2) continue;
+            }
+            bestAlD = d;
+            bestAl = al;
+          }
+          const totalN = Math.max(2, vip._vipBurst.total || burstCount);
+          const sweepAng = isFull
+            ? (baseAng + (shotIdx / totalN) * Math.PI * 2)
+            : (baseAng + ((shotIdx / (totalN - 1)) * 2 - 1) * (Math.PI / 2) * 0.92);
+          const ang = (bestAl && (shotIdx % 2 === 0 || bestAlD <= 3.0))
+            ? Math.atan2(bestAl.y - vip.y, bestAl.x - vip.x)
+            : sweepAng;
+          vip._vipBurst.ang = ang;
+          vip._aimAng = ang;
+          vip.face = Math.cos(ang) >= 0 ? 1 : -1;
+          const bSpd = (global.SKSanity && global.SKSanity.BRAWL && global.SKSanity.BRAWL.bulletSpeed) || 30;
+          const bDist = (global.SKSanity && global.SKSanity.BRAWL && global.SKSanity.BRAWL.bulletMaxDist) || 54;
+          G.bullets = G.bullets || [];
+          G.bullets.push({
+            owner: vip.i,
+            x: vip.x,
+            y: vip.y,
+            vx: Math.cos(ang) * bSpd,
+            vy: Math.sin(ang) * bSpd,
+            ang: ang,
+            t: bDist / bSpd,
+            isBurst: true
+          });
+          if (G.fx) {
+            G.fx.push({
+              type: 'muzzle',
+              x: vip.x + Math.cos(ang) * 0.55,
+              y: vip.y + Math.sin(ang) * 0.55,
+              t: 0.16,
+              dur: 0.16,
+              ang: ang
+            });
+          }
+          if (!G.simMode && global.SKSound && typeof global.SKSound.shot === 'function') {
+            const vol = typeof global.SKSound.volAt === 'function' ? global.SKSound.volAt(vip.x, vip.y, 0.6) : 0.45;
+            if (vol > 0.02) global.SKSound.shot(vol);
+          }
+          if (vip._vipBurst.left <= 0) {
+            vip._vipBurst = null;
+            vip._vipBurstCD = burstCD;
+          }
+        }
+      }
+
+      if ((vip._pathCD || 0) > 0) vip._pathCD = Math.max(0, vip._pathCD - dt);
+
+      const wps = st.wps || [];
+      if (wps.length > 0 && !st.vipArrived) {
+        const wpIdx = Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0));
+        const wp = wps[wpIdx];
+
+        if (st.medHealing) {
+          st.vipMoving = false;
+          vip.moving = false;
+          vip.path = null;
+          const mb = G.bots && G.bots.medbot;
+          if (mb && !G.medbotDead) {
+            // 医疗无人机悬停贴近博士身旁施治
+            const tx = vip.x + 1.1;
+            const ty = vip.y - 0.8;
+            mb.x += (tx - mb.x) * Math.min(1, dt * 4);
+            mb.y += (ty - mb.y) * Math.min(1, dt * 4);
+            mb.face = (vip.x < mb.x) ? -1 : 1;
+          }
+          // 判定中断条件：医疗无人机被击毁 或 博士期间受到伤害（按上一次治疗后血量对比）
+          if (G.medbotDead) {
+            st.medHealing = false;
+            st.medHealT = 0;
+            st.medHealDone = true;
+            st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
+            vip._wpTargetIdx = -1;
+            vip._pathCD = 0;
+            if (!G.simMode && ctx.banner) ctx.banner('医疗无人机已被击毁！博士治疗中断，继续前行！', 3.5);
+          } else if ((vip._extHp | 0) < (st.medHealLastHp | 0)) {
+            st.medHealing = false;
+            st.medHealT = 0;
+            st.medHealDone = true;
+            st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
+            vip._wpTargetIdx = -1;
+            vip._pathCD = 0;
+            if (!G.simMode && ctx.banner) ctx.banner('博士在治疗期间受到伤害，回血进程被打断！', 3.5);
+          } else {
+            const totalHealSec = cfg.medHealSec != null ? cfg.medHealSec : 10;
+            const p1Sec = cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5;
+            const p1Rate = cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1;
+            const p2Rate = cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2;
+            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 50);
+
+            const prevEl = st.medHealElapsed || 0;
+            const nextEl = Math.min(totalHealSec, prevEl + dt);
+            const effDt = Math.max(0, nextEl - prevEl);
+            st.medHealElapsed = nextEl;
+            st.medHealT = Math.max(0, totalHealSec - nextEl);
+
+            // 分段回血：前 5s 每秒 +1（共 5 血），后 5s 每秒 +2（共 10 血）
+            const seg1Dt = Math.max(0, Math.min(nextEl, p1Sec) - prevEl);
+            const seg2Dt = Math.max(0, effDt - seg1Dt);
+            st.medHealAcc = (st.medHealAcc || 0) + seg1Dt * p1Rate + seg2Dt * p2Rate;
+
+            let tickHeal = Math.floor(st.medHealAcc + 1e-6);
+            if (tickHeal > 0) {
+              st.medHealAcc = Math.max(0, st.medHealAcc - tickHeal);
+              const curHp = vip._extHp | 0;
+              const nextHp = Math.min(fullHp, curHp + tickHeal);
+              const actual = Math.max(0, nextHp - curHp);
+              vip._extHp = nextHp;
+              st.medHealLastHp = nextHp;
+              st.medHealGained = (st.medHealGained | 0) + actual;
+            }
+
+            st.medFxT = (st.medFxT || 0) - dt;
+            if (st.medFxT <= 0) {
+              st.medFxT = 0.6;
+              if (G.fx) G.fx.push({ type: 'shield', x: vip.x, y: vip.y, t: 0.55, dur: 0.55 });
+            }
+            if (st.medHealT <= 0) {
+              const gained = st.medHealGained | 0;
+              st.medHealing = false;
+              st.medHealT = 0;
+              st.medHealDone = true;
+              st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
+              vip._wpTargetIdx = -1;
+              vip._pathCD = 0;
+              if (G.fx) G.fx.push({ type: 'shield', x: vip.x, y: vip.y, t: 1.2, dur: 1.2 });
+              if (!G.simMode && ctx.banner) {
+                ctx.banner('医疗无人机治疗完成！博士累计回复 +' + gained + ' 血（当前 ' + vip._extHp + '/' + fullHp + ' HP）！', 4.0);
+              }
+            }
+          }
+        } else if ((st.inspectT || 0) > 0) {
+          st.vipMoving = false;
+          vip.moving = false;
+          vip.path = null;
+          if (guardsNear > 0) {
+            st.inspectT = Math.max(0, st.inspectT - dt);
+            if (st.inspectT <= 0) {
+              st.inspectT = 0;
+              st.inspectRoom = '';
+              st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
+              vip._wpTargetIdx = -1;
+              vip._pathCD = 0;
+            }
+          }
+        } else {
+          if (guardsNear > 0 && wp) {
+            st.vipMoving = true;
+            if (!vip.path || !vip.path.length || vip._wpTargetIdx !== wpIdx || (vip._pathCD || 0) <= 0) {
+              vip._wpTargetIdx = wpIdx;
+              vip._pathCD = 0.65;
+              const p = calcPath(ctx, vip.x, vip.y, wp.x, wp.y);
+              vip.path = (p && p.length) ? p : [[wp.x, wp.y]];
+            }
+            const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.85);
+            if (ctx.stepMove) ctx.stepMove(vip, dt, spd);
+          } else {
+            st.vipMoving = false;
+            vip.moving = false;
+          }
+
+          if (wp) {
+            const dWp = Math.hypot(wp.x - vip.x, wp.y - vip.y);
+            const isFinal = wpIdx >= wps.length - 1;
+            const goalR = cfg.goalRadius != null ? cfg.goalRadius : 3.6;
+            if (isFinal) {
+              if (dWp <= goalR) {
+                st.vipArrived = true;
+                st.vipMoving = false;
+                vip.moving = false;
+                vip.path = null;
+              }
+            } else if (dWp <= 2.2) {
+              const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 50);
+              const medHealSec = cfg.medHealSec != null ? cfg.medHealSec : 10;
+              if (wp.rid === 'med' && !st.medHealDone && !G.medbotDead && (vip._extHp | 0) < fullHp) {
+                st.medHealing = true;
+                st.medHealT = medHealSec;
+                st.medHealElapsed = 0;
+                st.medHealAcc = 0;
+                st.medHealStartHp = vip._extHp | 0;
+                st.medHealLastHp = vip._extHp | 0;
+                st.medHealGained = 0;
+                st.medFxT = 0;
+                st.vipMoving = false;
+                vip.moving = false;
+                vip.path = null;
+                vip._wpTargetIdx = -1;
+                vip._pathCD = 0;
+                if (!G.simMode && ctx.banner) {
+                  ctx.banner('博士正在医疗间接受无人机治疗（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's每秒+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '血，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's每秒+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '血）· 受击打断 · 护卫队全面警戒！', 4.5);
+                }
+              } else {
+                const inspectDur = cfg.inspectSec != null ? cfg.inspectSec : 2.0;
+                st.inspectT = inspectDur;
+                st.inspectRoom = wp.name;
+                st.vipMoving = false;
+                vip.moving = false;
+                vip.path = null;
+                vip._wpTargetIdx = -1;
+                vip._pathCD = 0;
+                if (!G.simMode) {
+                  const totalRooms = Math.max(1, wps.length - 1);
+                  const msg = '博士正在巡检 ' + wp.name + '（第 ' + wpIdx + '/' + totalRooms + ' 舱）…';
+                  if (ctx.banner) ctx.banner(msg, Math.max(2.2, inspectDur + 0.3));
+                  else if (ctx.toast) ctx.toast(msg);
+                }
+              }
+            }
+          }
+        }
+      } else {
+        st.vipMoving = false;
+      }
+
+      st.vipProg = computeVipProg(vip, st);
+    },
+
+    onKill: function (ctx, killer, victim) {
+      const G = ctx.G;
+      const st = G && G.modeState;
+      const cfg = getCfg(ctx);
+      if (!st || !victim) return;
+      if (victim._isVip) {
+        st.vipDead = true;
+      } else {
+        victim._respawnT = victim.alien
+          ? (cfg.ambushRespawnSec != null ? cfg.ambushRespawnSec : 5.5)
+          : (cfg.guardRespawnSec != null ? cfg.guardRespawnSec : 5.5);
+      }
+    },
+
+    aiTick: function (ctx, a, dt) {
+      const G = ctx.G;
+      if (!a || !a.alive || a.downed || a.detained || (a.stunT || 0) > 0) return true;
+      if (a._isVip) return true;
+
+      const cfg = getCfg(ctx);
+      const vip = getVip(G);
+      if ((a._pathCD || 0) > 0) a._pathCD = Math.max(0, a._pathCD - dt);
+      if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
+      if ((a._aiKnifeCD || 0) > 0) a._aiKnifeCD = Math.max(0, a._aiKnifeCD - dt);
+
+      if (!a.alien) {
+        // 护卫方 AI：博士医疗间治疗 或 自身被堵在门前时进入高度警戒，主动向外散开并射杀靠近的敌人
+        const stAlert = !!(G.modeState && G.modeState.medHealing);
+        const doors = G.doors || [];
+        let nearDoorObj = null;
+        let nearDoorD = 1e9;
+        for (let di = 0; di < doors.length; di++) {
+          const dd = Math.hypot(a.x - doors[di].x, a.y - doors[di].y);
+          if (dd < nearDoorD) {
+            nearDoorD = dd;
+            nearDoorObj = doors[di];
+          }
+        }
+        const nearDoorNow = nearDoorD < 1.65;
+        const doorBlockedNow = nearDoorNow && ((a._doorWaitT || 0) > 0.12 || nearDoorD < 1.25);
+
+        let bestEnemy = null;
+        const curRidG = ctx.roomIdAt ? ctx.roomIdAt(a.x, a.y) : null;
+        const inDarkRoom = !!(curRidG && G.lit && G.lit[curRidG] === false);
+        let bestDist = (stAlert || doorBlockedNow) ? (inDarkRoom ? 6.5 : 9.5) : (inDarkRoom ? 4.5 : 7.0);
+        for (let i = 0; i < G.agents.length; i++) {
+          const al = G.agents[i];
+          if (!al || !al.alien || !al.alive || al.downed) continue;
+          const d = Math.hypot(al.x - a.x, al.y - a.y);
+          if (d <= bestDist && (!ctx.losNow || ctx.losNow(a.x, a.y, al.x, al.y))) {
+            bestDist = d;
+            bestEnemy = al;
+          }
+        }
+
+        if (bestEnemy && (a.bullet | 0) > 0 && (a._aiFireCD || 0) <= 0) {
+          a._aimAng = Math.atan2(bestEnemy.y - a.y, bestEnemy.x - a.x);
+          a._aiFireCD = (stAlert || doorBlockedNow) ? 0.85 : 1.15;
+          if (ctx.fireShot) ctx.fireShot(a, bestEnemy);
+        }
+
+        if (vip && vip.alive && !vip.downed) {
+          const st = G.modeState || {};
+          const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
+          // 选位评分按 0.35s 节流缓存，避免 60Hz 高频调用 nearestFree 造成 CPU 掉帧
+          a._slotCD = Math.max(0, (a._slotCD || 0) - dt);
+          const guardPeers = collectAliveGuards(G);
+          let crowdedNow = false;
+          for (let gi = 0; gi < guardPeers.length; gi++) {
+            const g = guardPeers[gi];
+            if (g !== a && Math.hypot(a.x - g.x, a.y - g.y) < 1.45) {
+              crowdedNow = true;
+              break;
+            }
+          }
+
+          if (!a._slotPt || a._slotCD <= 0 || doorBlockedNow) {
+            a._slotCD = 0.35;
+            const wps = st.wps || [];
+            const nextWp = wps[Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0))];
+
+            let fwdAng = 0;
+            if (vip.path && vip.path.length) {
+              fwdAng = Math.atan2(vip.path[0][1] - vip.y, vip.path[0][0] - vip.x);
+            } else if (nextWp) {
+              fwdAng = Math.atan2(nextWp.y - vip.y, nextWp.x - vip.x);
+            }
+
+            let roleIdx = 0;
+            for (let gi = 0; gi < guardPeers.length; gi++) {
+              if (guardPeers[gi] === a) { roleIdx = gi; break; }
+            }
+            const formation = stAlert
+              ? [
+                  { angOff: 0.0, dist: 3.8 },
+                  { angOff: 0.63, dist: 3.8 },
+                  { angOff: -0.63, dist: 3.8 },
+                  { angOff: 1.26, dist: 3.6 },
+                  { angOff: -1.26, dist: 3.6 },
+                  { angOff: 1.88, dist: 3.6 },
+                  { angOff: -1.88, dist: 3.6 },
+                  { angOff: 2.51, dist: 3.7 },
+                  { angOff: -2.51, dist: 3.7 },
+                  { angOff: 3.14, dist: 3.8 }
+                ]
+              : [
+                  { angOff: 0.22, dist: 3.3 },
+                  { angOff: -0.22, dist: 3.3 },
+                  { angOff: 0.80, dist: 3.0 },
+                  { angOff: -0.80, dist: 3.0 },
+                  { angOff: 1.40, dist: 3.1 },
+                  { angOff: -1.40, dist: 3.1 },
+                  { angOff: 2.05, dist: 3.1 },
+                  { angOff: -2.05, dist: 3.1 },
+                  { angOff: 2.70, dist: 3.2 },
+                  { angOff: -2.70, dist: 3.2 }
+                ];
+            const slot = formation[roleIdx % formation.length];
+            const baseAng = fwdAng + slot.angOff;
+            const baseDist = stAlert ? slot.dist : Math.min(auraR * 0.90, slot.dist);
+
+            function scoreGuardSpot(px, py) {
+              if (ctx.free && !ctx.free(px, py)) return -1e9;
+              let sc = 0;
+              for (let di = 0; di < doors.length; di++) {
+                const dr = doors[di];
+                const dd = Math.hypot(px - dr.x, py - dr.y);
+                if (dd < 1.9) sc -= (1.9 - dd) * 20;
+              }
+              for (let gi = 0; gi < guardPeers.length; gi++) {
+                const g = guardPeers[gi];
+                if (g === a) continue;
+                const dg = Math.hypot(px - g.x, py - g.y);
+                if (dg < 1.9) sc -= (1.9 - dg) * 14;
+              }
+              const dv = Math.hypot(px - vip.x, py - vip.y);
+              if (dv < 1.5) sc -= (1.5 - dv) * 8;
+              else if (!doorBlockedNow && dv > auraR * 0.95) sc -= (dv - auraR * 0.95) * 10;
+              if (bestEnemy) {
+                const de = Math.hypot(px - bestEnemy.x, py - bestEnemy.y);
+                if (de >= 3.2 && de <= 6.8) sc += 8;
+                else if (de < 2.6) sc -= (2.6 - de) * 12;
+              }
+              return sc;
+            }
+
+            const candidates = [];
+            if (doorBlockedNow && nearDoorObj) {
+              // 被堵在门前时：优先向外散开（远离门洞），若有敌靠近则主动向侧翼展开射界
+              const outAng = Math.atan2(a.y - nearDoorObj.y, a.x - nearDoorObj.x);
+              const spreadSign = (roleIdx % 2 === 0) ? 1 : -1;
+              candidates.push([a.x + Math.cos(outAng + spreadSign * 0.65) * 2.6, a.y + Math.sin(outAng + spreadSign * 0.65) * 2.6]);
+              candidates.push([a.x + Math.cos(outAng - spreadSign * 0.65) * 2.6, a.y + Math.sin(outAng - spreadSign * 0.65) * 2.6]);
+              candidates.push([a.x + Math.cos(outAng) * 2.8, a.y + Math.sin(outAng) * 2.8]);
+              if (bestEnemy && bestDist > 4.2) {
+                const toE = Math.atan2(bestEnemy.y - a.y, bestEnemy.x - a.x);
+                candidates.push([a.x + Math.cos(toE + spreadSign * 0.45) * 2.5, a.y + Math.sin(toE + spreadSign * 0.45) * 2.5]);
+              }
+            } else if (bestEnemy && bestDist <= 3.0) {
+              const awayAng = Math.atan2(a.y - bestEnemy.y, a.x - bestEnemy.x);
+              candidates.push([a.x + Math.cos(awayAng) * 2.4, a.y + Math.sin(awayAng) * 2.4]);
+            }
+
+            candidates.push(
+              [vip.x + Math.cos(baseAng) * baseDist, vip.y + Math.sin(baseAng) * baseDist],
+              [vip.x + Math.cos(baseAng + 0.55) * baseDist, vip.y + Math.sin(baseAng + 0.55) * baseDist],
+              [vip.x + Math.cos(baseAng - 0.55) * baseDist, vip.y + Math.sin(baseAng - 0.55) * baseDist]
+            );
+
+            let bestPt = null;
+            let bestSc = -1e9;
+            for (let ci = 0; ci < candidates.length; ci++) {
+              const raw = candidates[ci];
+              const cp = (ctx.free && !ctx.free(raw[0], raw[1]) && ctx.nearestFree)
+                ? ctx.nearestFree(raw[0], raw[1])
+                : raw;
+              const sc = scoreGuardSpot(cp[0], cp[1]);
+              if (sc > bestSc) {
+                bestSc = sc;
+                bestPt = cp;
+              }
+            }
+            a._slotPt = bestPt || [vip.x, vip.y];
+          }
+
+          const pt = a._slotPt;
+          const dVip = Math.hypot(vip.x - a.x, vip.y - a.y);
+          const dSlot = Math.hypot(pt[0] - a.x, pt[1] - a.y);
+          const inAura = dVip <= auraR * 0.95;
+
+          if (doorBlockedNow || nearDoorNow || crowdedNow || !inAura || dSlot > 1.5) {
+            pathAgentTo(ctx, a, pt[0], pt[1], 0.45);
+            if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+          } else {
+            a.path = null;
+            a.moving = false;
+          }
+        }
+        return true;
+      }
+
+      // 伏击方 AI：每名伏击者全局仅 1 次破坏身处舱室电源（会议室免疫破坏），距博士较远时钻管道绕前
+      const pipes = (ctx.M && ctx.M.pipes) ? ctx.M.pipes : [];
+      if (vip && vip.alive && !vip.downed) {
+        const dVip = Math.hypot(vip.x - a.x, vip.y - a.y);
+        const myRid = ctx.roomIdAt ? ctx.roomIdAt(a.x, a.y) : null;
+        if (myRid && myRid !== 'corridor' && myRid !== 'bridge' && G.lit && G.lit[myRid] && (a._roomSabLeft | 0) > 0 && dVip <= 12) {
+          const sabDur = cfg.roomSabDurSec != null ? cfg.roomSabDurSec : 20;
+          a._roomSabLeft = Math.max(0, (a._roomSabLeft | 0) - 1);
+          G.roomOut = G.roomOut || {};
+          G.roomOut[myRid] = Math.max(G.roomOut[myRid] || 0, sabDur);
+          if (ctx.setRoomLit) ctx.setRoomLit(myRid, false);
+          if (G.fx) G.fx.push({ type: 'spark', x: a.x, y: a.y, t: 0.9, dur: 0.9 });
+        }
+        if (dVip > 13 && (a._pipeCD || 0) <= 0 && pipes.length >= 2) {
+          let bestPipe = null;
+          let bestPipeD = 1e9;
+          for (let i = 0; i < pipes.length; i++) {
+            const p = pipes[i];
+            const dFromMe = Math.hypot(p.x - a.x, p.y - a.y);
+            if (dFromMe < 3.5) continue;
+            const dToVip = Math.hypot(p.x - vip.x, p.y - vip.y);
+            if (dToVip < bestPipeD) {
+              bestPipeD = dToVip;
+              bestPipe = p;
+            }
+          }
+          if (bestPipe && bestPipeD + 3.0 < dVip) {
+            a.x = bestPipe.x;
+            a.y = bestPipe.y;
+            a.path = null;
+            a.moving = false;
+            a._pipeCD = cfg.ambushPipeCD != null ? cfg.ambushPipeCD : 25;
+            a.pipeRushT = 0;
+            if (G.fx) G.fx.push({ type: 'pipefx', x: bestPipe.x, y: bestPipe.y, t: 0.8, dur: 0.8 });
+            return true;
+          }
+        }
+      }
+
+      // 选取袭击目标：优先 VIP，贴身遇阻时顺手切掉身边护卫
+      let nearGuard = null;
+      let nearGuardD = 1e9;
+      for (let i = 0; i < G.agents.length; i++) {
+        const h = G.agents[i];
+        if (!h || h.alien || !h.alive || h.downed || h._isVip) continue;
+        const d = Math.hypot(h.x - a.x, h.y - a.y);
+        if (d < nearGuardD) {
+          nearGuardD = d;
+          nearGuard = h;
+        }
+      }
+
+      let atkTgt = (vip && vip.alive && !vip.downed) ? vip : nearGuard;
+      if (vip && vip.alive && !vip.downed && nearGuard) {
+        const dVipNow = Math.hypot(vip.x - a.x, vip.y - a.y);
+        if (nearGuardD < 2.6 && dVipNow > 3.2) {
+          atkTgt = nearGuard;
+        }
+      }
+
+      if (atkTgt) {
+        const dTgt = Math.hypot(atkTgt.x - a.x, atkTgt.y - a.y);
+        const hasLos = !ctx.losNow || ctx.losNow(a.x, a.y, atkTgt.x, atkTgt.y);
+        const knifeR = (global.SKSanity && global.SKSanity.REACH && global.SKSanity.REACH.knife) || 1.5;
+
+        if (dTgt <= knifeR && hasLos && (a.knife | 0) >= 1 && (a._aiKnifeCD || 0) <= 0) {
+          a._aiKnifeCD = 1.0;
+          if (ctx.knife) ctx.knife(a, atkTgt);
+          return true;
+        }
+
+        if (dTgt <= 7.5 && dTgt > knifeR && hasLos && (a.bullet | 0) >= 1 && (a._aiFireCD || 0) <= 0) {
+          a._aimAng = Math.atan2(atkTgt.y - a.y, atkTgt.x - a.x);
+          a._aiFireCD = 0.85;
+          if (ctx.fireShot) ctx.fireShot(a, atkTgt);
+        }
+
+        if (dTgt > 1.05) {
+          pathAgentTo(ctx, a, atkTgt.x, atkTgt.y, 0.55);
+          if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+        }
+      }
+
+      return true;
+    },
+
+    collectInteractions: function (ctx, me, out) {
+      const G = ctx.G;
+      const st = G && G.modeState;
+      if (!st || !me || !me.alien || !me.alive || me.downed || !Array.isArray(out)) return;
+      const cfg = getCfg(ctx);
+      const rid = ctx.roomIdAt ? ctx.roomIdAt(me.x, me.y) : null;
+      if (!rid || rid === 'corridor' || rid === 'bridge') return;
+      const rname = ctx.roomNameById ? ctx.roomNameById(rid) : rid;
+      if ((me._roomSabLeft | 0) > 0 && (!G.lit || G.lit[rid] !== false)) {
+        const sabDur = cfg.roomSabDurSec != null ? cfg.roomSabDurSec : 20;
+        out.push({
+          id: 'escort_sab_room',
+          x: me.x,
+          y: me.y,
+          agent: me,   /* 提示挂在自己的头顶：渲染用插值坐标，避免随移动颤动 */
+          short: '破坏' + rname,
+          pill: '[E] 破坏当前舱室电源 · ' + rname + '（熄灯 ' + sabDur + 's · 全局仅 1 次）',
+          accent: 'rgba(224,87,79,.85)',
+          fg: '#FFB3AC',
+          run: function () {
+            me._roomSabLeft = Math.max(0, (me._roomSabLeft | 0) - 1);
+            G.roomOut = G.roomOut || {};
+            G.roomOut[rid] = Math.max(G.roomOut[rid] || 0, sabDur);
+            if (ctx.setRoomLit) ctx.setRoomLit(rid, false);
+            if (G.fx) G.fx.push({ type: 'spark', x: me.x, y: me.y, t: 1.0, dur: 1.0 });
+            if (!G.simMode && ctx.toast) ctx.toast('已破坏 ' + rname + ' 电源（熄灯 ' + sabDur + 's · 剩余断电 0 次）');
+          }
+        });
+      }
+    },
+
+    isOver: function (ctx) {
+      const G = ctx.G;
+      const st = G && G.modeState;
+      if (!st) return null;
+      if (st.vipArrived) {
+        return { humanWin: true, reason: '博士已完成全船 10 舱巡检并安全返航！' };
+      }
+      if (st.vipDead) {
+        return { humanWin: false, reason: '博士已被伏击击倒！' };
+      }
+      if (st.timeLeft <= 0) {
+        return { humanWin: false, reason: '全船巡检超时，伏击方获胜！' };
+      }
+      return null;
+    },
+
+    hudMeta: function (ctx) {
+      const G = ctx.G;
+      const st = G && G.modeState;
+      const cfg = getCfg(ctx);
+      const vip = getVip(G);
+      const hpMax = vip ? Math.max(1, vip._extHpMax || cfg.vipHp || 20) : (cfg.vipHp || 20);
+      const hp = vip ? Math.max(0, vip._extHp | 0) : 0;
+      const progPct = Math.round(((st && st.vipProg) || 0) * 100);
+      const tLeft = st ? Math.max(0, Math.ceil(st.timeLeft || 0)) : 0;
+      const wp = st && st.wps && st.wps[st.wpIdx];
+      const goalName = wp ? wp.name : (ctx.roomNameById ? ctx.roomNameById(cfg.goalRoom || 'bridge') : '中央会议室');
+      const moving = !!(st && st.vipMoving);
+      const inspecting = !!(st && (st.inspectT || 0) > 0);
+      const statusText = (st && st.medHealing)
+        ? ('医疗间治疗 ' + Math.ceil(st.medHealT || 0) + 's · 全面警戒')
+        : (inspecting
+          ? ('巡检 ' + (st.inspectRoom || goalName) + ' ' + Math.ceil(st.inspectT) + 's')
+          : (moving ? '护送推进中' : '护送停滞'));
+      let roleText = '';
+      if (!G.spectMode && G.me) {
+        const me = G.me;
+        const hpM = Math.max(1, (me._extHpMax | 0) || 2);
+        const hpC = Math.max(0, Math.min(hpM, me._extHp == null ? hpM : (me._extHp | 0)));
+        const bMax = me.alien ? (cfg.ambushBulletMax != null ? cfg.ambushBulletMax : 2) : (cfg.bulletMax != null ? cfg.bulletMax : 2);
+        const bCur = me.bullet | 0;
+        const bTxt = bCur + '/' + bMax + (bCur < bMax ? ('(' + Math.max(0, Math.ceil(me._bulletRegenT || 0)) + 's+1)') : '(满)');
+        if (!me.alive || me.downed) {
+          roleText = (me.alien ? '伏击手' : '护卫') + ' · 复活中 ' + Math.max(0, Math.ceil(me._respawnT || 0)) + 's';
+        } else if (me.alien) {
+          const kTxt = ((me.knife | 0) >= 1 && (me.knifeCD || 0) <= 0) ? '就绪' : (Math.max(0, Math.ceil(me.knifeCD || 0)) + 's');
+          const pTxt = (me._pipeCD || 0) > 0 ? (Math.ceil(me._pipeCD) + 's') : '就绪';
+          roleText = '伏击手 · 生命 ' + hpC + '/' + hpM + ' · 子弹 ' + bTxt + ' · 出刀 ' + kTxt + ' · 管道 ' + pTxt + ' · 断电 ' + (me._roomSabLeft | 0) + '/1';
+        } else {
+          roleText = '护卫 · 生命 ' + hpC + '/' + hpM + ' · 子弹 ' + bTxt + ' · 医疗包 ' + (me.medkit | 0);
+        }
+      }
+      const burstStr = (vip && vip.alive && !vip.downed)
+        ? (vip._vipBurst ? ('扫射中 ' + vip._vipBurst.left + '发') : ((vip._vipBurstCD || 0) > 0 ? ('反击冷却 ' + Math.ceil(vip._vipBurstCD) + 's') : '反击就绪'))
+        : '';
+      return {
+        title: '护送博士',
+        roleText: roleText,
+        prog: progPct,
+        progMax: 100,
+        progLabel: '巡检',
+        humLabel: '护卫方',
+        aliLabel: '伏击方',
+        hideNight: true,
+        hideTimer: true,
+        hidePersonal: true,
+        hideTasks: true,
+        timeLeft: tLeft,
+        vipHp: hp,
+        vipHpMax: hpMax,
+        vipMoving: moving,
+        guardsNear: st ? (st.guardsNear | 0) : 0,
+        ambushNear: st ? (st.ambushNear | 0) : 0,
+        targetRoom: goalName,
+        text: '护送博士巡检全船 · 进度 ' + progPct + '% · 目标 ' + goalName + ' · 博士 ' + hp + '/' + hpMax + ' HP'
+          + (burstStr ? (' · ' + burstStr) : '')
+          + ' · ' + statusText
+      };
+    },
+
+    scoreMeta: function (ctx, a) {
+      const G = ctx.G;
+      const st = G && G.modeState;
+      if (!a) return null;
+      if (a._isVip) {
+        return {
+          camp: '博士',
+          campCol: '#F0C674',
+          extra: (st && st.vipArrived) ? '全船巡检完成' : ((st && st.vipDead) ? '中途阵亡' : '全船巡检中')
+        };
+      }
+      if (a.alien) {
+        return { camp: '伏击方', campCol: '#FF8A7A' };
+      }
+      return { camp: '护卫方', campCol: '#7FD3F0' };
+    },
+
+    drawMiniOverlay: function (mc, T) {
+      if (!mc || !mc.G || !mc.ctx) return;
+      const G = mc.G;
+      const st = G.modeState;
+      if (!st) return;
+      const ctx = mc.ctx;
+      const x = mc.x;
+      const y = mc.y;
+      const k = mc.k;
+      const wps = st.wps || [];
+      const wpIdx = Math.max(0, Math.min(wps.length, st.wpIdx | 0));
+      const vip = getVip(G);
+
+      ctx.save();
+
+      // 1. 全船外环实际 A* 巡检路线虚线（沿真实走廊与舱门折线绘制，已走过为暗绿色，前方未走为亮金色）
+      const routeSegs = Array.isArray(st.routeSegs) ? st.routeSegs : [];
+      function strokeMiniPoly(pts, style, lw, dashOff) {
+        if (!pts || pts.length < 2) return;
+        ctx.beginPath();
+        ctx.moveTo(x + pts[0][0] * k, y + pts[0][1] * k);
+        for (let pi = 1; pi < pts.length; pi++) {
+          ctx.lineTo(x + pts[pi][0] * k, y + pts[pi][1] * k);
+        }
+        ctx.setLineDash([4, 3]);
+        ctx.lineDashOffset = dashOff || 0;
+        ctx.strokeStyle = style;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+      if (wps.length >= 2) {
+        for (let i = 1; i < wps.length; i++) {
+          const segPts = routeSegs[i - 1] || [[wps[i - 1].x, wps[i - 1].y], [wps[i].x, wps[i].y]];
+          const passed = st.vipArrived || i < wpIdx;
+          if (passed) {
+            strokeMiniPoly(segPts, 'rgba(74, 222, 128, 0.48)', 1.4, 0);
+          } else if (i === wpIdx && vip && vip.alive && !vip.downed && vip.path && vip.path.length) {
+            const livePts = [[vip.x, vip.y]].concat(vip.path);
+            strokeMiniPoly(livePts, 'rgba(250, 204, 21, 0.92)', 1.7, -T * 10);
+          } else {
+            strokeMiniPoly(segPts, 'rgba(250, 204, 21, 0.85)', 1.6, -T * 10);
+          }
+        }
+        ctx.setLineDash([]);
+
+        // 2. 标记未巡检舱室节点（已完成标暗绿小点，未完成标亮金圆点，当前目标带脉冲圈）
+        for (let i = 1; i < wps.length; i++) {
+          const wp = wps[i];
+          const px = x + wp.x * k;
+          const py = y + wp.y * k;
+          const done = st.vipArrived || i < wpIdx;
+          if (!done) {
+            if (i === wpIdx) {
+              const rp = 0.5 + 0.5 * Math.sin(T * 5);
+              ctx.beginPath();
+              ctx.arc(px, py, 3.3 + 1.1 * rp, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.45 + 0.35 * rp).toFixed(2) + ')';
+              ctx.lineWidth = 1.0;
+              ctx.stroke();
+            }
+            ctx.beginPath();
+            ctx.arc(px, py, 2.0, 0, Math.PI * 2);
+            ctx.fillStyle = '#FACC15';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(8, 13, 22, 0.9)';
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(px, py, 1.4, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.55)';
+            ctx.fill();
+          }
+        }
+      }
+
+      // 3. 博士脉冲金色星标
+      if (vip && vip.alive && !vip.downed) {
+        const vx = x + vip.x * k;
+        const vy = y + vip.y * k;
+        const pulse = 0.5 + 0.5 * Math.sin(T * 5.5);
+
+        ctx.beginPath();
+        ctx.arc(vx, vy, 4.6 + 1.8 * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.55 + 0.35 * pulse).toFixed(2) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        const outerR = 4.0;
+        const innerR = 1.75;
+        for (let si = 0; si < 10; si++) {
+          const r = (si % 2 === 0) ? outerR : innerR;
+          const a = -Math.PI / 2 + (si * Math.PI) / 5;
+          const sx = vx + Math.cos(a) * r;
+          const sy = vy + Math.sin(a) * r;
+          if (si === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#FDE047';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(24, 16, 4, 0.92)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    },
+
+    drawOverlay: function (rc, phase, T) {
+      if (!rc || !rc.G || !rc.ctx) return;
+      const G = rc.G;
+      const st = G.modeState;
+      if (!st) return;
+      const cfg = getCfg(null);
+      const ctx = rc.ctx;
+      const SX = rc.SX;
+      const SY = rc.SY;
+      const VIEW = rc.VIEW;
+      const vip = getVip(G);
+      const wps = st.wps || [];
+      const _alpha = (G && typeof G._interpAlpha === 'number') ? G._interpAlpha : 1;
+      const vrx = (vip && vip._px != null && Math.hypot(vip.x - vip._px, vip.y - vip._py) <= 2.5)
+        ? (vip._px + (vip.x - vip._px) * _alpha)
+        : (vip ? vip.x : 0);
+      const vry = (vip && vip._py != null && Math.hypot(vip.x - vip._px, vip.y - vip._py) <= 2.5)
+        ? (vip._py + (vip.y - vip._py) * _alpha)
+        : (vip ? vip.y : 0);
+
+      if (phase === 'world') {
+        ctx.save();
+
+        // 1. 护送实际 A* 行进路线虚线与途经航点（不穿墙，严格沿走廊/舱门绘制）
+        const routeSegsW = Array.isArray(st.routeSegs) ? st.routeSegs : [];
+        if (wps.length >= 2) {
+          for (let i = 1; i < wps.length; i++) {
+            const passed = st.vipArrived || i < (st.wpIdx | 0);
+            let segPts = routeSegsW[i - 1] || [[wps[i - 1].x, wps[i - 1].y], [wps[i].x, wps[i].y]];
+            if (!passed && i === (st.wpIdx | 0) && vip && vip.alive && !vip.downed && vip.path && vip.path.length) {
+              segPts = [[vip.x, vip.y]].concat(vip.path);
+            }
+            if (segPts.length < 2) continue;
+            ctx.beginPath();
+            ctx.moveTo(SX(segPts[0][0]), SY(segPts[0][1]));
+            for (let pi = 1; pi < segPts.length; pi++) {
+              ctx.lineTo(SX(segPts[pi][0]), SY(segPts[pi][1]));
+            }
+            ctx.setLineDash([8, 6]);
+            ctx.lineDashOffset = -T * 20;
+            ctx.strokeStyle = passed ? 'rgba(74, 222, 128, 0.52)' : 'rgba(240, 198, 116, 0.62)';
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+
+          for (let i = 0; i < wps.length - 1; i++) {
+            const w = wps[i];
+            const wx = SX(w.x);
+            const wy = SY(w.y);
+            ctx.beginPath();
+            ctx.arc(wx, wy, 0.42 * VIEW.s, 0, Math.PI * 2);
+            ctx.fillStyle = i < (st.wpIdx | 0) ? 'rgba(74, 222, 128, 0.25)' : 'rgba(240, 198, 116, 0.22)';
+            ctx.fill();
+            ctx.strokeStyle = i < (st.wpIdx | 0) ? 'rgba(74, 222, 128, 0.8)' : 'rgba(240, 198, 116, 0.85)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+        }
+
+        // 2. 返航终点绿色脉冲区域
+        const goal = wps.length ? wps[wps.length - 1] : null;
+        if (goal) {
+          const gx = SX(goal.x);
+          const gy = SY(goal.y);
+          const gr = (cfg.goalRadius != null ? cfg.goalRadius : 3.6) * VIEW.s;
+          const pulse = 0.5 + 0.5 * Math.sin(T * 4.2);
+
+          ctx.beginPath();
+          ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(74, 222, 128, ' + (0.09 + 0.08 * pulse).toFixed(3) + ')';
+          ctx.fill();
+
+          ctx.setLineDash([7, 5]);
+          ctx.lineDashOffset = -T * 18;
+          ctx.strokeStyle = 'rgba(74, 222, 128, ' + (0.55 + 0.35 * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.beginPath();
+          ctx.arc(gx, gy, gr * 0.55, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(134, 239, 172, ' + (0.35 + 0.25 * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          ctx.font = '700 11.5px system-ui';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(6, 18, 12, 0.92)';
+          ctx.strokeText('博士返航终点 · ' + goal.name, gx, gy - gr - 10);
+          ctx.fillStyle = '#86EFAC';
+          ctx.fillText('博士返航终点 · ' + goal.name, gx, gy - gr - 10);
+        }
+
+        // 3. 博士金色护送光环
+        if (vip && vip.alive && !vip.downed) {
+          const vx = SX(vrx);
+          const vy = SY(vry);
+          const auraR = (cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2) * VIEW.s;
+          const moving = !!st.vipMoving;
+          const inspecting = (st.inspectT || 0) > 0;
+          const pulse = 0.5 + 0.5 * Math.sin(T * 5);
+
+          ctx.beginPath();
+          ctx.arc(vx, vy, auraR, 0, Math.PI * 2);
+          ctx.fillStyle = (moving || inspecting)
+            ? 'rgba(250, 204, 21, ' + (0.07 + 0.05 * pulse).toFixed(3) + ')'
+            : 'rgba(251, 146, 60, 0.05)';
+          ctx.fill();
+
+          ctx.setLineDash(moving ? [8, 5] : (inspecting ? [6, 4] : [4, 6]));
+          ctx.lineDashOffset = moving ? -T * 22 : (inspecting ? T * 14 : 0);
+          ctx.strokeStyle = (moving || inspecting)
+            ? 'rgba(250, 204, 21, ' + (0.62 + 0.28 * pulse).toFixed(3) + ')'
+            : 'rgba(251, 146, 60, 0.55)';
+          ctx.lineWidth = (moving || inspecting) ? 2.2 : 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 医疗间治疗光束（无人机 ↔ 博士）与倒计时进度弧
+          if (st.medHealing && !G.medbotDead) {
+            const mb = G.bots && G.bots.medbot;
+            const totalHeal = cfg.medHealSec != null ? cfg.medHealSec : 10;
+            const frac = Math.max(0, Math.min(1, 1 - (st.medHealT || 0) / Math.max(0.1, totalHeal)));
+            if (mb) {
+              ctx.beginPath();
+              ctx.moveTo(SX(mb.x), SY(mb.y));
+              ctx.lineTo(vx, vy);
+              ctx.strokeStyle = 'rgba(74, 222, 128, ' + (0.55 + 0.35 * pulse).toFixed(2) + ')';
+              ctx.lineWidth = 3.2;
+              ctx.stroke();
+            }
+            ctx.beginPath();
+            ctx.arc(vx, vy, 1.35 * VIEW.s, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+            ctx.strokeStyle = '#4ADE80';
+            ctx.lineWidth = 3.0;
+            ctx.stroke();
+          }
+        }
+
+        // 4. 医疗无人机 & 保安机器人阵营脚环（护卫方友方蓝 / 伏击方敌方红）
+        if (G.bots) {
+          const isMeAmb = !!(!G.spectMode && G.me && G.me.alien);
+          const botRingCol = isMeAmb ? 'rgba(248, 113, 113, 0.85)' : 'rgba(96, 165, 250, 0.85)';
+          const botDefs = [
+            { dead: !!G.medbotDead, b: G.bots.medbot },
+            { dead: !!G.secbotDead, b: G.bots.secbot }
+          ];
+          for (let bi = 0; bi < botDefs.length; bi++) {
+            const bd = botDefs[bi];
+            if (bd.dead || !bd.b) continue;
+            const bx = SX(bd.b.x);
+            const by = SY(bd.b.y);
+            ctx.beginPath();
+            ctx.ellipse(bx, by + 0.12 * VIEW.s, 0.72 * VIEW.s, 0.38 * VIEW.s, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = botRingCol;
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+            if (bi === 0 && (G.medbotInvulnT || 0) > 0) {
+              ctx.beginPath();
+              ctx.arc(bx, by - 0.15 * VIEW.s, 0.92 * VIEW.s, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+              ctx.lineWidth = 2.2;
+              ctx.stroke();
+            }
+          }
+        }
+        if (vip && vip.alive && !vip.downed && (vip._extInvulnT || 0) > 0) {
+          ctx.beginPath();
+          ctx.arc(SX(vrx), SY(vry) - 0.15 * VIEW.s, 0.95 * VIEW.s, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      } else if (phase === 'hud') {
+        ctx.save();
+
+        // 博士头顶星标与分格血量条（迷雾之上）
+        if (vip && vip.alive && !vip.downed) {
+          const canShow = !!(G.dev || G.spectMode || (rc.canSee && rc.canSee(vip)) || (G.me && !G.me.alien));
+          if (canShow) {
+            const vx = SX(vrx);
+            const vy = SY(vry) - 1.75 * VIEW.s;
+            const hpMax = Math.max(1, (vip._extHpMax | 0) || (cfg.vipHp || 50));
+            const hpCur = Math.max(0, Math.min(hpMax, vip._extHp == null ? hpMax : (vip._extHp | 0)));
+
+            const pips = hpMax > 24 ? 20 : hpMax;
+            const pipW = pips > 12 ? 4 : (pips > 6 ? 7 : 10);
+            const pipH = 6;
+            const gap = pips > 12 ? 1.5 : 3;
+            const totalW = pips * pipW + (pips - 1) * gap;
+
+            const burstTxt = vip._vipBurst
+              ? ('扫射中 剩' + vip._vipBurst.left + '发')
+              : ((vip._vipBurstCD || 0) > 0
+                ? ('反击冷却 ' + Math.ceil(vip._vipBurstCD) + 's')
+                : '反击就绪');
+            const label = st.medHealing
+              ? ('★ 博士 · 医疗间治疗中 ' + (st.medHealT || 0).toFixed(1) + 's')
+              : (vip._vipBurst
+                ? ('★ 博士 · 扫射自保中 ' + hpCur + '/' + hpMax)
+                : (((st.inspectT || 0) > 0)
+                  ? ('★ 博士 · 巡检中 ' + hpCur + '/' + hpMax)
+                  : ('★ 博士 ' + hpCur + '/' + hpMax + ' HP')));
+            ctx.font = '700 10px system-ui';
+            const boxW = Math.max(totalW + 10, ctx.measureText(label).width + 14, ctx.measureText(burstTxt).width + 14);
+            const bx = vx - totalW / 2;
+            const by = vy - 10;
+
+            ctx.fillStyle = 'rgba(10, 14, 22, 0.88)';
+            ctx.beginPath();
+            ctx.roundRect(vx - boxW / 2, by - 16, boxW, 38, 5);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#FACC15';
+            ctx.fillText(label, vx, by - 8);
+
+            const filledPips = Math.round((hpCur / hpMax) * pips);
+            for (let hi = 0; hi < pips; hi++) {
+              const px = bx + hi * (pipW + gap);
+              ctx.fillStyle = hi < filledPips ? '#FACC15' : 'rgba(51, 65, 85, 0.85)';
+              ctx.fillRect(px, by, pipW, pipH);
+            }
+
+            ctx.font = '600 9px system-ui';
+            ctx.fillStyle = vip._vipBurst ? '#FDE047' : ((vip._vipBurstCD || 0) > 0 ? '#FDBA74' : '#4ADE80');
+            ctx.fillText(burstTxt, vx, by + 13);
+          }
+
+          // 博士离屏时，绘制屏幕边缘金色方向箭头 + 位置胶囊（护卫与伏击双方均可见）
+          if (!G.simMode) {
+            const W = typeof innerWidth === 'number' ? innerWidth : (ctx.canvas ? ctx.canvas.width : 1280);
+            const H = typeof innerHeight === 'number' ? innerHeight : (ctx.canvas ? ctx.canvas.height : 800);
+            const svx = SX(vrx);
+            const svy = SY(vry);
+            const margin = 26;
+            if (svx < margin || svx > W - margin || svy < margin || svy > H - margin) {
+              const cx = W / 2;
+              const cy = H / 2;
+              const dx = svx - cx;
+              const dy = svy - cy;
+              const ang = Math.atan2(dy, dx);
+              const padX = 34;
+              const padY = 48;
+              const halfW = Math.max(20, cx - padX);
+              const halfH = Math.max(20, cy - padY);
+              const scaleX = Math.abs(dx) > 1e-3 ? halfW / Math.abs(dx) : 1e9;
+              const scaleY = Math.abs(dy) > 1e-3 ? halfH / Math.abs(dy) : 1e9;
+              const tEdge = Math.min(scaleX, scaleY);
+              const ex = cx + dx * tEdge;
+              const ey = cy + dy * tEdge;
+              const pulse = 0.5 + 0.5 * Math.sin(T * 6);
+
+              ctx.save();
+              ctx.translate(ex, ey);
+              ctx.rotate(ang);
+              ctx.beginPath();
+              ctx.moveTo(11, 0);
+              ctx.lineTo(-7, -7);
+              ctx.lineTo(-4, 0);
+              ctx.lineTo(-7, 7);
+              ctx.closePath();
+              ctx.fillStyle = '#FACC15';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(10, 14, 22, 0.92)';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.restore();
+
+              const _meRef = (!G.spectMode && G.me && !G.designMode) ? G.me : null;
+              const refX = _meRef ? (_meRef._px != null ? (_meRef._px + (_meRef.x - _meRef._px) * _alpha) : _meRef.x) : vrx;
+              const refY = _meRef ? (_meRef._py != null ? (_meRef._py + (_meRef.y - _meRef._py) * _alpha) : _meRef.y) : vry;
+              const distTiles = Math.round(Math.hypot(vrx - refX, vry - refY));
+              const curRoom = roomNameAtPos(rc.M, rc.roomNameById, vip.x, vip.y);
+              const pillTxt = '★ 博士 · ' + curRoom + ' ' + distTiles + '格';
+
+              ctx.font = '700 11.5px system-ui';
+              const tw = ctx.measureText(pillTxt).width + 18;
+              const th = 22;
+              let px = ex - Math.cos(ang) * (tw / 2 + 16);
+              let py = ey - Math.sin(ang) * (th / 2 + 16);
+              px = Math.max(tw / 2 + 10, Math.min(W - tw / 2 - 10, px));
+              py = Math.max(44, Math.min(H - 22, py));
+
+              ctx.fillStyle = 'rgba(10, 14, 22, 0.90)';
+              ctx.beginPath();
+              ctx.roundRect(px - tw / 2, py - th / 2, tw, th, 11);
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.65 + 0.30 * pulse).toFixed(2) + ')';
+              ctx.lineWidth = 1.3;
+              ctx.stroke();
+
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#FDE047';
+              ctx.fillText(pillTxt, px, py);
+            }
+          }
+        }
+
+        // 护送模式顶部状态横条（提示博士血量、巡检进度、推进状态与人数对比）
+        if (!G.simMode && typeof innerWidth === 'number') {
+          const hpMax = vip ? Math.max(1, (vip._extHpMax | 0) || (cfg.vipHp || 20)) : (cfg.vipHp || 20);
+          const hpCur = (vip && vip.alive && !vip.downed) ? Math.max(0, vip._extHp | 0) : 0;
+          const pct = Math.round((st.vipProg || 0) * 100);
+          const inspecting = (st.inspectT || 0) > 0;
+          const stateStr = st.vipArrived
+            ? '博士已安全返航'
+            : (st.vipDead
+              ? '博士已阵亡'
+              : (st.medHealing
+                ? ('医疗间治疗 ' + (st.medHealT || 0).toFixed(1) + 's · 全面警戒')
+                : (inspecting
+                  ? ('巡检 ' + (st.inspectRoom || '') + ' ' + st.inspectT.toFixed(1) + 's')
+                  : (st.vipMoving ? '推进中' : '停滞（需护卫贴近）'))));
+          const vipBurstPill = (vip && vip.alive && !vip.downed)
+            ? (vip._vipBurst ? (' · 扫射中 ' + vip._vipBurst.left + '发') : ((vip._vipBurstCD || 0) > 0 ? (' · 反击冷却 ' + Math.ceil(vip._vipBurstCD) + 's') : ' · 反击就绪'))
+            : '';
+          const msg = '护送博士巡检全船 · 进度 ' + pct + '% · 博士 ' + hpCur + '/' + hpMax + ' HP' + vipBurstPill
+            + ' · ' + stateStr + '（护卫 ' + (st.guardsNear | 0) + ' vs 伏击 ' + (st.ambushNear | 0) + '）';
+          ctx.font = '600 12px system-ui';
+          const tw = ctx.measureText(msg).width + 24;
+          const cx = innerWidth / 2;
+          const cy = 18;
+          ctx.fillStyle = 'rgba(8, 13, 22, 0.86)';
+          ctx.beginPath();
+          ctx.roundRect(cx - tw / 2, cy - 12, tw, 24, 12);
+          ctx.fill();
+          ctx.strokeStyle = (st.vipMoving || inspecting) ? 'rgba(250, 204, 21, 0.8)' : 'rgba(148, 163, 184, 0.5)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = (st.vipMoving || inspecting) ? '#FDE047' : '#E2E8F0';
+          ctx.fillText(msg, cx, cy);
+        }
+
+        ctx.restore();
+      }
+    }
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

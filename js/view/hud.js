@@ -30,9 +30,9 @@
     const M = ctx.M;
     const box = document.getElementById('tasks');
     if (!box || !G) return;
-    if ((G.tutorialMode || G.brawlMode) && (!G.me || !G.me.tasks || !G.me.tasks.length)) {
+    if ((G.tutorialMode || G.brawlMode || (G.extMode && global.SKModes)) && (!G.me || !G.me.tasks || !G.me.tasks.length)) {
       box.style.display = 'none';
-      G.taskKey = G.brawlMode ? 'brawl-empty' : 'tut-empty';
+      G.taskKey = G.extMode ? ('ext-' + G.extMode + '-empty') : (G.brawlMode ? 'brawl-empty' : 'tut-empty');
       return;
     }
     box.style.display = '';
@@ -78,19 +78,57 @@
     const WIN_PTS = ctx.winPts;
     const GHOST_TASK_CAP = ctx.ghostTaskCap;
     const spectator = !!G.spectMode;
+    let extMeta = null;
+    if (G.extMode && global.SKModes) {
+      const impl = global.SKModes.get(G.extMode);
+      if (impl && typeof impl.hudMeta === 'function') {
+        try {
+          extMeta = impl.hudMeta({
+            G: G,
+            M: M,
+            cfg: (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT[G.extMode]) || {},
+            roomNameById: ctx.roomNameById
+          });
+        } catch (_) { extMeta = null; }
+      }
+    }
+    const isEscort = (G.extMode === 'escort');
     const pers = hudEl('personal');
-    if (pers) pers.classList.toggle('hide', spectator);
-    hudText('pg', G.prog);
+    if (pers) pers.classList.toggle('hide', spectator || isEscort || !!(extMeta && extMeta.hidePersonal));
+    const tmRow = hudEl('tm-row');
+    if (tmRow) tmRow.classList.toggle('hide', isEscort || !!(extMeta && extMeta.hideTimer));
+    const nightWrap = hudEl('night-wrap');
+    if (nightWrap) nightWrap.classList.toggle('hide', isEscort || !!(extMeta && extMeta.hideNight));
+    const pgLbl = hudEl('pg-lbl');
+    if (pgLbl) {
+      const wantLbl = (extMeta && extMeta.progLabel) ? extMeta.progLabel : (isEscort ? '巡检' : '维修');
+      if (pgLbl.textContent !== wantLbl) pgLbl.textContent = wantLbl;
+    }
+    const humLbl = hudEl('hum-lbl');
+    if (humLbl) {
+      const wantH = (extMeta && extMeta.humLabel) ? extMeta.humLabel : (isEscort ? '护卫方' : '人类');
+      if (humLbl.textContent !== wantH) humLbl.textContent = wantH;
+    }
+    const aliLbl = hudEl('ali-lbl');
+    if (aliLbl) {
+      const wantA = (extMeta && extMeta.aliLabel) ? extMeta.aliLabel : (isEscort ? '伏击方' : '内鬼');
+      if (aliLbl.textContent !== wantA) aliLbl.textContent = wantA;
+    }
+    const pgVal = (extMeta && extMeta.prog != null) ? extMeta.prog : ((extMeta && extMeta.pg != null) ? extMeta.pg : G.prog);
+    const pgMaxVal = (extMeta && extMeta.progMax != null) ? extMeta.progMax : ((extMeta && extMeta.max != null) ? extMeta.max : ((extMeta && extMeta.pgmax != null) ? extMeta.pgmax : (isEscort ? 100 : WIN_PTS)));
+    hudText('pg', pgVal);
     const pgmax = hudEl('pgmax');
-    if (pgmax && pgmax.textContent !== String(WIN_PTS)) pgmax.textContent = WIN_PTS;
+    if (pgmax && pgmax.textContent !== String(pgMaxVal)) pgmax.textContent = pgMaxVal;
     const pgi = hudEl('pgi');
     if (pgi) {
-      const w = Math.min(100, G.prog / WIN_PTS * 100) + '%';
+      const pct = pgMaxVal > 0 ? Math.max(0, Math.min(100, (Number(pgVal) || 0) / Number(pgMaxVal) * 100)) : 0;
+      const w = pct + '%';
       if (pgi.style.width !== w) pgi.style.width = w;
     }
     const bar = hudEl('bar');
-    if (bar) bar.classList.toggle('soon', !G.over && G.prog >= Math.round(WIN_PTS * 0.75));
-    hudText('tm', Math.max(0, G.t).toFixed(0));
+    if (bar) bar.classList.toggle('soon', !G.over && pgMaxVal > 0 && (Number(pgVal) || 0) >= Math.round(Number(pgMaxVal) * 0.75));
+    const tmVal = (extMeta && extMeta.timer != null) ? extMeta.timer : ((extMeta && extMeta.tm != null) ? extMeta.tm : ((extMeta && extMeta.timeLeft != null) ? extMeta.timeLeft : G.t));
+    hudText('tm', Math.max(0, Number(tmVal) || 0).toFixed(0));
     hudText('nt', G.night);
     const alive = G.agents.filter(a => a.alive).length;
     const hum = G.agents.filter(a => a.alive && !a.alien).length;
@@ -152,14 +190,14 @@
       pwr.classList.toggle('off', off);
       pwr.classList.toggle('full', !off && G.powerFixed);
     }
-    if (spectator) {
+    if (spectator || isEscort || (extMeta && extMeta.hideTasks)) {
       const tl = document.getElementById('tasks');
       if (tl) tl.innerHTML = '';
     } else renderTaskList(ctx);
 
     const dl = document.getElementById('dmgline');
     if (dl) {
-      if (!G.dmg.length) {
+      if (isEscort || !G.dmg.length) {
         if (!dl.classList.contains('hide')) dl.classList.add('hide');
       } else {
         dl.classList.remove('hide');
@@ -177,8 +215,10 @@
       const alienEvoNeedT2 = BRAWLCFG.alienEvoNeedT2 || 6;
       const humanT2Regen = BRAWLCFG.humanT2BulletRegenSec != null ? BRAWLCFG.humanT2BulletRegenSec : 1.5;
       const healKills = BRAWLCFG.killHealKills || 4;
+      const extRoleTxt = (extMeta && (extMeta.roleText || extMeta.status || extMeta.role)) ? (extMeta.roleText || extMeta.status || extMeta.role) : null;
       const txt = G.designMode ? '设计者 · 纯净视图 · 世界已冻结' :
         (spectator ? '旁观者 · 不参与对局' :
+        (extRoleTxt ? String(extRoleTxt) :
         (G.bioMode
           ? ('生化模式 | '
             + (!G.bioInfected ? ('感染倒计时 ' + Math.max(0, Math.ceil(G.bioInfectT || 0)) + 's') : (G.brawlEndless ? ('无尽 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's') : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')))
@@ -210,7 +250,7 @@
           : (G.brawlMode ? ('人鬼大战 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+20%·管道无冷却' : '内鬼 · 无限复活·出刀冷却1.5s') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：血量上限+1·飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：血量上限+1）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 子弹 ' + (G.me.bullet | 0) + '/2' + ((G.me.bullet | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's+1)') : '(满)') + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? ('已满(回充' + humanT2Regen + 's)') : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+40%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+20%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
         (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.me.alien ? '内鬼' : '人类') +
           (!G.me.alive ? ' · 幽灵' : (G.me.downed ? ' · 濒死' :
-          (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : '')))))));
+          (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : ''))))))));
       if (roleEl.textContent !== txt) roleEl.textContent = txt;
     }
     const tip = document.getElementById('tip');
@@ -260,6 +300,11 @@
                         ? '移动=' + mv + ' · ' + (G.brawlMode ? 'E短按=加速 / E长按=钻道' : 'E 交互/钻道') + ' · ' + kAtk + ' 出刀(' + (knifeTag || '就绪') + ') · ' + kSht + ' 开枪 · Z 破坏 · R 报告 · C 搜尸 · X 拖/放 · ESC 暂停'
                         : '移动=' + mv + ' · E 交互（多目标按 1-9） · R 报告 · C 搜尸 · X 拖/放 · F 施救 · ' + kSht + ' 开枪' + (G.bioMode && G.me._brawlUlt ? '（长按扫射）/ ' + kAtk + ' 横扫' : '') + ' · ESC 暂停';
                     })())))))));
+      const extTipTxt = extMeta && (extMeta.tip || extMeta.objective || extMeta.obj);
+      if (!G.designMode && !spectator && !G.sabPick && !G.pipePick && !G.camView && !(G.sabTarget && G.me.alien && !G.me.sabUsed) && extMeta) {
+        if (!G.me.alive && extMeta.deadTip) t = String(extMeta.deadTip);
+        else if (extTipTxt && (G.me.alive ? (!G.me.downed && !G.me.detained) : !G.me.ghost)) t = String(extTipTxt);
+      }
       if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)
         t = '复苏瘫痪中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
       if (tip.textContent !== t) tip.textContent = t;

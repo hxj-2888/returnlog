@@ -133,6 +133,7 @@
 
     function secCatchStart(killer, sec) {
       const G = R.getG();
+      if (G && G.extMode === 'escort' && killer && !killer.alien) return;
       const SND = R.getSND();
       const jail = secJail() || [sec.x, sec.y + 1.6];
       G.secCatch = { i: killer.i, phase: 'chase', t: 0, jail: [jail[0], jail[1]] };
@@ -312,7 +313,7 @@
       } else if (sec && !G.secbotDead && (G.secbotUses || 0) < SEC_USES_MAX && G.secbotT <= 0 && G.pendingCrime != null) {
         const c = G.pendingCrime; G.pendingCrime = null;
         const killer = G.agents[c];
-        if (killer && Math.hypot(killer.x - sec.x, killer.y - sec.y) < SEC_RANGE && losWalls(sec.x, sec.y, killer.x, killer.y) && secArcOk(sec, killer.x, killer.y)) {
+        if (killer && (G.extMode !== 'escort' || killer.alien) && Math.hypot(killer.x - sec.x, killer.y - sec.y) < SEC_RANGE && losWalls(sec.x, sec.y, killer.x, killer.y) && secArcOk(sec, killer.x, killer.y)) {
           if (killer === G.me && G.dev) { toast('DEV：保安机器人没有看见你'); }
           else secCatchStart(killer, sec);
         }
@@ -322,6 +323,7 @@
     function secPreemptArrest(attacker) {
       const G = R.getG();
       if (!G || !attacker || !attacker.alive || attacker.downed || attacker.detained) return false;
+      if (G.extMode === 'escort' && !attacker.alien) return false;
       if (G.secbotDead || (G.secbotUses || 0) >= SEC_USES_MAX || G.secCatch) return false;
       const sec = botPos('secbot');
       if (!sec || !secbotWouldSee(attacker.x, attacker.y)) return false;

@@ -271,10 +271,10 @@
 
   const HTML = String.raw`<canvas id="cv"></canvas>
 <div id="hud">
-  <div>维修 <b><span id="pg">0</span> / <span id="pgmax">48</span></b></div>
+  <div><span id="pg-lbl">维修</span> <b><span id="pg">0</span> / <span id="pgmax">48</span></b></div>
   <div id="bar"><i id="pgi"></i></div>
-  <div>剩余 <b id="tm">120</b> 秒 · 第 <b id="nt">1</b> 夜 · <b id="pwr">照明正常</b></div>
-  <div class="surv">存活 <b id="alive">15</b> 人 · 人类 <b id="hum">11</b> · 内鬼 <b id="ali">4</b></div>
+  <div id="tm-row">剩余 <b id="tm">120</b> 秒<span id="night-wrap"> · 第 <b id="nt">1</b> 夜 · <b id="pwr">照明正常</b></span></div>
+  <div class="surv">存活 <b id="alive">15</b> 人 · <span id="hum-lbl">人类</span> <b id="hum">11</b> · <span id="ali-lbl">内鬼</span> <b id="ali">4</b></div>
   <div>你是 <b id="role">人类</b><span id="dnwrap" class="hide"> · 濒死 <b id="dn">0</b> 人</span></div>
   <div id="personal">任务 <b id="tk">0</b>/4 · 申请单 <b id="ql">0</b> · 待领 <b id="qp">0</b> · 弹 <b id="bl">0</b> · 包 <b id="md">0</b> · 报告 <b id="rp">2</b>/2 · 会议 <b id="mt">0</b>/2<span id="knife-wrap" class="hide"> · 刀 <b id="kf">就绪</b></span><span id="qual-hint" class="hide"> · 回圆桌领取</span></div>
   <div id="tasks"></div>

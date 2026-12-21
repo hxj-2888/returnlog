@@ -27,14 +27,19 @@
   @keyframes hpulse{0%,100%{opacity:.45}50%{opacity:1}}
   #pick h1{font-size:clamp(24px,3vw,36px);font-weight:500;letter-spacing:9px;color:#F0C674;
     line-height:1.15;margin:0}
-  /* 教程引导卡（替换左上角长文本，引导新手直接开始） */
-  #pick .tut-card{margin-top:10px;padding:11px 13px;border:1px solid rgba(240,198,116,.38);
-    border-radius:11px;background:rgba(15,22,32,.88);display:flex;flex-direction:column;gap:8px;
-    box-shadow:0 0 22px -12px rgba(240,198,116,.45)}
-  #pick .tut-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  #pick .tut-title{font-size:13px;font-weight:600;letter-spacing:1px;color:#F0C674;display:flex;align-items:center;gap:6px}
+  /* 教程引导卡（可折叠，默认收起，保持所有按钮 ID 不变） */
+  #pick .tut-card{margin-top:6px;padding:8px 12px;border:1px solid rgba(240,198,116,.38);
+    border-radius:11px;background:rgba(15,22,32,.88);box-shadow:0 0 22px -12px rgba(240,198,116,.45)}
+  #pick .tut-top{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
+  #pick .tut-top::-webkit-details-marker{display:none}
+  #pick .tut-title{font-size:12.5px;font-weight:600;letter-spacing:1px;color:#F0C674;display:flex;align-items:center;gap:6px}
   #pick .tut-badge{font-size:9.5px;padding:1px 6px;border-radius:999px;border:1px solid rgba(240,198,116,.45);
     color:#F0C674;letter-spacing:1px}
+  #pick .tut-tog{font-size:10.5px;color:#8A98AA;letter-spacing:.5px;margin-left:auto}
+  #pick .tut-tog::before{content:"展开 ▾"}
+  #pick .tut-card[open] .tut-tog::before{content:"收起 ▴"}
+  #pick .tut-card[open] .tut-top{padding-bottom:7px;border-bottom:1px solid rgba(240,198,116,.18)}
+  #pick .tut-body{display:flex;flex-direction:column;gap:8px;padding-top:8px}
   #pick .tut-desc{font-size:11px;line-height:1.65;color:#9BA8B8;margin:0}
   #pick .tut-acts{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
   #pick .tut-go{padding:7px 12px;border:none;border-radius:8px;background:#F0C674;color:#0A0E14;
@@ -45,8 +50,14 @@
   #pick .tut-sec:hover{border-color:#F0C674;color:#fff}
   #pick .tut-chk{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:10.5px;color:#8A98AA;cursor:pointer}
   #pick .tut-chk input{accent-color:#F0C674;cursor:pointer}
-  /* 对局模式切换（经典 / 盲鬼 / 联机开发中） */
+  /* 对局模式切换（三大分组页签 + 组内选项） */
   #pick .modebar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 10px}
+  #pick .modebar.modebar-2{grid-template-columns:1fr 1fr}
+  #pick .modebar.modebar-4{grid-template-columns:repeat(4,1fr)}
+  #pick .modebar.modebar-ext{grid-template-columns:1fr 1fr}
+  #pick .modebar.modebar-ext .mode:last-child{grid-column:1 / -1}
+  #pick .mode.is-locked,#pick .mode[disabled]{opacity:.42;cursor:not-allowed;pointer-events:none;filter:saturate(.45)}
+  #pick #home-mode.is-disabled,#pick #home-mode-groups.is-disabled{opacity:.42;pointer-events:none;filter:saturate(.5)}
   #pick .mode.mode-dev{opacity:.68;border-style:dashed;cursor:not-allowed}
   #pick .mode.mode-dev:hover{border-color:#3A4759;background:rgba(13,18,26,.72)}
   #pick .mode .dev-pill{font-style:normal;font-size:9px;padding:1px 5px;margin-left:4px;
@@ -340,66 +351,118 @@
     <div class="brand">
       <div class="mark"><i></i>RETURN LOG · 正式版 · <span data-version>返航录V2.4.1</span></div>
       <h1>新 返 航 录</h1>
-      <div class="tut-card" id="home-tut-card">
-        <div class="tut-top">
+      <details class="tut-card" id="home-tut-card">
+        <summary class="tut-top">
           <div class="tut-title">新手教程 · 1 分钟上手 <span class="tut-badge">推荐</span></div>
-          <label class="tut-chk"><input type="checkbox" id="home-auto-guide" checked><span>首次开局轻引导</span></label>
+          <span class="tut-tog" aria-hidden="true"></span>
+        </summary>
+        <div class="tut-body">
+          <p class="tut-desc">先试 1 分钟交互训练关，或翻看 4 页图文速览，快速掌握视野声纹、申请单补给、自救与破坏。</p>
+          <div class="tut-acts">
+            <button type="button" class="tut-go" id="btn-tut-human">人类主线</button>
+            <button type="button" class="tut-sec" id="btn-tut-alien">内鬼主线</button>
+            <button type="button" class="tut-sec" id="btn-tut-sub">子教程</button>
+            <button type="button" class="tut-sec" id="btn-tut-guide">4 页图文指南</button>
+            <label class="tut-chk"><input type="checkbox" id="home-auto-guide" checked><span>首次开局轻引导</span></label>
+          </div>
         </div>
-        <p class="tut-desc">先试 1 分钟交互训练关，或翻看 4 页图文速览，快速掌握视野声纹、申请单补给、自救与破坏。</p>
-        <div class="tut-acts">
-          <button type="button" class="tut-go" id="btn-tut-human">人类主线</button>
-          <button type="button" class="tut-sec" id="btn-tut-alien">内鬼主线</button>
-          <button type="button" class="tut-sec" id="btn-tut-sub">子教程</button>
-          <button type="button" class="tut-sec" id="btn-tut-guide">4 页图文指南</button>
-        </div>
-      </div>
+      </details>
     </div>
 
     <div class="modecap">对 局 模 式</div>
-    <div class="modebar" id="home-mode">
-      <button class="mode sel" style="--acc:#F0A26B" data-mode="trio">
-        <b>经 典 局</b><span>15 人 · 3 内鬼 · 互相认脸</span>
+    <div class="modebar" id="home-mode-groups">
+      <button type="button" class="mode sel" style="--acc:#F0A26B" data-mode-group="social">
+        <b>社会推理</b><span>经典局 / 盲鬼局 · 15 人</span>
       </button>
-      <button class="mode" style="--acc:#8FA6C0" data-mode="classic">
-        <b>盲 鬼 局</b><span>15 人 · 4 内鬼 · 互不相识</span>
+      <button type="button" class="mode" style="--acc:#E0574F" data-mode-group="arcade">
+        <b>生存对抗</b><span>人鬼大战 / 生化模式</span>
       </button>
-      <button class="mode" style="--acc:#E0574F" data-mode="brawl">
-        <b>人 鬼 大 战<i class="dev-pill" style="background:rgba(224,87,79,.22);color:#FFB3AC;border-color:rgba(224,87,79,.45)">娱乐</i></b><span>3 人类 vs 12 无限复活内鬼 · 可选时长</span>
-      </button>
-      <button class="mode" style="--acc:#63E0A8" data-mode="bio">
-        <b>生 化 模 式<i class="dev-pill" style="background:rgba(99,224,168,.2);color:#B8FFE0;border-color:rgba(99,224,168,.45)">娱乐</i></b><span>15 人 · 10s 爆发 3 僵尸 · 终极人类</span>
-      </button>
-      <button class="mode mode-dev" style="--acc:#6D7C8D" data-mode="online" aria-disabled="true" title="联机模式正在开发中">
-        <b>联 机 模 式<i class="dev-pill">开发中</i></b><span>多人实时联机 · 筹备中</span>
+      <button type="button" class="mode" style="--acc:#7FD3F0" data-mode-group="tactical">
+        <b>写实战术</b><span>5 种高强度战术新模式</span>
       </button>
     </div>
-    <div id="home-brawl-dur" hidden style="margin-top:8px">
-      <div class="modecap" id="home-brawl-dur-cap" style="margin-top:2px">人 鬼 大 战 · 存 活 时 长</div>
-      <div class="modebar">
-        <button type="button" class="mode" style="--acc:#63E0A8" data-brawl-dur="60">
-          <b>60 秒</b><span>速战节奏</span>
+    <div id="home-mode">
+      <div class="modebar" data-group-panel="social">
+        <button type="button" class="mode sel" style="--acc:#F0A26B" data-mode="trio">
+          <b>经 典 局</b><span>15 人 · 3 内鬼 · 互相认脸</span>
         </button>
-        <button type="button" class="mode sel" style="--acc:#F0C674" data-brawl-dur="90">
-          <b>90 秒</b><span>标准模式</span>
+        <button type="button" class="mode" style="--acc:#8FA6C0" data-mode="classic">
+          <b>盲 鬼 局</b><span>15 人 · 4 内鬼 · 互不相识</span>
         </button>
-        <button type="button" class="mode" style="--acc:#7FD3F0" data-brawl-dur="120">
-          <b>120 秒</b><span>持久防守</span>
-        </button>
-        <button type="button" class="mode" style="--acc:#E0574F" data-brawl-dur="0">
-          <b>无尽守卫</b><span>极限存活 · 击倒计数</span>
+        <button type="button" class="mode mode-dev" style="--acc:#6D7C8D" data-mode="online" aria-disabled="true" title="联机模式正在开发中">
+          <b>联 机 模 式<i class="dev-pill">开发中</i></b><span>多人实时联机 · 筹备中</span>
         </button>
       </div>
-      <div class="modecap" style="margin-top:8px">视 野 模 式</div>
-      <div class="modebar">
-        <button type="button" class="mode sel" style="--acc:#7FD3F0" data-brawl-fog="0">
-          <b>明亮版</b><span>全图透视 · 全员与物资可见</span>
-        </button>
-        <button type="button" class="mode" style="--acc:#F0C674" data-brawl-fog="1">
-          <b>正常版</b><span>经典视野 · 仅视野内可见</span>
-        </button>
-        <button type="button" class="mode" style="--acc:#A896FF" data-brawl-fog="2">
-          <b>迷雾版</b><span>全船断电 · 仅手电与近身可见</span>
-        </button>
+      <div id="home-brawl-dur" data-group-panel="arcade" hidden style="margin-top:4px">
+        <div class="modecap" style="margin-top:2px">玩 法 规 则</div>
+        <div class="modebar modebar-2">
+          <button type="button" class="mode sel" style="--acc:#E0574F" data-arcade-rule="brawl" data-mode="brawl">
+            <b>人 鬼 大 战<i class="dev-pill" style="background:rgba(224,87,79,.22);color:#FFB3AC;border-color:rgba(224,87,79,.45)">娱乐</i></b><span>3 人类 vs 12 无限复活内鬼 · 可选时长</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#63E0A8" data-arcade-rule="bio" data-mode="bio">
+            <b>生 化 模 式<i class="dev-pill" style="background:rgba(99,224,168,.2);color:#B8FFE0;border-color:rgba(99,224,168,.45)">娱乐</i></b><span>15 人 · 10s 爆发 3 僵尸 · 终极人类</span>
+          </button>
+        </div>
+        <div class="modecap" id="home-brawl-dur-cap" style="margin-top:2px">人 鬼 大 战 · 存 活 时 长</div>
+        <div class="modebar modebar-4">
+          <button type="button" class="mode" style="--acc:#63E0A8" data-brawl-dur="60">
+            <b>60 秒</b><span>速战节奏</span>
+          </button>
+          <button type="button" class="mode sel" style="--acc:#F0C674" data-brawl-dur="90">
+            <b>90 秒</b><span>标准模式</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#7FD3F0" data-brawl-dur="120">
+            <b>120 秒</b><span>持久防守</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#E0574F" data-brawl-dur="0">
+            <b>无尽守卫</b><span>极限存活 · 击倒计数</span>
+          </button>
+        </div>
+        <div class="modecap" style="margin-top:6px">视 野 模 式</div>
+        <div class="modebar">
+          <button type="button" class="mode sel" style="--acc:#7FD3F0" data-brawl-fog="0">
+            <b>明亮版</b><span>全图透视 · 全员与物资可见</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#F0C674" data-brawl-fog="1">
+            <b>正常版</b><span>经典视野 · 仅视野内可见</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#A896FF" data-brawl-fog="2">
+            <b>迷雾版</b><span>全船断电 · 仅手电与近身可见</span>
+          </button>
+        </div>
+      </div>
+      <div id="home-tactical-panel" data-group-panel="tactical" hidden>
+        <div class="modebar modebar-ext">
+          <button type="button" class="mode sel" style="--acc:#F0C674" data-mode="extract">
+            <b>暗舱搜打撤</b><span>搜刮高价值物资 · 运抵交通站撤离</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#A896FF" data-mode="escape">
+            <b>黑夜逃生</b><span>全船断电 · 拉 2 电闸逃向交通站</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#7FD3F0" data-mode="control">
+            <b>据点夺电</b><span>争夺 3 座电枢纽 · 抢先积满 100 分</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#63E0A8" data-mode="escort">
+            <b>护送 VIP</b><span>护送博士自舰桥安全抵达医疗间</span>
+          </button>
+          <button type="button" class="mode" style="--acc:#E0574F" data-mode="br">
+            <b>全船失压大乱斗</b><span>15 人无阵营混战 · 舱室逐级失压缩圈</span>
+          </button>
+        </div>
+        <div id="home-ext-vis" style="margin-top:6px">
+          <div class="modecap" id="home-ext-vis-cap" style="margin-top:2px">战 术 视 野</div>
+          <div class="modebar">
+            <button type="button" class="mode sel" style="--acc:#F0C674" data-ext-vis="1">
+              <b>正常版</b><span>经典视野 · 仅视野内可见</span>
+            </button>
+            <button type="button" class="mode" style="--acc:#A896FF" data-ext-vis="2">
+              <b>迷雾版</b><span>全船断电 · 仅手电与近身可见</span>
+            </button>
+            <button type="button" class="mode" style="--acc:#7FD3F0" data-ext-vis="0">
+              <b>明亮版</b><span>全图透视 · 全员与物资可见</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="roles" id="home-roles">
@@ -474,6 +537,7 @@
   <div class="sr"><span>音效开关</span><input id="set-sfx-on" type="checkbox" checked><b id="set-sfx-on-v">开</b></div>
   <div class="sr"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
   <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox" checked><b id="set-fps-v">开</b></div>
+  <div class="sr"><span>帧率上限</span><select id="set-fps-cap" style="background:#101826;color:#E8EEF6;border:1px solid rgba(148,163,184,.35);border-radius:6px;padding:4px 8px;font-size:12px"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
   <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
   <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#101826;color:#E8EEF6;border:1px solid rgba(148,163,184,.35);border-radius:6px;padding:4px 8px;font-size:12px"><option value="click">鼠标点击式</option><option value="wasd">WASD 移动 + 鼠标瞄准</option></select><b id="set-control-mode-v">点击</b></div>
   <div class="sbtns">
@@ -504,6 +568,11 @@
         <option value="trio">三人协同局</option>
         <option value="brawl">人鬼大战</option>
         <option value="bio">生化模式</option>
+        <option value="extract">暗舱搜打撤</option>
+        <option value="escape">黑夜逃生</option>
+        <option value="control">据点夺电</option>
+        <option value="escort">护送 VIP</option>
+        <option value="br">全船失压大乱斗</option>
         <option value="tutorial">新手教程</option>
         <option value="other">其他 / 全局</option>
       </select>
@@ -584,6 +653,13 @@
 <script src="js/view/hud.js?v=20261130f"></script>
 <script src="js/view/render.js?v=20261129e"></script>
 <script src="js/ui/mobile.js?v=20261130f"></script>
+<script src="js/modes/registry.js"></script>
+<script src="js/modes/brawl-bio.js"></script>
+<script src="js/modes/extract.js"></script>
+<script src="js/modes/escape.js"></script>
+<script src="js/modes/control.js"></script>
+<script src="js/modes/escort.js"></script>
+<script src="js/modes/br.js"></script>
 <script src="js/game.js?v=20261130f"></script>
 <script src="js/ui/tutorial.js"></script>
 <script src="js/main.js"></script>

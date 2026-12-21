@@ -12,6 +12,12 @@
 
   function create(R) {
     let G = null;
+    /* 世界坐标插值（2026-12-21）：角色精灵按 _px/_py + _interpAlpha 平滑绘制；
+       所有挂在角色身上的文字 / 提示 / 血条 / 指示器必须用同一插值坐标，
+       否则会相对精灵每帧抖动（「文字颤动」）。 */
+    function _ia(){ return (G && typeof G._interpAlpha === 'number') ? G._interpAlpha : 1; }
+    function ixOf(a){ if(!a) return 0; const al=_ia(); return (a._px!=null && a._py!=null && Math.hypot(a.x-a._px,a.y-a._py)<=2.5) ? (a._px+(a.x-a._px)*al) : a.x; }
+    function iyOf(a){ if(!a) return 0; const al=_ia(); return (a._px!=null && a._py!=null && Math.hypot(a.x-a._px,a.y-a._py)<=2.5) ? (a._py+(a.y-a._py)*al) : a.y; }
     let dpr = R.getDpr ? R.getDpr() : (global.devicePixelRatio || 1);
     const isMobRender = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
     const {
@@ -196,6 +202,9 @@
     }
     /* 机器人标签的唯一文案源：保安拘留次数必须读 SEC_USES_MAX，不能再写死 3 */
     function botLabelText(f,dead){
+      if(G.extMode==='escort'&&f.kind==='medbot'&&!dead){
+        return f.label+' · 无限电量';
+      }
       const left=G.medbotLeft==null?MEDBOT_CHARGES:G.medbotLeft;
       const exhausted=f.kind==='medbot'&&!dead&&left<=0;
       const cd=f.kind==='medbot'&&!dead&&!exhausted&&(G.medbotCD||0)>0?Math.ceil(G.medbotCD):0;
@@ -204,17 +213,23 @@
           (f.kind==='secbot'?' · 拘留 '+((G.secbotUses||0))+'/'+SEC_USES_MAX:' · 在线'))));
     }
     function drawBotLabel(f,x,y,s,dead){
-      const text=botLabelText(f,dead);
+      let text=botLabelText(f,dead);
+      let isEscFriend=false, isEscEnemy=false;
+      if(G.extMode==='escort'&&!dead&&(f.kind==='medbot'||f.kind==='secbot')){
+        const isMeAmb=!!(!G.spectMode&&G.me&&G.me.alien);
+        if(isMeAmb){ isEscEnemy=true; text='◆敌方 '+text; }
+        else{ isEscFriend=true; text='◆护卫 '+text; }
+      }
       const left=G.medbotLeft==null?MEDBOT_CHARGES:G.medbotLeft;
-      const exhausted=f.kind==='medbot'&&!dead&&left<=0;
-      ctx.font='500 9.5px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      const exhausted=G.extMode!=='escort'&&f.kind==='medbot'&&!dead&&left<=0;
+      ctx.font='600 9.5px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
       const w=ctx.measureText(text).width+10,h=13,ly=y+0.62*s;
       /* 医疗间地面偏亮，纯文字标签会糊进底图，加一层暗底保证可读 */
-      ctx.fillStyle=(dead||exhausted)?'rgba(8,11,16,.55)':'rgba(8,11,16,.72)';
+      ctx.fillStyle=(dead||exhausted)?'rgba(8,11,16,.55)':'rgba(8,11,16,.78)';
       ctx.beginPath();ctx.roundRect(x-w/2,ly-h/2,w,h,4);ctx.fill();
-      ctx.strokeStyle=(dead||exhausted)?'rgba(190,160,100,.35)':'rgba(126,142,164,.35)';
+      ctx.strokeStyle=isEscFriend?'rgba(96,165,250,.75)':(isEscEnemy?'rgba(248,113,113,.75)':((dead||exhausted)?'rgba(190,160,100,.35)':'rgba(126,142,164,.35)'));
       ctx.lineWidth=1;ctx.stroke();
-      ctx.fillStyle=dead?'rgba(170,180,195,.75)':(exhausted?'rgba(230,190,120,.9)':'rgba(225,238,248,.92)');
+      ctx.fillStyle=isEscFriend?'#93C5FD':(isEscEnemy?'#FCA5A5':(dead?'rgba(170,180,195,.75)':(exhausted?'rgba(230,190,120,.9)':'rgba(225,238,248,.92)')));
       ctx.fillText(text,x,ly+0.5);
     }
     /* 设施：电闸 / 监控台 / 医疗无人机 / 保安机器人 / 拘留区 */
@@ -355,9 +370,7 @@
             sh.addColorStop(1,'rgba(3,6,10,0)');
             ctx.fillStyle=sh;
             ctx.beginPath();ctx.ellipse(x,y+0.14*s,0.78*s,0.44*s,0,0,7);ctx.fill();
-            if(!isMobRender){
-              ctx.filter=cd>0?'brightness(0.62) saturate(0.65) contrast(1.04)':'brightness(0.86) saturate(0.92) contrast(1.06)';
-            }else if(cd>0){
+            if(cd>0){
               ctx.globalAlpha=0.68;
             }
             ctx.drawImage(im,x-gw/2,y-gw/2-0.06*s,gw,gw);
@@ -392,7 +405,7 @@
         if(f.kind==='medbot'){
           const dead=!!G.medbotDead;
           const left=G.medbotLeft==null?MEDBOT_CHARGES:G.medbotLeft;
-          const exhausted=!dead&&left<=0;
+          const exhausted=G.extMode!=='escort'&&!dead&&left<=0;
           const b=G.bots&&G.bots.medbot;
           ctx.save();
           if(!dead&&!exhausted){
@@ -920,7 +933,8 @@
       ctx.restore();
     }
     function drawWork(a,T,ghost){
-      const x=SX(a.x),y=SY(a.y),st=workStyle(a);
+      const _aAlive=!!(a&&a.alive&&!a.downed);
+      const x=SX(_aAlive?ixOf(a):a.x),y=SY(_aAlive?iyOf(a):a.y),st=workStyle(a);
       const total=(a._dur||1), rem=Math.max(0,a.doing), k=1-rem/total;
       ctx.save();
       if(ghost)ctx.globalAlpha=0.55;
@@ -942,7 +956,6 @@
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke();
       if(k>0.005){
         ctx.save();
-        if(!isMobRender){ctx.shadowColor=st.c;ctx.shadowBlur=nearDone?14:6;}
         ctx.strokeStyle=nearDone?'#FFF3C4':st.c;ctx.lineWidth=nearDone?4.6:3.8;ctx.lineCap='round';
         ctx.beginPath();ctx.arc(x,y,rr,-Math.PI/2,-Math.PI/2+k*Math.PI*2);ctx.stroke();
         ctx.restore();
@@ -990,7 +1003,6 @@
         ctx.beginPath();ctx.roundRect(tx0,ty0,tw,th,th/2);ctx.fill();
         const fw=Math.max(th,tw*Math.max(0.04,k));
         ctx.save();
-        if(!isMobRender){ctx.shadowColor=nearDone?'#FFE58F':st.c;ctx.shadowBlur=nearDone?12:6;}
         ctx.fillStyle=nearDone?'#FFE58F':st.c;
         ctx.beginPath();ctx.roundRect(tx0,ty0,fw,th,th/2);ctx.fill();
         ctx.restore();
@@ -1005,21 +1017,12 @@
       if(st.icon==='wrench'){
         const hx=x+0.44*VIEW.s, hy=y-0.50*VIEW.s;
         const swing=-0.58+Math.sin(T*7.2)*0.52;
-        ctx.save();if(!isMobRender){ctx.shadowColor='rgba(8,12,16,.85)';ctx.shadowBlur=6;}
+        ctx.save();
         ctx.translate(hx,hy);ctx.rotate(swing);
-        /* 2026-11-01：手画的扳手换成 Blender 渲染的贴图（材质来自 SDXL 的 panel-metal）。
-           贴图里手柄末端在左缘，所以把图片左边中点对准握持点，
-           这样 rotate 就是以"手握的位置"为轴拧，和旧版手画的枢轴一致。 */
         const wim=IMG['tool_wrench'];
         if(ready(wim)){
-          /* 尺寸放大到 1.3 格：512 贴图里扳手只占中间一条横带，
-             按 1.0 格画出来会比角色还细。再叠一层暖色滤镜，
-             否则浅色金属在医疗间这种亮地板上直接糊掉（旧版是暖黄 + 深描边，读得清）。 */
           const wl=1.30*VIEW.s, wh=wl;
-          ctx.save();
-          if(!isMobRender) ctx.filter='brightness(1.18) saturate(0.9) sepia(0.42)';
           ctx.drawImage(wim,-wl*0.055,-wh*0.5,wl,wh);
-          ctx.restore();
         }else{
           drawWrenchShape(0.86*VIEW.s,'#FFE8B0','#6E5522');
         }
@@ -1044,7 +1047,7 @@
         const eased=Math.min(1,Math.max(0,(k-0.82)/0.18));
         const overshoot=Math.sin(eased*Math.PI)*0.10;
         const leverAng=(from+(goal-from)*Math.min(1,k/0.86))*(1.15) + overshoot;
-        ctx.save();if(!isMobRender){ctx.shadowColor='rgba(8,12,16,.9)';ctx.shadowBlur=7;}
+        ctx.save();
         ctx.translate(hx,hy);ctx.rotate(leverAng);
         const lim=IMG['tool_breaker_lever'];
         if(ready(lim)){
@@ -1093,7 +1096,8 @@
       /* 武器必须跟着动作位移走：突进/后坐的是整个角色，刀不能留在原点
          （否则看起来就是一把悬空的刀）。 */
       const off=actOffset(a);
-      const x=SX(a.x)+(off?off.x:0), y=SY(a.y)+(off?off.y:0);
+      const _axw=ixOf(a), _ayw=iyOf(a);
+      const x=SX(_axw)+(off?off.x:0), y=SY(_ayw)+(off?off.y:0);
       const stabAct=!!(a.act&&a.act.kind==='stab');
       const shootAct=!!(a.act&&a.act.kind==='shoot');
       const showGun=shootAct;
@@ -1441,6 +1445,41 @@
       o.fillStyle=g;o.fillRect(0,0,R*2,R*2);
       return(GHOST_GLOW=c);
     }
+    /* 统一敌我识别（IFF）：覆盖 brawl / bio / 5 个写实战术模式；经典/盲鬼推理局严守不泄密原则 */
+    function iffOf(a){
+      if(!a||!G)return null;
+      const isMe=!G.spectMode&&G.me&&a.i===G.me.i;
+      if(!G.brawlMode&&!G.extMode){
+        if(isMe)return {kind:'me',tag:'',col:'#F0C674',bg:'rgba(40,31,12,.92)',bd:'rgba(240,198,116,.82)',ring:'rgba(240,198,116,.55)'};
+        if(isMyMate(a))return {kind:'mate',tag:'◆同族',col:'#FF6B63',bg:'rgba(46,12,12,.94)',bd:'rgba(224,87,79,.92)',ring:'rgba(224,87,79,.45)'};
+        return null;
+      }
+      if(isMe){
+        return {kind:'me',tag:'◆我',col:'#F0C674',bg:'rgba(42,32,12,.95)',bd:'rgba(240,198,116,.95)',ring:'rgba(240,198,116,.85)'};
+      }
+      if(G.extMode==='escort'&&a._isVip){
+        const isFoe=!G.spectMode&&G.me&&!!G.me.alien;
+        return {kind:'vip',tag:isFoe?'★目标VIP':'★护送VIP',col:'#F0C674',bg:isFoe?'rgba(56,18,12,.95)':'rgba(46,36,10,.95)',bd:'#F0C674',ring:'rgba(240,198,116,.95)'};
+      }
+      if(G.bioMode&&a._brawlUlt){
+        const isFoe=!G.spectMode&&G.me&&!!G.me.alien;
+        return {kind:isFoe?'foe':'ally',tag:isFoe?'★敌方英雄':'★人类英雄',col:'#FBBF24',bg:isFoe?'rgba(56,14,14,.95)':'rgba(42,32,10,.95)',bd:'#FBBF24',ring:'rgba(251,191,36,.9)'};
+      }
+      if(G.ffaMode){
+        const bag=(G.extMode==='extract'&&(a._bagVal|0)>0)?(' $'+(a._bagVal|0)):'';
+        return {kind:'foe',tag:'◆敌方'+bag,col:'#FF6B63',bg:'rgba(54,12,14,.95)',bd:'rgba(255,82,82,.95)',ring:'rgba(255,77,79,.78)'};
+      }
+      const isFoe=G.spectMode?!!a.alien:(!!a.alien!==!!(G.me&&G.me.alien));
+      let tag=isFoe?'◆敌方':'◆友方';
+      if(G.bioMode)tag=a.alien?(isFoe?'◆敌方僵尸':'◆友方僵尸'):(isFoe?'◆敌方人类':'◆友方人类');
+      else if(G.extMode==='escape')tag=a.alien?(isFoe?'◆猎手':'◆友方猎手'):(isFoe?'◆逃生者':'◆友方逃生');
+      else if(G.extMode==='control')tag=isFoe?'◆敌方':'◆友方';
+      else if(G.extMode==='escort')tag=a.alien?(isFoe?'◆伏击':'◆友方伏击'):(isFoe?'◆护卫':'◆友方护卫');
+      return isFoe
+        ? {kind:'foe',tag,col:'#FF6B63',bg:'rgba(54,12,14,.95)',bd:'rgba(255,82,82,.95)',ring:'rgba(255,77,79,.80)'}
+        : {kind:'ally',tag,col:'#52B8FF',bg:'rgba(10,28,50,.94)',bd:'rgba(77,168,255,.95)',ring:'rgba(56,189,248,.78)'};
+    }
+
     function drawNameTag(a,x,y,isMe){
       /* 濒死致盲（2026-12-15）：被击倒期间仍可看见视野内人员与状态，但看不到他人头顶身份/编号 */
       if(!isMe&&!G.spectMode&&!G.dev&&G.me&&G.me.alive&&(G.me.downed||(G.me.stunT||0)>0))return;
@@ -1448,19 +1487,13 @@
       ctx.save();
       ctx.font='600 10.5px system-ui';
       const wNo=textW(no), wNm=textW(nm);
-      /* 2026-11-21 用户裁定：玩家玩异形时必须能认出自己的队友（此前看不到）——
-         trio 互认 / 局中 markMate 认出的队友，头顶直接标「◆同族」。
-         2026-11-22：判据抽成 isMyMate，与投票名单共用同一条（红线 15）。
-         !isMe 保留在调用处：旁观模式下 isMe 恒 false，行为与改造前一致。 */
-      const myAlien=!!(G.me&&G.me.alien);
-      const brawlFoe=G.brawlMode&&(!!a.alien!==myAlien);
-      const brawlTag=G.brawlMode?(brawlFoe?'◆敌方':'◆友方'):'';
-      const mateTag=!G.brawlMode&&!isMe&&isMyMate(a);
+      const iff=iffOf(a);
+      const roleTag=(iff&&iff.tag)?iff.tag:'';
       const resTag=(!isMe&&a.alive&&!G.spectMode&&lastAlienEvo(G.me))
         ?(' 弹'+(a.bullet|0)+' 药'+(a.medkit|0)+' 单'+(a.qual|0)):'';
       const wRes=resTag?textW(resTag):0;
-      const wRole=brawlTag?34:(mateTag?34:0);
-      const w=wNo+wNm+17+wRole+wRes, h=15;
+      const wRole=roleTag?(textW(roleTag)+6):0;
+      const w=wNo+wNm+17+wRole+wRes, h=16;
       /* 同屏标签互相压住时向上错开，保证编号和名字始终可读 */
       for(let k=0;k<12;k++){
         let hit=false;
@@ -1471,22 +1504,16 @@
         y-=h+2;
       }
       TAG_RECTS.push({x,y,w,h});
-      const redTag=mateTag||brawlFoe;
-      ctx.fillStyle=redTag?'rgba(46,12,12,.94)'
-        :(G.brawlMode?'rgba(12,28,48,.92)':(isMe?'rgba(40,31,12,.92)':'rgba(8,11,16,.84)'));
+      ctx.fillStyle=iff?iff.bg:(isMe?'rgba(40,31,12,.92)':'rgba(8,11,16,.84)');
       ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,4);ctx.fill();
-      ctx.strokeStyle=redTag?'rgba(224,87,79,.9)'
-        :(G.brawlMode?'rgba(77,163,255,.9)':(isMe?'rgba(240,198,116,.8)':'rgba(126,142,164,.4)'));
-      ctx.lineWidth=(redTag||G.brawlMode)?1.2:1;ctx.stroke();
+      ctx.strokeStyle=iff?iff.bd:(isMe?'rgba(240,198,116,.8)':'rgba(126,142,164,.4)');
+      ctx.lineWidth=(iff&&(iff.kind==='foe'||iff.kind==='ally'||iff.kind==='vip'||iff.kind==='mate'))?1.5:1;ctx.stroke();
       ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.fillStyle='#F0C674';ctx.fillText(no,x-w/2+7,y+0.5);
       ctx.fillStyle='#E8EEF6';ctx.fillText(nm,x-w/2+7+wNo+5,y+0.5);
-      if(brawlTag){
-        ctx.fillStyle=brawlFoe?'#E0574F':'#4DA3FF';
-        ctx.fillText(brawlTag,x-w/2+7+wNo+5+wNm+6,y+0.5);
-      }else if(mateTag){
-        ctx.fillStyle='#E0574F';
-        ctx.fillText('◆同族',x-w/2+7+wNo+5+wNm+6,y+0.5);
+      if(roleTag){
+        ctx.fillStyle=iff.col;
+        ctx.fillText(roleTag,x-w/2+7+wNo+5+wNm+6,y+0.5);
       }
       if(resTag){
         ctx.fillStyle='#7FD3F0';
@@ -1697,7 +1724,7 @@
         const dx=tt.x-me.x, dy=tt.y-me.y, dist=Math.hypot(dx,dy);
         if(dist>1.1){
           const ang=Math.atan2(dy,dx);
-          const arR=0.78*VIEW.s, ax=SX(me.x)+Math.cos(ang)*arR, ay=SY(me.y)+Math.sin(ang)*arR;
+          const arR=0.78*VIEW.s, ax=SX(ixOf(me))+Math.cos(ang)*arR, ay=SY(iyOf(me))+Math.sin(ang)*arR;
           ctx.save();
           ctx.translate(ax,ay);ctx.rotate(ang);
           ctx.fillStyle='#F0C674';ctx.strokeStyle='rgba(8,10,16,.92)';ctx.lineWidth=2.5;
@@ -1722,7 +1749,10 @@
               Math.hypot(a.x-me.x,a.y-me.y)-Math.hypot(b.x-me.x,b.y-me.y))[0];
             const _isW=!!(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd');
             const label=items.length>1?('['+(_isW?'E':'W')+'] 选择交互 · '+items.length+' 项'):items[0].pill;
-            pill(label,SX(nearItem.x),SY(nearItem.y)-2.4*VIEW.s,nearItem.accent,nearItem.fg);
+            /* 挂在角色身上的交互提示（如伏击手「破坏当前舱室电源」）用插值坐标，避免随移动颤动 */
+            const _ipx=nearItem.agent?SX(ixOf(nearItem.agent)):SX(nearItem.x);
+            const _ipy=nearItem.agent?SY(iyOf(nearItem.agent)):SY(nearItem.y);
+            pill(label,_ipx,_ipy-2.4*VIEW.s,nearItem.accent,nearItem.fg);
           }
         }else{
           let bot=null,bp=null,botD=1.7;
@@ -1746,7 +1776,7 @@
       if(document.documentElement.dataset.mobile!=='1'&&!G.spectMode&&me.alive&&!G.meet&&!G.over&&me.doing<=0){
         if(me.downed&&me.medkit>0&&me.draggedBy==null){
           const srDur=(SKSanity&&SKSanity.STAND&&SKSanity.STAND.selfRevive)||10;
-          pill('[F] 使用医疗包自救 '+srDur+'s',SX(me.x),SY(me.y)-1.15*VIEW.s,'rgba(63,191,140,.85)','#B9F5DA');
+          pill('[F] 使用医疗包自救 '+srDur+'s',SX(ixOf(me)),SY(iyOf(me))-1.15*VIEW.s,'rgba(63,191,140,.85)','#B9F5DA');
         }else if(!me.downed){
           const nb=bodyNear(2.2);
           if(nb){
@@ -1814,18 +1844,34 @@
           ctx.beginPath();ctx.arc(x,y,(0.55+0.8*(1-hk))*VIEW.s,0,7);ctx.stroke();
         }
       }
-      // 活人：真实行走图
-      if(!G.designMode)for(const a of G.agents){
-        if(!a.alive||a.downed)continue;
-        if(a!==me&&!canSee(a))continue;
+      // 活人：按 Y 轴升序绘制（近处自然遮挡远处，解决人多前后穿模）+ 高刷插值坐标
+      const _rx=ixOf,_ry=iyOf;
+      const _aliveDraw=G.designMode?[]:G.agents.filter(a=>a.alive&&!a.downed&&(a===me||canSee(a)))
+        .sort((u,v)=>(_ry(u)-_ry(v))||(u.i-v.i));
+      for(const a of _aliveDraw){
         G.gfx.crewDrawn++;
+        const ax=_rx(a), ay=_ry(a);
         const im=IMG['cr_'+((a.i%15)+1)];
         const off=actOffset(a);
         const acting=a.act&&(a.act.kind==='stab'||a.act.kind==='shoot');
-        /* 脚下软阴影：把 3D 渲染的角色压进地毯/钢板上，不然像贴纸 */
+        /* 脚下软阴影 + 阵营/敌我脚底光环（对抗/战术模式下混战一眼分敌我） */
         ctx.save();
         ctx.fillStyle='rgba(0,0,0,.34)';
-        ctx.beginPath();ctx.ellipse(SX(a.x),SY(a.y),0.42*VIEW.s,0.15*VIEW.s,0,0,7);ctx.fill();
+        ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),0.42*VIEW.s,0.15*VIEW.s,0,0,7);ctx.fill();
+        {
+          const iff=iffOf(a);
+          if(iff&&iff.ring&&(G.brawlMode||G.extMode||iff.kind==='me'||iff.kind==='mate')){
+            const pulse=(iff.kind==='foe'||iff.kind==='vip')?(1+0.07*Math.sin(T*6+a.i)):1;
+            const rx=0.52*VIEW.s*pulse, ry=0.21*VIEW.s*pulse;
+            ctx.strokeStyle=iff.ring;
+            ctx.lineWidth=(iff.kind==='vip'||iff.kind==='me')?2.2:1.9;
+            ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),rx,ry,0,0,7);ctx.stroke();
+            if(iff.kind==='foe'||iff.kind==='ally'||iff.kind==='vip'){
+              ctx.fillStyle=iff.kind==='foe'?'rgba(255,77,79,.16)':(iff.kind==='vip'?'rgba(240,198,116,.20)':'rgba(56,189,248,.14)');
+              ctx.fill();
+            }
+          }
+        }
         ctx.restore();
         if(ready(im)){
           const cw=(im.naturalWidth||384)/4,ch=(im.naturalHeight||800)/5;
@@ -1833,8 +1879,8 @@
           const row=acting?rowForAng(a.act.ang):(a.moving?(ROW[a.dir]||0):2);
           const fr=a.moving?(Math.floor(T*7)%4):0;
           const bob=a.doing>0?Math.sin(T*11)*0.02*VIEW.s:0;
-          const dx=SX(a.x)-w/2+(off?off.x:0);
-          const dy=SY(a.y)-h*0.86+(off?off.y:0)+bob;
+          const dx=SX(ax)-w/2+(off?off.x:0);
+          const dy=SY(ay)-h*0.86+(off?off.y:0)+bob;
           ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);
           if(a.redT>0){
             const tim=tintedSheet(im);
@@ -1846,16 +1892,16 @@
               ctx.drawImage(tim,fr*cw,row*ch,cw,ch,dx,dy,w,h);
               ctx.restore();
             }
-            const rg=ctx.createRadialGradient(SX(a.x),SY(a.y)-0.5*VIEW.s,0,SX(a.x),SY(a.y)-0.5*VIEW.s,1.15*VIEW.s);
+            const rg=ctx.createRadialGradient(SX(ax),SY(ay)-0.5*VIEW.s,0,SX(ax),SY(ay)-0.5*VIEW.s,1.15*VIEW.s);
             rg.addColorStop(0,'rgba(255,52,38,'+(0.18*k).toFixed(2)+')');
             rg.addColorStop(1,'rgba(255,52,38,0)');
             ctx.fillStyle=rg;
-            ctx.beginPath();ctx.arc(SX(a.x),SY(a.y)-0.5*VIEW.s,1.15*VIEW.s,0,7);ctx.fill();
+            ctx.beginPath();ctx.arc(SX(ax),SY(ay)-0.5*VIEW.s,1.15*VIEW.s,0,7);ctx.fill();
             ctx.strokeStyle='rgba(255,92,72,'+(0.45*k+0.2).toFixed(2)+')';ctx.lineWidth=1.6;
-            ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),0.62*VIEW.s,0,7);ctx.stroke();
+            ctx.beginPath();ctx.arc(SX(ax),SY(ay),0.62*VIEW.s,0,7);ctx.stroke();
           }
         }else{
-          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),5,0,7);
+          ctx.beginPath();ctx.arc(SX(ax),SY(ay),5,0,7);
           ctx.fillStyle=a===me?'#F0C674':'#8FA6C0';ctx.fill();
         }
         if(a.doing>0)drawWork(a,T);
@@ -1866,7 +1912,7 @@
           G.gfx.knifeRings++;
           const kr=SKSanity.REACH.knife||1.5, a0=shotAimAng(a), N=24;
           ctx.save();
-          ctx.beginPath();ctx.moveTo(SX(a.x),SY(a.y));
+          ctx.beginPath();ctx.moveTo(SX(ax),SY(ay));
           for(let i=0;i<=N;i++){
             const ang=a0-Math.PI/2+Math.PI*i/N;
             let t=kr;
@@ -1874,7 +1920,7 @@
               const px=a.x+Math.cos(ang)*st, py=a.y+Math.sin(ang)*st;
               if(!losNow(a.x,a.y,px,py)){t=st;break;}
             }
-            ctx.lineTo(SX(a.x+Math.cos(ang)*t),SY(a.y+Math.sin(ang)*t));
+            ctx.lineTo(SX(ax+Math.cos(ang)*t),SY(ay+Math.sin(ang)*t));
           }
           ctx.closePath();
           ctx.fillStyle='rgba(224,87,79,.08)';ctx.fill();
@@ -1886,23 +1932,25 @@
         }
         {
           const cw=(im&&im.naturalWidth?im.naturalWidth/4:96),ch=(im&&im.naturalHeight?im.naturalHeight/5:160);
-          const topY=SY(a.y)-(ready(im)?(1.25*VIEW.s*ch/cw)*0.86:0)-9;
-          const tagY=(!G.dev)?drawNameTag(a,SX(a.x),topY,!G.spectMode&&a===me):topY;
-          /* 分格血条（2026-12-20）：乱斗/生化模式下人类与内鬼/僵尸统一绘制固定总宽 58px 的分格血条 + 数值标注，
-             移出 if(!G.dev) 之外，确保 DEV 调试视角也能看到所有人的血条 */
-          if(G.brawlMode&&a.alive&&!a.downed){
-            const hpMax=Math.max(1,(a._brawlHpMax|0)||1);
-            const hpCur=Math.max(0,Math.min(hpMax,a._brawlHp==null?hpMax:(a._brawlHp|0)));
+          const topY=SY(ay)-(ready(im)?(1.25*VIEW.s*ch/cw)*0.86:0)-9;
+          const tagY=(!G.dev)?drawNameTag(a,SX(ax),topY,!G.spectMode&&a===me):topY;
+          /* 分格血条：乱斗/生化/写实战术模式下统一绘制 58px 分格血条 + 数值标注，按敌我着色 */
+          if((G.brawlMode||G.extMode)&&a.alive&&!a.downed){
+            const hpMax=G.extMode?Math.max(1,(a._extHpMax|0)||1):Math.max(1,(a._brawlHpMax|0)||1);
+            const hpCur=G.extMode
+              ?Math.max(0,Math.min(hpMax,a._extHp==null?hpMax:(a._extHp|0)))
+              :Math.max(0,Math.min(hpMax,a._brawlHp==null?hpMax:(a._brawlHp|0)));
             const barW=58, barH=6, gap=hpMax>1?2:0;
-            const bx=SX(a.x)-barW/2;
-            const by=(tagY!=null?tagY:topY)-7.5-barH-3;
+            const bx=SX(ax)-barW/2;
+            const by=(tagY!=null?tagY:topY)-8-barH-3;
             const segW=(barW-(hpMax-1)*gap)/hpMax;
-            const isFoe=!!a.alien!==!!(me&&me.alien);
-            const fillCol=a._brawlUlt?'#FBBF24':(a.alien?'#FB7185':(isFoe?'#F87171':'#4ADE80'));
+            const iff=iffOf(a);
+            const isFoe=!!(iff&&iff.kind==='foe');
+            const fillCol=(a._brawlUlt||a._isVip)?'#FBBF24':(isFoe?'#FF5252':'#4ADE80');
             ctx.save();
             ctx.fillStyle='rgba(8,12,18,.88)';
             ctx.beginPath();ctx.roundRect(bx-1.5,by-1.5,barW+3,barH+3,3);ctx.fill();
-            ctx.strokeStyle=(a._brawlShield|0)>0?'rgba(255,170,110,.95)':(a.alien?'rgba(248,113,113,.65)':'rgba(255,255,255,.28)');
+            ctx.strokeStyle=(a._brawlShield|0)>0?'rgba(255,170,110,.95)':(isFoe?'rgba(255,82,82,.75)':'rgba(77,168,255,.55)');
             ctx.lineWidth=1;
             ctx.stroke();
             for(let hi=0;hi<hpMax;hi++){
@@ -1911,7 +1959,7 @@
               ctx.fillRect(sx,by,segW,barH);
             }
             ctx.font='700 9px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';
-            ctx.fillStyle=a.alien?'#FECACA':'#E2E8F0';
+            ctx.fillStyle=isFoe?'#FECACA':'#E2E8F0';
             ctx.fillText(hpCur+'/'+hpMax,bx+barW+4,by+barH/2+0.5);
             ctx.restore();
           }
@@ -1919,7 +1967,7 @@
         /* 低血量微微泛红（2026-12-20）：乱斗/生化模式下只要当前血量为 1 点，角色身体周围泛起柔和呼吸红晕 */
         if(G.brawlMode&&a.alive&&!a.downed&&((a._brawlHp==null?1:(a._brawlHp|0))===1)){
           const pulse=0.18+0.12*Math.sin(T*6+a.i);
-          const rx=SX(a.x), ry=SY(a.y)-10;
+          const rx=SX(ax), ry=SY(ay)-10;
           const r=Math.max(18,0.58*VIEW.s);
           ctx.save();
           const grad=ctx.createRadialGradient(rx,ry,2,rx,ry,r);
@@ -1938,7 +1986,6 @@
           const justFired=cdLeft>(sCD-0.38);
           const ready=(cdLeft<=0);
           const rr=sRange*VIEW.s;
-          const ax=SX(a.x), ay=SY(a.y);
           ctx.save();
           if(justFired){
             const k=Math.max(0,(cdLeft-(sCD-0.38))/0.38);
@@ -1958,12 +2005,17 @@
           }
           ctx.restore();
         }
-        /* 终极人类扫射技能范围（2026-12-20）：8 格半径半圆（±90°）且按子弹真实可达视线（墙体/掩体/关门遮挡）截断 */
-        if(G.brawlMode&&G.bioMode&&a._brawlUlt&&a._brawlBurst&&a._brawlBurst.left>0&&a.alive&&!a.downed){
-          const bRange=((typeof SKSanity!=='undefined'&&SKSanity.SHOT&&SKSanity.SHOT.range)||8);
-          const ax=SX(a.x), ay=SY(a.y);
-          const baseAng=(a===me&&!G.spectMode)?Math.atan2(G.aimY-a.y,G.aimX-a.x):((a._brawlBurst.ang!=null)?a._brawlBurst.ang:0);
-          const halfArc=Math.PI/2;
+        /* 终极人类 / 护送博士 半圆大范围扫射技能范围：按子弹真实可达视线（墙体/掩体/关门遮挡）截断 */
+        const _heroBurst=(G.brawlMode&&G.bioMode&&a._brawlUlt&&a._brawlBurst&&a._brawlBurst.left>0)?a._brawlBurst
+          :((G.extMode==='escort'&&a._isVip&&a._vipBurst&&a._vipBurst.left>0)?a._vipBurst:null);
+        if(_heroBurst&&a.alive&&!a.downed){
+          const bRange=(a._isVip&&typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.vipBurstRange)
+            ||((typeof SKSanity!=='undefined'&&SKSanity.SHOT&&SKSanity.SHOT.range)||8);
+          const wxb=ixOf(a), wyb=iyOf(a);
+          const ax=SX(wxb), ay=SY(wyb);
+          const baseAng=(a===me&&!G.spectMode)?Math.atan2(G.aimY-a.y,G.aimX-a.x):((_heroBurst.baseAng!=null)?_heroBurst.baseAng:((_heroBurst.ang!=null)?_heroBurst.ang:0));
+          const isFull=!!_heroBurst.fullCircle;
+          const halfArc=isFull?Math.PI:(Math.PI/2);
           const pulse=0.55+0.35*Math.sin(T*10);
           const rayHit=(ox,oy,dx,dy,maxD)=>{
             let best=maxD;
@@ -1994,20 +2046,20 @@
             }
             return best;
           };
-          const RAYS=48;
-          const pts=[[ax,ay]];
+          const RAYS=isFull?56:40;
+          const pts=isFull?[]:[[ax,ay]];
           for(let ri=0;ri<=RAYS;ri++){
-            const ang=baseAng-halfArc+(ri/RAYS)*(halfArc*2);
+            const ang=isFull?(ri/RAYS)*(Math.PI*2):(baseAng-halfArc+(ri/RAYS)*(halfArc*2));
             const dx=Math.cos(ang), dy=Math.sin(ang);
-            const dist=rayHit(a.x,a.y,dx,dy,bRange);
-            pts.push([SX(a.x+dx*dist),SY(a.y+dy*dist)]);
+            const dist=rayHit(wxb,wyb,dx,dy,bRange);
+            pts.push([SX(wxb+dx*dist),SY(wyb+dy*dist)]);
           }
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(pts[0][0],pts[0][1]);
           for(let ri=1;ri<pts.length;ri++)ctx.lineTo(pts[ri][0],pts[ri][1]);
           ctx.closePath();
-          ctx.fillStyle='rgba(251,191,36,0.12)';
+          ctx.fillStyle='rgba(251,191,36,0.13)';
           ctx.fill();
           ctx.strokeStyle='rgba(251,191,36,'+(0.55+0.35*pulse).toFixed(2)+')';
           ctx.lineWidth=2.0;
@@ -2015,38 +2067,38 @@
           ctx.lineDashOffset=-T*36;
           ctx.stroke();
           ctx.setLineDash([]);
-          /* 往复扫描线指示当前半圆射界（被墙体/掩体/关门截断） */
-          const swAng=baseAng+Math.sin(T*6.5)*halfArc*0.92;
+          /* 旋转/往复扫描线指示当前扫射射界（被墙体/掩体/关门截断） */
+          const swAng=isFull?(T*6.5):(baseAng+Math.sin(T*6.5)*halfArc*0.92);
           const sdx=Math.cos(swAng), sdy=Math.sin(swAng);
-          const swD=rayHit(a.x,a.y,sdx,sdy,bRange);
+          const swD=rayHit(wxb,wyb,sdx,sdy,bRange);
           ctx.strokeStyle='rgba(253,230,138,0.72)';
           ctx.lineWidth=1.8;
-          ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(SX(a.x+sdx*swD),SY(a.y+sdy*swD));ctx.stroke();
+          ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(SX(wxb+sdx*swD),SY(wyb+sdy*swD));ctx.stroke();
           ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
           ctx.fillStyle='#FDE68A';
-          ctx.fillText('半圆扫射 '+bRange+'格 · 剩 '+a._brawlBurst.left+' 发',ax,ay-Math.min(bRange*VIEW.s,42)-26);
+          ctx.fillText((isFull?'全圆扫射 ':'半圆扫射 ')+bRange+'格 · 剩 '+_heroBurst.left+' 发',ax,ay-Math.min(bRange*VIEW.s,42)-26);
           ctx.restore();
         }
         if(G.brawlMode&&!a.alien&&(a._brawlInvulnT||0)>0){
           ctx.strokeStyle='rgba(255,255,255,.92)';
           ctx.lineWidth=2.6;
-          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),15,0,7);ctx.stroke();
+          ctx.beginPath();ctx.arc(SX(ax),SY(ay),15,0,7);ctx.stroke();
         }
         if(G.brawlMode&&a.alien&&(a._brawlShield|0)>0){
           ctx.strokeStyle='rgba(255,140,100,.9)';
           ctx.lineWidth=2.0;
-          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),15,0,7);ctx.stroke();
+          ctx.beginPath();ctx.arc(SX(ax),SY(ay),15,0,7);ctx.stroke();
         }
         if(G.brawlMode&&a.alien&&(a._brawlDashT||0)>0){
           ctx.strokeStyle='rgba(240,198,116,.85)';
           ctx.lineWidth=1.6;
-          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),23,0,7);ctx.stroke();
+          ctx.beginPath();ctx.arc(SX(ax),SY(ay),23,0,7);ctx.stroke();
         }
         if(a===me&&!G.spectMode){ctx.strokeStyle='rgba(240,198,116,.7)';ctx.lineWidth=1.4;
-          ctx.beginPath();ctx.arc(SX(a.x),SY(a.y),11,0,7);ctx.stroke();}
+          ctx.beginPath();ctx.arc(SX(ax),SY(ay),11,0,7);ctx.stroke();}
         if(G.brawlMode&&a.alien&&a._knifeCharge&&!a._knifeCharge.fired&&a._knifeCharge.charging!==false){
           const pct=Math.min(1,(a._knifeCharge.t||0)/1.5);
-          const bx=SX(a.x)-17, by=SY(a.y)-46;
+          const bx=SX(ax)-17, by=SY(ay)-46;
           ctx.fillStyle='rgba(10,14,20,.88)';ctx.fillRect(bx,by,34,5);
           ctx.fillStyle='#FF6B61';ctx.fillRect(bx+1,by+1,32*pct,3);
           ctx.strokeStyle='rgba(255,107,97,.75)';ctx.lineWidth=1;ctx.strokeRect(bx,by,34,5);
@@ -2054,20 +2106,43 @@
           ctx.save();
           ctx.strokeStyle='rgba(255,107,97,'+(0.25+0.45*pct).toFixed(2)+')';
           ctx.lineWidth=1.6;ctx.setLineDash([5,5]);
-          ctx.beginPath();ctx.moveTo(SX(a.x),SY(a.y));
-          ctx.lineTo(SX(a.x+Math.cos(cAng)*9),SY(a.y+Math.sin(cAng)*9));
+          ctx.beginPath();ctx.moveTo(SX(ax),SY(ay));
+          ctx.lineTo(SX(ax+Math.cos(cAng)*9),SY(ay+Math.sin(cAng)*9));
           ctx.stroke();ctx.restore();
         }
         /* 人物旁冷却条（2026-12-19 用户裁定）：玩家角色的全部可用动作与冷却直接写在角色右侧，
            不用来回看顶部 HUD；冷却中显示倒计时，就绪为绿色，蓄力/等待为红色。 */
-        if(G.brawlMode&&a===me&&!G.spectMode&&!G.designMode){
+        if((G.brawlMode||G.extMode==='escort')&&a===me&&!G.spectMode&&!G.designMode){
           const BRW=(typeof SKSanity!=='undefined'&&SKSanity.BRAWL)||{};
           const BIO=(typeof SKSanity!=='undefined'&&SKSanity.BIO)||{};
           const sLeft=v=>Math.max(0,Math.ceil(v||0));
           const _isW=!!(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd');
           const _kUse='E', _kAtk=_isW?'右键/Q':'Q', _kSht=_isW?'左键/空格':'空格';
           const rows=[];
-          if(!a.alien){
+          if(G.extMode==='escort'){
+            const ESC=(typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
+            const hpMax=Math.max(1,(a._extHpMax|0)||2);
+            const hpCur=Math.max(0,Math.min(hpMax,a._extHp==null?hpMax:(a._extHp|0)));
+            const bMax=a.alien?(ESC.ambushBulletMax!=null?ESC.ambushBulletMax:2):(ESC.bulletMax!=null?ESC.bulletMax:2);
+            const bRegen=a.alien?(ESC.ambushBulletRegenSec!=null?ESC.ambushBulletRegenSec:5.0):(ESC.bulletRegenSec!=null?ESC.bulletRegenSec:5.0);
+            const bCur=a.bullet|0;
+            rows.push({k:'生命',v:hpCur+'/'+hpMax,ready:hpCur>0,cd:hpCur===1&&hpMax>1});
+            if(a.downed||!a.alive){
+              rows.push({k:'复活',v:a._respawnT!=null?('等待 '+sLeft(a._respawnT)+'s'):'等待复活',ready:false,cd:true});
+            }else{
+              rows.push({k:'子弹',v:bCur>0?(bCur+'/'+bMax+(bCur<bMax?('（'+sLeft(a._bulletRegenT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._bulletRegenT)+'s'),ready:bCur>0,cd:bCur<=0});
+              rows.push({k:'弹药回充',v:'每 '+bRegen+'s 1发',ready:true,cd:false});
+              if(a.alien){
+                const kReady=(a.knife|0)>=1&&(a.knifeCD||0)<=0;
+                rows.push({k:'出刀['+_kAtk+']',v:kReady?'就绪':('冷却 '+sLeft(a.knifeCD)+'s'),ready:kReady,cd:!kReady});
+                const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
+                const pcd=a._pipeCD||0;
+                rows.push({k:'管道['+_kUse+']',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
+                const sabLeft=a._roomSabLeft|0;
+                rows.push({k:'舱室断电',v:sabLeft>0?('剩 '+sabLeft+' 次'):'已用尽',ready:sabLeft>0,cd:false});
+              }
+            }
+          }else if(!a.alien){
             const hpMax=Math.max(1,(a._brawlHpMax|0)||1);
             const hpCur=Math.max(0,Math.min(hpMax,a._brawlHp==null?hpMax:(a._brawlHp|0)));
             const bMax=G.bioMode?((a._brawlUlt||(a._brawlEvo|0)>=(BIO.evoNeed1||3))?(BIO.bulletMaxEvo3||2):(BIO.bulletMaxBase||1)):(BRW.bulletMax||2);
@@ -2116,7 +2191,7 @@
             if(a.downed)rows.push({k:'复活',v:(a._brawlRespawnT!=null?('等待 '+sLeft(a._brawlRespawnT)+'s'):'等待复活'),ready:false,cd:true});
           }
           if(rows.length){
-            const bx=SX(a.x)+20, by0=SY(a.y)-8;
+            const bx=SX(_rx(a))+20, by0=SY(_ry(a))-8;
             ctx.save();
             ctx.font='600 10px system-ui';
             ctx.textAlign='left';ctx.textBaseline='middle';
@@ -2232,7 +2307,7 @@
       if(!G.designMode)for(const a of G.agents){
         if(a.alive||!a.ghost)continue;
         if(a!==me&&me.alive&&!G.dev)continue;
-        const x=SX(a.x),y=SY(a.y);
+        const x=SX(ixOf(a)),y=SY(iyOf(a));
         const gs=ghostGlow();
         ctx.drawImage(gs,x-1.5*VIEW.s,y-0.4*VIEW.s-1.5*VIEW.s,3*VIEW.s,3*VIEW.s);
         const im=IMG['cr_'+((a.i%15)+1)];
@@ -2256,7 +2331,7 @@
       }
       /* 旁观者：第 16 人，只是一台相机幽灵（不参与对局、不进 15 席位） */
       if(G.spectMode&&G.spect){
-        const sp=G.spect, x=SX(sp.x), y=SY(sp.y);
+        const sp=G.spect, x=SX(ixOf(sp)), y=SY(iyOf(sp));
         const rad=ctx.createRadialGradient(x,y-0.4*VIEW.s,0,x,y-0.4*VIEW.s,1.6*VIEW.s);
         rad.addColorStop(0,'rgba(127,211,240,.22)');rad.addColorStop(1,'rgba(127,211,240,0)');
         ctx.fillStyle=rad;ctx.beginPath();ctx.arc(x,y-0.4*VIEW.s,1.6*VIEW.s,0,7);ctx.fill();
@@ -2276,7 +2351,7 @@
       /* 设计者位置标记：人物模型不绘制，全图镜头下需要一个"我在哪"的参照。
          这是光标不是角色 —— 固定像素大小，缩到整船也看得见（不随 VIEW.s 缩小）。 */
       if(G.designMode){
-        const x=SX(me.x),y=SY(me.y);
+        const x=SX(ixOf(me)),y=SY(iyOf(me));
         ctx.save();
         ctx.strokeStyle='rgba(99,224,168,.9)';ctx.lineWidth=1.6;
         ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.stroke();
@@ -2300,14 +2375,29 @@
         ctx.lineWidth=1.4;
         ctx.beginPath();ctx.moveTo(SX(a.x),SY(a.y));ctx.lineTo(SX(bp[0]),SY(bp[1]));ctx.stroke();ctx.restore();
       }
+      // 扩展模式世界层叠加（迷雾之下：据点圈、撤离区、护送路径、物资箱等）
+      if (G.extMode && global.SKModes) {
+        const _mImpl = global.SKModes.get(G.extMode);
+        if (_mImpl && _mImpl.drawOverlay) {
+          try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById }, 'world', T); } catch (_) {}
+        }
+      }
       drawFog();
+      // 扩展模式迷雾之上叠加（警报、指引箭头、失压边框等）
+      if (G.extMode && global.SKModes) {
+        const _mImpl2 = global.SKModes.get(G.extMode);
+        if (_mImpl2 && _mImpl2.drawOverlay) {
+          try { _mImpl2.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById }, 'hud', T); } catch (_) {}
+        }
+      }
       if(_shaked)ctx.restore();
       /* 持有子弹时显示 8 格 60° 攻击范围锥（与视野解耦，画在迷雾之上） */
       if(!G.spectMode&&!G.designMode&&me.alive&&!me.downed&&!me.detained&&(me.stunT||0)<=0&&(me.bullet|0)>0){
         const rad=SKSanity.SHOT.range||8, span=SKSanity.SHOT.cone||Math.PI/3;
         const a0=shotAimAng(me), N=28;
+        const mwx=ixOf(me), mwy=iyOf(me);
         ctx.save();
-        ctx.beginPath();ctx.moveTo(SX(me.x),SY(me.y));
+        ctx.beginPath();ctx.moveTo(SX(mwx),SY(mwy));
         for(let i=0;i<=N;i++){
           const ang=a0-span/2+span*i/N;
           let t=rad;
@@ -2315,7 +2405,7 @@
             const px=me.x+Math.cos(ang)*st, py=me.y+Math.sin(ang)*st;
             if(!losNow(me.x,me.y,px,py)){t=st;break;}
           }
-          ctx.lineTo(SX(me.x+Math.cos(ang)*t),SY(me.y+Math.sin(ang)*t));
+          ctx.lineTo(SX(mwx+Math.cos(ang)*t),SY(mwy+Math.sin(ang)*t));
         }
         ctx.closePath();
         ctx.fillStyle='rgba(240,198,116,.09)';ctx.fill();
@@ -2448,7 +2538,7 @@
        静态蓝图（面板/网格/走廊/房间轮廓+中文短名/管道/任务点）只在尺寸、灯光三态、
        自身任务变化时重建；脉冲、故障、机器人巡逻位、相机点等动态标记仍每帧画。
        只改表现层，不碰任何判定 / 数值 / 事件。 */
-    const MINI={key:'',c:null,w:0,h:0};
+    const MINI={key:'',c:null,w:0,h:0,_devEl:null,_devH:0,_devTs:0};
     function drawMini(target){
       const isMob=document.documentElement.dataset.mobile==='1';
       if(isMob&&!target&&document.documentElement.dataset.mapOpen!=='1')return;
@@ -2459,10 +2549,14 @@
       const padT=18, legH=22;
       const h=mh+padT+legH;
       const x=isMob?Math.round((innerWidth-w)/2):innerWidth-w-16;
-      const _devEl=(!isMob&&typeof document!=='undefined')?document.getElementById('dev'):null;
-      const _devH=(_devEl&&!_devEl.classList.contains('hide'))?(_devEl.offsetHeight||0):0;
-      const y=isMob?Math.max(12,Math.round((innerHeight-h)/2)):Math.max(16,_devH+14), my=y+padT;
       const T=performance.now()/1000;
+      if(!isMob&&typeof document!=='undefined'&&(T-MINI._devTs>0.8||!MINI._devEl)){
+        MINI._devTs=T;
+        MINI._devEl=MINI._devEl&&MINI._devEl.isConnected?MINI._devEl:document.getElementById('dev');
+        MINI._devH=(MINI._devEl&&!MINI._devEl.classList.contains('hide'))?(MINI._devEl.offsetHeight||0):0;
+      }
+      const _devH=isMob?0:MINI._devH;
+      const y=isMob?Math.max(12,Math.round((innerHeight-h)/2)):Math.max(16,_devH+14), my=y+padT;
       const mine=G.spectMode?[]:G.me.tasks.slice(G.me.tIdx);
       const c=target||ctx;
       c.save();
@@ -2555,8 +2649,14 @@
       for(const f of M.facility){
         if(f.kind!=='medbot'&&f.kind!=='secbot')continue;
         const bp=botPos(f.kind);
-        ctx.fillStyle='#3FBF8C';
-        ctx.beginPath();ctx.arc(x+(bp?bp.x:f.x)*k,my+(bp?bp.y:f.y)*k,1.8,0,7);ctx.fill();
+        const dead=(f.kind==='medbot'?!!G.medbotDead:!!G.secbotDead);
+        if(G.extMode==='escort'&&!dead){
+          const isMeAmb=!!(!G.spectMode&&G.me&&G.me.alien);
+          ctx.fillStyle=isMeAmb?'#F87171':'#60A5FA';
+        }else{
+          ctx.fillStyle=dead?'rgba(148,163,184,.45)':'#3FBF8C';
+        }
+        ctx.beginPath();ctx.arc(x+(bp?bp.x:f.x)*k,my+(bp?bp.y:f.y)*k,G.extMode==='escort'?2.2:1.8,0,7);ctx.fill();
       }
       /* 待领申请单：小地图上给圆桌一个金色脉冲，跑图时不用找 */
       if(!G.spectMode&&G.me.qualPending>0){
@@ -2577,14 +2677,15 @@
         ctx.strokeStyle='rgba(255,190,180,.9)';ctx.lineWidth=.8;
         ctx.beginPath();ctx.arc(x+dm.x*k,my+dm.y*k,3.6,0,7);ctx.stroke();
       }
-      /* DEV / 终结者时刻 / 人鬼大战 / 经典局最后一名异形透视可见的其他席位（设计者模式连蓝图上的人点也不画） */
-      if((G.dev||G.terminator||G.brawlMode||(!G.spectMode&&lastAlienEvo(G.me)))&&!G.designMode){
-        const myAl=!!(G.me&&G.me.alien);
-        const fogStrict=!!(G.brawlMode&&G.brawlFog&&!G.dev&&!G.spectMode);
+      /* DEV / 终结者时刻 / 人鬼大战 / 写实战术模式 / 经典局最后一名异形小地图敌我点位 */
+      if((G.dev||G.terminator||G.brawlMode||G.extMode||(!G.spectMode&&lastAlienEvo(G.me)))&&!G.designMode){
+        const fogStrict=!!(((G.brawlMode&&G.brawlFog)||(G.extMode&&G.extVis>=1))&&!G.dev&&!G.spectMode);
         for(const a of G.agents){
           if(a===G.me)continue;
-          const isHero=!!(G.bioMode&&a._brawlUlt&&a.alive&&!a.downed);
-          if(fogStrict&&!isHero)continue;
+          const isHero=!!((G.bioMode&&a._brawlUlt)||(G.extMode==='escort'&&a._isVip))&&a.alive&&!a.downed;
+          const iff=iffOf(a);
+          const isAlly=!!(iff&&iff.kind==='ally');
+          if(fogStrict&&!isHero&&!isAlly&&!canSee(a))continue;
           if(!G.dev&&(!a.alive||a.downed))continue;
           const bp=bodyPos(a);
           const mx=x+(bp?bp[0]:a.x)*k, my2=my+(bp?bp[1]:a.y)*k;
@@ -2594,8 +2695,20 @@
             ctx.beginPath();ctx.arc(mx,my2,4.2,0,7);ctx.stroke();
           }
           ctx.fillStyle=isHero?'#F0C674':(!a.alive?'rgba(127,211,240,.65)'
-            :(G.brawlMode?((!!a.alien!==myAl)?'#E0574F':'#4DA3FF'):(a.alien?'#E0574F':'#DDE3EC')));
-          ctx.beginPath();ctx.arc(mx,my2,isHero?2.7:(G.brawlMode?2.2:1.7),0,7);ctx.fill();
+            :(iff?(iff.kind==='foe'?'#FF5252':(iff.kind==='ally'?'#4DA3FF':'#F0C674')):(a.alien?'#E0574F':'#DDE3EC')));
+          ctx.beginPath();ctx.arc(mx,my2,isHero?2.8:((G.brawlMode||G.extMode)?2.3:1.7),0,7);ctx.fill();
+        }
+      }
+      /* 扩展模式小地图叠加层（撤离点 / 应急电闸 / 毒圈 / VIP路线 / 据点归属） */
+      if(G.extMode&&global.SKModes){
+        const _mMini=global.SKModes.get(G.extMode);
+        if(_mMini&&_mMini.drawMiniOverlay){
+          try{
+            ctx.save();
+            ctx.beginPath();ctx.rect(x-4,my-2,w+8,mh+4);ctx.clip();
+            _mMini.drawMiniOverlay({G,M,ctx,x,y:my,k,w,mh,roomNameById},T);
+            ctx.restore();
+          }catch(_){}
         }
       }
       /* 自己 / 旁观相机：金色脉冲 */

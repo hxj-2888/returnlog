@@ -79,6 +79,47 @@
     }
   };
 
+  /* 写实战术新模式 → 关键舱室锚点与说明（仅在点击写实战术模式时高亮，切回角色悬停/点击时恢复角色高亮） */
+  var MODE_ANCHOR = {
+    extract: {
+      rooms: ['warehouse', 'armory', 'engine', 'transit'],
+      what: 'point', acc: '#F0C674',
+      note: '<h4>暗舱搜打撤 · 搜刮与撤离</h4>' +
+        '高价值物资集中于<b>货仓 / 军火库 / 引擎室</b>，搜刮装包后护送至<b>交通站</b>坚守撤离点倒计时即可携宝撤离。' +
+        '阵亡将掉落背包战利品，注意交火与声纹动向。'
+    },
+    escape: {
+      rooms: ['power', 'cam', 'engine', 'transit'],
+      what: 'none', acc: '#A896FF',
+      note: '<h4>黑夜逃生 · 极暗断电突围</h4>' +
+        '全船锁定<b>迷雾断电</b>！幸存者需在<b>配电室 / 监控室 / 引擎室</b>中拉响 2 座电闸解锁逃生门，' +
+        '随后全速冲向<b>交通站</b>撤离；内鬼猎手移速更快且持续追猎。'
+    },
+    control: {
+      rooms: ['power', 'bridge', 'armory'],
+      what: 'none', acc: '#7FD3F0',
+      note: '<h4>据点夺电 · 三枢纽攻防</h4>' +
+        '双方阵营围绕<b>配电室 / 中央会议室 / 军火库</b> 3 座据点占领读条，' +
+        '占领越多每秒产分越快，率先积满目标分数取胜（阵亡短冷却后复活）。'
+    },
+    escort: {
+      rooms: ['bridge', 'transit', 'med'],
+      what: 'none', acc: '#63E0A8',
+      note: '<h4>护送 VIP · 舰桥至医疗间</h4>' +
+        '人类需贴身护送博士从<b>中央会议室</b>经<b>交通站</b>安全抵达<b>医疗间</b>；' +
+        '博士自带护佑光环但生命有限，内鬼阵营则会沿途伏击截杀。'
+    },
+    br: {
+      rooms: ['bridge', 'transit', 'med'],
+      what: 'all', acc: '#E0574F',
+      note: '<h4>全船失压大乱斗 · 逐级缩圈</h4>' +
+        '15 人无阵营自由混战！外围舱室随时间逐级失压扣血，最终安全区收敛至<b>中央会议室</b>，' +
+        '拾取定期空投物资并淘汰所有对手成为唯一幸存者。'
+    }
+  };
+  var modeHighlightActive = false;
+  var uiBound = false;
+
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -137,10 +178,9 @@
     return ship.__idx;
   }
 
-  function highlight(role) {
+  function applyHighlight(a, noteHtml) {
     var idx = anchors();
-    if (!idx) return;
-    var a = ANCHOR[role] || ANCHOR.human;
+    if (!idx || !a) return;
     var set = {};
     a.rooms.forEach(function (id) { set[id] = 1; });
     idx.ship.classList.add('hl');
@@ -162,17 +202,36 @@
       el.classList.toggle('on', (a.what === 'pipe' || a.what === 'all') && !!on[el.getAttribute('data-room')]);
     });
     var note = document.getElementById('home-note');
-    if (note) {
-      var html = a.note;
-      if (role === 'alien') {
-        var modeEl = document.querySelector('[data-mode].on');
-        var isBlind = modeEl && modeEl.getAttribute('data-mode') === 'blind';
-        html = html.replace('__MATE_RULE__', isBlind
-          ? '同类之间没有队友名单——只有亲眼看见对方出刀 / 钻管道 / 破坏，才会认出他是队友。'
-          : '明鬼模式：开局即与同类互相认出（头顶标有 <b>◆同族</b>）。');
-      }
-      note.innerHTML = html;
+    if (note && noteHtml != null) {
+      note.innerHTML = noteHtml;
       note.classList.add('show');
+    }
+  }
+
+  function highlight(role) {
+    modeHighlightActive = false;
+    var a = ANCHOR[role] || ANCHOR.human;
+    var html = a.note;
+    if (role === 'alien') {
+      var modeEl = document.querySelector('[data-mode].sel') || document.querySelector('[data-mode].on');
+      var isBlind = modeEl && (modeEl.getAttribute('data-mode') === 'classic' || modeEl.getAttribute('data-mode') === 'blind');
+      html = html.replace('__MATE_RULE__', isBlind
+        ? '同类之间没有队友名单——只有亲眼看见对方出刀 / 钻管道 / 破坏，才会认出他是队友。'
+        : '明鬼模式：开局即与同类互相认出（头顶标有 <b>◆同族</b>）。');
+    }
+    applyHighlight(a, html);
+  }
+
+  function highlightMode(mode) {
+    var ma = mode && MODE_ANCHOR[mode];
+    if (ma) {
+      modeHighlightActive = true;
+      applyHighlight(ma, ma.note);
+      return;
+    }
+    if (modeHighlightActive) {
+      var onRole = document.querySelector('[data-role].sel') || document.querySelector('[data-role].on');
+      highlight(onRole ? onRole.getAttribute('data-role') : 'human');
     }
   }
 
@@ -208,39 +267,59 @@
 
   /* ---------------- 身份卡 / 说明浮层 ---------------- */
   function bindUI() {
-    document.addEventListener('click', function (e) {
-      var card = e.target.closest ? e.target.closest('[data-role]') : null;
-      if (card) {
-        highlight(card.getAttribute('data-role'));
-        return;
+    if (!uiBound) {
+      uiBound = true;
+      document.addEventListener('click', function (e) {
+        var card = e.target.closest ? e.target.closest('[data-role]') : null;
+        if (card) {
+          highlight(card.getAttribute('data-role'));
+          return;
+        }
+        var modeBtn = e.target.closest ? e.target.closest('[data-mode]') : null;
+        if (modeBtn) {
+          var m = modeBtn.getAttribute('data-mode');
+          if (m && MODE_ANCHOR[m]) {
+            highlightMode(m);
+            return;
+          }
+          var onRole = document.querySelector('[data-role].sel') || document.querySelector('[data-role].on');
+          if (onRole) setTimeout(function () { highlight(onRole.getAttribute('data-role')); }, 0);
+          return;
+        }
+        var link = e.target.closest ? e.target.closest('[data-home-info]') : null;
+        if (!link) return;
+        var note = document.getElementById('home-note');
+        if (!note) return;
+        var kind = link.getAttribute('data-home-info');
+        if (kind === 'rules') {
+          note.innerHTML = '<h4>一局怎么玩</h4>昼夜循环：白天<b>会议</b>（发言 → 投票 → 驱逐）' +
+            '→ 夜晚（各自行动）→ 天亮结算维修进度。夜晚<b>点击地面</b>移动，' +
+            '<code>W/E</code> 交互、<code>A</code> 出刀（内鬼）、<code>S</code> 搜尸、' +
+            '<code>D</code> 收尸、<code>F</code> 施救/自救（' + SELF_REV + 's）、<code>B</code> 开枪；亮舱整间可见，暗舱只有手电锥。' +
+            '故障 ' + FAULT_SEC + ' 秒没人修好扣 ' + FAULT_PEN + ' 分；医疗包施救/自救与医疗无人机救起均带 ' + REVIVE_STUN + ' 秒复苏瘫痪；人类修满 <code>' + WIN + '</code> 分或清出全部内鬼即胜利。' +
+            '死亡后变幽灵：穿墙全视，只能做自己剩下的任务（1.6×，最多 1 分）。' +
+            '看不见的动静会以<b>声纹环</b>标出方位（越近越亮，不显示身份）。' +
+            '报告有全局额度，会议不限每晚一次，但报告即开会时尸体会清场。';
+        } else if (kind === 'ship') {
+          note.innerHTML = '<h4>这块船体是真的</h4>舱室轮廓 / 掩体 / 任务点 / 管道口全部取自 ' +
+            '<code>js/data/map.js</code> 的 <code>SKMapData</code>，与对局用的是同一份数据；' +
+            '蓝图态只是主页的读法，进局后叠上 <code>base-lit.png</code> 烘焙图与迷雾。';
+        }
+        note.classList.add('show');
+      });
+      var rolesWrap = document.getElementById('home-roles');
+      if (rolesWrap) {
+        rolesWrap.addEventListener('mouseover', function (e) {
+          if (!modeHighlightActive) return;
+          var card = e.target.closest ? e.target.closest('[data-role]') : null;
+          if (card) highlight(card.getAttribute('data-role'));
+        });
       }
-      var modeBtn = e.target.closest ? e.target.closest('[data-mode]') : null;
-      if (modeBtn) {
-        var onRole = document.querySelector('[data-role].on');
-        if (onRole) setTimeout(function () { highlight(onRole.getAttribute('data-role')); }, 0);
-        return;
-      }
-      var link = e.target.closest ? e.target.closest('[data-home-info]') : null;
-      if (!link) return;
-      var note = document.getElementById('home-note');
-      if (!note) return;
-      var kind = link.getAttribute('data-home-info');
-      if (kind === 'rules') {
-        note.innerHTML = '<h4>一局怎么玩</h4>昼夜循环：白天<b>会议</b>（发言 → 投票 → 驱逐）' +
-          '→ 夜晚（各自行动）→ 天亮结算维修进度。夜晚<b>点击地面</b>移动，' +
-          '<code>W/E</code> 交互、<code>A</code> 出刀（内鬼）、<code>S</code> 搜尸、' +
-          '<code>D</code> 收尸、<code>F</code> 施救/自救（' + SELF_REV + 's）、<code>B</code> 开枪；亮舱整间可见，暗舱只有手电锥。' +
-          '故障 ' + FAULT_SEC + ' 秒没人修好扣 ' + FAULT_PEN + ' 分；医疗包施救/自救与医疗无人机救起均带 ' + REVIVE_STUN + ' 秒复苏瘫痪；人类修满 <code>' + WIN + '</code> 分或清出全部内鬼即胜利。' +
-          '死亡后变幽灵：穿墙全视，只能做自己剩下的任务（1.6×，最多 1 分）。' +
-          '看不见的动静会以<b>声纹环</b>标出方位（越近越亮，不显示身份）。' +
-          '报告有全局额度，会议不限每晚一次，但报告即开会时尸体会清场。';
-      } else if (kind === 'ship') {
-        note.innerHTML = '<h4>这块船体是真的</h4>舱室轮廓 / 掩体 / 任务点 / 管道口全部取自 ' +
-          '<code>js/data/map.js</code> 的 <code>SKMapData</code>，与对局用的是同一份数据；' +
-          '蓝图态只是主页的读法，进局后叠上 <code>base-lit.png</code> 烘焙图与迷雾。';
-      }
-      note.classList.add('show');
-    });
+      global.addEventListener('sk:mode', function (ev) {
+        var m = ev && ev.detail && ev.detail.mode;
+        if (m) highlightMode(m);
+      });
+    }
     bindTorch();
   }
 
@@ -388,6 +467,8 @@
     /* shipSVG / buildShip：给复盘页复用同一份地图绘制，避免复制房间轮廓 */
     shipSVG: shipSVG,
     buildShip: buildShip,
+    highlight: highlight,
+    highlightMode: highlightMode,
     /* 对局入口取名单：返回 { me, ai:[14] }，已去重、已补位；不改对局状态 */
     roster: function () { return collectRoster(); },
     refresh: function () {
