@@ -4969,7 +4969,8 @@
         Math.atan2(G.aimY-me.y,G.aimX-me.x),x,y);
     }
     function canSee(a){
-      if(!G.me.alive||G.dev||G.brawlMode||(!G.spectMode&&lastAlienEvo(G.me)))return true;
+      if(!G.me.alive||G.dev||(G.brawlMode&&!G.brawlFog)||(!G.spectMode&&lastAlienEvo(G.me)))return true;
+      if(G.bioMode&&a&&a._brawlUlt&&a.alive&&!a.downed)return true;
       return visibleAt(a.x,a.y);
     }
     cv.addEventListener('mousemove',e=>{if(DEAD||!G)return;if(global.SKTouch&&SKTouch.isTouchMode())return;G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);});

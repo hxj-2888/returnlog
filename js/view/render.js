@@ -2647,8 +2647,10 @@
          断电（lightState===2）时第②步整体跳过 —— 这就是"前提是没拉闸"。 */
       const SM=(SKSanity.SIGHT.fog||{});
       const roomMask=SM.roomMask, corrMask=SM.corridorMask;
-      o.fillStyle='rgba(4,6,10,'+roomMask+')';o.fillRect(0,0,innerWidth,innerHeight);
-      if(G.lightState!==2&&corrMask<roomMask){
+      const isBlackout=(G.lightState===2);
+      const baseMask=isBlackout?(SM.blackoutMask!=null?SM.blackoutMask:0.955):roomMask;
+      o.fillStyle=(isBlackout?'rgba(2,3,6,':'rgba(4,6,10,')+baseMask+')';o.fillRect(0,0,innerWidth,innerHeight);
+      if(!isBlackout&&corrMask<roomMask){
         /* destination-out 的 globalAlpha 由两个目标遮蔽反推，不写死魔法数 */
         o.globalCompositeOperation='destination-out';
         o.globalAlpha=1-corrMask/roomMask;
