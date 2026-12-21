@@ -2664,6 +2664,51 @@
         }
       }
       o.globalCompositeOperation='destination-out';
+      /* 断电灯带真实发光（纯表现层，零多余贴图）：
+         直接沿 blender-ship.py 烘焙的真实灯带（wall_lamp 124 / corr_glow 34 / 门缝门槛灯 24）
+         在黑幕上做两层柔和减雾：灯芯处透出原底图真实灯带（0.70），周边 1.5~1.9 格柔和透出
+         墙体与家具轮廓（0.22~0.25）。不叠加任何额外假灯条，也不改 visibleAt / canSee。 */
+      if(isBlackout){
+        _ensureBlackoutStrips();
+        const s=VIEW.s, W=innerWidth, H=innerHeight, pad=120;
+        const punchStrip=(wx,wy,len,rot,radTiles,corePeak,spillPeak)=>{
+          const cx=SX(wx), cy=SY(wy);
+          if(cx<-pad||cx>W+pad||cy<-pad||cy>H+pad)return;
+          const rx=Math.max(14,(len*0.55+radTiles)*s);
+          const ry=Math.max(12,radTiles*s);
+          o.save();
+          o.translate(cx,cy);o.rotate(rot);
+          /* 外层柔光溢散：让灯带旁边物体隐约可见（0.20~0.25） */
+          o.save();
+          o.scale(rx,ry);
+          const rg=o.createRadialGradient(0,0,0,0,0,1);
+          rg.addColorStop(0,'rgba(0,0,0,'+spillPeak.toFixed(3)+')');
+          rg.addColorStop(0.55,'rgba(0,0,0,'+(spillPeak*0.42).toFixed(3)+')');
+          rg.addColorStop(1,'rgba(0,0,0,0)');
+          o.fillStyle=rg;
+          o.beginPath();o.arc(0,0,1,0,Math.PI*2);o.fill();
+          o.restore();
+          /* 内芯：直接透出底图里 Blender 原生烘好的灯带 */
+          const crx=Math.max(6,len*0.52*s), cry=Math.max(4,0.22*s);
+          o.scale(crx,cry);
+          const cg=o.createRadialGradient(0,0,0,0,0,1);
+          cg.addColorStop(0,'rgba(0,0,0,'+corePeak.toFixed(3)+')');
+          cg.addColorStop(0.65,'rgba(0,0,0,'+(corePeak*0.55).toFixed(3)+')');
+          cg.addColorStop(1,'rgba(0,0,0,0)');
+          o.fillStyle=cg;
+          o.beginPath();o.arc(0,0,1,0,Math.PI*2);o.fill();
+          o.restore();
+        };
+        for(const st of _BO_WALL_STRIPS){
+          punchStrip(st.x,st.y,st.len,st.rot,1.85,0.72,0.24);
+        }
+        for(const cs of _BO_CORR_STRIPS){
+          punchStrip(cs.cx,cs.cy,cs.len,cs.rot,1.45,0.58,0.20);
+        }
+        for(const d of (G.doors||[])){
+          punchStrip(d.x,d.y,d.w||2,d.horiz?0:Math.PI/2,1.65,0.68,0.23);
+        }
+      }
       const r=roomAt(me.x,me.y);
       if(r&&G.lit[r.id]){
         o.beginPath();r.poly.forEach((p,i)=>i?o.lineTo(SX(p[0]),SY(p[1])):o.moveTo(SX(p[0]),SY(p[1])));o.closePath();o.fill();
@@ -2708,6 +2753,46 @@
       }
       o.globalCompositeOperation='source-over';
       ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(FOG,0,0,cv.width,cv.height);ctx.restore();
+    }
+    /* 缓存 blender-ship.py 烘焙的真实灯带坐标（wall_lamp 124 / corr_glow 34），
+       供 drawFog() 在断电时直接透出原底图真实灯带与周边微光（不再额外叠假灯条贴图）。 */
+    let _BO_WALL_STRIPS=null, _BO_CORR_STRIPS=null;
+    function _ensureBlackoutStrips(){
+      if(_BO_WALL_STRIPS)return;
+      _BO_WALL_STRIPS=[];
+      for(const seg of (M.walls||[])){
+        const ax=seg[0][0], ay=seg[0][1], bx=seg[1][0], by=seg[1][1];
+        const dx=bx-ax, dy=by-ay, L=Math.hypot(dx,dy);
+        if(L<4.0)continue;
+        const rot=Math.atan2(dy,dx);
+        const mx=(ax+bx)/2, my=(ay+by)/2;
+        const nx=-dy/L, ny=dx/L;
+        let ox=0, oy=0;
+        for(const off of [0.6,-0.6,1.3,-1.3]){
+          if(roomAt(mx+nx*off,my+ny*off)){ox=nx*(off>0?1:-1);oy=ny*(off>0?1:-1);break;}
+        }
+        const n=Math.max(1,Math.min(6,Math.floor(L/6.5)));
+        const sl=Math.min(L/n*0.62,1.4);
+        for(let i=0;i<n;i++){
+          const f=(i+0.5)/n;
+          _BO_WALL_STRIPS.push({x:ax+dx*f+ox*0.19, y:ay+dy*f+oy*0.19, len:sl, rot:rot});
+        }
+      }
+      _BO_CORR_STRIPS=[];
+      const halfOff=CW/2-0.45;
+      for(const c of (M.corridors||[])){
+        const pts=c.pts||[];
+        for(let j=0;j<pts.length-1;j++){
+          const x0=pts[j][0], y0=pts[j][1], x1=pts[j+1][0], y1=pts[j+1][1];
+          const dx=x1-x0, dy=y1-y0, L=Math.hypot(dx,dy);
+          if(L<=0.1)continue;
+          const rot=Math.atan2(dy,dx);
+          const nx=-dy/L, ny=dx/L;
+          for(const side of [-1,1]){
+            _BO_CORR_STRIPS.push({cx:(x0+x1)/2+nx*halfOff*side, cy:(y0+y1)/2+ny*halfOff*side, len:L, rot:rot});
+          }
+        }
+      }
     }
     return {
       draw: draw,

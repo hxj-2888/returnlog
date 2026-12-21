@@ -3,12 +3,12 @@ const R2_BASE = 'https://pub-3e7479650f2d4ef4bc0e051c5e230767.r2.dev';
 const FILES = {
   'ReturnLog.apk': {
     parts: 1,
-    size: 15874389,
+    size: 15878485,
     type: 'application/vnd.android.package-archive',
   },
   'ReturnLog.exe': {
     parts: 1,
-    size: 15837696,
+    size: 15839232,
     type: 'application/vnd.microsoft.portable-executable',
   },
 };
