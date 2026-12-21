@@ -1712,6 +1712,93 @@
     },
   };
 
+  /* ---------------- ⑰ 蒸馏特化型人机权重档案（AI_PROFILES，2026-12-21） ----------------
+     配合 js/ai/bot-base.js 使用：每个模式 × 阵营只声明纯数值策略权重，
+     便于 runner.js 离线批量模拟蒸馏迭代与 A/B 对比。 */
+  const AI_PROFILES = {
+    escort: {
+      guard: {
+        fireRangeLit: 7.0,
+        fireRangeDark: 4.5,
+        alertRangeLit: 9.5,
+        alertRangeDark: 6.5,
+        fireCD: 1.15,
+        alertFireCD: 0.85,
+        doorAvoidR: 1.9,
+        crowdAvoidR: 1.9,
+        slotRefreshSec: 0.35,
+        kiteDist: 3.0,
+        prefRangeMin: 3.2,
+        prefRangeMax: 6.8,
+      },
+      ambush: {
+        fireRange: 7.5,
+        fireCD: 0.85,
+        knifeCD: 1.0,
+        pipeTriggerDist: 13.0,
+        pipeMinGain: 3.0,
+        sabMaxVipDist: 12.0,
+        guardSwitchDist: 2.6,
+        vipKeepFocusDist: 3.2,
+      },
+    },
+    control: {
+      human: {
+        fireRangeLit: 7.5,
+        fireRangeDark: 5.2,
+        fireCD: 0.68,
+        doorAvoidR: 1.6,
+        crowdAvoidR: 1.5,
+        capSpreadMul: 0.38,
+      },
+      alien: {
+        fireRangeLit: 7.5,
+        fireRangeDark: 5.2,
+        fireCD: 0.68,
+        knifeRange: 1.8,
+        knifeCD: 0.8,
+        chaseDist: 3.6,
+        doorAvoidR: 1.6,
+        crowdAvoidR: 1.5,
+        capSpreadMul: 0.38,
+      },
+    },
+    extract: {
+      raider: {
+        fireRangeLit: 7.0,
+        fireRangeDark: 4.8,
+        fireCD: 0.65,
+        extractBagMin: 3,
+        extractUrgentSec: 35,
+        lootHighBonus: 12,
+        lootMidBonus: 5,
+      },
+    },
+    escape: {
+      hunter: {
+        sightRange: 8.0,
+        knifeRange: 1.8,
+        knifeCD: 0.9,
+        memorySec: 4.0,
+      },
+      survivor: {
+        fleeRange: 6.0,
+        shootRange: 4.5,
+        fireCD: 0.75,
+      },
+    },
+    br: {
+      survivor: {
+        fireRangeLit: 7.5,
+        fireRangeDark: 5.2,
+        fireCD: 0.7,
+        aimDelaySec: 0.25,
+        ringPad: 3.0,
+        crateSeekRange: 14.0,
+      },
+    },
+  };
+
   /* 计分与战绩单配置（2026-12-20 用户确认上线） */
   const SCORE = {
     dmg: 2,
@@ -1740,7 +1827,7 @@
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
-    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, MODES_EXT, SCORE,
+    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, MODES_EXT, AI_PROFILES, SCORE,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };
 })(window);

@@ -317,7 +317,8 @@
       _spawnCrates(ctx, G.modeState, cfg.lootPerWave);
 
       if (ctx.banner && !G.simMode) {
-        ctx.banner('全船失压大乱斗 · 15 人各自为战，毒圈与外围舱室将持续收缩，向中央会议室集结！', 4.5);
+        var centerName = ctx.roomNameById ? ctx.roomNameById(cfg.safeCenterRoom) : cfg.safeCenterRoom;
+        ctx.banner('全船失压大乱斗 · 15 人各自为战，毒圈与外围舱室将持续收缩，向' + centerName + '集结！', 4.5);
       }
     },
 
@@ -344,7 +345,8 @@
         if (!st._ringStarted) {
           st._ringStarted = true;
           if (ctx.toast && !G.simMode) {
-            ctx.toast('⚠ 毒圈/失压圈开始收缩！向中央会议室撤离');
+            var centerNameT = ctx.roomNameById ? ctx.roomNameById(cfg.safeCenterRoom) : cfg.safeCenterRoom;
+            ctx.toast('⚠ 毒圈/失压圈开始收缩！向' + centerNameT + '撤离');
           }
         }
       } else {
@@ -523,7 +525,9 @@
 
       if ((a._pathCD || 0) > 0) a._pathCD = Math.max(0, a._pathCD - dt);
       if ((a._brPathT || 0) > 0) a._brPathT = Math.max(0, a._brPathT - dt);
-      if ((a._brShotCD || 0) > 0) a._brShotCD = Math.max(0, a._brShotCD - dt);
+      if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
+      var B = global.SKBotBase;
+      var prof = B ? B.profile('br', 'survivor') : {};
 
       // 路过空投箱顺手拾取
       if (Array.isArray(st.crates)) {
@@ -536,33 +540,33 @@
         }
       }
 
-      // 寻找 7.5 格内可视最近对手
-      var bestOpp = null, bestD = 7.5;
-      for (var i = 0; i < G.agents.length; i++) {
-        var opp = G.agents[i];
-        if (!opp || opp === a || !opp.alive || opp.downed || opp.detained) continue;
-        var d = Math.hypot(opp.x - a.x, opp.y - a.y);
-        if (d <= bestD && ctx.losNow && ctx.losNow(a.x, a.y, opp.x, opp.y)) {
-          bestD = d;
-          bestOpp = opp;
-        }
-      }
+      // 基座索敌开枪（暗室视野衰减 + 瞄准延迟 + 统一射速冷却）
+      var inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
+      var fireRange = inDark
+        ? (prof.fireRangeDark != null ? prof.fireRangeDark : 5.2)
+        : (prof.fireRangeLit != null ? prof.fireRangeLit : 7.5);
+      var scan = B
+        ? B.findNearestEnemy(ctx, a, fireRange, function (opp) { return !opp.detained; })
+        : { tgt: null, dist: 1e9 };
+      var bestOpp = scan.tgt;
 
-      // 索敌开枪（带简短瞄准延迟与射击冷却，避免同帧清空弹匣）
       if (bestOpp && (a.bullet | 0) > 0) {
-        var ang = Math.atan2(bestOpp.y - a.y, bestOpp.x - a.x);
-        a._faceAng = ang;
-        if (Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))) a.dir = Math.cos(ang) >= 0 ? 'right' : 'left';
-        else a.dir = Math.sin(ang) >= 0 ? 'down' : 'up';
-
+        if (B) {
+          var fAng = B.updateFacing(a, bestOpp.x, bestOpp.y);
+          a._faceAng = fAng;
+        }
         if (a._brAimTgt !== bestOpp.i) {
           a._brAimTgt = bestOpp.i;
           a._brAimT = 0;
         }
         a._brAimT = (a._brAimT || 0) + dt;
-        if (a._brAimT >= 0.25 && (a._brShotCD || 0) <= 0) {
-          if (ctx.fireShot) ctx.fireShot(a, bestOpp);
-          a._brShotCD = 0.7;
+        var aimNeed = prof.aimDelaySec != null ? prof.aimDelaySec : 0.25;
+        if (a._brAimT >= aimNeed && B) {
+          B.engage(ctx, a, bestOpp, scan.dist, {
+            allowKnife: false,
+            fireRange: fireRange,
+            fireCD: prof.fireCD != null ? prof.fireCD : 0.7
+          });
           a._brAimT = 0;
         }
       } else {
@@ -575,7 +579,8 @@
       var ringX = st.ringX != null ? st.ringX : 53;
       var ringY = st.ringY != null ? st.ringY : 33;
       var ringR = st.ringR != null ? st.ringR : 68;
-      var nearRingEdge = Math.hypot(a.x - ringX, a.y - ringY) > Math.max(2, ringR - 3);
+      var ringPad = prof.ringPad != null ? prof.ringPad : 3.0;
+      var nearRingEdge = Math.hypot(a.x - ringX, a.y - ringY) > Math.max(2, ringR - ringPad);
       var safeRm = ctx.roomById ? ctx.roomById(cfg.safeCenterRoom) : null;
 
       // 1. 若当前在失压舱室内或接近/处于毒圈外（ringR - 3），立即向安全中心 (ringX, ringY) 撤离
@@ -911,7 +916,8 @@
           ctx.lineWidth = 6;
           ctx.strokeRect(3, 3, cw - 6, ch - 6);
 
-          var warnTxt = '⚠ 处于毒圈/失压区！正在持续掉血，向中央会议室撤离！';
+          var safeLbl = rc.roomNameById ? rc.roomNameById(cfg.safeCenterRoom) : '安全区';
+          var warnTxt = '⚠ 处于毒圈/失压区！正在持续掉血，向' + safeLbl + '撤离！';
           ctx.font = '700 13px system-ui';
           var ww = ctx.measureText(warnTxt).width + 24;
           ctx.fillStyle = 'rgba(48, 10, 12, 0.88)';

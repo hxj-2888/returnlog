@@ -2,7 +2,7 @@
  * SKModes · Escape Mode（黑夜逃生模式）
  * -------------------------------------------------------------
  * 规则：全船强制断电（保留底图灯带微光），2 名猎手（桥接室出生）
- *       猎杀 13 名船员；船员合上 2 处应急电闸即可开启中转舱逃生门撤离。
+ *       猎杀船员；船员合上随机应急电闸即可开启随机逃生门撤离。
  * 数值真源：SKSanity.MODES_EXT.escape
  * 依赖：js/modes/registry.js (window.SKModes)
  * ============================================================= */
@@ -653,28 +653,29 @@
       }
 
       var cfg = getCfg(ctx);
+      var B = global.SKBotBase;
+      if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
+      if ((a._aiKnifeCD || 0) > 0) a._aiKnifeCD = Math.max(0, a._aiKnifeCD - dt);
 
       if (a.alien) {
+        var hp = B ? B.profile('escape', 'hunter') : {};
         var hSpeed = ctx.moveSpeed(a) * (cfg.hunterSpeedMul || 1.12);
-        var tgt = null;
-        var bestD = HUNTER_SIGHT_RADIUS;
-        for (var i = 0; i < G.agents.length; i++) {
-          var s = G.agents[i];
-          if (!isEligibleSurvivor(s)) continue;
-          var d = Math.hypot(s.x - a.x, s.y - a.y);
-          if (d < bestD && ctx.losNow(a.x, a.y, s.x, s.y)) {
-            bestD = d;
-            tgt = s;
-          }
-        }
+        var hSight = hp.sightRange != null ? hp.sightRange : HUNTER_SIGHT_RADIUS;
+        var scan = B
+          ? B.findNearestEnemy(ctx, a, hSight, isEligibleSurvivor)
+          : { tgt: null, dist: 1e9 };
+        var tgt = scan.tgt;
+        var bestD = scan.dist;
 
         if (tgt) {
-          a._escLastSeen = { x: tgt.x, y: tgt.y, t: 4.0 };
-          a._aimAng = Math.atan2(tgt.y - a.y, tgt.x - a.x);
-          if (bestD <= HUNTER_KNIFE_RADIUS && (a.knife | 0) >= 1 && ctx.losNow(a.x, a.y, tgt.x, tgt.y)) {
-            ctx.knife(a, tgt);
-            return true;
-          }
+          a._escLastSeen = { x: tgt.x, y: tgt.y, t: hp.memorySec != null ? hp.memorySec : 4.0 };
+          var acted = B ? B.engage(ctx, a, tgt, bestD, {
+            allowKnife: true,
+            knifeRange: hp.knifeRange != null ? hp.knifeRange : HUNTER_KNIFE_RADIUS,
+            knifeCD: hp.knifeCD != null ? hp.knifeCD : 0.9,
+            fireRange: 0
+          }) : 'none';
+          if (acted === 'knife') return true;
           moveToward(ctx, a, tgt.x, tgt.y, hSpeed, dt);
           return true;
         }
@@ -709,23 +710,24 @@
         return true;
       }
 
-      // Survivor AI
-      var threat = null;
-      var threatD = SURVIVOR_FLEE_RADIUS;
-      for (var j = 0; j < G.agents.length; j++) {
-        var h = G.agents[j];
-        if (!h.alien || !h.alive || h.downed || (h.stunT || 0) > 0) continue;
-        var hd = Math.hypot(h.x - a.x, h.y - a.y);
-        if (hd < threatD && (hd < 3.0 || ctx.losNow(a.x, a.y, h.x, h.y))) {
-          threatD = hd;
-          threat = h;
-        }
-      }
+      // Survivor AI（复用 SKBotBase + AI_PROFILES.escape.survivor）
+      var sp = B ? B.profile('escape', 'survivor') : {};
+      var fleeRange = sp.fleeRange != null ? sp.fleeRange : SURVIVOR_FLEE_RADIUS;
+      var shootRange = sp.shootRange != null ? sp.shootRange : SURVIVOR_SHOOT_RADIUS;
+      var tScan = B
+        ? B.findNearestEnemy(ctx, a, fleeRange, function (h) { return !!(h.alien && (h.stunT || 0) <= 0); })
+        : { tgt: null, dist: 1e9 };
+      var threat = tScan.tgt;
+      var threatD = tScan.dist;
 
       var sSpeed = ctx.moveSpeed(a);
       if (threat) {
-        if ((a.bullet | 0) > 0 && threatD <= SURVIVOR_SHOOT_RADIUS && ctx.losNow(a.x, a.y, threat.x, threat.y)) {
-          ctx.fireShot(a, threat);
+        if (B) {
+          B.engage(ctx, a, threat, threatD, {
+            allowKnife: false,
+            fireRange: shootRange,
+            fireCD: sp.fireCD != null ? sp.fireCD : 0.75
+          });
         }
         var fleePt = pickFleeSpot(ctx, a, threat);
         if (fleePt) moveToward(ctx, a, fleePt[0], fleePt[1], sSpeed, dt);

@@ -200,6 +200,13 @@
     return inside;
   }
 
+  function roomLabel(ctx, rid) {
+    if (ctx && ctx.roomNameById) return ctx.roomNameById(rid);
+    const rooms = (ctx && ctx.M && ctx.M.rooms) ? ctx.M.rooms : [];
+    const rm = rooms.find(function (r) { return r.id === rid; });
+    return rm ? (rm.name || rid) : String(rid || '');
+  }
+
   function roomNameAtPos(M, roomNameById, x, y) {
     const rooms = (M && M.rooms) ? M.rooms : [];
     for (let i = 0; i < rooms.length; i++) {
@@ -626,10 +633,12 @@
       G.t = durSec;
 
       if (!G.simMode && ctx.banner) {
+        const medNm = roomLabel(ctx, 'med');
+        const armNm = roomLabel(ctx, 'armory');
         if (!G.spectMode && G.me && G.me.alien) {
-          ctx.banner('护送博士 · 伏击方（4v11）：管道独立 25s 冷却、全局 1 次 [E] 断电，警惕军械库保安机器人与博士 6.5 格全圆扫射！', 5.2);
+          ctx.banner('护送博士 · 伏击方（4v11）：管道独立 25s 冷却、全局 1 次 [E] 断电，警惕' + armNm + '保安机器人与博士 6.5 格全圆扫射！', 5.2);
         } else {
-          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + (cfg.vipHp != null ? cfg.vipHp : 50) + ' 血）：巡检全船 10 舱返航；医疗间 ' + (cfg.medHealSec != null ? cfg.medHealSec : 10) + 's（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '/s，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '/s），军械库保安机器人已激活！', 5.2);
+          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + (cfg.vipHp != null ? cfg.vipHp : 50) + ' 血）：巡检全船 10 舱返航；' + medNm + ' ' + (cfg.medHealSec != null ? cfg.medHealSec : 10) + 's（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '/s，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '/s），' + armNm + '保安机器人已激活！', 5.2);
         }
       }
     },
@@ -727,7 +736,7 @@
               G.fx.push({ type: 'shield', x: G.bots.medbot.x, y: G.bots.medbot.y, t: invSec, dur: invSec });
             }
           }
-          if (!G.simMode && ctx.toast) ctx.toast('博士进入医疗间：博士与医疗无人机获得 ' + invSec + 's 无敌保护！');
+          if (!G.simMode && ctx.toast) ctx.toast('博士进入' + roomLabel(ctx, 'med') + '：博士与医疗无人机获得 ' + invSec + 's 无敌保护！');
         }
       }
 
@@ -1008,7 +1017,7 @@
                 vip._wpTargetIdx = -1;
                 vip._pathCD = 0;
                 if (!G.simMode && ctx.banner) {
-                  ctx.banner('博士正在医疗间接受无人机治疗（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's每秒+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '血，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's每秒+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '血）· 受击打断 · 护卫队全面警戒！', 4.5);
+                  ctx.banner('博士正在' + roomLabel(ctx, 'med') + '接受无人机治疗（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's每秒+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '血，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's每秒+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '血）· 受击打断 · 护卫队全面警戒！', 4.5);
                 }
               } else {
                 const inspectDur = cfg.inspectSec != null ? cfg.inspectSec : 2.0;
@@ -1057,63 +1066,49 @@
 
       const cfg = getCfg(ctx);
       const vip = getVip(G);
+      const B = global.SKBotBase;
       if ((a._pathCD || 0) > 0) a._pathCD = Math.max(0, a._pathCD - dt);
       if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
       if ((a._aiKnifeCD || 0) > 0) a._aiKnifeCD = Math.max(0, a._aiKnifeCD - dt);
 
       if (!a.alien) {
-        // 护卫方 AI：博士医疗间治疗 或 自身被堵在门前时进入高度警戒，主动向外散开并射杀靠近的敌人
+        // 护卫方 AI（复用 SKBotBase 基座 + AI_PROFILES.escort.guard 蒸馏权重）
+        const gp = B ? B.profile('escort', 'guard') : {};
         const stAlert = !!(G.modeState && G.modeState.medHealing);
-        const doors = G.doors || [];
-        let nearDoorObj = null;
-        let nearDoorD = 1e9;
-        for (let di = 0; di < doors.length; di++) {
-          const dd = Math.hypot(a.x - doors[di].x, a.y - doors[di].y);
-          if (dd < nearDoorD) {
-            nearDoorD = dd;
-            nearDoorObj = doors[di];
-          }
-        }
+        const doorInfo = B ? B.nearestDoor(G, a.x, a.y) : { door: null, dist: 1e9 };
+        const nearDoorObj = doorInfo.door;
+        const nearDoorD = doorInfo.dist;
         const nearDoorNow = nearDoorD < 1.65;
         const doorBlockedNow = nearDoorNow && ((a._doorWaitT || 0) > 0.12 || nearDoorD < 1.25);
 
-        let bestEnemy = null;
-        const curRidG = ctx.roomIdAt ? ctx.roomIdAt(a.x, a.y) : null;
-        const inDarkRoom = !!(curRidG && G.lit && G.lit[curRidG] === false);
-        let bestDist = (stAlert || doorBlockedNow) ? (inDarkRoom ? 6.5 : 9.5) : (inDarkRoom ? 4.5 : 7.0);
-        for (let i = 0; i < G.agents.length; i++) {
-          const al = G.agents[i];
-          if (!al || !al.alien || !al.alive || al.downed) continue;
-          const d = Math.hypot(al.x - a.x, al.y - a.y);
-          if (d <= bestDist && (!ctx.losNow || ctx.losNow(a.x, a.y, al.x, al.y))) {
-            bestDist = d;
-            bestEnemy = al;
-          }
-        }
+        const inDarkRoom = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
+        const bestDistCap = (stAlert || doorBlockedNow)
+          ? (inDarkRoom ? (gp.alertRangeDark || 6.5) : (gp.alertRangeLit || 9.5))
+          : (inDarkRoom ? (gp.fireRangeDark || 4.5) : (gp.fireRangeLit || 7.0));
+        const scan = B
+          ? B.findNearestEnemy(ctx, a, bestDistCap, function (al) { return !!al.alien; })
+          : { tgt: null, dist: 1e9 };
+        const bestEnemy = scan.tgt;
+        const bestDist = scan.dist;
 
-        if (bestEnemy && (a.bullet | 0) > 0 && (a._aiFireCD || 0) <= 0) {
-          a._aimAng = Math.atan2(bestEnemy.y - a.y, bestEnemy.x - a.x);
-          a._aiFireCD = (stAlert || doorBlockedNow) ? 0.85 : 1.15;
-          if (ctx.fireShot) ctx.fireShot(a, bestEnemy);
+        if (bestEnemy && B) {
+          B.engage(ctx, a, bestEnemy, bestDist, {
+            allowKnife: false,
+            fireRange: bestDistCap,
+            fireCD: (stAlert || doorBlockedNow) ? (gp.alertFireCD || 0.85) : (gp.fireCD || 1.15)
+          });
         }
 
         if (vip && vip.alive && !vip.downed) {
           const st = G.modeState || {};
           const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
-          // 选位评分按 0.35s 节流缓存，避免 60Hz 高频调用 nearestFree 造成 CPU 掉帧
+          // 选位评分按蒸馏节流间隔缓存，避免 60Hz 高频调用 nearestFree
           a._slotCD = Math.max(0, (a._slotCD || 0) - dt);
           const guardPeers = collectAliveGuards(G);
-          let crowdedNow = false;
-          for (let gi = 0; gi < guardPeers.length; gi++) {
-            const g = guardPeers[gi];
-            if (g !== a && Math.hypot(a.x - g.x, a.y - g.y) < 1.45) {
-              crowdedNow = true;
-              break;
-            }
-          }
+          const crowdedNow = B ? B.isCrowded(guardPeers, a, 1.45) : false;
 
           if (!a._slotPt || a._slotCD <= 0 || doorBlockedNow) {
-            a._slotCD = 0.35;
+            a._slotCD = gp.slotRefreshSec != null ? gp.slotRefreshSec : 0.35;
             const wps = st.wps || [];
             const nextWp = wps[Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0))];
 
@@ -1157,34 +1152,8 @@
             const baseAng = fwdAng + slot.angOff;
             const baseDist = stAlert ? slot.dist : Math.min(auraR * 0.90, slot.dist);
 
-            function scoreGuardSpot(px, py) {
-              if (ctx.free && !ctx.free(px, py)) return -1e9;
-              let sc = 0;
-              for (let di = 0; di < doors.length; di++) {
-                const dr = doors[di];
-                const dd = Math.hypot(px - dr.x, py - dr.y);
-                if (dd < 1.9) sc -= (1.9 - dd) * 20;
-              }
-              for (let gi = 0; gi < guardPeers.length; gi++) {
-                const g = guardPeers[gi];
-                if (g === a) continue;
-                const dg = Math.hypot(px - g.x, py - g.y);
-                if (dg < 1.9) sc -= (1.9 - dg) * 14;
-              }
-              const dv = Math.hypot(px - vip.x, py - vip.y);
-              if (dv < 1.5) sc -= (1.5 - dv) * 8;
-              else if (!doorBlockedNow && dv > auraR * 0.95) sc -= (dv - auraR * 0.95) * 10;
-              if (bestEnemy) {
-                const de = Math.hypot(px - bestEnemy.x, py - bestEnemy.y);
-                if (de >= 3.2 && de <= 6.8) sc += 8;
-                else if (de < 2.6) sc -= (2.6 - de) * 12;
-              }
-              return sc;
-            }
-
             const candidates = [];
             if (doorBlockedNow && nearDoorObj) {
-              // 被堵在门前时：优先向外散开（远离门洞），若有敌靠近则主动向侧翼展开射界
               const outAng = Math.atan2(a.y - nearDoorObj.y, a.x - nearDoorObj.x);
               const spreadSign = (roleIdx % 2 === 0) ? 1 : -1;
               candidates.push([a.x + Math.cos(outAng + spreadSign * 0.65) * 2.6, a.y + Math.sin(outAng + spreadSign * 0.65) * 2.6]);
@@ -1194,7 +1163,7 @@
                 const toE = Math.atan2(bestEnemy.y - a.y, bestEnemy.x - a.x);
                 candidates.push([a.x + Math.cos(toE + spreadSign * 0.45) * 2.5, a.y + Math.sin(toE + spreadSign * 0.45) * 2.5]);
               }
-            } else if (bestEnemy && bestDist <= 3.0) {
+            } else if (bestEnemy && bestDist <= (gp.kiteDist || 3.0)) {
               const awayAng = Math.atan2(a.y - bestEnemy.y, a.x - bestEnemy.x);
               candidates.push([a.x + Math.cos(awayAng) * 2.4, a.y + Math.sin(awayAng) * 2.4]);
             }
@@ -1212,7 +1181,19 @@
               const cp = (ctx.free && !ctx.free(raw[0], raw[1]) && ctx.nearestFree)
                 ? ctx.nearestFree(raw[0], raw[1])
                 : raw;
-              const sc = scoreGuardSpot(cp[0], cp[1]);
+              const sc = B
+                ? B.scoreSpot(ctx, a, cp[0], cp[1], {
+                    doorPad: gp.doorAvoidR || 1.9,
+                    crowdPad: gp.crowdAvoidR || 1.9,
+                    peers: guardPeers,
+                    anchor: vip,
+                    anchorMaxR: auraR * 0.95,
+                    relaxAnchor: doorBlockedNow,
+                    enemy: bestEnemy,
+                    prefMin: gp.prefRangeMin || 3.2,
+                    prefMax: gp.prefRangeMax || 6.8
+                  })
+                : 0;
               if (sc > bestSc) {
                 bestSc = sc;
                 bestPt = cp;
@@ -1227,7 +1208,8 @@
           const inAura = dVip <= auraR * 0.95;
 
           if (doorBlockedNow || nearDoorNow || crowdedNow || !inAura || dSlot > 1.5) {
-            pathAgentTo(ctx, a, pt[0], pt[1], 0.45);
+            if (B) B.pathTo(ctx, a, pt[0], pt[1], 0.45);
+            else pathAgentTo(ctx, a, pt[0], pt[1], 0.45);
             if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
           } else {
             a.path = null;
@@ -1237,12 +1219,12 @@
         return true;
       }
 
-      // 伏击方 AI：每名伏击者全局仅 1 次破坏身处舱室电源（会议室免疫破坏），距博士较远时钻管道绕前
-      const pipes = (ctx.M && ctx.M.pipes) ? ctx.M.pipes : [];
+      // 伏击方 AI（复用 SKBotBase 基座 + AI_PROFILES.escort.ambush 蒸馏权重）
+      const ap = B ? B.profile('escort', 'ambush') : {};
       if (vip && vip.alive && !vip.downed) {
         const dVip = Math.hypot(vip.x - a.x, vip.y - a.y);
         const myRid = ctx.roomIdAt ? ctx.roomIdAt(a.x, a.y) : null;
-        if (myRid && myRid !== 'corridor' && myRid !== 'bridge' && G.lit && G.lit[myRid] && (a._roomSabLeft | 0) > 0 && dVip <= 12) {
+        if (myRid && myRid !== 'corridor' && myRid !== 'bridge' && G.lit && G.lit[myRid] && (a._roomSabLeft | 0) > 0 && dVip <= (ap.sabMaxVipDist || 12)) {
           const sabDur = cfg.roomSabDurSec != null ? cfg.roomSabDurSec : 20;
           a._roomSabLeft = Math.max(0, (a._roomSabLeft | 0) - 1);
           G.roomOut = G.roomOut || {};
@@ -1250,20 +1232,9 @@
           if (ctx.setRoomLit) ctx.setRoomLit(myRid, false);
           if (G.fx) G.fx.push({ type: 'spark', x: a.x, y: a.y, t: 0.9, dur: 0.9 });
         }
-        if (dVip > 13 && (a._pipeCD || 0) <= 0 && pipes.length >= 2) {
-          let bestPipe = null;
-          let bestPipeD = 1e9;
-          for (let i = 0; i < pipes.length; i++) {
-            const p = pipes[i];
-            const dFromMe = Math.hypot(p.x - a.x, p.y - a.y);
-            if (dFromMe < 3.5) continue;
-            const dToVip = Math.hypot(p.x - vip.x, p.y - vip.y);
-            if (dToVip < bestPipeD) {
-              bestPipeD = dToVip;
-              bestPipe = p;
-            }
-          }
-          if (bestPipe && bestPipeD + 3.0 < dVip) {
+        if (dVip > (ap.pipeTriggerDist || 13) && (a._pipeCD || 0) <= 0 && B) {
+          const bestPipe = B.pickBestPipe(ctx, a, vip, 3.5, ap.pipeMinGain || 3.0);
+          if (bestPipe) {
             a.x = bestPipe.x;
             a.y = bestPipe.y;
             a.path = null;
@@ -1380,11 +1351,11 @@
       const progPct = Math.round(((st && st.vipProg) || 0) * 100);
       const tLeft = st ? Math.max(0, Math.ceil(st.timeLeft || 0)) : 0;
       const wp = st && st.wps && st.wps[st.wpIdx];
-      const goalName = wp ? wp.name : (ctx.roomNameById ? ctx.roomNameById(cfg.goalRoom || 'bridge') : '中央会议室');
+      const goalName = wp ? wp.name : roomLabel(ctx, cfg.goalRoom || 'bridge');
       const moving = !!(st && st.vipMoving);
       const inspecting = !!(st && (st.inspectT || 0) > 0);
       const statusText = (st && st.medHealing)
-        ? ('医疗间治疗 ' + Math.ceil(st.medHealT || 0) + 's · 全面警戒')
+        ? (roomLabel(ctx, 'med') + '治疗 ' + Math.ceil(st.medHealT || 0) + 's · 全面警戒')
         : (inspecting
           ? ('巡检 ' + (st.inspectRoom || goalName) + ' ' + Math.ceil(st.inspectT) + 's')
           : (moving ? '护送推进中' : '护送停滞'));
@@ -1763,7 +1734,7 @@
                 ? ('反击冷却 ' + Math.ceil(vip._vipBurstCD) + 's')
                 : '反击就绪');
             const label = st.medHealing
-              ? ('★ 博士 · 医疗间治疗中 ' + (st.medHealT || 0).toFixed(1) + 's')
+              ? ('★ 博士 · ' + roomLabel(rc, 'med') + '治疗中 ' + (st.medHealT || 0).toFixed(1) + 's')
               : (vip._vipBurst
                 ? ('★ 博士 · 扫射自保中 ' + hpCur + '/' + hpMax)
                 : (((st.inspectT || 0) > 0)
@@ -1881,7 +1852,7 @@
             : (st.vipDead
               ? '博士已阵亡'
               : (st.medHealing
-                ? ('医疗间治疗 ' + (st.medHealT || 0).toFixed(1) + 's · 全面警戒')
+                ? (roomLabel(rc, 'med') + '治疗 ' + (st.medHealT || 0).toFixed(1) + 's · 全面警戒')
                 : (inspecting
                   ? ('巡检 ' + (st.inspectRoom || '') + ' ' + st.inspectT.toFixed(1) + 's')
                   : (st.vipMoving ? '推进中' : '停滞（需护卫贴近）'))));

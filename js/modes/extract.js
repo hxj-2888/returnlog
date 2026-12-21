@@ -2,7 +2,7 @@
  * SKModes · 暗舱搜打撤（extract）
  * -------------------------------------------------------------
  * 规则：全员互为敌人（FFA），在船舱中搜刮高/中/低价值物资装包，
- *       前往中转大厅（transit）启动撤离门倒计时 12 秒并坚守撤离。
+ *       前往随机撤离舱启动撤离门倒计时并坚守撤离。
  *       击倒对手会掉落其携带的所有物资（高价值掉落箱）。
  * 真源：SKSanity.MODES_EXT.extract
  * ============================================================= */
@@ -392,31 +392,30 @@
       var st = G && G.modeState;
       if (!st) return true;
       var cfg = getCfg(ctx);
+      var B = global.SKBotBase;
+      var prof = B ? B.profile('extract', 'raider') : {};
 
       a._extPathCD = Math.max(0, (a._extPathCD || 0) - dt);
-      a._extShootCD = Math.max(0, (a._extShootCD || 0) - dt);
+      a._aiFireCD = Math.max(0, (a._aiFireCD || 0) - dt);
       a._pathCD = Math.max(0, (a._pathCD || 0) - dt);
 
-      // 1. 索敌交火：7 格内可见且有 LOS，且有子弹时开火
-      var enemy = null;
-      var bestED = 7.0;
-      for (var i = 0; i < G.agents.length; i++) {
-        var b = G.agents[i];
-        if (!b || b === a || !b.alive || b.downed || b._extracted) continue;
-        var d = Math.hypot(b.x - a.x, b.y - a.y);
-        if (d <= bestED && ctx.losNow(a.x, a.y, b.x, b.y)) {
-          bestED = d;
-          enemy = b;
-        }
-      }
-      if (enemy && (a.bullet | 0) > 0 && a._extShootCD <= 0) {
-        a._aimAng = Math.atan2(enemy.y - a.y, enemy.x - a.x);
-        if (ctx.fireShot(a, enemy)) {
-          a._extShootCD = 0.65;
+      // 1. 基座索敌交火（暗室衰减 + 统一射速冷却）
+      var inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
+      var fireRange = inDark
+        ? (prof.fireRangeDark != null ? prof.fireRangeDark : 4.8)
+        : (prof.fireRangeLit != null ? prof.fireRangeLit : 7.0);
+      if (B) {
+        var scan = B.findNearestEnemy(ctx, a, fireRange, function (b) { return !b._extracted; });
+        if (scan.tgt) {
+          B.engage(ctx, a, scan.tgt, scan.dist, {
+            allowKnife: false,
+            fireRange: fireRange,
+            fireCD: prof.fireCD != null ? prof.fireCD : 0.65
+          });
         }
       }
 
-      // 2. 决策：撤离 vs 搜刮
+      // 2. 决策：撤离 vs 搜刮（权重读自 AI_PROFILES.extract.raider）
       var bagCap = cfg.bagCap != null ? cfg.bagCap : 5;
       var extR = cfg.extractRadius || 3.2;
       var hasUnpicked = false;
@@ -424,8 +423,10 @@
         if (!st.loots[li].picked) { hasUnpicked = true; break; }
       }
 
-      var wantExtract = ((a._bagN | 0) >= 3) ||
-        (st.timeLeft < 35 && (a._bagVal || 0) > 0) ||
+      var minBag = prof.extractBagMin != null ? prof.extractBagMin : 3;
+      var urgentSec = prof.extractUrgentSec != null ? prof.extractUrgentSec : 35;
+      var wantExtract = ((a._bagN | 0) >= minBag) ||
+        (st.timeLeft < urgentSec && (a._bagVal || 0) > 0) ||
         (!hasUnpicked && (a._bagVal || 0) > 0) ||
         (st.extractActiveBy != null && (a._bagVal || 0) > 0);
 
@@ -436,14 +437,16 @@
             startExtractCountdown(ctx, st, a, cfg);
           }
           if (dExt > 1.0) {
-            setAiPath(ctx, a, st.extractPt.x, st.extractPt.y);
+            if (B) B.pathTo(ctx, a, st.extractPt.x, st.extractPt.y, 0.55);
+            else setAiPath(ctx, a, st.extractPt.x, st.extractPt.y);
             ctx.stepMove(a, dt, ctx.moveSpeed(a));
           } else {
             a.path = null;
             a.moving = false;
           }
         } else {
-          setAiPath(ctx, a, st.extractPt.x, st.extractPt.y);
+          if (B) B.pathTo(ctx, a, st.extractPt.x, st.extractPt.y, 0.55);
+          else setAiPath(ctx, a, st.extractPt.x, st.extractPt.y);
           ctx.stepMove(a, dt, ctx.moveSpeed(a));
         }
         return true;
@@ -453,11 +456,13 @@
       if ((a._bagN | 0) < bagCap && hasUnpicked) {
         var bestLoot = null;
         var bestScore = 1e9;
+        var highBonus = prof.lootHighBonus != null ? prof.lootHighBonus : 12;
+        var midBonus = prof.lootMidBonus != null ? prof.lootMidBonus : 5;
         for (var k = 0; k < st.loots.length; k++) {
           var l = st.loots[k];
           if (!l || l.picked) continue;
           var ld = Math.hypot(l.x - a.x, l.y - a.y);
-          var bonus = l.tier === 'high' ? 12 : (l.tier === 'mid' ? 5 : 0);
+          var bonus = l.tier === 'high' ? highBonus : (l.tier === 'mid' ? midBonus : 0);
           var score = ld - bonus;
           if (score < bestScore) {
             bestScore = score;
@@ -473,7 +478,8 @@
             a.path = null;
             a.moving = false;
           } else {
-            setAiPath(ctx, a, bestLoot.x, bestLoot.y);
+            if (B) B.pathTo(ctx, a, bestLoot.x, bestLoot.y, 0.55);
+            else setAiPath(ctx, a, bestLoot.x, bestLoot.y);
             ctx.stepMove(a, dt, ctx.moveSpeed(a));
           }
           return true;
@@ -488,7 +494,8 @@
         }
       }
       if (a._roamPt) {
-        setAiPath(ctx, a, a._roamPt[0], a._roamPt[1]);
+        if (B) B.pathTo(ctx, a, a._roamPt[0], a._roamPt[1], 0.55);
+        else setAiPath(ctx, a, a._roamPt[0], a._roamPt[1]);
         ctx.stepMove(a, dt, ctx.moveSpeed(a));
       }
       return true;
@@ -537,9 +544,11 @@
       var cap = cfg.bagCap != null ? cfg.bagCap : 5;
       var hold = cfg.extractHoldSec || 12;
       var extLeft = st.extractActiveBy != null ? Math.max(0, hold - (st.extractT || 0)) : null;
+      var _extRid = st.extractPt ? st.extractPt.room : (cfg.extractRoom || 'transit');
+      var _extRm = (ctx.M && ctx.M.rooms) ? ctx.M.rooms.find(function (r) { return r.id === _extRid; }) : null;
       var extTxt = extLeft != null
         ? ('撤离倒计时 ' + Math.ceil(extLeft) + 's')
-        : ('撤离点 ' + (ctx.roomNameById ? ctx.roomNameById(st.extractPt ? st.extractPt.room : (cfg.extractRoom || 'transit')) : '中转大厅'));
+        : ('撤离点 ' + (ctx.roomNameById ? ctx.roomNameById(_extRid) : (_extRm ? _extRm.name : _extRid)));
       return {
         title: '暗舱搜打撤',
         bagVal: me._bagVal || 0,
@@ -664,7 +673,8 @@
         if (st.extractActiveBy != null) {
           var actAg = G.agents[st.extractActiveBy];
           var leftSec = Math.max(0, hold - (st.extractT || 0));
-          var rNm = (st.extractPt && rc.roomNameById) ? rc.roomNameById(st.extractPt.room) : '中转大厅';
+          var _extRmH = (st.extractPt && rc.M && rc.M.rooms) ? rc.M.rooms.find(function (r) { return r.id === st.extractPt.room; }) : null;
+          var rNm = (st.extractPt && rc.roomNameById) ? rc.roomNameById(st.extractPt.room) : (_extRmH ? _extRmH.name : (st.extractPt ? st.extractPt.room : '撤离点'));
           var txt = '撤离门开启中 · ' + leftSec.toFixed(1) + 's · ' + rNm + (actAg ? ('（' + actAg.name + '）') : '');
           c.save();
           c.font = '600 12.5px system-ui';
@@ -689,7 +699,8 @@
         if (st.extractPt) {
           var ex = rc.SX(st.extractPt.x);
           var ey = rc.SY(st.extractPt.y);
-          var roomLabel = rc.roomNameById ? rc.roomNameById(st.extractPt.room) : (st.extractPt.room || '中转大厅');
+          var _extRmL = (rc.M && rc.M.rooms) ? rc.M.rooms.find(function (r) { return r.id === st.extractPt.room; }) : null;
+          var roomLabel = rc.roomNameById ? rc.roomNameById(st.extractPt.room) : (_extRmL ? _extRmL.name : (st.extractPt.room || '撤离点'));
           var refAgent = G.me;
           var dist = refAgent ? Math.round(Math.hypot(st.extractPt.x - refAgent.x, st.extractPt.y - refAgent.y)) : 0;
           var activeExt = st.extractActiveBy != null;

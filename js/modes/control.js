@@ -351,38 +351,40 @@
     var st = G && G.modeState;
     if (!st) return true;
     var cfg = getCfg(ctx);
+    var B = global.SKBotBase;
+    var prof = B ? B.profile('control', a.alien ? 'alien' : 'human') : {};
 
     if ((a._pathCD || 0) > 0) a._pathCD = Math.max(0, a._pathCD - dt);
     if ((a._ctrlPathT || 0) > 0) a._ctrlPathT = Math.max(0, a._ctrlPathT - dt);
-    if ((a._ctrlAimT || 0) > 0) a._ctrlAimT = Math.max(0, a._ctrlAimT - dt);
+    if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
+    if ((a._aiKnifeCD || 0) > 0) a._aiKnifeCD = Math.max(0, a._aiKnifeCD - dt);
 
-    // 1. 索敌交火：7.5 格内最近可视敌对单位
-    var tgt = null;
-    var bd = 1e9;
-    var agents = G.agents || [];
-    for (var i = 0; i < agents.length; i++) {
-      var b = agents[i];
-      if (!b.alive || b.downed || !(ctx.isHostile && ctx.isHostile(a, b))) continue;
-      var d = Math.hypot(b.x - a.x, b.y - a.y);
-      if (d <= ENGAGE_RANGE && d < bd && (!ctx.losNow || ctx.losNow(a.x, a.y, b.x, b.y))) {
-        bd = d;
-        tgt = b;
-      }
+    // 1. 基座索敌交火（暗室视野衰减 + 统一射速/近战冷却）
+    var inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
+    var fireRange = inDark
+      ? (prof.fireRangeDark != null ? prof.fireRangeDark : 5.2)
+      : (prof.fireRangeLit != null ? prof.fireRangeLit : ENGAGE_RANGE);
+    var res = B
+      ? B.findNearestEnemy(ctx, a, fireRange, function (b) { return !!(ctx.isHostile && ctx.isHostile(a, b)); })
+      : { tgt: null, dist: 1e9 };
+    var tgt = res.tgt;
+    var bd = res.dist;
+
+    if (tgt && B) {
+      B.engage(ctx, a, tgt, bd, {
+        allowKnife: !!a.alien,
+        knifeRange: prof.knifeRange != null ? prof.knifeRange : KNIFE_RANGE,
+        knifeCD: prof.knifeCD != null ? prof.knifeCD : 0.8,
+        fireRange: fireRange,
+        fireCD: prof.fireCD != null ? prof.fireCD : 0.68
+      });
     }
 
-    if (tgt) {
-      updateFacing(a, tgt.x, tgt.y);
-      if (a.alien && (a.knife | 0) > 0 && bd < KNIFE_RANGE && ctx.knife) {
-        ctx.knife(a, tgt);
-      } else if ((a.bullet | 0) > 0 && (a._ctrlAimT || 0) <= 0 && ctx.fireShot) {
-        ctx.fireShot(a, tgt);
-        a._ctrlAimT = 0.55 + Math.random() * 0.25;
-      }
-    }
-
-    // 2. 据点争夺：若破坏队有刀且敌人贴近则短追，否则前往目标占领点
-    if (tgt && a.alien && (a.knife | 0) > 0 && bd < 3.6 && (a.bullet | 0) <= 0) {
-      if (a._ctrlPathT <= 0 || !a.path || !a.path.length) {
+    // 2. 据点争夺：破坏队有刀且敌人贴近则短追，否则按基座防扎堆/避门走位前往占领点
+    var chaseDist = prof.chaseDist != null ? prof.chaseDist : 3.6;
+    if (tgt && a.alien && (a.knife | 0) > 0 && bd < chaseDist && (a.bullet | 0) <= 0) {
+      if (B) B.pathTo(ctx, a, tgt.x, tgt.y, 0.45);
+      else if (a._ctrlPathT <= 0 || !a.path || !a.path.length) {
         a._ctrlPathT = 0.45;
         a.path = computePath(ctx, a.x, a.y, tgt.x, tgt.y);
       }
@@ -393,16 +395,19 @@
     var goal = pickTargetPoint(st, a);
     if (goal) {
       var dGoal = Math.hypot(goal.x - a.x, goal.y - a.y);
-      if (dGoal > cfg.captureRadius * 0.65) {
+      var nearDoor = B ? (B.nearestDoor(G, a.x, a.y).dist < 1.35) : false;
+      if (dGoal > cfg.captureRadius * 0.65 || nearDoor) {
         if (!a.path || !a.path.length || a._ctrlPathT <= 0 || a._ctrlPtId !== goal.id) {
           a._ctrlPtId = goal.id;
           a._ctrlPathT = 0.9 + Math.random() * 0.4;
+          var spreadMul = prof.capSpreadMul != null ? prof.capSpreadMul : 0.38;
           var angOff = ((a.i * 137.5) % 360) * Math.PI / 180;
-          var radOff = Math.min(1.5, cfg.captureRadius * 0.38);
+          var radOff = Math.min(1.5, cfg.captureRadius * spreadMul);
           var gx = goal.x + Math.cos(angOff) * radOff;
           var gy = goal.y + Math.sin(angOff) * radOff;
           var clamped = ctx.nearestFree ? ctx.nearestFree(gx, gy) : [gx, gy];
-          a.path = computePath(ctx, a.x, a.y, clamped[0], clamped[1]);
+          if (B) B.pathTo(ctx, a, clamped[0], clamped[1], 0.45);
+          else a.path = computePath(ctx, a.x, a.y, clamped[0], clamped[1]);
         }
         if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
       } else if (a.path && a.path.length && ctx.stepMove && ctx.moveSpeed) {
