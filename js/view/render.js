@@ -2289,6 +2289,8 @@
               }
               rows.push({k:'子弹',v:bCur>0?(bCur+'/'+bMax+(bCur<bMax?('（'+sLeft(a._bRegenT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._bRegenT)+'s'),ready:bCur>0,cd:bCur<=0});
               rows.push({k:'弹药回充',v:'每 '+bRegen+'s 1发',ready:true,cd:false});
+              const nCur=a._ctrlNades!=null?(a._ctrlNades|0):1;
+              rows.push({k:'手雷[右键]',v:a._nadeCharge?'蓄力中…':(nCur>0?(nCur+'/1（按住蓄力）'):'已耗尽（复活补满）'),ready:nCur>0,cd:nCur<=0});
               const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
               const pcd=a._pipeCD||0;
               rows.push({k:'管道['+_kUse+']',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
@@ -2553,7 +2555,7 @@
       if (G.extMode && global.SKModes) {
         const _mImpl = global.SKModes.get(G.extMode);
         if (_mImpl && _mImpl.drawOverlay) {
-          try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById }, 'world', T); } catch (_) {}
+          try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById, free: (typeof free==='function'?free:R.free) }, 'world', T); } catch (_) {}
         }
       }
       drawFog();

@@ -1888,6 +1888,7 @@
   /* 计分与战绩单配置（2026-12-20 用户确认上线） */
   const SCORE = {
     dmg: 2,
+    assist: 3,
     killAlien: 6,
     killHuman: 10,
     escortVipDmg: 4,

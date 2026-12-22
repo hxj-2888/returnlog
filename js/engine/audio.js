@@ -46,6 +46,8 @@
       ui: { max: 0.62, rate: [1, 1] },
       click: { max: 0.40, rate: [1, 1] },
       report: { max: 0.55, rate: [1, 1] },
+      nadeBounce: { max: 0.90, rate: [0.96, 1.04] },
+      explosion: { max: 0.95, rate: [0.94, 1.02] },
     };
 
     const LOG = [];
@@ -224,6 +226,25 @@
         const v = vol == null ? 0.5 : vol;
         noiseLp(0.28, v * 0.20, 300);
         beep(72, 58, 0.22, 'sine', 0.028 * v);
+      },
+      nadeBounce: function (vol) {
+        note('nadeBounce');
+        const v = Math.max(0.08, Math.min(0.85, vol == null ? 0.55 : vol));
+        if (!play('nadeBounce', v, 0.96 + Math.random() * 0.08)) {
+          beep(1950, 980, 0.045, 'triangle', 0.14 * v);
+          setTimeout(function () { beep(2200, 1180, 0.032, 'triangle', 0.09 * v); }, 75);
+          setTimeout(function () { beep(2420, 1340, 0.024, 'triangle', 0.06 * v); }, 135);
+        }
+      },
+      explosion: function (vol) {
+        note('explosion');
+        const v = Math.max(0.10, Math.min(1.0, vol == null ? 0.9 : vol));
+        if (!play('explosion', v, 0.92 + Math.random() * 0.10)) {
+          noiseLp(0.58, 0.55 * v, 320);
+          noise(0.32, 0.28 * v, 650);
+          beep(135, 34, 0.45, 'sawtooth', 0.26 * v);
+          beep(90, 28, 0.52, 'sine', 0.34 * v);
+        }
       },
     };
   }

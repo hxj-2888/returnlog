@@ -3,12 +3,22 @@
 > **架构节点**（2026-11-04 · 按根 `ARCHITECTURE.md` 贴标）：本文件属 **第 3 层 T3 验收层 · 增量台账**；`flag: F`。
 > 每条批次固定三段：**本批改动 → 读数变化 → 下一批立项依据（用户裁定后填）**。台账只记录「改了什么 → 读数怎么变」，不写「某读数 > 0 算通过」；历史条目只标注不删除。
 
-本文件记录《新返航录》正式版的所有可见变更。版本口径：**返航录V2.5.8**。
+本文件记录《新返航录》正式版的所有可见变更。版本口径：**返航录V2.5.9**。
 格式参考 Keep a Changelog；日期使用本地时间（Asia/Shanghai）。
 
 > **分卷（2026-11-13）**：本文件只保留**最新 6 批 + 索引**；2026-11 其余批次 → `docs/changelog-history-2026-11.md`；
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
+
+## [V2.5.9 · 热点右键蓄力手雷、Flow 原声音效、风格化爆炸特效、全局助攻与仓库瘦身] — 2026-12-22
+
+- **本批改动**：
+  1. `js/modes/control.js` / `js/game.js` / `js/view/render.js`：热点模式新增**右键蓄力手雷**（每次复活 1 颗，`1.4~9.0` 格蓄力距离 + 墙体同源抛物线预览、流动方向光点与精确距离读数；`0.65s` 落地引信弹跳预警环、倒计时收缩环与 `!` 危险标志；半径 `2.5` 格爆炸，中心 `2` 伤 / 外围 `1` 伤 / 友军免伤；AI 接入克制型投雷与躲雷决策）。
+  2. `assets/grenade-sprite.png` / `assets/grenade-blast-sheet.png` / `audio/sfx-nade-bounce.ogg` / `audio/sfx-nade-explosion.ogg`：接入透明底完整实体手雷贴图、Google Flow 风格化 2D/2.5D 扁平几何爆炸 RGBA 16 帧图集（贴合冷浅灰船底板、零光污染），并直接提取 Flow 原片音轨的落地弹跳与爆炸轰鸣音效。
+  3. `js/game.js` / `js/ai/sanity.js`：新增全局**助攻判定与额外加分**（`SCORE.assist = 3`，10s 伤害窗口，子弹与手雷均生效）。
+  4. **仓库瘦身（第一/二批）**：移除旧 `3d:export:*` 脚本、6 个一次性探针、`check-agent-contract.cjs` + `REDLINES.md`、`file-budgets-js.json` + `filemap-js.cjs` + `check-module-boundary.cjs` 以及 3 份过期重型文档（`CORE_RULES.md` / `ASSET_GOVERNANCE.md` / `README-details.md`）；离线美术/Blender 管线归档至仓外。
+- **读数变化**（2026-12-22）：`npm run t3:check` PASS（C8 一致 `返航录V2.5.9`）；`npm run smoke:modes` **PASS 43 / FAIL 0**。
+- **下一批立项依据**：可将热点手雷道具层抽象为通用战术道具系统，逐步扩展至护送 VIP / 头目模式 / 搜打撤等模式。
 
 ## [V2.5.8 · 全局绿→黄延时血条、Tab 实时战绩板、射击中线与头目模式 1 大 9 小原型] — 2026-12-22
 

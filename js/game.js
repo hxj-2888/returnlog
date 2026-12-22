@@ -627,7 +627,7 @@
           for(let k=0;k<24;k++){ if(observerVisionAt(e.x,e.y,al,k*Math.PI/12,x,y))return true; }
           return false;
         },
-        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, d2seg,
+        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, d2seg, SND, recordAssistDmg, grantAssists,
         isHostile(a,b){
           if(!a||!b||a===b)return false;
           if(G&&G.ffaMode)return true;
@@ -1830,6 +1830,33 @@
       if(!a)return null;
       if(!a._stat)a._stat={score:0,k:0,d:0,a:0,dmg:0,infect:0,revive:0,crate:0,task:0,search:0,sab:0,voteOk:0,voteBad:0,ult:0,survive:0};
       return a._stat;
+    }
+    function recordAssistDmg(attacker,victim){
+      if(!attacker||!victim||attacker===victim)return;
+      if(!G.ffaMode&&!!attacker.alien===!!victim.alien)return;
+      victim._assistLog=victim._assistLog||{};
+      victim._assistLog[attacker.i]={t:performance.now(),alien:!!attacker.alien};
+    }
+    function grantAssists(victim,killer){
+      if(!victim||!victim._assistLog)return 0;
+      const now=performance.now();
+      const winMs=10000;
+      const aPts=(SKSanity.SCORE&&SKSanity.SCORE.assist)||3;
+      let count=0;
+      for(const k in victim._assistLog){
+        const idx=parseInt(k,10);
+        if(killer&&idx===killer.i)continue;
+        const rec=victim._assistLog[k];
+        if(!rec||(now-rec.t)>winMs)continue;
+        const as=G.agents&&G.agents[idx];
+        if(!as||as===victim)continue;
+        if(!G.ffaMode&&!!as.alien===!!victim.alien)continue;
+        addStat(as,aPts,'a',1);
+        if(!G.spectMode&&as===G.me)pushCombatFeedback('hit','助攻 '+victim.name+' · +'+aPts+' 分','#7DD3FC');
+        count++;
+      }
+      victim._assistLog=null;
+      return count;
     }
     function addStat(a,pts,field,n){
       const st=ensureStat(a);
@@ -3284,7 +3311,7 @@
     const kSab=()=>'Z';
     const WASD={w:false,a:false,s:false,d:false};
     const clearWasd=()=>{WASD.w=WASD.a=WASD.s=WASD.d=false;};
-    addEventListener('blur',()=>{clearWasd();if(G)G.tabBoard=false;});
+    addEventListener('blur',()=>{clearWasd();if(G){G.tabBoard=false;if(G.me)G.me._nadeCharge=null;}});
     const _wasdShootDown=(isRepeat)=>{
       if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained){
         if(!isRepeat&&!G._bPress)G._bPress={t:performance.now(),held:false};
@@ -3313,18 +3340,28 @@
       const h=G.me._knifeCharge;G.me._knifeCharge=null;
       if(!h.fired)attack();
     };
-    cv.addEventListener('contextmenu',e=>{if(CONTROL_MODE==='wasd')e.preventDefault();});
+    cv.addEventListener('contextmenu',e=>{if(CONTROL_MODE==='wasd'||(G&&G.extMode==='control'))e.preventDefault();});
     cv.addEventListener('mousedown',e=>{
-      if(CONTROL_MODE!=='wasd'||DEAD||!G||G.paused||G.over||G.meet||G.inspect||G.camView||G.pipePick||G.sabPick||G.wheel)return;
+      if(DEAD||!G||G.paused||G.over||G.meet||G.inspect||G.camView||G.pipePick||G.sabPick||G.wheel)return;
       if(G.spectMode||(global.SKTouch&&SKTouch.isTouchMode()))return;
       const me=G.me;if(!me||!me.alive||me.downed||me.detained)return;
       MOUSE_SX=e.clientX;MOUSE_SY=e.clientY;
       G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);
+      if(e.button===2&&G.extMode){
+        const _miR=_extImpl();
+        if(_miR&&_miR.onAltDown){e.preventDefault();_miR.onAltDown(_extCtx(),me);return;}
+      }
+      if(CONTROL_MODE!=='wasd')return;
       if(e.button===0){e.preventDefault();_wasdShootDown(false);}
       else if(e.button===2){e.preventDefault();_wasdAttackDown(false);}
     });
     addEventListener('mouseup',e=>{
-      if(CONTROL_MODE!=='wasd'||DEAD||!G||!G.me)return;
+      if(DEAD||!G||!G.me)return;
+      if(e.button===2&&G.extMode){
+        const _miR=_extImpl();
+        if(_miR&&_miR.onAltUp){_miR.onAltUp(_extCtx(),G.me);return;}
+      }
+      if(CONTROL_MODE!=='wasd')return;
       if(e.button===0)_wasdShootUp();
       else if(e.button===2)_wasdAttackUp();
     });
@@ -3990,6 +4027,7 @@
         tg._extHp=Math.max(0,(tg._extHp|0)-dealt);
         const _ptsS=scoreDmgFor(shooter,tg,dealt);
         addStat(shooter,_ptsS,'dmg',dealt);
+        recordAssistDmg(shooter,tg);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
         if(tg._extHp>0){
           if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._extHp+'/'+(tg._extHpMax||tg._extHp));
@@ -4003,6 +4041,7 @@
       if(G.brawlMode&&tg.alien&&(tg._brawlHp|0)>1){
         tg._brawlHp=(tg._brawlHp|0)-1;
         addStat(shooter,(SKSanity.SCORE&&SKSanity.SCORE.dmg)||2,'dmg',1);
+        recordAssistDmg(shooter,tg);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
         if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._brawlHp+'/'+(tg._brawlHpMax||1));
         else if(!G.spectMode&&shooter===G.me){
@@ -4017,6 +4056,7 @@
         addStat(shooter,_dPts+_kPts,'dmg',1);
         addStat(shooter,0,'k',1);
         addStat(tg,0,'d',1);
+        grantAssists(tg,shooter);
         if(!G.spectMode&&shooter===G.me)pushCombatFeedback('kill','击倒 '+tg.name+' · +'+(_dPts+_kPts)+' 分');
       }
       if(G.bioMode&&tg.alien)_bioZombieEvoGain(tg,1);

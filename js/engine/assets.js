@@ -45,7 +45,9 @@
     flesh: ['audio/sfx-flesh.ogg'],
     win: ['audio/sfx-win.ogg'],
     lose: ['audio/sfx-lose.ogg'],
-    report: ['audio/sfx-notify.ogg']
+    report: ['audio/sfx-notify.ogg'],
+    nadeBounce: ['audio/sfx-nade-bounce.ogg'],
+    explosion: ['audio/sfx-nade-explosion.ogg']
   };
   var BGM = 'audio/music-bgm.m4a';
   var AUD = {}, AST = {}, ASEQ = {}, ARETRIES = 0, AUDIO_START = false;
