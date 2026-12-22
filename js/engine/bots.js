@@ -51,7 +51,7 @@
 
     function secbotWouldSee(x, y) {
       const G = R.getG();
-      if (!G || G.secbotDead || (G.secbotUses || 0) >= SEC_USES_MAX) return false;
+      if (!G || G.secbotDead || (G.botProtected && G.botProtected.secbot) || (G.secbotUses || 0) >= SEC_USES_MAX) return false;
       const sec = botPos('secbot');
       if (!sec) return false;
       if (Math.hypot(x - sec.x, y - sec.y) >= SEC_RANGE) return false;
@@ -216,6 +216,10 @@
       const G = R.getG();
       const SND = R.getSND();
       if (!med) return false;
+      if (G.botProtected && G.botProtected.medbot) {
+        G.medbotTarget = null; G.medbotT = 0; med.healing = false; med.moving = false;
+        return true;
+      }
       if (G.medbotDead || (G.medbotLeft == null ? MEDBOT_CHARGES : G.medbotLeft) <= 0) {
         G.medbotTarget = null; G.medbotT = 0; G.medbotCD = 0; med.healing = false;
         return false;
@@ -305,7 +309,14 @@
       if (!G.bots) resetBots();
       const med = botPos('medbot');
       const sec = botPos('secbot');
-      if (!medbotTick(dt, med)) moveBot(G.bots.medbot, dt, G.medbotDead);
+      const secProt = !!(G.botProtected && G.botProtected.secbot);
+      const medProt = !!(G.botProtected && G.botProtected.medbot);
+      if (!medProt && !medbotTick(dt, med)) moveBot(G.bots.medbot, dt, G.medbotDead);
+      else if (medProt && G.bots.medbot) { G.bots.medbot.moving = false; G.bots.medbot.healing = false; }
+      if (secProt) {
+        if (G.bots.secbot) G.bots.secbot.moving = false;
+        return;
+      }
       if (!G.secCatch) moveBot(G.bots.secbot, dt, G.secbotDead);
       if (G.secbotT > 0) G.secbotT = Math.max(0, G.secbotT - dt);
       if (G.secCatch) {
@@ -323,6 +334,7 @@
     function secPreemptArrest(attacker) {
       const G = R.getG();
       if (!G || !attacker || !attacker.alive || attacker.downed || attacker.detained) return false;
+      if (G.botProtected && G.botProtected.secbot) return false;
       if (G.extMode === 'escort' && !attacker.alien) return false;
       if (G.secbotDead || (G.secbotUses || 0) >= SEC_USES_MAX || G.secCatch) return false;
       const sec = botPos('secbot');

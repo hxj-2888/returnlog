@@ -207,6 +207,75 @@
     return rm ? (rm.name || rid) : String(rid || '');
   }
 
+  function botRoomId(ctx, kind) {
+    const M = ctx && ctx.M;
+    const f = (M && M.facility) ? M.facility.find(function (q) { return q.kind === kind; }) : null;
+    if (f && ctx && ctx.roomIdAt) {
+      const rid = ctx.roomIdAt(f.x, f.y);
+      if (rid && rid !== 'corridor' && rid !== 'unknown') return rid;
+    }
+    if (f && M && M.rooms) {
+      for (let i = 0; i < M.rooms.length; i++) {
+        if (pointInRoom(M.rooms[i], f.x, f.y)) return M.rooms[i].id;
+      }
+    }
+    return kind === 'medbot' ? 'med' : 'armory';
+  }
+
+  function isBotDead(G, kind) {
+    return kind === 'medbot' ? !!(G && G.medbotDead) : !!(G && G.secbotDead);
+  }
+
+  function isPreemptWindow(ctx, G, vip, kind) {
+    if (!G || !vip || !vip.alive || vip.downed) return false;
+    if (G.botProtected && G.botProtected[kind]) return false;
+    if (isBotDead(G, kind)) return false;
+    const bRid = botRoomId(ctx, kind);
+    const vipRid = ctx.roomIdAt ? ctx.roomIdAt(vip.x, vip.y) : null;
+    if (vipRid && vipRid === bRid) return false;
+    return true;
+  }
+
+  function preemptProbOf(a) {
+    const B = global.SKBotBase;
+    if (!B || !B.profile) return a && a.alien ? 0.40 : 0.30;
+    const p = B.profile('escort', a && a.alien ? 'ambush' : 'guard');
+    return p && p.preemptBotProb != null ? p.preemptBotProb : (a && a.alien ? 0.40 : 0.30);
+  }
+
+  function rollPreemptForAgent(G, a, kind) {
+    if (!G || !a || a._isVip || !a.alive || a.downed) return;
+    if (!G.spectMode && a === G.me) return;
+    if (Math.random() < preemptProbOf(a)) {
+      a._preemptBot = kind;
+    } else if (a._preemptBot === kind) {
+      a._preemptBot = null;
+    }
+  }
+
+  function activateBot(ctx, G, kind) {
+    if (!G || !G.botProtected || !G.botProtected[kind]) return;
+    G.botProtected[kind] = false;
+    const bRid = botRoomId(ctx, kind);
+    const rNm = roomLabel(ctx, bRid);
+    const bNm = kind === 'medbot' ? '医疗无人机' : '保安机器人';
+    if (!G.simMode && ctx.banner) {
+      ctx.banner(rNm + bNm + '已解除保护并激活！', 4.0);
+    }
+    if (G.fx && ctx.botPos) {
+      const bp = ctx.botPos(kind);
+      if (bp) G.fx.push({ type: 'shield', x: bp.x, y: bp.y, t: 0.9, dur: 0.9 });
+    }
+    for (let i = 0; i < G.agents.length; i++) {
+      const a = G.agents[i];
+      if (!a || a._isVip || !a.alive || a.downed) continue;
+      if (!G.spectMode && a === G.me) continue;
+      if (Math.random() < preemptProbOf(a)) {
+        a._preemptBot = kind;
+      }
+    }
+  }
+
   function roomNameAtPos(M, roomNameById, x, y) {
     const rooms = (M && M.rooms) ? M.rooms : [];
     for (let i = 0; i < rooms.length; i++) {
@@ -573,6 +642,11 @@
       G.botHp = G.botHp || { secbot: 2, medbot: 2 };
       G.botHp.medbot = cfg.medbotHp != null ? cfg.medbotHp : 2;
       G.botHp.secbot = cfg.secbotHp != null ? cfg.secbotHp : 2;
+      G.botHpMax = { secbot: G.botHp.secbot, medbot: G.botHp.medbot };
+      G.botProtected = { secbot: true, medbot: true };
+      for (let i = 0; i < G.agents.length; i++) {
+        if (G.agents[i]) G.agents[i]._preemptBot = null;
+      }
       G.bots = G.bots || {};
       const medRm = ctx.roomById ? ctx.roomById('med') : null;
       if (medRm && medRm.rect) {
@@ -636,9 +710,9 @@
         const medNm = roomLabel(ctx, 'med');
         const armNm = roomLabel(ctx, 'armory');
         if (!G.spectMode && G.me && G.me.alien) {
-          ctx.banner('护送博士 · 伏击方（4v11）：管道独立 25s 冷却、全局 1 次 [E] 断电，警惕' + armNm + '保安机器人与博士 6.5 格全圆扫射！', 5.2);
+          ctx.banner('护送博士 · 伏击方（4v11）：管道独立 25s 冷却、全局 1 次 [E] 断电；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 6.5 格全圆扫射！', 5.2);
         } else {
-          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + (cfg.vipHp != null ? cfg.vipHp : 50) + ' 血）：巡检全船 10 舱返航；' + medNm + ' ' + (cfg.medHealSec != null ? cfg.medHealSec : 10) + 's（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '/s，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '/s），' + armNm + '保安机器人已激活！', 5.2);
+          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + (cfg.vipHp != null ? cfg.vipHp : 50) + ' 血）：巡检全船 10 舱返航；' + medNm + ' ' + (cfg.medHealSec != null ? cfg.medHealSec : 10) + 's（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '/s，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '/s），机器人博士临近后激活！', 5.2);
         }
       }
     },
@@ -670,6 +744,7 @@
           a._respawnT -= dt;
           if (a._respawnT <= 0) {
             respawnEscortAgent(ctx, a, cfg);
+            a._preemptBot = null;
           }
           continue;
         }
@@ -749,7 +824,20 @@
         const d = Math.hypot(a.x - vip.x, a.y - vip.y);
         if (d <= auraR) {
           if (a.alien) ambushNear++;
-          else guardsNear++;
+          else {
+            guardsNear++;
+            // 护卫贴身护航持续计分：平衡护卫与伏击方评分差距
+            if (!a._isVip && ctx.addStat) {
+              const rate = (global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.escortGuardAuraPerSec != null)
+                ? global.SKSanity.SCORE.escortGuardAuraPerSec : 0.28;
+              a._escAuraAcc = (a._escAuraAcc || 0) + dt * rate;
+              if (a._escAuraAcc >= 1) {
+                const pts = Math.floor(a._escAuraAcc);
+                a._escAuraAcc -= pts;
+                ctx.addStat(a, pts, 'escortAura', pts);
+              }
+            }
+          }
         }
       }
       st.guardsNear = guardsNear;
@@ -880,6 +968,23 @@
         const wpIdx = Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0));
         const wp = wps[wpIdx];
 
+        if (wp && wp.rid && G.botProtected) {
+          if (G.botProtected.secbot && wp.rid === botRoomId(ctx, 'secbot')) {
+            activateBot(ctx, G, 'secbot');
+          }
+          if (G.botProtected.medbot && wp.rid === botRoomId(ctx, 'medbot')) {
+            activateBot(ctx, G, 'medbot');
+          }
+        }
+        // 提前量窗口退出条件：机器人被击毁、博士已入该舱室、或个体阵亡/倒地
+        for (let i = 0; i < G.agents.length; i++) {
+          const ag = G.agents[i];
+          if (!ag || !ag._preemptBot) continue;
+          if (!ag.alive || ag.downed || !isPreemptWindow(ctx, G, vip, ag._preemptBot)) {
+            ag._preemptBot = null;
+          }
+        }
+
         if (st.medHealing) {
           st.vipMoving = false;
           vip.moving = false;
@@ -959,18 +1064,45 @@
             }
           }
         } else if ((st.inspectT || 0) > 0) {
-          st.vipMoving = false;
-          vip.moving = false;
-          vip.path = null;
           if (guardsNear > 0) {
             st.inspectT = Math.max(0, st.inspectT - dt);
+            // 巡视期间在当前舱室内绕小圈巡检（合法地面寻路，不站桩）
+            const pts = st.inspectPts;
+            if (pts && pts.length > 0 && ctx.stepMove) {
+              const idx = Math.max(0, Math.min(pts.length - 1, st.inspectPtIdx | 0));
+              const pt = pts[idx];
+              const dp = Math.hypot(pt[0] - vip.x, pt[1] - vip.y);
+              if (dp <= 0.9) {
+                st.inspectPtIdx = (idx + 1) % pts.length;
+                vip.path = null;
+                vip._pathCD = 0;
+              }
+              const cur = pts[Math.max(0, Math.min(pts.length - 1, st.inspectPtIdx | 0))];
+              if (!vip.path || !vip.path.length || (vip._pathCD || 0) <= 0) {
+                vip._pathCD = 0.7;
+                const p = calcPath(ctx, vip.x, vip.y, cur[0], cur[1]);
+                vip.path = (p && p.length) ? p : [[cur[0], cur[1]]];
+              }
+              st.vipMoving = true;
+              const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.85) * 0.72;
+              ctx.stepMove(vip, dt, spd);
+            } else {
+              st.vipMoving = false;
+              vip.moving = false;
+              vip.path = null;
+            }
             if (st.inspectT <= 0) {
               st.inspectT = 0;
               st.inspectRoom = '';
+              st.inspectPts = null;
+              st.inspectPtIdx = 0;
               st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
               vip._wpTargetIdx = -1;
               vip._pathCD = 0;
             }
+          } else {
+            st.vipMoving = false;
+            vip.moving = false;
           }
         } else {
           if (guardsNear > 0 && wp) {
@@ -1020,9 +1152,27 @@
                   ctx.banner('博士正在' + roomLabel(ctx, 'med') + '接受无人机治疗（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's每秒+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '血，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's每秒+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '血）· 受击打断 · 护卫队全面警戒！', 4.5);
                 }
               } else {
-                const inspectDur = cfg.inspectSec != null ? cfg.inspectSec : 2.0;
+                const inspectDur = cfg.inspectSec != null ? cfg.inspectSec : 5.0;
+                const loopN = Math.max(2, cfg.inspectLoopPts != null ? cfg.inspectLoopPts : 2);
+                const rm = (wp.rid && ctx.roomById) ? ctx.roomById(wp.rid) : null;
+                const loopPts = [];
+                if (rm && rm.rect) {
+                  const cx = rm.rect[0] + rm.rect[2] / 2;
+                  const cy = rm.rect[1] + rm.rect[3] / 2;
+                  const rx = Math.max(1.5, Math.min(4.2, rm.rect[2] * 0.28));
+                  const ry = Math.max(1.5, Math.min(3.2, rm.rect[3] * 0.28));
+                  for (let k = 0; k < loopN; k++) {
+                    const ang = (k / loopN) * Math.PI * 2 + 0.5;
+                    const px = cx + Math.cos(ang) * rx;
+                    const py = cy + Math.sin(ang) * ry;
+                    const fp = (ctx.nearestFree && !(ctx.free && ctx.free(px, py))) ? ctx.nearestFree(px, py) : [px, py];
+                    loopPts.push(fp);
+                  }
+                }
                 st.inspectT = inspectDur;
                 st.inspectRoom = wp.name;
+                st.inspectPts = loopPts;
+                st.inspectPtIdx = 0;
                 st.vipMoving = false;
                 vip.moving = false;
                 vip.path = null;
@@ -1097,6 +1247,52 @@
             fireRange: bestDistCap,
             fireCD: (stAlert || doorBlockedNow) ? (gp.alertFireCD || 0.85) : (gp.fireCD || 1.15)
           });
+        }
+
+        // 提前量护卫分流：前出至刚激活机器人附近布防，避门框防扎堆
+        if (a._preemptBot && isPreemptWindow(ctx, G, vip, a._preemptBot)) {
+          const bp = ctx.botPos ? ctx.botPos(a._preemptBot) : null;
+          if (bp) {
+            a._slotCD = Math.max(0, (a._slotCD || 0) - dt);
+            const peers = collectAliveGuards(G);
+            if (!a._preemptSpot || a._slotCD <= 0) {
+              a._slotCD = gp.slotRefreshSec != null ? gp.slotRefreshSec : 0.35;
+              const ringPts = [
+                [bp.x + 2.2, bp.y], [bp.x - 2.2, bp.y],
+                [bp.x, bp.y + 2.2], [bp.x, bp.y - 2.2],
+                [bp.x + 1.8, bp.y + 1.6], [bp.x - 1.8, bp.y - 1.6]
+              ];
+              let pick = null, pickSc = -1e9;
+              for (let ri = 0; ri < ringPts.length; ri++) {
+                const raw = ringPts[ri];
+                const cp = (ctx.free && !ctx.free(raw[0], raw[1]) && ctx.nearestFree) ? ctx.nearestFree(raw[0], raw[1]) : raw;
+                const sc = B ? B.scoreSpot(ctx, a, cp[0], cp[1], {
+                  doorPad: gp.doorAvoidR || 1.9,
+                  crowdPad: gp.crowdAvoidR || 1.9,
+                  peers: peers,
+                  anchor: bp,
+                  anchorMaxR: 3.6,
+                  enemy: bestEnemy,
+                  prefMin: gp.prefRangeMin || 3.2,
+                  prefMax: gp.prefRangeMax || 6.8
+                }) : 0;
+                if (sc > pickSc) { pickSc = sc; pick = cp; }
+              }
+              a._preemptSpot = pick || [bp.x, bp.y];
+            }
+            const dSpot = Math.hypot(a._preemptSpot[0] - a.x, a._preemptSpot[1] - a.y);
+            if (dSpot > 0.9) {
+              if (B) B.pathTo(ctx, a, a._preemptSpot[0], a._preemptSpot[1], 0.45);
+              else pathAgentTo(ctx, a, a._preemptSpot[0], a._preemptSpot[1], 0.45);
+              if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+            } else {
+              a.path = null;
+              a.moving = false;
+            }
+            return true;
+          }
+        } else if (a._preemptBot) {
+          a._preemptBot = null;
         }
 
         if (vip && vip.alive && !vip.downed) {
@@ -1221,6 +1417,58 @@
 
       // 伏击方 AI（复用 SKBotBase 基座 + AI_PROFILES.escort.ambush 蒸馏权重）
       const ap = B ? B.profile('escort', 'ambush') : {};
+
+      // 提前量伏击分流：优先抢拆刚激活的机器人；途中遇贴身护卫(<2.6格)先交火自卫
+      if (a._preemptBot && isPreemptWindow(ctx, G, vip, a._preemptBot)) {
+        const bp = ctx.botPos ? ctx.botPos(a._preemptBot) : null;
+        if (bp) {
+          const dBot = Math.hypot(bp.x - a.x, bp.y - a.y);
+          const hasBotLos = !ctx.losNow || ctx.losNow(a.x, a.y, bp.x, bp.y);
+          const selfDef = B ? B.findNearestEnemy(ctx, a, 2.6, function (h) { return !h.alien && !h._isVip; }) : { tgt: null, dist: 1e9 };
+          if (selfDef.tgt && B) {
+            B.engage(ctx, a, selfDef.tgt, selfDef.dist, {
+              allowKnife: true,
+              knifeRange: (global.SKSanity && global.SKSanity.REACH && global.SKSanity.REACH.knife) || 1.5,
+              fireRange: ap.fireRange || 7.5,
+              fireCD: ap.fireCD || 0.85,
+              knifeCD: ap.knifeCD || 1.0
+            });
+          } else {
+            const knifeR = (global.SKSanity && global.SKSanity.REACH && global.SKSanity.REACH.knife) || 1.5;
+            if (dBot <= knifeR + 0.25 && hasBotLos && (a.knife | 0) >= 1 && (a._aiKnifeCD || 0) <= 0 && ctx.knifeBot) {
+              a._aiKnifeCD = ap.knifeCD || 1.0;
+              ctx.knifeBot(a, a._preemptBot);
+              return true;
+            }
+            if (dBot <= (ap.fireRange || 7.5) && hasBotLos && (a.bullet | 0) >= 1 && (a._aiFireCD || 0) <= 0 && ctx.fireShotBot) {
+              a._aimAng = Math.atan2(bp.y - a.y, bp.x - a.x);
+              a._aiFireCD = ap.fireCD || 0.85;
+              ctx.fireShotBot(a, a._preemptBot);
+            }
+          }
+          if (dBot > (ap.pipeTriggerDist || 13) && (a._pipeCD || 0) <= 0 && B) {
+            const bPipe = B.pickBestPipe(ctx, a, bp, 3.5, ap.pipeMinGain || 3.0);
+            if (bPipe) {
+              a.x = bPipe.x;
+              a.y = bPipe.y;
+              a.path = null;
+              a.moving = false;
+              a._pipeCD = cfg.ambushPipeCD != null ? cfg.ambushPipeCD : 25;
+              a.pipeRushT = 0;
+              if (G.fx) G.fx.push({ type: 'pipefx', x: bPipe.x, y: bPipe.y, t: 0.8, dur: 0.8 });
+              return true;
+            }
+          }
+          if (dBot > 1.35) {
+            if (B) B.pathTo(ctx, a, bp.x, bp.y, 0.55);
+            else pathAgentTo(ctx, a, bp.x, bp.y, 0.55);
+            if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+          }
+          return true;
+        }
+      } else if (a._preemptBot) {
+        a._preemptBot = null;
+      }
       if (vip && vip.alive && !vip.downed) {
         const dVip = Math.hypot(vip.x - a.x, vip.y - a.y);
         const myRid = ctx.roomIdAt ? ctx.roomIdAt(a.x, a.y) : null;

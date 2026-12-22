@@ -630,6 +630,8 @@
   function onGameStart(G) {
     onGameStop();
     if (!G || G.spectMode || G.designMode || G.simMode) return;
+    /* 2026-12-22 热点争夺（control）没有维修任务，经典新手引导不在此模式弹出 */
+    if (G.extMode === 'control') return;
     if (!G.me) return;
     var isTrain = !!G.tutorialMode;
     if (!isTrain) {

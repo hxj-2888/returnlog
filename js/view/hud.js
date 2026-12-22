@@ -93,6 +93,15 @@
       }
     }
     const isEscort = (G.extMode === 'escort');
+    /* 2026-12-22 热点争夺（control）：隐藏"维修 x/45"进度行与进度条（由模式自己的顶部 HUD 接管） */
+    const hideProg = !!(extMeta && extMeta.hideProgress);
+    const hudRoot = document.getElementById('hud');
+    if (hudRoot) {
+      const firstRow = hudRoot.firstElementChild;
+      if (firstRow && firstRow.tagName === 'DIV' && !firstRow.id) firstRow.style.display = hideProg ? 'none' : '';
+    }
+    const barRow = document.getElementById('bar');
+    if (barRow) barRow.style.display = hideProg ? 'none' : '';
     const pers = hudEl('personal');
     if (pers) pers.classList.toggle('hide', spectator || isEscort || !!(extMeta && extMeta.hidePersonal));
     const tmRow = hudEl('tm-row');
@@ -303,6 +312,7 @@
       const extTipTxt = extMeta && (extMeta.tip || extMeta.objective || extMeta.obj);
       if (!G.designMode && !spectator && !G.sabPick && !G.pipePick && !G.camView && !(G.sabTarget && G.me.alien && !G.me.sabUsed) && extMeta) {
         if (!G.me.alive && extMeta.deadTip) t = String(extMeta.deadTip);
+        else if (G.me.downed && extMeta.downedTip) t = String(extMeta.downedTip);
         else if (extTipTxt && (G.me.alive ? (!G.me.downed && !G.me.detained) : !G.me.ghost)) t = String(extTipTxt);
       }
       if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)

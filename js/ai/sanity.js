@@ -1588,7 +1588,7 @@
   }
 
   /* ---------------- ⑯ 写实战术新模式统一数值真源（MODES_EXT，2026-12-21） ----------------
-     所有 5 个新模式（暗舱搜打撤 / 黑夜逃生 / 据点夺电 / 护送 VIP / 全船失压大乱斗）的可调参数集中在此，
+     所有 5 个新模式（暗舱搜打撤 / 黑夜逃生 / 热点争夺（原据点夺电） / 护送 VIP / 全船失压大乱斗）的可调参数集中在此，
      业务模块 js/modes/<id>.js 只读 SKSanity.MODES_EXT[id]，不散写魔法数。 */
   const MODES_EXT = {
     extract: {
@@ -1626,20 +1626,62 @@
       visDefault: 2,
     },
     control: {
-      durSec: 150,
-      winScore: 100,
-      points: ['power', 'bridge', 'armory'],
-      pointsRandom: true,
-      pointCount: 3,
+      /* 2026-12-22 用户裁定：据点夺电 → 热点争夺（Hardpoint）。7v7 + 1 替补，蓝队 vs 红队，纯枪战绝对对称。 */
       teamSize: 7,
-      captureRadius: 4.2,
-      captureSec: 5.5,
-      scorePerSecPerPoint: 1.1,
+      winScore: 150,                 /* 先到 150 分直接胜 */
+      durSec: 480,                   /* 保底 8 分钟；到点分高者胜，平分骤死（下一分获胜） */
+      hotspotPool: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse'],
+      hotspotPick: 4,                /* 开局 6 抽 4、排成一条固定路线，整局按 1→2→3→4→1 循环 */
+      hotspotSec: 60,                /* 单个热点持续 60s，同一时刻只有 1 个激活 */
+      hotspotWarnSec: 10,            /* 最后 10s 预告下一个热点（HUD + 世界整舱虚线预览） */
+      /* 路线禁令：复活区所在舱不许紧跟在后面（桥→生态舱 / 军械库→娱乐室 / 医疗间→军械库 / 仓库→桥） */
+      routeBans: [['bridge', 'ecosys'], ['armory', 'fun'], ['med', 'armory'], ['warehouse', 'bridge']],
+      /* 热点区域（2026-12-22 用户裁定 v3：热点不限定圆形，不再用「圆心+半径」；
+         每个热点是舱内一片手工摆放的闭合矩形/多边形区域，贴合掩体群与出入口，不强制居中，也不是整舱）。
+         每个热点统一给 rect[x0,y0,x1,y1]；需要不规则形状时改用 poly[[x,y],...]。
+         面积 92~145 格²（与旧圆形热点同量级，避免区域过大导致全程争夺）；掩体数：桥 11 / 军械库 8 / 医疗间 10 / 娱乐室 8 / 生态舱 6 / 仓库 7。 */
+      zones: {
+        bridge:    { rect: [45.0, 28.8, 61.6, 37.0] },  /* 圆桌+议席×6+结构柱×4（面积 136） */
+        armory:    { rect: [95.6, 69.4, 110.6, 77.5] }, /* 工作台+台钳+靶道架×2+枪架×3+弹药箱（面积 121） */
+        med:       { rect: [69.6, 81.0, 83.6, 89.3] },  /* 手术台+监护仪×2+呼吸机×2+消毒柜×2+推车×3（面积 116） */
+        fun:       { rect: [95.4, 50.2, 108.6, 57.2] }, /* 点唱机+街机×3+高凳×3+娱乐桌×1（面积 92） */
+        ecosys:    { rect: [27.5, 49.4, 40.3, 61.5] },  /* 氧柱×2+巨树×2+培养罐×2（面积 155） */
+        warehouse: { rect: [34.8, 4.6, 49.0, 12.2] },   /* 货架①-④+托盘×3（西侧货架区，面积 108） */
+      },
+      scorePerSec: 1,                /* 纯血计分：独占热点区域内固定 1 分/秒，与人数无关；争夺/无人 0 */
       respawnSec: 7,
-      bulletStart: 3,
-      bulletMax: 3,
-      bulletRegenSec: 4,
-      medStart: 1,
+      /* 复活区（优活 / 劣活）：坐标按 0.25 格网格 + 真实掩体寻路验证；同舱对的轴向间隔均大于亮舱视口（10.5×6.5）。
+         到热点圈边平均步行：桥 4.1/6.6s · 军械库 1.2/5.6s · 医疗间 5.0/8.2s · 娱乐室 1.2/4.0s · 生态舱 2.4/4.5s · 仓库 6.3/8.9s */
+      spawns: {
+        bridge:    { good: { room: 'ecosys',  x: 34.0, y: 49.8, r: 1.2 }, bad: { room: 'ecosys',  x: 34.0, y: 59.6, r: 1.2 } },
+        armory:    { good: { room: 'fun',     x: 103.0, y: 59.2, r: 1.0 }, bad: { room: 'fun',     x: 113.0, y: 49.2, r: 1.2 } },
+        med:       { good: { room: 'armory',  x: 96.9,  y: 69.4, r: 0.9 }, bad: { room: 'armory',  x: 109.6, y: 72.45, r: 0.7 } },
+        fun:       { good: { room: 'armory',  x: 103.0, y: 67.0, r: 1.2 }, bad: { room: 'cam',     x: 105.2, y: 29.8, r: 1.0 } },
+        ecosys:    { good: { room: 'bridge',  x: 40.4,  y: 38.9, r: 1.2 }, bad: { room: 'engine',  x: 8.6,   y: 48.0, r: 0.9 } },
+        /* 仓库热点圈偏西（货架区），所以西南口袋（c12a 侧 6.3s）是优活、东北口袋（c12b 侧 8.9s）是劣活 */
+        warehouse: { good: { room: 'bridge',  x: 40.4,  y: 38.9, r: 1.2 }, bad: { room: 'bridge',  x: 70.8,  y: 28.8, r: 1.2 } },
+      },
+      spawnSafeDist: 6,              /* 复活落点离任意存活敌人的直线距离下限（> 手电锥 5.5 / 异形近身圆 4.0） */
+      spawnSpacing: 0.9,             /* 落点与存活角色的间隔（软约束，依次放宽） */
+      /* 只开局抛一次硬币定 goodTeam；之后热点舱内人少的一方拿优活、人多的一方拿劣活，相等沿用 */
+      hpMax: 3,
+      hpStart: 3,
+      regenDelaySec: 5,              /* 呼吸回血：连续 5s 未受伤 */
+      regenStepSec: 3,               /* 之后每 3s 回 1 格（每次 +regenPerTick） */
+      regenPerTick: 1,
+      bulletStart: 4,
+      bulletMax: 4,
+      bulletRegenSec: 4,             /* 被动回充保留（4s/发） */
+      corpseAmmo: 2,                 /* 尸体搜刮：+2 发（不超上限） */
+      corpseLootSec: 0.6,            /* 交互键读条 0.6s，移动/受击/目标失效中断 */
+      corpseLootRadius: 1.5,
+      corpseSearchDist: 10,          /* AI 子弹 ≤1 时搜索尸体的半径 */
+      knifeEnabled: false,           /* 纯枪战：双方无刀（knife=0） */
+      pipeCooldownSec: 20,           /* 管道双方开放：每人 20s 独立冷却，不随复活重置 */
+      pipeTriggerDist: 14,           /* AI 离热点超过 14 格才考虑管道 */
+      pipeMaxEntryDist: 9,           /* AI 只走 9 格内的入口管道口 */
+      pipeMinGain: 8,                /* 走管道至少省 8 格才用 */
+      medStart: 0,
       visDefault: 1,
     },
     escort: {
@@ -1649,7 +1691,8 @@
       vipBulletDmg: 1,           /* 伏击手子弹对博士伤害（2026-12-21 用户裁定：2 → 1） */
       vipSpeedMul: 0.85,
       vipAuraRadius: 4.2,
-      inspectSec: 2.0,
+      inspectSec: 3.5,
+      inspectLoopPts: 2,
       startRoom: 'bridge',
       goalRoom: 'bridge',
       goalRadius: 3.6,
@@ -1710,6 +1753,20 @@
       lootPerWave: 6,
       visDefault: 1,
     },
+    boss: {
+      durSec: 240,
+      bossHp: 120,
+      bossBulletMax: 6,
+      bossBurstCDP2: 10.5,
+      bossBurstCDP3: 7.5,
+      crewHp: 4,
+      crewRespawnSec: 6.0,
+      bulletMax: 3,
+      bulletRegenSec: 4.5,
+      medStart: 1,
+      arenaRoom: 'bridge',
+      visDefault: 1,
+    },
   };
 
   /* ---------------- ⑰ 蒸馏特化型人机权重档案（AI_PROFILES，2026-12-21） ----------------
@@ -1730,6 +1787,7 @@
         kiteDist: 3.0,
         prefRangeMin: 3.2,
         prefRangeMax: 6.8,
+        preemptBotProb: 0.12,
       },
       ambush: {
         fireRange: 7.5,
@@ -1740,27 +1798,42 @@
         sabMaxVipDist: 12.0,
         guardSwitchDist: 2.6,
         vipKeepFocusDist: 3.2,
+        preemptBotProb: 0.10,
       },
     },
     control: {
+      /* 蓝红两侧完全同值；fireRangeLit 8.0 = 与玩家枪械射程 SKSanity.SHOT.range 8 格一致（AI 不白拿也不吃亏） */
       human: {
-        fireRangeLit: 7.5,
+        fireRangeLit: 8.0,
         fireRangeDark: 5.2,
         fireCD: 0.68,
         doorAvoidR: 1.6,
         crowdAvoidR: 1.5,
-        capSpreadMul: 0.38,
+        anchorCount: 2,
+        pushCount: 3,
+        rotateCount: 2,
+        rotateLeadSec: 14,
+        pushMinDist: 6.5,
+        pushMaxDist: 12.5,
+        awareRangeLit: 18.0,
+        soloEnemyRadius: 6.5,
+        huntOutnumberMin: 1,
       },
       alien: {
-        fireRangeLit: 7.5,
+        fireRangeLit: 8.0,
         fireRangeDark: 5.2,
         fireCD: 0.68,
-        knifeRange: 1.8,
-        knifeCD: 0.8,
-        chaseDist: 3.6,
         doorAvoidR: 1.6,
         crowdAvoidR: 1.5,
-        capSpreadMul: 0.38,
+        anchorCount: 2,
+        pushCount: 3,
+        rotateCount: 2,
+        rotateLeadSec: 14,
+        pushMinDist: 6.5,
+        pushMaxDist: 12.5,
+        awareRangeLit: 18.0,
+        soloEnemyRadius: 6.5,
+        huntOutnumberMin: 1,
       },
     },
     extract: {
@@ -1797,6 +1870,20 @@
         crateSeekRange: 14.0,
       },
     },
+    boss: {
+      boss: {
+        fireRangeLit: 8.5,
+        fireRangeDark: 6.5,
+        fireCD: 0.9,
+        knifeRange: 2.3,
+      },
+      crew: {
+        fireRangeLit: 8.0,
+        fireRangeDark: 5.5,
+        fireCD: 0.85,
+        aimDelaySec: 0.25,
+      },
+    },
   };
 
   /* 计分与战绩单配置（2026-12-20 用户确认上线） */
@@ -1804,6 +1891,10 @@
     dmg: 2,
     killAlien: 6,
     killHuman: 10,
+    escortVipDmg: 4,
+    escortGuardDmg: 1,
+    escortKillAmbush: 10,
+    escortGuardAuraPerSec: 0.28,
     crate: 3,
     revive: 8,
     ult: 5,

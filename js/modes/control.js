@@ -1,39 +1,62 @@
 /* =============================================================
- * SKModes['control'] · 据点夺电（Control Mode）
+ * SKModes['control'] · 热点争夺（Hotspot / Hardpoint Mode）
  * -------------------------------------------------------------
- * 规则：7 夺电队（human）vs 7 破坏队（alien），150s 或先达 100 分胜。
- *       3 个随机占领点初始熄灯；
- *       夺电队占领时立即亮灯（setRoomLit true），破坏队夺取时熄灯（false）。
- * 数值真源：SKSanity.MODES_EXT.control
+ * 规则（2026-12-22 用户裁定：据点夺电 → 热点争夺）：
+ *   · 7v7 + 1 替补；蓝队（人类）vs 红队（内鬼），纯枪战绝对对称（双方无刀）。
+ *   · 候选池 6 舱开局抽 4 间、排成一条固定路线（避开"复活舱紧跟"禁令），
+ *     整局按 1→2→3→4→1 循环；每个热点 60s；同一时刻只有 1 个激活。
+ *   · 纯血计分：热点 = 热点舱内一片手工摆好的"带掩体区域"（多边形，主流做法同 CoD Hardpoint 的
+ *     hill 边界：形状写死在 zones[id]，矩形/多边形都行，不限定圆形、不强制居中、也不是整舱）；
+ *     区域内只剩一方存活成员时该队 +1 分/秒（与人数无关）；
+ *     争夺中 / 无人 双方均不得分；先到 150 分胜；8 分钟保底（平分骤死）。
+ *   · 复活：热点区域内人数少的一方拿优活区，多的一方拿劣活区；只有开局抛一次硬币，
+ *     之后人数相等沿用上一次归属。复活点按区采样并做三层安全过滤
+ *     （最坏朝向不可见 / 离敌 ≥6 格 / 不叠人），永不卡死。
+ *   · 每人 3 血；连续 5s 未受伤后每 3s 回 1 格；子弹上限 4、4s/发回充；
+ *     靠近尸体按交互键读条 0.6s 搜刮 +2 发。
+ *   · 管道双方开放：每人 20s 冷却，不随复活重置；钻出无加速。
+ * 数值真源：SKSanity.MODES_EXT.control（+ AI_PROFILES.control）
  * ============================================================= */
 (function (global) {
   'use strict';
 
   if (!global.SKModes) return;
 
-  var HUMAN_SPAWN_ROOMS = ['ecosys', 'med'];
-  var ALIEN_SPAWN_ROOMS = ['warehouse', 'engine'];
-  var ENGAGE_RANGE = 7.5;
-  var KNIFE_RANGE = 1.8;
-
   function getCfg(ctx) {
     var src = (ctx && ctx.cfg) ||
       (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT.control) || {};
     return {
-      durSec: src.durSec != null ? src.durSec : 150,
-      winScore: src.winScore != null ? src.winScore : 100,
-      points: Array.isArray(src.points) && src.points.length ? src.points : ['power', 'bridge', 'armory'],
-      pointsRandom: src.pointsRandom !== false,
-      pointCount: src.pointCount != null ? src.pointCount : 3,
       teamSize: src.teamSize != null ? src.teamSize : 7,
-      captureRadius: src.captureRadius != null ? src.captureRadius : 4.2,
-      captureSec: src.captureSec != null ? src.captureSec : 5.5,
-      scorePerSecPerPoint: src.scorePerSecPerPoint != null ? src.scorePerSecPerPoint : 1.1,
+      winScore: src.winScore != null ? src.winScore : 150,
+      durSec: src.durSec != null ? src.durSec : 480,
+      hotspotPool: Array.isArray(src.hotspotPool) && src.hotspotPool.length ? src.hotspotPool : ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse'],
+      hotspotPick: src.hotspotPick != null ? src.hotspotPick : 4,
+      hotspotSec: src.hotspotSec != null ? src.hotspotSec : 60,
+      hotspotWarnSec: src.hotspotWarnSec != null ? src.hotspotWarnSec : 10,
+      routeBans: Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'ecosys'], ['armory', 'fun'], ['med', 'armory'], ['warehouse', 'bridge']],
+      zones: src.zones || {},
+      scorePerSec: src.scorePerSec != null ? src.scorePerSec : 1,
       respawnSec: src.respawnSec != null ? src.respawnSec : 7,
-      bulletStart: src.bulletStart != null ? src.bulletStart : 3,
-      bulletMax: src.bulletMax != null ? src.bulletMax : 3,
+      spawns: src.spawns || {},
+      spawnSafeDist: src.spawnSafeDist != null ? src.spawnSafeDist : 6,
+      spawnSpacing: src.spawnSpacing != null ? src.spawnSpacing : 0.9,
+      hpMax: src.hpMax != null ? src.hpMax : 3,
+      hpStart: src.hpStart != null ? src.hpStart : 3,
+      regenDelaySec: src.regenDelaySec != null ? src.regenDelaySec : 5,
+      regenStepSec: src.regenStepSec != null ? src.regenStepSec : 3,
+      regenPerTick: src.regenPerTick != null ? src.regenPerTick : 1,
+      bulletStart: src.bulletStart != null ? src.bulletStart : 4,
+      bulletMax: src.bulletMax != null ? src.bulletMax : 4,
       bulletRegenSec: src.bulletRegenSec != null ? src.bulletRegenSec : 4,
-      medStart: src.medStart != null ? src.medStart : 1
+      corpseAmmo: src.corpseAmmo != null ? src.corpseAmmo : 2,
+      corpseLootSec: src.corpseLootSec != null ? src.corpseLootSec : 0.6,
+      corpseLootRadius: src.corpseLootRadius != null ? src.corpseLootRadius : 1.5,
+      corpseSearchDist: src.corpseSearchDist != null ? src.corpseSearchDist : 10,
+      medStart: src.medStart != null ? src.medStart : 0,
+      pipeCooldownSec: src.pipeCooldownSec != null ? src.pipeCooldownSec : 20,
+      pipeTriggerDist: src.pipeTriggerDist != null ? src.pipeTriggerDist : 14,
+      pipeMaxEntryDist: src.pipeMaxEntryDist != null ? src.pipeMaxEntryDist : 9,
+      pipeMinGain: src.pipeMinGain != null ? src.pipeMinGain : 8
     };
   }
 
@@ -47,22 +70,82 @@
     return arr;
   }
 
-  function spawnInRooms(ctx, agent, roomIds, idx) {
-    var rid = roomIds[idx % roomIds.length];
-    var rm = ctx.roomById ? ctx.roomById(rid) : null;
-    if (rm && ctx.randIn) {
-      var sp = ctx.randIn(rm);
-      agent.x = sp[0];
-      agent.y = sp[1];
+  /* ---------------- 路线：6 抽 4 + 禁止相邻（复活舱 = 下一热点） ---------------- */
+
+  function routeBanned(cfg, a, b) {
+    var bans = cfg.routeBans || [];
+    for (var i = 0; i < bans.length; i++) {
+      if (bans[i][0] === a && bans[i][1] === b) return true;
     }
+    return false;
   }
 
-  function setCaptureRoomLight(ctx, rid, on) {
+  function validCycle(cfg, arr) {
+    var n = arr.length;
+    for (var i = 0; i < n; i++) {
+      if (routeBanned(cfg, arr[i], arr[(i + 1) % n])) return false;
+    }
+    return true;
+  }
+
+  function findValidPerm(arr, cfg) {
+    var n = arr.length;
+    var used = [];
+    var cur = [];
+    function rec() {
+      if (cur.length === n) return validCycle(cfg, cur) ? cur.slice() : null;
+      for (var i = 0; i < n; i++) {
+        if (used[i]) continue;
+        used[i] = true;
+        cur.push(arr[i]);
+        var r = rec();
+        if (r) return r;
+        cur.pop();
+        used[i] = false;
+      }
+      return null;
+    }
+    return rec();
+  }
+
+  function buildRoute(cfg) {
+    var pool = cfg.hotspotPool.slice();
+    shuffleArr(pool);
+    var picked = pool.slice(0, Math.min(cfg.hotspotPick || 4, pool.length));
+    var best = null;
+    for (var attempt = 0; attempt < 240; attempt++) {
+      shuffleArr(picked);
+      if (validCycle(cfg, picked)) { best = picked.slice(); break; }
+    }
+    if (!best) best = findValidPerm(picked, cfg) || picked.slice();
+    /* 环线任选起点（不改变相邻关系，只换 1 号位置） */
+    var rot = Math.floor(Math.random() * best.length);
+    return best.slice(rot).concat(best.slice(0, rot));
+  }
+
+  /* ---------------- 基础工具 ---------------- */
+
+  function hotspotCenter(ctx, rid) {
+    var r = ctx.roomById ? ctx.roomById(rid) : null;
+    var cx = r ? (r.rect[0] + r.rect[2] / 2) : 50;
+    var cy = r ? (r.rect[1] + r.rect[3] / 2) : 50;
+    var pos = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+    return pos;
+  }
+
+  function setRoomLit(ctx, rid, on) {
     if (ctx.setRoomLit) ctx.setRoomLit(rid, !!on);
     if (ctx.G && ctx.G.litBase) ctx.G.litBase[rid] = !!on;
   }
 
-  function resetCombatStats(agent, cfg) {
+  function computePath(ctx, ax, ay, tx, ty) {
+    var finder = (ctx && typeof ctx.findPath === 'function')
+      ? ctx.findPath
+      : (global.SKGeo && typeof global.SKGeo.astar === 'function' ? global.SKGeo.astar : null);
+    return finder ? finder(ax, ay, tx, ty) : null;
+  }
+
+  function resetCombatStats(ctx, agent, cfg) {
     agent.alive = true;
     agent.downed = false;
     agent.exiled = false;
@@ -77,58 +160,276 @@
     agent.draggedBy = null;
     agent.bullet = cfg.bulletStart;
     agent.medkit = cfg.medStart;
-    agent.knife = agent.alien ? 1 : 0;
+    agent.knife = 0;
     agent.knifeCD = 0;
-    agent._extHp = 2;
-    agent._extHpMax = 2;
+    agent._extHp = cfg.hpStart;
+    agent._extHpMax = cfg.hpMax;
     agent._respawnT = 0;
     agent._bRegenT = cfg.bulletRegenSec;
+    agent._lastHp = cfg.hpStart;
+    agent._regenDelay = cfg.regenDelaySec;
+    agent._lootTarget = null;
+    agent._lootT = 0;
+    agent._lootX = 0;
+    agent._lootY = 0;
+    agent._ammoLooted = false;
+    agent._ctrlPathT = 0;
+    agent._ctrlHotIdx = -1;
+    agent._ctrlPtId = null;
+    agent._pipeGoal = null;
+    agent._extInvulnT = 0;
+    agent._extShield = 0;
+    agent.rushT = 0;
+    agent.pipeRushT = 0;
+    /* 注意：_pipeCD 不在这里清零——管道冷却不随复活重置 */
   }
 
-  function computePath(ctx, ax, ay, tx, ty) {
-    var finder = (ctx && typeof ctx.findPath === 'function')
-      ? ctx.findPath
-      : (global.SKGeo && typeof global.SKGeo.astar === 'function' ? global.SKGeo.astar : null);
-    return finder ? finder(ax, ay, tx, ty) : null;
+  function placeAgent(ctx, a, pt) {
+    if (ctx.respawnAgent) ctx.respawnAgent(a, pt.room);
+    a.x = pt.x;
+    a.y = pt.y;
   }
 
-  function updateFacing(a, tx, ty) {
-    var ang = Math.atan2(ty - a.y, tx - a.x);
-    a._aimAng = ang;
-    if (Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))) {
-      a.dir = Math.cos(ang) >= 0 ? 'right' : 'left';
-    } else {
-      a.dir = Math.sin(ang) >= 0 ? 'down' : 'up';
+  function agentIdx(G, body) {
+    var agents = G.agents || [];
+    for (var i = 0; i < agents.length; i++) if (agents[i] === body) return i;
+    return -1;
+  }
+
+  /* ---------------- 复活点：优/劣区 + 三层安全过滤 ---------------- */
+
+  function pointSafe(ctx, x, y, enemies, safeDist) {
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      var dx = x - e.x, dy = y - e.y;
+      /* 任何视野规则（亮区视口/手电锥/近身圆/亮走廊）都要求落在 10.5×6.5 视口内 */
+      if (Math.abs(dx) > 10.6 || Math.abs(dy) > 6.6) continue;
+      if (dx * dx + dy * dy < safeDist * safeDist) return false;
+      if (ctx.seenBy && ctx.seenBy(e, x, y)) return false;
     }
+    return true;
   }
 
-  function pickTargetPoint(st, a) {
-    var pts = st.points || [];
-    if (!pts.length) return null;
-    var myTeam = a.alien ? 'alien' : 'human';
-    var best = null;
-    var bestScore = 1e9;
-    for (var i = 0; i < pts.length; i++) {
-      var p = pts[i];
-      var d = Math.hypot(p.x - a.x, p.y - a.y);
-      var needsCap = (p.owner !== myTeam) || p.contested;
-      var sc = d + (needsCap ? 0 : 1000) + (p.contested ? -6 : 0) + (((a.i + i) % 3) * 1.4);
-      if (sc < bestScore) {
-        bestScore = sc;
-        best = p;
-      }
+  function gapToLiving(a, living, x, y) {
+    var best = 1e9;
+    for (var i = 0; i < living.length; i++) {
+      var o = living[i];
+      if (o === a) continue;
+      var d = Math.hypot(o.x - x, o.y - y);
+      if (d < best) best = d;
     }
     return best;
   }
+
+  function zonePoints(ctx, zone) {
+    var pts = [];
+    var r = zone.r != null ? zone.r : 1.0;
+    var step = 0.3;
+    var n = Math.ceil(r / step);
+    for (var iy = -n; iy <= n; iy++) {
+      for (var ix = -n; ix <= n; ix++) {
+        var dx = ix * step, dy = iy * step;
+        if (dx * dx + dy * dy > r * r + 1e-6) continue;
+        var x = zone.x + dx, y = zone.y + dy;
+        if (ctx.free && !ctx.free(x, y)) continue;
+        pts.push([x, y]);
+      }
+    }
+    if (!pts.length) {
+      var nf = ctx.nearestFree ? ctx.nearestFree(zone.x, zone.y) : [zone.x, zone.y];
+      pts.push(nf);
+    }
+    return pts;
+  }
+
+  function roomPoints(ctx, room, step) {
+    var rect = room.rect, pad = 0.7;
+    var out = [];
+    for (var y = rect[1] + pad; y <= rect[1] + rect[3] - pad; y += step) {
+      for (var x = rect[0] + pad; x <= rect[0] + rect[2] - pad; x += step) {
+        if (!ctx.free || ctx.free(x, y)) out.push([x, y]);
+      }
+    }
+    return out;
+  }
+
+  function pickSpawnPoint(ctx, cfg, st, a, role, living) {
+    var hot = st.points[st.hotIdx] || st.points[0];
+    var set = cfg.spawns[hot.id] || {};
+    var zone = set[role] || set.good || set.bad || { room: hot.id, x: hot.x, y: hot.y, r: 1.5 };
+    var enemies = [];
+    for (var i = 0; i < living.length; i++) {
+      if (ctx.isHostile && ctx.isHostile(a, living[i])) enemies.push(living[i]);
+    }
+    var safeDist = cfg.spawnSafeDist;
+    var spacing = cfg.spawnSpacing;
+
+    /* 1) 优/劣复活区内：硬过滤（不可见 + 不贴脸），再按间距分档 */
+    var pts = zonePoints(ctx, zone);
+    var goodPts = [], okPts = [];
+    for (var p = 0; p < pts.length; p++) {
+      var x = pts[p][0], y = pts[p][1];
+      if (!pointSafe(ctx, x, y, enemies, safeDist)) continue;
+      var gap = gapToLiving(a, living, x, y);
+      if (gap >= spacing) goodPts.push(pts[p]);
+      else if (gap >= spacing * 0.45) okPts.push(pts[p]);
+    }
+    var arr = goodPts.length ? goodPts : okPts;
+    if (arr.length) {
+      var pick = arr[Math.floor(Math.random() * arr.length)];
+      return { x: pick[0], y: pick[1], room: zone.room };
+    }
+
+    /* 2) 同舱兜底：整个房间撒点找安全点，取离区心最近 */
+    var room = ctx.roomById ? ctx.roomById(zone.room) : null;
+    var best = null, bestD = 1e9, bestAny = null, bestAnyD = 1e9;
+    if (room) {
+      var rp = roomPoints(ctx, room, 0.65);
+      for (var q = 0; q < rp.length; q++) {
+        var qx = rp[q][0], qy = rp[q][1];
+        if (!pointSafe(ctx, qx, qy, enemies, safeDist)) continue;
+        var d = Math.hypot(qx - zone.x, qy - zone.y);
+        var g2 = gapToLiving(a, living, qx, qy);
+        if (g2 >= spacing && d < bestD) { bestD = d; best = rp[q]; }
+        if (d < bestAnyD) { bestAnyD = d; bestAny = rp[q]; }
+      }
+    }
+    if (best) return { x: best[0], y: best[1], room: zone.room };
+
+    /* 3) 换舱：按到热点的直线距离由近到远，找第一个有安全点的舱 */
+    var hx = hot.x, hy = hot.y;
+    var rooms = (ctx.M && ctx.M.rooms ? ctx.M.rooms : []).slice();
+    rooms.sort(function (r1, r2) {
+      var c1x = r1.rect[0] + r1.rect[2] / 2, c1y = r1.rect[1] + r1.rect[3] / 2;
+      var c2x = r2.rect[0] + r2.rect[2] / 2, c2y = r2.rect[1] + r2.rect[3] / 2;
+      return Math.hypot(c1x - hx, c1y - hy) - Math.hypot(c2x - hx, c2y - hy);
+    });
+    for (var ri = 0; ri < rooms.length; ri++) {
+      var rm = rooms[ri];
+      if (rm.id === zone.room) continue;
+      var pts2 = roomPoints(ctx, rm, 0.8);
+      var rb = null, rbd = 1e9;
+      for (var j = 0; j < pts2.length; j++) {
+        if (!pointSafe(ctx, pts2[j][0], pts2[j][1], enemies, safeDist)) continue;
+        if (gapToLiving(a, living, pts2[j][0], pts2[j][1]) < 0.5) continue;
+        var dd = Math.hypot(pts2[j][0] - hx, pts2[j][1] - hy);
+        if (dd < rbd) { rbd = dd; rb = pts2[j]; }
+      }
+      if (rb) return { x: rb[0], y: rb[1], room: rm.id };
+    }
+
+    /* 4) 同舱有安全点但都贴人 → 仍取同舱；否则全图取离最近敌人最远的点，保证不卡死 */
+    if (bestAny) return { x: bestAny[0], y: bestAny[1], room: zone.room };
+    var gBest = null, gBestD = -1, gRoom = zone.room;
+    for (var ri2 = 0; ri2 < rooms.length; ri2++) {
+      var rm2 = rooms[ri2];
+      var pts3 = roomPoints(ctx, rm2, 1.0);
+      for (var k = 0; k < pts3.length; k++) {
+        var mind = 1e9;
+        for (var e2 = 0; e2 < enemies.length; e2++) {
+          var de = Math.hypot(enemies[e2].x - pts3[k][0], enemies[e2].y - pts3[k][1]);
+          if (de < mind) mind = de;
+        }
+        if (mind > gBestD) { gBestD = mind; gBest = pts3[k]; gRoom = rm2.id; }
+      }
+    }
+    if (gBest) return { x: gBest[0], y: gBest[1], room: gRoom };
+    return { x: zone.x, y: zone.y, room: zone.room };
+  }
+
+  /* ---------------- 热点区域内人数 / 控点记账 ---------------- */
+
+  /* 2026-12-22 用户裁定 v3：热点 = 舱内一片带掩体的闭合区域（多边形/矩形，zones[id] 配置），
+     不再限定圆形；同舱但区域外不算。 */
+  function pointInPoly(px, py, poly) {
+    var inside = false;
+    if (!poly || poly.length < 3) return false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  function polyBBox(poly) {
+    var b = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+    if (!poly || !poly.length) return b;
+    for (var i = 0; i < poly.length; i++) {
+      var x = poly[i][0], y = poly[i][1];
+      if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x;
+      if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+    }
+    return b;
+  }
+
+  /* 配置里的区域 → 顶点数组：rect[x0,y0,x1,y1]（顺序 x0,y0,x1,y1）或 poly[[x,y],...] */
+  function zonePoly(zn) {
+    if (!zn) return null;
+    if (zn.rect && zn.rect.length === 4) {
+      var r = zn.rect;
+      return [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+    }
+    if (zn.poly && zn.poly.length >= 3) {
+      var out = [];
+      for (var i = 0; i < zn.poly.length; i++) out.push([zn.poly[i][0], zn.poly[i][1]]);
+      return out;
+    }
+    return null;
+  }
+
+  /* 点到热点区域的近似距离（在区域内为 0，否则到包围盒的最近距离） */
+  function zoneDist(hot, x, y) {
+    if (!hot) return 0;
+    if (hot.poly && hot.poly.length) {
+      if (pointInPoly(x, y, hot.poly)) return 0;
+      var b = polyBBox(hot.poly);
+      var dx = Math.max(b.x0 - x, 0, x - b.x1);
+      var dy = Math.max(b.y0 - y, 0, y - b.y1);
+      return Math.hypot(dx, dy);
+    }
+    return Math.hypot(hot.x - x, hot.y - y);
+  }
+
+  function inHotspot(ctx, hot, a) {
+    if (!a || !hot) return false;
+    if (hot.poly && hot.poly.length) return pointInPoly(a.x, a.y, hot.poly);
+    return false;
+  }
+
+  function hillCounts(ctx, cfg, hot) {
+    var agents = (ctx.G && ctx.G.agents) || [];
+    var h = 0, al = 0;
+    for (var i = 0; i < agents.length; i++) {
+      var a = agents[i];
+      if (!a || a._ctrlBench || !a.alive || a.downed || a.detained) continue;
+      if (inHotspot(ctx, hot, a)) {
+        if (a.alien) al++; else h++;
+      }
+    }
+    return { hum: h, ali: al };
+  }
+
+  function markHold(ctx, agents, hot, cfg, alienSide) {
+    for (var i = 0; i < agents.length; i++) {
+      var a = agents[i];
+      if (!a || a._ctrlBench || !a.alive || a.downed || a.detained) continue;
+      if (!!a.alien !== !!alienSide) continue;
+      if (inHotspot(ctx, hot, a)) {
+        a._ctrlHold = (a._ctrlHold | 0) + 1;
+      }
+    }
+  }
+
+  /* ---------------- 初始化 ---------------- */
 
   function init(ctx, opts) {
     var G = ctx.G;
     var M = ctx.M;
     var cfg = getCfg(ctx);
     var agents = (G && G.agents) ? G.agents : [];
-    var teamSize = cfg.teamSize != null ? cfg.teamSize : 7;
-    var wantActive = Math.min(agents.length, teamSize * 2); // 7v7 = 14
-    var wantAliens = Math.floor(wantActive / 2);            // 7
+    var teamSize = cfg.teamSize;
+    var wantActive = Math.min(agents.length, teamSize * 2);
+    var wantAliens = Math.floor(wantActive / 2);
     var hasFixedMe = !!(G && !G.spectMode && G.me);
     var curAliens = (hasFixedMe && G.me.alien) ? 1 : 0;
 
@@ -146,26 +447,25 @@
     }
     for (var j = 0; j < pool.length; j++) {
       var ag = pool[j];
-      if (curAliens < wantAliens) {
-        ag.alien = true;
-        curAliens++;
-      } else {
-        ag.alien = false;
-      }
+      if (curAliens < wantAliens) { ag.alien = true; curAliens++; }
+      else ag.alien = false;
     }
 
-    var hIdx = 0;
-    var aIdx = 0;
     for (var k = 0; k < agents.length; k++) {
       var a = agents[k];
       a.tasks = [];
       a.tIdx = 0;
       a.qual = 0;
       a.qualPending = 0;
+      a._ctrlHold = 0;
       a._ctrlCap = 0;
-      a._ctrlAimT = 0;
-      a._ctrlPathT = 0;
-      a._ctrlPtId = null;
+      a._pipeCD = 0;
+      a._pipeGoal = null;
+      a._lootTarget = null;
+      a._lootT = 0;
+      a._ammoLooted = false;
+      a._extInvulnT = 0;
+      a._extShield = 0;
       if (a._ctrlBench) {
         a.alive = false;
         a.downed = false;
@@ -174,16 +474,81 @@
         a.ghost = false;
         a.path = null;
         a.moving = false;
+        a.doing = 0;
+        a._doing = null;
         a._respawnT = 0;
+        a.knife = 0;
+        a.knifeCD = 0;
+        a.bullet = 0;
+        a.medkit = 0;
         continue;
       }
-      resetCombatStats(a, cfg);
-      if (a.alien && a.trait) a.trait.aggr = Math.max(a.trait.aggr || 0, 60);
-      if (a.alien) {
-        spawnInRooms(ctx, a, ALIEN_SPAWN_ROOMS, aIdx++);
+      resetCombatStats(ctx, a, cfg);
+    }
+
+    /* 开局抽 4 个热点 + 固定路线（6→4，避开 4 条禁令；起点随机）。
+       每个热点 = 舱内一片带掩体的闭合区域（zones[id] 的 rect/poly；圆心改用区域包围盒中心作标签与寻路锚点）。 */
+    var route = buildRoute(cfg);
+    var points = [];
+    for (var hIdx = 0; hIdx < route.length; hIdx++) {
+      var rid = route[hIdx];
+      var zn = cfg.zones && cfg.zones[rid] ? cfg.zones[rid] : null;
+      var poly = zonePoly(zn);
+      var pos;
+      if (poly) {
+        var bb0 = polyBBox(poly);
+        pos = [(bb0.x0 + bb0.x1) / 2, (bb0.y0 + bb0.y1) / 2];
       } else {
-        spawnInRooms(ctx, a, HUMAN_SPAWN_ROOMS, hIdx++);
+        pos = hotspotCenter(ctx, rid);
+        var rm0 = ctx.roomById ? ctx.roomById(rid) : null;
+        if (rm0) {
+          var rr0 = rm0.rect;
+          poly = [[rr0[0] + 0.8, rr0[1] + 0.8], [rr0[0] + rr0[2] - 0.8, rr0[1] + 0.8],
+                  [rr0[0] + rr0[2] - 0.8, rr0[1] + rr0[3] - 0.8], [rr0[0] + 0.8, rr0[1] + rr0[3] - 0.8]];
+          pos = [(rr0[0] + rr0[2] / 2), (rr0[1] + rr0[3] / 2)];
+        }
       }
+      var rName = ctx.roomNameById ? ctx.roomNameById(rid) : rid;
+      points.push({
+        id: rid, name: rName, x: pos[0], y: pos[1], poly: poly,
+        owner: null, cap: 0, contested: false, humN: 0, aliN: 0,
+        controller: 'empty',
+        origLit: !!(G.litBase && G.litBase[rid])
+      });
+    }
+
+    /* 只有开局抛这一次硬币 */
+    var coin = Math.random() < 0.5 ? 'human' : 'alien';
+    G.modeState = {
+      timeLeft: cfg.durSec,
+      humScore: 0,
+      aliScore: 0,
+      winScore: cfg.winScore,
+      points: points,
+      hotIdx: 0,
+      hotT: cfg.hotspotSec,
+      rotCount: 0,
+      warned: false,
+      suddenDeath: false,
+      goodTeam: coin,
+      coin: coin,
+      route: route.slice()
+    };
+    G.t = cfg.durSec;
+
+    /* 1 号热点房间亮灯 */
+    setRoomLit(ctx, points[0].id, true);
+
+    /* 开局出生：1 号热点的优/劣区，硬币定谁拿优活 */
+    var placed = [];
+    for (var s = 0; s < agents.length; s++) {
+      var ag2 = agents[s];
+      if (ag2._ctrlBench) continue;
+      var team = ag2.alien ? 'alien' : 'human';
+      var role = (team === coin) ? 'good' : 'bad';
+      var pt = pickSpawnPoint(ctx, cfg, G.modeState, ag2, role, placed);
+      placeAgent(ctx, ag2, pt);
+      placed.push(ag2);
     }
 
     if (G && G.me) {
@@ -191,84 +556,109 @@
       G.aimY = G.me.y;
     }
 
-    var ptRoomIds = cfg.points.slice();
-    if (cfg.pointsRandom && M && Array.isArray(M.rooms) && M.rooms.length) {
-      var allIds = [];
-      for (var ri = 0; ri < M.rooms.length; ri++) {
-        allIds.push(M.rooms[ri].id);
-      }
-      shuffleArr(allIds);
-      ptRoomIds = allIds.slice(0, Math.min(cfg.pointCount || 3, allIds.length));
-    }
-
-    var points = [];
-    var ptNames = [];
-    for (var pIdx = 0; pIdx < ptRoomIds.length; pIdx++) {
-      var rid = ptRoomIds[pIdx];
-      var r = ctx.roomById ? ctx.roomById(rid) : null;
-      var cx = r ? (r.rect[0] + r.rect[2] / 2) : 50;
-      var cy = r ? (r.rect[1] + r.rect[3] / 2) : 50;
-      var pos = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
-      var rName = ctx.roomNameById ? ctx.roomNameById(rid) : rid;
-      ptNames.push(rName);
-      points.push({
-        id: rid,
-        name: rName,
-        x: pos[0],
-        y: pos[1],
-        owner: null,
-        cap: 0,
-        contested: false,
-        humN: 0,
-        aliN: 0
-      });
-      setCaptureRoomLight(ctx, rid, false);
-    }
-
-    G.modeState = {
-      timeLeft: cfg.durSec,
-      humScore: 0,
-      aliScore: 0,
-      points: points
-    };
-    G.t = cfg.durSec;
-
     if (!G.simMode && ctx.banner) {
-      ctx.banner('据点夺电（7v7）· 随机据点：' + ptNames.join(' / ') + ' · 先达 ' + cfg.winScore + ' 分胜', 4.0);
+      /* 路线 4 个舱名放进顶部胶囊按序显示；横幅只留短句，避免超宽溢出 */
+      ctx.banner('热点争夺 7v7 · 先达 ' + cfg.winScore + ' 分 · 首点 ' + points[0].name, 4.0);
     }
   }
+
+  /* ---------------- 每帧逻辑 ---------------- */
 
   function tick(ctx, dt) {
     var G = ctx.G;
     var st = G && G.modeState;
     if (!st || G.over) return;
     var cfg = getCfg(ctx);
-
-    st.timeLeft = Math.max(0, st.timeLeft - dt);
-    G.t = st.timeLeft;
-
     var agents = G.agents || [];
+
+    /* 1) 保底总时间 */
+    if (st.timeLeft > 0) {
+      st.timeLeft = Math.max(0, st.timeLeft - dt);
+      G.t = st.timeLeft;
+    }
+
+    /* 2) 热点计时 / 预警 / 轮换 */
+    var hot = st.points[st.hotIdx];
+    if (!hot) return;
+    st.hotT -= dt;
+    var warnSec = cfg.hotspotWarnSec;
+    if (!st.warned && st.hotT <= warnSec && st.hotT > 0) {
+      st.warned = true;
+      var nxt0 = st.points[(st.hotIdx + 1) % st.points.length];
+      if (nxt0 && !G.simMode && ctx.toast) {
+        ctx.toast('热点即将转移 → ' + nxt0.name + '（' + Math.ceil(st.hotT) + 's）');
+      }
+      if (ctx.logEvent) ctx.logEvent('hot_warn', { next: nxt0 ? nxt0.id : null });
+    }
+    if (st.hotT <= 0) {
+      var prevIdx = st.hotIdx;
+      var oldP = st.points[prevIdx];
+      var cOld = hillCounts(ctx, cfg, oldP);
+      if (cOld.hum > 0 && cOld.ali === 0) markHold(ctx, agents, oldP, cfg, false);
+      else if (cOld.ali > 0 && cOld.hum === 0) markHold(ctx, agents, oldP, cfg, true);
+
+      st.hotIdx = (st.hotIdx + 1) % st.points.length;
+      st.rotCount = (st.rotCount | 0) + 1;
+      st.hotT = cfg.hotspotSec;
+      st.warned = false;
+      var newP = st.points[st.hotIdx];
+
+      /* 旧热点恢复原灯况，新热点亮灯 */
+      setRoomLit(ctx, oldP.id, oldP.origLit);
+      if (newP.id !== oldP.id) setRoomLit(ctx, newP.id, true);
+
+      oldP.humN = 0; oldP.aliN = 0; oldP.contested = false; oldP.controller = 'empty'; oldP.owner = null;
+      hot = newP;
+
+      if (!G.simMode && ctx.banner) {
+        ctx.banner('热点转移：' + newP.name + ' · ' + Math.round(cfg.hotspotSec) + 's', 2.2);
+      }
+      if (ctx.logEvent) ctx.logEvent('hot_rotate', { idx: st.hotIdx, room: newP.id });
+    }
+
+    /* 3) 逐角色：复活 / 回弹 / 呼吸回血 / 搜刮读条 */
+    var maxHp = cfg.hpMax;
     for (var i = 0; i < agents.length; i++) {
       var a = agents[i];
-      if (a._ctrlBench) continue;
+      if (!a || a._ctrlBench) continue;
+
       if (a.downed || !a.alive) {
+        a._lootTarget = null;
+        a._lootT = 0;
         if (!(a._respawnT > 0)) a._respawnT = cfg.respawnSec;
         a._respawnT -= dt;
         if (a._respawnT <= 0) {
           if (G.drag === a.i) G.drag = null;
           a.draggedBy = null;
-          if (ctx.respawnAgent) ctx.respawnAgent(a, a.alien ? 'warehouse' : 'ecosys');
-          resetCombatStats(a, cfg);
+
+          /* 复活瞬间按热点舱内人数改 goodTeam；相等则沿用（不重抛硬币） */
+          var cnt = hillCounts(ctx, cfg, hot);
+          if (cnt.hum < cnt.ali) st.goodTeam = 'human';
+          else if (cnt.ali < cnt.hum) st.goodTeam = 'alien';
+
+          var team = a.alien ? 'alien' : 'human';
+          var role = (team === st.goodTeam) ? 'good' : 'bad';
+          var living = [];
+          for (var li = 0; li < agents.length; li++) {
+            var la = agents[li];
+            if (la === a || la._ctrlBench || !la.alive || la.downed || la.detained) continue;
+            living.push(la);
+          }
+          var pt = pickSpawnPoint(ctx, cfg, st, a, role, living);
+          placeAgent(ctx, a, pt);
+          resetCombatStats(ctx, a, cfg);
           if (!G.spectMode && a === G.me) {
             G.aimX = a.x + 1;
             G.aimY = a.y;
-            if (ctx.toast) ctx.toast('已复活返回战场！');
+            if (ctx.toast) ctx.toast('已复活 · ' + (role === 'good' ? '优活' : '劣活') + '区');
           }
+          if (ctx.logEvent) ctx.logEvent('ctrl_respawn', { actor: a.i, room: pt.room, role: role });
         }
         continue;
       }
-
       a._respawnT = 0;
+
+      /* 子弹被动回充（4s/发，上限 4） */
       if ((a.bullet | 0) < cfg.bulletMax) {
         a._bRegenT = (a._bRegenT != null ? a._bRegenT : cfg.bulletRegenSec) - dt;
         if (a._bRegenT <= 0) {
@@ -278,63 +668,72 @@
       } else {
         a._bRegenT = cfg.bulletRegenSec;
       }
-    }
 
-    var pts = st.points || [];
-    for (var pIdx = 0; pIdx < pts.length; pIdx++) {
-      var p = pts[pIdx];
-      var humArr = [];
-      var aliArr = [];
-      for (var j = 0; j < agents.length; j++) {
-        var ag = agents[j];
-        if (!ag.alive || ag.downed || ag.detained) continue;
-        if (Math.hypot(ag.x - p.x, ag.y - p.y) <= cfg.captureRadius) {
-          if (ag.alien) aliArr.push(ag);
-          else humArr.push(ag);
-        }
+      /* 呼吸回血：掉血 → 重置；连续 5s 未受伤 → 回 1 格，之后每 3s 回 1 格 */
+      var hp = a._extHp | 0;
+      if (hp < (a._lastHp != null ? a._lastHp : hp)) {
+        a._regenDelay = cfg.regenDelaySec;
       }
-
-      p.humN = humArr.length;
-      p.aliN = aliArr.length;
-
-      if (p.humN > 0 && p.aliN > 0) {
-        p.contested = true;
+      if (hp > 0 && hp < maxHp) {
+        a._regenDelay = (a._regenDelay != null ? a._regenDelay : cfg.regenDelaySec) - dt;
+        if (a._regenDelay <= 0) {
+          a._extHp = Math.min(maxHp, hp + cfg.regenPerTick);
+          a._regenDelay = cfg.regenStepSec;
+          if (G.fx) G.fx.push({ type: 'heal', x: a.x, y: a.y, t: 0.6, dur: 0.6 });
+        }
       } else {
-        p.contested = false;
-        if (p.humN > 0) {
-          p.cap = Math.min(1, p.cap + dt / cfg.captureSec);
-          if (p.cap >= 1 && p.owner !== 'human') {
-            p.owner = 'human';
-            setCaptureRoomLight(ctx, p.id, true);
-            if (!G.simMode && ctx.banner) {
-              ctx.banner('夺电队占领 ' + (p.name || p.id) + ' · 舱室亮灯！', 2.4);
+        a._regenDelay = cfg.regenDelaySec;
+      }
+      a._lastHp = a._extHp | 0;
+
+      /* 尸体搜刮读条（0.6s；移动 / 受击 / 目标失效即中断） */
+      if (a._lootTarget != null) {
+        var body = agents[a._lootTarget];
+        var moved = Math.hypot(a.x - (a._lootX || 0), a.y - (a._lootY || 0));
+        var okLoot = !!(body && body !== a && body.downed && body.alive && !body._ammoLooted &&
+          (a.bullet | 0) < cfg.bulletMax &&
+          Math.hypot(body.x - a.x, body.y - a.y) <= cfg.corpseLootRadius + 0.45 &&
+          moved <= 0.3 && !(a.path && a.path.length));
+        if (!okLoot) {
+          a._lootTarget = null;
+          a._lootT = 0;
+        } else {
+          a._lootT += dt;
+          if (a._lootT >= cfg.corpseLootSec) {
+            body._ammoLooted = true;
+            a.bullet = Math.min(cfg.bulletMax, (a.bullet | 0) + cfg.corpseAmmo);
+            a._lootTarget = null;
+            a._lootT = 0;
+            if (G.fx) G.fx.push({ type: 'search', x: body.x, y: body.y, t: 0.5, dur: 0.5 });
+            if (!G.spectMode && a === G.me) {
+              if (ctx.toast) ctx.toast('搜刮弹药 +' + cfg.corpseAmmo + '（' + a.bullet + '/' + cfg.bulletMax + '）');
             }
-            if (ctx.logEvent) ctx.logEvent('ctrl_cap', { point: p.id, owner: 'human' });
-            for (var h = 0; h < humArr.length; h++) {
-              humArr[h]._ctrlCap = (humArr[h]._ctrlCap | 0) + 1;
-              if (ctx.addStat) ctx.addStat(humArr[h], 10, null, 0);
-            }
-          }
-        } else if (p.aliN > 0) {
-          p.cap = Math.max(-1, p.cap - dt / cfg.captureSec);
-          if (p.cap <= -1 && p.owner !== 'alien') {
-            p.owner = 'alien';
-            setCaptureRoomLight(ctx, p.id, false);
-            if (!G.simMode && ctx.banner) {
-              ctx.banner('破坏队夺取 ' + (p.name || p.id) + ' · 舱室熄灯！', 2.4);
-            }
-            if (ctx.logEvent) ctx.logEvent('ctrl_cap', { point: p.id, owner: 'alien' });
-            for (var al = 0; al < aliArr.length; al++) {
-              aliArr[al]._ctrlCap = (aliArr[al]._ctrlCap | 0) + 1;
-              if (ctx.addStat) ctx.addStat(aliArr[al], 10, null, 0);
-            }
+            if (ctx.logEvent) ctx.logEvent('ctrl_loot', { actor: a.i, victim: body.i });
           }
         }
       }
-
-      if (p.owner === 'human') st.humScore += cfg.scorePerSecPerPoint * dt;
-      else if (p.owner === 'alien') st.aliScore += cfg.scorePerSecPerPoint * dt;
     }
+
+    /* 4) 计分：纯血——热点舱内只剩一方存活成员时该队 +scorePerSec/秒（与人数无关） */
+    var cs = hillCounts(ctx, cfg, hot);
+    hot.humN = cs.hum;
+    hot.aliN = cs.ali;
+    hot.contested = cs.hum > 0 && cs.ali > 0;
+    hot.controller = hot.contested ? 'contested' : (cs.hum > 0 ? 'human' : (cs.ali > 0 ? 'alien' : 'empty'));
+    hot.owner = (hot.controller === 'human' || hot.controller === 'alien') ? hot.controller : null;
+    if (cs.hum > 0 && cs.ali === 0) {
+      st.humScore = Math.min(st.winScore, st.humScore + cfg.scorePerSec * dt);
+    } else if (cs.ali > 0 && cs.hum === 0) {
+      st.aliScore = Math.min(st.winScore, st.aliScore + cfg.scorePerSec * dt);
+    }
+    for (var pi = 0; pi < st.points.length; pi++) {
+      var pp = st.points[pi];
+      if (pp === hot) continue;
+      pp.humN = 0; pp.aliN = 0; pp.contested = false; pp.controller = 'empty'; pp.owner = null;
+    }
+
+    /* 5) 8 分钟到点仍平分 → 骤死（下一分获胜） */
+    if (st.timeLeft <= 0 && st.humScore === st.aliScore) st.suddenDeath = true;
   }
 
   function onKill(ctx, killer, victim, cause) {
@@ -343,6 +742,48 @@
     victim._respawnT = cfg.respawnSec;
     victim.path = null;
     victim.moving = false;
+    victim._lootTarget = null;
+    victim._lootT = 0;
+  }
+
+  /* ---------------- AI：全员抢当前热点 / 缺弹搜尸 / 管道转点 ---------------- */
+
+  function findLootCorpse(ctx, cfg, a) {
+    var G = ctx.G, agents = G.agents || [];
+    var best = null, bd = cfg.corpseSearchDist;
+    for (var i = 0; i < agents.length; i++) {
+      var b = agents[i];
+      if (!b || b === a || b._ctrlBench || !b.downed || !b.alive || b._ammoLooted) continue;
+      var d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+
+  function choosePipeRoute(ctx, cfg, a, hot) {
+    var pipes = (ctx.M && ctx.M.pipes) || [];
+    if (pipes.length < 2) return null;
+    var best = null, bestGain = 0;
+    var dHot = zoneDist(hot, a.x, a.y);
+    for (var i = 0; i < pipes.length; i++) {
+      var en = pipes[i];
+      var dA = Math.hypot(en.x - a.x, en.y - a.y);
+      if (dA > cfg.pipeMaxEntryDist) continue;
+      var ex = null, exD = 1e9;
+      for (var j = 0; j < pipes.length; j++) {
+        if (j === i) continue;
+        var p2 = pipes[j];
+        var d2 = zoneDist(hot, p2.x, p2.y);
+        if (d2 < exD) { exD = d2; ex = p2; }
+      }
+      if (!ex) continue;
+      var gain = dHot - (dA + exD);
+      if (gain >= cfg.pipeMinGain && gain > bestGain) {
+        bestGain = gain;
+        best = { entry: en, exit: ex, hot: hot.id };
+      }
+    }
+    return best;
   }
 
   function aiTick(ctx, a, dt) {
@@ -359,81 +800,393 @@
     if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
     if ((a._aiKnifeCD || 0) > 0) a._aiKnifeCD = Math.max(0, a._aiKnifeCD - dt);
 
-    // 1. 基座索敌交火（暗室视野衰减 + 统一射速/近战冷却）
+    var hot = st.points[st.hotIdx];
+    if (!hot) return true;
+
+    /* 0) 正在读条搜刮：站定；3.2 格内出现敌人则放弃读条 */
+    if (a._lootTarget != null) {
+      var nearThreat = B ? B.findNearestEnemy(ctx, a, 3.2, function (b) {
+        return !!(ctx.isHostile && ctx.isHostile(a, b));
+      }) : { tgt: null };
+      if (nearThreat.tgt) { a._lootTarget = null; a._lootT = 0; }
+      else return true;
+    }
+
+    /* 1) 索敌交火（纯枪战：无刀） */
     var inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
     var fireRange = inDark
       ? (prof.fireRangeDark != null ? prof.fireRangeDark : 5.2)
-      : (prof.fireRangeLit != null ? prof.fireRangeLit : ENGAGE_RANGE);
+      : (prof.fireRangeLit != null ? prof.fireRangeLit : 7.5);
     var res = B
       ? B.findNearestEnemy(ctx, a, fireRange, function (b) { return !!(ctx.isHostile && ctx.isHostile(a, b)); })
       : { tgt: null, dist: 1e9 };
     var tgt = res.tgt;
     var bd = res.dist;
-
     if (tgt && B) {
       B.engage(ctx, a, tgt, bd, {
-        allowKnife: !!a.alien,
-        knifeRange: prof.knifeRange != null ? prof.knifeRange : KNIFE_RANGE,
-        knifeCD: prof.knifeCD != null ? prof.knifeCD : 0.8,
+        allowKnife: false,
         fireRange: fireRange,
         fireCD: prof.fireCD != null ? prof.fireCD : 0.68
       });
     }
 
-    // 2. 据点争夺：破坏队有刀且敌人贴近则短追，否则按基座防扎堆/避门走位前往占领点
-    var chaseDist = prof.chaseDist != null ? prof.chaseDist : 3.6;
-    if (tgt && a.alien && (a.knife | 0) > 0 && bd < chaseDist && (a.bullet | 0) <= 0) {
-      if (B) B.pathTo(ctx, a, tgt.x, tgt.y, 0.45);
-      else if (a._ctrlPathT <= 0 || !a.path || !a.path.length) {
-        a._ctrlPathT = 0.45;
-        a.path = computePath(ctx, a.x, a.y, tgt.x, tgt.y);
+    /* 2) 缺弹（≤1 发）→ 就近搜刮尸体（优先于回点） */
+    if ((a.bullet | 0) <= 1 && (!tgt || bd > 6)) {
+      var corpse = findLootCorpse(ctx, cfg, a);
+      if (corpse) {
+        var dC = Math.hypot(corpse.x - a.x, corpse.y - a.y);
+        if (dC <= cfg.corpseLootRadius) {
+          a._lootTarget = agentIdx(G, corpse);
+          a._lootT = 0;
+          a._lootX = a.x;
+          a._lootY = a.y;
+          a.path = null;
+          a.moving = false;
+          return true;
+        }
+        if (B) B.pathTo(ctx, a, corpse.x, corpse.y, 0.45);
+        else a.path = computePath(ctx, a.x, a.y, corpse.x, corpse.y);
+        if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+        return true;
       }
+    }
+
+    /* 3) 管道转点：无交火目标 && 离热点远 && 冷却就绪 && 走管道明显更快 */
+    if (!tgt && (a._pipeCD || 0) <= 0 && ctx.M && ctx.M.pipes && ctx.M.pipes.length >= 2) {
+      var dHotP = zoneDist(hot, a.x, a.y);
+      if (dHotP > cfg.pipeTriggerDist) {
+        if (!a._pipeGoal || a._pipeGoal.hot !== hot.id) {
+          a._pipeGoal = choosePipeRoute(ctx, cfg, a, hot);
+        }
+        var pg = a._pipeGoal;
+        if (pg) {
+          var dIn = Math.hypot(pg.entry.x - a.x, pg.entry.y - a.y);
+          if (dIn <= 1.35) {
+            a.x = pg.exit.x;
+            a.y = pg.exit.y;
+            a.path = null;
+            a.moving = false;
+            a._pipeCD = cfg.pipeCooldownSec;
+            a._pipeGoal = null;
+            if (G.fx) G.fx.push({ type: 'pipefx', x: pg.exit.x, y: pg.exit.y, t: 0.8, dur: 0.8 });
+            if (ctx.logEvent) ctx.logEvent('ctrl_pipe', { actor: a.i, to: pg.exit.room || null });
+            return true;
+          }
+          if (B) B.pathTo(ctx, a, pg.entry.x, pg.entry.y, 0.55);
+          else if (!a.path || !a.path.length || a._ctrlPathT <= 0) {
+            a._ctrlPathT = 0.55;
+            a.path = computePath(ctx, a.x, a.y, pg.entry.x, pg.entry.y);
+          }
+          if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+          return true;
+        }
+      } else if (a._pipeGoal) {
+        a._pipeGoal = null;
+      }
+    }
+
+    /* 4) 动态战术分工（占点锚点 / 控点前压逼退复活线 / 最后 14s 提前转点） */
+    if (a._ctrlHotIdx !== st.hotIdx) {
+      a._ctrlHotIdx = st.hotIdx;
+      a._ctrlPathT = 0;
+      a.path = null;
+      a._pipeGoal = null;
+      a._ctrlSpot = null;
+      a._ctrlPushSpot = null;
+      a._ctrlPushCD = 0;
+      a._ctrlSalt = 0;
+      a._ctrlHoldT = 0;
+    }
+    var myTeam = a.alien ? 'alien' : 'human';
+    var rank = teamSlotRank(G, a);
+    var anchorN = prof.anchorCount != null ? prof.anchorCount : 2;
+    var pushN = prof.pushCount != null ? prof.pushCount : 3;
+    var rotN = prof.rotateCount != null ? prof.rotateCount : 2;
+    var rotLead = prof.rotateLeadSec != null ? prof.rotateLeadSec : 14;
+    var ownedByMe = (hot.controller === myTeam && !hot.contested);
+    var nextHot = (st.points && st.points.length > 1)
+      ? st.points[(st.hotIdx + 1) % st.points.length]
+      : null;
+
+    /* 4a) 提前转点（rotate）：剩余时间 ≤ rotateLeadSec 时，抽队尾 2 人先去下一热点卡点抢先手 */
+    var wantRotate = !!(nextHot && (st.hotT || 0) <= rotLead && rank >= (anchorN + pushN) && rank < (anchorN + pushN + rotN));
+    if (wantRotate) {
+      a._ctrlRole = 'rotate';
+      var inNext = inHotspot(ctx, nextHot, a);
+      var dNext = zoneDist(nextHot, a.x, a.y);
+      if (!a._ctrlRotSpot || a._ctrlRotSpot.hot !== nextHot.id) {
+        var rSp = hotSpreadPoint(ctx, nextHot, a);
+        rSp.hot = nextHot.id;
+        a._ctrlRotSpot = rSp;
+      }
+      if (!inNext || Math.hypot(a._ctrlRotSpot.x - a.x, a._ctrlRotSpot.y - a.y) > 1.2) {
+        if (dNext > cfg.pipeTriggerDist && (a._pipeCD || 0) <= 0 && !tgt && ctx.M && ctx.M.pipes && ctx.M.pipes.length >= 2) {
+          var rpg = choosePipeRoute(ctx, cfg, a, nextHot);
+          if (rpg && Math.hypot(rpg.entry.x - a.x, rpg.entry.y - a.y) <= 1.35) {
+            a.x = rpg.exit.x; a.y = rpg.exit.y; a.path = null; a._pipeCD = cfg.pipeCooldownSec;
+            if (G.fx) G.fx.push({ type: 'pipefx', x: rpg.exit.x, y: rpg.exit.y, t: 0.8, dur: 0.8 });
+            return true;
+          }
+          if (rpg && B) {
+            B.pathTo(ctx, a, rpg.entry.x, rpg.entry.y, 0.55);
+            if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+            return true;
+          }
+        }
+        if (B) B.pathTo(ctx, a, a._ctrlRotSpot.x, a._ctrlRotSpot.y, 0.5);
+        else a.path = computePath(ctx, a.x, a.y, a._ctrlRotSpot.x, a._ctrlRotSpot.y);
+        if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+      } else {
+        a.moving = false;
+      }
+      return true;
+    }
+
+    /* 4b) 前压逼退复活线（push）或人数压制下清点追击落单敌人 */
+    var awareRange = inDark ? fireRange : (prof.awareRangeLit != null ? prof.awareRangeLit : 18.0);
+    var huntTgt = (!tgt && !wantRotate) ? findHuntTarget(ctx, a, hot, prof, awareRange) : null;
+    if (huntTgt) {
+      /* 在人数优势或敌人落单时，主动拉近到合法射程内清掉该目标以保证推进 */
+      a._ctrlRole = ownedByMe ? 'push' : 'anchor';
+      if (B) B.pathTo(ctx, a, huntTgt.x, huntTgt.y, 0.35);
+      else a.path = computePath(ctx, a.x, a.y, huntTgt.x, huntTgt.y);
       if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
       return true;
     }
 
-    var goal = pickTargetPoint(st, a);
-    if (goal) {
-      var dGoal = Math.hypot(goal.x - a.x, goal.y - a.y);
-      var nearDoor = B ? (B.nearestDoor(G, a.x, a.y).dist < 1.35) : false;
-      if (dGoal > cfg.captureRadius * 0.65 || nearDoor) {
-        if (!a.path || !a.path.length || a._ctrlPathT <= 0 || a._ctrlPtId !== goal.id) {
-          a._ctrlPtId = goal.id;
-          a._ctrlPathT = 0.9 + Math.random() * 0.4;
-          var spreadMul = prof.capSpreadMul != null ? prof.capSpreadMul : 0.38;
-          var angOff = ((a.i * 137.5) % 360) * Math.PI / 180;
-          var radOff = Math.min(1.5, cfg.captureRadius * spreadMul);
-          var gx = goal.x + Math.cos(angOff) * radOff;
-          var gy = goal.y + Math.sin(angOff) * radOff;
-          var clamped = ctx.nearestFree ? ctx.nearestFree(gx, gy) : [gx, gy];
-          if (B) B.pathTo(ctx, a, clamped[0], clamped[1], 0.45);
-          else a.path = computePath(ctx, a.x, a.y, clamped[0], clamped[1]);
+    var wantPush = !!(ownedByMe && rank >= anchorN && rank < (anchorN + pushN));
+    if (wantPush) {
+      a._ctrlRole = 'push';
+      a._ctrlPushCD = Math.max(0, (a._ctrlPushCD || 0) - dt);
+      if (!a._ctrlPushSpot || a._ctrlPushSpot.hot !== hot.id || a._ctrlPushCD <= 0) {
+        a._ctrlPushCD = 1.6 + Math.random() * 0.6;
+        var pSp = pickPushSpot(ctx, cfg, st, hot, a, rank - anchorN, prof, tgt);
+        pSp.hot = hot.id;
+        a._ctrlPushSpot = pSp;
+      }
+      var ps = a._ctrlPushSpot;
+      var dPush = Math.hypot(ps.x - a.x, ps.y - a.y);
+      if (dPush > 1.35) {
+        if (!a.path || !a.path.length || a._ctrlPathT <= 0) {
+          a._ctrlPathT = 0.75 + Math.random() * 0.35;
+          if (B) B.pathTo(ctx, a, ps.x, ps.y, 0.5);
+          else a.path = computePath(ctx, a.x, a.y, ps.x, ps.y);
         }
         if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
-      } else if (a.path && a.path.length && ctx.stepMove && ctx.moveSpeed) {
-        ctx.stepMove(a, dt, ctx.moveSpeed(a));
       } else {
-        a.moving = false;
+        /* 已就位前压卡点：有视野敌人则轻微横移对枪，无敌则稳守等待截杀 */
+        if (tgt && bd < 4.5 && ctx.stepMove && ctx.moveSpeed) {
+          var awayAng = Math.atan2(a.y - tgt.y, a.x - tgt.x) + ((rank % 2 === 0) ? 0.8 : -0.8);
+          var strafeX = a.x + Math.cos(awayAng) * 1.4;
+          var strafeY = a.y + Math.sin(awayAng) * 1.4;
+          if (!ctx.free || ctx.free(strafeX, strafeY)) {
+            if (B) B.pathTo(ctx, a, strafeX, strafeY, 0.35);
+            ctx.stepMove(a, dt, ctx.moveSpeed(a) * 0.7);
+          } else {
+            a.moving = false;
+          }
+        } else {
+          a.moving = false;
+        }
       }
+      return true;
     }
 
+    /* 4c) 占点锚点 / 回防争夺（anchor） */
+    a._ctrlRole = 'anchor';
+    var inZone = inHotspot(ctx, hot, a);
+    if (inZone && !tgt) {
+      a._ctrlHoldT = (a._ctrlHoldT || 0) + dt;
+      /* 区域内僵持（双方都在区域里却互相看不见）：0.7s 换一个区域内掩体位，主动搜清 */
+      if (hot.contested && a._ctrlHoldT >= 0.7) {
+        a._ctrlHoldT = 0;
+        a._ctrlSalt = ((a._ctrlSalt | 0) + 1) % 7;
+        a._ctrlSpot = null;
+        a.path = null;
+        a._ctrlPathT = 0;
+      }
+    } else {
+      a._ctrlHoldT = 0;
+    }
+    if (!a._ctrlSpot || a._ctrlSpot.hot !== hot.id) {
+      var sp2 = hotSpreadPoint(ctx, hot, a);
+      sp2.hot = hot.id;
+      a._ctrlSpot = sp2;
+    }
+    var tg2 = a._ctrlSpot;
+    var dS = Math.hypot(tg2.x - a.x, tg2.y - a.y);
+    var nearDoor = B ? (B.nearestDoor(G, a.x, a.y).dist < 1.35) : false;
+    var needMove = !inZone || dS > 1.05 || (nearDoor && dS > 0.6);
+    if (needMove) {
+      if (!a.path || !a.path.length || a._ctrlPathT <= 0 || a._ctrlPtId !== hot.id) {
+        a._ctrlPtId = hot.id;
+        a._ctrlPathT = 0.9 + Math.random() * 0.4;
+        if (B) B.pathTo(ctx, a, tg2.x, tg2.y, 0.45);
+        else a.path = computePath(ctx, a.x, a.y, tg2.x, tg2.y);
+      }
+      if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+    } else {
+      a.moving = false;
+    }
     return true;
   }
+
+  /* 亮舱/合法视线内清剿落单目标：只在局部人数占优或敌方确实落单时主动追击（绝不穿墙/暗室作弊） */
+  function findHuntTarget(ctx, a, hot, prof, maxRange) {
+    var G = ctx.G;
+    var agents = (G && G.agents) || [];
+    var soloR = prof.soloEnemyRadius != null ? prof.soloEnemyRadius : 6.5;
+    var outMin = prof.huntOutnumberMin != null ? prof.huntOutnumberMin : 1;
+    var myNear = 0, enNear = 0;
+    for (var i = 0; i < agents.length; i++) {
+      var u = agents[i];
+      if (!u || u._ctrlBench || !u.alive || u.downed || u.detained) continue;
+      if (Math.hypot(u.x - a.x, u.y - a.y) <= maxRange) {
+        if (u.alien === a.alien) myNear++;
+        else enNear++;
+      }
+    }
+    var hasAdvantage = (myNear >= enNear + outMin);
+    var best = null, bestSc = -1e9;
+    for (var j = 0; j < agents.length; j++) {
+      var e = agents[j];
+      if (!e || e._ctrlBench || !e.alive || e.downed || e.detained) continue;
+      if (!ctx.isHostile || !ctx.isHostile(a, e)) continue;
+      var d = Math.hypot(e.x - a.x, e.y - a.y);
+      if (d > maxRange) continue;
+      /* 严格遵守合法视线：必须真实可见（亮舱/无墙遮挡），不穿墙开挂 */
+      if (ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
+      /* 检查目标是否落单（周围 soloR 格内无其他敌方队友） */
+      var eAllies = 0;
+      for (var k = 0; k < agents.length; k++) {
+        var e2 = agents[k];
+        if (!e2 || e2 === e || e2._ctrlBench || !e2.alive || e2.downed || e2.alien !== e.alien) continue;
+        if (Math.hypot(e2.x - e.x, e2.y - e.y) <= soloR) eAllies++;
+      }
+      var isSolo = (eAllies === 0);
+      if (!hasAdvantage && !isSolo) continue;
+      var inHot = inHotspot(ctx, hot, e);
+      var sc = (isSolo ? 20 : 0) + (inHot ? 15 : 0) + (hasAdvantage ? 8 : 0) - d;
+      if (sc > bestSc) { bestSc = sc; best = e; }
+    }
+    return best;
+  }
+
+  /* 本队内确定性 0..6 排位（保证角色分配稳定不抽搐） */
+  function teamSlotRank(G, a) {
+    var list = (G && G.agents) || [];
+    var rank = 0;
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (!b || b._ctrlBench || !b.alive || b.downed || b.alien !== a.alien) continue;
+      if (b === a) return rank;
+      rank++;
+    }
+    return rank;
+  }
+
+  /* 前压逼退复活线选点：朝敌方本热点复活区方向推出 6.5–12.5 格，避门框防扎堆 */
+  function pickPushSpot(ctx, cfg, st, hot, a, pushIdx, prof, tgt) {
+    var G = ctx.G;
+    var B = global.SKBotBase;
+    var myTeam = a.alien ? 'alien' : 'human';
+    var spSet = (cfg.spawns && cfg.spawns[hot.id]) || {};
+    var enemyRole = (myTeam === st.goodTeam) ? 'bad' : 'good';
+    var enemyRoomId = spSet[enemyRole] || null;
+    var tx = hot.x, ty = hot.y;
+    if (enemyRoomId && ctx.roomById) {
+      var erm = ctx.roomById(enemyRoomId);
+      if (erm && erm.rect) {
+        tx = erm.rect[0] + erm.rect[2] / 2;
+        ty = erm.rect[1] + erm.rect[3] / 2;
+      }
+    }
+    var baseAng = Math.atan2(ty - hot.y, tx - hot.x);
+    if (!Number.isFinite(baseAng) || Math.hypot(tx - hot.x, ty - hot.y) < 1) {
+      baseAng = (pushIdx * 2.09) + 0.4;
+    }
+    var minD = prof.pushMinDist != null ? prof.pushMinDist : 6.5;
+    var maxD = prof.pushMaxDist != null ? prof.pushMaxDist : 12.5;
+    var fanOffsets = [-0.52, 0.0, 0.52, -0.95, 0.95];
+    var ang = baseAng + (fanOffsets[pushIdx % fanOffsets.length] || 0);
+
+    var peers = [];
+    var agents = (G && G.agents) || [];
+    for (var i = 0; i < agents.length; i++) {
+      var p = agents[i];
+      if (!p || p._ctrlBench || !p.alive || p.downed || p.alien !== a.alien) continue;
+      peers.push(p);
+    }
+
+    var bestPt = null, bestSc = -1e9;
+    for (var s = 0; s < 3; s++) {
+      var dist = minD + (maxD - minD) * (s === 0 ? 0.55 : (s === 1 ? 0.25 : 0.85));
+      var off = s === 0 ? 0 : (s === 1 ? 0.32 : -0.32);
+      var rawX = hot.x + Math.cos(ang + off) * dist;
+      var rawY = hot.y + Math.sin(ang + off) * dist;
+      var cp = (ctx.nearestFree && !(ctx.free && ctx.free(rawX, rawY))) ? ctx.nearestFree(rawX, rawY) : [rawX, rawY];
+      var sc = B ? B.scoreSpot(ctx, a, cp[0], cp[1], {
+        doorPad: prof.doorAvoidR != null ? prof.doorAvoidR : 1.6,
+        crowdPad: prof.crowdAvoidR != null ? prof.crowdAvoidR : 1.5,
+        peers: peers,
+        enemy: tgt || null,
+        prefMin: 3.5,
+        prefMax: 7.5
+      }) : 0;
+      if (sc > bestSc) { bestSc = sc; bestPt = { x: cp[0], y: cp[1] }; }
+    }
+    return bestPt || { x: hot.x + Math.cos(baseAng) * minD, y: hot.y + Math.sin(baseAng) * minD };
+  }
+
+  /* 热点区域内的分散驻守点：在区域包围盒里按角色编号（+搜清换位 salt）散点取样，
+     只收落在区域内的可站点点（贴近掩体、绝不越出区域） */
+  function hotSpreadPoint(ctx, hot, a) {
+    var poly = hot.poly || [];
+    var salt = a._ctrlSalt | 0;
+    var bb = polyBBox(poly);
+    for (var k = 0; k < 16; k++) {
+      var seed = ((a.i | 0) + 1) * 37 + salt * 17 + k * 53;
+      var fx = (seed * 0.6180339887) % 1;
+      var fy = (seed * 0.7548776662) % 1;
+      if (fx < 0) fx += 1; if (fy < 0) fy += 1;
+      var gx = bb.x0 + (0.26 + 0.48 * fx) * (bb.x1 - bb.x0);
+      var gy = bb.y0 + (0.26 + 0.48 * fy) * (bb.y1 - bb.y0);
+      if (!pointInPoly(gx, gy, poly)) continue;
+      var p = ctx.nearestFree ? ctx.nearestFree(gx, gy) : [gx, gy];
+      if (!pointInPoly(p[0], p[1], poly)) continue;
+      return { x: p[0], y: p[1] };
+    }
+    /* 兜底：在包围盒网格上找区域内离中心最近的可站点 */
+    var cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+    var best = null, bestD = 1e9;
+    for (var gy2 = bb.y0 + 0.35; gy2 <= bb.y1 - 0.35 + 1e-6; gy2 += 0.6) {
+      for (var gx2 = bb.x0 + 0.35; gx2 <= bb.x1 - 0.35 + 1e-6; gx2 += 0.6) {
+        if (!pointInPoly(gx2, gy2, poly)) continue;
+        var q = ctx.nearestFree ? ctx.nearestFree(gx2, gy2) : [gx2, gy2];
+        if (!pointInPoly(q[0], q[1], poly)) continue;
+        var d = Math.hypot(q[0] - cx, q[1] - cy);
+        if (d < bestD) { bestD = d; best = q; }
+      }
+    }
+    if (best) return { x: best[0], y: best[1] };
+    var p2 = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+    return { x: p2[0], y: p2[1] };
+  }
+
+  /* ---------------- 结算与 HUD ---------------- */
 
   function isOver(ctx) {
     var st = ctx && ctx.G && ctx.G.modeState;
     if (!st) return null;
     var cfg = getCfg(ctx);
-    if (st.humScore >= cfg.winScore) {
-      return { humanWin: true, reason: '夺电队率先达到 ' + cfg.winScore + ' 分！' };
-    }
-    if (st.aliScore >= cfg.winScore) {
-      return { humanWin: false, reason: '破坏队率先达到 ' + cfg.winScore + ' 分！' };
-    }
-    if (st.timeLeft <= 0) {
+    var ws = cfg.winScore;
+    if (st.humScore >= ws) return { humanWin: true, reason: '蓝队率先拿到 ' + ws + ' 分！' };
+    if (st.aliScore >= ws) return { humanWin: false, reason: '红队率先拿到 ' + ws + ' 分！' };
+    if (st.timeLeft <= 0 && st.humScore !== st.aliScore) {
+      var hs = Math.floor(st.humScore), as = Math.floor(st.aliScore);
       return {
-        humanWin: st.humScore >= st.aliScore,
-        reason: '时间到 · 夺电 ' + Math.floor(st.humScore) + ' : ' + Math.floor(st.aliScore) + ' 破坏'
+        humanWin: st.humScore > st.aliScore,
+        reason: (st.suddenDeath ? '加时骤死 · ' : '时间到 · ') + '蓝队 ' + hs + ' : ' + as + ' 红队'
       };
     }
     return null;
@@ -443,108 +1196,231 @@
     var st = ctx && ctx.G && ctx.G.modeState;
     if (!st) return null;
     var cfg = getCfg(ctx);
+    var pts = st.points || [];
     return {
-      title: '据点夺电',
-      timeLeft: Math.ceil(st.timeLeft || 0),
+      title: '热点争夺',
+      humLabel: '蓝队',
+      aliLabel: '红队',
+      roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '红队' : '蓝队',
+      tip: '占住当前热点区域每秒 +1 分（双方都在区域内则停分） · 空格开枪 · E 交互/搜刮弹药/钻管道 · 先到 150 分胜',
+      downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活（优/劣活区按区域内人数决定）',
+      hideProgress: true,
+      hidePersonal: true,
+      hideTimer: true,
+      hideNight: true,
+      hideTasks: true,
+      timeLeft: Math.ceil(Math.max(0, st.timeLeft || 0)),
+      hotT: Math.ceil(Math.max(0, st.hotT || 0)),
+      hotIdx: st.hotIdx | 0,
+      hotCount: pts.length,
       humScore: Math.floor(st.humScore || 0),
       aliScore: Math.floor(st.aliScore || 0),
       winScore: cfg.winScore,
-      points: (st.points || []).map(function (p) {
-        return { id: p.id, name: p.name, owner: p.owner, cap: p.cap, contested: p.contested };
+      points: pts.map(function (p) {
+        return {
+          id: p.id, name: p.name, controller: p.controller || 'empty',
+          contested: !!p.contested, humN: p.humN | 0, aliN: p.aliN | 0,
+          hot: p === pts[st.hotIdx]
+        };
       }),
-      text: '夺电 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 破坏'
+      text: '蓝队 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 红队'
     };
   }
 
   function scoreMeta(ctx, a) {
     if (!a) return null;
-    var caps = a._ctrlCap | 0;
+    var holds = a._ctrlHold | 0;
     return {
-      camp: a.alien ? '破坏队' : '夺电队',
-      campCol: a.alien ? '#E0574F' : '#63E0A8',
-      extra: caps > 0 ? ('占领' + caps) : ''
+      camp: a.alien ? '红队' : '蓝队',
+      campCol: a.alien ? '#E0574F' : '#5AA9FF',
+      extra: holds > 0 ? ('控点' + holds) : ''
     };
   }
 
-  function ownerColor(owner) {
-    if (owner === 'human') return '#63E0A8';
-    if (owner === 'alien') return '#E0574F';
+  function collectInteractions(ctx, me, out) {
+    if (!me || !ctx || !ctx.G) return;
+    var G = ctx.G, st = G.modeState;
+    if (!st || !me.alive || me.downed || me.detained || me._ctrlBench) return;
+    var cfg = getCfg(ctx);
+    if ((me.bullet | 0) >= cfg.bulletMax) return;
+    if (me._lootTarget != null) return;
+    var agents = G.agents || [];
+    for (var i = 0; i < agents.length; i++) {
+      var b = agents[i];
+      if (!b || b === me || b._ctrlBench || !b.downed || !b.alive || b._ammoLooted) continue;
+      if (Math.hypot(b.x - me.x, b.y - me.y) > cfg.corpseLootRadius) continue;
+      (function (body) {
+        out.push({
+          id: 'lootammo',
+          x: body.x, y: body.y, short: '搜刮弹药',
+          pill: '[E] 搜刮弹药 +' + cfg.corpseAmmo + ' · ' + cfg.corpseLootSec.toFixed(1) + 's',
+          accent: 'rgba(240,198,116,.85)', fg: '#FFE8B0',
+          run: function () {
+            if (!me.alive || me.downed || me._lootTarget != null) return;
+            if (body._ammoLooted || !body.downed || !body.alive) return;
+            if ((me.bullet | 0) >= cfg.bulletMax) return;
+            me.path = null;
+            me.moving = false;
+            me._lootTarget = agentIdx(G, body);
+            me._lootT = 0;
+            me._lootX = me.x;
+            me._lootY = me.y;
+            if (ctx.toast) ctx.toast('搜刮弹药… ' + cfg.corpseLootSec.toFixed(1) + 's（移动或受击会中断）');
+          }
+        });
+      })(b);
+    }
+  }
+
+  /* ---------------- 叠加层 ---------------- */
+
+  function ctrlColor(ctrl) {
+    if (ctrl === 'human') return '#5AA9FF';
+    if (ctrl === 'alien') return '#E0574F';
+    if (ctrl === 'contested') return '#F0C674';
     return '#8FA6C0';
   }
 
-  function ownerFill(owner) {
-    if (owner === 'human') return 'rgba(99,224,168,.14)';
-    if (owner === 'alien') return 'rgba(224,87,79,.14)';
-    return 'rgba(143,166,192,.08)';
+  function ctrlFill(ctrl) {
+    if (ctrl === 'human') return 'rgba(90,169,255,.14)';
+    if (ctrl === 'alien') return 'rgba(224,87,79,.14)';
+    if (ctrl === 'contested') return 'rgba(240,198,116,.13)';
+    return 'rgba(143,166,192,.07)';
+  }
+
+  function drawLootRings(rc, G, cfg) {
+    var agents = (G && G.agents) || [];
+    var c = rc.ctx;
+    var S = rc.VIEW.s;
+    for (var i = 0; i < agents.length; i++) {
+      var a = agents[i];
+      if (!a || a._lootTarget == null) continue;
+      var k = Math.max(0, Math.min(1, (a._lootT || 0) / cfg.corpseLootSec));
+      var x = rc.SX(a.x), y = rc.SY(a.y) - 1.15 * S;
+      var rr = 0.55 * S;
+      c.save();
+      c.lineWidth = 4.5;
+      c.strokeStyle = 'rgba(6,10,16,.6)';
+      c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke();
+      if (k > 0.005) {
+        c.strokeStyle = '#FFE8B0';
+        c.lineWidth = 3.2;
+        c.lineCap = 'round';
+        c.beginPath(); c.arc(x, y, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); c.stroke();
+      }
+      c.restore();
+    }
+  }
+
+  /* 把热点区域（多边形/矩形）按屏幕坐标描成闭合路径；mapFn(x,y)->[sx,sy] */
+  function traceZone(c, poly, mapFn) {
+    c.beginPath();
+    if (!poly || !poly.length) return;
+    for (var i = 0; i < poly.length; i++) {
+      var pt = mapFn(poly[i][0], poly[i][1]);
+      if (i === 0) c.moveTo(pt[0], pt[1]); else c.lineTo(pt[0], pt[1]);
+    }
+    c.closePath();
   }
 
   function drawWorldOverlay(rc, st, cfg, T) {
     var c = rc.ctx;
     var pts = st.points || [];
-    for (var i = 0; i < pts.length; i++) {
-      var p = pts[i];
-      var x = rc.SX(p.x);
-      var y = rc.SY(p.y);
-      var rPx = cfg.captureRadius * rc.VIEW.s;
-      var col = ownerColor(p.owner);
+    if (!pts.length) return;
+    var hot = pts[st.hotIdx] || pts[0];
+    var warnSec = cfg.hotspotWarnSec;
+    var n = pts.length;
+    var S = rc.VIEW.s;
+    var toScreen = function (wx, wy) { return [rc.SX(wx), rc.SY(wy)]; };
 
+    /* 最后 warnSec 秒：下一个热点的虚线预览区域 */
+    if (st.hotT <= warnSec && n > 1) {
+      var nx = pts[(st.hotIdx + 1) % n];
+      if (nx.poly && nx.poly.length) {
+        var nbb = polyBBox(nx.poly);
+        var ntx = rc.SX((nbb.x0 + nbb.x1) / 2), nty = rc.SY(nbb.y0) + 16;
+        c.save();
+        traceZone(c, nx.poly, toScreen);
+        c.setLineDash([7, 5]);
+        c.lineWidth = 2;
+        c.strokeStyle = 'rgba(240,198,116,' + (0.55 + 0.3 * Math.sin(T * 6)).toFixed(2) + ')';
+        c.stroke();
+        c.setLineDash([]);
+        c.font = '600 12px system-ui';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.lineWidth = 3;
+        c.strokeStyle = 'rgba(8,12,18,.88)';
+        var ntag = '下一热点 · ' + (nx.name || nx.id) + ' · ' + Math.ceil(st.hotT) + 's';
+        c.strokeText(ntag, ntx, nty);
+        c.fillStyle = '#F0C674';
+        c.fillText(ntag, ntx, nty);
+        c.restore();
+      }
+    }
+
+    /* 当前热点：舱内一片带掩体的闭合区域（矩形/多边形，边界标记 + 顶点白点；纯在场，无占领进度弧） */
+    if (hot.poly && hot.poly.length) {
+      var ctrl = hot.controller || 'empty';
+      var col = ctrlColor(ctrl);
+      var hN = hot.humN | 0, aN = hot.aliN | 0;
       c.save();
-      c.beginPath();
-      c.arc(x, y, rPx, 0, Math.PI * 2);
-      c.fillStyle = ownerFill(p.owner);
+      traceZone(c, hot.poly, toScreen);
+      c.fillStyle = ctrlFill(ctrl);
       c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = p.contested
+      c.lineWidth = 2.4;
+      c.strokeStyle = ctrl === 'contested'
         ? 'rgba(240,198,116,' + (0.55 + 0.4 * Math.sin(T * 8)).toFixed(2) + ')'
         : col;
       c.stroke();
-
-      // 占领进度弧
-      if (Math.abs(p.cap) > 0.01) {
-        var frac = Math.min(1, Math.abs(p.cap));
+      /* CoD 式边界标记点：每条边的顶点画小圆点，强调这是"区域边界"而不是圆形光圈 */
+      for (var vi = 0; vi < hot.poly.length; vi++) {
+        var vp = toScreen(hot.poly[vi][0], hot.poly[vi][1]);
         c.beginPath();
-        c.arc(x, y, Math.max(4, rPx - 4), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
-        c.lineWidth = 4.2;
-        c.lineCap = 'round';
-        c.strokeStyle = p.cap > 0 ? '#63E0A8' : '#E0574F';
+        c.arc(vp[0], vp[1], Math.max(2.2, 0.11 * S), 0, Math.PI * 2);
+        c.fillStyle = col;
+        c.fill();
+        c.lineWidth = 1.2;
+        c.strokeStyle = 'rgba(8,12,18,.85)';
         c.stroke();
       }
-
-      // 中心信标
-      c.beginPath();
-      c.arc(x, y, Math.max(3, 0.28 * rc.VIEW.s), 0, Math.PI * 2);
-      c.fillStyle = col;
-      c.fill();
-
-      // 房间标签 + 争夺状态
-      var rName = rc.roomNameById ? rc.roomNameById(p.id) : (p.name || p.id);
-      var tag = p.contested
-        ? (rName + ' · 争夺中')
-        : (rName + (p.owner === 'human' ? ' · 亮灯' : (p.owner === 'alien' ? ' · 熄灯' : ' · 中立')));
+      var hbb = polyBBox(hot.poly);
+      var lx = rc.SX((hbb.x0 + hbb.x1) / 2), ly = rc.SY(hbb.y0) + 16;
+      var stateTxt = ctrl === 'contested'
+        ? ('争夺中 ' + hN + ':' + aN)
+        : (ctrl === 'human' ? ('蓝队控制 ' + hN + ':' + aN)
+          : (ctrl === 'alien' ? ('红队控制 ' + hN + ':' + aN) : '无人控制'));
+      var tag = '热点 · ' + (hot.name || hot.id) + ' · ' + stateTxt;
       c.font = '600 12px system-ui';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.lineWidth = 3;
       c.strokeStyle = 'rgba(8,12,18,.88)';
-      c.strokeText(tag, x, y - rPx - 12);
-      c.fillStyle = p.contested ? '#F0C674' : col;
-      c.fillText(tag, x, y - rPx - 12);
+      c.strokeText(tag, lx, ly);
+      c.fillStyle = ctrl === 'contested' ? '#F0C674' : col;
+      c.fillText(tag, lx, ly);
       c.restore();
     }
+
+    drawLootRings(rc, rc.G, cfg);
   }
 
   function drawHudOverlay(rc, st, cfg, T) {
     var G = rc.G;
     var c = rc.ctx;
     var cw = (c.canvas && c.canvas.clientWidth) || global.innerWidth || 960;
-    var w = Math.min(368, Math.max(250, cw - 260));
-    var h = 50;
+    var ch = (c.canvas && c.canvas.clientHeight) || global.innerHeight || 720;
+    var w = Math.min(430, Math.max(290, cw - 240));
+    var h = 86;
     var x0 = (cw - w) / 2;
     var y0 = (G.dev || G.spectMode) ? 98 : 12;
-
+    var pts = st.points || [];
+    if (!pts.length) return;
+    var hot = pts[st.hotIdx] || pts[0];
     var humS = Math.floor(st.humScore || 0);
     var aliS = Math.floor(st.aliScore || 0);
     var winS = Math.max(1, cfg.winScore);
+    var n = pts.length;
 
     c.save();
     c.fillStyle = 'rgba(8,12,18,.84)';
@@ -555,23 +1431,22 @@
     c.fill();
     c.stroke();
 
-    // 顶部比分栏
+    /* 第一行：蓝队比分 / 热点进度与时间 / 红队比分 */
     c.font = '700 12.5px system-ui';
     c.textBaseline = 'middle';
     c.textAlign = 'left';
-    c.fillStyle = '#63E0A8';
-    c.fillText('夺电 ' + humS, x0 + 12, y0 + 14);
-
+    c.fillStyle = '#5AA9FF';
+    c.fillText('蓝队 ' + humS, x0 + 12, y0 + 14);
     c.textAlign = 'right';
     c.fillStyle = '#E0574F';
-    c.fillText(aliS + ' 破坏', x0 + w - 12, y0 + 14);
-
+    c.fillText(aliS + ' 红队', x0 + w - 12, y0 + 14);
     c.textAlign = 'center';
     c.fillStyle = '#DDE3EC';
     c.font = '600 11.5px system-ui';
-    c.fillText(Math.max(0, Math.ceil(st.timeLeft || 0)) + 's · /' + winS, x0 + w / 2, y0 + 14);
+    var tShown = st.timeLeft <= 0 ? 0 : Math.ceil(st.timeLeft || 0);
+    c.fillText('热点 ' + ((st.hotIdx | 0) + 1) + '/' + n + ' · ' + Math.max(0, Math.ceil(st.hotT || 0)) + 's · 全场 ' + tShown + 's', x0 + w / 2, y0 + 14);
 
-    // 双方比分进度条（从两侧向中间）
+    /* 双方比分进度条（从两侧向中间，满 150） */
     var barW = w - 24;
     var bx = x0 + 12;
     var by = y0 + 24;
@@ -579,49 +1454,66 @@
     c.fillRect(bx, by, barW, 4);
     var hFill = Math.min(0.5, (st.humScore || 0) / winS * 0.5) * barW;
     var aFill = Math.min(0.5, (st.aliScore || 0) / winS * 0.5) * barW;
-    if (hFill > 0) {
-      c.fillStyle = '#63E0A8';
-      c.fillRect(bx, by, hFill, 4);
-    }
-    if (aFill > 0) {
-      c.fillStyle = '#E0574F';
-      c.fillRect(bx + barW - aFill, by, aFill, 4);
-    }
+    if (hFill > 0) { c.fillStyle = '#5AA9FF'; c.fillRect(bx, by, hFill, 4); }
+    if (aFill > 0) { c.fillStyle = '#E0574F'; c.fillRect(bx + barW - aFill, by, aFill, 4); }
 
-    // 底部 3 个据点微缩状态胶囊
-    var pts = st.points || [];
-    var n = pts.length || 1;
-    var gap = 6;
+    /* 4 个热点胶囊（轮转顺序）：当前高亮 / 下一个带箭头 / 其余暗 */
+    var gap = 5;
     var pw = (barW - gap * (n - 1)) / n;
-    for (var i = 0; i < pts.length; i++) {
+    for (var i = 0; i < n; i++) {
       var p = pts[i];
       var px = bx + i * (pw + gap);
-      var py = y0 + 32;
-      var col = ownerColor(p.owner);
-      c.fillStyle = p.contested
-        ? 'rgba(240,198,116,.20)'
-        : (p.owner === 'human' ? 'rgba(99,224,168,.16)' : (p.owner === 'alien' ? 'rgba(224,87,79,.16)' : 'rgba(255,255,255,.05)'));
-      c.strokeStyle = p.contested
-        ? 'rgba(240,198,116,' + (0.6 + 0.35 * Math.sin(T * 8)).toFixed(2) + ')'
-        : col;
-      c.lineWidth = 1;
+      var py = y0 + 34;
+      var ph = 18;
+      var isHot = i === st.hotIdx;
+      var isNext = i === ((st.hotIdx + 1) % n);
+      var pc = isHot ? ctrlColor(p.controller || 'empty')
+        : (isNext ? '#F0C674' : 'rgba(143,166,192,.6)');
+      var pbg = isHot
+        ? (p.controller === 'human' ? 'rgba(90,169,255,.20)'
+          : (p.controller === 'alien' ? 'rgba(224,87,79,.20)'
+            : (p.controller === 'contested' ? 'rgba(240,198,116,.20)' : 'rgba(255,255,255,.06)')))
+        : (isNext ? 'rgba(240,198,116,.08)' : 'rgba(255,255,255,.03)');
+      c.fillStyle = pbg;
+      c.strokeStyle = pc;
+      c.lineWidth = isHot ? 1.5 : 1;
       c.beginPath();
-      c.roundRect(px, py, pw, 14, 4);
+      c.roundRect(px, py, pw, ph, 4);
       c.fill();
       c.stroke();
 
-      var nm = rc.roomNameById ? rc.roomNameById(p.id) : (p.name || p.id);
-      if (nm.length > 4) nm = nm.slice(0, 4);
+      var nm = p.name || p.id || '';
+      var label = (i + 1) + ' ' + nm;
+      if (isHot) label += ' ' + Math.max(0, Math.ceil(st.hotT || 0)) + 's';
+      else if (isNext) label = '▶ ' + (i + 1) + ' ' + nm;
       c.font = '600 10px system-ui';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillStyle = p.contested ? '#F0C674' : col;
-      c.fillText(p.contested ? (nm + '!') : nm, px + pw / 2, py + 7);
+      while (label.length > 2 && c.measureText(label).width > pw - 6) label = label.slice(0, -1);
+      c.fillStyle = isHot ? pc : (isNext ? '#F0C674' : '#9FB0C4');
+      c.fillText(label, px + pw / 2, py + ph / 2 + 0.5);
     }
 
-    // 玩家倒地复活倒计时提示
+    /* 提示行：预警下一个热点 / 加时骤死 */
+    if (st.timeLeft <= 0) {
+      c.font = '600 10.5px system-ui';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#F0C674';
+      c.fillText('加时骤死 · 下一分获胜', x0 + w / 2, y0 + 66);
+    } else if (st.hotT <= cfg.hotspotWarnSec) {
+      var nxt = pts[(st.hotIdx + 1) % n];
+      if (nxt) {
+        c.font = '600 10.5px system-ui';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = '#F0C674';
+        c.fillText('即将转移 → ' + (nxt.name || nxt.id) + '（' + Math.ceil(st.hotT) + 's）', x0 + w / 2, y0 + 66);
+      }
+    }
+
+    /* 玩家倒地复活倒计时提示 */
     if (!G.spectMode && G.me && (G.me.downed || !G.me.alive) && (G.me._respawnT || 0) > 0) {
-      var ch = (c.canvas && c.canvas.clientHeight) || global.innerHeight || 720;
       var rx = cw / 2;
       var ry = ch - 92;
       c.fillStyle = 'rgba(8,12,18,.86)';
@@ -637,6 +1529,42 @@
       c.fillText('复活倒计时 ' + Math.ceil(G.me._respawnT) + 's', rx, ry);
     }
 
+    /* 热点离屏时，屏幕边缘画方向箭头 + 名字 */
+    if (hot) {
+      var hx2 = rc.SX(hot.x), hy2 = rc.SY(hot.y);
+      if (hx2 < 30 || hx2 > cw - 30 || hy2 < 60 || hy2 > ch - 30) {
+        var ccx = cw / 2, ccy = ch / 2;
+        var ang = Math.atan2(hy2 - ccy, hx2 - ccx);
+        var mx = Math.cos(ang), my = Math.sin(ang);
+        var tEdge = 1e9;
+        if (mx > 1e-3) tEdge = Math.min(tEdge, (cw - 46 - ccx) / mx);
+        if (mx < -1e-3) tEdge = Math.min(tEdge, (46 - ccx) / mx);
+        if (my > 1e-3) tEdge = Math.min(tEdge, (ch - 60 - ccy) / my);
+        if (my < -1e-3) tEdge = Math.min(tEdge, (y0 + 122 - ccy) / my);
+        if (tEdge > 0 && tEdge < 1e8) {
+          var ax = ccx + mx * tEdge, ay = ccy + my * tEdge;
+          c.save();
+          c.translate(ax, ay);
+          c.rotate(ang);
+          c.fillStyle = '#F0C674';
+          c.beginPath();
+          c.moveTo(13, 0); c.lineTo(-7, -8); c.lineTo(-3, 0); c.lineTo(-7, 8);
+          c.closePath();
+          c.fill();
+          c.restore();
+          var lab = '热点 · ' + (hot.name || hot.id);
+          c.font = '600 11px system-ui';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.lineWidth = 3;
+          c.strokeStyle = 'rgba(8,12,18,.85)';
+          c.strokeText(lab, ax, ay + 18);
+          c.fillStyle = '#F0C674';
+          c.fillText(lab, ax, ay + 18);
+        }
+      }
+    }
+
     c.restore();
   }
 
@@ -648,6 +1576,44 @@
     else if (phase === 'hud') drawHudOverlay(rc, st, cfg, T || 0);
   }
 
+  function drawMiniOverlay(mc, T) {
+    if (!mc || !mc.G || !mc.ctx) return;
+    var G = mc.G;
+    var st = G.modeState;
+    if (!st) return;
+    var c = mc.ctx;
+    var pts = st.points || [];
+    var cfg = getCfg(null);
+    var n = pts.length || 1;
+    c.save();
+    var toMini = function (wx, wy) { return [mc.x + wx * mc.k, mc.y + wy * mc.k]; };
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      if (!p.poly || !p.poly.length) continue;
+      if (i === st.hotIdx) {
+        var col = ctrlColor(p.controller || 'empty');
+        var pulse = 0.55 + 0.35 * Math.sin((T || 0) * 6);
+        c.fillStyle = p.controller === 'human' ? ('rgba(90,169,255,' + (0.24 + 0.16 * pulse).toFixed(2) + ')')
+          : (p.controller === 'alien' ? ('rgba(224,87,79,' + (0.24 + 0.16 * pulse).toFixed(2) + ')')
+            : (p.controller === 'contested' ? ('rgba(240,198,116,' + (0.24 + 0.16 * pulse).toFixed(2) + ')')
+              : 'rgba(220,228,240,.16)'));
+        traceZone(c, p.poly, toMini);
+        c.fill();
+        c.strokeStyle = col; c.lineWidth = 1.7; c.stroke();
+      } else {
+        var isNext = i === ((st.hotIdx + 1) % n);
+        var warn = st.hotT <= cfg.hotspotWarnSec;
+        if (isNext && warn) c.setLineDash([3, 2]);
+        traceZone(c, p.poly, toMini);
+        c.strokeStyle = (isNext && warn) ? 'rgba(240,198,116,.95)' : (isNext ? 'rgba(220,228,240,.8)' : 'rgba(220,228,240,.42)');
+        c.lineWidth = isNext ? 1.3 : 0.9;
+        c.stroke();
+        c.setLineDash([]);
+      }
+    }
+    c.restore();
+  }
+
   global.SKModes.register('control', {
     noMeeting: true,
     init: init,
@@ -657,6 +1623,8 @@
     isOver: isOver,
     hudMeta: hudMeta,
     scoreMeta: scoreMeta,
-    drawOverlay: drawOverlay
+    collectInteractions: collectInteractions,
+    drawOverlay: drawOverlay,
+    drawMiniOverlay: drawMiniOverlay
   });
 })(typeof window !== 'undefined' ? window : globalThis);

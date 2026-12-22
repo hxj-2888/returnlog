@@ -510,7 +510,7 @@
          corrLit:true,paused:false,pauseAt:0,pauseMeet:false,taskKey:'',camView:false,pipePick:null,powerFixed:false,
          secbotUsed:false,secbotUses:0,secbotDead:(isBrawl||isExt),medbotUsed:false,medbotDead:(isBrawl||isExt),medbotT:0,medbotCD:0,secbotT:0,
          medbotTarget:null,supplyCD:{ammo:0,med:0},
-         medbotLeft:MEDBOT_CHARGES,botHp:{secbot:(SKSanity.BOT&&SKSanity.BOT.secbotHp)||1,medbot:(SKSanity.BOT&&SKSanity.BOT.medbotHp)||1},secCatch:null,
+         medbotLeft:MEDBOT_CHARGES,botHp:{secbot:(SKSanity.BOT&&SKSanity.BOT.secbotHp)||1,medbot:(SKSanity.BOT&&SKSanity.BOT.medbotHp)||1},botProtected:null,secCatch:null,
          _evo2Done:false,_evo1Done:false,
          bots:null,jailPos:null,
         /* 本夜已成功拉断电闸的次数（决定下一次拉闸要站多久：3/6/9/9…），每夜重置 */
@@ -619,7 +619,15 @@
         setRoomLit(rid, on){ if(G&&G.lit) G.lit[rid]=!!on; },
         roomById(rid){ return M.rooms.find(r=>r.id===rid)||null; },
         roomIdAt, roomNameById, randIn, nearestFree, free, losNow,
-        findPath:astar, stepMove, moveSpeed, fireShot, spawnBullet, knife, damageBot, endGame,
+        /* 2026-12-22 热点模式复活安全判定：复用 observerVisionAt 扫 24 个朝向取最坏情况（同源，不另写视野） */
+        seenBy(e,x,y){
+          if(!e)return false;
+          if(Math.abs(x-e.x)>10.6||Math.abs(y-e.y)>6.6)return false;
+          const al=!!e.alien;
+          for(let k=0;k<24;k++){ if(observerVisionAt(e.x,e.y,al,k*Math.PI/12,x,y))return true; }
+          return false;
+        },
+        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame,
         isHostile(a,b){
           if(!a||!b||a===b)return false;
           if(G&&G.ffaMode)return true;
@@ -1045,6 +1053,8 @@
     function killRushStart(a){
       const R=SKSanity.RUSH;
       if(!a||!a.alive)return;
+      /* 2026-12-22 热点争夺（control）：纯枪战绝对对称，双方都不吃击杀加速（RUSH.alienOnly 只服务经典/娱乐局） */
+      if(G&&G.extMode==='control')return;
       if(G&&G.extMode==='escort'&&a.alien)return;
       if(R.alienOnly&&!a.alien)return;
       a.rushT=R.dur;
@@ -1204,7 +1214,7 @@
       if(!G||G.meet||G.over||G.inspect||G.camView||G.sabPick)return false;
       const me=G.me;
       if(!me.alive||me.downed||me.detained||(me.stunT||0)>0)return false;
-      if(!me.alien&&!G.designMode){toast('管道口：你没有能力打开它');return false;}
+      if(!me.alien&&!G.designMode&&G.extMode!=='control'){toast('管道口：你没有能力打开它');return false;}
       if(!from)from=nearPipe(me);
       if(!from){toast('要站在管道口才能钻地道');return false;}
       /* 2026-11-03 用户裁定"AI 与玩家数值完全一致"：钻管道的冷却两边同一个数。
@@ -1239,12 +1249,14 @@
       const to=M.pipes[i]; if(!to)return false;
       const from=M.pipes[pp.from];
       const me=G.me;
-      if(!me.alien&&!G.designMode)return false;
+      if(!me.alien&&!G.designMode&&G.extMode!=='control')return false;
       if(me.drag!=null)releaseDragBy(me,true);
       me.x=to.x;me.y=to.y;me.path=null;me.moving=false;me._stepAcc=0;
-      /* 冷却在**真的钻过去之后**才计（打开选择框又取消不该罚）；与 AI 同一个 PIPE.cooldown */
-      me._pipeCD=(G.brawlMode&&G.brawlFrenzy)?0:(G.extMode==='escort'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.ambushPipeCD!=null?SKSanity.MODES_EXT.escort.ambushPipeCD:SKSanity.PIPE.cooldown);
-      if(me.alien&&G.extMode!=='escort')me.pipeRushT=SKSanity.PIPE.burstDur||0.5;
+      /* 冷却在**真的钻过去之后**才计（打开选择框又取消不该罚）；与 AI 同一个冷却。
+         2026-12-22 热点模式（control）：双方开放管道，每人独立 20s 冷却，不随复活重置。 */
+      const _hcP=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.control)||{};
+      me._pipeCD=(G.brawlMode&&G.brawlFrenzy)?0:(G.extMode==='control'?(_hcP.pipeCooldownSec!=null?_hcP.pipeCooldownSec:20):(G.extMode==='escort'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.ambushPipeCD!=null?SKSanity.MODES_EXT.escort.ambushPipeCD:SKSanity.PIPE.cooldown));
+      if(me.alien&&G.extMode!=='escort'&&G.extMode!=='control')me.pipeRushT=SKSanity.PIPE.burstDur||0.5;
       G.pipePick=null;
       document.getElementById('pipe').classList.add('hide');
       G.fx.push({type:'pipefx',x:to.x,y:to.y,t:0.8,dur:0.8});
@@ -2339,7 +2351,8 @@
         }else a._fxT=0;
       }
       // 出刀冷却（2026-12-14）：knife < 1 时启动 60s 冷却，结束恢复 1 把刀（上限 1）
-      if(!DZ){
+      /* 2026-12-22 热点争夺（control）纯枪战：红队不恢复刀，整段跳过 */
+      if(!DZ&&G.extMode!=='control'){
         const kCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60;
         const kCap=(SKSanity.KNIFE&&SKSanity.KNIFE.regenCap)||1;
         for(const a of G.agents){
@@ -2512,6 +2525,7 @@
             v._brawlHp=(v._brawlHp|0)-1;
             v._brawlInvulnT=1.0;
             addStat(killer,SC.dmg||2,'dmg',1);
+            if(!G.spectMode&&killer===G.me)pushCombatFeedback('hit','刀击命中 '+v.name+'（剩 '+v._brawlHp+' 血）');
             G.fx.push({type:'blood',x:v.x,y:v.y,t:0.7,dur:0.7,ang:vang});
             if(!G.spectMode&&v===G.me)toast('受到刀击！剩余血量 '+v._brawlHp+'/'+(v._brawlHpMax||2)+'（1s 短暂无敌）');
             continue;
@@ -2533,14 +2547,15 @@
           const kDmg=v._isVip?vipKDmg:1;
           const dealt=Math.min(v._extHp|0,kDmg);
           v._extHp=Math.max(0,(v._extHp|0)-dealt);
-          const SC=SKSanity.SCORE||{};
-          addStat(killer,(SC.dmg||2)*dealt,'dmg',dealt);
+          const _ptsK=scoreDmgFor(killer,v,dealt);
+          addStat(killer,_ptsK,'dmg',dealt);
           G.fx.push({type:'slash',x:v.x,y:v.y,t:0.5,dur:0.5,ang:vang,by:killer.i});
           G.fx.push({type:'blood',x:v.x,y:v.y,t:0.85,dur:0.85,ang:vang});
           setAct(v,'hurt',0.45,{ang:vang});
           if(v._extHp>0){
             anyHit=true;
             if(!G.spectMode&&killer===G.me){
+              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+dealt+'（+'+_ptsK+' 分）',v._isVip?'#FB923C':'#FDE68A');
               toast(v._isVip
                 ? ('重创博士 -'+dealt+' 血（剩余 '+v._extHp+'/'+(v._extHpMax||20)+'）')
                 : ('斩伤 '+v.name+' -'+dealt+' 血（剩余 '+v._extHp+'/'+(v._extHpMax||2)+'）'));
@@ -2553,10 +2568,12 @@
         anyHit=true;
         hitList.push(v);
         {
-          const SC=SKSanity.SCORE||{};
-          addStat(killer,(SC.dmg||2)+(v.alien?(SC.killAlien||6):(SC.killHuman||10)),'dmg',1);
+          const _dPts=scoreDmgFor(killer,v,1);
+          const _kPts=scoreKillFor(killer,v);
+          addStat(killer,_dPts+_kPts,'dmg',1);
           addStat(killer,0,'k',1);
           addStat(v,0,'d',1);
+          if(!G.spectMode&&killer===G.me)pushCombatFeedback('kill','击倒 '+v.name+' · +'+(_dPts+_kPts)+' 分');
         }
         /* 濒死致盲（2026-12-15）：被击倒者无法分辨攻击者身份（不写 saw_knife_self / trustCert / markMate） */
         setAct(v,'hurt',0.6,{ang:vang});
@@ -3492,24 +3509,26 @@
          电闸 / 监控都要能试），任务点也不再按「本局 4 个」筛 —— 26 个点逐个验收。
          ml 存的是 M.points 的下标，所以这里给的是全下标表，不是点位对象。 */
       const DZ=!!G.designMode;
+      /* 2026-12-22 热点争夺（control）：纯枪战，屏蔽补给/电闸/监控/尸体操作/任务等非战斗交互，只留管道 + 搜刮弹药 */
+      const HOT=(G.extMode==='control');
       const out=[],ghost=!me.alive&&!DZ,ml=DZ?M.points.map((p,i)=>i):me.tasks.slice(me.tIdx);
       if((me.stunT||0)>0)return out;
-      const fd=nearDmg(me);
+      const fd=HOT?null:nearDmg(me);
       if(fd&&(!ghost||!me.alien))out.push({id:'fix',x:fd.x,y:fd.y,short:'维修故障',
         pill:'['+kUse()+'] 维修故障 '+fd.label+' '+FIX_TIME+'s · 剩余 '+Math.max(0,Math.ceil(fd.left))+'s',
         accent:'rgba(255,107,97,.8)',fg:'#FFB3AC',run:()=>startFix(me,fd)});
       if(!ghost){
         const pipe=nearPipe(me);
-        if(pipe&&(me.alien||DZ))out.push({id:'pipe',x:pipe.x,y:pipe.y,short:'钻管道',
+        if(pipe&&(me.alien||DZ||HOT))out.push({id:'pipe',x:pipe.x,y:pipe.y,short:'钻管道',
           pill:'['+kUse()+'] 地道 · 选择出口',accent:'rgba(168,150,255,.75)',fg:'#D6CCFF',
           run:()=>openPipePick(pipe)});
-        if(nearRoundTable(me)&&(DZ||me.qualPending>0)){
+        if(nearRoundTable(me)&&(DZ||me.qualPending>0)&&!HOT){
           const q=roundTableClaimSpot();
           out.push({id:'req',x:q.x,y:q.y,short:'领物资申请单',
             pill:'['+kUse()+'] 领取物资申请单 · 待领 '+me.qualPending,
             accent:'rgba(240,198,116,.8)',fg:'#FFE8B0',run:()=>startClaim(me)});
         }
-        const sp=nearSupply(me);
+        const sp=HOT?null:nearSupply(me);
         if(sp){
           const cd=supplyCoolLeft(sp.item);
           out.push({id:'supply-'+sp.item,x:sp.x,y:sp.y,
@@ -3518,7 +3537,7 @@
             accent:sp.item==='ammo'?'rgba(224,169,75,.8)':'rgba(63,191,140,.75)',
             fg:sp.item==='ammo'?'#FFE0A3':'#B9F5DA',run:()=>startSupply(me,sp)});
         }
-        const br=M.facility.find(f=>f.kind==='breaker'&&Math.hypot(f.x-me.x,f.y-me.y)<BREAKER_USE_R);
+        const br=HOT?null:M.facility.find(f=>f.kind==='breaker'&&Math.hypot(f.x-me.x,f.y-me.y)<BREAKER_USE_R);
         if(br){
           const bd=breakerPullTime();
           out.push({id:'breaker',x:br.x,y:br.y,
@@ -3527,13 +3546,13 @@
             accent:'rgba(127,211,240,.75)',fg:'#BFE9F7',
             run:()=>{me.path=null;me.moving=false;me.doing=bd;me._dur=bd;me._doing='breaker';SND.interact();toast((G.lightState===2?'合闸 ':'拉闸 ')+bd+'s');}});
         }
-        const mon=nearMonitor(me);
+        const mon=HOT?null:nearMonitor(me);
         if(mon)out.push({id:'cams',x:mon.x,y:mon.y,short:'全船监控',
           pill:'['+kUse()+'] 全船监控'+(G.lightState===2?'（信号中断）':''),
           accent:'rgba(95,224,168,.75)',fg:'#B9F5DA',run:()=>openCams()});
       }
-      /* 尸体操作收口：查验 / 搜尸取物资 / 收尸 / 报告 / 施救都能从 E 轮盘做 */
-      const nb=ghost?null:bodyNear(2.2);
+      /* 尸体操作收口：查验 / 搜尸取物资 / 收尸 / 报告 / 施救都能从 E 轮盘做（热点模式不走这套，改由 ext 钩子给"搜刮弹药"） */
+      const nb=(ghost||HOT)?null:bodyNear(2.2);
       if(nb){
         const bp=bodyPos(nb);
         if(bp&&visibleAt(bp[0],bp[1])){
@@ -3561,7 +3580,7 @@
             run:()=>rescue()});
         }
       }
-      const p=nearPoint(me);
+      const p=HOT?null:nearPoint(me);
       const mine=p&&ml.indexOf(M.points.indexOf(p))>=0;
       if(mine&&(!ghost||ghostTaskAllowed(me,p))){
         /* 注意：不能叫 out —— 与外层交互数组 out 同名会遮蔽 */
@@ -3640,9 +3659,24 @@
       if(items.length===1){items[0].run();return;}
       openWheel(items);
     }
+    function isBotProtected(kind){
+      return !!(G&&G.botProtected&&G.botProtected[kind]);
+    }
+    function notifyBotProtected(kind,actor){
+      const bp=botPos(kind);
+      if(bp&&G&&G.fx)G.fx.push({type:'shield',x:bp.x,y:bp.y,t:0.55,dur:0.55});
+      if(G&&!G.spectMode&&actor===G.me){
+        const nm=kind==='secbot'?'保安机器人':'医疗无人机';
+        toast(nm+'处于待机保护状态 · 博士临近后激活');
+      }
+    }
     function sabotageBot(target,tp,actor){
       const a=actor||G.me;
       if(!a||!target||!tp)return false;
+      if(isBotProtected(target.kind)){
+        notifyBotProtected(target.kind,a);
+        return false;
+      }
       if(!G.designMode&&a.sabUsed)return false;
       if(!G.designMode)a.sabUsed=true;
       if(a===G.me&&!G.spectMode)G.sabTarget=null;
@@ -3761,7 +3795,10 @@
       v.woundCause='knife';v.downRoom=roomIdAt(v.x,v.y);v.searched=false;
       if(playerAudibleAt(v.x,v.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(v.x,v.y,0.9));
       if(!G.spectMode&&v===G.me)toast('你被飞刀击倒！');
-      else if(!G.spectMode&&killer===G.me)toast('飞刀命中 '+v.name+'！');
+      else if(!G.spectMode&&killer===G.me){
+        pushCombatFeedback('kill','飞刀击倒 '+v.name);
+        toast('飞刀命中 '+v.name+'！');
+      }
       return true;
     }
     function throwKnife(thrower,ang){
@@ -3840,8 +3877,13 @@
           knifeBot(me,botKind);
           return;
         }
-        if(!knifeBot(me,botKind)){toast('这一刀没有砍到机器人');return;}
-        toast('出刀：'+(botKind==='secbot'?'保安机器人':'医疗无人机')+'装甲受击 · 刀数 -1');
+        const ok=knifeBot(me,botKind);
+        if(!ok){
+          if(!isBotProtected(botKind)&&!(botKind==='medbot'&&(G.medbotInvulnT||0)>0)){
+            toast('这一刀没有砍到机器人');
+          }
+          return;
+        }
         return;
       }
       const hits=knife(me,best);
@@ -3932,11 +3974,15 @@
         const bDmg=(tg._isVip&&shooter.alien)?vipShotDmg:1;
         const dealt=Math.min((tg._extHp|0),bDmg);
         tg._extHp=Math.max(0,(tg._extHp|0)-dealt);
-        addStat(shooter,((SKSanity.SCORE&&SKSanity.SCORE.dmg)||2)*dealt,'dmg',dealt);
+        const _ptsS=scoreDmgFor(shooter,tg,dealt);
+        addStat(shooter,_ptsS,'dmg',dealt);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
         if(tg._extHp>0){
           if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._extHp+'/'+(tg._extHpMax||tg._extHp));
-          else if(!G.spectMode&&shooter===G.me)toast('击中 '+(tg._isVip?'博士':tg.name)+'（-'+dealt+' 血 · 剩 '+tg._extHp+' 血）');
+          else if(!G.spectMode&&shooter===G.me){
+            pushCombatFeedback('hit','命中 '+(tg._isVip?'博士':tg.name)+' -'+dealt+'（+'+_ptsS+' 分）',tg._isVip?'#FB923C':'#FDE68A');
+            toast('击中 '+(tg._isVip?'博士':tg.name)+'（-'+dealt+' 血 · 剩 '+tg._extHp+' 血）');
+          }
           return true;
         }
       }
@@ -3945,14 +3991,19 @@
         addStat(shooter,(SKSanity.SCORE&&SKSanity.SCORE.dmg)||2,'dmg',1);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
         if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._brawlHp+'/'+(tg._brawlHpMax||1));
-        else if(!G.spectMode&&shooter===G.me)toast('击中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
+        else if(!G.spectMode&&shooter===G.me){
+          pushCombatFeedback('hit','命中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
+          toast('击中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
+        }
         return true;
       }
       {
-        const SC=SKSanity.SCORE||{};
-        addStat(shooter,(SC.dmg||2)+(tg.alien?(SC.killAlien||6):(SC.killHuman||10)),'dmg',1);
+        const _dPts=scoreDmgFor(shooter,tg,1);
+        const _kPts=scoreKillFor(shooter,tg);
+        addStat(shooter,_dPts+_kPts,'dmg',1);
         addStat(shooter,0,'k',1);
         addStat(tg,0,'d',1);
+        if(!G.spectMode&&shooter===G.me)pushCombatFeedback('kill','击倒 '+tg.name+' · +'+(_dPts+_kPts)+' 分');
       }
       if(G.bioMode&&tg.alien)_bioZombieEvoGain(tg,1);
       else if(G.brawlMode&&tg.alien)tg._brawlEvo=(tg._brawlEvo|0)+1;
@@ -4030,10 +4081,14 @@
     function knifeBot(a,kind){
       if(!a||a.knife<1)return false;
       if(botDead(kind))return false;
+      if(isBotProtected(kind)){
+        notifyBotProtected(kind,a);
+        return false;
+      }
       if(G.extMode&&kind==='medbot'&&(G.medbotInvulnT||0)>0){
         const bp=botPos(kind);
         if(bp)G.fx.push({type:'shield',x:bp.x,y:bp.y,t:0.5,dur:0.5});
-        if(!G.spectMode&&attacker===G.me)toast('医疗无人机处于无敌保护中！');
+        if(!G.spectMode&&a===G.me)toast('医疗无人机处于无敌保护中！');
         return false;
       }
       const p=botPos(kind); if(!p)return false;
@@ -4081,6 +4136,10 @@
       if(kind!=='secbot'&&kind!=='medbot')return false;
       if(G.extMode==='escort'&&!attacker.alien)return false;
       if(botDead(kind))return false;
+      if(isBotProtected(kind)){
+        notifyBotProtected(kind,attacker);
+        return false;
+      }
       if(G.extMode&&kind==='medbot'&&(G.medbotInvulnT||0)>0){
         const bp=botPos(kind);
         if(bp)G.fx.push({type:'shield',x:bp.x,y:bp.y,t:0.5,dur:0.5});
@@ -4117,8 +4176,10 @@
         G.fx.push({type:'alarm',x:p.x,y:p.y,t:1.4,dur:1.4});
         logEvent('bot_down',{actor:attacker.i,bot:kind,method:cause||'knife',
           room:roomIdAt(p.x,p.y),x:+p.x.toFixed(1),y:+p.y.toFixed(1)});
+        toast(nm+'已击毁！');
       }else{
-        toast(nm+'装甲受损 · 剩余 '+G.botHp[kind]);
+        const maxHp=(G.botHpMax&&G.botHpMax[kind])||((SKSanity.BOT&&(kind==='secbot'?SKSanity.BOT.secbotHp:SKSanity.BOT.medbotHp))||2);
+        toast(nm+'装甲受损 · 剩余 '+G.botHp[kind]+'/'+maxHp);
       }
       return true;
     }
@@ -4143,6 +4204,10 @@
     }
     function fireShotBot(shooter,kind){
       if(!shooter||shooter.bullet<1||botDead(kind))return false;
+      if(isBotProtected(kind)){
+        notifyBotProtected(kind,shooter);
+        return false;
+      }
       const p=botPos(kind); if(!p)return false;
       if(!inShotCone(shooter,p.x,p.y))return false;
       if(kind==='secbot'&&secPreemptArrest(shooter)){
@@ -4162,7 +4227,6 @@
       G.fx.push({type:'impact',x:p.x,y:p.y,t:0.55,dur:0.55});
       SND.shot(SND.volAt(shooter.x,shooter.y,0.95,SKSanity.SOUND.shotR));hear(shooter.x,shooter.y,'shot',1.15);
       damageBot(kind,shooter,'shot');
-      if(shooter===G.me)toast('开枪击中 '+(kind==='secbot'?'保安机器人':'医疗无人机'));
       return true;
     }
     function aimAssistTarget(shooter,rawAng){
@@ -4323,6 +4387,33 @@
       }
     }
     function toast(s){ G.msg=s; G.msgT=2.6; }
+    /* 全模式通用命中/击杀反馈：准星 X 标记 + 顶部播报胶囊（零 DOM 回流） */
+    function pushCombatFeedback(kind,text,col){
+      if(!G||G.simMode||G.spectMode)return;
+      const isKill=(kind==='kill');
+      G.hitMarkT=isKill?0.42:0.20;
+      G.hitMarkMax=G.hitMarkT;
+      G.hitMarkKill=isKill;
+      G.killFeed=G.killFeed||[];
+      G.killFeed.unshift({text:String(text||''),kind:isKill?'kill':'hit',col:col||(isKill?'#FF6B61':'#FDE68A'),t:isKill?3.0:2.0,dur:isKill?3.0:2.0});
+      if(G.killFeed.length>3)G.killFeed.length=3;
+    }
+    function scoreDmgFor(attacker,victim,dealt){
+      const SC=SKSanity.SCORE||{};
+      const n=Math.max(1,dealt|0);
+      if(G&&G.extMode==='escort'){
+        if(victim&&victim._isVip)return (SC.escortVipDmg!=null?SC.escortVipDmg:4)*n;
+        if(attacker&&attacker.alien)return (SC.escortGuardDmg!=null?SC.escortGuardDmg:1)*n;
+      }
+      return (SC.dmg!=null?SC.dmg:2)*n;
+    }
+    function scoreKillFor(attacker,victim){
+      const SC=SKSanity.SCORE||{};
+      if(G&&G.extMode==='escort'&&victim&&victim.alien){
+        return SC.escortKillAmbush!=null?SC.escortKillAmbush:10;
+      }
+      return victim&&victim.alien?(SC.killAlien!=null?SC.killAlien:6):(SC.killHuman!=null?SC.killHuman:10);
+    }
     /* 大横幅（2026-11-18）：给"终结者时刻"这类**全局状态切换**一个看得见的宣告。
        toast 只有 14px、2.6 秒、贴屏幕底部，玩家在跑图时根本不会注意；
        这里用屏幕中上方的大字 + 淡入淡出，不占 DOM、不影响布局。 */
