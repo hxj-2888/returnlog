@@ -165,6 +165,7 @@
     agent._extHp = cfg.hpStart;
     agent._extHpMax = cfg.hpMax;
     agent._ctrlNades = 1;
+    agent._nadeRegenT = 0;
     agent._nadeCharge = null;
     agent._aiNadeCD = 3.0 + Math.random() * 4.0;
     agent._respawnT = 0;
@@ -470,6 +471,7 @@
       a._extInvulnT = 0;
       a._extShield = 0;
       a._ctrlNades = 1;
+      a._nadeRegenT = 0;
       a._nadeCharge = null;
       a._aiNadeCD = 3.0 + Math.random() * 4.0;
       if (a._ctrlBench) {
@@ -682,6 +684,19 @@
         a._bRegenT = cfg.bulletRegenSec;
       }
 
+      /* 手雷被动回复（每 15s 回复 1 颗，上限 1；存活时推进，复活时重置补满） */
+      if ((a._ctrlNades | 0) < NADE_MAX) {
+        a._nadeRegenT = (a._nadeRegenT > 0 ? a._nadeRegenT : NADE_REGEN_SEC) - dt;
+        if (a._nadeRegenT <= 0) {
+          a._ctrlNades = NADE_MAX;
+          a._nadeRegenT = 0;
+          a._aiNadeCD = 0;
+          if (!G.spectMode && a === G.me && ctx.toast) ctx.toast('手雷已就绪（1/1）');
+        }
+      } else {
+        a._nadeRegenT = 0;
+      }
+
       /* 呼吸回血：掉血 → 重置；连续 5s 未受伤 → 回 1 格，之后每 3s 回 1 格 */
       var hp = a._extHp | 0;
       if (hp < (a._lastHp != null ? a._lastHp : hp)) {
@@ -814,11 +829,14 @@
     /* 克制使用手雷：≥2 敌聚集或热点内残血敌人时投掷（每人每命 1 颗） */
     aiTryThrowGrenade(ctx, st, a, hot, dt);
 
-    /* 优先规避脚下 3.2 格内的敌方手雷预警圈 */
+    /* 优先规避脚下 3.2 格内的敌方手雷预警圈（加入轻微反应滞后：仅落地引信已过 0.15s 才开始躲） */
     if (st.grenades && st.grenades.length) {
       for (var gi = 0; gi < st.grenades.length; gi++) {
         var gr = st.grenades[gi];
         if (!gr || !!gr.alien === !!a.alien) continue;
+        if (gr.phase !== 'fuse') continue;
+        var fuseElapsed = (gr.fuseMax || NADE_FUSE_SEC) - (gr.fuseT || 0);
+        if (fuseElapsed < 0.15) continue;
         var gd = Math.hypot(a.x - gr.tx, a.y - gr.ty);
         if (gd <= 3.2) {
           var edx = a.x - gr.tx, edy = a.y - gr.ty;
@@ -1434,12 +1452,13 @@
 
   /* ================= 热点模式手雷道具（右键蓄力抛投） ================= */
   var NADE_MAX = 1;
+  var NADE_REGEN_SEC = 15.0;
   var NADE_CHARGE_SEC = 0.95;
   var NADE_MIN_DIST = 1.4;
   var NADE_MAX_DIST = 9.0;
   var NADE_RADIUS = 2.5;
   var NADE_INNER_R = 1.0;
-  var NADE_FUSE_SEC = 0.65;
+  var NADE_FUSE_SEC = 0.50;
 
   var _nadeImg = null;
   var _nadeFuseImg = null;
@@ -1448,33 +1467,51 @@
     if (_nadeImg) return _nadeImg;
     if (typeof Image === 'undefined') return null;
     _nadeImg = new Image();
-    _nadeImg.src = 'assets/grenade-sprite.png';
+    _nadeImg.src = 'assets/grenade-sprite.webp';
     return _nadeImg;
   }
   function getNadeFuseImg() {
     if (_nadeFuseImg) return _nadeFuseImg;
     if (typeof Image === 'undefined') return null;
     _nadeFuseImg = new Image();
-    _nadeFuseImg.src = 'assets/grenade-fuse-sheet.jpg';
+    _nadeFuseImg.src = 'assets/grenade-fuse-sheet.webp';
     return _nadeFuseImg;
   }
   function getNadeBlastImg() {
     if (_nadeBlastImg) return _nadeBlastImg;
     if (typeof Image === 'undefined') return null;
     _nadeBlastImg = new Image();
-    _nadeBlastImg.src = 'assets/grenade-blast-sheet.png';
+    _nadeBlastImg.src = 'assets/grenade-blast-sheet.webp';
     return _nadeBlastImg;
   }
 
-  function calcNadeTargetAt(ctx, a, ang, wantDist) {
+  function calcNadeTargetAt(ctx, a, ang, wantDist, ratio) {
+    var r = (ratio != null) ? Math.max(0, Math.min(1, ratio)) : Math.max(0, Math.min(1, (wantDist - NADE_MIN_DIST) / (NADE_MAX_DIST - NADE_MIN_DIST)));
+    var canLob = r >= 0.25; // 中高抛蓄力可越过障碍/掩体
     var tx = a.x, ty = a.y;
-    for (var s = 0.2; s <= wantDist; s += 0.2) {
-      var nx = a.x + Math.cos(ang) * s;
-      var ny = a.y + Math.sin(ang) * s;
-      if (ctx.free && !ctx.free(nx, ny)) break;
-      tx = nx; ty = ny;
+    if (!canLob) {
+      for (var s = 0.2; s <= wantDist; s += 0.2) {
+        var nx = a.x + Math.cos(ang) * s;
+        var ny = a.y + Math.sin(ang) * s;
+        if (ctx.free && !ctx.free(nx, ny)) break;
+        tx = nx; ty = ny;
+      }
+    } else {
+      // 允许越过途中障碍；仅确保最终落点不在障碍内部
+      var endX = a.x + Math.cos(ang) * wantDist;
+      var endY = a.y + Math.sin(ang) * wantDist;
+      if (!ctx.free || ctx.free(endX, endY)) {
+        tx = endX; ty = endY;
+      } else {
+        for (var bs = wantDist; bs >= 0.2; bs -= 0.2) {
+          var bx = a.x + Math.cos(ang) * bs;
+          var by = a.y + Math.sin(ang) * bs;
+          if (ctx.free(bx, by)) { tx = bx; ty = by; break; }
+        }
+      }
     }
-    return { x: tx, y: ty, ang: ang, dist: Math.hypot(tx - a.x, ty - a.y) };
+    var arcH = 0.85 + r * 1.45; // 随蓄力增加抛物线高度（0.85 ~ 2.30 格）
+    return { x: tx, y: ty, ang: ang, dist: Math.hypot(tx - a.x, ty - a.y), ratio: r, arcH: arcH, lobbed: canLob };
   }
 
   function calcNadeTarget(ctx, a, chargeT) {
@@ -1484,22 +1521,21 @@
     var ax = (G.aimX != null ? G.aimX : (a.x + 1)) - a.x;
     var ay = (G.aimY != null ? G.aimY : a.y) - a.y;
     var ang = (Math.hypot(ax, ay) > 0.05) ? Math.atan2(ay, ax) : 0;
-    var res = calcNadeTargetAt(ctx, a, ang, wantDist);
-    res.ratio = ratio;
-    return res;
+    return calcNadeTargetAt(ctx, a, ang, wantDist, ratio);
   }
 
-  function throwGrenadeTo(ctx, st, a, tx, ty) {
+  function throwGrenadeTo(ctx, st, a, tx, ty, ratioOpt) {
     var G = ctx.G;
     var left = a._ctrlNades | 0;
     if (left <= 0) return false;
     var d = Math.hypot(tx - a.x, ty - a.y);
     var ang = Math.atan2(ty - a.y, tx - a.x);
     var clampedDist = Math.max(NADE_MIN_DIST, Math.min(NADE_MAX_DIST, d));
-    var tgt = calcNadeTargetAt(ctx, a, ang, clampedDist);
+    var tgt = calcNadeTargetAt(ctx, a, ang, clampedDist, ratioOpt);
     a._ctrlNades = left - 1;
+    a._nadeRegenT = NADE_REGEN_SEC;
     st.grenades = st.grenades || [];
-    var flyDur = 0.52 + Math.min(0.32, tgt.dist * 0.038);
+    var flyDur = 0.48 + Math.min(0.38, tgt.dist * 0.036 + tgt.ratio * 0.14);
     st.grenades.push({
       owner: a.i,
       alien: !!a.alien,
@@ -1509,6 +1545,8 @@
       phase: 'fly',
       t: 0,
       dur: flyDur,
+      arcH: tgt.arcH,
+      lobbed: tgt.lobbed,
       fuseT: NADE_FUSE_SEC,
       fuseMax: NADE_FUSE_SEC,
       spin: Math.random() * Math.PI * 2
@@ -1538,7 +1576,7 @@
     a._nadeCharge = null;
     if (!a.alive || a.downed || a.detained) return false;
     var tgt = calcNadeTarget(ctx, a, ch.t);
-    return throwGrenadeTo(ctx, st, a, tgt.x, tgt.y);
+    return throwGrenadeTo(ctx, st, a, tgt.x, tgt.y, tgt.ratio);
   }
 
   /* AI 战术手雷决策：克制使用，只对「≥2 敌聚集」或「热点内残血敌人」投掷 */
@@ -1577,7 +1615,7 @@
 
     if (bestScore >= 14) {
       var ok = throwGrenadeTo(ctx, st, a, bestX, bestY);
-      a._aiNadeCD = 8.0;
+      a._aiNadeCD = 0;
       return ok;
     }
     a._aiNadeCD = 1.1; // 节流，不必每帧扫
@@ -1588,7 +1626,7 @@
     var G = ctx.G;
     var owner = (G.agents && g.owner >= 0) ? G.agents[g.owner] : null;
     st.nadeBlasts = st.nadeBlasts || [];
-    st.nadeBlasts.push({ x: g.tx, y: g.ty, r: NADE_RADIUS, innerR: NADE_INNER_R, t: 0.85, dur: 0.85 });
+    st.nadeBlasts.push({ x: g.tx, y: g.ty, r: NADE_RADIUS, innerR: NADE_INNER_R, alien: !!g.alien, t: 0.85, dur: 0.85 });
     if (G.fx) G.fx.push({ type: 'impact', x: g.tx, y: g.ty, t: 0.65, dur: 0.65 });
     if (!G.simMode && ctx.SND && ctx.SND.explosion) {
       var ev = ctx.SND.volAt ? ctx.SND.volAt(g.tx, g.ty, 1.0, 22) : 0.85;
@@ -1719,8 +1757,11 @@
         c.fillStyle = 'rgba(255,77,79,' + ((1 - k) * 0.45).toFixed(2) + ')';
         c.beginPath(); c.arc(bx, by, ir * (0.8 + 0.25 * k), 0, Math.PI * 2); c.fill();
       }
-      // 保留精确的 2.5 格伤害边界环，清晰告知判定范围
-      c.strokeStyle = 'rgba(253,224,71,' + ((1 - k) * 0.85).toFixed(2) + ')';
+      // 友方爆炸圈为蓝色，敌方为黄色/红色
+      var blastAlly = !!(G && G.me && !G.spectMode && (!!b.alien === !!G.me.alien));
+      c.strokeStyle = blastAlly
+        ? ('rgba(56,189,248,' + ((1 - k) * 0.88).toFixed(2) + ')')
+        : ('rgba(253,224,71,' + ((1 - k) * 0.85).toFixed(2) + ')');
       c.lineWidth = 2.0 * (1 - k * 0.5);
       c.beginPath(); c.arc(bx, by, rad, 0, Math.PI * 2); c.stroke();
       c.restore();
@@ -1734,43 +1775,62 @@
       var img = getNadeImg();
       var arc = 0;
       var u = 1;
+      var gArcH = g.arcH || 1.55;
       if (!isFuse) {
         u = Math.min(1, g.t / Math.max(0.05, g.dur));
-        arc = Math.sin(u * Math.PI) * 1.55 * S;
+        arc = Math.sin(u * Math.PI) * gArcH * S;
       } else {
         // 落地短引信：原地轻微弹跳两下
         var fk = 1 - Math.max(0, g.fuseT / Math.max(0.05, g.fuseMax || NADE_FUSE_SEC));
         arc = Math.abs(Math.sin(fk * Math.PI * 2.5)) * (1 - fk) * 0.42 * S;
       }
 
-      // 落地预警圈（飞行后半段与引信阶段都显示，给敌我清晰反应时间）
+      // 落地预警圈（友方蓝色安全区分，敌方黄色外圈 + 红色中心高伤圈）
       if (isFuse || u >= 0.45) {
         var fRatio = isFuse ? Math.max(0, g.fuseT / Math.max(0.05, g.fuseMax || NADE_FUSE_SEC)) : 1;
         var txp0 = rc.SX(g.tx), typ0 = rc.SY(g.ty);
         var pulse = 0.5 + 0.5 * Math.sin((T || 0) * (isFuse ? 24 : 10));
+        var isAlly = !!(G && G.me && !G.spectMode && (!!g.alien === !!G.me.alien));
         c.save();
-        // 外圈 2.5 格（1 伤）
-        c.fillStyle = 'rgba(251,146,60,' + (0.09 + 0.10 * pulse).toFixed(2) + ')';
-        c.strokeStyle = 'rgba(251,146,60,' + (0.65 + 0.30 * pulse).toFixed(2) + ')';
-        c.lineWidth = isFuse ? 2.0 : 1.4;
-        c.setLineDash([6, 4]);
-        c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S, 0, Math.PI * 2); c.fill(); c.stroke();
-        c.setLineDash([]);
-        // 内圈 1.0 格（2 伤）
-        c.fillStyle = 'rgba(255,77,79,' + (0.16 + 0.14 * pulse).toFixed(2) + ')';
-        c.strokeStyle = 'rgba(255,77,79,0.92)';
-        c.lineWidth = 1.6;
-        c.beginPath(); c.arc(txp0, typ0, NADE_INNER_R * S, 0, Math.PI * 2); c.fill(); c.stroke();
-        // 引信倒计时收缩环 + 危险感叹号
-        if (isFuse) {
-          c.strokeStyle = '#FDE047';
-          c.lineWidth = 2.4;
-          c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S * fRatio, 0, Math.PI * 2); c.stroke();
-          c.fillStyle = '#FF4D4F';
-          c.font = '800 13px system-ui';
-          c.textAlign = 'center';
-          c.textBaseline = 'middle';
-          c.fillText('!', txp0, typ0 - NADE_INNER_R * S - 9);
+        if (isAlly) {
+          // 友方：蓝色外圈 + 亮蓝内圈
+          c.fillStyle = 'rgba(56,189,248,' + (0.08 + 0.08 * pulse).toFixed(2) + ')';
+          c.strokeStyle = 'rgba(56,189,248,' + (0.62 + 0.28 * pulse).toFixed(2) + ')';
+          c.lineWidth = isFuse ? 2.0 : 1.4;
+          c.setLineDash([6, 4]);
+          c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = 'rgba(59,130,246,' + (0.14 + 0.12 * pulse).toFixed(2) + ')';
+          c.strokeStyle = 'rgba(96,165,250,0.92)';
+          c.lineWidth = 1.6;
+          c.beginPath(); c.arc(txp0, typ0, NADE_INNER_R * S, 0, Math.PI * 2); c.fill(); c.stroke();
+          if (isFuse) {
+            c.strokeStyle = '#7DD3FC';
+            c.lineWidth = 2.2;
+            c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S * fRatio, 0, Math.PI * 2); c.stroke();
+          }
+        } else {
+          // 敌方：黄色外圈 + 红色中心高伤圈 + 危险感叹号
+          c.fillStyle = 'rgba(250,204,21,' + (0.10 + 0.10 * pulse).toFixed(2) + ')';
+          c.strokeStyle = 'rgba(250,204,21,' + (0.68 + 0.28 * pulse).toFixed(2) + ')';
+          c.lineWidth = isFuse ? 2.0 : 1.4;
+          c.setLineDash([6, 4]);
+          c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = 'rgba(255,77,79,' + (0.18 + 0.14 * pulse).toFixed(2) + ')';
+          c.strokeStyle = 'rgba(255,77,79,0.94)';
+          c.lineWidth = 1.6;
+          c.beginPath(); c.arc(txp0, typ0, NADE_INNER_R * S, 0, Math.PI * 2); c.fill(); c.stroke();
+          if (isFuse) {
+            c.strokeStyle = '#FDE047';
+            c.lineWidth = 2.4;
+            c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S * fRatio, 0, Math.PI * 2); c.stroke();
+            c.fillStyle = '#FF4D4F';
+            c.font = '800 13px system-ui';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText('!', txp0, typ0 - NADE_INNER_R * S - 9);
+          }
         }
         c.restore();
       }
@@ -1784,7 +1844,7 @@
         for (var tr = 1; tr <= 6; tr++) {
           var tu = Math.max(0, u - tr * 0.05);
           var txp = rc.SX(g.sx + (g.tx - g.sx) * tu);
-          var typ = rc.SY(g.sy + (g.ty - g.sy) * tu) - Math.sin(tu * Math.PI) * 1.65 * S;
+          var typ = rc.SY(g.sy + (g.ty - g.sy) * tu) - Math.sin(tu * Math.PI) * gArcH * S;
           c.fillStyle = 'rgba(253,224,71,' + Math.max(0.08, 0.52 - tr * 0.075).toFixed(2) + ')';
           c.beginPath(); c.arc(txp, typ, Math.max(1.8, 5.5 - tr * 0.65), 0, Math.PI * 2); c.fill();
         }
@@ -1831,16 +1891,11 @@
       var ax = (G.aimX != null ? G.aimX : (me.x + 1)) - me.x;
       var ay = (G.aimY != null ? G.aimY : me.y) - me.y;
       var ang = (Math.hypot(ax, ay) > 0.05) ? Math.atan2(ay, ax) : 0;
-      var tx = me.x, ty = me.y;
-      for (var ps = 0.2; ps <= wantDist; ps += 0.2) {
-        var pnx = me.x + Math.cos(ang) * ps;
-        var pny = me.y + Math.sin(ang) * ps;
-        if (rc.free && !rc.free(pnx, pny)) break;
-        tx = pnx; ty = pny;
-      }
+      var prevTgt = calcNadeTargetAt({ G: G, free: rc.free }, me, ang, wantDist, ratio);
+      var tx = prevTgt.x, ty = prevTgt.y;
       var mx = rc.SX(me.x), my = rc.SY(me.y);
       var ex = rc.SX(tx), ey = rc.SY(ty);
-      var cpx = (mx + ex) / 2, cpy = (my + ey) / 2 - (0.75 + ratio * 1.15) * S;
+      var cpx = (mx + ex) / 2, cpy = (my + ey) / 2 - prevTgt.arcH * S;
 
       c.save();
       c.fillStyle = 'rgba(251,146,60,.12)';
