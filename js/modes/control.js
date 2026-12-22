@@ -1485,33 +1485,64 @@
     return _nadeBlastImg;
   }
 
+  function _segCross(ax, ay, bx, by, cx, cy, dx, dy) {
+    var d1x = bx - ax, d1y = by - ay;
+    var d2x = dx - cx, d2y = dy - cy;
+    var denom = d1x * d2y - d1y * d2x;
+    if (Math.abs(denom) < 1e-8) return false;
+    var t = ((cx - ax) * d2y - (cy - ay) * d2x) / denom;
+    var u = ((cx - ax) * d1y - (cy - ay) * d1x) / denom;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  }
+
+  /* 仅检测舱室结构墙（M.walls）与关闭的门（doorBlockedSegment），不阻挡室内矮掩体（M.cover） */
+  function wallOrDoorBlocked(ctx, x1, y1, x2, y2) {
+    if (ctx && ctx.doorBlockedSegment && ctx.doorBlockedSegment(x1, y1, x2, y2)) return true;
+    var walls = (ctx && ctx.M && ctx.M.walls) || [];
+    for (var i = 0; i < walls.length; i++) {
+      var w = walls[i];
+      if (!w || w.length < 2) continue;
+      if (_segCross(x1, y1, x2, y2, w[0][0], w[0][1], w[1][0], w[1][1])) return true;
+    }
+    return false;
+  }
+
   function calcNadeTargetAt(ctx, a, ang, wantDist, ratio) {
     var r = (ratio != null) ? Math.max(0, Math.min(1, ratio)) : Math.max(0, Math.min(1, (wantDist - NADE_MIN_DIST) / (NADE_MAX_DIST - NADE_MIN_DIST)));
-    var canLob = r >= 0.25; // 中高抛蓄力可越过障碍/掩体
+    var canLob = r >= 0.25; // 中高抛蓄力可越过房间内的矮掩体，但不能穿墙/关着的门
     var tx = a.x, ty = a.y;
-    if (!canLob) {
-      for (var s = 0.2; s <= wantDist; s += 0.2) {
-        var nx = a.x + Math.cos(ang) * s;
-        var ny = a.y + Math.sin(ang) * s;
-        if (ctx.free && !ctx.free(nx, ny)) break;
-        tx = nx; ty = ny;
+    var hitWall = false;
+    var prevX = a.x, prevY = a.y;
+
+    for (var s = 0.2; s <= wantDist + 0.001; s += 0.2) {
+      var ds = Math.min(s, wantDist);
+      var nx = a.x + Math.cos(ang) * ds;
+      var ny = a.y + Math.sin(ang) * ds;
+      // 严禁穿过舱室内壁/外墙或关闭的门
+      if (wallOrDoorBlocked(ctx, prevX, prevY, nx, ny)) {
+        hitWall = true;
+        break;
       }
-    } else {
-      // 允许越过途中障碍；仅确保最终落点不在障碍内部
-      var endX = a.x + Math.cos(ang) * wantDist;
-      var endY = a.y + Math.sin(ang) * wantDist;
-      if (!ctx.free || ctx.free(endX, endY)) {
-        tx = endX; ty = endY;
-      } else {
-        for (var bs = wantDist; bs >= 0.2; bs -= 0.2) {
-          var bx = a.x + Math.cos(ang) * bs;
-          var by = a.y + Math.sin(ang) * bs;
-          if (ctx.free(bx, by)) { tx = bx; ty = by; break; }
-        }
+      // 低抛（ratio < 0.25）额外会被室内矮掩体拦截
+      if (!canLob && ctx.free && !ctx.free(nx, ny)) {
+        break;
+      }
+      tx = nx; ty = ny;
+      prevX = nx; prevY = ny;
+    }
+
+    // 若高抛终点刚好落在矮掩体内部，沿射线回退到最近合法落点
+    if (canLob && ctx.free && !ctx.free(tx, ty)) {
+      var curDist = Math.hypot(tx - a.x, ty - a.y);
+      for (var bs = curDist; bs >= 0.2; bs -= 0.2) {
+        var bx = a.x + Math.cos(ang) * bs;
+        var by = a.y + Math.sin(ang) * bs;
+        if (ctx.free(bx, by)) { tx = bx; ty = by; break; }
       }
     }
+
     var arcH = 0.85 + r * 1.45; // 随蓄力增加抛物线高度（0.85 ~ 2.30 格）
-    return { x: tx, y: ty, ang: ang, dist: Math.hypot(tx - a.x, ty - a.y), ratio: r, arcH: arcH, lobbed: canLob };
+    return { x: tx, y: ty, ang: ang, dist: Math.hypot(tx - a.x, ty - a.y), ratio: r, arcH: arcH, lobbed: canLob, hitWall: hitWall };
   }
 
   function calcNadeTarget(ctx, a, chargeT) {
@@ -1654,7 +1685,8 @@
       tg._extHp = Math.max(0, curHp - dealt);
       tg._regenDelay = (getCfg(ctx).regenDelaySec != null) ? getCfg(ctx).regenDelaySec : 4;
       if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.6, dur: 0.6, ang: Math.atan2(tg.y - g.ty, tg.x - g.tx) });
-      if (owner && ctx.addStat) ctx.addStat(owner, dealt * 2, 'dmg', dealt);
+      var dPts = ctx.scoreDmgFor ? ctx.scoreDmgFor(owner, tg, dealt) : (dealt * ((global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.dmg) || 2));
+      if (owner && ctx.addStat) ctx.addStat(owner, dPts, 'dmg', dealt);
       if (owner && ctx.recordAssistDmg) ctx.recordAssistDmg(owner, tg);
 
       if (tg._extHp <= 0) {
@@ -1668,11 +1700,12 @@
         tg.woundCause = 'grenade';
         tg.downRoom = ctx.roomIdAt ? ctx.roomIdAt(tg.x, tg.y) : '';
         tg._ammoLooted = false;
-        if (owner && ctx.addStat) ctx.addStat(owner, 10, 'k', 1);
+        var kPts = ctx.scoreKillFor ? ctx.scoreKillFor(owner, tg) : ((global.SKSanity && global.SKSanity.SCORE && (tg.alien ? global.SKSanity.SCORE.killAlien : global.SKSanity.SCORE.killHuman)) || 10);
+        if (owner && ctx.addStat) ctx.addStat(owner, kPts, 'k', 1);
         if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
         if (ctx.grantAssists) ctx.grantAssists(tg, owner);
         if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
-          ctx.pushCombatFeedback('kill', '手雷击倒 ' + tg.name + (dmg >= 2 ? '（中心爆破）' : ''));
+          ctx.pushCombatFeedback('kill', '手雷击倒 ' + tg.name + (dmg >= 2 ? '（中心爆破）' : '') + ' · +' + (dPts + kPts) + ' 分');
         }
         onKill(ctx, owner, tg, 'grenade');
       } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
@@ -1891,7 +1924,7 @@
       var ax = (G.aimX != null ? G.aimX : (me.x + 1)) - me.x;
       var ay = (G.aimY != null ? G.aimY : me.y) - me.y;
       var ang = (Math.hypot(ax, ay) > 0.05) ? Math.atan2(ay, ax) : 0;
-      var prevTgt = calcNadeTargetAt({ G: G, free: rc.free }, me, ang, wantDist, ratio);
+      var prevTgt = calcNadeTargetAt({ G: G, M: rc.M, free: rc.free, doorBlockedSegment: rc.doorBlockedSegment }, me, ang, wantDist, ratio);
       var tx = prevTgt.x, ty = prevTgt.y;
       var mx = rc.SX(me.x), my = rc.SY(me.y);
       var ex = rc.SX(tx), ey = rc.SY(ty);

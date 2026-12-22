@@ -627,7 +627,7 @@
           for(let k=0;k<24;k++){ if(observerVisionAt(e.x,e.y,al,k*Math.PI/12,x,y))return true; }
           return false;
         },
-        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, d2seg, SND, recordAssistDmg, grantAssists,
+        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, d2seg, SND, recordAssistDmg, grantAssists, scoreDmgFor, scoreKillFor, doorBlockedSegment,
         isHostile(a,b){
           if(!a||!b||a===b)return false;
           if(G&&G.ffaMode)return true;

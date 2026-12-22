@@ -2556,7 +2556,7 @@
       if (G.extMode && global.SKModes) {
         const _mImpl = global.SKModes.get(G.extMode);
         if (_mImpl && _mImpl.drawOverlay) {
-          try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById, free: (typeof free==='function'?free:R.free) }, 'world', T); } catch (_) {}
+          try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById, free: (typeof free==='function'?free:R.free), doorBlockedSegment: (typeof doorBlockedSegment==='function'?doorBlockedSegment:R.doorBlockedSegment) }, 'world', T); } catch (_) {}
         }
       }
       drawFog();
