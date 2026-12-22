@@ -1634,8 +1634,8 @@
       hotspotPick: 4,                /* 开局 6 抽 4、排成一条固定路线，整局按 1→2→3→4→1 循环 */
       hotspotSec: 60,                /* 单个热点持续 60s，同一时刻只有 1 个激活 */
       hotspotWarnSec: 10,            /* 最后 10s 预告下一个热点（HUD + 世界整舱虚线预览） */
-      /* 路线禁令：复活区所在舱不许紧跟在后面（桥→生态舱 / 军械库→娱乐室 / 医疗间→军械库 / 仓库→桥） */
-      routeBans: [['bridge', 'ecosys'], ['armory', 'fun'], ['med', 'armory'], ['warehouse', 'bridge']],
+      /* 路线禁令：优活复活区所在舱不许紧跟在后面 */
+      routeBans: [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory']],
       /* 热点区域（2026-12-22 用户裁定 v3：热点不限定圆形，不再用「圆心+半径」；
          每个热点是舱内一片手工摆放的闭合矩形/多边形区域，贴合掩体群与出入口，不强制居中，也不是整舱）。
          每个热点统一给 rect[x0,y0,x1,y1]；需要不规则形状时改用 poly[[x,y],...]。
@@ -1650,16 +1650,15 @@
       },
       scorePerSec: 1,                /* 纯血计分：独占热点区域内固定 1 分/秒，与人数无关；争夺/无人 0 */
       respawnSec: 5,
-      /* 复活区（优活 / 劣活）：坐标按 0.25 格网格 + 真实掩体寻路验证；同舱对的轴向间隔均大于亮舱视口（10.5×6.5）。
-         到热点圈边平均步行：桥 4.1/6.6s · 军械库 1.2/5.6s · 医疗间 5.0/8.2s · 娱乐室 1.2/4.0s · 生态舱 2.4/4.5s · 仓库 6.3/8.9s */
+      /* 复活区（优活 / 劣活）：2026-12-22 全局异舱求解，6/6 严格满足「good.room !== bad.room !== hot」、
+         「尽量分居热点两侧（fun 166° / ecosys 157° / bridge 139° / armory 108°）」、「徒步 A* good<bad」、「bad 距管道 ≥9 格」与门洞盲区保护。 */
       spawns: {
-        bridge:    { good: { room: 'ecosys',  x: 34.0, y: 49.8, r: 1.2 }, bad: { room: 'ecosys',  x: 34.0, y: 59.6, r: 1.2 } },
-        armory:    { good: { room: 'fun',     x: 103.0, y: 59.2, r: 1.0 }, bad: { room: 'fun',     x: 113.0, y: 49.2, r: 1.2 } },
-        med:       { good: { room: 'armory',  x: 96.9,  y: 69.4, r: 0.9 }, bad: { room: 'armory',  x: 109.6, y: 72.45, r: 0.7 } },
-        fun:       { good: { room: 'armory',  x: 103.0, y: 67.0, r: 1.2 }, bad: { room: 'cam',     x: 105.2, y: 29.8, r: 1.0 } },
-        ecosys:    { good: { room: 'bridge',  x: 40.4,  y: 38.9, r: 1.2 }, bad: { room: 'engine',  x: 8.6,   y: 48.0, r: 0.9 } },
-        /* 仓库热点圈偏西（货架区），所以西南口袋（c12a 侧 6.3s）是优活、东北口袋（c12b 侧 8.9s）是劣活 */
-        warehouse: { good: { room: 'bridge',  x: 40.4,  y: 38.9, r: 1.2 }, bad: { room: 'bridge',  x: 70.8,  y: 28.8, r: 1.2 } },
+        bridge:    { good: { room: 'transit', x: 78.2,  y: 55.0, r: 1.0 }, bad: { room: 'warehouse', x: 50.6,  y: 12.0, r: 1.0 } },
+        armory:    { good: { room: 'med',     x: 83.0,  y: 82.2, r: 1.0 }, bad: { room: 'cam',       x: 99.0,  y: 34.4, r: 1.0 } },
+        med:       { good: { room: 'armory',  x: 96.0,  y: 70.8, r: 0.9 }, bad: { room: 'fun',       x: 97.6,  y: 48.0, r: 1.0 } },
+        fun:       { good: { room: 'armory',  x: 100.8, y: 67.6, r: 1.0 }, bad: { room: 'cam',       x: 99.0,  y: 34.4, r: 1.0 } },
+        ecosys:    { good: { room: 'power',   x: 54.0,  y: 52.8, r: 1.0 }, bad: { room: 'engine',    x: 3.0,   y: 46.6, r: 0.9 } },
+        warehouse: { good: { room: 'bridge',  x: 50.6,  y: 27.6, r: 1.0 }, bad: { room: 'ecosys',    x: 24.0,  y: 54.4, r: 1.0 } },
       },
       spawnSafeDist: 6,              /* 复活落点离任意存活敌人的直线距离下限（> 手电锥 5.5 / 异形近身圆 4.0） */
       spawnSpacing: 0.9,             /* 落点与存活角色的间隔（软约束，依次放宽） */

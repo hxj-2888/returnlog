@@ -177,6 +177,84 @@
     return (best && bestD + mg < dNow) ? best : null;
   }
 
+  /* 通用躲子弹走位：扫描 G.bullets 中朝自己飞来的敌方子弹，沿垂线方向快速横移 */
+  function dodgeBullet(ctx, a, dt, opts) {
+    var G = ctx && ctx.G;
+    if (!G || !G.bullets || !G.bullets.length || !a || !ctx.stepMove || !ctx.moveSpeed) return false;
+    opts = opts || {};
+    var maxD = opts.maxDist != null ? opts.maxDist : 6.5;
+    var laneW = opts.laneW != null ? opts.laneW : 1.15;
+    var stayFn = opts.stayFn || null;
+    var best = null;
+    var bestScore = 1e9;
+    var bullets = G.bullets;
+    for (var i = 0; i < bullets.length; i++) {
+      var b = bullets[i];
+      if (!b || b.owner === a.i) continue;
+      if (ctx.isHostile && G.agents && G.agents[b.owner] && !ctx.isHostile(a, G.agents[b.owner])) continue;
+      var dx = a.x - b.x, dy = a.y - b.y;
+      var d = Math.hypot(dx, dy);
+      if (d > maxD || d < 0.1) continue;
+      var spd = Math.hypot(b.vx, b.vy);
+      if (spd < 0.1) continue;
+      var nx = b.vx / spd, ny = b.vy / spd;
+      var along = dx * nx + dy * ny;
+      if (along <= 0) continue; // 子弹已飞过或背离自己
+      var perp = Math.abs(dx * (-ny) + dy * nx);
+      if (perp > laneW) continue;
+      var sc = d + perp * 2.0;
+      if (sc < bestScore) { bestScore = sc; best = { nx: nx, ny: ny, dx: dx, dy: dy, perpSign: (dx * (-ny) + dy * nx) >= 0 ? 1 : -1 }; }
+    }
+    if (!best) return false;
+    var px = -best.ny * best.perpSign;
+    var py = best.nx * best.perpSign;
+    var step = 1.6;
+    var tx1 = a.x + px * step, ty1 = a.y + py * step;
+    var tx2 = a.x - px * step, ty2 = a.y - py * step;
+    var ok1 = (!ctx.free || ctx.free(tx1, ty1)) && (!stayFn || stayFn(tx1, ty1));
+    var ok2 = (!ctx.free || ctx.free(tx2, ty2)) && (!stayFn || stayFn(tx2, ty2));
+    var tx, ty;
+    if (ok1) { tx = tx1; ty = ty1; }
+    else if (ok2) { tx = tx2; ty = ty2; }
+    else if (!ctx.free || ctx.free(tx1, ty1)) { tx = tx1; ty = ty1; }
+    else if (!ctx.free || ctx.free(tx2, ty2)) { tx = tx2; ty = ty2; }
+    else return false;
+    a.path = [[tx, ty]];
+    a._pathCD = 0.25;
+    ctx.stepMove(a, dt, ctx.moveSpeed(a));
+    return true;
+  }
+
+  /* 通用掩体背面选点：找 threat 与掩体连线外侧、合法可站立的掩护位 */
+  function pickCoverPeekSpot(ctx, a, threat, stayFn, maxR) {
+    var M = ctx && ctx.M;
+    var covers = (M && M.cover) ? M.cover : [];
+    if (!a || !threat || !covers.length) return null;
+    var rCap = maxR != null ? maxR : 5.5;
+    var best = null;
+    var bestD = 1e9;
+    for (var i = 0; i < covers.length; i++) {
+      var cv = covers[i];
+      if (!cv || cv.w == null || cv.h == null) continue;
+      var cx = cv.x + cv.w * 0.5;
+      var cy = cv.y + cv.h * 0.5;
+      var dMe = Math.hypot(cx - a.x, cy - a.y);
+      if (dMe > rCap) continue;
+      var vx = cx - threat.x, vy = cy - threat.y;
+      var vl = Math.hypot(vx, vy);
+      if (vl < 0.5) continue;
+      var push = Math.max(cv.w, cv.h) * 0.5 + 0.85;
+      var sx = cx + (vx / vl) * push;
+      var sy = cy + (vy / vl) * push;
+      if (ctx.free && !ctx.free(sx, sy)) continue;
+      if (stayFn && !stayFn(sx, sy)) continue;
+      var blocks = !!(ctx.losNow && !ctx.losNow(threat.x, threat.y, sx, sy));
+      var sc = dMe - (blocks ? 3.5 : 0);
+      if (sc < bestD) { bestD = sc; best = { x: sx, y: sy, blocks: blocks }; }
+    }
+    return best;
+  }
+
   global.SKBotBase = {
     profile: profile,
     inDarkRoom: inDarkRoom,
@@ -187,6 +265,8 @@
     isCrowded: isCrowded,
     scoreSpot: scoreSpot,
     pathTo: pathTo,
-    pickBestPipe: pickBestPipe
+    pickBestPipe: pickBestPipe,
+    dodgeBullet: dodgeBullet,
+    pickCoverPeekSpot: pickCoverPeekSpot
   };
 })(typeof window !== 'undefined' ? window : globalThis);

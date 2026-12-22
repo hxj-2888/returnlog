@@ -686,29 +686,24 @@
       }
       a._lastHp = a._extHp | 0;
 
-      /* 尸体搜刮读条（0.6s；移动 / 受击 / 目标失效即中断） */
-      if (a._lootTarget != null) {
-        var body = agents[a._lootTarget];
-        var moved = Math.hypot(a.x - (a._lootX || 0), a.y - (a._lootY || 0));
-        var okLoot = !!(body && body !== a && body.downed && body.alive && !body._ammoLooted &&
-          (a.bullet | 0) < cfg.bulletMax &&
-          Math.hypot(body.x - a.x, body.y - a.y) <= cfg.corpseLootRadius + 0.45 &&
-          moved <= 0.3 && !(a.path && a.path.length));
-        if (!okLoot) {
-          a._lootTarget = null;
-          a._lootT = 0;
-        } else {
-          a._lootT += dt;
-          if (a._lootT >= cfg.corpseLootSec) {
-            body._ammoLooted = true;
-            a.bullet = Math.min(cfg.bulletMax, (a.bullet | 0) + cfg.corpseAmmo);
-            a._lootTarget = null;
-            a._lootT = 0;
-            if (G.fx) G.fx.push({ type: 'search', x: body.x, y: body.y, t: 0.5, dur: 0.5 });
-            if (!G.spectMode && a === G.me) {
-              if (ctx.toast) ctx.toast('搜刮弹药 +' + cfg.corpseAmmo + '（' + a.bullet + '/' + cfg.bulletMax + '）');
+      /* 自动拾取子弹包：走过即补弹至自身上限，无需按 E 交互或站桩读条 */
+      a._lootTarget = null;
+      a._lootT = 0;
+      if ((a.bullet | 0) < cfg.bulletMax) {
+        for (var bi = 0; bi < agents.length; bi++) {
+          var pack = agents[bi];
+          if (!pack || pack === a || pack._ctrlBench || !pack.downed || !pack.alive || pack._ammoLooted) continue;
+          if (Math.hypot(pack.x - a.x, pack.y - a.y) <= cfg.corpseLootRadius) {
+            pack._ammoLooted = true;
+            var beforeB = a.bullet | 0;
+            a.bullet = Math.min(cfg.bulletMax, beforeB + cfg.corpseAmmo);
+            var gained = (a.bullet | 0) - beforeB;
+            if (G.fx) G.fx.push({ type: 'search', x: pack.x, y: pack.y, t: 0.45, dur: 0.45 });
+            if (!G.spectMode && a === G.me && ctx.toast) {
+              ctx.toast('拾取子弹包 +' + gained + '（' + a.bullet + '/' + cfg.bulletMax + '）');
             }
-            if (ctx.logEvent) ctx.logEvent('ctrl_loot', { actor: a.i, victim: body.i });
+            if (ctx.logEvent) ctx.logEvent('ctrl_loot', { actor: a.i, victim: pack.i, auto: true });
+            if ((a.bullet | 0) >= cfg.bulletMax) break;
           }
         }
       }
@@ -830,20 +825,20 @@
       });
     }
 
-    /* 2) 缺弹（≤1 发）→ 就近搜刮尸体（优先于回点） */
+    /* 1b) 躲子弹本能反应：发现朝自己飞来的敌方子弹时优先横移闪避（不死站原地挨打） */
+    if (B && B.dodgeBullet) {
+      var stayInHot = inHotspot(ctx, hot, a)
+        ? function (x, y) { return pointInPoly(x, y, hot.poly || []); }
+        : null;
+      if (B.dodgeBullet(ctx, a, dt, { maxDist: 6.5, laneW: 1.15, stayFn: stayInHot })) {
+        return true;
+      }
+    }
+
+    /* 2) 缺弹（≤1 发）→ 就近走过子弹包自动补弹（优先于回点，无需站桩） */
     if ((a.bullet | 0) <= 1 && (!tgt || bd > 6)) {
       var corpse = findLootCorpse(ctx, cfg, a);
       if (corpse) {
-        var dC = Math.hypot(corpse.x - a.x, corpse.y - a.y);
-        if (dC <= cfg.corpseLootRadius) {
-          a._lootTarget = agentIdx(G, corpse);
-          a._lootT = 0;
-          a._lootX = a.x;
-          a._lootY = a.y;
-          a.path = null;
-          a.moving = false;
-          return true;
-        }
         if (B) B.pathTo(ctx, a, corpse.x, corpse.y, 0.45);
         else a.path = computePath(ctx, a.x, a.y, corpse.x, corpse.y);
         if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
@@ -997,13 +992,38 @@
     var inZone = inHotspot(ctx, hot, a);
     if (inZone && !tgt) {
       a._ctrlHoldT = (a._ctrlHoldT || 0) + dt;
-      /* 区域内僵持（双方都在区域里却互相看不见）：0.7s 换一个区域内掩体位，主动搜清 */
-      if (hot.contested && a._ctrlHoldT >= 0.7) {
+      /* 区域内主动巡视换位：争点僵持时 0.7s 换位搜清；安全时每 2.0s 也在掩体间轻微走动戒备 */
+      var shiftSec = hot.contested ? 0.7 : 2.0;
+      if (a._ctrlHoldT >= shiftSec) {
         a._ctrlHoldT = 0;
         a._ctrlSalt = ((a._ctrlSalt | 0) + 1) % 7;
         a._ctrlSpot = null;
         a.path = null;
         a._ctrlPathT = 0;
+      }
+    } else if (inZone && tgt && B) {
+      /* 交火中绝不呆站原地：优先借热点内掩体躲子弹，并按节奏左右探头横移 (strafe) */
+      a._ctrlStrafeT = Math.max(0, (a._ctrlStrafeT || 0) - dt);
+      if (a._ctrlStrafeT <= 0) {
+        a._ctrlStrafeT = 0.85 + Math.random() * 0.45;
+        var zoneStay = function (x, y) { return pointInPoly(x, y, hot.poly || []); };
+        var covSpot = B.pickCoverPeekSpot ? B.pickCoverPeekSpot(ctx, a, tgt, zoneStay, 5.5) : null;
+        if (covSpot && Math.hypot(covSpot.x - a.x, covSpot.y - a.y) > 0.7) {
+          a._ctrlSpot = { x: covSpot.x, y: covSpot.y, hot: hot.id };
+          a.path = null;
+          a._ctrlPathT = 0;
+        } else {
+          var sSign = ((a._ctrlSalt | 0) % 2 === 0) ? 1 : -1;
+          a._ctrlSalt = ((a._ctrlSalt | 0) + 1) % 7;
+          var sAng = Math.atan2(a.y - tgt.y, a.x - tgt.x) + sSign * 1.15;
+          var sx = a.x + Math.cos(sAng) * 1.9;
+          var sy = a.y + Math.sin(sAng) * 1.9;
+          if (zoneStay(sx, sy) && (!ctx.free || ctx.free(sx, sy))) {
+            a._ctrlSpot = { x: sx, y: sy, hot: hot.id };
+            a.path = null;
+            a._ctrlPathT = 0;
+          }
+        }
       }
     } else {
       a._ctrlHoldT = 0;
@@ -1202,7 +1222,7 @@
       humLabel: '蓝队',
       aliLabel: '红队',
       roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '红队' : '蓝队',
-      tip: '占住当前热点区域每秒 +1 分（双方都在区域内则停分） · 空格开枪 · E 交互/搜刮弹药/钻管道 · 先到 150 分胜',
+      tip: '占住当前热点区域每秒 +1 分（双方都在区域内则停分） · 空格开枪 · 走过子弹包自动补弹 · E 钻管道 · 先到 150 分胜',
       downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活（优/劣活区按区域内人数决定）',
       hideProgress: true,
       hidePersonal: true,
@@ -1238,38 +1258,8 @@
   }
 
   function collectInteractions(ctx, me, out) {
-    if (!me || !ctx || !ctx.G) return;
-    var G = ctx.G, st = G.modeState;
-    if (!st || !me.alive || me.downed || me.detained || me._ctrlBench) return;
-    var cfg = getCfg(ctx);
-    if ((me.bullet | 0) >= cfg.bulletMax) return;
-    if (me._lootTarget != null) return;
-    var agents = G.agents || [];
-    for (var i = 0; i < agents.length; i++) {
-      var b = agents[i];
-      if (!b || b === me || b._ctrlBench || !b.downed || !b.alive || b._ammoLooted) continue;
-      if (Math.hypot(b.x - me.x, b.y - me.y) > cfg.corpseLootRadius) continue;
-      (function (body) {
-        out.push({
-          id: 'lootammo',
-          x: body.x, y: body.y, short: '搜刮弹药',
-          pill: '[E] 搜刮弹药 +' + cfg.corpseAmmo + ' · ' + cfg.corpseLootSec.toFixed(1) + 's',
-          accent: 'rgba(240,198,116,.85)', fg: '#FFE8B0',
-          run: function () {
-            if (!me.alive || me.downed || me._lootTarget != null) return;
-            if (body._ammoLooted || !body.downed || !body.alive) return;
-            if ((me.bullet | 0) >= cfg.bulletMax) return;
-            me.path = null;
-            me.moving = false;
-            me._lootTarget = agentIdx(G, body);
-            me._lootT = 0;
-            me._lootX = me.x;
-            me._lootY = me.y;
-            if (ctx.toast) ctx.toast('搜刮弹药… ' + cfg.corpseLootSec.toFixed(1) + 's（移动或受击会中断）');
-          }
-        });
-      })(b);
-    }
+    /* 热点模式子弹包改为走过自动拾取，无需按 E 交互 */
+    return;
   }
 
   /* ---------------- 叠加层 ---------------- */

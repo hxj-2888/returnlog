@@ -1890,6 +1890,44 @@
         const bp=bodyPos(a); if(!bp)continue;
         if(!visibleAt(bp[0],bp[1]))continue;
         const x=SX(bp[0]),y=SY(bp[1]);
+        /* 热点争夺模式：遗体倒地后直接显示为可走过自动拾取的战术子弹包 */
+        if(G.extMode==='control'){
+          if(a._ammoLooted)continue;
+          const s=VIEW.s;
+          const pulse=0.5+0.5*Math.sin(T*4.5+a.i);
+          ctx.save();
+          // 柔和琥珀呼吸光圈（提醒玩家可直接走过去自动补弹）
+          ctx.strokeStyle='rgba(245,198,90,'+(0.42+0.36*pulse).toFixed(2)+')';
+          ctx.fillStyle='rgba(245,198,90,0.10)';
+          ctx.lineWidth=1.6;
+          ctx.beginPath();ctx.ellipse(x,y+0.04*s,0.52*s,0.28*s,0,0,7);ctx.fill();ctx.stroke();
+          // 战术子弹箱底座与盖板
+          const bob=Math.sin(T*3.5+a.i)*0.03*s;
+          const bw=0.56*s, bh=0.36*s, bx=x-bw/2, by=y-bh/2-0.08*s+bob;
+          ctx.fillStyle='#242B22';
+          ctx.strokeStyle='#E6C25B';
+          ctx.lineWidth=1.4;
+          ctx.beginPath();ctx.roundRect(bx,by,bw,bh,0.06*s);ctx.fill();ctx.stroke();
+          // 军绿色顶盖斜带
+          ctx.fillStyle='#4D5D3F';
+          ctx.fillRect(bx+0.03*s,by+0.03*s,bw-0.06*s,bh*0.42);
+          // 3 发黄铜子弹图标
+          for(let bi=0;bi<3;bi++){
+            const ux=x+(bi-1)*0.12*s;
+            ctx.fillStyle='#F2C14E';
+            ctx.fillRect(ux-0.032*s,by+0.13*s,0.064*s,0.16*s);
+            ctx.fillStyle='#FFF2B2';
+            ctx.beginPath();ctx.arc(ux,by+0.13*s,0.032*s,Math.PI,0);ctx.fill();
+          }
+          // 顶部简明小标签
+          ctx.font='700 9.5px system-ui';
+          ctx.textAlign='center';
+          ctx.textBaseline='middle';
+          ctx.fillStyle='#FDE68A';
+          ctx.fillText('子弹包',x,by-0.18*s);
+          ctx.restore();
+          continue;
+        }
         ctx.fillStyle=a.alive?'rgba(150,26,26,.30)':'rgba(110,12,12,.42)';
         ctx.beginPath();ctx.ellipse(x,y,0.62*VIEW.s,0.34*VIEW.s,0,0,7);ctx.fill();
         const im=IMG['cr_'+((a.i%15)+1)];
@@ -2185,14 +2223,39 @@
         }
         /* 人物旁冷却条（2026-12-19 用户裁定）：玩家角色的全部可用动作与冷却直接写在角色右侧，
            不用来回看顶部 HUD；冷却中显示倒计时，就绪为绿色，蓄力/等待为红色。 */
-        if((G.brawlMode||G.extMode==='escort')&&a===me&&!G.spectMode&&!G.designMode){
+        if((G.brawlMode||G.extMode==='escort'||G.extMode==='control')&&a===me&&!G.spectMode&&!G.designMode){
           const BRW=(typeof SKSanity!=='undefined'&&SKSanity.BRAWL)||{};
           const BIO=(typeof SKSanity!=='undefined'&&SKSanity.BIO)||{};
           const sLeft=v=>Math.max(0,Math.ceil(v||0));
           const _isW=!!(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd');
           const _kUse='E', _kAtk=_isW?'右键/Q':'Q', _kSht=_isW?'左键/空格':'空格';
           const rows=[];
-          if(G.extMode==='escort'){
+          if(G.extMode==='control'){
+            const CTRL=(typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.control)||{};
+            const hpMax=Math.max(1,(a._extHpMax|0)||(CTRL.hpMax||3));
+            const hpCur=Math.max(0,Math.min(hpMax,a._extHp==null?hpMax:(a._extHp|0)));
+            const bMax=CTRL.bulletMax!=null?CTRL.bulletMax:4;
+            const bRegen=CTRL.bulletRegenSec!=null?CTRL.bulletRegenSec:4;
+            const regenStep=CTRL.regenStepSec!=null?CTRL.regenStepSec:3;
+            const bCur=a.bullet|0;
+            rows.push({k:'生命',v:hpCur+'/'+hpMax,ready:hpCur>1,cd:hpCur<=1});
+            if(a.downed||!a.alive){
+              rows.push({k:'复活',v:a._respawnT!=null?('等待 '+sLeft(a._respawnT)+'s'):'等待复活',ready:false,cd:true});
+            }else{
+              if(hpCur>=hpMax){
+                rows.push({k:'呼吸回血',v:'已满',ready:true,cd:false});
+              }else if((a._regenDelay||0)>0){
+                rows.push({k:'呼吸回血',v:'脱战 '+sLeft(a._regenDelay)+'s 后回血',ready:false,cd:true});
+              }else{
+                rows.push({k:'呼吸回血',v:'回血中（每 '+regenStep+'s +1）',ready:true,cd:false});
+              }
+              rows.push({k:'子弹',v:bCur>0?(bCur+'/'+bMax+(bCur<bMax?('（'+sLeft(a._bRegenT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._bRegenT)+'s'),ready:bCur>0,cd:bCur<=0});
+              rows.push({k:'弹药回充',v:'每 '+bRegen+'s 1发',ready:true,cd:false});
+              const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
+              const pcd=a._pipeCD||0;
+              rows.push({k:'管道['+_kUse+']',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
+            }
+          }else if(G.extMode==='escort'){
             const ESC=(typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
             const hpMax=Math.max(1,(a._extHpMax|0)||2);
             const hpCur=Math.max(0,Math.min(hpMax,a._extHp==null?hpMax:(a._extHp|0)));
