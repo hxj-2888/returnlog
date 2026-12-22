@@ -58,12 +58,10 @@
       if (POOL[name]) return POOL[name];
       const pool = [];
       for (const src of FILE[name]) {
-        for (let i = 0; i < 2; i++) {
-          const a = new Audio(src);
-          a.preload = 'auto';
-          a.__src = src;
-          pool.push(a);
-        }
+        const a = new Audio(src);
+        a.preload = 'none';
+        a.__src = src;
+        pool.push(a);
       }
       return POOL[name] = pool;
     }
@@ -142,7 +140,7 @@
       src.connect(f); f.connect(g); g.connect(c.destination); src.start();
     }
 
-    for (const k in FILE) prep(k);
+    /* 改为按需懒加载，避免开局瞬间并发 30+ 个 <audio preload="auto"> 连接打爆缓冲区 */
 
     return {
       setOn: function (v) {

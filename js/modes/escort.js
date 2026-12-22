@@ -731,7 +731,7 @@
       const ambRespSec = cfg.ambushRespawnSec != null ? cfg.ambushRespawnSec : 5.5;
       const bMax = cfg.bulletMax != null ? cfg.bulletMax : 2;
       const bRegen = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
-      const ambKnifeMaxCD = cfg.ambushKnifeCD != null ? cfg.ambushKnifeCD : 8.0;
+      const ambKnifeMaxCD = cfg.ambushKnifeCD != null ? cfg.ambushKnifeCD : 4.5;
       const ambBMax = cfg.ambushBulletMax != null ? cfg.ambushBulletMax : 2;
       const ambBRegen = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
 
@@ -815,17 +815,45 @@
         }
       }
 
+      if ((vip._vipSlowT || 0) > 0) vip._vipSlowT = Math.max(0, vip._vipSlowT - dt);
+
       const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
       let guardsNear = 0;
       let ambushNear = 0;
       for (let i = 0; i < G.agents.length; i++) {
         const a = G.agents[i];
-        if (!a || !a.alive || a.downed || a.detained || a._isVip) continue;
+        if (!a) continue;
+        a._inVipAura = false;
+        if (!a.alive || a.downed || a.detained || a._isVip) continue;
+        // 伏击者呼吸回血：连续 5s 未受到伤害则回复 1 滴血
+        if (a.alien) {
+          const hpCur = a._extHp | 0;
+          const hpMax = (a._extHpMax | 0) || (cfg.ambushHp != null ? cfg.ambushHp : 2);
+          if (a._escLastHp == null) a._escLastHp = hpCur;
+          if (hpCur < a._escLastHp) {
+            a._escRegenT = 5.0;
+          }
+          a._escLastHp = hpCur;
+          if (hpCur > 0 && hpCur < hpMax) {
+            a._escRegenT = (a._escRegenT != null ? a._escRegenT : 5.0) - dt;
+            if (a._escRegenT <= 0) {
+              a._extHp = Math.min(hpMax, hpCur + 1);
+              a._escLastHp = a._extHp;
+              a._escRegenT = 5.0;
+              if (!G.spectMode && a === G.me && ctx.toast) {
+                ctx.toast('脱离战斗，回复 1 滴血（' + a._extHp + '/' + hpMax + '）');
+              }
+            }
+          } else {
+            a._escRegenT = 5.0;
+          }
+        }
         const d = Math.hypot(a.x - vip.x, a.y - vip.y);
         if (d <= auraR) {
           if (a.alien) ambushNear++;
           else {
             guardsNear++;
+            a._inVipAura = true;
             // 护卫贴身护航持续计分：平衡护卫与伏击方评分差距
             if (!a._isVip && ctx.addStat) {
               const rate = (global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.escortGuardAuraPerSec != null)

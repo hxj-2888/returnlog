@@ -1017,6 +1017,10 @@
         sp*=(1+(R.mul-1)*curve);
       }
       if(!escortNoBoost&&a&&a.pipeRushT>0)sp*=(SKSanity.PIPE.burstMul||1.4);
+      if(G&&G.extMode==='escort'&&a){
+        if(!a.alien&&!a._isVip&&a._inVipAura)sp*=1.1;
+        if(a._isVip&&(a._vipSlowT||0)>0)sp*=0.5;
+      }
       if(G&&G.terminator&&a&&a.alien)sp*=1.4;
       if(G&&G.brawlMode&&a){
         if((a._brawlBoostT||0)>0)sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.supplyBoostMul)||1.4);
@@ -2515,7 +2519,10 @@
          （与「DEV 免伤也必须先扣子弹」同一口径） */
       killer.knife--;
       if(G.brawlMode&&killer.alien)killer._brawlSwingCD=(G.bioMode?(SKSanity.BIO&&SKSanity.BIO.knifeSwingCD):(SKSanity.BRAWL&&SKSanity.BRAWL.knifeSwingCD))||1.5;
-      if(killer.alien&&(killer.knife|0)<1&&!(killer.knifeCD>0))killer.knifeCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60;
+      if(killer.alien&&(killer.knife|0)<1&&!(killer.knifeCD>0)){
+        const _escK=(G.extMode==='escort'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.ambushKnifeCD!=null)?SKSanity.MODES_EXT.escort.ambushKnifeCD:null;
+        killer.knifeCD=_escK!=null?_escK:((SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60);
+      }
       if(G.simMode&&G.simStats)G.simStats.knives++;
       /* 1.5 秒红身：让目击者一眼认出刚出刀的人（纯表现，不改变判定） */
       killer.redT=SKSanity.RED_BODY.dur;
@@ -2574,6 +2581,9 @@
           const kDmg=v._isVip?vipKDmg:1;
           const dealt=Math.min(v._extHp|0,kDmg);
           v._extHp=Math.max(0,(v._extHp|0)-dealt);
+          if(G.extMode==='escort'&&v._isVip){
+            v._vipSlowT=Math.min(3.0,Math.max(0,v._vipSlowT||0)+2.0);
+          }
           const _ptsK=scoreDmgFor(killer,v,dealt);
           addStat(killer,_ptsK,'dmg',dealt);
           G.fx.push({type:'slash',x:v.x,y:v.y,t:0.5,dur:0.5,ang:vang,by:killer.i});
@@ -2582,9 +2592,10 @@
           if(v._extHp>0){
             anyHit=true;
             if(!G.spectMode&&killer===G.me){
-              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+dealt+'（+'+_ptsK+' 分）',v._isVip?'#FB923C':'#FDE68A');
+              const _slowTag=v._isVip?(' · 减速50% '+v._vipSlowT.toFixed(1)+'s'):'';
+              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+dealt+'（+'+_ptsK+' 分）'+_slowTag,v._isVip?'#FB923C':'#FDE68A');
               toast(v._isVip
-                ? ('重创博士 -'+dealt+' 血（剩余 '+v._extHp+'/'+(v._extHpMax||20)+'）')
+                ? ('重创博士 -'+dealt+' 血（剩余 '+v._extHp+'/'+(v._extHpMax||20)+'）'+_slowTag)
                 : ('斩伤 '+v.name+' -'+dealt+' 血（剩余 '+v._extHp+'/'+(v._extHpMax||2)+'）'));
             }else if(!G.spectMode&&v===G.me){
               toast('受到刀击！剩余血量 '+v._extHp+'/'+(v._extHpMax||2));

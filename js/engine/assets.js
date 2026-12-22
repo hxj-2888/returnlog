@@ -163,12 +163,27 @@
 
   function onChange(fn) { if (typeof fn === 'function') LISTEN.push(fn); }
 
+  var _audioQueue = [], _audioActive = 0, _AUDIO_MAX_CONC = 3;
+  function _pumpAudioQueue() {
+    while (_audioActive < _AUDIO_MAX_CONC && _audioQueue.length > 0) {
+      var src = _audioQueue.shift();
+      if (AST[src] && (AST[src].ready || AST[src].loading)) continue;
+      _audioActive++;
+      _loadAudioNow(src, 0);
+    }
+  }
   function preload() {
     if (!AUDIO_START) {
       AUDIO_START = true;
-      for (var i = 0; i < ALIST.length; i++) if (ALIST[i] !== BGM) loadAudio(ALIST[i], 0);
-      /* BGM 延后：等图片/音效闸门放行（或 6s 兜底）再取，避免与首屏素材抢带宽 */
-      AST[BGM] = { n: 0, ready: false, failed: false };
+      for (var i = 0; i < ALIST.length; i++) {
+        if (ALIST[i] !== BGM) {
+          AST[ALIST[i]] = AST[ALIST[i]] || { n: 0, ready: false, failed: false, loading: false };
+          _audioQueue.push(ALIST[i]);
+        }
+      }
+      _pumpAudioQueue();
+      /* BGM 延后：等图片/音效闸门放行（或 15s 兜底）再取，避免与首屏素材抢带宽 */
+      AST[BGM] = { n: 0, ready: false, failed: false, loading: false };
       onChange(function () { var p = progress(); if (p.ready && p.pending === 0) startBgmLoad(); });
       setTimeout(startBgmLoad, 15000);
     }
@@ -192,43 +207,51 @@
   }
 
   function loadAudio(src, n) {
+    _loadAudioNow(src, n);
+  }
+
+  function _loadAudioNow(src, n) {
     n = n | 0;
     if (n) ARETRIES++;
     var my = ASEQ[src] = (ASEQ[src] || 0) + 1;
     var el = AUD[src] || audioEl(src);
     AUD[src] = el;
-    AST[src] = { n: n, ready: false, failed: false };
+    AST[src] = { n: n, ready: false, failed: false, loading: true };
     var settled = false, timer = 0;
     function settle(okv) {
       if (settled || ASEQ[src] !== my) return;
       settled = true;
       clearTimeout(timer);
+      AST[src].loading = false;
       if (okv) AST[src].ready = true;
       else AST[src].failed = true;
+      if (src !== BGM && _audioActive > 0) _audioActive--;
       notify();
+      _pumpAudioQueue();
     }
     function check() {
       if (ASEQ[src] === my && el.readyState >= 4) settle(true);
     }
-    el.preload = 'auto';
-    el.addEventListener('canplaythrough', function () {
+    el.preload = 'metadata';
+    /* 使用属性赋值而非 addEventListener，杜绝重试时监听器重复叠加泄露 */
+    el.oncanplaythrough = function () {
       if (ASEQ[src] === my) settle(true);
-    });
-    el.addEventListener('loadeddata', check);
-    el.addEventListener('progress', check);
-    el.addEventListener('error', function () {
+    };
+    el.onloadeddata = check;
+    el.onprogress = check;
+    el.onerror = function () {
       if (ASEQ[src] !== my || AST[src].ready || AST[src].failed) return;
       if (n >= TRY.audio) { settle(false); return; }
       var wait = Math.min(4000, WAIT0 * Math.pow(2, n));
-      setTimeout(function () { if (ASEQ[src] === my) loadAudio(src, n + 1); }, wait);
-    });
+      setTimeout(function () { if (ASEQ[src] === my) _loadAudioNow(src, n + 1); }, wait);
+    };
     /* canplaythrough 在少数移动浏览器上可能不触发：有可播数据（>=3）就放行；
        连当前数据都没有才判失败，避免加载页永久卡死。 */
     timer = setTimeout(function () {
       if (ASEQ[src] !== my || settled) return;
-      if (el.readyState >= 3) settle(true);
+      if (el.readyState >= 2) settle(true);
       else settle(false);
-    }, src === BGM ? 120000 : 20000);
+    }, src === BGM ? 120000 : 12000);
     if (src === BGM && n === 0 && el.getAttribute('src') && !CDN) {
       if (el.readyState >= 4) { settle(true); return; }
       if (el.networkState !== 2) { try { el.load(); } catch (e) {} }

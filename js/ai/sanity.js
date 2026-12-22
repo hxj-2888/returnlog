@@ -1701,7 +1701,7 @@
       guardHp: 2,
       ambushRespawnSec: 5.5,
       guardRespawnSec: 5.5,
-      ambushKnifeCD: 8.0,
+      ambushKnifeCD: 4.5,
       ambushPipeCD: 25.0,
       ambushBulletMax: 2,
       ambushBulletRegenSec: 5.0,
