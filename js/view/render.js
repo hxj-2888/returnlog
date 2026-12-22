@@ -2632,7 +2632,10 @@
           const isHero=!!(G.bioMode&&a._brawlUlt&&a.alive&&!a.downed);
           if(!omniscient&&G.brawlMode&&G.brawlFog&&a!==G.me&&!isHero&&!visibleAt(a.x,a.y))continue;
           const y=SY(a.y)-(a.alive&&!a.downed?1.55:0.9)*VIEW.s;
-          let txt=tagName(a)+(isHero?' · 人类英雄':(a.alien?' · 内鬼':' · 人类'));
+          const _roleLabel=G.extMode==='control'?(a.alien?'红队':'蓝队')
+            :(G.extMode==='escort'?(a._isVip?'博士':(a.alien?'伏击':'护卫'))
+              :(G.extMode==='boss'?'小队':(isHero?'人类英雄':(a.alien?'内鬼':'人类'))));
+          let txt=tagName(a)+' · '+_roleLabel;
           if(!a.alive)txt+=' · 幽灵';
           else if(a.downed)txt+=' · 濒死';
           else if(a.detained)txt+=' · 被擒';
@@ -3031,7 +3034,10 @@
       c.textAlign='left';c.textBaseline='middle';
       /* 终结者时刻：小地图标题带上"你是谁"——身份已经公开，玩家不必再记
          （这里只标自己的阵营，**不透视别人的位置**：亮身份 ≠ 开全图）。 */
-      c.fillText('船体蓝图'+(G.spectMode?' · 旁观视角':(G.revealAll?(' · 你是'+(G.me.alien?'内鬼':'人类')):'')),x,y+3);
+      const _myCamp=G.extMode==='control'?(G.me.alien?'红队':'蓝队')
+        :(G.extMode==='escort'?(G.me._isVip?'博士':(G.me.alien?'伏击':'护卫'))
+          :(G.extMode==='boss'?'小队':(G.me.alien?'内鬼':'人类')));
+      c.fillText('船体蓝图'+(G.spectMode?' · 旁观视角':(G.revealAll?(' · 你是'+_myCamp):'')),x,y+3);
       c.textAlign='right';c.fillStyle='rgba(120,138,158,.7)';
       c.fillText(M.bounds.w+' × '+M.bounds.h,x+w,y+3);
       /* 蓝图网格 */
@@ -3324,7 +3330,8 @@
           o.closePath();o.fill();
         };
         punch(HUMAN_LIGHT_R,Math.PI/3);
-        punch((me.alien||(G.bioMode&&me._brawlUlt))?ALIEN_DARK_R:HUMAN_DARK_R,Math.PI*2);
+        const _useAlienDark=(G.extMode!=='control')&&(me.alien||(G.bioMode&&me._brawlUlt));
+        punch(_useAlienDark?ALIEN_DARK_R:HUMAN_DARK_R,Math.PI*2);
         o.beginPath();o.arc(SX(ax),SY(ay),1.5*VIEW.s,0,7);o.fill();
       }
       o.globalCompositeOperation='source-over';

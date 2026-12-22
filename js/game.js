@@ -623,7 +623,7 @@
         seenBy(e,x,y){
           if(!e)return false;
           if(Math.abs(x-e.x)>10.6||Math.abs(y-e.y)>6.6)return false;
-          const al=!!e.alien;
+          const al=(G&&G.extMode==='control')?false:!!e.alien;
           for(let k=0;k<24;k++){ if(observerVisionAt(e.x,e.y,al,k*Math.PI/12,x,y))return true; }
           return false;
         },
@@ -3048,10 +3048,15 @@
         const kd=st.d>0?(st.k/st.d).toFixed(1):(st.k>0?(st.k.toFixed(1)):'0.0');
         let camp=G.bioMode
           ?(a._bioMother?'母体':(a._bioWasHero?'人类英雄':(a.alien?'僵尸':'人类')))
-          :(a.alien?'内鬼':'人类');
+          :(G.extMode==='control'?(a.alien?'红队':'蓝队')
+            :(G.extMode==='escort'?(a._isVip?'博士':(a.alien?'伏击':'护卫'))
+              :(G.extMode==='boss'?'小队'
+                :(a.alien?'内鬼':'人类'))));
         let campCol=G.bioMode
           ?(a._bioMother?'#FF5E57':(a._bioWasHero?'#F0C674':(a.alien?'#FF8A7A':'#7FD3F0')))
-          :(a.alien?'#FF8A7A':'#7FD3F0');
+          :(G.extMode==='control'?(a.alien?'#FF6B61':'#5AA9FF')
+            :(G.extMode==='escort'?(a._isVip?'#FBBF24':(a.alien?'#FF6B61':'#5AA9FF'))
+              :(a.alien?'#FF8A7A':'#7FD3F0')));
         const extras=[];
         if(G.extMode){
           const _mi=_extImpl();
@@ -4513,6 +4518,9 @@
     }
     function scoreKillFor(attacker,victim){
       const SC=SKSanity.SCORE||{};
+      if(G&&G.extMode==='control'){
+        return SC.killHuman!=null?SC.killHuman:10;
+      }
       if(G&&G.extMode==='escort'&&victim&&victim.alien){
         return SC.escortKillAmbush!=null?SC.escortKillAmbush:10;
       }
@@ -4568,7 +4576,8 @@
     function visibleAt(x,y){
       if(G.dev||!G.fogOn||(G.brawlMode&&!G.brawlFog)||(G.extMode&&G.extVis===0)||!G.me.alive||(!G.spectMode&&lastAlienEvo(G.me)))return true;
       const me=G.me;
-      return observerVisionAt(me.x,me.y,me.alien||!!(G.bioMode&&me._brawlUlt),
+      const isAlienVis=(G.extMode==='control')?false:(me.alien||!!(G.bioMode&&me._brawlUlt));
+      return observerVisionAt(me.x,me.y,isAlienVis,
         Math.atan2(G.aimY-me.y,G.aimX-me.x),x,y);
     }
     function canSee(a){

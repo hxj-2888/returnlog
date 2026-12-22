@@ -2,7 +2,7 @@
  * SKModes['control'] · 热点争夺（Hotspot / Hardpoint Mode）
  * -------------------------------------------------------------
  * 规则（2026-12-22 用户裁定：据点夺电 → 热点争夺）：
- *   · 7v7 + 1 替补；蓝队（人类）vs 红队（内鬼），纯枪战绝对对称（双方无刀）。
+ *   · 7v7 + 1 替补；蓝队 vs 红队（双方同为人类，视野/数值/计分完全对称，双方无刀）。
  *   · 候选池 6 舱开局抽 4 间、排成一条固定路线（避开"复活舱紧跟"禁令），
  *     整局按 1→2→3→4→1 循环；每个热点 60s；同一时刻只有 1 个激活。
  *   · 纯血计分：热点 = 热点舱内一片手工摆好的"带掩体区域"（多边形，主流做法同 CoD Hardpoint 的
@@ -1710,7 +1710,7 @@
         }
         onKill(ctx, owner, tg, 'grenade');
       } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
-        ctx.pushCombatFeedback('hit', '手雷命中 ' + tg.name + ' -' + dealt + (dmg >= 2 ? '（中心）' : '（外围）'), dmg >= 2 ? '#FF6B61' : '#FACC15');
+        ctx.pushCombatFeedback('hit', '手雷命中 ' + tg.name + ' -' + dealt + (dmg >= 2 ? '（中心）' : '（外围）') + '（+' + dPts + ' 分）', dmg >= 2 ? '#FF6B61' : '#FACC15');
       } else if (!G.spectMode && tg === G.me && ctx.toast) {
         ctx.toast('被手雷炸中 -' + dealt + '！剩余生命 ' + tg._extHp + '/' + (tg._extHpMax || 3));
       }
