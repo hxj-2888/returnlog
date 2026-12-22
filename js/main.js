@@ -209,7 +209,7 @@
   /* 身份卡改为"先选后进"：点卡片只切换选中态（主页会同时锚亮船上对应舱室），
      真正的开局走「进入舱段」或双击卡片。卡片没有 #home-go 时（旧页面）保持点一下就开局。 */
   var picked = 'human';
-  var EXT_MODES = ['extract', 'escape', 'control', 'escort', 'br'];
+  var EXT_MODES = ['extract', 'escape', 'control', 'escort', 'boss', 'br'];
   function isExtMode(m) { return EXT_MODES.indexOf(m) >= 0; }
   function groupOfMode(m) {
     if (m === 'brawl' || m === 'bio') return 'arcade';
@@ -519,7 +519,7 @@
     var modeEl = $('fb-mode');
     if (modeEl) {
       var want = presetMode || meta.mode;
-      if (['classic', 'trio', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'br', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
+      if (['classic', 'trio', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'boss', 'br', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
     }
     var metaEl = $('fb-meta');
     if (metaEl) {

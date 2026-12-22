@@ -2058,6 +2058,37 @@
             const iff=iffOf(a);
             const isFoe=!!(iff&&iff.kind==='foe');
             const fillCol=(a._brawlUlt||a._isVip)?'#FBBF24':(isFoe?'#FF5252':'#4ADE80');
+            // 受击掉血过渡残影：扣血格先由亮绿渐变至亮黄，再逐渐淡出消失（全模式通用）
+            if(a._hpPrev==null||a._hpPrevMax!==hpMax){
+              a._hpPrev=hpCur;a._hpPrevMax=hpMax;a._hpTrail=hpCur;a._hpHitT=0;
+            }else if(hpCur<a._hpPrev){
+              a._hpTrail=Math.max(a._hpTrail||hpCur,a._hpPrev);
+              a._hpHitT=0.65;
+              a._hpPrev=hpCur;
+            }else if(hpCur>a._hpPrev){
+              a._hpPrev=hpCur;a._hpTrail=hpCur;a._hpHitT=0;
+            }
+            if((a._hpHitT||0)>0){
+              a._hpHitT=Math.max(0,a._hpHitT-d);
+              if(a._hpHitT<=0)a._hpTrail=hpCur;
+            }
+            const hasTrail=(a._hpHitT||0)>0&&(a._hpTrail||0)>hpCur;
+            let trailCol='';
+            if(hasTrail){
+              const prog=Math.max(0,Math.min(1,1-a._hpHitT/0.65));
+              if(prog<0.38){
+                // 前段：亮绿 (74,222,128) → 亮黄 (250,204,21)
+                const k=prog/0.38;
+                const rCol=Math.round(74+(250-74)*k);
+                const gCol=Math.round(222+(204-222)*k);
+                const bCol=Math.round(128+(21-128)*k);
+                trailCol='rgb('+rCol+','+gCol+','+bCol+')';
+              }else{
+                // 后段：亮黄淡出直至消失
+                const alpha=Math.max(0,1-(prog-0.38)/0.62);
+                trailCol='rgba(250,204,21,'+alpha.toFixed(2)+')';
+              }
+            }
             ctx.save();
             ctx.fillStyle='rgba(8,12,18,.88)';
             ctx.beginPath();ctx.roundRect(bx-1.5,by-1.5,barW+3,barH+3,3);ctx.fill();
@@ -2066,8 +2097,15 @@
             ctx.stroke();
             for(let hi=0;hi<hpMax;hi++){
               const sx=bx+hi*(segW+gap);
-              ctx.fillStyle=hi<hpCur?fillCol:'rgba(30,41,59,.90)';
+              ctx.fillStyle='rgba(30,41,59,.90)';
               ctx.fillRect(sx,by,segW,barH);
+              if(hi<hpCur){
+                ctx.fillStyle=fillCol;
+                ctx.fillRect(sx,by,segW,barH);
+              }else if(hasTrail&&hi<a._hpTrail){
+                ctx.fillStyle=trailCol;
+                ctx.fillRect(sx,by,segW,barH);
+              }
             }
             ctx.font='700 9px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';
             ctx.fillStyle=isFoe?'#FECACA':'#E2E8F0';
@@ -2547,6 +2585,27 @@
         ctx.fillStyle='rgba(240,198,116,.09)';ctx.fill();
         ctx.strokeStyle='rgba(240,198,116,.48)';ctx.lineWidth=1.4;ctx.setLineDash([5,4]);
         ctx.stroke();
+        /* 随鼠标方向绘制真实预期射击中线（撞墙/门处截断并标记落点） */
+        let midT=rad, midBlocked=false;
+        for(let st=0.12;st<=rad;st+=0.12){
+          const px=me.x+Math.cos(a0)*st, py=me.y+Math.sin(a0)*st;
+          if(!losNow(me.x,me.y,px,py)){midT=Math.max(0.15,st-0.06);midBlocked=true;break;}
+        }
+        const ex=mwx+Math.cos(a0)*midT, ey=mwy+Math.sin(a0)*midT;
+        ctx.setLineDash([]);
+        ctx.beginPath();ctx.moveTo(SX(mwx),SY(mwy));ctx.lineTo(SX(ex),SY(ey));
+        ctx.strokeStyle=midBlocked?'rgba(251,146,60,.85)':'rgba(253,224,71,.82)';
+        ctx.lineWidth=1.8;
+        ctx.stroke();
+        const exs=SX(ex), eys=SY(ey);
+        ctx.fillStyle=midBlocked?'#FB923C':'#FDE047';
+        ctx.beginPath();ctx.arc(exs,eys,3.5,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='rgba(10,14,22,.8)';ctx.lineWidth=1.2;ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(exs-6,eys);ctx.lineTo(exs+6,eys);
+        ctx.moveTo(exs,eys-6);ctx.lineTo(exs,eys+6);
+        ctx.strokeStyle=midBlocked?'rgba(251,146,60,.7)':'rgba(253,224,71,.7)';
+        ctx.lineWidth=1.1;ctx.stroke();
         ctx.restore();
       }
       /* 本人任务点画在雾之上：夜里/隔墙也能看到目标舱室与设备位置 */
@@ -2669,6 +2728,139 @@
           ctx.restore();
         }
         if(b.t<=0)G.banner=null;
+      }
+      /* 按住 Tab 实时战绩面板（全模式通用：顶部我的战绩卡片 + 下方全局实时排行） */
+      if(G.tabBoard&&G.agents&&G.agents.length){
+        const W=innerWidth, H=innerHeight;
+        const rows=[];
+        for(let i=0;i<G.agents.length;i++){
+          const ag=G.agents[i];
+          if(!ag||ag._ctrlBench)continue;
+          const st=ag._stat||{score:0,k:0,d:0,a:0,dmg:0,infect:0,revive:0,crate:0,task:0,search:0,voteOk:0};
+          const isMe=(!G.spectMode&&ag===G.me);
+          let camp=G.bioMode
+            ?(ag._bioMother?'母体':(ag._bioWasHero?'英雄':(ag.alien?'僵尸':'人类')))
+            :(G.extMode==='control'?(ag.alien?'红队':'蓝队')
+              :(G.extMode==='escort'?(ag._isVip?'博士':(ag.alien?'伏击':'护卫'))
+                :(G.extMode==='boss'?(ag._isBoss?'头目':'小队')
+                  :(ag.alien?'内鬼':'人类'))));
+          let campCol=G.bioMode
+            ?(ag._bioMother?'#FF5E57':(ag._bioWasHero?'#F0C674':(ag.alien?'#FF8A7A':'#7FD3F0')))
+            :(G.extMode==='control'?(ag.alien?'#FF6B61':'#5AA9FF')
+              :(G.extMode==='escort'?(ag._isVip?'#FBBF24':(ag.alien?'#FF6B61':'#5AA9FF'))
+                :(ag.alien?'#FF8A7A':'#7FD3F0')));
+          const kd=st.d>0?(st.k/st.d).toFixed(1):(st.k>0?st.k.toFixed(1):'0.0');
+          const aliveTxt=(!ag.alive)?'淘汰':(ag.downed?'倒地':'存活');
+          rows.push({
+            ag, isMe,
+            name:(tagName?tagName(ag):(ag.name||('#'+(i+1)))),
+            camp, campCol,
+            score:Math.floor(st.score||0),
+            k:st.k|0, d:st.d|0, a:st.a|0, kd,
+            dmg:Math.floor(st.dmg||0),
+            alive:!!(ag.alive&&!ag.downed),
+            aliveTxt
+          });
+        }
+        rows.sort((x,y)=>(y.score-x.score)||(y.k-x.k)||(y.dmg-x.dmg));
+        const myIdx=rows.findIndex(r=>r.isMe);
+        const meRow=myIdx>=0?rows[myIdx]:null;
+        const modeTitle=G.extMode==='control'?'热点争夺'
+          :(G.extMode==='escort'?'护送 VIP'
+            :(G.extMode==='extract'?'暗舱搜打撤'
+              :(G.extMode==='escape'?'黑夜逃生'
+                :(G.extMode==='boss'?'头目围剿'
+                  :(G.bioMode?'生化模式':(G.brawlMode?'人鬼大战':'经典推理'))))));
+
+        const pw=Math.min(W-40,700);
+        const rowH=24;
+        const headerH=meRow?116:70;
+        const ph=Math.min(H-60,headerH+rows.length*rowH+18);
+        const px=(W-pw)/2, py=(H-ph)/2;
+
+        ctx.save();
+        ctx.fillStyle='rgba(4,7,12,.55)';
+        ctx.fillRect(0,0,W,H);
+
+        ctx.fillStyle='rgba(8,12,20,.94)';
+        ctx.strokeStyle='rgba(127,211,240,.42)';
+        ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.roundRect(px,py,pw,ph,12);ctx.fill();ctx.stroke();
+
+        // 标题行
+        ctx.font='700 15px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';
+        ctx.fillStyle='#F0C674';
+        ctx.fillText('实时战绩 · '+modeTitle,px+18,py+22);
+        ctx.font='500 11px system-ui';ctx.textAlign='right';
+        ctx.fillStyle='#8EA0B5';
+        ctx.fillText('松开 TAB 关闭',px+pw-18,py+22);
+
+        let curY=py+42;
+        // 我的实时战绩高亮卡
+        if(meRow){
+          ctx.fillStyle='rgba(240,198,116,.12)';
+          ctx.strokeStyle='rgba(240,198,116,.55)';
+          ctx.lineWidth=1.1;
+          ctx.beginPath();ctx.roundRect(px+16,curY,pw-32,38,8);ctx.fill();ctx.stroke();
+          ctx.font='700 12.5px system-ui';ctx.textAlign='left';
+          ctx.fillStyle='#F0C674';
+          ctx.fillText('★ 我的战绩 · 第 '+(myIdx+1)+' 名',px+28,curY+19);
+          ctx.textAlign='right';ctx.font='600 12px system-ui';
+          ctx.fillStyle='#F8FAFC';
+          ctx.fillText(
+            '总分 '+meRow.score+'   |   K/D/A '+meRow.k+'/'+meRow.d+'/'+meRow.a+'   |   KD '+meRow.kd+'   |   伤害 '+meRow.dmg,
+            px+pw-28,curY+19
+          );
+          curY+=48;
+        }
+
+        // 表头
+        const cRank=px+28, cName=px+56, cCamp=px+230, cScore=px+pw-255, cKda=px+pw-182, cKd=px+pw-118, cDmg=px+pw-68, cSt=px+pw-22;
+        ctx.font='600 11px system-ui';ctx.fillStyle='#8EA0B5';
+        ctx.textAlign='center';ctx.fillText('#',cRank,curY+10);
+        ctx.textAlign='left';ctx.fillText('角色',cName,curY+10);
+        ctx.fillText('阵营',cCamp,curY+10);
+        ctx.textAlign='right';
+        ctx.fillText('总分',cScore,curY+10);
+        ctx.textAlign='center';ctx.fillText('K/D/A',cKda,curY+10);
+        ctx.textAlign='right';
+        ctx.fillText('KD',cKd,curY+10);
+        ctx.fillText('伤害',cDmg,curY+10);
+        ctx.fillText('状态',cSt,curY+10);
+        ctx.strokeStyle='rgba(143,166,192,.25)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(px+16,curY+21);ctx.lineTo(px+pw-16,curY+21);ctx.stroke();
+        curY+=24;
+
+        // 排行行
+        const maxRows=Math.floor((py+ph-12-curY)/rowH);
+        for(let ri=0;ri<rows.length&&ri<maxRows;ri++){
+          const r=rows[ri];
+          const ry=curY+ri*rowH;
+          if(r.isMe){
+            ctx.fillStyle='rgba(240,198,116,.13)';
+            ctx.fillRect(px+16,ry,pw-32,rowH-1);
+          }else if(ri%2===1){
+            ctx.fillStyle='rgba(255,255,255,.025)';
+            ctx.fillRect(px+16,ry,pw-32,rowH-1);
+          }
+          ctx.font=(r.isMe?'700':'500')+' 11.5px system-ui';
+          ctx.textAlign='center';ctx.fillStyle=ri<3?'#F0C674':'#8EA0B5';
+          ctx.fillText(String(ri+1),cRank,ry+rowH/2);
+          ctx.textAlign='left';ctx.fillStyle=r.isMe?'#FFF3D0':'#DDE3EC';
+          ctx.fillText((r.isMe?'★ ':'')+r.name,cName,ry+rowH/2);
+          ctx.fillStyle=r.campCol;
+          ctx.fillText(r.camp,cCamp,ry+rowH/2);
+          ctx.textAlign='right';ctx.fillStyle='#F0C674';ctx.font='700 11.5px system-ui';
+          ctx.fillText(String(r.score),cScore,ry+rowH/2);
+          ctx.font='500 11px system-ui';ctx.textAlign='center';ctx.fillStyle='#CBD5E1';
+          ctx.fillText(r.k+'/'+r.d+'/'+r.a,cKda,ry+rowH/2);
+          ctx.textAlign='right';ctx.fillStyle='#CBD5E1';
+          ctx.fillText(r.kd,cKd,ry+rowH/2);
+          ctx.fillText(String(r.dmg),cDmg,ry+rowH/2);
+          ctx.fillStyle=r.alive?'#4ADE80':'#94A3B8';
+          ctx.fillText(r.aliveTxt,cSt,ry+rowH/2);
+        }
+        ctx.restore();
       }
       // DEV 面板刷新（墙钟 0.5s；高刷屏不再按帧数误触发）
       if(G.dev){ const now=performance.now(); if(now-(G.devAt||0)>=500){ G.devAt=now; renderDevPanel(); } }

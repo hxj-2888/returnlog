@@ -650,7 +650,7 @@
           if (!G.spectMode && a === G.me) {
             G.aimX = a.x + 1;
             G.aimY = a.y;
-            if (ctx.toast) ctx.toast('已复活 · ' + (role === 'good' ? '优活' : '劣活') + '区');
+            if (ctx.toast) ctx.toast('已复活');
           }
           if (ctx.logEvent) ctx.logEvent('ctrl_respawn', { actor: a.i, room: pt.room, role: role });
         }
@@ -1223,7 +1223,7 @@
       aliLabel: '红队',
       roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '红队' : '蓝队',
       tip: '占住当前热点区域每秒 +1 分（双方都在区域内则停分） · 空格开枪 · 走过子弹包自动补弹 · E 钻管道 · 先到 150 分胜',
-      downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活（优/劣活区按区域内人数决定）',
+      downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',
       hideProgress: true,
       hidePersonal: true,
       hideTimer: true,

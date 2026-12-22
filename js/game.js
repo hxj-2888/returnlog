@@ -627,7 +627,7 @@
           for(let k=0;k<24;k++){ if(observerVisionAt(e.x,e.y,al,k*Math.PI/12,x,y))return true; }
           return false;
         },
-        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame,
+        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, d2seg,
         isHostile(a,b){
           if(!a||!b||a===b)return false;
           if(G&&G.ffaMode)return true;
@@ -3284,7 +3284,7 @@
     const kSab=()=>'Z';
     const WASD={w:false,a:false,s:false,d:false};
     const clearWasd=()=>{WASD.w=WASD.a=WASD.s=WASD.d=false;};
-    addEventListener('blur',clearWasd);
+    addEventListener('blur',()=>{clearWasd();if(G)G.tabBoard=false;});
     const _wasdShootDown=(isRepeat)=>{
       if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained){
         if(!isRepeat&&!G._bPress)G._bPress={t:performance.now(),held:false};
@@ -3371,6 +3371,11 @@
       }
       if(k==='f2'){e.preventDefault();toggleDev();return;}
       if(k==='f8'){e.preventDefault();fpsToggle();return;}
+      if(k==='tab'||e.code==='Tab'){
+        e.preventDefault();
+        G.tabBoard=true;
+        return;
+      }
       if(k==='escape'){
         if(G.wheel){closeWheel();return;}
         if(G.inspect){closeBodyCard();return;}
@@ -3441,8 +3446,10 @@
       if(k==='z'){sabotage();return;}
     });
     addEventListener('keyup',e=>{
-      if(DEAD||!G||!G.me)return;
+      if(DEAD||!G)return;
       const k=(e.key||'').toLowerCase();
+      if(k==='tab'||e.code==='Tab'){G.tabBoard=false;return;}
+      if(!G.me)return;
       if(CONTROL_MODE==='wasd'&&(k==='w'||k==='a'||k==='s'||k==='d')){WASD[k]=false;return;}
       if(k==='e'){
         const wp=G._wPress;if(!wp)return;
@@ -3905,6 +3912,13 @@
         const ox=bl.x, oy=bl.y;
         bl.x=nx;bl.y=ny;
         const owner=G.agents[bl.owner];
+        if(G.extMode){
+          const _miB=_extImpl();
+          if(_miB&&_miB.onBulletHit&&_miB.onBulletHit(_extCtx(),bl,owner,ox,oy,nx,ny)){
+            G.bullets.splice(i,1);
+            continue;
+          }
+        }
         if(!owner)continue;
         let hit=false;
         for(const tg of G.agents){
@@ -4251,6 +4265,25 @@
         /* 优先吸着鼠标真正指着的目标；近身仅作轻微加权，避免抢准星 */
         const score=dd+d*0.025;
         if(score<bestScore){bestScore=score;best=a;bestAng=ang;}
+      }
+      if(G.extMode){
+        const _miA=_extImpl();
+        if(_miA&&_miA.extraAimTargets){
+          const extras=_miA.extraAimTargets(_extCtx())||[];
+          for(const tg of extras){
+            if(!tg||!tg.alive)continue;
+            const d=Math.hypot(tg.x-shooter.x,tg.y-shooter.y);
+            if(d>maxR)continue;
+            if(!losNow(shooter.x,shooter.y,tg.x,tg.y))continue;
+            const ang=Math.atan2(tg.y-shooter.y,tg.x-shooter.x);
+            let dd=Math.abs(ang-rawAng);
+            if(dd>Math.PI)dd=2*Math.PI-dd;
+            const lim=(d<=closeR)?closeHalf:half;
+            if(dd>lim)continue;
+            const score=dd+d*0.025;
+            if(score<bestScore){bestScore=score;best=tg;bestAng=ang;}
+          }
+        }
       }
       if(!best)return null;
       return {target:best,ang:bestAng};

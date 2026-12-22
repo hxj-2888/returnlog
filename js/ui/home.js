@@ -111,11 +111,11 @@
         '博士自带护佑光环但生命有限，内鬼阵营则会沿途伏击截杀。'
     },
     boss: {
-      rooms: ['bridge', 'med', 'armory'],
+      rooms: ['bridge', 'warehouse', 'ecosys', 'fun', 'engine', 'med', 'armory', 'power', 'cam', 'transit'],
       what: 'all', acc: '#E0574F',
-      note: '<h4>头目围剿 · PvE 合作 Boss 战（Demo）</h4>' +
-        '玩家与 AI 队友协作围剿 1 名强 AI「原型异形」！善用舱内掩体规避扫射弹幕，' +
-        '依次推进 <b>P1 猎影初现 → P2 核心过载 → P3 舱室决战</b> 三阶段轻剧情并击败头目。'
+      note: '<h4>头目模式 · 全船样本怪围剿（原型）</h4>' +
+        '15 名船员（含玩家）全部编入围剿小队！<b>中央会议室</b>驻守唯一 <b>大头目「虚空议长」</b>，' +
+        '其余 9 个房间各驻守 1 只 <b>小头目</b>。当前为可进入的样本怪原型版本，后续可继续打磨技能、掉落与剧情。'
     }
   };
   var modeHighlightActive = false;
