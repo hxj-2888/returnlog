@@ -1704,6 +1704,7 @@
         if (owner && ctx.addStat) ctx.addStat(owner, kPts, 'k', 1);
         if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
         if (ctx.grantAssists) ctx.grantAssists(tg, owner);
+        if (ctx.pushKillFeed) ctx.pushKillFeed(owner, tg, 'grenade');
         if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
           ctx.pushCombatFeedback('kill', '手雷击倒 ' + tg.name + (dmg >= 2 ? '（中心爆破）' : '') + ' · +' + (dPts + kPts) + ' 分');
         }

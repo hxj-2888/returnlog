@@ -2699,6 +2699,89 @@
         }
         ctx.restore();
       }
+      /* 左上角实时竞技击杀播报（仅非推理模式：人鬼 / 生化 / 全部扩展对抗模式） */
+      if(G.arenaFeed&&G.arenaFeed.length&&(G.brawlMode||G.bioMode||G.extMode)){
+        if(!global._skFeedIcons){
+          global._skFeedIcons={
+            gun:Object.assign(new Image(),{src:'assets/icon-gun.webp'}),
+            knife:Object.assign(new Image(),{src:'assets/icon-knife.webp'}),
+            grenade:Object.assign(new Image(),{src:'assets/grenade-sprite.webp'})
+          };
+        }
+        const _fi=global._skFeedIcons;
+        // 动态避让左上角 HUD / 蓝队框框底部，留 14px 呼吸间距
+        let fy0=152;
+        try{
+          const _hudEl=document.getElementById('hud')||document.querySelector('.hud')||document.querySelector('#top-left');
+          if(_hudEl){
+            const _hr=_hudEl.getBoundingClientRect();
+            if(_hr&&_hr.bottom>40&&_hr.bottom<innerHeight*0.45)fy0=Math.max(118,Math.ceil(_hr.bottom)+14);
+          }
+        }catch(_){}
+        const fx0=16, rowH=26, gap=6;
+        ctx.save();
+        ctx.font='700 12px system-ui';
+        ctx.textBaseline='middle';
+        for(let ai=G.arenaFeed.length-1;ai>=0;ai--){
+          const it=G.arenaFeed[ai];
+          it.t-=d;
+          it.age=(it.age||0)+d;
+          if(it.t<=0){G.arenaFeed.splice(ai,1);continue;}
+        }
+        for(let ai=0;ai<G.arenaFeed.length;ai++){
+          const it=G.arenaFeed[ai];
+          // 入场弹性滑入（0..0.22s）+ 退场渐隐左滑（最后 0.55s）
+          const inP=Math.min(1,(it.age||0)/0.22);
+          const easeIn=1-Math.pow(1-inP,3);
+          const outP=it.t<0.55?Math.max(0,it.t/0.55):1;
+          const slideX=(1-easeIn)*-38-(1-outP)*18;
+          const al=Math.min(1,inP*1.6)*outP;
+
+          const icKey=it.weapon==='grenade'?'grenade':((it.weapon==='knife'||it.weapon==='throw')?'knife':'gun');
+          const icImg=_fi[icKey];
+          const icOk=!!(icImg&&icImg.complete&&icImg.naturalWidth>0);
+          const iW=icOk?20:14;
+          const kW=ctx.measureText(it.kName).width;
+          const vW=ctx.measureText(it.vName).width;
+          const padL=11, padR=11, sp=8;
+          const bw=padL+kW+sp+iW+sp+vW+padR;
+          const bx=fx0+slideX;
+          const by=fy0+ai*(rowH+gap);
+
+          ctx.globalAlpha=al;
+          ctx.fillStyle=it.isMe?'rgba(30,24,14,.92)':'rgba(15,23,42,.84)';
+          ctx.strokeStyle=it.isMe?'rgba(250,204,21,.92)':'rgba(148,163,184,.36)';
+          ctx.lineWidth=it.isMe?1.6:1.0;
+          ctx.beginPath();
+          if(ctx.roundRect)ctx.roundRect(bx,by,bw,rowH,6);
+          else ctx.rect(bx,by,bw,rowH);
+          ctx.fill();
+          ctx.stroke();
+
+          // 左侧阵营色竖条
+          ctx.fillStyle=it.kCol||'#5AA9FF';
+          ctx.fillRect(bx,by+4,3,rowH-8);
+
+          const cy=by+rowH/2+0.5;
+          let cx=bx+padL;
+          ctx.textAlign='left';
+          ctx.fillStyle=it.kCol||'#5AA9FF';
+          ctx.fillText(it.kName,cx,cy);
+          cx+=kW+sp;
+          if(icOk){
+            const s=icKey==='gun'?21:19;
+            ctx.drawImage(icImg,cx+(iW-s)/2,cy-s/2,s,s);
+          }else{
+            const wFallback=icKey==='grenade'?'雷':(icKey==='knife'?'刀':'枪');
+            ctx.fillStyle=icKey==='grenade'?'#FACC15':(icKey==='knife'?'#FB923C':'#CBD5E1');
+            ctx.fillText(wFallback,cx,cy);
+          }
+          cx+=iW+sp;
+          ctx.fillStyle=it.vCol||'#FF6B61';
+          ctx.fillText(it.vName,cx,cy);
+        }
+        ctx.restore();
+      }
       if(G.msgT>0){G.msgT-=d;
         const _mToast=document.documentElement.dataset.mobile==='1';
         if(!(_mToast&&document.documentElement.dataset.mapOpen==='1')){

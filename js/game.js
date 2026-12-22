@@ -627,7 +627,7 @@
           for(let k=0;k<24;k++){ if(observerVisionAt(e.x,e.y,al,k*Math.PI/12,x,y))return true; }
           return false;
         },
-        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, d2seg, SND, recordAssistDmg, grantAssists, scoreDmgFor, scoreKillFor, doorBlockedSegment,
+        findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, pushKillFeed, d2seg, SND, recordAssistDmg, grantAssists, scoreDmgFor, scoreKillFor, doorBlockedSegment,
         isHostile(a,b){
           if(!a||!b||a===b)return false;
           if(G&&G.ffaMode)return true;
@@ -2600,6 +2600,8 @@
           addStat(killer,_dPts+_kPts,'dmg',1);
           addStat(killer,0,'k',1);
           addStat(v,0,'d',1);
+          grantAssists(v,killer);
+          pushKillFeed(killer,v,'knife');
           if(!G.spectMode&&killer===G.me)pushCombatFeedback('kill','击倒 '+v.name+' · +'+(_dPts+_kPts)+' 分');
         }
         /* 濒死致盲（2026-12-15）：被击倒者无法分辨攻击者身份（不写 saw_knife_self / trustCert / markMate） */
@@ -3843,6 +3845,7 @@
         pushCombatFeedback('kill','飞刀击倒 '+v.name);
         toast('飞刀命中 '+v.name+'！');
       }
+      pushKillFeed(killer,v,'throw');
       return true;
     }
     function throwKnife(thrower,ang){
@@ -4057,6 +4060,7 @@
         addStat(shooter,0,'k',1);
         addStat(tg,0,'d',1);
         grantAssists(tg,shooter);
+        pushKillFeed(shooter,tg,'gun');
         if(!G.spectMode&&shooter===G.me)pushCombatFeedback('kill','击倒 '+tg.name+' · +'+(_dPts+_kPts)+' 分');
       }
       if(G.bioMode&&tg.alien)_bioZombieEvoGain(tg,1);
@@ -4470,6 +4474,33 @@
       G.killFeed=G.killFeed||[];
       G.killFeed.unshift({text:String(text||''),kind:isKill?'kill':'hit',col:col||(isKill?'#FF6B61':'#FDE68A'),t:isKill?3.0:2.0,dur:isKill?3.0:2.0});
       if(G.killFeed.length>3)G.killFeed.length=3;
+    }
+    /* 左上角实时竞技击杀播报（仅非推理模式：人鬼/生化/全部扩展对抗模式） */
+    function pushKillFeed(killer,victim,weapon){
+      if(!G||G.simMode)return;
+      if(!G.brawlMode&&!G.bioMode&&!G.extMode)return;
+      const kName=killer?(killer._isVip?'博士':(killer.name||'未知')):'环境';
+      const vName=victim?(victim._isVip?'博士':(victim.name||'未知')):'目标';
+      const campColor=a=>{
+        if(!a)return '#94A3B8';
+        if(a._isBoss||a.isMob)return '#FACC15';
+        if(a._isVip)return '#FBBF24';
+        if(a.alien)return '#FF6B61';
+        return '#5AA9FF';
+      };
+      const isMe=!!(G.me&&!G.spectMode&&(killer===G.me||victim===G.me));
+      G.arenaFeed=G.arenaFeed||[];
+      G.arenaFeed.unshift({
+        kName, vName,
+        kCol:campColor(killer),
+        vCol:campColor(victim),
+        weapon:weapon||'gun',
+        isMe,
+        age:0,
+        t:5.0,
+        dur:5.0
+      });
+      if(G.arenaFeed.length>5)G.arenaFeed.length=5;
     }
     function scoreDmgFor(attacker,victim,dealt){
       const SC=SKSanity.SCORE||{};
