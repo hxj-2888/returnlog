@@ -24,7 +24,7 @@
 
   global.SKConfig = Object.freeze({
     name: '新返航录',
-    version: '返航录V2.5.5',
+    version: '返航录V2.5.6',
     build: '2026-12-22',
     license: 'MIT',
     repos: Object.freeze({

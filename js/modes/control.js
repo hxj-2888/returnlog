@@ -36,7 +36,7 @@
       routeBans: Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'ecosys'], ['armory', 'fun'], ['med', 'armory'], ['warehouse', 'bridge']],
       zones: src.zones || {},
       scorePerSec: src.scorePerSec != null ? src.scorePerSec : 1,
-      respawnSec: src.respawnSec != null ? src.respawnSec : 7,
+      respawnSec: src.respawnSec != null ? src.respawnSec : 5,
       spawns: src.spawns || {},
       spawnSafeDist: src.spawnSafeDist != null ? src.spawnSafeDist : 6,
       spawnSpacing: src.spawnSpacing != null ? src.spawnSpacing : 0.9,
@@ -1494,22 +1494,40 @@
       c.fillText(label, px + pw / 2, py + ph / 2 + 0.5);
     }
 
-    /* 提示行：预警下一个热点 / 加时骤死 */
+    /* 提示行：加时骤死 / 即将转移 / 实时热点状态 + 玩家状态 */
+    c.font = '600 10.5px system-ui';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
     if (st.timeLeft <= 0) {
-      c.font = '600 10.5px system-ui';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
       c.fillStyle = '#F0C674';
       c.fillText('加时骤死 · 下一分获胜', x0 + w / 2, y0 + 66);
     } else if (st.hotT <= cfg.hotspotWarnSec) {
       var nxt = pts[(st.hotIdx + 1) % n];
       if (nxt) {
-        c.font = '600 10.5px system-ui';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
         c.fillStyle = '#F0C674';
         c.fillText('即将转移 → ' + (nxt.name || nxt.id) + '（' + Math.ceil(st.hotT) + 's）', x0 + w / 2, y0 + 66);
       }
+    } else {
+      var hN = hot.humN | 0, aN = hot.aliN | 0;
+      var stCol = '#9FB0C4';
+      var stTxt = '◆ 热点无人占领 · 前往抢点';
+      if (hot.contested) {
+        stCol = '#F0C674';
+        stTxt = '◆ 热点争夺中（蓝 ' + hN + ' : ' + aN + ' 红）· 双方停分';
+      } else if (hot.controller === 'human') {
+        stCol = '#5AA9FF';
+        stTxt = '◆ 蓝队控点 +1/s（蓝 ' + hN + ' : 0 红）';
+      } else if (hot.controller === 'alien') {
+        stCol = '#E0574F';
+        stTxt = '◆ 红队控点 +1/s（0 : ' + aN + ' 红）';
+      }
+      if (!G.spectMode && G.me && G.me.alive && !G.me.downed) {
+        if (G.me._lootTarget != null) stTxt += ' · 搜刮中';
+        else if (inHotspot(rc, hot, G.me)) stTxt += ' · 已入点';
+        else if ((G.me._pipeCD || 0) > 0) stTxt += ' · 管道' + Math.ceil(G.me._pipeCD) + 's';
+      }
+      c.fillStyle = stCol;
+      c.fillText(stTxt, x0 + w / 2, y0 + 66);
     }
 
     /* 玩家倒地复活倒计时提示 */
