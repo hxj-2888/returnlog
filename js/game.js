@@ -454,7 +454,7 @@
           ag._brawlBulletT=BIOC.bulletRegenBaseSec||10;
           ag._brawlRevivesLeft=0;ag._brawlRespawnT=null;ag._brawlRespawnPt=null;
           ag._brawlKillProg=0;ag._brawlInvulnT=0;ag._brawlAimT=0;ag._brawlAimTgt=null;
-          ag._brawlEvo=0;ag._brawlEvoT1=false;ag._brawlEvoDone=false;ag._brawlHp=1;ag._brawlHpMax=1;
+          ag._brawlEvo=0;ag._brawlEvoT1=false;ag._brawlEvoDone=false;ag._brawlHp=(BIOC.hpBase||100);ag._brawlHpMax=(BIOC.hpBase||100);
           ag._brawlSupplyCD=0;ag._brawlShield=0;ag._brawlSwingCD=0;ag._brawlThrowCD=0;
           ag._knifeCharge=null;ag._brawlDashCD=0;ag._brawlDashT=0;
           ag._brawlUlt=false;ag._brawlUltSlashCD=0;ag._brawlBurst=null;ag._brawlBurstCD=0;ag._brawlBioSpeed=false;
@@ -474,7 +474,7 @@
             ag._brawlMedT=BRW.medRegenSec||20;
             ag._brawlRevivesLeft=1;
             ag._brawlKillProg=0;ag._brawlInvulnT=0;ag._brawlAimT=0;ag._brawlAimTgt=null;
-            ag._brawlEvo=0;ag._brawlEvoT1=false;ag._brawlEvoDone=false;ag._brawlHp=1;ag._brawlHpMax=1;
+            ag._brawlEvo=0;ag._brawlEvoT1=false;ag._brawlEvoDone=false;ag._brawlHp=(BRW.hpBase||100);ag._brawlHpMax=(BRW.hpBase||100);
             ag._brawlRespawnT=null;ag._brawlSupplyCD=0;
             ag.knife=0;
             hIdx++;
@@ -485,6 +485,7 @@
             ag.bullet=0;ag.knife=1;ag.knifeCD=0;
             ag._brawlRespawnT=null;ag._brawlRespawnPt=null;ag._brawlThrowCD=0;ag._knifeCharge=null;
             ag._brawlEvo=0;ag._brawlShield=0;ag._brawlSwingCD=0;ag._brawlSupplyCD=0;
+            ag._brawlHp=(BRW.hpBase||100);ag._brawlHpMax=(BRW.hpBase||100);
             ag._brawlDashCD=0;ag._brawlDashT=0;
             aIdx++;
           }
@@ -1218,7 +1219,10 @@
       if(!G||G.meet||G.over||G.inspect||G.camView||G.sabPick)return false;
       const me=G.me;
       if(!me.alive||me.downed||me.detained||(me.stunT||0)>0)return false;
-      if(!me.alien&&!G.designMode&&G.extMode!=='control'){toast('管道口：你没有能力打开它');return false;}
+      if(!me.alien&&!G.designMode&&G.extMode!=='control'){
+        toast(G.extMode==='escort' ? '只有伏击手能使用管道' : (G.extMode ? '该模式不能使用管道' : '只有内鬼能使用管道'));
+        return false;
+      }
       if(!from)from=nearPipe(me);
       if(!from){toast('要站在管道口才能钻地道');return false;}
       /* 2026-11-03 用户裁定"AI 与玩家数值完全一致"：钻管道的冷却两边同一个数。
@@ -1845,7 +1849,9 @@
       if(!victim||!victim._assistLog)return 0;
       const now=performance.now();
       const winMs=10000;
-      const aPts=(SKSanity.SCORE&&SKSanity.SCORE.assist)||3;
+      const aPts=(G&&G.extMode==='control'&&SKSanity.SCORE&&SKSanity.SCORE.controlAssist!=null)
+        ? SKSanity.SCORE.controlAssist
+        : ((SKSanity.SCORE&&SKSanity.SCORE.assist)||3);
       let count=0;
       for(const k in victim._assistLog){
         const idx=parseInt(k,10);
@@ -2555,16 +2561,18 @@
             if(!G.spectMode&&v===G.me)toast('无敌中，免疫本次刀击！');
             continue;
           }
-          if((v._brawlHp|0)>1){
-            v._brawlHp=(v._brawlHp|0)-1;
+          const brwHpMax=v._brawlHpMax||(SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100;
+          const brwKDmg=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeDmg)||100;
+          const brwRes=SKSanity.hpDamage(v._brawlHp==null?brwHpMax:v._brawlHp,brwKDmg,brwHpMax);
+          v._brawlHp=brwRes.hp;
+          if(!brwRes.dead){
             v._brawlInvulnT=1.0;
-            addStat(killer,SC.dmg||2,'dmg',1);
-            if(!G.spectMode&&killer===G.me)pushCombatFeedback('hit','刀击命中 '+v.name+'（剩 '+v._brawlHp+' 血）');
+            addStat(killer,scoreDmgFor(killer,v,brwRes.dealt),'dmg',brwRes.dealt);
+            if(!G.spectMode&&killer===G.me)pushCombatFeedback('hit','刀击命中 '+v.name+' -'+brwRes.dealt+'（剩 '+v._brawlHp+' 血）');
             G.fx.push({type:'blood',x:v.x,y:v.y,t:0.7,dur:0.7,ang:vang});
-            if(!G.spectMode&&v===G.me)toast('受到刀击！剩余血量 '+v._brawlHp+'/'+(v._brawlHpMax||2)+'（1s 短暂无敌）');
+            if(!G.spectMode&&v===G.me)toast('受到刀击 -'+brwRes.dealt+'！剩余血量 '+v._brawlHp+'/'+brwHpMax+'（1s 短暂无敌）');
             continue;
           }
-          v._brawlHp=0;
           if(G.bioMode){
             anyHit=true;hitList.push(v);
             bioInfectVictim(killer,v,vang);
@@ -2576,29 +2584,33 @@
           if(!G.spectMode&&killer===G.me)toast((v._isVip?'博士':'目标')+' 处于无敌保护中！');
           continue;
         }
-        if(G.extMode&&(v._extHp|0)>1){
-          const vipKDmg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.vipKnifeDmg!=null)?SKSanity.MODES_EXT.escort.vipKnifeDmg:1;
-          const kDmg=v._isVip?vipKDmg:1;
-          const dealt=Math.min(v._extHp|0,kDmg);
-          v._extHp=Math.max(0,(v._extHp|0)-dealt);
+        let _extKnifeDealt=0;
+        if(G.extMode&&v._extHp!=null){
+          const extCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT[G.extMode])||{};
+          const vipKDmg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.vipKnifeDmg!=null)?SKSanity.MODES_EXT.escort.vipKnifeDmg:50;
+          const kDmg=v._isVip?vipKDmg:(extCfg.knifeDmg!=null?extCfg.knifeDmg:50);
+          const hpMaxK=v._extHpMax||100;
+          const kRes=SKSanity.hpDamage(v._extHp,kDmg,hpMaxK);
+          v._extHp=kRes.hp;
+          _extKnifeDealt=kRes.dealt;
           if(G.extMode==='escort'&&v._isVip){
             v._vipSlowT=Math.min(3.0,Math.max(0,v._vipSlowT||0)+2.0);
           }
-          const _ptsK=scoreDmgFor(killer,v,dealt);
-          addStat(killer,_ptsK,'dmg',dealt);
+          const _ptsK=scoreDmgFor(killer,v,kRes.dealt);
+          addStat(killer,_ptsK,'dmg',kRes.dealt);
           G.fx.push({type:'slash',x:v.x,y:v.y,t:0.5,dur:0.5,ang:vang,by:killer.i});
           G.fx.push({type:'blood',x:v.x,y:v.y,t:0.85,dur:0.85,ang:vang});
           setAct(v,'hurt',0.45,{ang:vang});
-          if(v._extHp>0){
+          if(!kRes.dead){
             anyHit=true;
             if(!G.spectMode&&killer===G.me){
               const _slowTag=v._isVip?(' · 减速50% '+v._vipSlowT.toFixed(1)+'s'):'';
-              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+dealt+'（+'+_ptsK+' 分）'+_slowTag,v._isVip?'#FB923C':'#FDE68A');
+              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+'（+'+_ptsK+' 分）'+_slowTag,v._isVip?'#FB923C':'#FDE68A');
               toast(v._isVip
-                ? ('重创博士 -'+dealt+' 血（剩余 '+v._extHp+'/'+(v._extHpMax||20)+'）'+_slowTag)
-                : ('斩伤 '+v.name+' -'+dealt+' 血（剩余 '+v._extHp+'/'+(v._extHpMax||2)+'）'));
+                ? ('重创博士 -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）'+_slowTag)
+                : ('斩伤 '+v.name+' -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）'));
             }else if(!G.spectMode&&v===G.me){
-              toast('受到刀击！剩余血量 '+v._extHp+'/'+(v._extHpMax||2));
+              toast('受到刀击 -'+kRes.dealt+'！剩余血量 '+v._extHp+'/'+hpMaxK);
             }
             continue;
           }
@@ -2606,9 +2618,10 @@
         anyHit=true;
         hitList.push(v);
         {
-          const _dPts=scoreDmgFor(killer,v,1);
+          const _kDmgAmt=_extKnifeDealt>0?0:(G.brawlMode?((SKSanity.BRAWL&&SKSanity.BRAWL.knifeDmg)||100):1);
+          const _dPts=_kDmgAmt>0?scoreDmgFor(killer,v,_kDmgAmt):0;
           const _kPts=scoreKillFor(killer,v);
-          addStat(killer,_dPts+_kPts,'dmg',1);
+          addStat(killer,_dPts+_kPts,_kDmgAmt>0?'dmg':null,_kDmgAmt);
           addStat(killer,0,'k',1);
           addStat(v,0,'d',1);
           grantAssists(v,killer);
@@ -2835,7 +2848,7 @@
         if(v&&v.downed&&v.alive&&v.draggedBy==null){
           const stun=(G.brawlMode)?0:((SKSanity.STAND&&SKSanity.STAND.reviveStun!=null)?SKSanity.STAND.reviveStun:6);
           v.downed=false;v.downAt=0;v.killedBy=null;a.medkit=Math.max(0,(a.medkit|0)-1);
-          if(G.brawlMode&&!v.alien)v._brawlHp=v._brawlHpMax||1;
+          if(G.brawlMode&&!v.alien)v._brawlHp=v._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);
           v.stunT=stun;v.path=null;v.moving=false;
           v.woundCause=null;v.downRoom=null;v.downX=null;v.downY=null;v.searched=false;
           G.fx.push({type:'heal',x:v.x,y:v.y,t:1.2,dur:1.2});
@@ -3045,8 +3058,11 @@
       const maxInf=Math.max(0,...list.map(x=>x.st.infect||0));
       const maxRev=Math.max(0,...list.map(x=>x.st.revive||0));
       const maxCr=Math.max(0,...list.map(x=>x.st.crate||0));
+      const maxSite=Math.max(0,...list.map(x=>(x.a&&x.a._siteScore)|0));
       const minD=Math.min(...list.map(x=>x.st.d||0));
       const halfN=Math.ceil(list.length/2);
+      const dmgTitleMin=(G.extMode||G.brawlMode)?100:3;
+      const _miScore=G.extMode?_extImpl():null;
       const tbl=document.createElement('table');
       tbl.style.cssText='width:100%;border-collapse:collapse;font-size:11.5px;text-align:left';
       tbl.innerHTML='<thead><tr style="color:#8EA0B5;border-bottom:1px solid #263244">'+
@@ -3088,11 +3104,17 @@
         if(st.voteOk)extras.push('中'+st.voteOk);
         const badges=[];
         if(idx===0&&st.score>0)badges.push('MVP');
-        else if(maxDmg>=3&&st.dmg===maxDmg)badges.push('输出王');
-        else if(maxInf>=2&&st.infect===maxInf)badges.push('感染王');
-        else if(maxRev>=2&&st.revive===maxRev)badges.push('救世主');
-        else if(maxCr>=3&&st.crate===maxCr)badges.push('物资官');
-        else if(idx<halfN&&st.d===minD&&st.score>0)badges.push('不死鸟');
+        if(_miScore&&_miScore.badgeFor){
+          const mb=_miScore.badgeFor(_extCtx(),a,st,{idx,maxDmg,maxInf,maxRev,maxCr,maxSite,minD,halfN});
+          if(mb&&badges.indexOf(mb)<0)badges.push(mb);
+        }
+        if(!badges.length){
+          if(maxDmg>=dmgTitleMin&&st.dmg===maxDmg)badges.push('输出王');
+          else if(maxInf>=2&&st.infect===maxInf)badges.push('感染王');
+          else if(maxRev>=2&&st.revive===maxRev)badges.push('救世主');
+          else if(maxCr>=3&&st.crate===maxCr)badges.push('物资官');
+          else if(idx<halfN&&st.d===minD&&st.score>0)badges.push('不死鸟');
+        }
         const tr=document.createElement('tr');
         const isMe=(!G.spectMode&&a===G.me);
         tr.style.cssText='border-bottom:1px solid rgba(42,54,72,.45);'+(isMe?'background:rgba(240,198,116,.12);font-weight:600':'');
@@ -3112,7 +3134,26 @@
     }
     function renderEndTables(){
       renderScoreboard();
-      const ids=document.getElementById('e-ids'), vs=document.getElementById('e-votes');
+      const ids=document.getElementById('e-ids'), vs=document.getElementById('e-votes'), scBox=document.getElementById('e-score');
+      /* 2026-12-23 文案分模式收口：身份 / 投票两块是社交推理（经典局 / 盲鬼局）专属；
+         非推理模式优先读模式 endMeta，隐藏身份与投票块并将纵向空间让给战绩单 */
+      const _miEnd=G.extMode?_extImpl():null;
+      const _endMeta=(_miEnd&&_miEnd.endMeta)?_miEnd.endMeta(_extCtx(),!!G.overWin,G.overWhy):null;
+      const socialClassic = _endMeta ? (!_endMeta.hideIdentity && !_endMeta.hideVotes) : (!G.extMode && !G.brawlMode && !G.bioMode);
+      const showIds = _endMeta ? !_endMeta.hideIdentity : socialClassic;
+      const showVotes = _endMeta ? !_endMeta.hideVotes : socialClassic;
+      const hideBlk = (el, show) => {
+        if (!el || !el.closest) return;
+        const blk = el.closest('.eblk');
+        if (blk) blk.style.display = show ? '' : 'none';
+      };
+      hideBlk(ids, showIds); hideBlk(vs, showVotes);
+      if (scBox) scBox.style.maxHeight = (!showIds && !showVotes) ? '58vh' : '260px';
+      if (!showIds && !showVotes) {
+        if (ids) ids.innerHTML = '';
+        if (vs) vs.innerHTML = '';
+        return;
+      }
       /* 击杀方式必须分枪/刀（2026-11-20 用户裁定）：枪致死写「枪击」，
          刀致死才写「刀击」。`bled` 是濒死拖到天亮失血，伤口来源仍记在 woundCause 上，
          所以它也要按那一刀/那一枪来写，不能笼统说成「死亡」。 */
@@ -3164,6 +3205,84 @@
         }
       }
     }
+    /* 2026-12-23 结算文案按模式收口：标题与摘要不再让经典「人类/内鬼」「维修/夜/幽灵修故障」串到别的模式 */
+    function modeEndTitle(win){
+      if (G.extMode) {
+        const _mi = _extImpl();
+        if (_mi && _mi.endMeta) {
+          const em = _mi.endMeta(_extCtx(), !!win, G.overWhy);
+          if (em && em.title) return em.title;
+        }
+      }
+      if (G.extMode === 'control') return win ? '蓝队胜利' : '红队胜利';
+      if (G.extMode === 'escort') return win ? '护卫方胜利' : '伏击方胜利';
+      if (G.extMode === 'extract') return win ? '撤离成功' : '撤离失败';
+      if (G.extMode === 'escape') return win ? '幸存者胜利' : '猎手胜利';
+      if (G.extMode === 'br') return win ? '失压大乱斗 · 胜利' : '失压大乱斗 · 结束';
+      if (G.extMode === 'boss') return win ? '围剿成功' : '围剿失败';
+      if (G.bioMode) return win ? '人类胜利' : '僵尸胜利';
+      if (G.brawlMode) return win ? '人类胜利' : '内鬼胜利';
+      return win ? '人类胜利' : '内鬼胜利';
+    }
+    function modeEndSummary(win, why){
+      if (G.extMode) {
+        const _mi = _extImpl();
+        if (_mi && _mi.endMeta) {
+          const em = _mi.endMeta(_extCtx(), !!win, why);
+          if (em && em.summary) return em.summary;
+        }
+      }
+      const st = G.modeState || {};
+      const base = String(why || '');
+      if (G.extMode === 'control') {
+        const c0 = (SKSanity.MODES_EXT && SKSanity.MODES_EXT.control) || {};
+        const total = c0.durSec || 480;
+        const used = Math.max(0, Math.round(total - (st.timeLeft || 0)));
+        return base + ' · 蓝队 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 红队 · 用时 ' + used + 's';
+      }
+      if (G.extMode === 'escort') {
+        const c0 = (SKSanity.MODES_EXT && SKSanity.MODES_EXT.escort) || {};
+        let vip = null;
+        for (let i = 0; i < G.agents.length; i++) if (G.agents[i] && G.agents[i]._isVip) { vip = G.agents[i]; break; }
+        const hp = vip ? Math.max(0, vip._extHp | 0) : 0;
+        const hpMax = vip ? Math.max(1, vip._extHpMax || c0.vipHp || 50) : (c0.vipHp || 50);
+        return base + ' · 博士 ' + hp + '/' + hpMax + ' · 巡检 ' + Math.round((st.vipProg || 0) * 100) + '%';
+      }
+      if (G.extMode === 'extract') {
+        return base + ' · 成功撤离 ' + (st.extractedCount || 0) + ' 人 · 你的物资 $' + ((G.me && G.me._bagVal) || 0);
+      }
+      if (G.extMode === 'escape') {
+        return base + ' · 已逃生 ' + (st.escapedCount | 0) + ' 人 · 应急电闸 ' + (st.breakersDone | 0) + '/' + (st.breakerNeed || 2);
+      }
+      if (G.extMode === 'br') {
+        const alive = G.agents.filter(function (a) { return a.alive && !a.downed; }).length;
+        return base + ' · 存活 ' + alive + '/' + G.agents.length + ' · 用时 ' + Math.round(st.elapsed || 0) + 's';
+      }
+      if (G.extMode === 'boss') {
+        let aliveMobs = 0, totalMobs = 0;
+        const mobs = st.mobs || [];
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+          if (!m) continue;
+          totalMobs++;
+          if (m.alive) aliveMobs++;
+        }
+        return base + ' · 已清除 ' + (totalMobs - aliveMobs) + '/' + totalMobs + ' 目标 · 用时 ' + Math.round(st.elapsed || 0) + 's';
+      }
+      if (G.bioMode) {
+        const el = G.brawlEndless ? Math.max(0, Math.floor(G.brawlT || 0))
+          : Math.max(0, Math.round((G.brawlDur || 90) - (G.brawlT || 0)));
+        return base + ' · 存活 ' + el + 's';
+      }
+      if (G.brawlMode) {
+        return base + ((G.brawlKills | 0) > 0 ? (' · 总击倒 ' + (G.brawlKills | 0) + ' 次') : '')
+          + (G.brawlEndless ? (' · 无尽守卫已坚持 ' + Math.floor(G.brawlT || 0) + 's') : '');
+      }
+      const stt = G.stats || {};
+      return base + ' · 维修 ' + G.prog + '/' + WIN_PTS + ' · 第 ' + G.night + ' 夜'
+        + ' · 无人机救治 ' + (stt.medbotRevives || 0) + ' 次 · 幽灵任务 ' + (stt.ghostTasks || 0) + ' 个'
+        + ' · 幽灵修故障 ' + (stt.ghostFixes || 0) + ' 次';
+    }
     function endGame(win,why){
       if(G.over)return;
       G.over=true; G.overWhy=why; G.overWin=!!win;
@@ -3179,16 +3298,8 @@
       document.getElementById('end').classList.remove('hide');
       /* 结算卡同样要给 DEV / 旁观横栏让位，否则标题被压住（T3） */
       if(!G.simMode)syncDevUi();
-      document.getElementById('e-t').textContent=win?'人类胜利':'内鬼胜利';
-      /* 结算摘要：乱斗/生化模式隐藏无关经典统计项，只显示本模式核心信息 */
-      if(G.brawlMode){
-        document.getElementById('e-s').textContent=why+((G.brawlKills|0)>0?(' · 总击倒 '+(G.brawlKills|0)+' 次'):'');
-      }else{
-        const st=G.stats||{};
-        document.getElementById('e-s').textContent=why+' · 维修 '+G.prog+'/'+WIN_PTS+' · 第 '+G.night+' 夜'
-          +' · 无人机救治 '+(st.medbotRevives||0)+' 次 · 幽灵任务 '+(st.ghostTasks||0)+' 个'
-          +' · 幽灵修故障 '+(st.ghostFixes||0)+' 次';
-      }
+      document.getElementById('e-t').textContent=modeEndTitle(!!win);
+      document.getElementById('e-s').textContent=modeEndSummary(!!win,why);
       if(win)SND.win(); else SND.lose();
       finalizeScores(!!win);
       if(!G.simMode)renderEndTables();          /* 批量模拟不碰 DOM */
@@ -3369,6 +3480,10 @@
         const _miR=_extImpl();
         if(_miR&&_miR.onAltDown){e.preventDefault();_miR.onAltDown(_extCtx(),me);return;}
       }
+      if(e.button===0&&G.extMode){
+        const _miL=_extImpl();
+        if(_miL&&_miL.onPrimaryDown&&_miL.onPrimaryDown(_extCtx(),me)){e.preventDefault();return;}
+      }
       if(CONTROL_MODE!=='wasd')return;
       if(e.button===0){e.preventDefault();_wasdShootDown(false);}
       else if(e.button===2){e.preventDefault();_wasdAttackDown(false);}
@@ -3378,6 +3493,10 @@
       if(e.button===2&&G.extMode){
         const _miR=_extImpl();
         if(_miR&&_miR.onAltUp){_miR.onAltUp(_extCtx(),G.me);return;}
+      }
+      if(e.button===0&&G.extMode){
+        const _miL=_extImpl();
+        if(_miL&&_miL.onPrimaryUp&&_miL.onPrimaryUp(_extCtx(),G.me))return;
       }
       if(CONTROL_MODE!=='wasd')return;
       if(e.button===0)_wasdShootUp();
@@ -3481,6 +3600,16 @@
       if(G.paused)return;
       if(k==='r'){tryReport();return;}
       if(k==='m'){SND.setOn(!SND.isOn());toast(SND.isOn()?'音效：开':'音效：关');return;}
+      /* PC 端 1-5 战术武器/道具槽位切换框架 */
+      if(/^[1-5]$/.test(k)){
+        const slotNum=+k;
+        if(G.extMode){
+          const _miS=_extImpl();
+          if(_miS&&_miS.onSlotKey){e.preventDefault();_miS.onSlotKey(_extCtx(),G.me,slotNum);return;}
+        }
+        if(G.me){G.me._activeSlot=slotNum;}
+        return;
+      }
       /* 2026-12-20 方案 A：双模式统一操作键，区别仅在移动方式（WASD 还是鼠标点击）。
          E 交互 / Q 出刀 / C 搜尸 / X 拖放 / Z 破坏 / 空格 开枪 / F 施救 / R 报告。 */
       if(CONTROL_MODE==='wasd'&&(k==='w'||k==='a'||k==='s'||k==='d')){WASD[k]=true;e.preventDefault();return;}
@@ -3832,19 +3961,22 @@
         if(!G.spectMode&&v===G.me)toast('无敌中，免疫本次飞刀！');
         return false;
       }
-      if((v._brawlHp|0)>1){
-        v._brawlHp=(v._brawlHp|0)-1;
+      const brwHpMax=v._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);
+      const brwTDmg=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeDmg)||100;
+      const tRes=SKSanity.hpDamage(v._brawlHp==null?brwHpMax:v._brawlHp,brwTDmg,brwHpMax);
+      v._brawlHp=tRes.hp;
+      if(!tRes.dead){
         v._brawlInvulnT=1.0;
-        addStat(killer,(SKSanity.SCORE&&SKSanity.SCORE.dmg)||2,'dmg',1);
+        addStat(killer,scoreDmgFor(killer,v,tRes.dealt),'dmg',tRes.dealt);
         G.fx.push({type:'blood',x:v.x,y:v.y,t:0.7,dur:0.7,ang:vang});
-        if(!G.spectMode&&v===G.me)toast('被飞刀击中！剩余血量 '+v._brawlHp+'/'+(v._brawlHpMax||2)+'（1s 短暂无敌）');
+        if(!G.spectMode&&v===G.me)toast('被飞刀击中 -'+tRes.dealt+'！剩余血量 '+v._brawlHp+'/'+brwHpMax+'（1s 短暂无敌）');
         return false;
       }
-      v._brawlHp=0;
       if(G.bioMode){ bioInfectVictim(killer,v,vang); return true; }
       {
         const SC=SKSanity.SCORE||{};
-        addStat(killer,(SC.dmg||2)+(v.alien?(SC.killAlien||6):(SC.killHuman||10)),'dmg',1);
+        const dPts=scoreDmgFor(killer,v,tRes.dealt);
+        addStat(killer,dPts+(v.alien?(SC.killAlien||6):(SC.killHuman||10)),'dmg',tRes.dealt);
         addStat(killer,0,'k',1);
         addStat(v,0,'d',1);
       }
@@ -3886,7 +4018,13 @@
       if(G.over||G.meet||G.inspect)return;
       if(!me.alive){toast('幽灵无法攻击');return;}
       if(me.downed||me.detained||(me.stunT||0)>0)return;
-      if(!me.alien){toast('人类没有刀：按 '+kSht()+' 开枪');return;}
+      if(!me.alien){
+        if(G.extMode==='control'){toast('热点模式是纯枪战：按 '+kSht()+' 开枪');return;}
+        const _nk = G.extMode==='escort' ? (me._isVip?'博士':'护卫')
+          : (G.extMode==='escape' ? '幸存者' : (G.extMode==='extract' ? '搜刮者' : (G.extMode==='br' ? '乱斗者' : (G.extMode==='boss' ? '围剿队员' : '人类'))));
+        toast(_nk+'没有刀：按 '+kSht()+' 开枪');return;
+      }
+      if(G.extMode==='control'){toast('热点模式是纯枪战，没有刀：按 '+kSht()+' 开枪');return;}
       /* 开夜封锁已移除（2026-11-05 用户裁定）：原来 5 秒内不许出刀，
          现在 KNIFE.lockAtStart = 0，夜晚第一秒即可动手。
          判定仍留在**输入层**（玩家按键 / AI 决策），将来若要恢复宽限期
@@ -4038,41 +4176,55 @@
         else if(!G.spectMode&&shooter===G.me)toast(tg.name+' 的突袭护盾抵挡了你的子弹！');
         return true;
       }
-      if(G.extMode&&(tg._extHp|0)>1){
+      let _shotDealt=0;
+      let _shotDmgScored=false;
+      if(G.extMode&&tg._extHp!=null){
+        const extCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT[G.extMode])||{};
         const exEscCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
-        const vipShotDmg=(exEscCfg.vipBulletDmg!=null)?exEscCfg.vipBulletDmg:1;
-        const bDmg=(tg._isVip&&shooter.alien)?vipShotDmg:1;
-        const dealt=Math.min((tg._extHp|0),bDmg);
-        tg._extHp=Math.max(0,(tg._extHp|0)-dealt);
-        const _ptsS=scoreDmgFor(shooter,tg,dealt);
-        addStat(shooter,_ptsS,'dmg',dealt);
+        const vipShotDmg=(exEscCfg.vipBulletDmg!=null)?exEscCfg.vipBulletDmg:50;
+        const bDmg=(tg._isVip&&shooter.alien)?vipShotDmg:(extCfg.bulletDmg!=null?extCfg.bulletDmg:34);
+        const hpMaxS=tg._extHpMax||100;
+        const sRes=SKSanity.hpDamage(tg._extHp,bDmg,hpMaxS);
+        tg._extHp=sRes.hp;
+        _shotDealt=sRes.dealt;
+        _shotDmgScored=true;
+        const _ptsS=scoreDmgFor(shooter,tg,sRes.dealt);
+        addStat(shooter,_ptsS,'dmg',sRes.dealt);
         recordAssistDmg(shooter,tg);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
-        if(tg._extHp>0){
-          if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._extHp+'/'+(tg._extHpMax||tg._extHp));
+        if(!sRes.dead){
+          if(!G.spectMode&&tg===G.me)toast('被击中 -'+sRes.dealt+'！剩余血量 '+tg._extHp+'/'+hpMaxS);
           else if(!G.spectMode&&shooter===G.me){
-            pushCombatFeedback('hit','命中 '+(tg._isVip?'博士':tg.name)+' -'+dealt+'（+'+_ptsS+' 分）',tg._isVip?'#FB923C':'#FDE68A');
-            toast('击中 '+(tg._isVip?'博士':tg.name)+'（-'+dealt+' 血 · 剩 '+tg._extHp+' 血）');
+            pushCombatFeedback('hit','命中 '+(tg._isVip?'博士':tg.name)+' -'+sRes.dealt+'（+'+_ptsS+' 分）',tg._isVip?'#FB923C':'#FDE68A');
+            toast('击中 '+(tg._isVip?'博士':tg.name)+'（-'+sRes.dealt+' 血 · 剩 '+tg._extHp+' 血）');
           }
           return true;
         }
       }
-      if(G.brawlMode&&tg.alien&&(tg._brawlHp|0)>1){
-        tg._brawlHp=(tg._brawlHp|0)-1;
-        addStat(shooter,(SKSanity.SCORE&&SKSanity.SCORE.dmg)||2,'dmg',1);
+      if(G.brawlMode&&tg.alien){
+        const bHpMax=tg._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);
+        const bDmgB=(SKSanity.BRAWL&&SKSanity.BRAWL.bulletDmg)||100;
+        const bRes=SKSanity.hpDamage(tg._brawlHp==null?bHpMax:tg._brawlHp,bDmgB,bHpMax);
+        tg._brawlHp=bRes.hp;
+        _shotDealt=bRes.dealt;
+        _shotDmgScored=true;
+        const _ptsB=scoreDmgFor(shooter,tg,bRes.dealt);
+        addStat(shooter,_ptsB,'dmg',bRes.dealt);
         recordAssistDmg(shooter,tg);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
-        if(!G.spectMode&&tg===G.me)toast('被击中！剩余血量 '+tg._brawlHp+'/'+(tg._brawlHpMax||1));
-        else if(!G.spectMode&&shooter===G.me){
-          pushCombatFeedback('hit','命中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
-          toast('击中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
+        if(!bRes.dead){
+          if(!G.spectMode&&tg===G.me)toast('被击中 -'+bRes.dealt+'！剩余血量 '+tg._brawlHp+'/'+bHpMax);
+          else if(!G.spectMode&&shooter===G.me){
+            pushCombatFeedback('hit','命中 '+tg.name+' -'+bRes.dealt+'（剩 '+tg._brawlHp+' 血）');
+            toast('击中 '+tg.name+'（剩 '+tg._brawlHp+' 血）');
+          }
+          return true;
         }
-        return true;
       }
       {
-        const _dPts=scoreDmgFor(shooter,tg,1);
+        const _dPts=_shotDmgScored?0:scoreDmgFor(shooter,tg,1);
         const _kPts=scoreKillFor(shooter,tg);
-        addStat(shooter,_dPts+_kPts,'dmg',1);
+        addStat(shooter,_dPts+_kPts,_shotDmgScored?null:'dmg',_shotDmgScored?0:1);
         addStat(shooter,0,'k',1);
         addStat(tg,0,'d',1);
         grantAssists(tg,shooter);
@@ -4099,10 +4251,12 @@
         const healKills=BRW.killHealKills||4;
         shooter._brawlKillProg=(shooter._brawlKillProg|0)+1;
         if(shooter._brawlKillProg>=healKills){
-          const hpMax=shooter._brawlHpMax||1;
-          if((shooter._brawlHp|0)<hpMax){
+          const hpMax=shooter._brawlHpMax||(BRW.hpBase||100);
+          const healAmt=BRW.killHealAmt||100;
+          const hRes=SKSanity.hpHeal(shooter._brawlHp==null?hpMax:shooter._brawlHp,healAmt,hpMax);
+          if(hRes.gained>0){
             shooter._brawlKillProg-=healKills;
-            shooter._brawlHp=Math.min(hpMax,(shooter._brawlHp|0)+1);
+            shooter._brawlHp=hRes.hp;
           }
         }
         if(!G.spectMode&&shooter===G.me&&!G.bioMode){
@@ -4520,10 +4674,26 @@
     }
     function scoreDmgFor(attacker,victim,dealt){
       const SC=SKSanity.SCORE||{};
-      const n=Math.max(1,dealt|0);
+      const n=Math.max(0,Math.round(Number(dealt)||0));
+      if(n<=0)return 0;
+      if(G&&G.extMode==='control'){
+        const unit=Math.max(1,SC.controlDmgUnit||50);
+        const pts=SC.controlDmgPts!=null?SC.controlDmgPts:1;
+        return Math.max(0,Math.round((n/unit)*pts));
+      }
       if(G&&G.extMode==='escort'){
-        if(victim&&victim._isVip)return (SC.escortVipDmg!=null?SC.escortVipDmg:4)*n;
-        if(attacker&&attacker.alien)return (SC.escortGuardDmg!=null?SC.escortGuardDmg:1)*n;
+        if(victim&&victim._isVip){
+          const u=Math.max(1,SC.escortVipDmgUnit||50);
+          return Math.max(1,Math.round((n/u)*(SC.escortVipDmg!=null?SC.escortVipDmg:4)));
+        }
+        if(attacker&&attacker.alien){
+          const u=Math.max(1,SC.escortGuardDmgUnit||50);
+          return Math.max(1,Math.round((n/u)*(SC.escortGuardDmg!=null?SC.escortGuardDmg:1)));
+        }
+      }
+      if(G&&(G.extMode||G.brawlMode)){
+        const unit=Math.max(1,SC.dmgUnit||34);
+        return Math.max(1,Math.round((n/unit)*(SC.dmg!=null?SC.dmg:2)));
       }
       return (SC.dmg!=null?SC.dmg:2)*n;
     }

@@ -1046,9 +1046,10 @@
           } else {
             const totalHealSec = cfg.medHealSec != null ? cfg.medHealSec : 10;
             const p1Sec = cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5;
-            const p1Rate = cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1;
-            const p2Rate = cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2;
-            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 50);
+            const p1Rate = cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 50;
+            const p2Rate = cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 100;
+            const tickSec = cfg.medHealTickSec != null ? cfg.medHealTickSec : 0.2;
+            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 2500);
 
             const prevEl = st.medHealElapsed || 0;
             const nextEl = Math.min(totalHealSec, prevEl + dt);
@@ -1056,20 +1057,18 @@
             st.medHealElapsed = nextEl;
             st.medHealT = Math.max(0, totalHealSec - nextEl);
 
-            // 分段回血：前 5s 每秒 +1（共 5 血），后 5s 每秒 +2（共 10 血）
-            const seg1Dt = Math.max(0, Math.min(nextEl, p1Sec) - prevEl);
-            const seg2Dt = Math.max(0, effDt - seg1Dt);
-            st.medHealAcc = (st.medHealAcc || 0) + seg1Dt * p1Rate + seg2Dt * p2Rate;
-
-            let tickHeal = Math.floor(st.medHealAcc + 1e-6);
-            if (tickHeal > 0) {
-              st.medHealAcc = Math.max(0, st.medHealAcc - tickHeal);
-              const curHp = vip._extHp | 0;
-              const nextHp = Math.min(fullHp, curHp + tickHeal);
-              const actual = Math.max(0, nextHp - curHp);
-              vip._extHp = nextHp;
-              st.medHealLastHp = nextHp;
-              st.medHealGained = (st.medHealGained | 0) + actual;
+            // 固定 tick 整数结算，避免浮点尾数
+            st.medHealTickT = (st.medHealTickT || 0) + effDt;
+            while (st.medHealTickT >= tickSec - 1e-6) {
+              st.medHealTickT = Math.max(0, st.medHealTickT - tickSec);
+              const rateNow = (st.medHealElapsed <= p1Sec + 1e-6) ? p1Rate : p2Rate;
+              const tickHeal = Math.max(1, Math.round(rateNow * tickSec));
+              const hRes = global.SKSanity && global.SKSanity.hpHeal
+                ? global.SKSanity.hpHeal(vip._extHp, tickHeal, fullHp)
+                : { hp: Math.min(fullHp, (vip._extHp | 0) + tickHeal), gained: Math.max(0, Math.min(fullHp, (vip._extHp | 0) + tickHeal) - (vip._extHp | 0)) };
+              vip._extHp = hRes.hp;
+              st.medHealLastHp = hRes.hp;
+              st.medHealGained = (st.medHealGained | 0) + hRes.gained;
             }
 
             st.medFxT = (st.medFxT || 0) - dt;
@@ -1677,7 +1676,14 @@
         targetRoom: goalName,
         text: '护送博士巡检全船 · 进度 ' + progPct + '% · 目标 ' + goalName + ' · 博士 ' + hp + '/' + hpMax + ' HP'
           + (burstStr ? (' · ' + burstStr) : '')
-          + ' · ' + statusText
+          + ' · ' + statusText,
+        tip: !G.spectMode && G.me
+          ? (G.me.alien
+            ? '伏击方：沿途伏击博士 · 空格 开枪 · Q 出刀 · E 钻管道/拉闸断电 · 阻止博士完成全船巡检'
+            : '护卫方：贴身护送博士走完全船 10 舱 · 空格 开枪 · E 交互 · 别让博士倒下（医疗间可回血）')
+          : '护送博士走完全船 10 舱并安全返航 · 护卫方守人、伏击方截杀',
+        downedTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生',
+        deadTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生'
       };
     },
 
@@ -1995,14 +2001,13 @@
           if (canShow) {
             const vx = SX(vrx);
             const vy = SY(vry) - 1.75 * VIEW.s;
-            const hpMax = Math.max(1, (vip._extHpMax | 0) || (cfg.vipHp || 50));
-            const hpCur = Math.max(0, Math.min(hpMax, vip._extHp == null ? hpMax : (vip._extHp | 0)));
+            const hpMax = Math.max(1, Math.round(vip._extHpMax || cfg.vipHp || 2500));
+            const hpCur = (global.SKSanity && global.SKSanity.hpClamp)
+              ? global.SKSanity.hpClamp(vip._extHp == null ? hpMax : vip._extHp, hpMax)
+              : Math.max(0, Math.min(hpMax, Math.round(vip._extHp || 0)));
 
-            const pips = hpMax > 24 ? 20 : hpMax;
-            const pipW = pips > 12 ? 4 : (pips > 6 ? 7 : 10);
+            const totalW = 108;
             const pipH = 6;
-            const gap = pips > 12 ? 1.5 : 3;
-            const totalW = pips * pipW + (pips - 1) * gap;
 
             const burstTxt = vip._vipBurst
               ? ('扫射中 剩' + vip._vipBurst.left + '发')
@@ -2017,7 +2022,7 @@
                   ? ('★ 博士 · 巡检中 ' + hpCur + '/' + hpMax)
                   : ('★ 博士 ' + hpCur + '/' + hpMax + ' HP')));
             ctx.font = '700 10px system-ui';
-            const boxW = Math.max(totalW + 10, ctx.measureText(label).width + 14, ctx.measureText(burstTxt).width + 14);
+            const boxW = Math.max(totalW + 14, ctx.measureText(label).width + 14, ctx.measureText(burstTxt).width + 14);
             const bx = vx - totalW / 2;
             const by = vy - 10;
 
@@ -2034,12 +2039,11 @@
             ctx.fillStyle = '#FACC15';
             ctx.fillText(label, vx, by - 8);
 
-            const filledPips = Math.round((hpCur / hpMax) * pips);
-            for (let hi = 0; hi < pips; hi++) {
-              const px = bx + hi * (pipW + gap);
-              ctx.fillStyle = hi < filledPips ? '#FACC15' : 'rgba(51, 65, 85, 0.85)';
-              ctx.fillRect(px, by, pipW, pipH);
-            }
+            const frac = Math.max(0, Math.min(1, hpCur / hpMax));
+            ctx.fillStyle = 'rgba(51, 65, 85, 0.88)';
+            ctx.fillRect(bx, by, totalW, pipH);
+            ctx.fillStyle = frac <= 0.35 ? '#FF6B61' : '#FACC15';
+            ctx.fillRect(bx, by, totalW * frac, pipH);
 
             ctx.font = '600 9px system-ui';
             ctx.fillStyle = vip._vipBurst ? '#FDE047' : ((vip._vipBurstCD || 0) > 0 ? '#FDBA74' : '#4ADE80');

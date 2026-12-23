@@ -93,8 +93,9 @@
       }
     }
     const isEscort = (G.extMode === 'escort');
+    const isBrawlLike = !!(G.brawlMode || G.bioMode);
     /* 2026-12-22 热点争夺（control）：隐藏"维修 x/45"进度行与进度条（由模式自己的顶部 HUD 接管） */
-    const hideProg = !!(extMeta && extMeta.hideProgress);
+    const hideProg = !!(extMeta && extMeta.hideProgress) || isBrawlLike;
     const hudRoot = document.getElementById('hud');
     if (hudRoot) {
       const firstRow = hudRoot.firstElementChild;
@@ -103,11 +104,13 @@
     const barRow = document.getElementById('bar');
     if (barRow) barRow.style.display = hideProg ? 'none' : '';
     const pers = hudEl('personal');
-    if (pers) pers.classList.toggle('hide', spectator || isEscort || !!(extMeta && extMeta.hidePersonal));
+    if (pers) pers.classList.toggle('hide', spectator || isEscort || isBrawlLike || !!(extMeta && extMeta.hidePersonal));
     const tmRow = hudEl('tm-row');
-    if (tmRow) tmRow.classList.toggle('hide', isEscort || !!(extMeta && extMeta.hideTimer));
+    if (tmRow) tmRow.classList.toggle('hide', isEscort || isBrawlLike || !!(extMeta && extMeta.hideTimer));
     const nightWrap = hudEl('night-wrap');
-    if (nightWrap) nightWrap.classList.toggle('hide', isEscort || !!(extMeta && extMeta.hideNight));
+    if (nightWrap) nightWrap.classList.toggle('hide', isEscort || isBrawlLike || !!(extMeta && extMeta.hideNight));
+    const survRow = hudRoot ? hudRoot.querySelector('.surv') : null;
+    if (survRow) survRow.classList.toggle('hide', !!(extMeta && extMeta.hideSurv));
     const pgLbl = hudEl('pg-lbl');
     if (pgLbl) {
       const wantLbl = (extMeta && extMeta.progLabel) ? extMeta.progLabel : (isEscort ? '巡检' : '维修');
@@ -120,7 +123,7 @@
     }
     const aliLbl = hudEl('ali-lbl');
     if (aliLbl) {
-      const wantA = (extMeta && extMeta.aliLabel) ? extMeta.aliLabel : (isEscort ? '伏击方' : '内鬼');
+      const wantA = (extMeta && extMeta.aliLabel) ? extMeta.aliLabel : (isEscort ? '伏击方' : (G.bioMode ? '僵尸' : '内鬼'));
       if (aliLbl.textContent !== wantA) aliLbl.textContent = wantA;
     }
     const pgVal = (extMeta && extMeta.prog != null) ? extMeta.prog : ((extMeta && extMeta.pg != null) ? extMeta.pg : G.prog);
@@ -199,7 +202,7 @@
       pwr.classList.toggle('off', off);
       pwr.classList.toggle('full', !off && G.powerFixed);
     }
-    if (spectator || isEscort || (extMeta && extMeta.hideTasks)) {
+    if (spectator || isEscort || isBrawlLike || (extMeta && extMeta.hideTasks)) {
       const tl = document.getElementById('tasks');
       if (tl) tl.innerHTML = '';
     } else renderTaskList(ctx);
@@ -315,8 +318,24 @@
         else if (G.me.downed && extMeta.downedTip) t = String(extMeta.downedTip);
         else if (extTipTxt && (G.me.alive ? (!G.me.downed && !G.me.detained) : !G.me.ghost)) t = String(extTipTxt);
       }
+      /* 娱乐模式（人鬼大战 / 生化）自带独立操作说明，不再沿用经典模式的报告/搜尸/拖放提示 */
+      if (!G.designMode && !spectator && (G.brawlMode || G.bioMode) && !extMeta) {
+        if (!G.me.alive) {
+          t = G.bioMode ? '你已被感染 · 观战本局剩余对局' : (G.me.alien ? '等待复活中…' : '你已阵亡 · 等待本局结束');
+        } else if (G.me.downed) {
+          t = G.bioMode ? '你已倒地 · 等待救援（被僵尸碰到会感染）' : (G.me.alien ? '等待复活中…' : '你已倒地 · 等待队友施救/复活');
+        } else if (G.bioMode) {
+          t = G.me.alien
+            ? '生化模式：感染船员、扩大尸群 · Q 出刀 · 长按出刀键蓄力飞刀 · E 交互 · 拾取物资箱进化'
+            : '生化模式：空格 开枪 · 右键/Q 横扫/长按扫射（终极人类） · E 交互 · 拾取物资箱进化 · 撑到倒计时结束';
+        } else {
+          t = G.me.alien
+            ? '人鬼大战：Q 出刀 · 空格 开枪 · 长按出刀键蓄力飞刀 · E 短按冲刺 / 长按钻地道 · 无限复活，击倒全部人类'
+            : '人鬼大战：空格 开枪 · E 交互 · 躲开内鬼追杀，活到倒计时结束';
+        }
+      }
       if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)
-        t = '复苏瘫痪中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
+        t = '僵直中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
       if (tip.textContent !== t) tip.textContent = t;
     }
     const dtEl = document.getElementById('dragtag');

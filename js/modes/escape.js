@@ -791,7 +791,10 @@
     },
 
     hudMeta: function (ctx) {
-      var st = (ctx && ctx.G && ctx.G.modeState) || {};
+      var G = ctx && ctx.G;
+      var me = G && G.me;
+      var st = (G && G.modeState) || {};
+      var role = me ? (me.alien ? '猎手' : '幸存者') : '幸存者';
       return {
         title: '黑夜逃生',
         sub: st.exitOpen
@@ -800,7 +803,20 @@
         breakersDone: st.breakersDone | 0,
         breakerNeed: st.breakerNeed || 2,
         exitOpen: !!st.exitOpen,
-        escapedCount: st.escapedCount | 0
+        escapedCount: st.escapedCount | 0,
+        humLabel: '幸存者',
+        aliLabel: '猎手',
+        roleText: me ? ((me.name || '') + ' · ' + role) : '',
+        hideProgress: true,
+        hideTimer: true,
+        hideNight: true,
+        hidePersonal: true,
+        hideTasks: true,
+        tip: me && me.alien
+          ? '猎手：全船断电追猎幸存者，别让他们拉闸逃生 · Q 出刀 · 空格 开枪 · E 交互'
+          : '幸存者：在配电室/监控室/引擎室拉响 2 座应急电闸打开逃生门，再冲向交通站撤离 · E 交互/拉闸 · 空格 开枪',
+        downedTip: '你已倒地 · 等待施救或淘汰',
+        deadTip: '你已淘汰 · 等待本局结束'
       };
     },
 

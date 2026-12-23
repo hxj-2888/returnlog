@@ -79,46 +79,120 @@
     }
   };
 
-  /* 写实战术新模式 → 关键舱室锚点与说明（仅在点击写实战术模式时高亮，切回角色悬停/点击时恢复角色高亮） */
+  /* 娱乐模式 / 写实战术新模式 → 关键舱室锚点与说明（仅在选中该模式时高亮，切回角色悬停/点击恢复角色高亮） */
   var MODE_ANCHOR = {
+    brawl: {
+      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#E0574F',
+      note: '<h4>人鬼大战 · 生存对抗</h4>' +
+        '<b>3 名人类</b>对抗<b>12 名无限复活的内鬼</b>：人类活到倒计时结束（60/90/120 秒或无尽快乐）即胜，' +
+        '击倒内鬼可推动进化、回血与弹药补给；内鬼靠出刀、飞刀、短按冲刺与长按地道持续围猎。'
+    },
+    bio: {
+      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#63E0A8',
+      note: '<h4>生化模式 · 感染爆发</h4>' +
+        '开局 15 人全是人类，<b>10 秒后随机 3 人爆发为僵尸</b>。僵尸感染船员扩军；' +
+        '人类拾取物资箱积累进化，进化解锁子弹上限、回血与终极人类（血量 5、横扫与长按扫射）。' +
+        '人类撑到结束或清空僵尸获胜。'
+    },
     extract: {
       rooms: ['warehouse', 'armory', 'engine', 'transit'],
       what: 'point', acc: '#F0C674',
       note: '<h4>暗舱搜打撤 · 搜刮与撤离</h4>' +
-        '高价值物资集中于<b>货仓 / 军火库 / 引擎室</b>，搜刮装包后护送至<b>交通站</b>坚守撤离点倒计时即可携宝撤离。' +
-        '阵亡将掉落背包战利品，注意交火与声纹动向。'
+        '<b>15 人各自为战</b>：高价值物资集中于<b>货仓 / 军火库 / 引擎室</b>，搜刮装包后护送至<b>交通站</b>撤离点，' +
+        '守满倒计时即可携宝撤离。阵亡会掉落背包战利品，注意交火与声纹动向。'
     },
     escape: {
       rooms: ['power', 'cam', 'engine', 'transit'],
       what: 'none', acc: '#A896FF',
       note: '<h4>黑夜逃生 · 极暗断电突围</h4>' +
-        '全船锁定<b>迷雾断电</b>！幸存者需在<b>配电室 / 监控室 / 引擎室</b>中拉响 2 座电闸解锁逃生门，' +
-        '随后全速冲向<b>交通站</b>撤离；内鬼猎手移速更快且持续追猎。'
+        '全船锁定<b>迷雾断电</b>！幸存者需在<b>配电室 / 监控室 / 引擎室</b>拉响 2 座应急电闸解锁逃生门，' +
+        '随后全速冲向<b>交通站</b>撤离；2 名<b>猎手</b>移速更快且持续追猎。'
     },
     control: {
       rooms: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse'],
       what: 'none', acc: '#5AA9FF',
       note: '<h4>热点争夺 · 单点轮换 7v7</h4>' +
-        '蓝队 vs 红队纯枪战：开局从<b>中央会议室 / 军械库 / 医疗间 / 娱乐室 / 生态舱 / 仓库</b> 六间抽取 4 个热点并排成固定路线，' +
-        '同一时刻只有 1 个激活；<b>热点是舱内一片带掩体的区域</b>（矩形/多边形边界，按掩体群与出入口手工摆放，不固定在正中、也不限定圆形），区域内只剩一方存活成员时每秒 +1 分，争夺中双方停分，先到 150 分获胜（8 分钟保底，平分骤死）。' +
-        '复活按热点区域内人数分优/劣活区；全员 3 血、4 弹、呼吸回血、可钻管道、可搜刮尸体补弹。'
+        '<b>蓝队 vs 红队</b>纯枪战：开局从<b>中央会议室 / 军械库 / 医疗间 / 娱乐室 / 生态舱 / 仓库</b> 六间抽取 4 个热点并排成固定路线，' +
+        '同一时刻只有 1 个激活；<b>热点是舱内一片带掩体的区域</b>（矩形/多边形边界，按掩体群与出入口手工摆放，不强制居中），区域内只剩一方存活成员时每秒 +1 队伍分，争夺中双方停分，先到 150 分获胜（8 分钟保底，平分骤死）。' +
+        '复活按热点区域内人数分优/劣活区；队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分；全员 3 血、4 弹、呼吸回血、有手雷、可钻管道、可搜刮尸体补弹。'
     },
     escort: {
       rooms: ['bridge', 'transit', 'med'],
       what: 'none', acc: '#63E0A8',
       note: '<h4>护送 VIP · 舰桥至医疗间</h4>' +
-        '人类需贴身护送博士从<b>中央会议室</b>经<b>交通站</b>安全抵达<b>医疗间</b>；' +
-        '博士自带护佑光环但生命有限，内鬼阵营则会沿途伏击截杀。'
+        '护卫方贴身护送博士从<b>中央会议室</b>出发巡检全船 10 舱并安全返航；' +
+        '博士自带护佑光环与自保扫射但生命有限，<b>伏击方</b>则会沿途伏击截杀，护卫可借医疗间为博士回血。'
     },
     boss: {
       rooms: ['bridge', 'warehouse', 'ecosys', 'fun', 'engine', 'med', 'armory', 'power', 'cam', 'transit'],
       what: 'all', acc: '#E0574F',
       note: '<h4>头目模式 · 全船样本怪围剿（原型）</h4>' +
-        '15 名船员（含玩家）全部编入围剿小队！<b>中央会议室</b>驻守唯一 <b>大头目「虚空议长」</b>，' +
-        '其余 9 个房间各驻守 1 只 <b>小头目</b>。当前为可进入的样本怪原型版本，后续可继续打磨技能、掉落与剧情。'
+        '15 名船员全部编入<b>围剿小队</b>：<b>中央会议室</b>驻守唯一 <b>大头目「虚空议长」</b>，' +
+        '其余 9 个房间各驻守 1 只 <b>小头目</b>。躲避弹幕与近战、集火清除全部目标；阵亡可自动复活，超时未清完则失败。'
+    }
+  };
+
+  /* 各模式在首页的角色卡、角色说明、玩法说明（与局内 HUD / 结算同一套叫法；切回经典局自动恢复） */
+  var CLASSIC_CARDS = {
+    human: { title: '人 类', desc: '做任务推维修进度 · 搜尸取证 · 会议上投票', where: '26 个任务点' },
+    alien: { title: '内 鬼', desc: '出刀 · 钻管道 · 破坏舱室 · 伪装成人在开会', where: '9 个管道口' }
+  };
+  var MODE_ROLE_COPY = {
+    brawl: {
+      label: '人鬼大战', hideAlien: false,
+      human: { title: '人 类', desc: '躲开内鬼追杀 · 开枪反击 · 拾取物资箱进化', where: '3 名人类',
+        note: '<h4>人类 · 活到倒计时结束</h4>人类初始 1 血，靠拾取物资箱积累进化：解锁子弹上限、回血与击杀回血，坚持到倒计时归零即胜。按 <code>空格</code> 开枪，<code>E</code> 交互。' },
+      alien: { title: '内 鬼', desc: '无限复活 · 冲刺/地道 · 飞刀猎杀人类', where: '12 名内鬼',
+        note: '<h4>内鬼 · 持续围猎</h4>无限复活，<code>Q</code> 出刀、长按出刀键蓄力飞刀，<code>E</code> 短按冲刺 / 长按钻地道，也可 <code>空格</code> 开枪补伤害；击倒全部人类即胜。' },
+      rules: '<b>3 名人类</b>对抗<b>12 名无限复活的内鬼</b>。人类撑到倒计时结束（60/90/120 秒或无尽快乐）获胜；击倒内鬼可进化、回血、补弹。内鬼可出刀、飞刀、冲刺、钻地道，并可切换明亮/正常/迷雾视野。'
+    },
+    bio: {
+      label: '生化模式', hideAlien: false,
+      human: { title: '人 类', desc: '拾箱进化 · 横扫扫射 · 撑到结束', where: '开局 15 人',
+        note: '<h4>人类 · 别被感染</h4>开局 10 秒后随机 3 人爆发为僵尸。人类拾取物资箱积累进化，解锁子弹上限、回血与终极人类（血量 5、<code>右键/Q</code> 横扫、长按 <code>空格</code> 扫射）。撑到结束或清空僵尸获胜。' },
+      alien: { title: '僵 尸', desc: '感染船员 · 飞刀 · 进化解锁新能力', where: '10s 后爆发 3 只',
+        note: '<h4>僵尸 · 感染扩军</h4>靠近人类即可感染，<code>Q</code> 出刀、长按出刀键蓄力飞刀；感染与拾箱都会推进进化，解锁移速、血量上限、飞刀减冷却等能力。' },
+      rules: '开局 15 人全是人类，<b>10 秒后随机 3 人爆发为僵尸</b>。僵尸感染人类扩军；人类拾取物资箱进化，最终可成终极人类（血量 5、横扫与长按扫射）。人类撑到结束或清空僵尸获胜。'
+    },
+    extract: {
+      label: '暗舱搜打撤', hideAlien: true,
+      human: { title: '搜 刮 者', desc: '搜刮物资装包 · 活着送到交通站撤离', where: '15 人各自为战',
+        note: '<h4>搜刮者 · 携宝撤离</h4>15 人各自为战：在<b>货仓 / 军火库 / 引擎室</b>搜刮高价值物资装包，护送至<b>交通站</b>撤离点守满倒计时即成功撤离；阵亡会掉落背包，时间耗尽或只剩最后幸存者时结算。' },
+      rules: '15 人各自为战：在<b>货仓 / 军火库 / 引擎室</b>搜刮高价值物资装包，带到<b>交通站</b>撤离点并守满倒计时即可携宝撤离；阵亡会掉落背包物资，注意交火与声纹。时间耗尽或仅剩最后幸存者时按是否带物资/已撤离结算。'
+    },
+    escape: {
+      label: '黑夜逃生', hideAlien: false,
+      human: { title: '幸 存 者', desc: '拉响 2 座应急电闸 · 冲向交通站撤离', where: '13 名幸存者',
+        note: '<h4>幸存者 · 断电突围</h4>全船固定迷雾断电。在<b>配电室 / 监控室 / 引擎室</b>拉响 2 座应急电闸打开逃生门，随后冲向逃生门撤离；<code>E</code> 交互/拉闸，<code>空格</code> 开枪，小心移速更快的猎手。' },
+      alien: { title: '猎 手', desc: '全船断电追猎 · 阻止幸存者拉闸逃生', where: '2 名猎手',
+        note: '<h4>猎手 · 追猎幸存者</h4>移速更快且持续追猎，<code>Q</code> 出刀、<code>空格</code> 开枪；优先阻止幸存者拉满电闸并打开逃生门。' },
+      rules: '全船固定<b>迷雾断电</b>：幸存者在<b>配电室 / 监控室 / 引擎室</b>拉响 2 座应急电闸解锁逃生门，再冲向交通站撤离；<b>2 名猎手</b>移速更快且持续追猎。有幸存者成功逃生则幸存者方胜，否则猎手胜。'
+    },
+    control: {
+      label: '热点争夺', hideAlien: false,
+      human: { title: '蓝 队', desc: '抢占热点 · 清掉红队 · 守住区域拿分', where: '7 人 + 1 替补',
+        note: '<h4>蓝队 · 抢点与守点</h4>纯枪战 7v7：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的蓝队队员各 +1 站点分（计入个人总分）。3 血、4 弹、呼吸回血、手雷、钻管道、搜刮尸体补弹。' },
+      alien: { title: '红 队', desc: '争夺热点 · 击杀蓝队 · 阻止对方控点', where: '7 人 + 1 替补',
+        note: '<h4>红队 · 对抗蓝队</h4>与蓝队完全同配置的纯枪战：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的红队队员各 +1 站点分（计入个人总分）。先到 150 分或 8 分钟分高者胜。' },
+      rules: '<b>蓝队 vs 红队 7v7</b>纯枪战：3 血、4 弹、呼吸回血、右键蓄力手雷、钻管道、搜刮尸体补弹。每局从 6 间舱室抽 4 个热点排成固定路线轮换；独占热点区域每秒 +1 队伍分，先到 150 分或 8 分钟保底分高者胜。队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分并计入个人总分。'
+    },
+    escort: {
+      label: '护送 VIP', hideAlien: false,
+      human: { title: '护 卫', desc: '贴身护送博士巡检 10 舱 · 清掉伏击手', where: '护卫方 11 人',
+        note: '<h4>护卫 · 守住博士</h4>护送博士走完全船 10 舱并安全返航；贴身待在博士护佑光环内可持续得分。按 <code>空格</code> 开枪清伏击手，<code>E</code> 交互，博士进医疗间可回血。' },
+      alien: { title: '伏 击 手', desc: '沿途截杀博士 · 出刀/开枪/钻管道/断电', where: '伏击方 4 人',
+        note: '<h4>伏击手 · 截杀博士</h4>沿途伏击护卫与博士：<code>Q</code> 出刀、<code>空格</code> 开枪、<code>E</code> 钻管道与拉闸断电；击倒博士即获胜。' },
+      rules: '护卫方护送博士自<b>中央会议室</b>出发巡检全船 10 舱并安全返航，伏击方沿途截杀。博士有护佑光环与自保扫射、血量有限，进入医疗间可回血；伏击手可出刀/开枪/钻管道/断电。博士归零则伏击方胜。'
+    },
+    boss: {
+      label: '头目模式', hideAlien: true,
+      human: { title: '围 剿 队 员', desc: '集火清除大小头目 · 躲避弹幕与近战', where: '围剿小队 15 人',
+        note: '<h4>围剿队员 · 全船清怪</h4>15 名船员组成围剿小队：<b>中央会议室</b>驻守大头目「虚空议长」，其余 9 舱各 1 只小头目。按 <code>空格</code> 开枪、<code>E</code> 交互，注意躲开弹幕与近战；阵亡可自动复活，超时未清完则失败。' },
+      rules: '15 名船员编成<b>围剿小队</b>：清除<b>中央会议室</b>的大头目「虚空议长」与其余 9 个舱室的 9 只小头目。躲避弹幕与近战，阵亡可自动复活；全部清除即胜，超时仍有头目存活则失败。'
     }
   };
   var modeHighlightActive = false;
+  var curMode = null;
   var uiBound = false;
 
   function esc(s) {
@@ -209,7 +283,61 @@
     }
   }
 
+  /* 按当前模式改写首页身份卡文字；extract / boss 等无阵营对抗的模式隐藏「内鬼/僵尸」卡 */
+  function setRoleCard(role, info) {
+    var card = document.querySelector('#home-roles [data-role="' + role + '"]');
+    if (!card) return;
+    if (!info) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    var b = card.querySelector('span > b');
+    if (b) b.textContent = info.title;
+    var d = card.querySelector('span > span');
+    if (d) d.textContent = info.desc;
+    var w = card.querySelector('.where');
+    if (w) w.textContent = info.where;
+  }
+
+  function applyModeCards(mode) {
+    var mc = mode && MODE_ROLE_COPY[mode];
+    if (!mc) {
+      setRoleCard('human', CLASSIC_CARDS.human);
+      setRoleCard('alien', CLASSIC_CARDS.alien);
+      return;
+    }
+    setRoleCard('human', mc.human || CLASSIC_CARDS.human);
+    setRoleCard('alien', mc.hideAlien ? null : (mc.alien || CLASSIC_CARDS.alien));
+    if (mc.hideAlien) {
+      var alienSel = document.querySelector('#home-roles [data-role="alien"].sel');
+      if (alienSel) {
+        var h = document.querySelector('#home-roles [data-role="human"]');
+        if (h) h.click();
+      }
+    }
+  }
+
+  function pickedModeFromDom() {
+    var gsel = document.querySelector('#home-mode-groups [data-mode-group].sel');
+    var grp = gsel ? gsel.getAttribute('data-mode-group') : 'social';
+    if (grp === 'tactical') {
+      var te = document.querySelector('#home-tactical-panel [data-mode].sel');
+      return te ? te.getAttribute('data-mode') : 'extract';
+    }
+    if (grp === 'arcade') {
+      var ae = document.querySelector('[data-arcade-rule].sel');
+      return ae ? ae.getAttribute('data-arcade-rule') : 'brawl';
+    }
+    var se = document.querySelector('.modebar[data-group-panel="social"] [data-mode].sel');
+    return se ? se.getAttribute('data-mode') : 'trio';
+  }
+
   function highlight(role) {
+    /* 娱乐 / 战术模式下点角色卡：显示该模式专属角色说明，不串回经典「做任务/出刀投票」 */
+    var mc = curMode && MODE_ROLE_COPY[curMode];
+    if (mc && (role === 'human' || role === 'alien') && mc[role]) {
+      modeHighlightActive = true;
+      applyHighlight(MODE_ANCHOR[curMode] || ANCHOR[role], mc[role].note);
+      return;
+    }
     modeHighlightActive = false;
     var a = ANCHOR[role] || ANCHOR.human;
     var html = a.note;
@@ -224,6 +352,10 @@
   }
 
   function highlightMode(mode) {
+    if (mode) {
+      curMode = mode;
+      applyModeCards(mode);
+    }
     var ma = mode && MODE_ANCHOR[mode];
     if (ma) {
       modeHighlightActive = true;
@@ -293,14 +425,19 @@
         if (!note) return;
         var kind = link.getAttribute('data-home-info');
         if (kind === 'rules') {
-          note.innerHTML = '<h4>一局怎么玩</h4>昼夜循环：白天<b>会议</b>（发言 → 投票 → 驱逐）' +
-            '→ 夜晚（各自行动）→ 天亮结算维修进度。夜晚<b>点击地面</b>移动，' +
-            '<code>W/E</code> 交互、<code>A</code> 出刀（内鬼）、<code>S</code> 搜尸、' +
-            '<code>D</code> 收尸、<code>F</code> 施救/自救（' + SELF_REV + 's）、<code>B</code> 开枪；亮舱整间可见，暗舱只有手电锥。' +
-            '故障 ' + FAULT_SEC + ' 秒没人修好扣 ' + FAULT_PEN + ' 分；医疗包施救/自救与医疗无人机救起均带 ' + REVIVE_STUN + ' 秒复苏瘫痪；人类修满 <code>' + WIN + '</code> 分或清出全部内鬼即胜利。' +
-            '死亡后变幽灵：穿墙全视，只能做自己剩下的任务（1.6×，最多 1 分）。' +
-            '看不见的动静会以<b>声纹环</b>标出方位（越近越亮，不显示身份）。' +
-            '报告有全局额度，会议不限每晚一次，但报告即开会时尸体会清场。';
+          var mcRules = curMode && MODE_ROLE_COPY[curMode];
+          if (mcRules && mcRules.rules) {
+            note.innerHTML = '<h4>' + mcRules.label + ' · 玩法说明</h4>' + mcRules.rules;
+          } else {
+            note.innerHTML = '<h4>一局怎么玩</h4>昼夜循环：白天<b>会议</b>（发言 → 投票 → 驱逐）' +
+              '→ 夜晚（各自行动）→ 天亮结算维修进度。夜晚<b>点击地面</b>移动，' +
+              '<code>W/E</code> 交互、<code>A</code> 出刀（内鬼）、<code>S</code> 搜尸、' +
+              '<code>D</code> 收尸、<code>F</code> 施救/自救（' + SELF_REV + 's）、<code>B</code> 开枪；亮舱整间可见，暗舱只有手电锥。' +
+              '故障 ' + FAULT_SEC + ' 秒没人修好扣 ' + FAULT_PEN + ' 分；医疗包施救/自救与医疗无人机救起均带 ' + REVIVE_STUN + ' 秒复苏瘫痪；人类修满 <code>' + WIN + '</code> 分或清出全部内鬼即胜利。' +
+              '死亡后变幽灵：穿墙全视，只能做自己剩下的任务（1.6×，最多 1 分）。' +
+              '看不见的动静会以<b>声纹环</b>标出方位（越近越亮，不显示身份）。' +
+              '报告有全局额度，会议不限每晚一次，但报告即开会时尸体会清场。';
+          }
         } else if (kind === 'ship') {
           note.innerHTML = '<h4>这块船体是真的</h4>舱室轮廓 / 掩体 / 任务点 / 管道口全部取自 ' +
             '<code>js/data/map.js</code> 的 <code>SKMapData</code>，与对局用的是同一份数据；' +
@@ -320,6 +457,11 @@
         var m = ev && ev.detail && ev.detail.mode;
         if (m) highlightMode(m);
       });
+      var initMode = pickedModeFromDom();
+      if (initMode) {
+        curMode = initMode;
+        applyModeCards(initMode);
+      }
     }
     bindTorch();
   }

@@ -77,10 +77,12 @@
 
     function _bioZombieHpMax(a) {
       const B = SKSanity.BIO || {};
+      const base = B.hpBase || 100;
+      const step = B.hpEvoStep || 100;
       const e = a ? (a._brawlEvo | 0) : 0;
-      if (e >= (B.zombieEvoNeed3 || 9)) return 3;
-      if (e >= (B.zombieEvoNeed2 || 6)) return 2;
-      return 1;
+      if (e >= (B.zombieEvoNeed3 || 9)) return base + step * 2;
+      if (e >= (B.zombieEvoNeed2 || 6)) return base + step;
+      return base;
     }
 
     function _bioZombieEvoGain(a, amount) {
@@ -91,15 +93,16 @@
       const prev = a._brawlEvo | 0;
       a._brawlEvo = prev + Math.max(1, (amount == null ? 1 : (amount | 0)));
       const nm = _bioZombieHpMax(a);
-      if (nm > (a._brawlHpMax || 1)) {
-        const diff = nm - (a._brawlHpMax || 1);
+      const curMax = a._brawlHpMax || (B.hpBase || 100);
+      if (nm > curMax) {
+        const diff = nm - curMax;
         a._brawlHpMax = nm;
-        a._brawlHp = Math.min(nm, (a._brawlHp || 1) + diff);
+        a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? curMax : a._brawlHp, diff, nm).hp;
       }
       if (!G.spectMode && a === G.me) {
         if (prev < n1 && a._brawlEvo >= n1) toast('僵尸进化 ' + n1 + ' 档：移速 +10%！');
-        if (prev < n2 && a._brawlEvo >= n2) toast('僵尸进化 ' + n2 + ' 档：血量上限 +1 · 飞刀与加速冷却 -20%！');
-        if (prev < n3 && a._brawlEvo >= n3) toast('僵尸进化 ' + n3 + ' 档：血量上限 +1 · 蓄力飞刀不再减速！');
+        if (prev < n2 && a._brawlEvo >= n2) toast('僵尸进化 ' + n2 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 飞刀与加速冷却 -20%！');
+        if (prev < n3 && a._brawlEvo >= n3) toast('僵尸进化 ' + n3 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 蓄力飞刀不再减速！');
       }
     }
 
@@ -125,7 +128,8 @@
       v.alien = true; v.downed = false; v.alive = true; v.downAt = 0; v.exiled = false; v.bodyGone = false;
       v.path = null; v.doing = 0; v._doing = null; v._fix = null; v._rv = null; v._sv = null; v._taskPt = null; v.stunT = 0;
       v.knife = 1; v.knifeCD = 0; v.bullet = 0; v.medkit = 0;
-      v._brawlEvo = 0; v._brawlHp = 1; v._brawlHpMax = 1; v._brawlShield = 0; v._brawlSwingCD = 0; v._brawlThrowCD = 0;
+      const bioBase = (SKSanity.BIO && SKSanity.BIO.hpBase) || 100;
+      v._brawlEvo = 0; v._brawlHp = bioBase; v._brawlHpMax = bioBase; v._brawlShield = 0; v._brawlSwingCD = 0; v._brawlThrowCD = 0;
       v._brawlDashCD = 0; v._brawlDashT = 0; v._brawlRespawnT = null; v._brawlRespawnPt = null;
       v._brawlUlt = false; v._brawlBurst = null; v._brawlBioSpeed = false; v._brawlRevivesLeft = 0;
       if (killer && killer.alien) _bioZombieEvoGain(killer, 1);
@@ -141,7 +145,7 @@
       if (!G || !G.bioMode || !a || a.alien || !a._brawlUlt || !a.alive || a.downed) return false;
       if ((a._brawlUltSlashCD || 0) > 0) return false;
       const B = SKSanity.BIO || {};
-      const R = B.ultSlashRange || 3.0, dmg = Math.max(1, (B.ultSlashDmg != null ? B.ultSlashDmg : 3) | 0), cd = B.ultSlashCD || 8, stunSec = (B.ultSlashStunSec != null) ? B.ultSlashStunSec : 2;
+      const R = B.ultSlashRange || 3.0, dmg = Math.max(1, (B.ultSlashDmg != null ? B.ultSlashDmg : 300) | 0), cd = B.ultSlashCD || 8, stunSec = (B.ultSlashStunSec != null) ? B.ultSlashStunSec : 2;
       a._brawlUltSlashCD = cd;
       G.fx.push({ type: 'alarm', x: a.x, y: a.y, t: 0.5, dur: 0.5 });
       G.fx.push({ type: 'slash', x: a.x, y: a.y, t: 0.4, dur: 0.4, ang: shotAimAng(a), by: a.i });
@@ -169,20 +173,23 @@
           const SC = SKSanity.SCORE || {};
           if ((z._brawlShield | 0) > 0) {
             z._brawlShield = (z._brawlShield | 0) - 1;
-            addStat(a, SC.dmg || 2, 'dmg', 1);
+            addStat(a, SC.dmg || 2, 'dmg', 100);
             G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.7, dur: 0.7 });
-          } else if ((z._brawlHp | 0) > dmg) {
-            z._brawlHp = (z._brawlHp | 0) - dmg;
-            addStat(a, (SC.dmg || 2) * dmg, 'dmg', dmg);
           } else {
-            const dealt = Math.max(1, z._brawlHp | 0);
-            z._brawlHp = 0;
-            z.downed = true; z.downAt = G.t; z.woundCause = 'knife';
-            addStat(a, (SC.dmg || 2) * dealt + (SC.killAlien || 6), 'dmg', dealt);
-            addStat(a, 0, 'k', 1);
-            addStat(z, 0, 'd', 1);
-            _bioZombieEvoGain(z, 1);
-            G.brawlKills = (G.brawlKills | 0) + 1;
+            const zMax = z._brawlHpMax || (B.hpBase || 100);
+            const zRes = SKSanity.hpDamage(z._brawlHp == null ? zMax : z._brawlHp, dmg, zMax);
+            z._brawlHp = zRes.hp;
+            const dPts = Math.max(1, Math.round(zRes.dealt / (SC.dmgUnit || 34)) * (SC.dmg || 2));
+            if (!zRes.dead) {
+              addStat(a, dPts, 'dmg', zRes.dealt);
+            } else {
+              z.downed = true; z.downAt = G.t; z.woundCause = 'knife';
+              addStat(a, dPts + (SC.killAlien || 6), 'dmg', zRes.dealt);
+              addStat(a, 0, 'k', 1);
+              addStat(z, 0, 'd', 1);
+              _bioZombieEvoGain(z, 1);
+              G.brawlKills = (G.brawlKills | 0) + 1;
+            }
           }
         }
       }
@@ -221,12 +228,19 @@
         const gain = Math.max(1, (amount == null ? 1 : (amount | 0)));
         a._brawlEvo = prev + gain;
         if (prev < n1 && a._brawlEvo >= n1) { out.t1 = true; if (!G.spectMode && a === G.me) toast('生化进化 ' + n1 + ' 点：子弹上限提升至 2！'); }
-        if (prev < n2 && a._brawlEvo >= n2) { out.t2 = true; a._brawlHp = Math.min(a._brawlHpMax || 1, (a._brawlHp | 0) + 1); if (!G.spectMode && a === G.me) toast('生化进化 ' + n2 + ' 点：子弹冷却缩短至 6s · 恢复 1 点生命！'); }
+        if (prev < n2 && a._brawlEvo >= n2) {
+          out.t2 = true;
+          const m2 = a._brawlHpMax || (B.hpBase || 100);
+          a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? m2 : a._brawlHp, B.hpEvoStep || 100, m2).hp;
+          if (!G.spectMode && a === G.me) toast('生化进化 ' + n2 + ' 点：子弹冷却缩短至 6s · 恢复 ' + (B.hpEvoStep || 100) + ' 点生命！');
+        }
         if (prev < n3 && a._brawlEvo >= n3) {
           out.t3 = true; a._brawlBioSpeed = true;
-          a._brawlHpMax = Math.max(a._brawlHpMax || 1, 2);
-          a._brawlHp = Math.min(a._brawlHpMax, (a._brawlHp | 0) + 1);
-          if (!G.spectMode && a === G.me) toast('生化进化 ' + n3 + ' 点：冷却 3s · 移速 +20% · 血量上限 +1！');
+          const stepH = B.hpEvoStep || 100;
+          const baseH = B.hpBase || 100;
+          a._brawlHpMax = Math.max(a._brawlHpMax || baseH, baseH + stepH);
+          a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? baseH : a._brawlHp, stepH, a._brawlHpMax).hp;
+          if (!G.spectMode && a === G.me) toast('生化进化 ' + n3 + ' 点：冷却 3s · 移速 +20% · 血量上限 +' + stepH + '！');
         }
         return out;
       }
@@ -238,8 +252,9 @@
       if (!a._brawlEvoT1 && a._brawlEvo >= t1) { a._brawlEvoT1 = true; out.t1 = true; }
       if (!a._brawlEvoDone && a._brawlEvo >= t2) {
         a._brawlEvoDone = true;
-        a._brawlHpMax = 2;
-        a._brawlHp = Math.min(2, (a._brawlHp | 0) + 1);
+        const baseH = BRW.hpBase || 100, stepH = BRW.hpEvoStep || 100;
+        a._brawlHpMax = baseH + stepH;
+        a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? baseH : a._brawlHp, stepH, a._brawlHpMax).hp;
         out.t2 = true;
       }
       return out;
@@ -320,10 +335,10 @@
           if (picker.alien) { picker._brawlThrowCD = 0; picker._brawlDashCD = 0; picker._brawlSwingCD = 0; picker._pipeCD = 0; }
           let endlessHeal = 0;
           if (G.brawlEndless) {
-            const hpMax = Math.max(1, (picker._brawlHpMax | 0) || 1);
-            const hpBefore = Math.max(0, Math.min(hpMax, picker._brawlHp == null ? hpMax : (picker._brawlHp | 0)));
-            picker._brawlHp = Math.min(hpMax, hpBefore + 2);
-            endlessHeal = picker._brawlHp - hpBefore;
+            const hpMax = Math.max(1, (picker._brawlHpMax | 0) || (BRW.hpBase || 100));
+            const hRes = SKSanity.hpHeal(picker._brawlHp == null ? hpMax : picker._brawlHp, (BRW.hpEvoStep || 100) * 2, hpMax);
+            picker._brawlHp = hRes.hp;
+            endlessHeal = hRes.gained;
           }
           const eHealTag = G.brawlEndless ? (endlessHeal > 0 ? (' · 生命 +' + endlessHeal + '（' + picker._brawlHp + '/' + picker._brawlHpMax + '）') : ' · 生命已满') : '';
           G.brawlSupplies.splice(si, 1);
@@ -361,8 +376,9 @@
               const prevEvo = picker._brawlEvo | 0;
               picker._brawlEvo = prevEvo + gain;
               if (prevEvo < alienEvoT1 && picker._brawlEvo >= alienEvoT1) {
-                picker._brawlHpMax = Math.max(picker._brawlHpMax || 1, 2);
-                picker._brawlHp = Math.min(picker._brawlHpMax, (picker._brawlHp || 1) + 1);
+                const baseH = BRW.hpBase || 100, stepH = BRW.hpEvoStep || 100;
+                picker._brawlHpMax = Math.max(picker._brawlHpMax || baseH, baseH + stepH);
+                picker._brawlHp = SKSanity.hpHeal(picker._brawlHp == null ? baseH : picker._brawlHp, stepH, picker._brawlHpMax).hp;
               }
               if (picker === G.me && !G.spectMode) {
                 const tierTag = picker._brawlEvo >= alienEvoT2 ? '（二档：血量上限+1·飞刀无冷却·蓄力不减速）' : (picker._brawlEvo >= alienEvoT1 ? '（一档：血量上限+1）' : '');
@@ -474,7 +490,7 @@
               const effRegen = _brawlHumanBulletRegenSec(a);
               a.bullet = Math.min(_brawlHumanBulletMax(a), BRW.bulletStart || 2); a._brawlBulletT = effRegen;
               a._brawlMedT = medRegen;
-              a._brawlHp = a._brawlHpMax || 1;
+              a._brawlHp = a._brawlHpMax || (BRW.hpBase || 100);
               a._brawlInvulnT = (BRW.respawnInvulnSec != null) ? BRW.respawnInvulnSec : 3;
               a._brawlRespawnT = null;
               G.fx.push({ type: 'pipefx', x: sp[0], y: sp[1], t: 0.8, dur: 0.8 });
@@ -506,11 +522,12 @@
               a.x = sp.x; a.y = sp.y;
               if (G.bioMode) { a._brawlHpMax = _bioZombieHpMax(a); a._brawlHp = a._brawlHpMax; }
               else if (_brawlAlienTier1(a)) {
-                a._brawlHpMax = Math.max(a._brawlHpMax || 1, 2);
+                const baseH = BRW.hpBase || 100, stepH = BRW.hpEvoStep || 100;
+                a._brawlHpMax = Math.max(a._brawlHpMax || baseH, baseH + stepH);
                 a._brawlHp = a._brawlHpMax;
                 if (a === G.me && !G.spectMode) toast('进化一档（' + Math.min(alienEvoT2, a._brawlEvo | 0) + '/' + alienEvoT2 + '）复活 · 血量上限提升至 ' + a._brawlHpMax + '！');
               } else {
-                a._brawlHp = a._brawlHpMax || 1;
+                a._brawlHp = a._brawlHpMax || (BRW.hpBase || 100);
               }
               G.fx.push({ type: 'pipefx', x: sp.x, y: sp.y, t: 0.7, dur: 0.7 });
             }
@@ -554,7 +571,7 @@
             h._brawlUlt = true;
             h._bioWasHero = true;
             addStat(h, (SKSanity.SCORE && SKSanity.SCORE.ult) || 5, 'ult', 1);
-            h._brawlHpMax = (SKSanity.BIO && SKSanity.BIO.ultHpMax) || 5;
+            h._brawlHpMax = (SKSanity.BIO && SKSanity.BIO.ultHpMax) || 500;
             h._brawlHp = h._brawlHpMax;
             h._brawlUltSlashCD = 0; h._brawlBurstCD = 0; h._brawlBurst = null;
             G.fx.push({ type: 'shield', x: h.x, y: h.y, t: 1.2, dur: 1.2 });

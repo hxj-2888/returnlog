@@ -142,8 +142,8 @@
         a._doing = null;
         a.bullet = bStart;
         a.medkit = mStart;
-        a._extHp = 2;
-        a._extHpMax = 2;
+        a._extHp = cfg.hpStart != null ? cfg.hpStart : 100;
+        a._extHpMax = cfg.hpMax != null ? cfg.hpMax : 100;
         a._bagVal = 0;
         a._bagN = 0;
         a._extracted = false;
@@ -555,7 +555,17 @@
         bagN: me._bagN | 0,
         bagCap: cap,
         extractLeft: extLeft,
-        text: '背包 $' + (me._bagVal || 0) + ' (' + (me._bagN | 0) + '/' + cap + ') · ' + extTxt
+        text: '背包 $' + (me._bagVal || 0) + ' (' + (me._bagN | 0) + '/' + cap + ') · ' + extTxt,
+        roleText: (me.name || '') + ' · ' + (me._extracted ? '已撤离' : ((!me.alive || me.downed) ? '已倒下' : '搜刮者')),
+        hideProgress: true,
+        hideTimer: true,
+        hideNight: true,
+        hidePersonal: true,
+        hideTasks: true,
+        hideSurv: true,
+        tip: '搜刮物资装包 · 空格 开枪 · E 交互/拾取 · 活着把背包送到撤离点并守满倒计时',
+        downedTip: '你已倒下 · 背包会掉落在原地，等待本局结束',
+        deadTip: '你已阵亡 · 背包物资已掉落，等待本局结束'
       };
     },
 

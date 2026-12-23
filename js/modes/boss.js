@@ -187,10 +187,14 @@
   }
 
   function buildMobs(ctx) {
+    const cfg = getCfg(ctx);
+    const hpScale = cfg.miniHpScale != null ? cfg.miniHpScale : 25;
+    const bossHpCfg = cfg.bossHp != null ? cfg.bossHp : 2500;
     const mobs = [];
     for (let i = 0; i < MOB_DEFS.length; i++) {
       const d = MOB_DEFS[i];
       const pos = pickRoomSpot(ctx, d.room, d.tier === 'boss' ? 2.8 : 1.4);
+      const scaledHp = d.tier === 'boss' ? bossHpCfg : Math.max(100, Math.round(d.hp * hpScale));
       mobs.push({
         id: 'mob_' + d.room + '_' + i,
         idx: i,
@@ -200,9 +204,9 @@
         isOverlord: !!d.isOverlord,
         name: d.name,
         title: d.title,
-        hp: d.hp,
-        hpMax: d.hp,
-        hpTrail: d.hp,
+        hp: scaledHp,
+        hpMax: scaledHp,
+        hpTrail: scaledHp,
         hpHitT: 0,
         radius: d.radius,
         color: d.color,
@@ -215,7 +219,8 @@
         burstCDMax: d.burstCD,
         pattern: d.pattern,
         scoreKill: d.scoreKill,
-        regenPerSec: d.regenPerSec || 0,
+        regenPerSec: d.regenPerSec ? Math.round(d.regenPerSec * hpScale) : 0,
+        regenTickT: 0,
         x: pos[0],
         y: pos[1],
         homeX: pos[0],
@@ -298,10 +303,16 @@
       if (G.fx) G.fx.push({ type: 'shield', x: tg.x, y: tg.y, t: 0.45, dur: 0.45 });
       return;
     }
-    const dealt = Math.max(1, dmg | 0);
-    tg._extHp = Math.max(0, (tg._extHp | 0) - dealt);
+    const cfg = getCfg(ctx);
+    const baseMobDmg = cfg.mobBulletDmg != null ? cfg.mobBulletDmg : 25;
+    const rawDmg = dmg <= 4 ? (dmg * baseMobDmg) : dmg;
+    const hpMax = tg._extHpMax || cfg.crewHp || 100;
+    const res = (global.SKSanity && global.SKSanity.hpDamage)
+      ? global.SKSanity.hpDamage(tg._extHp, rawDmg, hpMax)
+      : { hp: Math.max(0, (tg._extHp | 0) - Math.round(rawDmg)), dealt: Math.round(rawDmg), dead: (tg._extHp | 0) - Math.round(rawDmg) <= 0 };
+    tg._extHp = res.hp;
     if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.55, dur: 0.55, ang: ang });
-    if (tg._extHp <= 0) {
+    if (res.dead) {
       tg.downed = true;
       tg.downAt = G.t;
       tg.path = null;
@@ -312,19 +323,21 @@
       tg.downRoom = ctx.roomIdAt ? ctx.roomIdAt(tg.x, tg.y) : '';
       if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
       if (!G.spectMode && tg === G.me && ctx.toast) {
-        ctx.toast('你被「' + mob.name + '」击倒，' + Math.round(getCfg(ctx).crewRespawnSec || 5) + ' 秒后复活');
+        ctx.toast('你被「' + mob.name + '」击倒，' + Math.round(cfg.crewRespawnSec || 5) + ' 秒后复活');
       }
     } else if (!G.spectMode && tg === G.me && ctx.toast) {
-      ctx.toast('受到「' + mob.name + '」攻击！剩余血量 ' + tg._extHp + '/' + (tg._extHpMax || 4));
+      ctx.toast('受到「' + mob.name + '」攻击 -' + res.dealt + '！剩余血量 ' + tg._extHp + '/' + hpMax);
     }
   }
 
   function damageMob(ctx, mob, shooter, dmg, ang) {
     const G = ctx.G;
     if (!mob || !mob.alive) return;
-    const dealt = Math.max(1, dmg | 0);
     const prev = mob.hp;
-    mob.hp = Math.max(0, mob.hp - dealt);
+    const res = (global.SKSanity && global.SKSanity.hpDamage)
+      ? global.SKSanity.hpDamage(mob.hp, dmg, mob.hpMax)
+      : { hp: Math.max(0, Math.round(mob.hp - dmg)), dealt: Math.round(dmg), dead: mob.hp - dmg <= 0 };
+    mob.hp = res.hp;
     mob.hpTrail = Math.max(mob.hpTrail || prev, prev);
     mob.hpHitT = 0.65;
     mob.hitFlash = 0.18;
@@ -332,10 +345,11 @@
     if (G.fx) G.fx.push({ type: 'blood', x: mob.x, y: mob.y, t: 0.45, dur: 0.45, ang: ang });
 
     if (shooter && ctx.addStat) {
-      ctx.addStat(shooter, dealt * 2, 'dmg', dealt);
+      const dPts = ctx.scoreDmgFor ? ctx.scoreDmgFor(shooter, mob, res.dealt) : Math.max(1, Math.round(res.dealt / 25) * 2);
+      ctx.addStat(shooter, dPts, 'dmg', res.dealt);
     }
 
-    if (mob.hp <= 0) {
+    if (res.dead) {
       mob.alive = false;
       mob.deadAt = G.modeState ? (G.modeState.elapsed || 0) : 0;
       if (G.fx) G.fx.push({ type: 'impact', x: mob.x, y: mob.y, t: 0.85, dur: 0.85 });
@@ -358,7 +372,7 @@
     const G = ctx.G;
     const cfg = getCfg(ctx);
     const durSec = cfg.durSec || 360;
-    const crewHp = cfg.crewHp || 4;
+    const crewHp = cfg.crewHp || 100;
     const bMax = cfg.bulletMax != null ? cfg.bulletMax : 3;
 
     G.extMode = 'boss';
@@ -435,9 +449,18 @@
       if (m.burstCD > 0) m.burstCD = Math.max(0, m.burstCD - dt);
       if (m.meleeCD > 0) m.meleeCD = Math.max(0, m.meleeCD - dt);
 
-      // 异变医师：脱战 3 秒后缓慢回血
+      // 异变医师：脱战 3 秒后固定 0.25s 整数 tick 回血（杜绝浮点尾数）
       if (m.regenPerSec > 0 && m.hp < m.hpMax && (st.elapsed - (m.lastHitAt || -99)) > 3.0) {
-        m.hp = Math.min(m.hpMax, m.hp + m.regenPerSec * dt);
+        m.regenTickT = (m.regenTickT || 0) + dt;
+        while (m.regenTickT >= 0.25 - 1e-6) {
+          m.regenTickT = Math.max(0, m.regenTickT - 0.25);
+          const stepH = Math.max(1, Math.round(m.regenPerSec * 0.25));
+          m.hp = (global.SKSanity && global.SKSanity.hpHeal)
+            ? global.SKSanity.hpHeal(m.hp, stepH, m.hpMax).hp
+            : Math.min(m.hpMax, m.hp + stepH);
+        }
+      } else {
+        m.regenTickT = 0;
       }
 
       // 索敌：优先找 aggroR 内且有视线的船员
@@ -517,7 +540,7 @@
           a.alive = true;
           a.downed = false;
           a._respawnT = 0;
-          a._extHp = a._extHpMax || cfg.crewHp || 4;
+          a._extHp = a._extHpMax || cfg.crewHp || 100;
           a.bullet = bMax;
           a._extInvulnT = 1.6;
         }
@@ -526,12 +549,12 @@
 
     const c = countStats(st);
     if (c.totalAlive <= 0) {
-      if (ctx.endGame) ctx.endGame('human', '全船 10 只头目样本怪已全部清除！');
+      if (ctx.endGame) ctx.endGame(true, '全船 10 只头目样本怪已全部清除！');
       else G.over = { winner: 'human', reason: '全部头目已清除！' };
       return;
     }
     if (st.timeLeft <= 0) {
-      if (ctx.endGame) ctx.endGame('alien', '超时！仍有 ' + c.totalAlive + ' 只头目盘踞在舱室内。');
+      if (ctx.endGame) ctx.endGame(false, '超时！仍有 ' + c.totalAlive + ' 只头目盘踞在舱室内。');
       else G.over = { winner: 'alien', reason: '超时失败' };
     }
   }
@@ -559,11 +582,12 @@
     // 2) 船员子弹命中样本怪
     if (owner && !owner.alien) {
       const mobs = st.mobs || [];
+      const bDmg = (getCfg(ctx).bulletDmg != null) ? getCfg(ctx).bulletDmg : 25;
       for (let i = 0; i < mobs.length; i++) {
         const m = mobs[i];
         if (!m || !m.alive) continue;
         if (segDist(ctx, m.x, m.y, ox, oy, nx, ny) <= (m.radius + 0.3)) {
-          damageMob(ctx, m, owner, 1, bl.ang);
+          damageMob(ctx, m, owner, bDmg, bl.ang);
           return true;
         }
       }
@@ -628,18 +652,33 @@
   }
 
   function hudMeta(ctx) {
-    const st = ctx && ctx.G && ctx.G.modeState;
+    const G = ctx && ctx.G;
+    const st = G && G.modeState;
     if (!st) return null;
+    const me = G && G.me;
     const c = countStats(st);
     const bossDone = c.bossTotal - c.bossAlive;
     const miniDone = c.miniTotal - c.miniAlive;
     return {
       title: '头目模式（原型）',
       progLabel: '清除进度',
+      roleText: me ? ((me.name || '') + ' · 围剿队员') : '围剿队员',
+      hideProgress: true,
       hideNight: true,
+      hideTimer: true,
       hidePersonal: true,
+      hideTasks: true,
+      hideSurv: true,
+      tip: '围剿头目：空格 开枪 · E 交互 · 躲避弹幕与近战，优先集火中央会议室的大头目与各舱小头目',
+      downedTip: '你已倒地 · 等待复活继续围剿',
+      deadTip: '你已阵亡 · 等待复活继续围剿',
       text: '大头目 ' + bossDone + '/' + c.bossTotal + ' · 小头目 ' + miniDone + '/' + c.miniTotal
     };
+  }
+
+  function scoreMeta(ctx, a) {
+    if (!a) return null;
+    return { camp: '围剿小队', campCol: '#7FD3F0', extra: '' };
   }
 
   function drawWorldMob(rc, m, T) {
@@ -860,6 +899,7 @@
       onBulletHit: onBulletHit,
       extraAimTargets: extraAimTargets,
       hudMeta: hudMeta,
+      scoreMeta: scoreMeta,
       drawOverlay: drawOverlay,
       roleBadge: roleBadge
     });

@@ -297,7 +297,7 @@
 </div></div>
 
 <div id="pipe" class="ov hide"><div class="card pipe-card">
-  <h2>地道 · 选择出口</h2><div class="sub" id="pipe-sub">内鬼专用 · 选择要去的那一端</div>
+  <h2>地道 · 选择出口</h2><div class="sub" id="pipe-sub">选择要去的那一端</div>
   <div class="pipe-list" id="pipe-list"></div>
   <div class="btns"><button id="pipe-cancel">取消</button></div>
 </div></div>

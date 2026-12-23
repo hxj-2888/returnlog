@@ -132,9 +132,29 @@
       return false;
     }
 
+    function _smokeBlocks(G, x1, y1, x2, y2) {
+      const clouds = G && G.smokeClouds;
+      if (!clouds || !clouds.length) return false;
+      const dx = x2 - x1, dy = y2 - y1;
+      const len2 = dx * dx + dy * dy;
+      const closeR = (typeof SKSanity !== 'undefined' && SKSanity.THROWABLES && SKSanity.THROWABLES.smoke && SKSanity.THROWABLES.smoke.closeSeeR) || 1.35;
+      if (len2 <= closeR * closeR) return false;
+      for (let i = 0; i < clouds.length; i++) {
+        const c = clouds[i];
+        if (!c || !c.active) continue;
+        const r = (c.r || 2.4) * 0.88;
+        const t = Math.max(0, Math.min(1, ((c.x - x1) * dx + (c.y - y1) * dy) / len2));
+        const px = x1 + t * dx - c.x;
+        const py = y1 + t * dy - c.y;
+        if (px * px + py * py < r * r) return true;
+      }
+      return false;
+    }
+
     function losNow(x1, y1, x2, y2) {
       const G = getG();
       if (!los(x1, y1, x2, y2)) return false;
+      if (G && _smokeBlocks(G, x1, y1, x2, y2)) return false;
       if (!G || !G.doors) return true;
       for (const d of G.doors) {
         const locked = isDoorLocked(G, d);

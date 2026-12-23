@@ -551,6 +551,22 @@
        同一个函数同时服务玩家与 AI；AI 只是把"鼠标朝向"换成自己的
        目标 / 路径 / 动作朝向（agentAimAng）。谁也不能比谁多看一眼。 */
     function observerVisionAt(ox,oy,alien,aimAng,x,y){ const G=getG();
+      /* 烟雾弹视野遮蔽：玩家与 AI 共享同一判据（贴脸 ≤1.35 格仍可互见） */
+      const clouds=G&&G.smokeClouds;
+      if(clouds&&clouds.length){
+        const sdx=x-ox, sdy=y-oy, sl2=sdx*sdx+sdy*sdy;
+        const closeR=(SKSanity.THROWABLES&&SKSanity.THROWABLES.smoke&&SKSanity.THROWABLES.smoke.closeSeeR)||1.35;
+        if(sl2>closeR*closeR){
+          for(let ci=0;ci<clouds.length;ci++){
+            const cl=clouds[ci];
+            if(!cl||!cl.active)continue;
+            const cr=(cl.r||2.4)*0.88;
+            const ct=Math.max(0,Math.min(1,((cl.x-ox)*sdx+(cl.y-oy)*sdy)/sl2));
+            const cpx=ox+ct*sdx-cl.x, cpy=oy+ct*sdy-cl.y;
+            if(cpx*cpx+cpy*cpy<cr*cr)return false;
+          }
+        }
+      }
       const r=roomAt(ox,oy);
       const oz=litZoneAt(ox,oy);
       if(oz){

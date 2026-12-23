@@ -630,8 +630,9 @@
   function onGameStart(G) {
     onGameStop();
     if (!G || G.spectMode || G.designMode || G.simMode) return;
-    /* 2026-12-22 热点争夺（control）没有维修任务，经典新手引导不在此模式弹出 */
-    if (G.extMode === 'control') return;
+    /* 2026-12-23 文案分模式收口：经典新手引导（做任务/手电/报告）只在经典局与盲鬼局自动弹出；
+       热点/护送/暗舱/逃生/头目/人鬼大战/生化不再叠加「引导 1/4 移动与手电视野」等串台步骤 */
+    if (G.extMode || G.brawlMode || G.bioMode) return;
     if (!G.me) return;
     var isTrain = !!G.tutorialMode;
     if (!isTrain) {

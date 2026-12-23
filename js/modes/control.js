@@ -9,6 +9,9 @@
  *     hill 边界：形状写死在 zones[id]，矩形/多边形都行，不限定圆形、不强制居中、也不是整舱）；
  *     区域内只剩一方存活成员时该队 +1 分/秒（与人数无关）；
  *     争夺中 / 无人 双方均不得分；先到 150 分胜；8 分钟保底（平分骤死）。
+ *   · 站点分：队伍每拿到 1 个完整分（每秒 +1 的那一刻），仍在热点区域内且存活的
+ *     该队每名队员各 +1 站点分（与队伍总分分开计，复活不清零；结算表与 HUD 显示）。
+ *     站点分同时累加到个人结算总分（_stat.score 的 siteScore 项），参与结算榜排序。
  *   · 复活：热点区域内人数少的一方拿优活区，多的一方拿劣活区；只有开局抛一次硬币，
  *     之后人数相等沿用上一次归属。复活点按区采样并做三层安全过滤
  *     （最坏朝向不可见 / 离敌 ≥6 格 / 不叠人），永不卡死。
@@ -33,18 +36,23 @@
       hotspotPick: src.hotspotPick != null ? src.hotspotPick : 4,
       hotspotSec: src.hotspotSec != null ? src.hotspotSec : 60,
       hotspotWarnSec: src.hotspotWarnSec != null ? src.hotspotWarnSec : 10,
-      routeBans: Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'ecosys'], ['armory', 'fun'], ['med', 'armory'], ['warehouse', 'bridge']],
+      routeBans: Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory']],
+      seCluster: Array.isArray(src.seCluster) ? src.seCluster : ['med', 'armory', 'fun'],
       zones: src.zones || {},
       scorePerSec: src.scorePerSec != null ? src.scorePerSec : 1,
+      siteScorePerTeamPoint: src.siteScorePerTeamPoint != null ? src.siteScorePerTeamPoint : 2,
+      siteScoreStatPerPoint: src.siteScoreStatPerPoint != null ? src.siteScoreStatPerPoint : 1,
+      holdBonusPts: src.holdBonusPts != null ? src.holdBonusPts : 4,
       respawnSec: src.respawnSec != null ? src.respawnSec : 5,
       spawns: src.spawns || {},
       spawnSafeDist: src.spawnSafeDist != null ? src.spawnSafeDist : 6,
       spawnSpacing: src.spawnSpacing != null ? src.spawnSpacing : 0.9,
-      hpMax: src.hpMax != null ? src.hpMax : 3,
-      hpStart: src.hpStart != null ? src.hpStart : 3,
+      hpMax: src.hpMax != null ? src.hpMax : 100,
+      hpStart: src.hpStart != null ? src.hpStart : 100,
       regenDelaySec: src.regenDelaySec != null ? src.regenDelaySec : 5,
-      regenStepSec: src.regenStepSec != null ? src.regenStepSec : 3,
-      regenPerTick: src.regenPerTick != null ? src.regenPerTick : 1,
+      regenTickSec: src.regenTickSec != null ? src.regenTickSec : 0.25,
+      regenPerTick: src.regenPerTick != null ? src.regenPerTick : 3,
+      throwableWeights: src.throwableWeights || null,
       bulletStart: src.bulletStart != null ? src.bulletStart : 4,
       bulletMax: src.bulletMax != null ? src.bulletMax : 4,
       bulletRegenSec: src.bulletRegenSec != null ? src.bulletRegenSec : 4,
@@ -108,14 +116,42 @@
     return rec();
   }
 
+  function hasSeTripleCluster(cfg, arr) {
+    var se = cfg.seCluster || ['med', 'armory', 'fun'];
+    if (!se.length || arr.length < 3) return false;
+    var n = arr.length;
+    for (var i = 0; i < n; i++) {
+      if (se.indexOf(arr[i]) >= 0 && se.indexOf(arr[(i + 1) % n]) >= 0 && se.indexOf(arr[(i + 2) % n]) >= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function buildRoute(cfg) {
-    var pool = cfg.hotspotPool.slice();
-    shuffleArr(pool);
-    var picked = pool.slice(0, Math.min(cfg.hotspotPick || 4, pool.length));
+    var pickN = Math.min(cfg.hotspotPick || 4, cfg.hotspotPool.length);
+    var picked = null;
+    /* 优先抽「东南角三点不全部扎堆」的组合；最多尝试 24 次，保证 100% 有解 */
+    var se = cfg.seCluster || ['med', 'armory', 'fun'];
+    for (var t = 0; t < 24; t++) {
+      var pool = cfg.hotspotPool.slice();
+      shuffleArr(pool);
+      var cand = pool.slice(0, pickN);
+      var seCnt = 0;
+      for (var si = 0; si < cand.length; si++) if (se.indexOf(cand[si]) >= 0) seCnt++;
+      picked = cand;
+      if (seCnt <= 2) break;
+    }
     var best = null;
     for (var attempt = 0; attempt < 240; attempt++) {
       shuffleArr(picked);
-      if (validCycle(cfg, picked)) { best = picked.slice(); break; }
+      if (validCycle(cfg, picked) && !hasSeTripleCluster(cfg, picked)) { best = picked.slice(); break; }
+    }
+    if (!best) {
+      for (var attempt2 = 0; attempt2 < 120; attempt2++) {
+        shuffleArr(picked);
+        if (validCycle(cfg, picked)) { best = picked.slice(); break; }
+      }
     }
     if (!best) best = findValidPerm(picked, cfg) || picked.slice();
     /* 环线任选起点（不改变相邻关系，只换 1 号位置） */
@@ -145,7 +181,31 @@
     return finder ? finder(ax, ay, tx, ty) : null;
   }
 
+  function getThrowCfg(type) {
+    var TH = (global.SKSanity && global.SKSanity.THROWABLES) || {};
+    return TH[type] || TH.grenade || {
+      id: 'grenade', name: '破片手雷', shortName: '手雷',
+      max: 1, regenSec: 15.0, chargeSec: 0.95, minDist: 1.4, maxDist: 9.0,
+      fuseSec: 0.50, radius: 2.5, innerR: 1.0, innerDmg: 68, outerDmg: 34
+    };
+  }
+
+  function pickAiThrowable(cfg, role) {
+    var tw = (cfg && cfg.throwableWeights) || {};
+    var w = tw[role] || tw.default || { grenade: 0.36, molotov: 0.32, smoke: 0.32 };
+    var g = w.grenade != null ? w.grenade : 0.34;
+    var m = w.molotov != null ? w.molotov : 0.33;
+    var s = w.smoke != null ? w.smoke : 0.33;
+    var sum = Math.max(0.001, g + m + s);
+    var r = Math.random() * sum;
+    if (r < g) return 'grenade';
+    if (r < g + m) return 'molotov';
+    return 'smoke';
+  }
+
   function resetCombatStats(ctx, agent, cfg) {
+    var G = ctx && ctx.G;
+    var isPlayer = !!(G && !G.spectMode && agent === G.me);
     agent.alive = true;
     agent.downed = false;
     agent.exiled = false;
@@ -164,6 +224,8 @@
     agent.knifeCD = 0;
     agent._extHp = cfg.hpStart;
     agent._extHpMax = cfg.hpMax;
+    agent._activeSlot = 1;
+    agent._throwType = isPlayer ? (agent._wantThrowType || 'grenade') : pickAiThrowable(cfg, agent._ctrlRole || 'default');
     agent._ctrlNades = 1;
     agent._nadeRegenT = 0;
     agent._nadeCharge = null;
@@ -172,6 +234,7 @@
     agent._bRegenT = cfg.bulletRegenSec;
     agent._lastHp = cfg.hpStart;
     agent._regenDelay = cfg.regenDelaySec;
+    agent._regenAcc = 0;
     agent._lootTarget = null;
     agent._lootT = 0;
     agent._lootX = 0;
@@ -414,13 +477,40 @@
   }
 
   function markHold(ctx, agents, hot, cfg, alienSide) {
+    var bonus = cfg.holdBonusPts != null ? cfg.holdBonusPts : 4;
     for (var i = 0; i < agents.length; i++) {
       var a = agents[i];
       if (!a || a._ctrlBench || !a.alive || a.downed || a.detained) continue;
       if (!!a.alien !== !!alienSide) continue;
       if (inHotspot(ctx, hot, a)) {
         a._ctrlHold = (a._ctrlHold | 0) + 1;
+        if (ctx.addStat && bonus > 0) ctx.addStat(a, bonus, 'hold', 1);
       }
+    }
+  }
+
+  /* 站点分（2026-12-23 权重抬高）：每当某队「拿到一个完整的队伍分（+1）」的那一刻，
+     仍在当前热点区域内、存活的该队每名队员站点分计数 +1、个人总分 +siteScorePerTeamPoint（默认 2）。 */
+  function creditSiteScore(ctx, cfg, agents, hot, alienSide, st) {
+    var scoreKey = alienSide ? 'aliScore' : 'humScore';
+    var ptKey = alienSide ? '_aliPts' : '_humPts';
+    var nowPts = Math.floor((st[scoreKey] || 0) + 1e-6);
+    var oldPts = st[ptKey] | 0;
+    if (nowPts <= oldPts) return;
+    st[ptKey] = nowPts;
+    var delta = nowPts - oldPts;
+    var statMul = cfg.siteScoreStatPerPoint != null ? cfg.siteScoreStatPerPoint : 1;
+    var ptsMul = cfg.siteScorePerTeamPoint != null ? cfg.siteScorePerTeamPoint : 2;
+    var statGain = delta * statMul;
+    var ptsGain = delta * ptsMul;
+    if (!statGain && !ptsGain) return;
+    for (var i = 0; i < agents.length; i++) {
+      var a = agents[i];
+      if (!a || a._ctrlBench || !a.alive || a.downed || a.detained) continue;
+      if (!!a.alien !== !!alienSide) continue;
+      if (!inHotspot(ctx, hot, a)) continue;
+      a._siteScore = (a._siteScore | 0) + statGain;
+      if (ctx.addStat) ctx.addStat(a, ptsGain, 'siteScore', statGain);
     }
   }
 
@@ -462,6 +552,7 @@
       a.qual = 0;
       a.qualPending = 0;
       a._ctrlHold = 0;
+      a._siteScore = 0;
       a._ctrlCap = 0;
       a._pipeCD = 0;
       a._pipeGoal = null;
@@ -538,6 +629,8 @@
       rotCount: 0,
       warned: false,
       suddenDeath: false,
+      _humPts: 0,
+      _aliPts: 0,
       goodTeam: coin,
       coin: coin,
       route: route.slice()
@@ -566,6 +659,9 @@
     if (G && G.modeState) {
       G.modeState.grenades = [];
       G.modeState.nadeBlasts = [];
+      G.modeState.firePools = [];
+      G.modeState.smokeClouds = [];
+      G.smokeClouds = G.modeState.smokeClouds;
     }
 
     if (!G.simMode && ctx.banner) {
@@ -684,35 +780,49 @@
         a._bRegenT = cfg.bulletRegenSec;
       }
 
-      /* 手雷被动回复（每 15s 回复 1 颗，上限 1；存活时推进，复活时重置补满） */
-      if ((a._ctrlNades | 0) < NADE_MAX) {
-        a._nadeRegenT = (a._nadeRegenT > 0 ? a._nadeRegenT : NADE_REGEN_SEC) - dt;
+      /* 共享投掷物槽位被动回复（按携带道具冷却回复 1 枚，上限 1；复活补满） */
+      var tCfgNow = getThrowCfg(a._throwType || 'grenade');
+      var tMaxNow = tCfgNow.max != null ? tCfgNow.max : NADE_MAX;
+      var tRegSec = tCfgNow.regenSec != null ? tCfgNow.regenSec : NADE_REGEN_SEC;
+      if ((a._ctrlNades | 0) < tMaxNow) {
+        a._nadeRegenT = (a._nadeRegenT > 0 ? a._nadeRegenT : tRegSec) - dt;
         if (a._nadeRegenT <= 0) {
-          a._ctrlNades = NADE_MAX;
+          a._ctrlNades = tMaxNow;
           a._nadeRegenT = 0;
           a._aiNadeCD = 0;
-          if (!G.spectMode && a === G.me && ctx.toast) ctx.toast('手雷已就绪（1/1）');
+          if (!G.spectMode && a === G.me && ctx.toast) ctx.toast((tCfgNow.name || '投掷物') + '已就绪（1/1）');
         }
       } else {
         a._nadeRegenT = 0;
       }
 
-      /* 呼吸回血：掉血 → 重置；连续 5s 未受伤 → 回 1 格，之后每 3s 回 1 格 */
-      var hp = a._extHp | 0;
+      /* 呼吸回血（连续血固定 tick 整数结算）：掉血 → 重置；连续 5s 未受伤 → 每 0.25s 回 3 HP，严格钳位至满血 */
+      var hp = (global.SKSanity && global.SKSanity.hpClamp) ? global.SKSanity.hpClamp(a._extHp, maxHp) : Math.max(0, Math.min(maxHp, Math.round(a._extHp || 0)));
+      a._extHp = hp;
       if (hp < (a._lastHp != null ? a._lastHp : hp)) {
         a._regenDelay = cfg.regenDelaySec;
+        a._regenAcc = 0;
       }
       if (hp > 0 && hp < maxHp) {
-        a._regenDelay = (a._regenDelay != null ? a._regenDelay : cfg.regenDelaySec) - dt;
-        if (a._regenDelay <= 0) {
-          a._extHp = Math.min(maxHp, hp + cfg.regenPerTick);
-          a._regenDelay = cfg.regenStepSec;
-          if (G.fx) G.fx.push({ type: 'heal', x: a.x, y: a.y, t: 0.6, dur: 0.6 });
+        if ((a._regenDelay || 0) > 0) {
+          a._regenDelay = Math.max(0, (a._regenDelay != null ? a._regenDelay : cfg.regenDelaySec) - dt);
+        } else {
+          var rTick = cfg.regenTickSec != null ? cfg.regenTickSec : 0.25;
+          a._regenAcc = (a._regenAcc || 0) + dt;
+          while (a._regenAcc >= rTick - 1e-6) {
+            a._regenAcc = Math.max(0, a._regenAcc - rTick);
+            var hRes = (global.SKSanity && global.SKSanity.hpHeal)
+              ? global.SKSanity.hpHeal(a._extHp, cfg.regenPerTick || 3, maxHp)
+              : { hp: Math.min(maxHp, (a._extHp | 0) + (cfg.regenPerTick || 3)), gained: 0, full: false };
+            a._extHp = hRes.hp;
+            if (hRes.full) { a._regenAcc = 0; break; }
+          }
         }
       } else {
         a._regenDelay = cfg.regenDelaySec;
+        a._regenAcc = 0;
       }
-      a._lastHp = a._extHp | 0;
+      a._lastHp = a._extHp;
 
       /* 自动拾取子弹包：走过即补弹至自身上限，无需按 E 交互或站桩读条 */
       a._lootTarget = null;
@@ -746,8 +856,10 @@
     hot.owner = (hot.controller === 'human' || hot.controller === 'alien') ? hot.controller : null;
     if (cs.hum > 0 && cs.ali === 0) {
       st.humScore = Math.min(st.winScore, st.humScore + cfg.scorePerSec * dt);
+      creditSiteScore(ctx, cfg, agents, hot, false, st);
     } else if (cs.ali > 0 && cs.hum === 0) {
       st.aliScore = Math.min(st.winScore, st.aliScore + cfg.scorePerSec * dt);
+      creditSiteScore(ctx, cfg, agents, hot, true, st);
     }
     for (var pi = 0; pi < st.points.length; pi++) {
       var pp = st.points[pi];
@@ -829,11 +941,12 @@
     /* 克制使用手雷：≥2 敌聚集或热点内残血敌人时投掷（每人每命 1 颗） */
     aiTryThrowGrenade(ctx, st, a, hot, dt);
 
-    /* 优先规避脚下 3.2 格内的敌方手雷预警圈（加入轻微反应滞后：仅落地引信已过 0.15s 才开始躲） */
+    /* 优先规避脚下 3.2 格内的敌方手雷预警圈或敌方燃烧瓶火圈 */
     if (st.grenades && st.grenades.length) {
       for (var gi = 0; gi < st.grenades.length; gi++) {
         var gr = st.grenades[gi];
         if (!gr || !!gr.alien === !!a.alien) continue;
+        if (gr.tType === 'smoke') continue;
         if (gr.phase !== 'fuse') continue;
         var fuseElapsed = (gr.fuseMax || NADE_FUSE_SEC) - (gr.fuseT || 0);
         if (fuseElapsed < 0.15) continue;
@@ -846,6 +959,24 @@
           if (ctx.findPath && ctx.stepMove) {
             a.path = ctx.findPath(a.x, a.y, escX, escY) || [[escX, escY]];
             ctx.stepMove(a, 3.6, dt);
+          }
+          return true;
+        }
+      }
+    }
+    if (st.firePools && st.firePools.length) {
+      for (var fi = 0; fi < st.firePools.length; fi++) {
+        var fp = st.firePools[fi];
+        if (!fp || !!fp.alien === !!a.alien) continue;
+        var fd = Math.hypot(a.x - fp.x, a.y - fp.y);
+        if (fd <= (fp.r || 1.65) + 0.45) {
+          var fdx = a.x - fp.x, fdy = a.y - fp.y;
+          var flen = Math.max(0.01, Math.hypot(fdx, fdy));
+          var fEscX = a.x + (fdx / flen) * 2.4;
+          var fEscY = a.y + (fdy / flen) * 2.4;
+          if (ctx.findPath && ctx.stepMove) {
+            a.path = ctx.findPath(a.x, a.y, fEscX, fEscY) || [[fEscX, fEscY]];
+            ctx.stepMove(a, 3.8, dt);
           }
           return true;
         }
@@ -1276,8 +1407,9 @@
       humLabel: '蓝队',
       aliLabel: '红队',
       roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '红队' : '蓝队',
-      tip: '占住当前热点区域每秒 +1 分（双方都在区域内则停分） · 空格开枪 · 走过子弹包自动补弹 · E 钻管道 · 先到 150 分胜',
+      tip: '占住当前热点区域每秒 +1 分 · [1]主武器 [3]投掷物(再按3切换手雷/燃烧瓶/烟雾弹) · 空格 开枪 · 按住右键 蓄力抛投 · E 钻管道 · 先到 150 分胜',
       downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',
+      deadTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',
       hideProgress: true,
       hidePersonal: true,
       hideTimer: true,
@@ -1301,13 +1433,38 @@
     };
   }
 
+  function endMeta(ctx, win, why) {
+    var st = (ctx && ctx.G && ctx.G.modeState) || {};
+    var cfg = getCfg(ctx);
+    var total = cfg.durSec || 480;
+    var used = Math.max(0, Math.round(total - (st.timeLeft || 0)));
+    var hs = Math.floor(st.humScore || 0);
+    var as = Math.floor(st.aliScore || 0);
+    return {
+      title: win ? '蓝队胜利' : '红队胜利',
+      summary: (why ? (String(why) + ' · ') : '') + '蓝队 ' + hs + ' : ' + as + ' 红队 · 用时 ' + used + 's',
+      hideIdentity: true,
+      hideVotes: true
+    };
+  }
+
+  function badgeFor(ctx, a, st, info) {
+    if (!a || !info) return null;
+    var site = a._siteScore | 0;
+    if (info.maxSite >= 10 && site === info.maxSite) return '据点之王';
+    return null;
+  }
+
   function scoreMeta(ctx, a) {
     if (!a) return null;
     var holds = a._ctrlHold | 0;
+    var site = a._siteScore | 0;
+    var ex = ['站点分' + site];
+    if (holds > 0) ex.push('控点' + holds);
     return {
       camp: a.alien ? '红队' : '蓝队',
       campCol: a.alien ? '#E0574F' : '#5AA9FF',
-      extra: holds > 0 ? ('控点' + holds) : ''
+      extra: ex.join(' · ')
     };
   }
 
@@ -1450,7 +1607,7 @@
     drawGrenades(rc, st, T);
   }
 
-  /* ================= 热点模式手雷道具（右键蓄力抛投） ================= */
+  /* ================= 共享投掷物槽位：手雷 / 燃烧瓶 / 烟雾弹 ================= */
   var NADE_MAX = 1;
   var NADE_REGEN_SEC = 15.0;
   var NADE_CHARGE_SEC = 0.95;
@@ -1460,29 +1617,33 @@
   var NADE_INNER_R = 1.0;
   var NADE_FUSE_SEC = 0.50;
 
-  var _nadeImg = null;
-  var _nadeFuseImg = null;
-  var _nadeBlastImg = null;
-  function getNadeImg() {
-    if (_nadeImg) return _nadeImg;
-    if (typeof Image === 'undefined') return null;
-    _nadeImg = new Image();
-    _nadeImg.src = 'assets/grenade-sprite.webp';
-    return _nadeImg;
+  var _imgCache = Object.create(null);
+  function _lazyImg(src) {
+    if (!src || typeof Image === 'undefined') return null;
+    if (_imgCache[src]) return _imgCache[src];
+    var im = new Image();
+    im.src = src;
+    _imgCache[src] = im;
+    return im;
   }
-  function getNadeFuseImg() {
-    if (_nadeFuseImg) return _nadeFuseImg;
-    if (typeof Image === 'undefined') return null;
-    _nadeFuseImg = new Image();
-    _nadeFuseImg.src = 'assets/grenade-fuse-sheet.webp';
-    return _nadeFuseImg;
+  function getNadeImg() { return _lazyImg('assets/grenade-sprite.webp'); }
+  function getNadeFuseImg() { return _lazyImg('assets/grenade-fuse-sheet.webp'); }
+  function getNadeBlastImg() { return _lazyImg('assets/grenade-blast-sheet.webp'); }
+  function getMoloImg() {
+    var a = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.molotov && global.SKSanity.THROWABLES.molotov.assets;
+    return _lazyImg(a && a.sprite);
   }
-  function getNadeBlastImg() {
-    if (_nadeBlastImg) return _nadeBlastImg;
-    if (typeof Image === 'undefined') return null;
-    _nadeBlastImg = new Image();
-    _nadeBlastImg.src = 'assets/grenade-blast-sheet.webp';
-    return _nadeBlastImg;
+  function getMoloFireImg() {
+    var a = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.molotov && global.SKSanity.THROWABLES.molotov.assets;
+    return _lazyImg(a && a.effectSheet);
+  }
+  function getSmokeImg() {
+    var a = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.smoke && global.SKSanity.THROWABLES.smoke.assets;
+    return _lazyImg(a && a.sprite);
+  }
+  function getSmokeCloudImg() {
+    var a = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.smoke && global.SKSanity.THROWABLES.smoke.assets;
+    return _lazyImg(a && a.effectSheet);
   }
 
   function _segCross(ax, ay, bx, by, cx, cy, dx, dy) {
@@ -1547,8 +1708,12 @@
 
   function calcNadeTarget(ctx, a, chargeT) {
     var G = ctx.G || {};
-    var ratio = Math.max(0, Math.min(1, (chargeT || 0) / NADE_CHARGE_SEC));
-    var wantDist = NADE_MIN_DIST + (NADE_MAX_DIST - NADE_MIN_DIST) * ratio;
+    var tc = getThrowCfg(a && a._throwType ? a._throwType : 'grenade');
+    var cSec = tc.chargeSec || NADE_CHARGE_SEC;
+    var minD = tc.minDist != null ? tc.minDist : NADE_MIN_DIST;
+    var maxD = tc.maxDist != null ? tc.maxDist : NADE_MAX_DIST;
+    var ratio = Math.max(0, Math.min(1, (chargeT || 0) / cSec));
+    var wantDist = minD + (maxD - minD) * ratio;
     var ax = (G.aimX != null ? G.aimX : (a.x + 1)) - a.x;
     var ay = (G.aimY != null ? G.aimY : a.y) - a.y;
     var ang = (Math.hypot(ax, ay) > 0.05) ? Math.atan2(ay, ax) : 0;
@@ -1559,15 +1724,21 @@
     var G = ctx.G;
     var left = a._ctrlNades | 0;
     if (left <= 0) return false;
+    var tType = a._throwType || 'grenade';
+    var tc = getThrowCfg(tType);
+    var minD = tc.minDist != null ? tc.minDist : NADE_MIN_DIST;
+    var maxD = tc.maxDist != null ? tc.maxDist : NADE_MAX_DIST;
     var d = Math.hypot(tx - a.x, ty - a.y);
     var ang = Math.atan2(ty - a.y, tx - a.x);
-    var clampedDist = Math.max(NADE_MIN_DIST, Math.min(NADE_MAX_DIST, d));
+    var clampedDist = Math.max(minD, Math.min(maxD, d));
     var tgt = calcNadeTargetAt(ctx, a, ang, clampedDist, ratioOpt);
     a._ctrlNades = left - 1;
-    a._nadeRegenT = NADE_REGEN_SEC;
+    a._nadeRegenT = tc.regenSec != null ? tc.regenSec : NADE_REGEN_SEC;
     st.grenades = st.grenades || [];
-    var flyDur = 0.48 + Math.min(0.38, tgt.dist * 0.036 + tgt.ratio * 0.14);
+    var flyDur = 0.45 + Math.min(0.38, tgt.dist * 0.036 + tgt.ratio * 0.14);
+    var fuseSec = tc.fuseSec != null ? tc.fuseSec : NADE_FUSE_SEC;
     st.grenades.push({
+      tType: tType,
       owner: a.i,
       alien: !!a.alien,
       sx: a.x, sy: a.y,
@@ -1578,24 +1749,64 @@
       dur: flyDur,
       arcH: tgt.arcH,
       lobbed: tgt.lobbed,
-      fuseT: NADE_FUSE_SEC,
-      fuseMax: NADE_FUSE_SEC,
+      fuseT: fuseSec,
+      fuseMax: fuseSec,
       spin: Math.random() * Math.PI * 2
     });
     if (!G.spectMode && a === G.me && ctx.toast) {
-      ctx.toast('投出手雷！（剩余 ' + a._ctrlNades + '/' + NADE_MAX + '）');
+      ctx.toast('投出' + (tc.name || '手雷') + '！（剩余 ' + a._ctrlNades + '/' + (tc.max || NADE_MAX) + '）');
     }
     return true;
   }
 
+  function onSlotKey(ctx, a, slotNum) {
+    if (!a) return false;
+    var G = ctx && ctx.G;
+    if (slotNum === 3) {
+      var order = (global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.order) || ['grenade', 'molotov', 'smoke'];
+      var curType = a._throwType || 'grenade';
+      /* 倒地复活期间，或已选中 3 号槽且投掷物满充能未蓄力时再按 3，可切换携带投掷物类型 */
+      var canCycle = (!a.alive || a.downed) || (a._activeSlot === 3 && (a._ctrlNades | 0) > 0 && !a._nadeCharge);
+      if (canCycle) {
+        var nextType = order[(order.indexOf(curType) + 1) % order.length];
+        a._wantThrowType = nextType;
+        if (!a.downed && a.alive) a._throwType = nextType;
+        var nCfg = getThrowCfg(nextType);
+        if (G && !G.spectMode && a === G.me && ctx.toast) {
+          ctx.toast('投掷物切换为：' + nCfg.name + ((!a.alive || a.downed) ? '（复活生效）' : ''));
+        }
+      }
+      a._activeSlot = 3;
+      return true;
+    }
+    a._activeSlot = slotNum;
+    if (slotNum === 1 && a._nadeCharge) a._nadeCharge = null;
+    return true;
+  }
+
+  function onPrimaryDown(ctx, a) {
+    if (!a || a._activeSlot !== 3) return false;
+    return onAltDown(ctx, a);
+  }
+
+  function onPrimaryUp(ctx, a) {
+    if (!a || !a._nadeCharge) return false;
+    var ok = onAltUp(ctx, a);
+    if (a._activeSlot === 3) a._activeSlot = 1;
+    return ok;
+  }
+
   function onAltDown(ctx, a) {
     if (!a || !a.alive || a.downed || a.detained) return false;
+    var tc = getThrowCfg(a._throwType || 'grenade');
     var left = a._ctrlNades | 0;
     if (left <= 0) {
-      if (ctx.G && !ctx.G.spectMode && a === ctx.G.me && ctx.toast) ctx.toast('手雷已耗尽（复活后补满 ' + NADE_MAX + ' 颗）');
+      if (ctx.G && !ctx.G.spectMode && a === ctx.G.me && ctx.toast) {
+        ctx.toast((tc.name || '投掷物') + '回复中（剩余 ' + Math.ceil(a._nadeRegenT || 0) + 's）');
+      }
       return false;
     }
-    a._nadeCharge = { t: 0 };
+    a._nadeCharge = { t: 0, tType: a._throwType || 'grenade' };
     return true;
   }
 
@@ -1610,33 +1821,66 @@
     return throwGrenadeTo(ctx, st, a, tgt.x, tgt.y, tgt.ratio);
   }
 
-  /* AI 战术手雷决策：克制使用，只对「≥2 敌聚集」或「热点内残血敌人」投掷 */
+  /* AI 共享投掷物战术决策（手雷清集群/残血 · 燃烧瓶封点/逼掩体 · 烟雾弹掩护推进/转点） */
   function aiTryThrowGrenade(ctx, st, a, hot, dt) {
     if (!a || !st || (a._ctrlNades | 0) <= 0) return false;
     if ((a._aiNadeCD || 0) > 0) { a._aiNadeCD = Math.max(0, a._aiNadeCD - dt); return false; }
     var G = ctx.G;
     var agents = G.agents || [];
+    var tType = a._throwType || 'grenade';
+    var tc = getThrowCfg(tType);
+    var maxD = tc.maxDist != null ? tc.maxDist : NADE_MAX_DIST;
+    var rad = tc.radius != null ? tc.radius : NADE_RADIUS;
     var bestScore = 0, bestX = 0, bestY = 0;
+
+    if (tType === 'smoke') {
+      /* 烟雾弹：推进/转点遭遇敌方火力，或热点争夺中在敌我之间扔烟遮蔽视线 */
+      for (var si = 0; si < agents.length; si++) {
+        var se = agents[si];
+        if (!se || se._ctrlBench || !se.alive || se.downed || se.alien === a.alien) continue;
+        var sd = Math.hypot(se.x - a.x, se.y - a.y);
+        if (sd < 3.0 || sd > maxD + 1.5) continue;
+        if (ctx.losNow && !ctx.losNow(a.x, a.y, se.x, se.y)) continue;
+        var inHotS = hot && hot.poly && pointInPoly(se.x, se.y, hot.poly);
+        var scS = (inHotS ? 18 : 12) + (hot && hot.contested ? 8 : 0);
+        if (scS > bestScore) {
+          bestScore = scS;
+          bestX = a.x + (se.x - a.x) * 0.55;
+          bestY = a.y + (se.y - a.y) * 0.55;
+        }
+      }
+      if (bestScore >= 16) {
+        var okS = throwGrenadeTo(ctx, st, a, bestX, bestY);
+        a._aiNadeCD = 0;
+        return okS;
+      }
+      a._aiNadeCD = 1.4;
+      return false;
+    }
 
     for (var i = 0; i < agents.length; i++) {
       var e = agents[i];
       if (!e || e._ctrlBench || !e.alive || e.downed || e.alien === a.alien) continue;
       var d = Math.hypot(e.x - a.x, e.y - a.y);
-      if (d < 2.2 || d > NADE_MAX_DIST) continue;
-      // 要求能看见目标或在热点圈内
+      if (d < 2.2 || d > maxD) continue;
       var inHot = hot && hot.poly && pointInPoly(e.x, e.y, hot.poly);
       if (!inHot && ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
-      // 统计该目标周边 2.5 格内的敌方聚集数
       var cluster = 0;
       for (var j = 0; j < agents.length; j++) {
         var e2 = agents[j];
         if (!e2 || e2._ctrlBench || !e2.alive || e2.downed || e2.alien === a.alien) continue;
-        if (Math.hypot(e2.x - e.x, e2.y - e.y) <= NADE_RADIUS) cluster++;
+        if (Math.hypot(e2.x - e.x, e2.y - e.y) <= rad) cluster++;
       }
-      var hp = e._extHp != null ? (e._extHp | 0) : 3;
+      var hpMax = Math.max(1, e._extHpMax || 100);
+      var hpFrac = (e._extHp != null ? e._extHp : hpMax) / hpMax;
       var score = 0;
-      if (cluster >= 2) score = 20 + cluster * 8 + (inHot ? 10 : 0);
-      else if (inHot && hp <= 2) score = 14;
+      if (tType === 'molotov') {
+        if (inHot) score = 16 + cluster * 7;
+        else if (cluster >= 2) score = 18 + cluster * 6;
+      } else {
+        if (cluster >= 2) score = 20 + cluster * 8 + (inHot ? 10 : 0);
+        else if (inHot && hpFrac <= 0.68) score = 14;
+      }
       if (score > bestScore) {
         bestScore = score;
         bestX = e.x;
@@ -1653,11 +1897,102 @@
     return false;
   }
 
+  function applyThrowableDamage(ctx, owner, tg, dmg, cause, label, gx, gy) {
+    var G = ctx.G;
+    var hpMax = Math.max(1, Math.round(tg._extHpMax || getCfg(ctx).hpMax || 100));
+    var dRes = (global.SKSanity && global.SKSanity.hpDamage)
+      ? global.SKSanity.hpDamage(tg._extHp == null ? hpMax : tg._extHp, dmg, hpMax)
+      : { hp: Math.max(0, Math.round((tg._extHp == null ? hpMax : tg._extHp) - dmg)), dealt: Math.round(dmg), dead: false };
+    if (dRes.dealt <= 0) return;
+    tg._extHp = dRes.hp;
+    tg._regenDelay = (getCfg(ctx).regenDelaySec != null) ? getCfg(ctx).regenDelaySec : 5;
+    tg._regenAcc = 0;
+    if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.5, dur: 0.5, ang: Math.atan2(tg.y - gy, tg.x - gx) });
+    var dPts = ctx.scoreDmgFor ? ctx.scoreDmgFor(owner, tg, dRes.dealt) : 0;
+    if (owner && ctx.addStat) ctx.addStat(owner, dPts, 'dmg', dRes.dealt);
+    if (owner && ctx.recordAssistDmg) ctx.recordAssistDmg(owner, tg);
+
+    if (dRes.dead) {
+      tg.downed = true;
+      tg.downAt = G.t;
+      tg.path = null;
+      tg.doing = 0;
+      tg.downX = tg.x;
+      tg.downY = tg.y;
+      tg.killedBy = owner ? owner.i : -1;
+      tg.woundCause = cause || 'grenade';
+      tg.downRoom = ctx.roomIdAt ? ctx.roomIdAt(tg.x, tg.y) : '';
+      tg._ammoLooted = false;
+      var kPts = ctx.scoreKillFor ? ctx.scoreKillFor(owner, tg) : ((global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.killHuman) || 10);
+      if (owner && ctx.addStat) ctx.addStat(owner, kPts, 'k', 1);
+      if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
+      if (ctx.grantAssists) ctx.grantAssists(tg, owner);
+      if (ctx.pushKillFeed) ctx.pushKillFeed(owner, tg, cause || 'grenade');
+      if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
+        ctx.pushCombatFeedback('kill', (label || '手雷') + '击倒 ' + tg.name + ' · +' + (dPts + kPts) + ' 分');
+      }
+      onKill(ctx, owner, tg, cause || 'grenade');
+    } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback && cause === 'grenade') {
+      ctx.pushCombatFeedback('hit', (label || '手雷') + '命中 ' + tg.name + ' -' + dRes.dealt + (dPts > 0 ? ('（+' + dPts + ' 分）') : ''), dRes.dealt >= 50 ? '#FF6B61' : '#FACC15');
+    } else if (!G.spectMode && tg === G.me && ctx.toast && cause === 'grenade') {
+      ctx.toast('被手雷炸中 -' + dRes.dealt + '！剩余生命 ' + tg._extHp + '/' + hpMax);
+    }
+  }
+
   function detonateGrenade(ctx, st, g) {
     var G = ctx.G;
     var owner = (G.agents && g.owner >= 0) ? G.agents[g.owner] : null;
+    var tType = g.tType || 'grenade';
+    var tc = getThrowCfg(tType);
+
+    if (tType === 'molotov') {
+      st.firePools = st.firePools || [];
+      st.firePools.push({
+        x: g.tx, y: g.ty,
+        r: tc.radius || 1.65,
+        t: tc.durSec || 4.5,
+        dur: tc.durSec || 4.5,
+        tickSec: tc.tickSec || 0.25,
+        dmgPerTick: tc.dmgPerTick || 6,
+        tickAcc: 0,
+        owner: g.owner,
+        alien: !!g.alien
+      });
+      if (G.fx) G.fx.push({ type: 'impact', x: g.tx, y: g.ty, t: 0.45, dur: 0.45 });
+      if (!G.simMode && ctx.SND && ctx.SND.nadeBounce) {
+        var mv = ctx.SND.volAt ? ctx.SND.volAt(g.tx, g.ty, 0.9, 18) : 0.7;
+        if (mv > 0) ctx.SND.nadeBounce(mv);
+      }
+      return;
+    }
+
+    if (tType === 'smoke') {
+      st.smokeClouds = st.smokeClouds || [];
+      G.smokeClouds = st.smokeClouds;
+      st.smokeClouds.push({
+        x: g.tx, y: g.ty,
+        r: tc.radius || 2.6,
+        t: tc.durSec || 7.0,
+        dur: tc.durSec || 7.0,
+        fadeIn: tc.fadeInSec || 0.5,
+        fadeOut: tc.fadeOutSec || 0.9,
+        active: true,
+        alien: !!g.alien
+      });
+      if (!G.simMode && ctx.SND && ctx.SND.nadeBounce) {
+        var sv = ctx.SND.volAt ? ctx.SND.volAt(g.tx, g.ty, 0.8, 16) : 0.6;
+        if (sv > 0) ctx.SND.nadeBounce(sv);
+      }
+      return;
+    }
+
+    var rad = tc.radius != null ? tc.radius : NADE_RADIUS;
+    var innerR = tc.innerR != null ? tc.innerR : NADE_INNER_R;
+    var innerDmg = tc.innerDmg != null ? tc.innerDmg : 68;
+    var outerDmg = tc.outerDmg != null ? tc.outerDmg : 34;
+
     st.nadeBlasts = st.nadeBlasts || [];
-    st.nadeBlasts.push({ x: g.tx, y: g.ty, r: NADE_RADIUS, innerR: NADE_INNER_R, alien: !!g.alien, t: 0.85, dur: 0.85 });
+    st.nadeBlasts.push({ x: g.tx, y: g.ty, r: rad, innerR: innerR, alien: !!g.alien, t: 0.85, dur: 0.85 });
     if (G.fx) G.fx.push({ type: 'impact', x: g.tx, y: g.ty, t: 0.65, dur: 0.65 });
     if (!G.simMode && ctx.SND && ctx.SND.explosion) {
       var ev = ctx.SND.volAt ? ctx.SND.volAt(g.tx, g.ty, 1.0, 22) : 0.85;
@@ -1674,54 +2009,29 @@
       if (!tg || tg._ctrlBench || !tg.alive || tg.downed) continue;
       if (!!tg.alien === !!g.alien) continue; // 不误伤友方
       var d = Math.hypot(tg.x - g.tx, tg.y - g.ty);
-      if (d > NADE_RADIUS) continue;
+      if (d > rad) continue;
+      if (wallOrDoorBlocked(ctx, g.tx, g.ty, tg.x, tg.y)) continue;
       if ((tg._extInvulnT || 0) > 0) {
         if (G.fx) G.fx.push({ type: 'shield', x: tg.x, y: tg.y, t: 0.45, dur: 0.45 });
         continue;
       }
-      var dmg = (d <= NADE_INNER_R) ? 2 : 1;
-      var curHp = tg._extHp != null ? (tg._extHp | 0) : 3;
-      var dealt = Math.min(curHp, dmg);
-      tg._extHp = Math.max(0, curHp - dealt);
-      tg._regenDelay = (getCfg(ctx).regenDelaySec != null) ? getCfg(ctx).regenDelaySec : 4;
-      if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.6, dur: 0.6, ang: Math.atan2(tg.y - g.ty, tg.x - g.tx) });
-      var dPts = ctx.scoreDmgFor ? ctx.scoreDmgFor(owner, tg, dealt) : (dealt * ((global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.dmg) || 2));
-      if (owner && ctx.addStat) ctx.addStat(owner, dPts, 'dmg', dealt);
-      if (owner && ctx.recordAssistDmg) ctx.recordAssistDmg(owner, tg);
-
-      if (tg._extHp <= 0) {
-        tg.downed = true;
-        tg.downAt = G.t;
-        tg.path = null;
-        tg.doing = 0;
-        tg.downX = tg.x;
-        tg.downY = tg.y;
-        tg.killedBy = owner ? owner.i : -1;
-        tg.woundCause = 'grenade';
-        tg.downRoom = ctx.roomIdAt ? ctx.roomIdAt(tg.x, tg.y) : '';
-        tg._ammoLooted = false;
-        var kPts = ctx.scoreKillFor ? ctx.scoreKillFor(owner, tg) : ((global.SKSanity && global.SKSanity.SCORE && (tg.alien ? global.SKSanity.SCORE.killAlien : global.SKSanity.SCORE.killHuman)) || 10);
-        if (owner && ctx.addStat) ctx.addStat(owner, kPts, 'k', 1);
-        if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
-        if (ctx.grantAssists) ctx.grantAssists(tg, owner);
-        if (ctx.pushKillFeed) ctx.pushKillFeed(owner, tg, 'grenade');
-        if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
-          ctx.pushCombatFeedback('kill', '手雷击倒 ' + tg.name + (dmg >= 2 ? '（中心爆破）' : '') + ' · +' + (dPts + kPts) + ' 分');
-        }
-        onKill(ctx, owner, tg, 'grenade');
-      } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
-        ctx.pushCombatFeedback('hit', '手雷命中 ' + tg.name + ' -' + dealt + (dmg >= 2 ? '（中心）' : '（外围）') + '（+' + dPts + ' 分）', dmg >= 2 ? '#FF6B61' : '#FACC15');
-      } else if (!G.spectMode && tg === G.me && ctx.toast) {
-        ctx.toast('被手雷炸中 -' + dealt + '！剩余生命 ' + tg._extHp + '/' + (tg._extHpMax || 3));
+      var dmg;
+      if (d <= innerR) {
+        dmg = innerDmg;
+      } else {
+        var fallFrac = Math.max(0, Math.min(1, (d - innerR) / Math.max(0.1, rad - innerR)));
+        dmg = Math.round(innerDmg - (innerDmg - outerDmg) * fallFrac);
       }
+      applyThrowableDamage(ctx, owner, tg, dmg, 'grenade', '手雷', g.tx, g.ty);
     }
   }
 
   function tickGrenades(ctx, st, dt) {
     var G = ctx.G;
     if (G && G.me && G.me._nadeCharge) {
+      var chCfg = getThrowCfg(G.me._nadeCharge.tType || G.me._throwType || 'grenade');
       if (!G.me.alive || G.me.downed || G.me.detained) G.me._nadeCharge = null;
-      else G.me._nadeCharge.t = Math.min(NADE_CHARGE_SEC, G.me._nadeCharge.t + dt);
+      else G.me._nadeCharge.t = Math.min(chCfg.chargeSec || NADE_CHARGE_SEC, G.me._nadeCharge.t + dt);
     }
     var list = st.grenades || [];
     for (var i = list.length - 1; i >= 0; i--) {
@@ -1744,6 +2054,11 @@
         g.phase = 'fuse';
         g.fuseT = (g.fuseMax != null) ? g.fuseMax : NADE_FUSE_SEC;
         g.x = g.tx; g.y = g.ty;
+        if (g.tType === 'molotov') {
+          detonateGrenade(ctx, st, g);
+          list.splice(i, 1);
+          continue;
+        }
         if (!g.bounced) {
           g.bounced = true;
           if (!G.simMode && ctx.SND && ctx.SND.nadeBounce) {
@@ -1758,12 +2073,120 @@
       blasts[j].t -= dt;
       if (blasts[j].t <= 0) blasts.splice(j, 1);
     }
+    /* 燃烧瓶火圈：固定 tick 整数 DoT 结算（无浮点尾数） */
+    var fires = st.firePools || [];
+    var agents = (G && G.agents) || [];
+    for (var f = fires.length - 1; f >= 0; f--) {
+      var fp = fires[f];
+      fp.t -= dt;
+      if (fp.t <= 0) { fires.splice(f, 1); continue; }
+      var fTick = fp.tickSec || 0.25;
+      fp.tickAcc = (fp.tickAcc || 0) + dt;
+      while (fp.tickAcc >= fTick - 1e-6) {
+        fp.tickAcc = Math.max(0, fp.tickAcc - fTick);
+        var fOwner = (G.agents && fp.owner >= 0) ? G.agents[fp.owner] : null;
+        for (var ai = 0; ai < agents.length; ai++) {
+          var tg = agents[ai];
+          if (!tg || tg._ctrlBench || !tg.alive || tg.downed) continue;
+          if (!!tg.alien === !!fp.alien) continue;
+          if ((tg._extInvulnT || 0) > 0) continue;
+          if (Math.hypot(tg.x - fp.x, tg.y - fp.y) > (fp.r || 1.65)) continue;
+          if (wallOrDoorBlocked(ctx, fp.x, fp.y, tg.x, tg.y)) continue;
+          applyThrowableDamage(ctx, fOwner, tg, fp.dmgPerTick || 6, 'molotov', '燃烧瓶', fp.x, fp.y);
+        }
+      }
+    }
+    /* 烟雾弹烟雾云：更新生命周期与视野遮蔽状态 */
+    var smokes = st.smokeClouds || [];
+    for (var sm = smokes.length - 1; sm >= 0; sm--) {
+      var sc = smokes[sm];
+      sc.t -= dt;
+      if (sc.t <= 0) { smokes.splice(sm, 1); continue; }
+      var elapsed = (sc.dur || 7.0) - sc.t;
+      sc.active = (elapsed >= (sc.fadeIn || 0.5) * 0.4) && (sc.t >= (sc.fadeOut || 0.9) * 0.4);
+    }
+    G.smokeClouds = smokes;
   }
 
   function drawGrenades(rc, st, T) {
     var G = rc.G;
     var c = rc.ctx;
     var S = rc.VIEW.s;
+
+    /* 1) 燃烧瓶火圈（贴图就绪时播放序列帧，否则程序化火焰圈渲染） */
+    var fires = st.firePools || [];
+    var fireImg = getMoloFireImg();
+    for (var f = 0; f < fires.length; f++) {
+      var fp = fires[f];
+      var fx = rc.SX(fp.x), fy = rc.SY(fp.y);
+      var fr = (fp.r || 1.65) * S;
+      var fade = Math.max(0.15, Math.min(1, fp.t / Math.min(0.8, fp.dur || 4.5)));
+      var isAllyF = !!(G && G.me && !G.spectMode && (!!fp.alien === !!G.me.alien));
+      c.save();
+      if (fireImg && fireImg.complete && fireImg.naturalWidth > 0) {
+        var fCols = 4, fRows = 4, fTot = fCols * fRows;
+        var fFr = Math.floor(((T || 0) * 14) % fTot);
+        var fcw = fireImg.naturalWidth / fCols, fch = fireImg.naturalHeight / fRows;
+        c.globalAlpha = 0.85 * fade;
+        c.drawImage(fireImg, (fFr % fCols) * fcw, Math.floor(fFr / fCols) * fch, fcw, fch, fx - fr * 1.1, fy - fr * 1.1, fr * 2.2, fr * 2.2);
+        c.globalAlpha = 1;
+      } else {
+        var grd = c.createRadialGradient(fx, fy, fr * 0.12, fx, fy, fr);
+        grd.addColorStop(0, 'rgba(254,240,138,' + (0.55 * fade).toFixed(2) + ')');
+        grd.addColorStop(0.55, 'rgba(249,115,22,' + (0.42 * fade).toFixed(2) + ')');
+        grd.addColorStop(1, 'rgba(239,68,68,' + (0.12 * fade).toFixed(2) + ')');
+        c.fillStyle = grd;
+        c.beginPath(); c.arc(fx, fy, fr, 0, Math.PI * 2); c.fill();
+        for (var sp = 0; sp < 7; sp++) {
+          var sang = sp * 0.9 + (T || 0) * (2.6 + (sp % 3) * 0.7);
+          var sr = fr * (0.28 + 0.56 * (0.5 + 0.5 * Math.sin((T || 0) * 6 + sp * 2.1)));
+          c.fillStyle = (sp % 2 === 0) ? ('rgba(254,240,138,' + (0.72 * fade).toFixed(2) + ')') : ('rgba(251,146,60,' + (0.68 * fade).toFixed(2) + ')');
+          c.beginPath(); c.arc(fx + Math.cos(sang) * sr, fy + Math.sin(sang) * sr, Math.max(2, 0.14 * S), 0, Math.PI * 2); c.fill();
+        }
+      }
+      c.strokeStyle = isAllyF ? ('rgba(56,189,248,' + (0.78 * fade).toFixed(2) + ')') : ('rgba(239,68,68,' + (0.88 * fade).toFixed(2) + ')');
+      c.lineWidth = 2.0;
+      c.setLineDash([5, 3]);
+      c.beginPath(); c.arc(fx, fy, fr, 0, Math.PI * 2); c.stroke();
+      c.setLineDash([]);
+      c.restore();
+    }
+
+    /* 2) 烟雾弹烟雾云（视野遮蔽，贴图就绪时播放序列帧，否则多层浓烟粒子渲染） */
+    var smokes = st.smokeClouds || [];
+    var smImg = getSmokeCloudImg();
+    for (var sm = 0; sm < smokes.length; sm++) {
+      var sc = smokes[sm];
+      var sx = rc.SX(sc.x), sy = rc.SY(sc.y);
+      var sr2 = (sc.r || 2.6) * S;
+      var el = (sc.dur || 7.0) - sc.t;
+      var inK = Math.max(0.2, Math.min(1, el / Math.max(0.1, sc.fadeIn || 0.5)));
+      var outK = Math.max(0, Math.min(1, sc.t / Math.max(0.1, sc.fadeOut || 0.9)));
+      var alphaS = Math.min(inK, outK);
+      c.save();
+      if (smImg && smImg.complete && smImg.naturalWidth > 0) {
+        var sCols = 4, sRows = 4, sTot = sCols * sRows;
+        var sFr = Math.floor(((T || 0) * 8) % sTot);
+        var scw = smImg.naturalWidth / sCols, sch = smImg.naturalHeight / sRows;
+        c.globalAlpha = 0.88 * alphaS;
+        c.drawImage(smImg, (sFr % sCols) * scw, Math.floor(sFr / sCols) * sch, scw, sch, sx - sr2 * 1.1, sy - sr2 * 1.1, sr2 * 2.2, sr2 * 2.2);
+        c.globalAlpha = 1;
+      } else {
+        var sGrd = c.createRadialGradient(sx, sy, sr2 * 0.1, sx, sy, sr2 * inK);
+        sGrd.addColorStop(0, 'rgba(203,213,225,' + (0.86 * alphaS).toFixed(2) + ')');
+        sGrd.addColorStop(0.65, 'rgba(148,163,184,' + (0.74 * alphaS).toFixed(2) + ')');
+        sGrd.addColorStop(1, 'rgba(100,116,139,0)');
+        c.fillStyle = sGrd;
+        c.beginPath(); c.arc(sx, sy, sr2 * inK, 0, Math.PI * 2); c.fill();
+        for (var p = 0; p < 6; p++) {
+          var pang = p * (Math.PI / 3) + (T || 0) * 0.35;
+          var pr = sr2 * 0.42 * inK;
+          c.fillStyle = 'rgba(226,232,240,' + (0.34 * alphaS).toFixed(2) + ')';
+          c.beginPath(); c.arc(sx + Math.cos(pang) * pr, sy + Math.sin(pang) * pr, sr2 * 0.42 * inK, 0, Math.PI * 2); c.fill();
+        }
+      }
+      c.restore();
+    }
 
     var blasts = st.nadeBlasts || [];
     var blastImg = getNadeBlastImg();
@@ -1806,7 +2229,7 @@
       var g = list[j];
       var isFuse = (g.phase === 'fuse');
       var gx = rc.SX(g.x), gy = rc.SY(g.y);
-      var img = getNadeImg();
+      var img = g.tType === 'molotov' ? getMoloImg() : (g.tType === 'smoke' ? getSmokeImg() : getNadeImg());
       var arc = 0;
       var u = 1;
       var gArcH = g.arcH || 1.55;
@@ -1905,6 +2328,16 @@
       if (img && img.complete && img.naturalWidth > 0) {
         var spSize = isFuse ? 30 : 34;
         c.drawImage(img, -spSize / 2, -spSize / 2, spSize, spSize);
+      } else if (g.tType === 'molotov') {
+        c.fillStyle = '#F97316';
+        c.strokeStyle = '#FEF08A';
+        c.lineWidth = 2.0;
+        c.beginPath(); c.arc(0, 0, 8.0, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else if (g.tType === 'smoke') {
+        c.fillStyle = '#CBD5E1';
+        c.strokeStyle = '#64748B';
+        c.lineWidth = 2.0;
+        c.beginPath(); c.arc(0, 0, 8.0, 0, Math.PI * 2); c.fill(); c.stroke();
       } else {
         c.fillStyle = '#4ADE80';
         c.strokeStyle = '#FACC15';
@@ -2061,18 +2494,30 @@
       c.fillText(label, px + pw / 2, py + ph / 2 + 0.5);
     }
 
-    /* 提示行：加时骤死 / 即将转移 / 实时热点状态 + 玩家状态 */
+    /* 提示行：加时骤死 / 即将转移 / 实时热点状态 + 玩家状态 + 本人站点分 */
     c.font = '600 10.5px system-ui';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
+    var siteTxt = (!G.spectMode && G.me) ? ('站点分 ' + (G.me._siteScore | 0)) : '';
+    var drawSiteRight = function () {
+      if (!siteTxt) return;
+      c.font = '600 10px system-ui';
+      c.textAlign = 'right';
+      c.fillStyle = '#9FB0C4';
+      c.fillText(siteTxt, x0 + w - 10, y0 + 66);
+      c.textAlign = 'center';
+      c.font = '600 10.5px system-ui';
+    };
     if (st.timeLeft <= 0) {
       c.fillStyle = '#F0C674';
       c.fillText('加时骤死 · 下一分获胜', x0 + w / 2, y0 + 66);
+      drawSiteRight();
     } else if (st.hotT <= cfg.hotspotWarnSec) {
       var nxt = pts[(st.hotIdx + 1) % n];
       if (nxt) {
         c.fillStyle = '#F0C674';
         c.fillText('即将转移 → ' + (nxt.name || nxt.id) + '（' + Math.ceil(st.hotT) + 's）', x0 + w / 2, y0 + 66);
+        drawSiteRight();
       }
     } else {
       var hN = hot.humN | 0, aN = hot.aliN | 0;
@@ -2093,6 +2538,7 @@
         else if (inHotspot(rc, hot, G.me)) stTxt += ' · 已入点';
         else if ((G.me._pipeCD || 0) > 0) stTxt += ' · 管道' + Math.ceil(G.me._pipeCD) + 's';
       }
+      if (siteTxt) stTxt += ' · ' + siteTxt;
       c.fillStyle = stCol;
       c.fillText(stTxt, x0 + w / 2, y0 + 66);
     }
@@ -2147,6 +2593,54 @@
           c.fillStyle = '#F0C674';
           c.fillText(lab, ax, ay + 18);
         }
+      }
+    }
+
+    /* PC 端 1-5 战术槽位栏（底部中央精简展示） */
+    if (!G.spectMode && G.me) {
+      var me = G.me;
+      var activeSlot = me._activeSlot || 1;
+      var tType = me._throwType || 'grenade';
+      var tCfg = getThrowCfg(tType);
+      var nCur = me._ctrlNades != null ? (me._ctrlNades | 0) : 1;
+      var nSub = nCur > 0 ? ('1/1') : (Math.ceil(me._nadeRegenT || 0) + 's');
+      var bCur = me.bullet | 0;
+      var bMax = cfg.bulletMax != null ? cfg.bulletMax : 4;
+      var slots = [
+        { k: '1', name: '脉冲枪', sub: bCur + '/' + bMax, ready: bCur > 0 },
+        { k: '2', name: '副武器', sub: '—', ready: false, empty: true },
+        { k: '3', name: tCfg.shortName || '手雷', sub: nSub, ready: nCur > 0, accent: tType === 'molotov' ? '#FB923C' : (tType === 'smoke' ? '#CBD5E1' : '#FACC15') },
+        { k: '4', name: '支援', sub: '—', ready: false, empty: true },
+        { k: '5', name: '装备', sub: '—', ready: false, empty: true }
+      ];
+      var sw = 68, sh = 42, sgap = 6;
+      var totalSW = slots.length * sw + (slots.length - 1) * sgap;
+      var sx0 = (cw - totalSW) / 2;
+      var sy0 = ch - sh - 42;
+      for (var si = 0; si < slots.length; si++) {
+        var sl = slots[si];
+        var sx = sx0 + si * (sw + sgap);
+        var isAct = activeSlot === (si + 1);
+        c.fillStyle = isAct ? 'rgba(24,34,48,.92)' : 'rgba(8,12,18,.78)';
+        c.strokeStyle = isAct ? '#F0C674' : (sl.empty ? 'rgba(100,116,139,.30)' : 'rgba(143,166,192,.45)');
+        c.lineWidth = isAct ? 1.8 : 1;
+        c.beginPath();
+        c.roundRect(sx, sy0, sw, sh, 7);
+        c.fill();
+        c.stroke();
+        c.font = '700 9.5px system-ui';
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = isAct ? '#F0C674' : '#7C8798';
+        c.fillText(sl.k, sx + 5, sy0 + 4);
+        c.font = '600 10.5px system-ui';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = sl.empty ? '#64748B' : (sl.accent || '#E2E8F0');
+        c.fillText(sl.name, sx + sw / 2, sy0 + 18);
+        c.font = '600 9.5px system-ui';
+        c.fillStyle = sl.empty ? '#475569' : (sl.ready ? '#4ADE80' : '#F87171');
+        c.fillText(sl.sub, sx + sw / 2, sy0 + 32);
       }
     }
 
@@ -2207,8 +2701,13 @@
     aiTick: aiTick,
     isOver: isOver,
     hudMeta: hudMeta,
+    endMeta: endMeta,
+    badgeFor: badgeFor,
     scoreMeta: scoreMeta,
     collectInteractions: collectInteractions,
+    onSlotKey: onSlotKey,
+    onPrimaryDown: onPrimaryDown,
+    onPrimaryUp: onPrimaryUp,
     onAltDown: onAltDown,
     onAltUp: onAltUp,
     drawOverlay: drawOverlay,

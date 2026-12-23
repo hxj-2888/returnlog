@@ -188,15 +188,13 @@
     a.bullet = Math.min(bMax, bBefore + 2);
     var bGain = a.bullet - bBefore;
 
-    var hpMax = a._extHpMax || cfg.hpStart || 3;
-    var hpBefore = a._extHp | 0;
-    var hpGain = 0;
-    if (hpBefore < hpMax) {
-      a._extHp = Math.min(hpMax, hpBefore + 1);
-      hpGain = a._extHp - hpBefore;
-      var baseF = a._brHpFloat != null ? a._brHpFloat : hpBefore;
-      a._brHpFloat = Math.min(hpMax, Math.max(a._extHp - 0.99, baseF + hpGain));
-    }
+    var hpMax = a._extHpMax || cfg.hpStart || 100;
+    var healAmt = cfg.crateHealAmt != null ? cfg.crateHealAmt : 34;
+    var hRes = (global.SKSanity && global.SKSanity.hpHeal)
+      ? global.SKSanity.hpHeal(a._extHp, healAmt, hpMax)
+      : { hp: Math.min(hpMax, (a._extHp | 0) + healAmt), gained: Math.max(0, Math.min(hpMax, (a._extHp | 0) + healAmt) - (a._extHp | 0)) };
+    a._extHp = hRes.hp;
+    var hpGain = hRes.gained;
 
     var mGain = 0;
     if ((sc.kind === 'med' || hpGain === 0) && (a.medkit | 0) < 2) {
@@ -393,19 +391,14 @@
         var a = G.agents[ai];
         if (!a || !a.alive) continue;
 
-        // 若玩家用医疗包自救站起，恢复至少 1 点血并清除已记淘汰名次
+        // 若玩家用医疗包自救站起，恢复至少 34 点血并清除已记淘汰名次
         if (!a.downed && (a._brRank | 0) > 0) {
           a._brRank = 0;
           if ((a._extHp | 0) <= 0) {
-            a._extHp = 1;
-            a._brHpFloat = 1;
+            a._extHp = Math.min(a._extHpMax || cfg.hpStart || 100, cfg.crateHealAmt || 34);
           }
         }
         if (a.downed) continue;
-
-        // 同步子弹单次扣血后的浮点血量
-        if (a._brHpFloat == null) a._brHpFloat = a._extHp;
-        if (a._brHpFloat > a._extHp) a._brHpFloat = a._extHp;
 
         var curRid = _roomIdAt(ctx, ctx.M, a.x, a.y);
         var outOfRing = (st.ringX != null && st.ringY != null && st.ringR != null)
@@ -415,19 +408,21 @@
         if (outOfRing || inDeadRoom) {
           if (!G.spectMode && a === G.me && G.dev) {
             a._extHp = Math.max(1, a._extHp | 0);
-            a._brHpFloat = Math.max(1, a._brHpFloat);
           } else {
-            a._brHpFloat = Math.max(0, a._brHpFloat - dps * dt);
-            var nextHp = Math.max(0, Math.ceil(a._brHpFloat));
-            if (nextHp < (a._extHp | 0)) {
-              a._extHp = nextHp;
-              if (a === G.me && !G.spectMode && nextHp > 0 && ctx.toast) {
-                ctx.toast((inDeadRoom ? '所在舱室已失压！' : '处于毒圈/失压区！') + '生命 ' + a._extHp + '/' + (a._extHpMax || cfg.hpStart));
-              }
+            var tickSec = cfg.depressureTickSec != null ? cfg.depressureTickSec : 0.25;
+            var dmgTick = cfg.depressureDmgPerTick != null ? cfg.depressureDmgPerTick : Math.max(1, Math.round((dps || 16) * tickSec));
+            a._brDotAcc = (a._brDotAcc || 0) + dt;
+            while (a._brDotAcc >= tickSec - 1e-6) {
+              a._brDotAcc = Math.max(0, a._brDotAcc - tickSec);
+              var dRes = (global.SKSanity && global.SKSanity.hpDamage)
+                ? global.SKSanity.hpDamage(a._extHp, dmgTick, a._extHpMax || cfg.hpStart || 100)
+                : { hp: Math.max(0, (a._extHp | 0) - dmgTick), dealt: dmgTick, dead: (a._extHp | 0) - dmgTick <= 0 };
+              a._extHp = dRes.hp;
+              if (dRes.dead) break;
             }
             if ((a._extHp | 0) <= 0) {
               a._extHp = 0;
-              a._brHpFloat = 0;
+              a._brDotAcc = 0;
               a.downed = true;
               a.downAt = G.t;
               a.downSeq = (a.downSeq || 0) + 1;
@@ -448,6 +443,8 @@
               continue;
             }
           }
+        } else {
+          a._brDotAcc = 0;
         }
 
         if ((a.bullet | 0) < bMax) {
@@ -737,7 +734,17 @@
         text: '存活 ' + alive + '/' + total
           + ' · ' + ringLabel
           + (me ? (' · 生命 ' + (me._extHp | 0) + '/' + (me._extHpMax || cfg.hpStart)) : '')
-          + (inHazard ? ' · ⚠毒圈/失压区' : '')
+          + (inHazard ? ' · ⚠毒圈/失压区' : ''),
+        roleText: me ? ((me.name || '') + ' · 乱斗者') : '',
+        hideProgress: true,
+        hideTimer: true,
+        hideNight: true,
+        hidePersonal: true,
+        hideTasks: true,
+        hideSurv: true,
+        tip: '失压大乱斗：15 人各自为战 · 空格 开枪 · E 交互 · 躲开毒圈与失压舱室，活到最后',
+        downedTip: '你已倒地 · 等待本局结算',
+        deadTip: '你已淘汰 · 观战至大乱斗结束'
       };
     },
 
@@ -826,25 +833,25 @@
           }
         }
 
-        // 3. 可见存活人员血条（_extHp / _extHpMax）
+        // 3. 可见存活人员连续血条（主渲染器 render.js 已统一绘制顶部连续血条，此处保留轻量脚底指示）
         if (Array.isArray(G.agents) && rc.VIEW) {
           var s = rc.VIEW.s;
           for (var ai = 0; ai < G.agents.length; ai++) {
             var ag = G.agents[ai];
             if (!ag || !ag.alive || ag.downed) continue;
             if (ag !== G.me && !G.spectMode && !G.dev && rc.canSee && !rc.canSee(ag)) continue;
-            var hpMax = Math.max(1, (ag._extHpMax | 0) || cfg.hpStart || 3);
+            var hpMax = Math.max(1, (ag._extHpMax | 0) || cfg.hpStart || 100);
             var hpCur = Math.max(0, Math.min(hpMax, ag._extHp == null ? hpMax : (ag._extHp | 0)));
             var _ial = (typeof G._interpAlpha === 'number') ? G._interpAlpha : 1;
             var _agx = (ag._px != null && ag._py != null && Math.hypot(ag.x - ag._px, ag.y - ag._py) <= 2.5) ? (ag._px + (ag.x - ag._px) * _ial) : ag.x;
             var _agy = (ag._px != null && ag._py != null && Math.hypot(ag.x - ag._px, ag.y - ag._py) <= 2.5) ? (ag._py + (ag.y - ag._py) * _ial) : ag.y;
             var ax = SX(_agx), ay = SY(_agy) + 0.16 * s;
-            var segW = 8, gap = 2, totalW = hpMax * segW + (hpMax - 1) * gap;
+            var bw = 30;
             ctx.save();
-            for (var h = 0; h < hpMax; h++) {
-              ctx.fillStyle = h < hpCur ? (hpCur === 1 ? '#FF6B61' : '#63E0A8') : 'rgba(20,26,34,0.85)';
-              ctx.fillRect(ax - totalW / 2 + h * (segW + gap), ay, segW, 4);
-            }
+            ctx.fillStyle = 'rgba(20,26,34,0.85)';
+            ctx.fillRect(ax - bw / 2, ay, bw, 4);
+            ctx.fillStyle = (hpCur / hpMax <= 0.35) ? '#FF6B61' : '#63E0A8';
+            ctx.fillRect(ax - bw / 2, ay, bw * (hpCur / hpMax), 4);
             ctx.restore();
           }
         }

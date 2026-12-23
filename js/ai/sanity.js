@@ -258,6 +258,10 @@
   };
   const BRAWL = {
     dur: 90,
+    hpBase: 100,
+    hpEvoStep: 100,
+    bulletDmg: 100,
+    knifeDmg: 100,
     bulletStart: 2,
     bulletMax: 2,
     bulletRegenSec: 3,
@@ -277,12 +281,13 @@
     supplyEvoHigh: 2,          /* 第 60 秒起刷新的物资箱进化进度 */
     supplyEvoHighAtSec: 60,    /* 第 60 秒开始的刷新批次起，物资箱每次领取 +2 进化进度 */
     humanEvoNeedT1: 5,         /* 人类一档进化阈值（2026-12-19 调整：4 → 5；一档子弹回复冷却 2s） */
-    humanEvoNeedT2: 8,         /* 人类二档进化阈值（2026-12-19 调整：6 → 8；二档血量上限 2 + 子弹回充 1.5s） */
+    humanEvoNeedT2: 8,         /* 人类二档进化阈值（2026-12-19 调整：6 → 8；二档血量上限 200 + 子弹回充 1.5s） */
     alienEvoNeedT1: 4,         /* 内鬼一档进化阈值 */
     alienEvoNeedT2: 6,         /* 内鬼二档进化阈值 */
     humanT1BulletRegenSec: 2,  /* 人类一档：子弹回复冷却缩短至 2s（原 2.5s，2026-12-19 调整） */
     humanT2BulletRegenSec: 1.5,/* 人类二档：子弹回复冷却缩短至 1.5s（不再获得额外子弹） */
-    killHealKills: 4,          /* 人类每击杀 4 只内鬼回复 1 点生命（2026-12-19 调整：5 → 4） */
+    killHealKills: 4,          /* 人类每击杀 4 只内鬼回复 100 点生命（2026-12-23 连续血换算） */
+    killHealAmt: 100,
     alienDashCDSec: 15,        /* 内鬼主动技能「短期加速」冷却 15s，按 E 开启 */
     alienDashEvolvedCDSec: 10, /* 内鬼二档：加速技能冷却 15s → 10s */
     alienDashDurSec: 4,        /* 加速持续 4s */
@@ -308,6 +313,8 @@
   const BIO = {
     infectDelaySec: 10,
     infectStartR: 2.2,
+    hpBase: 100,
+    hpEvoStep: 100,
     bulletStart: 1,
     bulletMaxBase: 1,
     bulletMaxEvo3: 2,
@@ -319,10 +326,10 @@
     evoNeed3: 9,
     evoSpeedMul: 1.2,          /* +20%（原 +18.75%） */
     ultHumanCount: 2,
-    ultHpMax: 5,
+    ultHpMax: 500,
     ultSpeedMul: 1.2,          /* +20%（原 +18.75%） */
     ultSlashRange: 3.0,
-    ultSlashDmg: 3,
+    ultSlashDmg: 300,
     ultSlashCD: 8,
     ultSlashStunSec: 2,
     ultBurstCount: 8,
@@ -1601,6 +1608,10 @@
       extractRadius: 3.2,
       bagCap: 5,
       dropRatioOnDeath: 1.0,
+      hpStart: 100,
+      hpMax: 100,
+      bulletDmg: 50,
+      knifeDmg: 50,
       bulletStart: 3,
       bulletMax: 4,
       bulletRegenSec: 6,
@@ -1621,6 +1632,9 @@
       exitRadius: 3.2,
       hunterSpeedMul: 1.12,
       hunterKnifeCD: 2.0,
+      hpStart: 100,
+      bulletDmg: 100,
+      knifeDmg: 100,
       survivorBulletStart: 1,
       survivorMedStart: 1,
       visDefault: 2,
@@ -1634,40 +1648,44 @@
       hotspotPick: 4,                /* 开局 6 抽 4、排成一条固定路线，整局按 1→2→3→4→1 循环 */
       hotspotSec: 60,                /* 单个热点持续 60s，同一时刻只有 1 个激活 */
       hotspotWarnSec: 10,            /* 最后 10s 预告下一个热点（HUD + 世界整舱虚线预览） */
-      /* 路线禁令：优活复活区所在舱不许紧跟在后面 */
+      /* 路线禁令：优活复活区所在舱不许紧跟在后面，且防止医疗间↔军械库、娱乐室↔军械库紧邻扎堆 */
       routeBans: [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory']],
-      /* 热点区域（2026-12-22 用户裁定 v3：热点不限定圆形，不再用「圆心+半径」；
-         每个热点是舱内一片手工摆放的闭合矩形/多边形区域，贴合掩体群与出入口，不强制居中，也不是整舱）。
-         每个热点统一给 rect[x0,y0,x1,y1]；需要不规则形状时改用 poly[[x,y],...]。
-         面积 92~145 格²（与旧圆形热点同量级，避免区域过大导致全程争夺）；掩体数：桥 11 / 军械库 8 / 医疗间 10 / 娱乐室 8 / 生态舱 6 / 仓库 7。 */
+      /* 东南角三点组：建路线时优先避免三点连续扎堆 */
+      seCluster: ['med', 'armory', 'fun'],
+      /* 热点区域（2026-12-23 升级为贴合舱室轮廓与掩体群的多边形 poly，避免矩形拦腰割裂掩体或悬在空廊）。 */
       zones: {
-        bridge:    { rect: [45.0, 28.8, 61.6, 37.0] },  /* 圆桌+议席×6+结构柱×4（面积 136） */
-        armory:    { rect: [95.6, 69.4, 110.6, 77.5] }, /* 工作台+台钳+靶道架×2+枪架×3+弹药箱（面积 121） */
-        med:       { rect: [69.6, 81.0, 83.6, 89.3] },  /* 手术台+监护仪×2+呼吸机×2+消毒柜×2+推车×3（面积 116） */
-        fun:       { rect: [95.4, 50.2, 108.6, 57.2] }, /* 点唱机+街机×3+高凳×3+娱乐桌×1（面积 92） */
-        ecosys:    { rect: [27.5, 49.4, 40.3, 61.5] },  /* 氧柱×2+巨树×2+培养罐×2（面积 155） */
-        warehouse: { rect: [34.8, 4.6, 49.0, 12.2] },   /* 货架①-④+托盘×3（西侧货架区，面积 108） */
+        bridge:    { poly: [[46.8, 28.4], [60.2, 28.4], [62.2, 30.0], [62.2, 36.6], [60.2, 37.6], [46.8, 37.6], [44.8, 36.6], [44.8, 30.0]] }, /* 圆桌+议席×6+结构柱×4 */
+        armory:    { poly: [[100.8, 68.6], [110.7, 68.6], [110.7, 77.7], [95.2, 77.7], [95.2, 73.4], [100.8, 72.4]] },                          /* 工作台+台钳+靶道架×2+枪架×3+弹药箱 */
+        med:       { poly: [[69.6, 80.6], [78.6, 80.6], [83.8, 85.0], [83.8, 89.8], [70.2, 89.8], [69.6, 86.4]] },                              /* 手术台+监护仪×2+呼吸机×2+消毒柜×2+推车×3 */
+        fun:       { poly: [[95.2, 50.2], [109.4, 50.2], [109.4, 52.4], [102.2, 55.2], [102.2, 57.6], [95.2, 57.6]] },                          /* 街机×3+高凳×3+点唱机+娱乐桌 */
+        ecosys:    { poly: [[28.4, 49.2], [39.6, 49.2], [41.6, 55.4], [41.6, 61.8], [26.4, 61.8], [26.4, 55.4]] },                              /* 氧柱×2+巨树×2+培养罐×2 */
+        warehouse: { poly: [[35.5, 4.7], [48.8, 4.7], [48.8, 12.2], [35.5, 12.2], [34.2, 9.6], [34.2, 7.4]] },                                  /* 货架①-④+托盘×3 */
       },
       scorePerSec: 1,                /* 纯血计分：独占热点区域内固定 1 分/秒，与人数无关；争夺/无人 0 */
+      siteScorePerTeamPoint: 2,      /* 站点分权重抬高（2026-12-23）：队伍每 +1 分，在点存活队员个人总分 +2（站点分计数仍 +1） */
+      siteScoreStatPerPoint: 1,      /* 站点分展示计数增量 */
+      holdBonusPts: 4,               /* 热点轮换瞬间守点加分 */
       respawnSec: 5,
-      /* 复活区（优活 / 劣活）：2026-12-22 全局异舱求解，6/6 严格满足「good.room !== bad.room !== hot」、
-         「尽量分居热点两侧（fun 166° / ecosys 157° / bridge 139° / armory 108°）」、「徒步 A* good<bad」、「bad 距管道 ≥9 格」与门洞盲区保护。 */
+      /* 复活区（优活 / 劣活）：2026-12-23 医疗间拆分两侧（优活=食堂北侧 / 劣活=军械库西侧，距管道 ≥11 格），
+         6/6 严格满足「good.room !== bad.room !== hot」、「bad 距管道 ≥6 格」与门洞盲区保护。 */
       spawns: {
         bridge:    { good: { room: 'transit', x: 78.2,  y: 55.0, r: 1.0 }, bad: { room: 'warehouse', x: 50.6,  y: 12.0, r: 1.0 } },
         armory:    { good: { room: 'med',     x: 83.0,  y: 82.2, r: 1.0 }, bad: { room: 'cam',       x: 99.0,  y: 34.4, r: 1.0 } },
-        med:       { good: { room: 'armory',  x: 96.0,  y: 70.8, r: 0.9 }, bad: { room: 'fun',       x: 97.6,  y: 48.0, r: 1.0 } },
+        med:       { good: { room: 'transit', x: 78.2,  y: 56.2, r: 0.9 }, bad: { room: 'armory',    x: 98.8,  y: 72.8, r: 0.9 } },
         fun:       { good: { room: 'armory',  x: 100.8, y: 67.6, r: 1.0 }, bad: { room: 'cam',       x: 99.0,  y: 34.4, r: 1.0 } },
         ecosys:    { good: { room: 'power',   x: 54.0,  y: 52.8, r: 1.0 }, bad: { room: 'engine',    x: 3.0,   y: 46.6, r: 0.9 } },
         warehouse: { good: { room: 'bridge',  x: 50.6,  y: 27.6, r: 1.0 }, bad: { room: 'ecosys',    x: 24.0,  y: 54.4, r: 1.0 } },
       },
       spawnSafeDist: 6,              /* 复活落点离任意存活敌人的直线距离下限（> 手电锥 5.5 / 异形近身圆 4.0） */
       spawnSpacing: 0.9,             /* 落点与存活角色的间隔（软约束，依次放宽） */
-      /* 只开局抛一次硬币定 goodTeam；之后热点舱内人少的一方拿优活、人多的一方拿劣活，相等沿用 */
-      hpMax: 3,
-      hpStart: 3,
+      /* 连续血量体系（2026-12-23）：标准船员 100 HP，枪伤 34（3 枪倒），固定 0.25s tick 整数呼吸回血 */
+      hpMax: 100,
+      hpStart: 100,
+      bulletDmg: 34,
+      knifeDmg: 50,
       regenDelaySec: 5,              /* 呼吸回血：连续 5s 未受伤 */
-      regenStepSec: 3,               /* 之后每 3s 回 1 格（每次 +regenPerTick） */
-      regenPerTick: 1,
+      regenTickSec: 0.25,            /* 固定 0.25s 整数 tick 结算（避免浮点尾数） */
+      regenPerTick: 3,               /* 每 0.25s 回 3 HP（12 HP/s，约 8.3s 回满） */
       bulletStart: 4,
       bulletMax: 4,
       bulletRegenSec: 4,             /* 被动回充保留（4s/发） */
@@ -1682,12 +1700,21 @@
       pipeMinGain: 8,                /* 走管道至少省 8 格才用 */
       medStart: 0,
       visDefault: 1,
+      /* 共享投掷物槽位 AI 角色分配权重（蓝红对称）：自然稀释窄走廊瞬爆手雷密度 */
+      throwableWeights: {
+        anchor:  { grenade: 0.30, molotov: 0.45, smoke: 0.25 },
+        push:    { grenade: 0.45, molotov: 0.25, smoke: 0.30 },
+        rotate:  { grenade: 0.25, molotov: 0.25, smoke: 0.50 },
+        default: { grenade: 0.36, molotov: 0.32, smoke: 0.32 },
+      },
     },
     escort: {
       durSec: 240,
-      vipHp: 50,                 /* 博士血量（2026-12-21 用户裁定：70 → 50 → 60 → 50） */
-      vipKnifeDmg: 1,
-      vipBulletDmg: 1,           /* 伏击手子弹对博士伤害（2026-12-21 用户裁定：2 → 1） */
+      vipHp: 2500,               /* 博士连续血（标准船员 100 HP × 25，与旧 50/2 完全等比） */
+      vipKnifeDmg: 50,
+      vipBulletDmg: 50,          /* 伏击手子弹对博士伤害（50 枪倒，与旧完全等比） */
+      bulletDmg: 50,             /* 护卫/伏击枪伤 50（2 枪倒） */
+      knifeDmg: 50,              /* 伏击近战刀伤 50（2 刀倒） */
       vipSpeedMul: 0.85,
       vipAuraRadius: 4.2,
       inspectSec: 3.5,
@@ -1697,8 +1724,8 @@
       goalRadius: 3.6,
       waypoints: ['bridge', 'warehouse', 'cam', 'fun', 'armory', 'med', 'transit', 'power', 'ecosys', 'engine', 'bridge'],
       ambushCount: 4,
-      ambushHp: 2,
-      guardHp: 2,
+      ambushHp: 100,
+      guardHp: 100,
       ambushRespawnSec: 5.5,
       guardRespawnSec: 5.5,
       ambushKnifeCD: 4.5,
@@ -1710,13 +1737,14 @@
       vipBurstCount: 8,
       vipBurstInterval: 0.22,
       vipBurstCD: 15,
-      vipBurstResetHp: 30,
+      vipBurstResetHp: 1500,     /* 60% 血量重置扫射（旧 30/50） */
       vipBurstRange: 6.5,
       vipBurstMinAmbush: 2,
       vipBurstFullCircle: true,
+      medHealTickSec: 0.2,       /* 医疗间固定 0.2s 整数 tick 回血 */
       medHealPhase1Sec: 5,
-      medHealPhase1Rate: 1,      /* 医疗间前 5s 每秒回血（2026-12-21 用户裁定：2 → 1） */
-      medHealPhase2Rate: 2,      /* 医疗间后 5s 每秒回血（2026-12-21 用户裁定：3 → 2） */
+      medHealPhase1Rate: 50,     /* 医疗间前 5s 每秒 +50 HP（+250） */
+      medHealPhase2Rate: 100,    /* 医疗间后 5s 每秒 +100 HP（+500，总计 +750 = 30%） */
       medHealSec: 10,
       medEnterInvulnSec: 2.0,
       medbotHp: 2,
@@ -1742,8 +1770,14 @@
         ['transit', 'med']
       ],
       safeCenterRoom: 'bridge',
-      depressureDps: 0.40,
-      hpStart: 3,
+      depressureTickSec: 0.25,   /* 固定 0.25s 整数 tick 失压扣血 */
+      depressureDmgPerTick: 4,   /* 每 0.25s 扣 4 HP（16 HP/s，约 6.25s 扣满 100 HP） */
+      depressureDps: 16,
+      hpStart: 100,
+      hpMax: 100,
+      bulletDmg: 34,
+      knifeDmg: 50,
+      crateHealAmt: 34,
       bulletStart: 2,
       bulletMax: 4,
       bulletRegenSec: 5,
@@ -1754,11 +1788,15 @@
     },
     boss: {
       durSec: 240,
-      bossHp: 120,
+      bossHp: 2500,              /* 大头目 2500 HP（与旧 100 枪完全等比） */
+      miniHpScale: 25,           /* 小头目旧 HP × 25 换算连续血 */
+      bulletDmg: 25,             /* 船员枪伤 25 */
+      knifeDmg: 25,
+      mobBulletDmg: 25,          /* 怪物子弹伤 25（船员 4 下倒） */
       bossBulletMax: 6,
       bossBurstCDP2: 10.5,
       bossBurstCDP3: 7.5,
-      crewHp: 4,
+      crewHp: 100,               /* 船员标准 100 HP */
       crewRespawnSec: 6.0,
       bulletMax: 3,
       bulletRegenSec: 4.5,
@@ -1885,13 +1923,99 @@
     },
   };
 
-  /* 计分与战绩单配置（2026-12-20 用户确认上线） */
+  /* ---------------- ⑱ 连续血量体系与纯整数结算工具（2026-12-23） ----------------
+     标准船员 100 HP；严禁出现 0.000001 残血不死或 99.9999 未满血的浮点尾数 bug。 */
+  const HP = {
+    base: 100,
+    lowFrac: 0.35,             /* 低血量告警比例（替代旧 hp===1） */
+    trailDurSec: 0.65,         /* 延迟黄血条总时长 */
+    trailGreenFrac: 0.38,      /* 绿→黄过渡占比 */
+    trailSmoothRate: 2.8,      /* 连续血残影收束速率 */
+  };
+  function hpClamp(val, maxHp) {
+    const m = Math.max(1, Math.round(Number(maxHp) || HP.base));
+    const v = Number(val);
+    if (!Number.isFinite(v) || v <= 0) return 0;
+    const r = Math.round(v);
+    if (r <= 0) return 0;
+    return r >= m ? m : r;
+  }
+  function hpDamage(cur, amount, maxHp) {
+    const m = Math.max(1, Math.round(Number(maxHp) || HP.base));
+    const c = hpClamp(cur, m);
+    const dmg = Math.max(0, Math.round(Number(amount) || 0));
+    const dealt = Math.min(c, dmg);
+    const next = c - dealt;
+    return { hp: next <= 0 ? 0 : next, dealt: dealt, dead: next <= 0 };
+  }
+  function hpHeal(cur, amount, maxHp) {
+    const m = Math.max(1, Math.round(Number(maxHp) || HP.base));
+    const c = hpClamp(cur, m);
+    const heal = Math.max(0, Math.round(Number(amount) || 0));
+    const next = Math.min(m, c + heal);
+    return { hp: next, gained: next - c, full: next >= m };
+  }
+  function hpDisplay(val, maxHp) {
+    const m = Math.max(1, Math.round(Number(maxHp) || HP.base));
+    const v = Number(val);
+    if (!Number.isFinite(v) || v <= 0) return 0;
+    return Math.min(m, Math.max(1, Math.round(v)));
+  }
+
+  /* ---------------- ⑲ PC 端 1-5 战术槽位与共享投掷物真源（2026-12-23） ----------------
+     手雷 / 燃烧瓶 / 烟雾弹共占 3 号互斥投掷物槽位，单角色仅携带其一。 */
+  const LOADOUT = {
+    slots: [
+      { key: 1, id: 'primary',   label: '主武器' },
+      { key: 2, id: 'secondary', label: '副武器' },
+      { key: 3, id: 'throwable', label: '投掷物' },
+      { key: 4, id: 'support',   label: '支援' },
+      { key: 5, id: 'special',   label: '装备' },
+    ],
+  };
+  const THROWABLES = {
+    order: ['grenade', 'molotov', 'smoke'],
+    grenade: {
+      id: 'grenade', name: '破片手雷', shortName: '手雷',
+      max: 1, regenSec: 15.0, chargeSec: 0.95,
+      minDist: 1.4, maxDist: 9.0, fuseSec: 0.50,
+      radius: 2.5, innerR: 1.0,
+      innerDmg: 68, outerDmg: 34,     /* 中心 ≤1.0 格 68 伤，1.0→2.5 格线性衰减至 34 伤 */
+    },
+    molotov: {
+      id: 'molotov', name: '燃烧瓶', shortName: '火瓶',
+      max: 1, regenSec: 16.0, chargeSec: 0.85,
+      minDist: 1.4, maxDist: 8.5, fuseSec: 0.05,
+      radius: 1.65,                    /* 控制在窄走廊（宽 3.2 格）半宽左右，避免封路过死 */
+      durSec: 4.5,                     /* 持续 4.5 秒，短促封区 */
+      tickSec: 0.25,                   /* 固定 0.25s 整数 DoT 结算 */
+      dmgPerTick: 6,                   /* 24 HP/s，走过吃 12-18 伤，死站 4.5s 吃 108 伤 */
+    },
+    smoke: {
+      id: 'smoke', name: '烟雾弹', shortName: '烟雾',
+      max: 1, regenSec: 15.0, chargeSec: 0.85,
+      minDist: 1.4, maxDist: 9.5, fuseSec: 0.35,
+      radius: 2.6,                     /* 烟雾半径 */
+      durSec: 7.0,                     /* 展开+持续+消散总时长 */
+      fadeInSec: 0.5,
+      fadeOutSec: 0.9,
+      closeSeeR: 1.35,                 /* 贴脸 ≤1.35 格仍可互见 */
+    },
+  };
+
+  /* 计分与战绩单配置（2026-12-23 适配连续血量体系，防伤害分膨胀） */
   const SCORE = {
-    dmg: 2,
+    dmg: 2,                    /* 每 dmgUnit 点伤害对应的积分（原 3 格血每格 2 分） */
+    dmgUnit: 34,               /* 常规连续血每 34 HP 折算 1 档伤害分（约 100 HP = 6 分） */
+    controlDmgUnit: 50,        /* 热点模式压低外围磨血占比：每 50 HP 仅 1 分（100 HP = 2 分） */
+    controlDmgPts: 1,
+    controlAssist: 1,          /* 热点模式压低纯蹭助攻占比（3 → 1） */
     assist: 3,
     killAlien: 6,
     killHuman: 10,
+    escortVipDmgUnit: 50,      /* 护送模式每 50 HP 博士伤害折算 escortVipDmg 分 */
     escortVipDmg: 4,
+    escortGuardDmgUnit: 50,
     escortGuardDmg: 1,
     escortKillAmbush: 10,
     escortGuardAuraPerSec: 0.28,
@@ -1913,6 +2037,8 @@
   global.SKSanity = {
     TRAIT_GAIN,
     clamp, witnessWeight, escapeCost, exposure,
+    HP, hpClamp, hpDamage, hpHeal, hpDisplay,
+    LOADOUT, THROWABLES,
     KNIFE, RED_BODY, RUSH, SIGHT, HUNT, TURN, TASK_ABORT, TASK_FOCUS, SABOTAGE, BREAKER, DISGUISE, AXIS, IDENTITY, ACCOUNT, FRAME, WARM, GRATITUDE, TESTIFY, LEADER, WITNESS, EMOTE, HEARD, MAPPING, MODE,
     LENS, trustEndorseAt, trustObeyGate, rollCharisma,
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
