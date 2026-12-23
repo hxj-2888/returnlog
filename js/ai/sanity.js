@@ -1667,15 +1667,18 @@
       holdBonusPts: 4,               /* 热点轮换瞬间守点加分 */
       respawnSec: 5,
       respawnInvulnSec: 0.5,         /* 复活 0.5 秒无敌保护（2026-12-23） */
-      /* 复活区（优活 / 劣活）：2026-12-23 医疗间拆分两侧（优活=食堂北侧 / 劣活=军械库西侧，距管道 ≥11 格），
-         6/6 严格满足「good.room !== bad.room !== hot」、「bad 距管道 ≥6 格」与门洞盲区保护。 */
+      /* 复活区（优活 / 劣活，2026-12-23 调整）：
+         · 不再硬性要求「优/劣活异舱」或「避开热点本舱」：优/劣可以同舱或位于热点本舱。
+         · 配置原则是尽量让优/劣落点相对热点中心分居不同侧（避免同侧扎堆），
+           且劣活区仍须远离管道口（≥6 格）。
+         · 仓库：优活在仓库本舱最右侧（东侧空道，r=1.0 全格可站）；劣活在中央会议室西/北侧。 */
       spawns: {
         bridge:    { good: { room: 'transit', x: 78.2,  y: 55.0, r: 1.0 }, bad: { room: 'warehouse', x: 50.6,  y: 12.0, r: 1.0 } },
         armory:    { good: { room: 'med',     x: 83.0,  y: 82.2, r: 1.0 }, bad: { room: 'cam',       x: 99.0,  y: 34.4, r: 1.0 } },
         med:       { good: { room: 'transit', x: 78.2,  y: 56.2, r: 0.9 }, bad: { room: 'armory',    x: 98.8,  y: 72.8, r: 0.9 } },
         fun:       { good: { room: 'armory',  x: 100.8, y: 67.6, r: 1.0 }, bad: { room: 'cam',       x: 99.0,  y: 34.4, r: 1.0 } },
         ecosys:    { good: { room: 'power',   x: 54.0,  y: 52.8, r: 1.0 }, bad: { room: 'engine',    x: 3.0,   y: 46.6, r: 0.9 } },
-        warehouse: { good: { room: 'bridge',  x: 50.6,  y: 27.6, r: 1.0 }, bad: { room: 'ecosys',    x: 24.0,  y: 54.4, r: 1.0 } },
+        warehouse: { good: { room: 'warehouse', x: 72.5, y: 12.0, r: 1.0 }, bad: { room: 'bridge',  x: 35.5,  y: 29.0, r: 1.0 } },
       },
       spawnSafeDist: 6,              /* 复活落点离任意存活敌人的直线距离下限（> 手电锥 5.5 / 异形近身圆 4.0） */
       spawnSpacing: 0.9,             /* 落点与存活角色的间隔（软约束，依次放宽） */
