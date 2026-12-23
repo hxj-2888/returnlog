@@ -620,6 +620,8 @@
         setRoomLit(rid, on){ if(G&&G.lit) G.lit[rid]=!!on; },
         roomById(rid){ return M.rooms.find(r=>r.id===rid)||null; },
         roomIdAt, roomNameById, randIn, nearestFree, free, losNow,
+        /* 烟雾遮蔽唯一判据（与 observerVisionAt / bot-base 索敌同源） */
+        smokeBlocks(ox,oy,x,y){ return _ensureCog().smokeBlocks(ox,oy,x,y); },
         /* 2026-12-22 热点模式复活安全判定：复用 observerVisionAt 扫 24 个朝向取最坏情况（同源，不另写视野） */
         seenBy(e,x,y){
           if(!e)return false;

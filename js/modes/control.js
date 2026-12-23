@@ -1387,7 +1387,18 @@
     return true;
   }
 
-  /* 亮舱/合法视线内清剿落单目标：只在局部人数占优或敌方确实落单时主动追击（绝不穿墙/暗室作弊） */
+  /* 烟雾遮蔽（与 observerVisionAt / bot-base.findNearestEnemy 共用唯一判据）：
+     AI 的追击、补烟、扔雷都不得隔烟锁敌；ctx.smokeBlocks 由 game.js _extCtx 提供。 */
+  function smokeBlocked(ctx, x1, y1, x2, y2) {
+    if (!ctx) return false;
+    if (ctx.smokeBlocks) return !!ctx.smokeBlocks(x1, y1, x2, y2);
+    var G = ctx.G;
+    var clouds = (G && G.smokeClouds) || [];
+    return !!(global.SKCognition && global.SKCognition.smokeBlocksAt &&
+      global.SKCognition.smokeBlocksAt(clouds, x1, y1, x2, y2));
+  }
+
+  /* 亮舱/合法视线内清剿落单目标：只在局部人数占优或敌方确实落单时主动追击（绝不穿墙/暗室/烟雾作弊） */
   function findHuntTarget(ctx, a, hot, prof, maxRange) {
     var G = ctx.G;
     var agents = (G && G.agents) || [];
@@ -1412,6 +1423,7 @@
       if (d > maxRange) continue;
       /* 严格遵守合法视线：必须真实可见（亮舱/无墙遮挡），不穿墙开挂 */
       if (ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
+      if (smokeBlocked(ctx, a.x, a.y, e.x, e.y)) continue;
       /* 检查目标是否落单（周围 soloR 格内无其他敌方队友） */
       var eAllies = 0;
       for (var k = 0; k < agents.length; k++) {
@@ -2063,6 +2075,7 @@
         var sd = Math.hypot(se.x - a.x, se.y - a.y);
         if (sd < 3.0 || sd > maxD + 1.5) continue;
         if (ctx.losNow && !ctx.losNow(a.x, a.y, se.x, se.y)) continue;
+        if (smokeBlocked(ctx, a.x, a.y, se.x, se.y)) continue;
         var inHotS = hot && hot.poly && pointInPoly(se.x, se.y, hot.poly);
         var scS = (inHotS ? 18 : 12) + (hot && hot.contested ? 8 : 0);
         if (scS > bestScore) {
@@ -2103,7 +2116,9 @@
       /* 燃烧弹不往已有烟雾覆盖处白扔（落地会被直接熄灭） */
       if (tType === 'molotov' && pointCoveredBySmoke(st, e.x, e.y, rad * 0.45)) continue;
       var inHot = hot && hot.poly && pointInPoly(e.x, e.y, hot.poly);
-      if (!inHot && ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
+      /* 热点内同样必须真实可见：不允许隔着内壁/门/烟雾直接锁精确坐标砸雷（与玩家视野同源） */
+      if (ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
+      if (smokeBlocked(ctx, a.x, a.y, e.x, e.y)) continue;
       var cluster = 0;
       for (var j = 0; j < agents.length; j++) {
         var e2 = agents[j];

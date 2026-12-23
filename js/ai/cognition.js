@@ -10,6 +10,31 @@
 (function (global) {
   'use strict';
 
+  /* ---------------- 烟雾遮蔽唯一判据（2026-12-23 修 AI 隔烟透视） ----------------
+     玩家视野 observerVisionAt、AI 索敌 bot-base.findNearestEnemy、以及各模式 AI
+     战术（control 的追击/扔烟/扔雷）统一走这里：两点连线穿过任何活跃烟雾云，
+     按 0.88 倍半径判定遮挡；距离 ≤closeSeeR 贴脸时仍可互见。
+     阈值真源：SKSanity.THROWABLES.smoke.closeSeeR（不在调用方硬编码）。 */
+  function smokeCloseR() {
+    const s = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.smoke;
+    return (s && s.closeSeeR != null) ? s.closeSeeR : 1.35;
+  }
+  function smokeBlocksAt(clouds, ox, oy, x, y) {
+    if (!clouds || !clouds.length) return false;
+    const dx = x - ox, dy = y - oy, l2 = dx * dx + dy * dy;
+    const closeR = smokeCloseR();
+    if (l2 <= closeR * closeR) return false;
+    for (let ci = 0; ci < clouds.length; ci++) {
+      const cl = clouds[ci];
+      if (!cl || !cl.active) continue;
+      const cr = (cl.r || 2.4) * 0.88;
+      const ct = Math.max(0, Math.min(1, ((cl.x - ox) * dx + (cl.y - oy) * dy) / l2));
+      const cpx = ox + ct * dx - cl.x, cpy = oy + ct * dy - cl.y;
+      if (cpx * cpx + cpy * cpy < cr * cr) return true;
+    }
+    return false;
+  }
+
   function create(R) {
     const {
       getG,
@@ -551,22 +576,8 @@
        同一个函数同时服务玩家与 AI；AI 只是把"鼠标朝向"换成自己的
        目标 / 路径 / 动作朝向（agentAimAng）。谁也不能比谁多看一眼。 */
     function observerVisionAt(ox,oy,alien,aimAng,x,y){ const G=getG();
-      /* 烟雾弹视野遮蔽：玩家与 AI 共享同一判据（贴脸 ≤1.35 格仍可互见） */
-      const clouds=G&&G.smokeClouds;
-      if(clouds&&clouds.length){
-        const sdx=x-ox, sdy=y-oy, sl2=sdx*sdx+sdy*sdy;
-        const closeR=(SKSanity.THROWABLES&&SKSanity.THROWABLES.smoke&&SKSanity.THROWABLES.smoke.closeSeeR)||1.35;
-        if(sl2>closeR*closeR){
-          for(let ci=0;ci<clouds.length;ci++){
-            const cl=clouds[ci];
-            if(!cl||!cl.active)continue;
-            const cr=(cl.r||2.4)*0.88;
-            const ct=Math.max(0,Math.min(1,((cl.x-ox)*sdx+(cl.y-oy)*sdy)/sl2));
-            const cpx=ox+ct*sdx-cl.x, cpy=oy+ct*sdy-cl.y;
-            if(cpx*cpx+cpy*cpy<cr*cr)return false;
-          }
-        }
-      }
+      /* 烟雾弹视野遮蔽：玩家与 AI 共享同一判据（贴脸 ≤closeSeeR 格仍可互见） */
+      if(smokeBlocksAt(G&&G.smokeClouds,ox,oy,x,y))return false;
       const r=roomAt(ox,oy);
       const oz=litZoneAt(ox,oy);
       if(oz){
@@ -1107,6 +1118,7 @@
       credBroadcast,
       attention,
       canObserve,
+      smokeBlocks:(ox,oy,x,y)=>{ const G=getG(); return smokeBlocksAt(G&&G.smokeClouds,ox,oy,x,y); },
       observerVisionAt,
       redSpotVisible,
       agentAimAng,
@@ -1143,5 +1155,5 @@
   };
   const FRAME_DT = 0.5;
 
-  global.SKCognition = { create, EV_W, FRAME_DT };
+  global.SKCognition = { create, EV_W, FRAME_DT, smokeBlocksAt, smokeCloseR };
 })(typeof window !== 'undefined' ? window : globalThis);
