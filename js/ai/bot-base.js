@@ -41,6 +41,21 @@
       if (filterFn && !filterFn(b)) continue;
       var d = Math.hypot(b.x - a.x, b.y - a.y);
       if (d <= bestD && (!ctx.losNow || ctx.losNow(a.x, a.y, b.x, b.y))) {
+        /* 烟雾遮蔽 AI 索敌（不影响物理子弹/瞄准线，与 observerVisionAt 同源） */
+        var clouds = G && G.smokeClouds;
+        if (clouds && clouds.length && d > 1.35) {
+          var sdx = b.x - a.x, sdy = b.y - a.y, sl2 = sdx * sdx + sdy * sdy;
+          var smokeHit = false;
+          for (var ci = 0; ci < clouds.length; ci++) {
+            var cl = clouds[ci];
+            if (!cl || !cl.active) continue;
+            var cr = (cl.r || 2.4) * 0.88;
+            var ct = Math.max(0, Math.min(1, ((cl.x - a.x) * sdx + (cl.y - a.y) * sdy) / sl2));
+            var cpx = a.x + ct * sdx - cl.x, cpy = a.y + ct * sdy - cl.y;
+            if (cpx * cpx + cpy * cpy < cr * cr) { smokeHit = true; break; }
+          }
+          if (smokeHit) continue;
+        }
         bestD = d;
         best = b;
       }

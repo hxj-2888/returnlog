@@ -351,10 +351,56 @@
     applyHighlight(a, html);
   }
 
+  function syncControlLoadoutUi(mode) {
+    var host = document.getElementById('home-tactical-panel');
+    if (!host) return;
+    var row = document.getElementById('home-ctrl-loadout');
+    if (mode !== 'control') {
+      if (row) row.style.display = 'none';
+      return;
+    }
+    var cur = 'grenade';
+    try {
+      var saved = window.localStorage && window.localStorage.getItem('sk_ctrl_throw');
+      if (saved === 'grenade' || saved === 'molotov' || saved === 'smoke') cur = saved;
+    } catch (_) {}
+    if (window.SKLoadoutChoice === 'grenade' || window.SKLoadoutChoice === 'molotov' || window.SKLoadoutChoice === 'smoke') {
+      cur = window.SKLoadoutChoice;
+    }
+    window.SKLoadoutChoice = cur;
+    if (!row) {
+      row = document.createElement('div');
+      row.id = 'home-ctrl-loadout';
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 8px;background:rgba(12,18,28,.72);border:1px solid rgba(143,166,192,.28);border-radius:8px;font-size:12px;color:#CBD5E1';
+      row.innerHTML = '<span style="color:#94A3B8;font-size:11.5px">热点战术道具：</span>' +
+        '<button type="button" data-ctrl-pick="grenade" style="padding:3px 10px;border-radius:6px;border:1px solid #313B4B;background:#141C28;color:#CBD5E1;cursor:pointer">手雷</button>' +
+        '<button type="button" data-ctrl-pick="molotov" style="padding:3px 10px;border-radius:6px;border:1px solid #313B4B;background:#141C28;color:#CBD5E1;cursor:pointer">燃烧弹</button>' +
+        '<button type="button" data-ctrl-pick="smoke" style="padding:3px 10px;border-radius:6px;border:1px solid #313B4B;background:#141C28;color:#CBD5E1;cursor:pointer">烟雾弹</button>';
+      row.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-ctrl-pick]') : null;
+        if (!b) return;
+        var val = b.getAttribute('data-ctrl-pick');
+        window.SKLoadoutChoice = val;
+        try { if (window.localStorage) window.localStorage.setItem('sk_ctrl_throw', val); } catch (_) {}
+        syncControlLoadoutUi('control');
+      });
+      host.appendChild(row);
+    }
+    row.style.display = 'flex';
+    var btns = row.querySelectorAll('[data-ctrl-pick]');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-ctrl-pick') === cur;
+      btns[i].style.borderColor = on ? '#F0C674' : '#313B4B';
+      btns[i].style.background = on ? 'rgba(240,198,116,.20)' : '#141C28';
+      btns[i].style.color = on ? '#FDE68A' : '#CBD5E1';
+    }
+  }
+
   function highlightMode(mode) {
     if (mode) {
       curMode = mode;
       applyModeCards(mode);
+      syncControlLoadoutUi(mode);
     }
     var ma = mode && MODE_ANCHOR[mode];
     if (ma) {

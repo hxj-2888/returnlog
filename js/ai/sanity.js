@@ -1666,6 +1666,7 @@
       siteScoreStatPerPoint: 1,      /* 站点分展示计数增量 */
       holdBonusPts: 4,               /* 热点轮换瞬间守点加分 */
       respawnSec: 5,
+      respawnInvulnSec: 0.5,         /* 复活 0.5 秒无敌保护（2026-12-23） */
       /* 复活区（优活 / 劣活）：2026-12-23 医疗间拆分两侧（优活=食堂北侧 / 劣活=军械库西侧，距管道 ≥11 格），
          6/6 严格满足「good.room !== bad.room !== hot」、「bad 距管道 ≥6 格」与门洞盲区保护。 */
       spawns: {
@@ -1700,12 +1701,20 @@
       pipeMinGain: 8,                /* 走管道至少省 8 格才用 */
       medStart: 0,
       visDefault: 1,
-      /* 共享投掷物槽位 AI 角色分配权重（蓝红对称）：自然稀释窄走廊瞬爆手雷密度 */
+      /* 共享投掷物槽位 AI 角色分配权重（蓝红对称）与每次复活战局动态调整系数 */
       throwableWeights: {
         anchor:  { grenade: 0.30, molotov: 0.45, smoke: 0.25 },
         push:    { grenade: 0.45, molotov: 0.25, smoke: 0.30 },
         rotate:  { grenade: 0.25, molotov: 0.25, smoke: 0.50 },
         default: { grenade: 0.36, molotov: 0.32, smoke: 0.32 },
+      },
+      throwableDynamic: {
+        enemyOwned: { grenade: 0.16, molotov: 0.00, smoke: 0.22 }, /* 敌方控点：进攻偏烟雾+手雷 */
+        contested:  { grenade: 0.18, molotov: 0.16, smoke: 0.00 }, /* 争夺焦灼：偏手雷+燃烧瓶 */
+        myOwned:    { grenade: 0.00, molotov: 0.22, smoke: 0.04 }, /* 我方控点：守点偏燃烧瓶封门 */
+        rotateSoon: { grenade: 0.00, molotov: 0.00, smoke: 0.22 }, /* ≤15s 换点：偏烟雾转点 */
+        teamCapSoft: 3,                                            /* 同队已带同类 ≥3 人时降权分流 */
+        teamCapMul: 0.45,
       },
     },
     escort: {
@@ -1966,40 +1975,42 @@
      手雷 / 燃烧瓶 / 烟雾弹共占 3 号互斥投掷物槽位，单角色仅携带其一。 */
   const LOADOUT = {
     slots: [
-      { key: 1, id: 'primary',   label: '主武器' },
+      { key: 1, id: 'primary',   label: '普通步枪' },
       { key: 2, id: 'secondary', label: '副武器' },
-      { key: 3, id: 'throwable', label: '投掷物' },
-      { key: 4, id: 'support',   label: '支援' },
-      { key: 5, id: 'special',   label: '装备' },
+      { key: 3, id: 'grenade',   label: '手雷' },
+      { key: 4, id: 'molotov',   label: '燃烧弹' },
+      { key: 5, id: 'smoke',     label: '烟雾弹' },
     ],
   };
   const THROWABLES = {
     order: ['grenade', 'molotov', 'smoke'],
     grenade: {
-      id: 'grenade', name: '破片手雷', shortName: '手雷',
+      id: 'grenade', name: '手雷', shortName: '手雷',
       max: 1, regenSec: 15.0, chargeSec: 0.95,
       minDist: 1.4, maxDist: 9.0, fuseSec: 0.50,
       radius: 2.5, innerR: 1.0,
       innerDmg: 68, outerDmg: 34,     /* 中心 ≤1.0 格 68 伤，1.0→2.5 格线性衰减至 34 伤 */
     },
     molotov: {
-      id: 'molotov', name: '燃烧瓶', shortName: '火瓶',
+      id: 'molotov', name: '燃烧弹', shortName: '燃烧弹',
       max: 1, regenSec: 16.0, chargeSec: 0.85,
       minDist: 1.4, maxDist: 8.5, fuseSec: 0.05,
-      radius: 1.65,                    /* 控制在窄走廊（宽 3.2 格）半宽左右，避免封路过死 */
+      radius: 2.35,                    /* 地面火圈半径（贴近手雷 2.5 / 烟雾 2.6，视觉与伤害范围一致） */
       durSec: 4.5,                     /* 持续 4.5 秒，短促封区 */
       tickSec: 0.25,                   /* 固定 0.25s 整数 DoT 结算 */
       dmgPerTick: 6,                   /* 24 HP/s，走过吃 12-18 伤，死站 4.5s 吃 108 伤 */
+      assets: { sprite: 'assets/molotov-sprite.webp', effectSheet: 'assets/molotov-fire-sheet.webp' },
     },
     smoke: {
-      id: 'smoke', name: '烟雾弹', shortName: '烟雾',
+      id: 'smoke', name: '烟雾弹', shortName: '烟雾弹',
       max: 1, regenSec: 15.0, chargeSec: 0.85,
       minDist: 1.4, maxDist: 9.5, fuseSec: 0.35,
       radius: 2.6,                     /* 烟雾半径 */
-      durSec: 7.0,                     /* 展开+持续+消散总时长 */
-      fadeInSec: 0.5,
-      fadeOutSec: 0.9,
+      durSec: 7.0,                     /* 展开+浓烟+逐渐消散总时长 */
+      fadeInSec: 0.6,
+      fadeOutSec: 1.8,                 /* 最后 1.8s 平滑逐渐消散 */
       closeSeeR: 1.35,                 /* 贴脸 ≤1.35 格仍可互见 */
+      assets: { sprite: 'assets/smoke-sprite.webp', effectSheet: 'assets/smoke-cloud-sheet.webp' },
     },
   };
 
