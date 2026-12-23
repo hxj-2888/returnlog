@@ -2014,19 +2014,19 @@
     },
   };
 
-  /* 计分与战绩单配置（2026-12-23 适配连续血量体系，防伤害分膨胀） */
+  /* 计分与战绩单配置（2026-12-23 连续血 1:1 累计伤害除以大数折算，燃烧弹小跳不丢分、防伤害分膨胀） */
   const SCORE = {
-    dmg: 2,                    /* 每 dmgUnit 点伤害对应的积分（原 3 格血每格 2 分） */
-    dmgUnit: 34,               /* 常规连续血每 34 HP 折算 1 档伤害分（约 100 HP = 6 分） */
-    controlDmgUnit: 50,        /* 热点模式压低外围磨血占比：每 50 HP 仅 1 分（100 HP = 2 分） */
+    dmg: 2,                    /* 每 dmgDiv 点累计伤害对应的积分（约 100 HP ≈ 6 分，与旧 3 格×2 分持平） */
+    dmgDiv: 34,                /* 常规连续血累计伤害除数（1:1 累计，满 34 伤结算 +2 分，余数保留） */
+    controlDmgDiv: 50,         /* 热点模式累计伤害除数（满 50 伤 +1 分，100 HP = 2 分，燃烧弹 6 伤/跳不丢分） */
     controlDmgPts: 1,
     controlAssist: 1,          /* 热点模式压低纯蹭助攻占比（3 → 1） */
     assist: 3,
     killAlien: 6,
     killHuman: 10,
-    escortVipDmgUnit: 50,      /* 护送模式每 50 HP 博士伤害折算 escortVipDmg 分 */
+    escortVipDmgDiv: 50,       /* 护送模式博士累计每 50 伤结算 escortVipDmg 分 */
     escortVipDmg: 4,
-    escortGuardDmgUnit: 50,
+    escortGuardDmgDiv: 50,
     escortGuardDmg: 1,
     escortKillAmbush: 10,
     escortGuardAuraPerSec: 0.28,

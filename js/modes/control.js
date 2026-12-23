@@ -2081,8 +2081,8 @@
         ctx.pushCombatFeedback('kill', (label || '手雷') + '击倒 ' + tg.name + ' · +' + (dPts + kPts) + ' 分');
       }
       onKill(ctx, owner, tg, cause || 'grenade');
-    } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback && cause === 'grenade') {
-      ctx.pushCombatFeedback('hit', (label || '手雷') + '命中 ' + tg.name + ' -' + dRes.dealt + (dPts > 0 ? ('（+' + dPts + ' 分）') : ''), dRes.dealt >= 50 ? '#FF6B61' : '#FACC15');
+    } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback && (cause === 'grenade' || (cause === 'molotov' && dPts > 0))) {
+      ctx.pushCombatFeedback('hit', (label || '手雷') + (cause === 'molotov' ? '灼烧 ' : '命中 ') + tg.name + (cause === 'grenade' ? (' -' + dRes.dealt) : '') + (dPts > 0 ? ('（+' + dPts + ' 分）') : ''), (cause === 'molotov' || dRes.dealt >= 50) ? '#FB923C' : '#FACC15');
     } else if (!G.spectMode && tg === G.me && ctx.toast && cause === 'grenade') {
       ctx.toast('被手雷炸中 -' + dRes.dealt + '！剩余生命 ' + tg._extHp + '/' + hpMax);
     }

@@ -4676,24 +4676,28 @@
       const SC=SKSanity.SCORE||{};
       const n=Math.max(0,Math.round(Number(dealt)||0));
       if(n<=0)return 0;
+      const takeAcc=(key,div,pts)=>{
+        const d=Math.max(1,div|0);
+        if(!attacker)return Math.floor(n/d)*pts;
+        const st=ensureStat(attacker);
+        const cur=(st[key]||0)+n;
+        const chunks=Math.floor(cur/d);
+        st[key]=cur-chunks*d;
+        return chunks*pts;
+      };
       if(G&&G.extMode==='control'){
-        const unit=Math.max(1,SC.controlDmgUnit||50);
-        const pts=SC.controlDmgPts!=null?SC.controlDmgPts:1;
-        return Math.max(0,Math.round((n/unit)*pts));
+        return takeAcc('_dmgAccCtrl',SC.controlDmgDiv||50,SC.controlDmgPts!=null?SC.controlDmgPts:1);
       }
       if(G&&G.extMode==='escort'){
         if(victim&&victim._isVip){
-          const u=Math.max(1,SC.escortVipDmgUnit||50);
-          return Math.max(1,Math.round((n/u)*(SC.escortVipDmg!=null?SC.escortVipDmg:4)));
+          return takeAcc('_dmgAccVip',SC.escortVipDmgDiv||50,SC.escortVipDmg!=null?SC.escortVipDmg:4);
         }
         if(attacker&&attacker.alien){
-          const u=Math.max(1,SC.escortGuardDmgUnit||50);
-          return Math.max(1,Math.round((n/u)*(SC.escortGuardDmg!=null?SC.escortGuardDmg:1)));
+          return takeAcc('_dmgAccGuard',SC.escortGuardDmgDiv||50,SC.escortGuardDmg!=null?SC.escortGuardDmg:1);
         }
       }
       if(G&&(G.extMode||G.brawlMode)){
-        const unit=Math.max(1,SC.dmgUnit||34);
-        return Math.max(1,Math.round((n/unit)*(SC.dmg!=null?SC.dmg:2)));
+        return takeAcc('_dmgAcc',SC.dmgDiv||34,SC.dmg!=null?SC.dmg:2);
       }
       return (SC.dmg!=null?SC.dmg:2)*n;
     }
