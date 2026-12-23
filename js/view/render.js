@@ -2385,21 +2385,31 @@
             if(a.downed)rows.push({k:'复活',v:(a._brawlRespawnT!=null?('等待 '+sLeft(a._brawlRespawnT)+'s'):'等待复活'),ready:false,cd:true});
           }
           if(rows.length){
-            const bx=SX(_rx(a))+20, by0=SY(_ry(a))-8;
+            /* 2026-12-23 用户裁定：状态面板从角色身旁挪到右侧独立信息栏，
+               与角色名牌/瞄准线/抛投轨迹/底部槽位栏/小地图/帧率条彻底分开，不再遮挡。
+               右侧固定列：贴右边缘、位于小地图下方底部帧率条上方。 */
+            const _cwv=(ctx.canvas&&ctx.canvas.clientWidth)||innerWidth;
+            const _chv=(ctx.canvas&&ctx.canvas.clientHeight)||innerHeight;
             ctx.save();
             ctx.font='600 10px system-ui';
             ctx.textAlign='left';ctx.textBaseline='middle';
-            const padX=5, rowH=14;
+            const padX=8, rowH=15, dotW=8;
+            let maxTW=0;
+            for(let ri=0;ri<rows.length;ri++) maxTW=Math.max(maxTW,ctx.measureText(rows[ri].k+' '+rows[ri].v).width);
+            const panelW=Math.ceil(maxTW)+padX*2+dotW;
+            const panelH=rows.length*rowH+8;
+            const panelX=Math.max(8,_cwv-panelW-14);
+            const panelY=Math.max(264,_chv-46-panelH);
+            ctx.fillStyle='rgba(8,12,18,.86)';
+            ctx.strokeStyle='rgba(143,166,192,.36)';
+            ctx.lineWidth=1;
+            ctx.beginPath();ctx.roundRect(panelX,panelY,panelW,panelH,7);ctx.fill();ctx.stroke();
             for(let ri=0;ri<rows.length;ri++){
-              const r=rows[ri], txt=r.k+' '+r.v;
-              const w=ctx.measureText(txt).width+padX*2;
-              const y=by0+ri*rowH;
-              ctx.fillStyle='rgba(8,12,18,.80)';
-              ctx.beginPath();ctx.roundRect(bx,y-6.5,w,13,4);ctx.fill();
-              ctx.strokeStyle=r.cd?'rgba(255,140,120,.6)':(r.ready?'rgba(99,224,168,.7)':'rgba(160,170,185,.45)');
-              ctx.lineWidth=1;ctx.stroke();
+              const r=rows[ri], y=panelY+4+ri*rowH+rowH/2;
+              ctx.fillStyle=r.cd?'#FF8A80':(r.ready?'#63E0A8':'#9FB0C4');
+              ctx.beginPath();ctx.arc(panelX+padX+2.5,y,2.4,0,Math.PI*2);ctx.fill();
               ctx.fillStyle=r.cd?'#FFB3AC':(r.ready?'#BFF5DF':'#CBD5E1');
-              ctx.fillText(txt,bx+padX,y+0.5);
+              ctx.fillText(r.k+' '+r.v,panelX+padX+dotW+2,y+0.5);
             }
             ctx.restore();
           }
@@ -2693,7 +2703,8 @@
       }
       if(G.killFeed&&G.killFeed.length){
         const fCx=innerWidth/2;
-        let fy=72;
+        /* 热点模式顶部中央是比分/热点面板（y 12..98 或 98..184），命中/击杀反馈下移避免压住它 */
+        let fy=(G.extMode==='control')?((G.dev||G.spectMode)?202:116):72;
         ctx.save();
         ctx.font='700 12.5px system-ui';
         ctx.textAlign='center';
@@ -2809,6 +2820,7 @@
           ctx.font=_mToast?'500 11.5px system-ui':'500 14px system-ui';
           ctx.textAlign='center';
           if(_mToast) ctx.fillText(G.msg,innerWidth/2,52,Math.max(220,innerWidth-360));
+          else if(G.extMode==='control') ctx.fillText(G.msg,innerWidth/2,Math.max(120,innerHeight-114)); /* 让出底部 1–5 槽位栏，且低于热点区名标签 */
           else ctx.fillText(G.msg,innerWidth/2,innerHeight-56);
         }}
       /* 大横幅：淡入 0.35s / 尾段 0.7s 淡出，中间实心可读 */

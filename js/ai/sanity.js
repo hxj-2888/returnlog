@@ -1719,6 +1719,39 @@
         teamCapSoft: 3,                                            /* 同队已带同类 ≥3 人时降权分流 */
         teamCapMul: 0.45,
       },
+      /* 抢活 AI（2026-12-23）：只读队伍级复活区压力档位，AI 不接触敌方精确坐标 */
+      spawnTactics: {
+        ownDefendPressure: 0.75,   /* 己方默认侧压力≥此值 -> 最多 2 名非锚点回防护活 */
+        clearRelease: 0.35,        /* 护活目标压力降到该值以下即归位 */
+        enemyPushPressure: 0.35,   /* 敌方默认侧压力≤此值 -> 判定可抢活（派 1 名 push 逼抢） */
+        clearR: 9.0,               /* 护活搜索半径（围绕己方复活区中心） */
+        maxClearers: 2,            /* 同队同时最多回防人数 */
+        pushApproachMin: 3.5,      /* 抢活站位：敌方优活区边缘外 3.5~5.5 格 */
+        pushApproachMax: 5.5,
+        avoidR: 8.0,               /* 非抢活 push 选点避开敌方默认优活区的软半径 */
+      },
+      /* 首轮交锋错峰：仅热点开启前 6s，延迟上限 1.25s，不拖后续节奏 */
+      firstWave: {
+        windowSec: 6.0,
+        delayMin: 0.35,
+        delayStep: 0.35,
+        delayMax: 1.25,
+        maxInside: 2,              /* 首轮未接触前同队最多 2 人（锚点）在区域内 */
+        cancelOnAggro: true,       /* 任一 AI 掉血/倒地即解除全部错峰等待 */
+      },
+      /* 管道绕后：每热点独立掷骰，较高概率触发但绝不必出；人数 1~3 等概率 */
+      pipeFlank: {
+        chance: 0.68,              /* 每热点开场触发概率 68%（约 1/3 热点不绕后） */
+        stallChance: 0.15,         /* 开场未触发且争夺僵持 ≥stallT 秒时再补掷（单热点仅一次） */
+        stallT: 4.0,
+        minCount: 1,               /* 随机人数下限：1 */
+        maxCount: 3,               /* 随机人数上限：3（等概率 1/2/3，不固定取 3） */
+        entryNear: 2.2,            /* 距管道口 ≤2.2 格进管，不再要求离热点>14 格 */
+        exitSideMinDeg: 60,        /* 出口方位与己方主推进方向夹角≥60°才算绕后 */
+        exitDelayMin: 0.8,         /* 出管错峰延迟，接在首轮正面接触之后 */
+        exitDelayMax: 1.6,
+        noFlankBeforeRotateSec: 8, /* 剩余≤8s 不新开/继续绕后 */
+      },
     },
     escort: {
       durSec: 240,

@@ -337,6 +337,8 @@
       if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)
         t = '僵直中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
       if (tip.textContent !== t) tip.textContent = t;
+      /* 热点模式已移除左下角操作提示条（hideTip）；切回其他模式自动恢复 */
+      tip.classList.toggle('hide', !!(extMeta && extMeta.hideTip));
     }
     const dtEl = document.getElementById('dragtag');
     if (dtEl) {
