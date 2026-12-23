@@ -1998,7 +1998,7 @@
       radius: 2.35,                    /* 地面火圈半径（贴近手雷 2.5 / 烟雾 2.6，视觉与伤害范围一致） */
       durSec: 4.5,                     /* 持续 4.5 秒，短促封区 */
       tickSec: 0.25,                   /* 固定 0.25s 整数 DoT 结算 */
-      dmgPerTick: 6,                   /* 24 HP/s，走过吃 12-18 伤，死站 4.5s 吃 108 伤 */
+      dmgPerTick: 8,                   /* 32 HP/s，走过吃 16-24 伤，死站 3.25s 烧倒 */
       assets: { sprite: 'assets/molotov-sprite.webp', effectSheet: 'assets/molotov-fire-sheet.webp' },
     },
     smoke: {

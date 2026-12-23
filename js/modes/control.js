@@ -1119,10 +1119,12 @@
         if (!fp || !!fp.alien === !!a.alien) continue;
         var fd = Math.hypot(a.x - fp.x, a.y - fp.y);
         if (fd <= (fp.r || 2.35) + 0.45) {
+          /* 穿火风险评估：血量健康且热点紧迫（敌控/争夺/火快熄）时允许硬穿进点；否则立刻撤出火圈 */
+          if (shouldBraveEnemyFire(ctx, st, hot, a, fp)) continue;
           var fdx = a.x - fp.x, fdy = a.y - fp.y;
           var flen = Math.max(0.01, Math.hypot(fdx, fdy));
-          var fEscX = a.x + (fdx / flen) * 2.4;
-          var fEscY = a.y + (fdy / flen) * 2.4;
+          var fEscX = a.x + (fdx / flen) * 2.6;
+          var fEscY = a.y + (fdy / flen) * 2.6;
           if (ctx.findPath && ctx.stepMove) {
             a.path = ctx.findPath(a.x, a.y, fEscX, fEscY) || [[fEscX, fEscY]];
             ctx.stepMove(a, 3.8, dt);
@@ -1786,6 +1788,32 @@
     var a = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.molotov && global.SKSanity.THROWABLES.molotov.assets;
     return _lazyImg(a && a.effectSheet);
   }
+  var _allyFireCanvas = null;
+  function getAllyFireImg(srcImg) {
+    if (_allyFireCanvas) return _allyFireCanvas;
+    if (!srcImg || !srcImg.complete || !srcImg.naturalWidth || typeof document === 'undefined') return null;
+    try {
+      var cv = document.createElement('canvas');
+      cv.width = srcImg.naturalWidth;
+      cv.height = srcImg.naturalHeight;
+      var cx = cv.getContext('2d');
+      cx.drawImage(srcImg, 0, 0);
+      var id = cx.getImageData(0, 0, cv.width, cv.height);
+      var d = id.data;
+      for (var i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        var r = d[i], g = d[i + 1], b = d[i + 2];
+        d[i]     = Math.min(255, (b * 0.60 + g * 0.22) | 0);
+        d[i + 1] = Math.min(255, (g * 0.78 + r * 0.22) | 0);
+        d[i + 2] = Math.min(255, r);
+      }
+      cx.putImageData(id, 0, 0);
+      _allyFireCanvas = cv;
+      return cv;
+    } catch (_) {
+      return null;
+    }
+  }
   function getSmokeImg() {
     var a = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.smoke && global.SKSanity.THROWABLES.smoke.assets;
     return _lazyImg(a && a.sprite);
@@ -1970,7 +1998,40 @@
     return throwGrenadeTo(ctx, st, a, tgt.x, tgt.y, tgt.ratio);
   }
 
-  /* AI 共享投掷物战术决策（手雷清集群/残血 · 燃烧瓶封点/逼掩体 · 烟雾弹掩护推进/转点） */
+  /* AI 穿火风险评估：估算穿火预计扣血 vs 当前血量与抢点紧迫度，决定是硬穿还是撤离 */
+  function shouldBraveEnemyFire(ctx, st, hot, a, fp) {
+    if (!a || !fp) return false;
+    var hpMax = Math.max(1, a._extHpMax || 100);
+    var curHp = a._extHp != null ? a._extHp : hpMax;
+    var spd = (ctx && ctx.moveSpeed) ? Math.max(2.5, ctx.moveSpeed(a)) : 4.0;
+    var crossSec = Math.min(fp.t || 0, ((fp.r || 2.35) * 1.35) / spd);
+    var ticks = Math.max(1, Math.ceil(crossSec / (fp.tickSec || 0.25)));
+    var estDmg = ticks * (fp.dmgPerTick || 8);
+    /* 风险红线：穿火后血量不足 32 HP 或自身本就低于 60% 血 → 绝不硬穿 */
+    if (curHp - estDmg < 32 || curHp < hpMax * 0.60) return false;
+    /* 火快熄灭（≤1.2s）且血量安全 → 直接硬穿 */
+    if ((fp.t || 0) <= 1.2) return true;
+    /* 热点抢点紧迫：敌方控点得分中 / 争夺焦灼 / 自身正要进热点，且血量充裕（≥72 HP）才冒风险硬穿 */
+    if (hot && curHp >= 72) {
+      var myTeam = a.alien ? 'alien' : 'human';
+      var urgent = !!(hot.contested || (hot.controller && hot.controller !== myTeam && hot.controller !== 'empty'));
+      var nearHot = zoneDist(hot, a.x, a.y) <= 4.5;
+      if (urgent && nearHot && !inHotspot(ctx, hot, a)) return true;
+    }
+    return false;
+  }
+
+  function pointCoveredBySmoke(st, x, y, extraR) {
+    var smokes = (st && st.smokeClouds) || [];
+    for (var i = 0; i < smokes.length; i++) {
+      var sc = smokes[i];
+      if (!sc || sc.t <= 0) continue;
+      if (Math.hypot(x - sc.x, y - sc.y) <= (sc.r || 2.6) + (extraR || 0)) return true;
+    }
+    return false;
+  }
+
+  /* AI 共享投掷物战术决策（含反制链：烟灭火 · 雷炸烟 · 不往烟里白扔火） */
   function aiTryThrowGrenade(ctx, st, a, hot, dt) {
     if (!a || !st || (a._ctrlNades | 0) <= 0) return false;
     if ((a._aiNadeCD || 0) > 0) { a._aiNadeCD = Math.max(0, a._aiNadeCD - dt); return false; }
@@ -1983,7 +2044,19 @@
     var bestScore = 0, bestX = 0, bestY = 0;
 
     if (tType === 'smoke') {
-      /* 烟雾弹：推进/转点遭遇敌方火力，或热点争夺中在敌我之间扔烟遮蔽视线 */
+      /* 反制优先：发现热点内或附近有敌方燃烧弹火圈（剩余 ≥1.2s）→ 主动扔烟灭火 */
+      var fires = st.firePools || [];
+      for (var fi = 0; fi < fires.length; fi++) {
+        var fp = fires[fi];
+        if (!fp || !!fp.alien === !!a.alien || (fp.t || 0) < 1.2) continue;
+        var fd = Math.hypot(fp.x - a.x, fp.y - a.y);
+        if (fd < 1.6 || fd > maxD) continue;
+        var fireNearHot = !hot || zoneDist(hot, fp.x, fp.y) <= 4.5;
+        if (!fireNearHot && fd > 5.0) continue;
+        var scFire = fireNearHot ? 28 : 20;
+        if (scFire > bestScore) { bestScore = scFire; bestX = fp.x; bestY = fp.y; }
+      }
+      /* 常规烟雾：推进/转点遭遇敌方火力，或热点争夺中在敌我之间扔烟遮蔽视线 */
       for (var si = 0; si < agents.length; si++) {
         var se = agents[si];
         if (!se || se._ctrlBench || !se.alive || se.downed || se.alien === a.alien) continue;
@@ -2007,11 +2080,28 @@
       return false;
     }
 
+    /* 手雷反制：若热点内/入口存在活跃敌方烟雾云（剩余 ≥1.8s），纳入炸烟候选 */
+    if (tType === 'grenade') {
+      var smokes = st.smokeClouds || [];
+      for (var smi = 0; smi < smokes.length; smi++) {
+        var smc = smokes[smi];
+        if (!smc || !smc.active || !!smc.alien === !!a.alien || (smc.t || 0) < 1.8) continue;
+        var smd = Math.hypot(smc.x - a.x, smc.y - a.y);
+        if (smd < 2.2 || smd > maxD) continue;
+        if (hot && zoneDist(hot, smc.x, smc.y) <= 4.0) {
+          var scSm = 18;
+          if (scSm > bestScore) { bestScore = scSm; bestX = smc.x; bestY = smc.y; }
+        }
+      }
+    }
+
     for (var i = 0; i < agents.length; i++) {
       var e = agents[i];
       if (!e || e._ctrlBench || !e.alive || e.downed || e.alien === a.alien) continue;
       var d = Math.hypot(e.x - a.x, e.y - a.y);
       if (d < 2.2 || d > maxD) continue;
+      /* 燃烧弹不往已有烟雾覆盖处白扔（落地会被直接熄灭） */
+      if (tType === 'molotov' && pointCoveredBySmoke(st, e.x, e.y, rad * 0.45)) continue;
       var inHot = hot && hot.poly && pointInPoly(e.x, e.y, hot.poly);
       if (!inHot && ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
       var cluster = 0;
@@ -2101,8 +2191,6 @@
         var smc = activeSmokes[smi];
         if (!smc || smc.t <= 0) continue;
         if (Math.hypot(g.tx - smc.x, g.ty - smc.y) <= (smc.r || 2.6) + (tc.radius || 2.35) * 0.45) {
-          if (G.fx) G.fx.push({ type: 'search', x: g.tx, y: g.ty, t: 0.55, dur: 0.55 });
-          if (!G.spectMode && owner === G.me && ctx.toast) ctx.toast('燃烧弹落入烟雾中，火焰被熄灭！');
           return;
         }
       }
@@ -2113,7 +2201,7 @@
         t: tc.durSec || 4.5,
         dur: tc.durSec || 4.5,
         tickSec: tc.tickSec || 0.25,
-        dmgPerTick: tc.dmgPerTick || 6,
+        dmgPerTick: tc.dmgPerTick || 8,
         tickAcc: 0,
         owner: g.owner,
         alien: !!g.alien
@@ -2141,10 +2229,7 @@
         alien: !!g.alien
       });
       /* 克制关系：烟雾弹展开瞬间熄灭覆盖范围内的所有燃烧弹火圈 */
-      var extCount = extinguishFiresBySmoke(ctx, st, g.tx, g.ty, sRadNew);
-      if (extCount > 0 && !G.spectMode && owner === G.me && ctx.toast) {
-        ctx.toast('烟雾弹熄灭了地面火焰！');
-      }
+      extinguishFiresBySmoke(ctx, st, g.tx, g.ty, sRadNew);
       if (!G.simMode && ctx.SND && ctx.SND.nadeBounce) {
         var sv = ctx.SND.volAt ? ctx.SND.volAt(g.tx, g.ty, 0.8, 16) : 0.6;
         if (sv > 0) ctx.SND.nadeBounce(sv);
@@ -2160,10 +2245,7 @@
     st.nadeBlasts = st.nadeBlasts || [];
     st.nadeBlasts.push({ x: g.tx, y: g.ty, r: rad, innerR: innerR, alien: !!g.alien, t: 0.85, dur: 0.85 });
     /* 克制关系：手雷爆炸炸碎/驱散覆盖范围内的烟雾云 */
-    var dispCount = disperseSmokesByGrenade(ctx, st, g.tx, g.ty, rad);
-    if (dispCount > 0 && !G.spectMode && owner === G.me && ctx.toast) {
-      ctx.toast('手雷炸碎了烟雾！');
-    }
+    disperseSmokesByGrenade(ctx, st, g.tx, g.ty, rad);
     if (G.fx) G.fx.push({ type: 'impact', x: g.tx, y: g.ty, t: 0.65, dur: 0.65 });
     if (!G.simMode && ctx.SND && ctx.SND.explosion) {
       var ev = ctx.SND.volAt ? ctx.SND.volAt(g.tx, g.ty, 1.0, 22) : 0.85;
@@ -2206,7 +2288,6 @@
       var sc = smokes[i];
       if (!sc) continue;
       if (Math.hypot(sc.x - gx, sc.y - gy) <= (sc.r || 2.6) + (gRad || 2.5) * 0.65) {
-        if (G && G.fx) G.fx.push({ type: 'search', x: sc.x, y: sc.y, t: 0.55, dur: 0.55 });
         smokes.splice(i, 1);
         removed++;
       }
@@ -2224,7 +2305,6 @@
       var fp = fires[i];
       if (!fp) continue;
       if (Math.hypot(fp.x - sx, fp.y - sy) <= (sRad || 2.6) + (fp.r || 2.35) * 0.55) {
-        if (G && G.fx) G.fx.push({ type: 'search', x: fp.x, y: fp.y, t: 0.55, dur: 0.55 });
         fires.splice(i, 1);
         removed++;
       }
@@ -2298,7 +2378,7 @@
           if ((tg._extInvulnT || 0) > 0) continue;
           if (Math.hypot(tg.x - fp.x, tg.y - fp.y) > (fp.r || 2.35)) continue;
           if (wallOrDoorBlocked(ctx, fp.x, fp.y, tg.x, tg.y)) continue;
-          applyThrowableDamage(ctx, fOwner, tg, fp.dmgPerTick || 6, 'molotov', '燃烧瓶', fp.x, fp.y);
+          applyThrowableDamage(ctx, fOwner, tg, fp.dmgPerTick || 8, 'molotov', '燃烧弹', fp.x, fp.y);
         }
       }
     }
@@ -2325,7 +2405,7 @@
     var c = rc.ctx;
     var S = rc.VIEW.s;
 
-    /* 1) 燃烧弹地面火圈（按火圈视觉自然呈现边界，不画持续指示圈） */
+    /* 1) 燃烧弹地面火圈（按敌我区分：友方冰蓝冷焰 / 敌方橙红烈焰，按火圈视觉自然呈现边界，不画持续指示圈） */
     var fires = st.firePools || [];
     var fireImg = getMoloFireImg();
     for (var f = 0; f < fires.length; f++) {
@@ -2333,8 +2413,12 @@
       var fx = rc.SX(fp.x), fy = rc.SY(fp.y);
       var fr = (fp.r || 2.35) * S;
       var fade = Math.max(0.15, Math.min(1, fp.t / Math.min(0.8, fp.dur || 4.5)));
+      var isAllyF = !!(G && G.me && !G.spectMode && (!!fp.alien === !!G.me.alien));
+      var activeFireImg = (isAllyF && fireImg && fireImg.complete && fireImg.naturalWidth > 0)
+        ? (getAllyFireImg(fireImg) || fireImg)
+        : fireImg;
       c.save();
-      if (fireImg && fireImg.complete && fireImg.naturalWidth > 0) {
+      if (activeFireImg && ((activeFireImg.complete && activeFireImg.naturalWidth > 0) || activeFireImg.width > 0)) {
         var fCols = 4, fRows = 4, fTot = fCols * fRows;
         var fEl = (fp.dur || 4.5) - fp.t;
         var fInA = Math.min(1, fEl / 0.25);
@@ -2347,25 +2431,33 @@
         var fA = Math.floor(fPos);
         var fB = Math.min(span, fA + 1);
         var fMix = fPos - fA;
-        var fcw = fireImg.naturalWidth / fCols, fch = fireImg.naturalHeight / fRows;
+        var imgW = activeFireImg.naturalWidth || activeFireImg.width;
+        var imgH = activeFireImg.naturalHeight || activeFireImg.height;
+        var fcw = imgW / fCols, fch = imgH / fRows;
         var fDraw = fr * 2.28;
         c.save();
         c.beginPath(); c.arc(fx, fy, fr * 1.04, 0, Math.PI * 2); c.clip();
-        /* 滤色叠加以纯橙黄火光叠加，绝不把踩在火上的人物遮暗 */
+        /* 滤色叠加，绝不把踩在火上的人物遮暗 */
         c.globalCompositeOperation = 'screen';
         c.globalAlpha = 0.92 * fAlpha * (1 - fMix);
-        c.drawImage(fireImg, (fA % fCols) * fcw, Math.floor(fA / fCols) * fch, fcw, fch, fx - fDraw / 2, fy - fDraw / 2, fDraw, fDraw);
+        c.drawImage(activeFireImg, (fA % fCols) * fcw, Math.floor(fA / fCols) * fch, fcw, fch, fx - fDraw / 2, fy - fDraw / 2, fDraw, fDraw);
         if (fMix > 0.02) {
           c.globalAlpha = 0.92 * fAlpha * fMix;
-          c.drawImage(fireImg, (fB % fCols) * fcw, Math.floor(fB / fCols) * fch, fcw, fch, fx - fDraw / 2, fy - fDraw / 2, fDraw, fDraw);
+          c.drawImage(activeFireImg, (fB % fCols) * fcw, Math.floor(fB / fCols) * fch, fcw, fch, fx - fDraw / 2, fy - fDraw / 2, fDraw, fDraw);
         }
         c.restore();
         c.globalAlpha = 1;
       } else {
         var grd = c.createRadialGradient(fx, fy, fr * 0.12, fx, fy, fr);
-        grd.addColorStop(0, 'rgba(254,240,138,' + (0.55 * fade).toFixed(2) + ')');
-        grd.addColorStop(0.55, 'rgba(249,115,22,' + (0.42 * fade).toFixed(2) + ')');
-        grd.addColorStop(1, 'rgba(239,68,68,' + (0.12 * fade).toFixed(2) + ')');
+        if (isAllyF) {
+          grd.addColorStop(0, 'rgba(186,230,253,' + (0.55 * fade).toFixed(2) + ')');
+          grd.addColorStop(0.55, 'rgba(56,189,248,' + (0.42 * fade).toFixed(2) + ')');
+          grd.addColorStop(1, 'rgba(59,130,246,' + (0.12 * fade).toFixed(2) + ')');
+        } else {
+          grd.addColorStop(0, 'rgba(254,240,138,' + (0.55 * fade).toFixed(2) + ')');
+          grd.addColorStop(0.55, 'rgba(249,115,22,' + (0.42 * fade).toFixed(2) + ')');
+          grd.addColorStop(1, 'rgba(239,68,68,' + (0.12 * fade).toFixed(2) + ')');
+        }
         c.fillStyle = grd;
         c.beginPath(); c.arc(fx, fy, fr, 0, Math.PI * 2); c.fill();
       }
