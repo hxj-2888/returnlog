@@ -534,7 +534,16 @@
         /* 局内统计（2026-10-31）：医疗无人机救治 / 医疗包施救 / 幽灵任务 / 幽灵修故障。
            只累加、不参与任何判定，供结束页与复盘报告读取。 */
         stats:{medbotRevives:0,medkitRevives:0,ghostTasks:0,ghostFixes:0},
-         inv:{runs:0,checks:0,fails:[],warned:{},lastTag:''},devAt:0};
+         inv:{runs:0,checks:0,fails:[],warned:{},lastTag:''},devAt:0,prepT:0};
+      /* 所有模式通用开局准备期（2026-12-24）：默认 3s；热点模式由 control 自己的 openT 计时，不叠加；
+         设计者 / 新手训练 / 旁观局不演准备期；经典/三人组在 ?test 门禁夹具里跳过
+         （test-v3 大量真实时间窗用例在开局 0~3s 验幽灵移动/出刀收尾/红身衰减/报告尸体），
+         实际对局（含开局会议延迟 3s 再弹）照常准备。无头仿真在 update 首帧清零跳过。 */
+      (function(){
+        const gp=(SKSanity&&SKSanity.GAME_PREP&&SKSanity.GAME_PREP.sec!=null)?Number(SKSanity.GAME_PREP.sec):3.0;
+        const skip=G.designMode||G.tutorialMode||G.spectMode||G.extMode==='control'||(TEST&&!G.extMode&&!G.brawlMode);
+        G.prepT=(!(gp>0)||skip)?0:gp;
+      })();
       G.aimX=me.x+1; G.aimY=me.y;
       logEvent('game_start',{night:1});
       recordFrame();
@@ -593,6 +602,9 @@
       }else if(TEST){
         G.t=NIGHT;
         G.phase=SKClock.newPhase('night',performance.now(),NIGHT*1000);
+      }else if(G.prepT>0){
+        /* 有开局准备期：不抢跑开局会议，等准备期结束那一帧在 update 里打开（避免墙钟与定步长误差） */
+        G.pendingPreMeet=true;
       }else setTimeout(()=>openMeeting('pre',null,null),60);
       if(global.SKTutorial&&global.SKTutorial.onGameStart)global.SKTutorial.onGameStart(G);
       /* 门禁探针一次性：下一局回默认口径。 */
@@ -611,8 +623,12 @@
       }
     }
     function _extImpl(){ return (G&&G.extMode&&global.SKModes)?global.SKModes.get(G.extMode):null; }
-    /* 开局准备期（仅热点模式，默认 3s）：全体停在出生区原地待命，禁止移动/开枪/投掷/交互 */
-    function _ctrlPrepActive(){ return !!(G&&G.extMode==='control'&&G.modeState&&(G.modeState.openT||0)>0); }
+    /* 开局准备期（所有模式默认 3s；热点模式走 control 自己的 openT）：全体原地待命，禁止移动/开枪/投掷/交互 */
+    function _ctrlPrepActive(){
+      if(!G) return false;
+      if(G.prepT>0) return true;
+      return !!(G.extMode==='control'&&G.modeState&&(G.modeState.openT||0)>0);
+    }
     function _extCtx(){
       const id=G&&G.extMode;
       const cfg=(id&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT[id])||{};
@@ -2153,6 +2169,26 @@
       }
     }
     function update(dt){
+      /* 所有模式通用开局准备期（默认 3s）：世界、计时、夜钟、AI、翻页与结算全部冻结，原地待命；
+         倒计时归零即开战。热点模式自己的 openT 准备期走 control.tick，这里不重复；仿真不演准备期。 */
+      if(G.prepT>0){
+        if(G.simMode){ G.prepT=0; }
+        else{
+          G.prepT=Math.max(0,G.prepT-dt);
+          /* SKClock 相位整体顺延，准备期不吃夜钟/全场计时 */
+          if(G.phase){ G.phase.startedAt+=dt*1000; G.phase.endsAt+=dt*1000; }
+          if(G.prepT<=0){
+            if(!G.spectMode) toast('准备结束 · 开战');
+            logEvent('prep_end',{});
+            if(G.pendingPreMeet){
+              G.pendingPreMeet=false;
+              try{ openMeeting('pre',null,null); }catch(_){}
+            }
+          }
+          syncHud();
+          return;
+        }
+      }
       /* 设计者纯净模式（2026-11-09）：世界不自己演化 —— 夜钟不走、AI 不动、不开会、
          不结算、不录回放帧；但设计者亲手按出来的东西照常结算
          （站桩 doing / tickActs、故障 dmgTick 倒计时、断电与门、小游戏）。 */
@@ -3325,7 +3361,7 @@
       return _meeting;
     }
     function clearMeetingTimer(){ if(_meeting)_meeting.clearTimer(); }
-    function tryReport(){ return _ensureMeeting().tryReport(); }
+    function tryReport(){ if(_ctrlPrepActive())return; return _ensureMeeting().tryReport(); }
     function say(who,text,kind){ return _ensureMeeting().say(who,text,kind); }
     function clearNewLines(){ return _ensureMeeting().clearNewLines(); }
     function recomputePrior(){ return _ensureMeeting().recomputePrior(); }
@@ -3909,6 +3945,7 @@
     }
     function sabotage(){
       const me=G.me;
+      if(_ctrlPrepActive())return; /* 开局准备期不可破坏 */
       /* 异形幽灵与 AI 配置平等（红线 15）：全局限发动一次幽灵破坏，直接选舱室损毁设备 */
       if(!me.alive){
         if(!me.ghost||!me.alien){ toast('幽灵无法破坏'); return; }
@@ -3945,6 +3982,7 @@
     function rescue(){
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
+      if(_ctrlPrepActive())return; /* 开局准备期不可施救 */
       if(G.bioMode){toast('生化模式人类没有医疗包');return;}
       if(!me.alive||me.detained||(me.stunT||0)>0||me.doing>0)return;
       /* 濒死自救（2026-12-16）：拥有医疗包且未被拖拽时，按施救键 F 触发 12 秒自救（成功后瘫痪 6 秒） */
@@ -4577,6 +4615,7 @@
     function searchBody(){
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
+      if(_ctrlPrepActive())return; /* 开局准备期不可搜尸 */
       if(!me.alive){toast('幽灵无法触碰尸体');return;}
       if(me.downed||me.detained||(me.stunT||0)>0){toast('你现在动不了');return;}
       if(me.doing>0)return;
@@ -4642,6 +4681,7 @@
     function toggleDrag(){
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
+      if(_ctrlPrepActive())return; /* 开局准备期不可拖拽 */
       if(!me.alive){toast('幽灵无法拖拽');return;}
       if(me.downed||me.detained||(me.stunT||0)>0){toast('你现在动不了');return;}
       if(G.drag!=null){ releaseDrag(); return; }

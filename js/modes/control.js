@@ -3598,21 +3598,30 @@
       var heldType = me._throwType || 'grenade';
       var wantType = me._wantThrowType || heldType;
       var isDeadMe = (!me.alive || me.downed);
-      var nCur = me._ctrlNades != null ? (me._ctrlNades | 0) : 1;
-      var nSub = nCur > 0 ? '1/1' : (Math.ceil(me._nadeRegenT || 0) + 's');
+      var sCeil = function (v) { return Math.max(0, Math.ceil(v || 0)); };
+      var heldTCfg = getThrowCfg(heldType);
+      var nMax = heldTCfg.max != null ? heldTCfg.max : 1;
+      var nCur = me._ctrlNades != null ? (me._ctrlNades | 0) : nMax;
+      var nadeRegT = me._nadeRegenT || 0;
+      var nSub = nCur > 0 ? (nCur + '/' + nMax) : ('冷却 ' + sCeil(nadeRegT) + 's');
       var bCur = me.bullet | 0;
       var bMax = cfg.bulletMax != null ? cfg.bulletMax : 4;
+      var bRegT = me._bRegenT != null ? me._bRegenT : (cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 4);
+      var bCooling = bCur < bMax;
+      var bSub = bCooling ? (bCur + '/' + bMax + ' · ' + sCeil(bRegT) + 's') : (bCur + '/' + bMax);
       var throwSub = function (tid) {
         if (isDeadMe) return wantType === tid ? '复活装' : '点选';
         if (heldType === tid) return nSub;
         return wantType === tid ? '下命✓' : '复活换';
       };
+      /* 冷却计数：武器子弹回充剩余秒数 / 当前持有投掷物回复剩余秒数（就绪为 0，不显示） */
+      var tCoolFor = function (tid) { return (!isDeadMe && heldType === tid && nCur <= 0) ? nadeRegT : 0; };
       var slots = [
-        { k: '1', name: '普通步枪', sub: bCur + '/' + bMax, ready: bCur > 0, img: null },
+        { k: '1', name: '普通步枪', sub: bSub, ready: bCur > 0, cd: bCooling ? bRegT : 0, img: null },
         { k: '2', name: '副武器',   sub: '—', ready: false, empty: true, img: null },
-        { k: '3', name: '手雷',     sub: throwSub('grenade'), ready: heldType === 'grenade' && nCur > 0, held: heldType === 'grenade', queued: wantType === 'grenade' && heldType !== 'grenade', accent: '#FACC15', img: getNadeImg() },
-        { k: '4', name: '燃烧弹',   sub: throwSub('molotov'), ready: heldType === 'molotov' && nCur > 0, held: heldType === 'molotov', queued: wantType === 'molotov' && heldType !== 'molotov', accent: '#FB923C', img: getMoloImg() },
-        { k: '5', name: '烟雾弹',   sub: throwSub('smoke'),   ready: heldType === 'smoke' && nCur > 0,   held: heldType === 'smoke',   queued: wantType === 'smoke' && heldType !== 'smoke',     accent: '#CBD5E1', img: getSmokeImg() }
+        { k: '3', name: '手雷',     sub: throwSub('grenade'), ready: heldType === 'grenade' && nCur > 0, held: heldType === 'grenade', queued: wantType === 'grenade' && heldType !== 'grenade', cd: tCoolFor('grenade'), accent: '#FACC15', img: getNadeImg() },
+        { k: '4', name: '燃烧弹',   sub: throwSub('molotov'), ready: heldType === 'molotov' && nCur > 0, held: heldType === 'molotov', queued: wantType === 'molotov' && heldType !== 'molotov', cd: tCoolFor('molotov'), accent: '#FB923C', img: getMoloImg() },
+        { k: '5', name: '烟雾弹',   sub: throwSub('smoke'),   ready: heldType === 'smoke' && nCur > 0,   held: heldType === 'smoke',   queued: wantType === 'smoke' && heldType !== 'smoke',     cd: tCoolFor('smoke'), accent: '#CBD5E1', img: getSmokeImg() }
       ];
       var sw = 74, sh = 56, sgap = 6;
       var totalSW = slots.length * sw + (slots.length - 1) * sgap;
@@ -3638,6 +3647,19 @@
         c.textBaseline = 'top';
         c.fillStyle = isAct ? '#F0C674' : '#7C8798';
         c.fillText(sl.k, sx + 5, sy0 + 4);
+        /* 冷却计数角标（右上角）：子弹回充 / 投掷物回复的剩余秒数，就绪时不显示 */
+        if (sl.cd > 0) {
+          var cdTxt = sCeil(sl.cd) + 's';
+          c.font = '700 9.5px system-ui';
+          c.textAlign = 'right';
+          c.textBaseline = 'top';
+          c.lineWidth = 2.5;
+          c.strokeStyle = 'rgba(8,12,18,.92)';
+          c.strokeText(cdTxt, sx + sw - 5, sy0 + 3.5);
+          c.fillStyle = '#F0C674';
+          c.fillText(cdTxt, sx + sw - 5, sy0 + 3.5);
+          c.textAlign = 'left';
+        }
         if (sl.img && sl.img.complete && sl.img.naturalWidth > 0) {
           c.globalAlpha = isDim ? 0.42 : 1.0;
           c.drawImage(sl.img, sx + sw / 2 - 13, sy0 + 4, 26, 26);

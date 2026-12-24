@@ -2096,12 +2096,17 @@
     win: 15,
   };
 
+  /* 所有模式通用开局准备期（2026-12-24 用户裁定）：开局前 N 秒全体原地待命、世界/计时冻结。
+     热点模式（control）另用自己的 openPrepSec + 双生点，不叠加这里；设计者/训练/旁观不演准备期。 */
+  const GAME_PREP = { sec: 3.0 };
+
   global.SKSanity = {
     TRAIT_GAIN,
     clamp, witnessWeight, escapeCost, exposure,
     HP, hpClamp, hpDamage, hpHeal, hpDisplay,
     LOADOUT, THROWABLES,
     KNIFE, RED_BODY, RUSH, SIGHT, HUNT, TURN, TASK_ABORT, TASK_FOCUS, SABOTAGE, BREAKER, DISGUISE, AXIS, IDENTITY, ACCOUNT, FRAME, WARM, GRATITUDE, TESTIFY, LEADER, WITNESS, EMOTE, HEARD, MAPPING, MODE,
+    GAME_PREP,
     LENS, trustEndorseAt, trustObeyGate, rollCharisma,
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,

@@ -2834,6 +2834,25 @@
           else if(G.extMode==='control') ctx.fillText(G.msg,innerWidth/2,Math.max(120,innerHeight-114)); /* 让出底部 1–5 槽位栏，且低于热点区名标签 */
           else ctx.fillText(G.msg,innerWidth/2,innerHeight-56);
         }}
+      /* 所有模式通用开局准备期倒计时（热点模式有自己的面板提示行，prepT=0 不重复绘制） */
+      if(G.prepT>0){
+        const _pt=Math.max(0,G.prepT);
+        const _pcy=Math.min(innerHeight-140,Math.max(220,innerHeight*0.42));
+        const _ptxt='准备阶段 '+_pt.toFixed(1)+'s · 原地待命';
+        ctx.save();
+        ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.font='700 15px system-ui';
+        const _pw=Math.max(150,Math.ceil(ctx.measureText(_ptxt).width)+34);
+        ctx.fillStyle='rgba(8,12,18,.82)';
+        ctx.strokeStyle='rgba(240,198,116,.65)'; ctx.lineWidth=1.2;
+        ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(innerWidth/2-_pw/2,_pcy-17,_pw,34,10);
+        else ctx.rect(innerWidth/2-_pw/2,_pcy-17,_pw,34);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle='#F0C674';
+        ctx.fillText(_ptxt,innerWidth/2,_pcy+0.5);
+        ctx.restore();
+      }
       /* 大横幅：淡入 0.35s / 尾段 0.7s 淡出，中间实心可读 */
       if(G.banner&&G.banner.t>0){
         G.banner.t-=d;
