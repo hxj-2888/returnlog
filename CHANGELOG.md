@@ -10,6 +10,25 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 开局双生点、3 秒准备期与复活圈扩大] — 2026-12-24
+
+- **本批改动**：
+  1. **开局不再分优/劣**（`js/ai/sanity.js`、`js/modes/control.js`）：新增 `openSpawns`——6 个热点各一对 A/B 开局出生区（A* 步行差 ≤1.09 格、夹角 64°~178°、互不可见、距管道 ≥6 格），蓝红随机分侧；开局出生用最远点采样在 r=2.6 圈内均匀铺开，取代旧的「抛硬币定优/劣 + 全队挤 r=1 圆圈」。
+  2. **3 秒准备期**（`openPrepSec=3.0`、`js/game.js`）：开局 0〜3s 双方停在出生区原地待命——AI 冻结、玩家移动/开枪/投掷/交互屏蔽，`hotT` / `timeLeft` 不扣、不计分，顶部提示行显示「准备阶段 x.xs · 双方原地待命」；倒计时归零才抛默认侧、掷首点绕后计划并开战。
+  3. **复活圈扩大**（`spawns.*.r` 0.9/1.0 → 2.4）：12 个优/劣复活区直径约 4.8 格且均不跨舱；复活选点改为取「与最近存活角色距离最大」的一档（>2.6 格后并列随机），复活不再扎堆。
+  4. **衔接修复**：`getCfg()` 白名单补入 `openSpawns / openPrepSec / spawnTactics / firstWave / pipeFlank`；`chooseSpawnRole / updateSpawnTactics` 兼容 `goodTeam=null`；首点跳过 `firstWave`（后续热点照旧）；开局 AI 配装按 `anchor/push/rotate` 角色权重；`index.html` 的 `sanity.js?v=` 缓存号更新为 `20261224a`。
+- **读数变化**（2026-12-24 · 实跑）：准备期实测位移 **0**、`hotT=60`、`timeLeft=480`、比分 0；开局同队最小间距 **1.24~1.92 格**、队伍包围盒约 4.5×4.8 格（改前 1.2~1.8 格 / 最近 0.42 格）；10 局仿真 3,366 次复活、734 次抢活翻边、636 次护活、65 次绕后计划（1/2/3 人 = 23/19/23），蓝红 6:4，零 `pageerror`；`node tests/smoke-modes.cjs` **PASS 47 / FAIL 0**（新增 4 条开局门禁）；`npm run t3:check` **PASS 10 / WARN 2 / FAIL 0**（C5 存量 + C9 未提交）。
+- **下一批立项依据**：观察双生点开局的首到时间差与首点前 10s 得分差；如需收紧可调 `openPrepSec` 与 `spawns.*.r`。
+
+## [未发布 · 燃烧弹击杀播报、击杀得分显示与消除 +0 分] — 2026-12-24
+
+- **本批改动**：
+  1. **燃烧弹击杀进入击杀播报**（`js/view/render.js`、`js/modes/control.js`）：击杀播报图标位补 `molotov: assets/molotov-sprite.webp`（未加载时兜底橙色「火」字），`applyThrowableDamage` 把 `cause` 与击杀得分一起传入 `pushKillFeed`。
+  2. **击杀得分显示**（`js/game.js`、`js/view/render.js`）：`pushKillFeed(killer, victim, weapon, scoreGain)` 新增 `pts` 字段，播报胶囊右侧显示 `+N 分`；中心反馈保留「燃烧弹击倒 xxx · +N 分」。
+  3. **消除「+0 分」**（`js/game.js`）：新增 `fmtPts / fmtHitPts`，仅在得分 >0 时追加分数文案；子弹命中/击倒、刀击、助攻、手雷/燃烧弹灼烧与击倒提示全部换用。
+- **读数变化**（2026-12-24 · 实跑）：实机复现燃烧弹击杀，`arenaFeed` 条目 `weapon:'molotov', pts:10`，截图确认播报显示燃烧弹图标与 `+10 分`、中心反馈「燃烧弹击倒 银翼 · +10 分」；`node --check` 改动脚本全部通过；`node tests/smoke-modes.cjs` **PASS 43 / FAIL 0**。
+- **下一批立项依据**：补齐我方/敌方击杀播报文案统一走同一格式化函数，避免后续新增武器再出现空分文案。
+
 ## [未发布 · 抢活 AI、首轮错峰、概率管道绕后与热点 UI 分离] — 2026-12-23
 
 - **本批改动**：

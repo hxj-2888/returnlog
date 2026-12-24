@@ -46,6 +46,11 @@
       respawnSec: src.respawnSec != null ? src.respawnSec : 5,
       respawnInvulnSec: src.respawnInvulnSec != null ? src.respawnInvulnSec : 0.5,
       spawns: src.spawns || {},
+      openSpawns: src.openSpawns || {},
+      openPrepSec: src.openPrepSec != null ? src.openPrepSec : 3.0,
+      spawnTactics: src.spawnTactics || null,
+      firstWave: src.firstWave || null,
+      pipeFlank: src.pipeFlank || null,
       spawnSafeDist: src.spawnSafeDist != null ? src.spawnSafeDist : 6,
       spawnSpacing: src.spawnSpacing != null ? src.spawnSpacing : 0.9,
       hpMax: src.hpMax != null ? src.hpMax : 100,
@@ -452,6 +457,38 @@
     return pts;
   }
 
+  /* 开局均匀铺开：在 zone 内用最远点采样（farthest-point sampling）取 n 个落点。
+     · 首个点取在随机方位角 θ 的 0.7r 环上（每局角度不同，避免机械重复）；
+     · 之后每次取「到已选点集合最近距离最大」的候选，最终 n 个点在整个圈内均匀分散；
+     · 只从 zonePoints（free 过滤后的格点）里选，天然避开墙体/家具。 */
+  function spreadPointsInZone(ctx, zone, n, seedAng) {
+    if (!zone || !(n > 0)) return [];
+    var pts = zonePoints(ctx, zone);
+    var r = zone.r != null ? zone.r : 1.0;
+    var a0 = (seedAng != null && isFinite(seedAng)) ? seedAng : Math.random() * Math.PI * 2;
+    var sx = zone.x + Math.cos(a0) * r * 0.7, sy = zone.y + Math.sin(a0) * r * 0.7;
+    var bi = 0, bd = 1e9;
+    for (var i = 0; i < pts.length; i++) {
+      var d0 = Math.hypot(pts[i][0] - sx, pts[i][1] - sy);
+      if (d0 < bd) { bd = d0; bi = i; }
+    }
+    var chosen = [pts[bi]];
+    while (chosen.length < n && chosen.length < pts.length) {
+      var best = -1, bestD = -1;
+      for (var j = 0; j < pts.length; j++) {
+        var p = pts[j], md = 1e9;
+        for (var k = 0; k < chosen.length; k++) {
+          var dd = Math.hypot(p[0] - chosen[k][0], p[1] - chosen[k][1]);
+          if (dd < md) md = dd;
+        }
+        if (md > bestD + 1e-9) { bestD = md; best = j; }
+      }
+      if (best < 0) break;
+      chosen.push(pts[best]);
+    }
+    return chosen;
+  }
+
   function roomPoints(ctx, room, step) {
     var rect = room.rect, pad = 0.7;
     var out = [];
@@ -512,10 +549,12 @@
     var set = (cfg.spawns && cfg.spawns[hot.id]) || {};
     var zoneGood = set.good || set.bad, zoneBad = set.bad || set.good;
     if (!zoneGood || !zoneBad) return { role: 'good', base: 'good' };
-    /* 默认侧：热点内人少的一方拿较近的优活；人数相等沿用上次归属（只开局抛一次硬币） */
+    /* 默认侧：热点内人少的一方拿较近的优活；人数相等沿用上次归属（开局不再分优劣，
+       首次需要默认侧时才抛一次硬币，之后人数相等沿用）。 */
     var cnt = hillCounts(ctx, cfg, hot);
     if (cnt.hum < cnt.ali) st.goodTeam = 'human';
     else if (cnt.ali < cnt.hum) st.goodTeam = 'alien';
+    if (st.goodTeam !== 'human' && st.goodTeam !== 'alien') st.goodTeam = Math.random() < 0.5 ? 'human' : 'alien';
     var team = a.alien ? 'alien' : 'human';
     var base = (team === st.goodTeam) ? 'good' : 'bad';
     var other = base === 'good' ? 'bad' : 'good';
@@ -538,6 +577,8 @@
   /* ---------------- 抢活 AI：队伍级复活区压力档位（只给档位/布尔，不暴露敌方坐标） ---------------- */
   function updateSpawnTactics(ctx, cfg, st, hot, dt) {
     if (!st || !hot) return;
+    /* 开局阶段尚未确定默认侧（goodTeam=null）：不计算压力档位，避免把两队都当成“劣活” */
+    if (st.goodTeam !== 'human' && st.goodTeam !== 'alien') { st.spawnTactics = null; return; }
     if (st.spawnTacticsT > 0) { st.spawnTacticsT -= dt; return; }
     st.spawnTacticsT = 0.4;
     var ST = cfg.spawnTactics || {};
@@ -659,7 +700,15 @@
     }
     var arr = goodPts.length ? goodPts : okPts;
     if (arr.length) {
-      var pick = arr[Math.floor(Math.random() * arr.length)];
+      /* 复活圈扩大（r=2.4）后按“铺开”选点：优先取与最近存活角色距离最大的一档；
+         距离超过 2.6 格后视为并列、从中随机取一个（既均匀又保留随机性）。 */
+      var cap = 2.6, spreadCands = [], bestGc = -1;
+      for (var ai2 = 0; ai2 < arr.length; ai2++) {
+        var gc = Math.min(gapToLiving(a, living, arr[ai2][0], arr[ai2][1]), cap);
+        if (gc > bestGc + 1e-6) { bestGc = gc; spreadCands = [arr[ai2]]; }
+        else if (gc > bestGc - 1e-6) spreadCands.push(arr[ai2]);
+      }
+      var pick = spreadCands[Math.floor(Math.random() * spreadCands.length)];
       return { x: pick[0], y: pick[1], room: zone.room };
     }
 
@@ -898,6 +947,18 @@
         a.medkit = 0;
         continue;
       }
+      /* 开局配装：resetCombatStats 里 pickAiThrowable 依据 _ctrlRole 取角色权重，
+         开局时角色还没在 aiTick 里分配，这里先按队内排位预置（与 teamSlotRank 同口径） */
+      var _rk0 = 0;
+      for (var _pk0 = 0; _pk0 < k; _pk0++) {
+        var _pa0 = agents[_pk0];
+        if (!_pa0 || _pa0._ctrlBench || _pa0.alien !== a.alien) continue;
+        _rk0++;
+      }
+      var _prof0 = global.SKBotBase ? global.SKBotBase.profile('control', a.alien ? 'alien' : 'human') : {};
+      var _an0 = _prof0.anchorCount != null ? _prof0.anchorCount : 2;
+      var _pu0 = _prof0.pushCount != null ? _prof0.pushCount : 3;
+      a._ctrlRole = _rk0 < _an0 ? 'anchor' : (_rk0 < _an0 + _pu0 ? 'push' : 'rotate');
       resetCombatStats(ctx, a, cfg);
     }
 
@@ -932,8 +993,8 @@
       });
     }
 
-    /* 只有开局抛这一次硬币 */
-    var coin = Math.random() < 0.5 ? 'human' : 'alien';
+    /* 开局不再分优/劣：双生点 A/B 两侧等价，随机分侧；goodTeam 留空，准备期结束才抛默认侧 */
+    var sideFlip = Math.random() < 0.5;
     G.modeState = {
       timeLeft: cfg.durSec,
       humScore: 0,
@@ -947,10 +1008,12 @@
       suddenDeath: false,
       _humPts: 0,
       _aliPts: 0,
-      goodTeam: coin,
-      coin: coin,
+      goodTeam: null,
+      coin: null,
+      openSide: { human: sideFlip ? 'A' : 'B', alien: sideFlip ? 'B' : 'A' },
+      openT: cfg.openPrepSec != null ? cfg.openPrepSec : 3.0,
       spawnFlips: 0,
-      wave: { hotId: points[0].id, open: true },
+      wave: { hotId: points[0].id, open: false },
       contestStreak: 0,
       spawnTacticsT: 0,
       spawnTactics: null,
@@ -958,26 +1021,59 @@
       route: route.slice()
     };
     G.t = cfg.durSec;
-    resetFlankPlan(ctx, cfg, G.modeState, points[0]);
 
     /* 1 号热点房间亮灯 */
     setRoomLit(ctx, points[0].id, true);
 
-    /* 开局出生：1 号热点的优/劣区，硬币定谁拿优活 */
+    /* 开局出生（2026-12-24）：首点双生点分侧 + 同队均匀铺开；3s 准备期原地待命
+       · 每侧出生区用最远点采样取 n 个落点（n = 该队本局参战人数），同队最小间距约 1.2~2.0 格；
+       · 未配 openSpawns 时回退到旧的优/劣分区落位（蓝优红劣）。 */
+    var openSet0 = (cfg.openSpawns && cfg.openSpawns[points[0].id]) || null;
+    var teamSlots = { human: [], alien: [] };
+    if (openSet0) {
+      var _teamKeys = ['human', 'alien'];
+      for (var tk0 = 0; tk0 < 2; tk0++) {
+        var tName0 = _teamKeys[tk0];
+        var side0 = G.modeState.openSide[tName0] || (tk0 === 0 ? 'A' : 'B');
+        var oz0 = openSet0[side0] || openSet0.A || openSet0.B;
+        var nTeam0 = 0;
+        for (var c00 = 0; c00 < agents.length; c00++) {
+          var ca00 = agents[c00];
+          if (!ca00 || ca00._ctrlBench) continue;
+          if ((ca00.alien ? 'alien' : 'human') !== tName0) continue;
+          nTeam0++;
+        }
+        teamSlots[tName0] = oz0 ? spreadPointsInZone(ctx, oz0, nTeam0, Math.random() * Math.PI * 2) : [];
+      }
+    }
+    var teamIdx0 = { human: 0, alien: 0 };
     var placed = [];
     for (var s = 0; s < agents.length; s++) {
       var ag2 = agents[s];
       if (ag2._ctrlBench) continue;
       var team = ag2.alien ? 'alien' : 'human';
-      var role = (team === coin) ? 'good' : 'bad';
-      var pt = pickSpawnPoint(ctx, cfg, G.modeState, ag2, role, placed);
+      var si0 = teamIdx0[team]++;
+      var pt = null;
+      var slots0 = teamSlots[team];
+      if (slots0 && slots0.length > si0) {
+        var sp0 = slots0[si0];
+        var sideNow = G.modeState.openSide[team] || 'A';
+        var ozNow = openSet0 ? (openSet0[sideNow] || openSet0.A || openSet0.B) : null;
+        pt = { x: sp0[0], y: sp0[1], room: (ozNow && ozNow.room) || points[0].id };
+      } else {
+        var roleFb = (team === 'human') ? 'good' : 'bad';
+        pt = pickSpawnPoint(ctx, cfg, G.modeState, ag2, roleFb, placed);
+      }
       placeAgent(ctx, ag2, pt);
       placed.push(ag2);
     }
 
     if (G && G.me) {
-      G.aimX = G.me.x + 1;
-      G.aimY = G.me.y;
+      /* 开局面向首点方向（不再固定朝 +x） */
+      var _hx0 = points[0].x, _hy0 = points[0].y;
+      var _hd0 = Math.hypot(_hx0 - G.me.x, _hy0 - G.me.y) || 1;
+      G.aimX = G.me.x + (_hx0 - G.me.x) / _hd0 * 4;
+      G.aimY = G.me.y + (_hy0 - G.me.y) / _hd0 * 4;
     }
     if (G && G.modeState) {
       G.modeState.grenades = [];
@@ -989,12 +1085,25 @@
 
     if (!G.simMode && ctx.banner) {
       /* 路线 4 个舱名放进顶部胶囊按序显示；横幅只留短句，避免超宽溢出 */
-      ctx.banner('热点争夺 7v7 · 先达 ' + cfg.winScore + ' 分 · 首点 ' + points[0].name, 4.0);
+      ctx.banner('热点争夺 7v7 · 准备 ' + Math.round(cfg.openPrepSec != null ? cfg.openPrepSec : 3) + 's · 先达 ' + cfg.winScore + ' 分 · 首点 ' + points[0].name, 4.0);
     }
     syncLoadoutBar(ctx);
   }
 
   /* ---------------- 每帧逻辑 ---------------- */
+
+  /* 开局准备期结束（openT 归零）：才开始抛默认侧、掷绕后，进入正常对局 */
+  function finishOpenPrep(ctx, cfg, st, hot) {
+    var G = ctx && ctx.G;
+    if (!st) return;
+    st.openT = 0;
+    if (st.goodTeam !== 'human' && st.goodTeam !== 'alien') {
+      st.goodTeam = Math.random() < 0.5 ? 'human' : 'alien';
+    }
+    if (!st.flankPlan && hot) resetFlankPlan(ctx, cfg, st, hot);
+    if (G && !G.simMode && ctx.toast) ctx.toast('准备结束 · 开战');
+    if (ctx.logEvent) ctx.logEvent('ctrl_open_end', { hot: hot ? hot.id : null });
+  }
 
   function tick(ctx, dt) {
     var G = ctx.G;
@@ -1003,6 +1112,14 @@
     syncLoadoutBar(ctx);
     var cfg = getCfg(ctx);
     var agents = G.agents || [];
+
+    /* 0) 开局准备期（默认 3s）：双方停在出生区原地待命，热点不计时、不计分、不推进全场时钟 */
+    if ((st.openT || 0) > 0) {
+      st.openT = Math.max(0, st.openT - dt);
+      var hot0 = st.points[st.hotIdx];
+      if (st.openT <= 0 && hot0) finishOpenPrep(ctx, cfg, st, hot0);
+      return;
+    }
 
     /* 1) 保底总时间 */
     if (st.timeLeft > 0) {
@@ -1399,6 +1516,8 @@
 
     var hot = st.points[st.hotIdx];
     if (!hot) return true;
+    /* 开局准备期：所有人停在出生区原地待命（不移动、不开枪、不扔道具、不抢点） */
+    if ((st.openT || 0) > 0) { a.moving = false; a.path = null; return true; }
     var agents = (G && G.agents) || [];
     /* 每帧先清掉上一帧行为子标签（flank 由自身状态维持），避免护活/抢活/错峰结束后残留 */
     if (a._ctrlSubRole && a._ctrlSubRole !== 'flank') a._ctrlSubRole = null;
@@ -2463,6 +2582,7 @@
 
   function onAltDown(ctx, a) {
     if (!a || !a.alive || a.downed || a.detained) return false;
+    if (ctx && ctx.G && ctx.G.modeState && (ctx.G.modeState.openT || 0) > 0) return false; /* 开局准备期不可投掷 */
     var tc = getThrowCfg(a._throwType || 'grenade');
     var left = a._ctrlNades | 0;
     if (left <= 0) {
@@ -2657,9 +2777,11 @@
       if (owner && ctx.addStat) ctx.addStat(owner, kPts, 'k', 1);
       if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
       if (ctx.grantAssists) ctx.grantAssists(tg, owner);
-      if (ctx.pushKillFeed) ctx.pushKillFeed(owner, tg, cause || 'grenade');
+      var _kGain = Math.max(0, Math.round((Number(dPts) || 0) + (Number(kPts) || 0)));
+      var _wName = label || (cause === 'molotov' ? '燃烧弹' : '手雷');
+      if (ctx.pushKillFeed) ctx.pushKillFeed(owner, tg, cause || 'grenade', _kGain);
       if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
-        ctx.pushCombatFeedback('kill', (label || '手雷') + '击倒 ' + tg.name + ' · +' + (dPts + kPts) + ' 分');
+        ctx.pushCombatFeedback('kill', _wName + '击倒 ' + tg.name + (_kGain > 0 ? (' · +' + _kGain + ' 分') : ''));
       }
       onKill(ctx, owner, tg, cause || 'grenade');
     } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback && (cause === 'grenade' || (cause === 'molotov' && dPts > 0))) {
@@ -3362,7 +3484,11 @@
       c.textAlign = 'center';
       c.font = '600 10.5px system-ui';
     };
-    if (st.timeLeft <= 0) {
+    if ((st.openT || 0) > 0) {
+      c.fillStyle = '#F0C674';
+      c.fillText('准备阶段 ' + Math.max(0, st.openT).toFixed(1) + 's · 双方原地待命', x0 + w / 2, y0 + 66);
+      drawSiteRight();
+    } else if (st.timeLeft <= 0) {
       c.fillStyle = '#F0C674';
       c.fillText('加时骤死 · 下一分获胜', x0 + w / 2, y0 + 66);
       drawSiteRight();

@@ -2736,10 +2736,12 @@
           global._skFeedIcons={
             gun:Object.assign(new Image(),{src:'assets/icon-gun.webp'}),
             knife:Object.assign(new Image(),{src:'assets/icon-knife.webp'}),
-            grenade:Object.assign(new Image(),{src:'assets/grenade-sprite.webp'})
+            grenade:Object.assign(new Image(),{src:'assets/grenade-sprite.webp'}),
+            molotov:Object.assign(new Image(),{src:'assets/molotov-sprite.webp'})
           };
         }
         const _fi=global._skFeedIcons;
+        if(!_fi.molotov)_fi.molotov=Object.assign(new Image(),{src:'assets/molotov-sprite.webp'});
         // 动态避让左上角 HUD / 蓝队框框底部，留 14px 呼吸间距
         let fy0=152;
         try{
@@ -2768,14 +2770,16 @@
           const slideX=(1-easeIn)*-38-(1-outP)*18;
           const al=Math.min(1,inP*1.6)*outP;
 
-          const icKey=it.weapon==='grenade'?'grenade':((it.weapon==='knife'||it.weapon==='throw')?'knife':'gun');
+          const icKey=it.weapon==='molotov'?'molotov':(it.weapon==='grenade'?'grenade':((it.weapon==='knife'||it.weapon==='throw')?'knife':'gun'));
           const icImg=_fi[icKey];
           const icOk=!!(icImg&&icImg.complete&&icImg.naturalWidth>0);
           const iW=icOk?20:14;
           const kW=ctx.measureText(it.kName).width;
           const vW=ctx.measureText(it.vName).width;
+          const ptsTxt=(it.pts>0)?('+'+it.pts+' 分'):'';
+          const ptsW=ptsTxt?Math.ceil(ctx.measureText(ptsTxt).width)+10:0;
           const padL=11, padR=11, sp=8;
-          const bw=padL+kW+sp+iW+sp+vW+padR;
+          const bw=padL+kW+sp+iW+sp+vW+padR+ptsW;
           const bx=fx0+slideX;
           const by=fy0+ai*(rowH+gap);
 
@@ -2803,13 +2807,19 @@
             const s=icKey==='gun'?21:19;
             ctx.drawImage(icImg,cx+(iW-s)/2,cy-s/2,s,s);
           }else{
-            const wFallback=icKey==='grenade'?'雷':(icKey==='knife'?'刀':'枪');
-            ctx.fillStyle=icKey==='grenade'?'#FACC15':(icKey==='knife'?'#FB923C':'#CBD5E1');
+            const wFallback=icKey==='molotov'?'火':(icKey==='grenade'?'雷':(icKey==='knife'?'刀':'枪'));
+            ctx.fillStyle=icKey==='molotov'?'#FB923C':(icKey==='grenade'?'#FACC15':(icKey==='knife'?'#FB923C':'#CBD5E1'));
             ctx.fillText(wFallback,cx,cy);
           }
           cx+=iW+sp;
           ctx.fillStyle=it.vCol||'#FF6B61';
           ctx.fillText(it.vName,cx,cy);
+          if(ptsTxt){
+            ctx.textAlign='right';
+            ctx.fillStyle='#FDE68A';
+            ctx.fillText(ptsTxt,bx+bw-padR,cy);
+            ctx.textAlign='left';
+          }
         }
         ctx.restore();
       }

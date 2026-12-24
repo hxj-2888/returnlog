@@ -611,6 +611,8 @@
       }
     }
     function _extImpl(){ return (G&&G.extMode&&global.SKModes)?global.SKModes.get(G.extMode):null; }
+    /* 开局准备期（仅热点模式，默认 3s）：全体停在出生区原地待命，禁止移动/开枪/投掷/交互 */
+    function _ctrlPrepActive(){ return !!(G&&G.extMode==='control'&&G.modeState&&(G.modeState.openT||0)>0); }
     function _extCtx(){
       const id=G&&G.extMode;
       const cfg=(id&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT[id])||{};
@@ -1864,7 +1866,7 @@
         if(!as||as===victim)continue;
         if(!G.ffaMode&&!!as.alien===!!victim.alien)continue;
         addStat(as,aPts,'a',1);
-        if(!G.spectMode&&as===G.me)pushCombatFeedback('hit','助攻 '+victim.name+' · +'+aPts+' 分','#7DD3FC');
+        if(!G.spectMode&&as===G.me)pushCombatFeedback('hit','助攻 '+victim.name+fmtPts(aPts),'#7DD3FC');
         count++;
       }
       victim._assistLog=null;
@@ -2201,7 +2203,10 @@
       }
       // 玩家：活人正常走；幽灵穿墙飘；濒死/被擒不能动。旁观者只移动自己的相机幽灵。
       const _tj=global.SKTouch&&SKTouch.getJoy();
-      if(_tj&&!G.spectMode&&((DZ)||(me.alive&&!me.downed&&!me.detained)||(!me.alive&&me.ghost))){
+      /* 开局准备期：玩家原地待命（清空路径；摇杆 / WASD / 点地移动全部忽略） */
+      const _prepFreeze=_ctrlPrepActive();
+      if(_prepFreeze&&me){me.path=null;me.moving=false;}
+      if(!_prepFreeze&&_tj&&!G.spectMode&&((DZ)||(me.alive&&!me.downed&&!me.detained)||(!me.alive&&me.ghost))){
         if(me.doing>0){me.doing=0;me._doing=null;}
         /* 平滑贴墙滑行：依次试 0.44 / 0.22 / 0.10 步长与单轴贴墙；仍被圆桌/柱子/门框斜角挡住时，
            尝试 ±28° / ±55° 切向滑行，避免蹭到半格边缘就卡停 */
@@ -2224,7 +2229,7 @@
         if(Math.abs(_tj.vx)>Math.abs(_tj.vy)) me.dir=_tj.vx>0?'right':'left'; else me.dir=_tj.vy>0?'down':'up';
         me._faceAng=Math.atan2(_tj.vy,_tj.vx);
       }
-      if(!_tj&&CONTROL_MODE==='wasd'&&!G.spectMode&&((DZ)||(me.alive&&!me.downed&&!me.detained)||(!me.alive&&me.ghost))){
+      if(!_prepFreeze&&!_tj&&CONTROL_MODE==='wasd'&&!G.spectMode&&((DZ)||(me.alive&&!me.downed&&!me.detained)||(!me.alive&&me.ghost))){
         const wx=(WASD.d?1:0)-(WASD.a?1:0), wy=(WASD.s?1:0)-(WASD.w?1:0);
         if(wx||wy){
           if(me.doing>0){me.doing=0;me._doing=null;}
@@ -2607,7 +2612,7 @@
             anyHit=true;
             if(!G.spectMode&&killer===G.me){
               const _slowTag=v._isVip?(' · 减速50% '+v._vipSlowT.toFixed(1)+'s'):'';
-              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+'（+'+_ptsK+' 分）'+_slowTag,v._isVip?'#FB923C':'#FDE68A');
+              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+fmtHitPts(_ptsK)+_slowTag,v._isVip?'#FB923C':'#FDE68A');
               toast(v._isVip
                 ? ('重创博士 -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）'+_slowTag)
                 : ('斩伤 '+v.name+' -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）'));
@@ -2627,8 +2632,8 @@
           addStat(killer,0,'k',1);
           addStat(v,0,'d',1);
           grantAssists(v,killer);
-          pushKillFeed(killer,v,'knife');
-          if(!G.spectMode&&killer===G.me)pushCombatFeedback('kill','击倒 '+v.name+' · +'+(_dPts+_kPts)+' 分');
+          pushKillFeed(killer,v,'knife',_dPts+_kPts);
+          if(!G.spectMode&&killer===G.me)pushCombatFeedback('kill','击倒 '+v.name+fmtPts(_dPts+_kPts));
         }
         /* 濒死致盲（2026-12-15）：被击倒者无法分辨攻击者身份（不写 saw_knife_self / trustCert / markMate） */
         setAct(v,'hurt',0.6,{ang:vang});
@@ -3417,6 +3422,7 @@
        走不通时给出**禁止符号 + 文字提示** —— 以前是"点了完全没反应"，新手会以为卡了。 */
     function clickAt(tx,ty){
       const me=G.me;
+      if(_ctrlPrepActive())return {ok:false}; /* 开局准备期原地待命，不响应点地移动 */
       if(G.spectMode&&G.spect){        // 旁观者：直线穿墙飞过去
         G.spect.path=[[tx,ty]];
       }else if(!me.alive||G.designMode){ // 幽灵与设计者：直线穿墙
@@ -3600,6 +3606,11 @@
         return;
       }
       if(G.paused)return;
+      if(_ctrlPrepActive()){
+        /* 开局准备期：吞掉移动/开火/交互等全部对局按键，仅保留静音 */
+        if(k==='m'){SND.setOn(!SND.isOn());toast(SND.isOn()?'音效：开':'音效：关');}
+        return;
+      }
       if(k==='r'){tryReport();return;}
       if(k==='m'){SND.setOn(!SND.isOn());toast(SND.isOn()?'音效：开':'音效：关');return;}
       /* PC 端 1-5 战术武器/道具槽位切换框架 */
@@ -3827,6 +3838,7 @@
     }
     function interact(){
       const me=G.me; if(!me.alive&&!me.ghost)return;
+      if(_ctrlPrepActive())return; /* 开局准备期原地待命，不交互 */
       if(G.wheel||me.doing>0)return;
       if(me.downed||me.detained||(me.stunT||0)>0)return;
       const items=collectInteractions(me);
@@ -4018,6 +4030,7 @@
     function attack(){
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
+      if(_ctrlPrepActive())return; /* 开局准备期不可攻击 */
       if(!me.alive){toast('幽灵无法攻击');return;}
       if(me.downed||me.detained||(me.stunT||0)>0)return;
       if(!me.alien){
@@ -4197,7 +4210,7 @@
         if(!sRes.dead){
           if(!G.spectMode&&tg===G.me)toast('被击中 -'+sRes.dealt+'！剩余血量 '+tg._extHp+'/'+hpMaxS);
           else if(!G.spectMode&&shooter===G.me){
-            pushCombatFeedback('hit','命中 '+(tg._isVip?'博士':tg.name)+' -'+sRes.dealt+'（+'+_ptsS+' 分）',tg._isVip?'#FB923C':'#FDE68A');
+            pushCombatFeedback('hit','命中 '+(tg._isVip?'博士':tg.name)+' -'+sRes.dealt+fmtHitPts(_ptsS),tg._isVip?'#FB923C':'#FDE68A');
             toast('击中 '+(tg._isVip?'博士':tg.name)+'（-'+sRes.dealt+' 血 · 剩 '+tg._extHp+' 血）');
           }
           return true;
@@ -4230,8 +4243,8 @@
         addStat(shooter,0,'k',1);
         addStat(tg,0,'d',1);
         grantAssists(tg,shooter);
-        pushKillFeed(shooter,tg,'gun');
-        if(!G.spectMode&&shooter===G.me)pushCombatFeedback('kill','击倒 '+tg.name+' · +'+(_dPts+_kPts)+' 分');
+        pushKillFeed(shooter,tg,'gun',_dPts+_kPts);
+        if(!G.spectMode&&shooter===G.me)pushCombatFeedback('kill','击倒 '+tg.name+fmtPts(_dPts+_kPts));
       }
       if(G.bioMode&&tg.alien)_bioZombieEvoGain(tg,1);
       else if(G.brawlMode&&tg.alien)tg._brawlEvo=(tg._brawlEvo|0)+1;
@@ -4507,6 +4520,7 @@
     function shoot(){
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
+      if(_ctrlPrepActive())return; /* 开局准备期不可开枪 */
       if(!me.alive||me.downed||me.detained)return;
       if(me.bullet<1){toast('没有子弹');return;}
       const rawAng=shotAimAng(me);
@@ -4648,11 +4662,15 @@
       if(G.killFeed.length>3)G.killFeed.length=3;
     }
     /* 左上角实时竞技击杀播报（仅非推理模式：人鬼/生化/全部扩展对抗模式） */
-    function pushKillFeed(killer,victim,weapon){
+    /* 得分文案工具：只在真正有分时追加「+N 分」，避免出现「+0 分」「（+0 分）」 */
+    function fmtPts(pts){ const n=Math.round(Number(pts)||0); return n>0?(' · +'+n+' 分'):''; }
+    function fmtHitPts(pts){ const n=Math.round(Number(pts)||0); return n>0?('（+'+n+' 分）'):''; }
+    function pushKillFeed(killer,victim,weapon,scoreGain){
       if(!G||G.simMode)return;
       if(!G.brawlMode&&!G.bioMode&&!G.extMode)return;
       const kName=killer?(killer._isVip?'博士':(killer.name||'未知')):'环境';
       const vName=victim?(victim._isVip?'博士':(victim.name||'未知')):'目标';
+      const _pts=Math.max(0,Math.round(Number(scoreGain)||0));
       const campColor=a=>{
         if(!a)return '#94A3B8';
         if(a._isBoss||a.isMob)return '#FACC15';
@@ -4667,6 +4685,7 @@
         kCol:campColor(killer),
         vCol:campColor(victim),
         weapon:weapon||'gun',
+        pts:_pts,
         isMe,
         age:0,
         t:5.0,
