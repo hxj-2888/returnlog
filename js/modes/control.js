@@ -275,6 +275,20 @@
     if (!a) return true;
     a._wantThrowType = nextType;
     var tc = getThrowCfg(nextType);
+    /* 开局准备期（原地待命、投掷入口已锁）：直接换好本局开局投掷物，不必等下次复活 */
+    var stNow = ctx && ctx.G && ctx.G.modeState;
+    if (stNow && (stNow.openT || 0) > 0 && a.alive && !a.downed && !a.detained) {
+      a._throwType = nextType;
+      a._activeSlot = 1;
+      a._ctrlNades = tc.max != null ? tc.max : 1;
+      a._nadeRegenT = 0;
+      a._nadeCharge = null;
+      if (ctx && ctx.G && !ctx.G.spectMode && a === ctx.G.me && ctx.toast) {
+        ctx.toast('开局已切换战术道具：' + tc.name);
+      }
+      syncLoadoutBar(ctx);
+      return true;
+    }
     var isDead = (!a.alive || a.downed);
     if (isDead) {
       if (ctx && ctx.G && !ctx.G.spectMode && a === ctx.G.me && ctx.toast) {

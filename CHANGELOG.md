@@ -10,6 +10,14 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 准备期预按/换装放行与击杀播报分数归属修正] — 2026-12-24
+
+- **本批改动**：
+  1. **准备期不再吞键**（`js/game.js`、`js/modes/control.js`）：keydown 准备期分支放行 WASD 状态写入（主循环 `_prepFreeze` 仍锁移动，倒计时归零按住即走）与 1-5 换装；`setPlayerThrowType` 新增准备期立即切装分支（改 `_throwType`、补满 `_ctrlNades`、清蓄力/回充计时、`_activeSlot=1`，提示「开局已切换战术道具」），非准备期保持「预约下次复活」语义；空格/Q/E/C/X/F/Z/R 仍被拦截。
+  2. **击杀播报 `+N 分` 只归自己**（`js/game.js`、`js/view/render.js`）：`pushKillFeed` 新增 `killerIsMe`（仅 `killer===G.me` 且非旁观）；播报胶囊仅在 `killerIsMe && pts>0` 时渲染金色 `+N 分`，AI 互杀与自己被杀的播报不再显示分数（`isMe` 金框高亮保持原样）。
+- **读数变化**（2026-12-24 · 实跑）：准备期按 4/5/3 依次切到 molotov/smoke/grenade 且槽位栏标签保持「战术道具:」，按空格 `bullet` 保持 4；WASD 模式准备期按住 D 450ms 位移 0、`openT` 归零后 450ms 位移 1.87 格且无需重按；实机 AI 击杀条目 `killerIsMe=false`、玩家燃烧弹击杀 `killerIsMe=true`，截图仅玩家击杀胶囊显示 `+10 分`；`node tests/smoke-modes.cjs` **PASS 47 / FAIL 0**；`npm run t3:check` **PASS 11 / WARN 1 / FAIL 0**（仅存量 C5）。
+- **下一批立项依据**：观察玩家准备期切装与预按起步的实战手感；后续新增击杀播报字段统一走 `killerIsMe` 口径。
+
 ## [未发布 · 开局双生点、3 秒准备期与复活圈扩大] — 2026-12-24
 
 - **本批改动**：

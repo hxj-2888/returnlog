@@ -3607,8 +3607,16 @@
       }
       if(G.paused)return;
       if(_ctrlPrepActive()){
-        /* 开局准备期：吞掉移动/开火/交互等全部对局按键，仅保留静音 */
-        if(k==='m'){SND.setOn(!SND.isOn());toast(SND.isOn()?'音效：开':'音效：关');}
+        /* 开局准备期：主循环与各动作入口（shoot/attack/interact/onAltDown）已锁住移动与开火，
+           这里放行 WASD 状态写入（倒计时归零按住即走）与 1-5 换装（立即换好开局投掷物），
+           其余对局按键吞掉，仅保留静音。 */
+        if(k==='m'){SND.setOn(!SND.isOn());toast(SND.isOn()?'音效：开':'音效：关');return;}
+        if(CONTROL_MODE==='wasd'&&(k==='w'||k==='a'||k==='s'||k==='d')){WASD[k]=true;e.preventDefault();return;}
+        if(/^[1-5]$/.test(k)){
+          const _miP=_extImpl();
+          if(_miP&&_miP.onSlotKey){e.preventDefault();_miP.onSlotKey(_extCtx(),G.me,+k);}
+          return;
+        }
         return;
       }
       if(k==='r'){tryReport();return;}
@@ -4679,6 +4687,7 @@
         return '#5AA9FF';
       };
       const isMe=!!(G.me&&!G.spectMode&&(killer===G.me||victim===G.me));
+      const killerIsMe=!!(G.me&&!G.spectMode&&killer&&killer===G.me);
       G.arenaFeed=G.arenaFeed||[];
       G.arenaFeed.unshift({
         kName, vName,
@@ -4687,6 +4696,7 @@
         weapon:weapon||'gun',
         pts:_pts,
         isMe,
+        killerIsMe,
         age:0,
         t:5.0,
         dur:5.0

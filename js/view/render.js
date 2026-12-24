@@ -2776,7 +2776,8 @@
           const iW=icOk?20:14;
           const kW=ctx.measureText(it.kName).width;
           const vW=ctx.measureText(it.vName).width;
-          const ptsTxt=(it.pts>0)?('+'+it.pts+' 分'):'';
+          /* 击杀得分只在「自己完成击杀」的播报里显示：AI 互杀/自己被杀的金色 +N 分会被误读成自己的得分 */
+          const ptsTxt=(it.killerIsMe&&it.pts>0)?('+'+it.pts+' 分'):'';
           const ptsW=ptsTxt?Math.ceil(ctx.measureText(ptsTxt).width)+10:0;
           const padL=11, padR=11, sp=8;
           const bw=padL+kW+sp+iW+sp+vW+padR+ptsW;
