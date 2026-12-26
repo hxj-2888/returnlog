@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#080A0F">
 <meta name="description" content="《新返航录》2.5D 正式版 V2.2——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
 <title>新返航录 · V2.2（2.5D）</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261226l">
-<link rel="stylesheet" href="css/lobby.css?v=20261226l">
+<link rel="stylesheet" href="css/tokens.css?v=20261226m">
+<link rel="stylesheet" href="css/lobby.css?v=20261226m">
 <link rel="stylesheet" href="css/mobile.css?v=20261226i">
 <style>
   html,body,#pick,#pick *,#settings,#settings *,#replay,#replay *{
@@ -205,6 +205,25 @@
       <span id="lobby-tour-target">目标：生态舱</span>
       <button type="button" id="lobby-tour-tp">瞬移至下一站</button>
       <button type="button" id="lobby-tour-exit">结束游览</button>
+    </div>
+
+    <!-- 左侧交互式登船新手轻引导（每步实操自动勾选，可一键隐藏） -->
+    <div class="guide-card" id="lobby-guide">
+      <div class="guide-inner">
+        <div class="guide-head">
+          <strong>登船指引 · 自由探索</strong>
+          <button type="button" class="guide-close" id="lobby-guide-close">不再提示</button>
+        </div>
+        <ul class="guide-list">
+          <li data-guide-step="move"><i></i><span>按 WASD 或点击地面走动</span></li>
+          <li data-guide-step="talk"><i></i><span>走近圆桌船员按 E 或点击对话</span></li>
+          <li data-guide-step="holo"><i></i><span>点击全息沙盘瞬移或开启游览</span></li>
+        </ul>
+        <div class="guide-acts">
+          <button type="button" id="lobby-guide-train">1 分钟实战训练</button>
+          <button type="button" id="lobby-guide-tour">全船游览</button>
+        </div>
+      </div>
     </div>
 
     <div class="hud-walk-hint">WASD / 点击地面走动 · E 交互 · H 回会议室</div>
@@ -566,8 +585,8 @@
 <script src="js/main.js"></script>
 <script src="js/ui/home.js?v=20261129e"></script>
 <script src="js/ui/replay.js"></script>
-<script src="js/data/lobby-story.js?v=20261226l"></script>
-<script src="js/ui/lobby-walk.js?v=20261226l"></script>
+<script src="js/data/lobby-story.js?v=20261226m"></script>
+<script src="js/ui/lobby-walk.js?v=20261226m"></script>
 <script>
 (function(){
   /* 原生 1:1 device-width 渲染（不再改写 viewport），手机端由 css/mobile.css + js/ui/mobile.js 专调；

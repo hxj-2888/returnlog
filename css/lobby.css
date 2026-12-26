@@ -169,6 +169,106 @@
   pointer-events: none;
 }
 
+/* 左侧轻量化登船引导清单（硬边切角，可一键隐藏，老玩家零打扰） */
+#pick .guide-card {
+  position: fixed;
+  left: var(--sp-3);
+  bottom: 52px;
+  width: 248px;
+  padding: var(--border-w);
+  background: var(--border-mid);
+  clip-path: var(--clip-tag-l);
+  filter: drop-shadow(var(--shadow-panel));
+}
+
+#pick .guide-inner {
+  background: var(--bg-panel);
+  clip-path: var(--clip-tag-l);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#pick .guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 5px;
+}
+
+#pick .guide-head strong {
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-mid);
+  color: var(--holo-100);
+}
+
+#pick .guide-close {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  padding: 1px 4px;
+}
+
+#pick .guide-close:hover {
+  color: var(--text-primary);
+}
+
+#pick .guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#pick .guide-list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+#pick .guide-list li i {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--border-active);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+#pick .guide-list li.done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+#pick .guide-list li.done i {
+  background: #7FB896;
+  border-color: #7FB896;
+}
+
+#pick .guide-acts {
+  display: flex;
+  gap: 6px;
+}
+
+#pick .guide-acts button {
+  flex: 1;
+  padding: 5px 6px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-plate);
+  color: var(--text-primary);
+  font-size: 10.5px;
+}
+
+#pick .guide-acts button:hover {
+  border-color: var(--holo-100);
+  color: var(--holo-100);
+}
+
 /* 右上：6 枚极简线框图标 */
 #pick .hud-top-right {
   position: fixed;

@@ -29,48 +29,61 @@
     fun:       { title: '娱乐室',     desc: '按 E 编辑本局 15 人名单' }
   };
 
-  /* 圆桌 4 常驻模式席位（位置微调至椅子正前方自然落座，面向中央全息沙盘） */
+  /* 圆桌 4 常驻剧情 NPC（在圆桌周边工位与巡视点间自然踱步，玩家靠近时自动停步转身） */
   var SEATS = [
     {
       id: 'social',
-      name: '经典推理',
+      name: '林默 · 经典推理',
       group: 'social',
       defaultMode: 'trio',
       crewFile: 'crew-02.webp',
       row: 0,
-      pos: [55.3, 29.8],
+      pos: [55.4, 29.9],
+      waypoints: [[55.4, 29.9], [56.8, 30.8], [54.4, 28.9], [55.4, 29.9]],
       rooms: ['bridge', 'ecosys', 'power', 'cam']
     },
     {
       id: 'tactical_pvp',
-      name: '竞技对抗',
+      name: '陈骁 · 竞技对抗',
       group: 'tactical',
       defaultMode: 'control',
       crewFile: 'crew-04.webp',
       row: 1,
-      pos: [55.3, 36.4],
+      pos: [55.4, 36.2],
+      waypoints: [[55.4, 36.2], [57.2, 35.2], [56.0, 37.6], [55.4, 36.2]],
       rooms: ['bridge', 'armory', 'med', 'fun']
     },
     {
       id: 'expedition',
-      name: '三合一探险',
+      name: '苏岚 · 三合一探险',
       group: 'tactical',
       defaultMode: 'expedition',
       crewFile: 'crew-08.webp',
       row: 1,
-      pos: [50.7, 36.4],
+      pos: [50.6, 36.2],
+      waypoints: [[50.6, 36.2], [48.8, 35.1], [49.9, 37.6], [50.6, 36.2]],
       rooms: ['airlock', 'ecosys', 'warehouse', 'armory', 'transit']
     },
     {
       id: 'core_bio',
-      name: '守卫 / 生化',
+      name: '老周 · 守卫 / 生化',
       group: 'arcade',
       defaultMode: 'bio',
       crewFile: 'crew-12.webp',
       row: 0,
-      pos: [50.7, 29.8],
+      pos: [50.6, 29.9],
+      waypoints: [[50.6, 29.9], [48.9, 30.8], [51.6, 28.9], [50.6, 29.9]],
       rooms: ['bridge', 'fun', 'med', 'power']
     }
+  ];
+
+  /* 全船自主巡逻的环境船员（在 11 间舱室与走廊间真实走动检修，让飞船活起来） */
+  var AMBIENT_CREW_DEFS = [
+    { id: 'amb-1', crewFile: 'crew-03.webp', name: '检修员', rooms: ['ecosys', 'airlock', 'med'] },
+    { id: 'amb-2', crewFile: 'crew-05.webp', name: '轮机员', rooms: ['engine', 'power', 'warehouse'] },
+    { id: 'amb-3', crewFile: 'crew-06.webp', name: '值班员', rooms: ['cam', 'transit', 'fun'] },
+    { id: 'amb-4', crewFile: 'crew-09.webp', name: '护卫员', rooms: ['armory', 'transit', 'bridge'] },
+    { id: 'amb-5', crewFile: 'crew-10.webp', name: '补给员', rooms: ['warehouse', 'transit', 'ecosys'] }
   ];
 
   /* 全船功能舱室地面交互终端（走近按 E 或直接点击触发） */
@@ -95,8 +108,37 @@
   }
   resolveTerminals();
 
-  var HOLO = { x: 53.0, y: 32.98, r: 2.46 };
+  var HOLO = { x: 53.0, y: 32.98, r: 2.18 };
   var SPAWN = G.nearestFree(53.0, 38.4);
+
+  /* 初始化 4 名剧情 NPC 的动态行走状态 */
+  SEATS.forEach(function (s, idx) {
+    var p0 = G.nearestFree(s.pos[0], s.pos[1]);
+    s.x = p0[0];
+    s.y = p0[1];
+    s.facing = s.row;
+    s.moving = false;
+    s.walkT = idx * 1.7;
+    s.wpIdx = 0;
+    s.wait = 1.6 + idx * 1.1;
+  });
+
+  /* 初始化 5 名全船巡逻船员 */
+  function roomCenter(rid) {
+    var r = M.rooms.find(function (rm) { return rm.id === rid; });
+    if (!r) return SPAWN;
+    return G.nearestFree(r.rect[0] + r.rect[2] * 0.5, r.rect[1] + r.rect[3] * 0.5);
+  }
+  var ambientCrew = AMBIENT_CREW_DEFS.map(function (def, idx) {
+    var p0 = roomCenter(def.rooms[0]);
+    var im = new Image();
+    im.src = 'assets/scene/crew/' + def.crewFile;
+    return {
+      id: def.id, name: def.name, rooms: def.rooms, img: im,
+      x: p0[0], y: p0[1], facing: 0, moving: false, walkT: idx * 2.1,
+      roomIdx: 0, path: null, wait: 1.0 + idx * 0.9
+    };
+  });
 
   var pickEl = document.getElementById('pick');
   var canvas = document.getElementById('lobby-canvas');
@@ -127,8 +169,39 @@
     keys: {},
     toastTimer: 0,
     dlg: null,       /* { kind:'npc'|'tour', seatId, idx, fullText, shown, timer } */
-    tour: null       /* { active, idx, guidePath, lastRoom } */
+    tour: null,      /* { active, idx, guidePath, lastRoom } */
+    guide: { moved: false, talked: false, holo: false, dismissed: false }
   };
+
+  try {
+    if (global.localStorage && localStorage.getItem('rl_lobby_guide_done') === '1') {
+      state.guide.dismissed = true;
+    }
+  } catch (_) {}
+
+  function syncGuideUI() {
+    var box = document.getElementById('lobby-guide');
+    if (!box) return;
+    if (state.guide.dismissed) { box.hidden = true; return; }
+    box.hidden = false;
+    var items = {
+      move: state.guide.moved,
+      talk: state.guide.talked,
+      holo: state.guide.holo
+    };
+    Object.keys(items).forEach(function (k) {
+      var li = box.querySelector('[data-guide-step="' + k + '"]');
+      if (li) li.classList.toggle('done', !!items[k]);
+    });
+  }
+  function markGuide(key) {
+    if (state.guide[key]) return;
+    state.guide[key] = true;
+    syncGuideUI();
+    if (state.guide.moved && state.guide.talked && state.guide.holo) {
+      showToast('登船引导完成 · 随时可点击「进入舱段」开局');
+    }
+  }
 
   /* ---------------- 预加载底图与船员精灵 ---------------- */
   var baseImg = new Image();
@@ -341,6 +414,7 @@
   function openNpcDialogue(seat, lineIdx) {
     var story = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seat.id];
     selectSeatMode(seat);
+    markGuide('talked');
     if (!story) {
       openDrawer('lobby-pop-config');
       return;
@@ -356,8 +430,18 @@
     }
     btns.push({
       label: '开启全船游览模式',
-      onClick: function () { startTour(); }
+      onClick: function () { markGuide('holo'); startTour(); }
     });
+    if (seat.id === 'social') {
+      btns.push({
+        label: '1 分钟新手训练关',
+        onClick: function () {
+          closeAllDrawers();
+          var b = document.getElementById('btn-tut-human');
+          if (b) b.click();
+        }
+      });
+    }
     btns.push({
       label: '跳过 · 直接选模式',
       primary: true,
@@ -571,7 +655,7 @@
   function hitTestSeat(sx, sy) {
     var w = screenToWx(sx, sy);
     for (var i = 0; i < SEATS.length; i++) {
-      if (Math.hypot(w[0] - SEATS[i].pos[0], w[1] - (SEATS[i].pos[1] - 0.6)) <= 1.5) return SEATS[i];
+      if (Math.hypot(w[0] - SEATS[i].x, w[1] - (SEATS[i].y - 0.6)) <= 1.55) return SEATS[i];
     }
     return null;
   }
@@ -671,7 +755,7 @@
     var sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
 
     var hr = hitTestHoloRoom(sx, sy);
-    if (hr) { teleportToRoom(hr.id); return; }
+    if (hr) { markGuide('holo'); teleportToRoom(hr.id); return; }
 
     var hs = hitTestSeat(sx, sy);
     if (hs) { activateSeat(hs); return; }
@@ -711,6 +795,23 @@
   var tourExitBtn = document.getElementById('lobby-tour-exit');
   if (tourExitBtn) tourExitBtn.addEventListener('click', function () { endTour(false); });
 
+  var guideCloseBtn = document.getElementById('lobby-guide-close');
+  if (guideCloseBtn) guideCloseBtn.addEventListener('click', function () {
+    state.guide.dismissed = true;
+    try { if (global.localStorage) localStorage.setItem('rl_lobby_guide_done', '1'); } catch (_) {}
+    syncGuideUI();
+  });
+  var guideTrainBtn = document.getElementById('lobby-guide-train');
+  if (guideTrainBtn) guideTrainBtn.addEventListener('click', function () {
+    var b = document.getElementById('btn-tut-human');
+    if (b) b.click();
+  });
+  var guideTourBtn = document.getElementById('lobby-guide-tour');
+  if (guideTourBtn) guideTourBtn.addEventListener('click', function () {
+    markGuide('holo');
+    startTour();
+  });
+
   pickEl.querySelectorAll('[data-lobby-action]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       triggerAction(btn.getAttribute('data-lobby-action'));
@@ -729,7 +830,7 @@
   });
   global.addEventListener('sk:mode', function () { setTimeout(syncDockSummary, 0); });
 
-  /* ---------------- 绘制与主循环 ---------------- */
+  /* ---------------- 光学透叠全息沙盘（融入圆桌金属光环，零黑饼贴图感） ---------------- */
   function drawHoloShip(T, cx, cy, radius) {
     if (radius < 12) return;
     var tf = getHoloTransform(cx, cy, radius);
@@ -739,9 +840,14 @@
     if (seat && seat.rooms) seat.rooms.forEach(function (id) { hlSet[id] = true; });
 
     ctx.save();
+    /* 1. 轻柔径向光学投射底晕（完全透出底图圆桌材质，绝不糊不透明黑圆饼） */
+    var projGrad = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius);
+    projGrad.addColorStop(0, 'rgba(32, 130, 175, 0.22)');
+    projGrad.addColorStop(0.75, 'rgba(18, 72, 108, 0.16)');
+    projGrad.addColorStop(1, 'rgba(10, 42, 68, 0.02)');
+    ctx.fillStyle = projGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(5, 14, 22, 0.90)';
     ctx.fill();
 
     ctx.save();
@@ -749,7 +855,10 @@
     ctx.arc(cx, cy, radius - 1.5, 0, Math.PI * 2);
     ctx.clip();
 
-    /* 走廊 */
+    /* 使用 screen 光学叠加让线条像全息光线漂浮在圆桌表面 */
+    ctx.globalCompositeOperation = 'screen';
+
+    /* 走廊光丝 */
     ctx.lineCap = 'butt';
     M.corridors.forEach(function (c) {
       ctx.beginPath();
@@ -757,12 +866,12 @@
         var px = ox + p[0] * sc, py = oy + p[1] * sc;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = 'rgba(127, 211, 240, 0.28)';
-      ctx.lineWidth = Math.max(1.5, M.scale.corridor_w * sc * 0.65);
+      ctx.strokeStyle = 'rgba(110, 210, 245, 0.30)';
+      ctx.lineWidth = Math.max(1.2, M.scale.corridor_w * sc * 0.48);
       ctx.stroke();
     });
 
-    /* 11 舱室 */
+    /* 11 舱室全息线框 */
     var pulse = 0.5 + 0.5 * Math.sin(T * 2.6);
     var hoveredRoom = null;
     M.rooms.forEach(function (r) {
@@ -775,36 +884,46 @@
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
       ctx.closePath();
-      ctx.fillStyle = isHover ? 'rgba(127,211,240,0.38)' : isHl ? ('rgba(127,211,240,' + (0.16 + pulse * 0.07).toFixed(3) + ')') : 'rgba(127,211,240,0.07)';
-      ctx.strokeStyle = isHover ? 'rgba(215,246,255,0.96)' : isHl ? 'rgba(127,211,240,0.82)' : 'rgba(127,211,240,0.34)';
-      ctx.lineWidth = isHover ? 1.7 : 1;
+      ctx.fillStyle = isHover ? 'rgba(130,225,255,0.34)' : isHl ? ('rgba(100,205,245,' + (0.12 + pulse * 0.06).toFixed(3) + ')') : 'rgba(90,190,235,0.05)';
+      ctx.strokeStyle = isHover ? 'rgba(220,250,255,0.95)' : isHl ? 'rgba(130,225,255,0.78)' : 'rgba(110,205,240,0.38)';
+      ctx.lineWidth = isHover ? 1.6 : 0.95;
       ctx.fill();
       ctx.stroke();
     });
 
-    /* 主角在沙盘上的实时坐标点 */
+    /* 主角在沙盘上的实时光点 */
     var mx = ox + state.px * sc, my = oy + state.py * sc;
     ctx.fillStyle = '#F0C674';
     ctx.beginPath();
     ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
     ctx.fill();
 
-    /* 扫描线 */
-    var scanY = cy - radius + ((T * 26) % (radius * 2));
-    ctx.strokeStyle = 'rgba(127, 211, 240, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cx - radius, scanY);
-    ctx.lineTo(cx + radius, scanY);
-    ctx.stroke();
+    /* 全息水平光栅细纹 + 柔和扫描光带 */
+    ctx.fillStyle = 'rgba(120, 220, 255, 0.045)';
+    for (var sy = cy - radius; sy < cy + radius; sy += 4) {
+      ctx.fillRect(cx - radius, sy, radius * 2, 1);
+    }
+    var scanY = cy - radius + ((T * 22) % (radius * 2));
+    var scanG = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 2);
+    scanG.addColorStop(0, 'rgba(127, 211, 240, 0)');
+    scanG.addColorStop(1, 'rgba(127, 211, 240, 0.24)');
+    ctx.fillStyle = scanG;
+    ctx.fillRect(cx - radius, scanY - 10, radius * 2, 12);
     ctx.restore();
 
-    /* 外环刻度 */
-    ctx.strokeStyle = 'rgba(127, 211, 240, 0.56)';
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
+    /* 2. 缓慢旋转的 4 段全息断弧光环（不再画硬死蓝圆框） */
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(T * 0.14);
+    ctx.strokeStyle = 'rgba(127, 211, 240, 0.42)';
+    ctx.lineWidth = 1.1;
+    for (var a = 0; a < 4; a++) {
+      var a0 = a * Math.PI * 0.5 + 0.18;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - 1, a0, a0 + Math.PI * 0.32);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     if (hoveredRoom) {
       var info = ROOM_INFO[hoveredRoom.id] || { title: hoveredRoom.name, desc: '点击瞬移' };
@@ -860,15 +979,36 @@
     var actors = [];
 
     SEATS.forEach(function (seat) {
-      actors.push({ kind: 'npc', y: seat.pos[1], seat: seat });
+      actors.push({ kind: 'npc', y: seat.y, seat: seat });
+    });
+    ambientCrew.forEach(function (amb) {
+      actors.push({ kind: 'amb', y: amb.y, amb: amb });
     });
     actors.push({ kind: 'player', y: state.py });
     actors.sort(function (a, b) { return a.y - b.y; });
 
     actors.forEach(function (a) {
-      if (a.kind === 'npc') {
+      if (a.kind === 'amb') {
+        var amb = a.amb;
+        var asp = wxToScreen(amb.x, amb.y);
+        if (asp[0] < -80 || asp[0] > global.innerWidth + 80 || asp[1] < -80 || asp[1] > global.innerHeight + 80) return;
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.beginPath();
+        ctx.ellipse(asp[0], asp[1] + 0.06 * s, 0.42 * s, 0.16 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (amb.img && amb.img.complete && amb.img.naturalWidth > 0) {
+          var afw = amb.img.naturalWidth / 4, afh = amb.img.naturalHeight / 5;
+          var arow = amb.moving ? amb.facing : 2;
+          var acol = amb.moving ? (Math.floor(amb.walkT * 7.5) % 4) : (Math.floor(T * 2) % 4);
+          var adw = BOX_W * s, adh = BOX_H * s;
+          ctx.globalAlpha = 0.88;
+          ctx.drawImage(amb.img, acol * afw, arow * afh, afw, afh, asp[0] - adw * 0.5, asp[1] - adh * 0.86, adw, adh);
+        }
+        ctx.restore();
+      } else if (a.kind === 'npc') {
         var seat = a.seat;
-        var sp = wxToScreen(seat.pos[0], seat.pos[1]);
+        var sp = wxToScreen(seat.x, seat.y);
         var isSel = seat.id === state.activeSeatId;
         var isHover = seat.id === state.hoverSeatId;
         var isNear = state.nearPrompt && state.nearPrompt.type === 'seat' && state.nearPrompt.item.id === seat.id;
@@ -892,10 +1032,10 @@
         var im = crewImgs[seat.id];
         if (im && im.complete && im.naturalWidth > 0) {
           var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
-          var row = isSel ? 2 : seat.row;
-          var col = isSel ? (Math.floor(T * 3.5) % 4) : 0;
+          var row = seat.moving ? seat.facing : (isNear ? seat.facing : 2);
+          var col = seat.moving ? (Math.floor(seat.walkT * 7) % 4) : (Math.floor(T * 2.4) % 4);
           var dw = BOX_W * s, dh = BOX_H * s;
-          ctx.globalAlpha = (isSel || isHover || isNear) ? 1 : 0.84;
+          ctx.globalAlpha = (isSel || isHover || isNear) ? 1 : 0.90;
           ctx.drawImage(im, col * fw, row * fh, fw, fh, sp[0] - dw * 0.5, sp[1] - dh * 0.86, dw, dh);
         }
         ctx.restore();
@@ -908,8 +1048,8 @@
           tag.classList.toggle('hovered', isHover || isNear);
           tag.textContent = (isNear ? '[E] ' : '') + seat.name;
           if (onScreen) {
-            var side = seat.pos[0] >= HOLO.x ? 1 : -1;
-            var tsp = wxToScreen(seat.pos[0] + side * 2.1, seat.pos[1] - 1.35);
+            var side = seat.x >= HOLO.x ? 1 : -1;
+            var tsp = wxToScreen(seat.x + side * 2.0, seat.y - 1.35);
             tag.style.left = tsp[0] + 'px';
             tag.style.top = tsp[1] + 'px';
           }
@@ -991,7 +1131,80 @@
       }
     }
 
-    if (state.moving) state.walkT += dt;
+    if (state.moving) {
+      state.walkT += dt;
+      markGuide('moved');
+    }
+
+    /* 4 名剧情 NPC 在圆桌周边自然踱步，玩家靠近或对话时立即停步转向玩家 */
+    SEATS.forEach(function (seat) {
+      var distP = Math.hypot(state.px - seat.x, state.py - seat.y);
+      var talkingToMe = state.dlg && state.dlg.seat && state.dlg.seat.id === seat.id;
+      if (distP < 2.8 || talkingToMe) {
+        seat.moving = false;
+        var dxp = state.px - seat.x, dyp = state.py - seat.y;
+        if (Math.abs(dxp) > Math.abs(dyp)) seat.facing = dxp > 0 ? 4 : 3;
+        else seat.facing = dyp > 0 ? 0 : 1;
+        return;
+      }
+      if (seat.wait > 0) {
+        seat.wait -= dt;
+        seat.moving = false;
+        return;
+      }
+      var wp = seat.waypoints[seat.wpIdx];
+      var dx = wp[0] - seat.x, dy = wp[1] - seat.y;
+      var d = Math.hypot(dx, dy);
+      var spd = 1.65;
+      if (d <= spd * dt + 0.08) {
+        seat.x = wp[0]; seat.y = wp[1];
+        seat.moving = false;
+        seat.wpIdx = (seat.wpIdx + 1) % seat.waypoints.length;
+        seat.wait = 2.6 + Math.random() * 2.8;
+      } else {
+        var nx = seat.x + (dx / d) * spd * dt;
+        var ny = seat.y + (dy / d) * spd * dt;
+        if (G.free(nx, seat.y)) seat.x = nx;
+        if (G.free(seat.x, ny)) seat.y = ny;
+        seat.moving = true;
+        seat.walkT += dt;
+        if (Math.abs(dx) > Math.abs(dy)) seat.facing = dx > 0 ? 4 : 3;
+        else seat.facing = dy > 0 ? 0 : 1;
+      }
+    });
+
+    /* 5 名背景巡检船员在全船 11 舱室间自主 A* 寻路巡逻 */
+    ambientCrew.forEach(function (amb) {
+      if (amb.wait > 0) {
+        amb.wait -= dt;
+        amb.moving = false;
+        return;
+      }
+      if (!amb.path || !amb.path.length) {
+        amb.roomIdx = (amb.roomIdx + 1) % amb.rooms.length;
+        var dst = roomCenter(amb.rooms[amb.roomIdx]);
+        var p = G.astar(amb.x, amb.y, dst[0], dst[1]);
+        amb.path = p ? G.smoothPath(p) : null;
+        if (!amb.path) { amb.wait = 2.0; return; }
+      }
+      var wp = amb.path[0];
+      var dx = wp[0] - amb.x, dy = wp[1] - amb.y;
+      var d = Math.hypot(dx, dy);
+      var spd = 3.2;
+      if (d <= spd * dt + 0.1) {
+        amb.x = wp[0]; amb.y = wp[1];
+        amb.path.shift();
+        if (!amb.path.length) { amb.moving = false; amb.wait = 2.5 + Math.random() * 3.0; }
+      } else {
+        amb.x += (dx / d) * spd * dt;
+        amb.y += (dy / d) * spd * dt;
+        amb.moving = true;
+        amb.walkT += dt;
+        if (Math.abs(dx) > Math.abs(dy)) amb.facing = dx > 0 ? 4 : 3;
+        else amb.facing = dy > 0 ? 0 : 1;
+      }
+    });
+
     if (state.pathPulse > 0) state.pathPulse = Math.max(0, state.pathPulse - dt * 1.4);
     if (state.teleportPulse > 0) state.teleportPulse = Math.max(0, state.teleportPulse - dt * 1.8);
 
@@ -1007,10 +1220,10 @@
     state.camScale += (state.targetScale - state.camScale) * k;
 
     /* 探测最近交互实体 */
-    var best = null, bestD = 2.4;
+    var best = null, bestD = 2.6;
     SEATS.forEach(function (seat) {
-      var d = Math.hypot(state.px - seat.pos[0], state.py - seat.pos[1]);
-      if (d < bestD) { bestD = d; best = { type: 'seat', item: seat, label: '按 E 切换「' + seat.name + '」' }; }
+      var d = Math.hypot(state.px - seat.x, state.py - seat.y);
+      if (d < bestD) { bestD = d; best = { type: 'seat', item: seat, label: '按 E 与「' + seat.name + '」对话' }; }
     });
     TERMINALS.forEach(function (t) {
       if (t.x == null) return;
@@ -1162,6 +1375,7 @@
   });
 
   syncDockSummary();
+  syncGuideUI();
   updateRoomHUD();
   ensureRunning();
 })(window);
