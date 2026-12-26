@@ -1705,6 +1705,25 @@
 
     /* 刀者红身：把行走图整张染红后按帧复用，避免每帧重绘 */
     const TINT_SHEETS={};
+    const SHADOW_SHEETS={};
+    function shadowSheet(im){
+      if(!im||!im.src)return null;
+      const hit=SHADOW_SHEETS[im.src];
+      if(hit)return hit;
+      try{
+        const c=document.createElement('canvas');
+        c.width=im.naturalWidth||im.width;
+        c.height=im.naturalHeight||im.height;
+        if(!c.width||!c.height)return null;
+        const g=c.getContext('2d');
+        g.drawImage(im,0,0);
+        g.globalCompositeOperation='source-in';
+        g.fillStyle='#030710';
+        g.fillRect(0,0,c.width,c.height);
+        SHADOW_SHEETS[im.src]=c;
+        return c;
+      }catch(e){return null;}
+    }
     function tintedSheet(im){
       if(!im||!im.src)return null;
       const hit=TINT_SHEETS[im.src];
@@ -1989,10 +2008,43 @@
           const w=1.25*VIEW.s,h=w*ch/cw;
           const row=acting?rowForAng(a.act.ang):(a.moving?(ROW[a.dir]||0):2);
           const fr=a.moving?(Math.floor(T*7)%4):0;
-          const bob=a.doing>0?Math.sin(T*11)*0.02*VIEW.s:0;
-          const dx=SX(ax)-w/2+(off?off.x:0);
-          const dy=SY(ay)-h*0.86+(off?off.y:0)+bob;
+          const walkStride=a.moving?Math.abs(Math.sin(T*7*Math.PI/2)):0;
+          const bob=(a.doing>0?Math.sin(T*11)*0.02*VIEW.s:0)-(a.moving?walkStride*0.055*VIEW.s:0);
+          const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0);
+          const dx=footX-w/2;
+          const dy=footY-h*0.86+bob;
+          /* 1. 方向性真实人形剪影长投影 + 双层 Contact AO（消除纸片贴图感） */
+          const shIm=shadowSheet(im);
+          if(shIm){
+            ctx.save();
+            ctx.globalAlpha=0.34;
+            ctx.translate(footX,footY+0.04*VIEW.s);
+            ctx.transform(1,0,0.42,-0.34,0,0);
+            ctx.drawImage(shIm,fr*cw,row*ch,cw,ch,-w/2,-h*0.86,w,h);
+            ctx.restore();
+          }
+          ctx.save();
+          const aoR=0.46*VIEW.s*(1-walkStride*0.07);
+          const aoG=ctx.createRadialGradient(footX,footY+0.03*VIEW.s,0.03*VIEW.s,footX,footY+0.03*VIEW.s,aoR);
+          aoG.addColorStop(0,'rgba(2,5,11,.62)');
+          aoG.addColorStop(0.55,'rgba(3,7,14,.28)');
+          aoG.addColorStop(1,'rgba(3,7,14,0)');
+          ctx.fillStyle=aoG;
+          ctx.translate(footX,footY+0.03*VIEW.s);
+          ctx.scale(1,0.38);
+          ctx.beginPath();ctx.arc(0,0,aoR,0,7);ctx.fill();
+          ctx.restore();
+          /* 2. 船员本体绘制 */
           ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);
+          /* 3. 顶部微弱轮廓受光（Rim Highlight） */
+          ctx.save();
+          ctx.globalCompositeOperation='screen';
+          const rimG=ctx.createRadialGradient(footX,footY-h*0.64+bob,0.03*VIEW.s,footX,footY-h*0.50+bob,0.44*VIEW.s);
+          rimG.addColorStop(0,'rgba(215,236,255,.11)');
+          rimG.addColorStop(1,'rgba(120,200,240,0)');
+          ctx.fillStyle=rimG;
+          ctx.beginPath();ctx.arc(footX,footY-h*0.54+bob,0.44*VIEW.s,0,7);ctx.fill();
+          ctx.restore();
           if(a.redT>0){
             const tim=tintedSheet(im);
             const k=Math.min(1,a.redT/SKSanity.RED_BODY.dur);

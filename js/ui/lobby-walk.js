@@ -231,6 +231,85 @@
     im.src = 'assets/scene/crew/' + s.crewFile;
   });
 
+  /* ---------------- 电影级 2.5D 人物立体光影引擎（剪影长投影 + 双层接触 AO + 环境边光） ---------------- */
+  var shadowSheetCache = {};
+  function getShadowSheet(im) {
+    if (!im || !im.complete || !im.naturalWidth) return null;
+    var key = im.src;
+    if (shadowSheetCache[key]) return shadowSheetCache[key];
+    var c = document.createElement('canvas');
+    c.width = im.naturalWidth;
+    c.height = im.naturalHeight;
+    var g = c.getContext('2d');
+    g.drawImage(im, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#030710';
+    g.fillRect(0, 0, c.width, c.height);
+    shadowSheetCache[key] = c;
+    return c;
+  }
+
+  function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha) {
+    var BOX_W = 1.84, BOX_H = 3.067;
+    var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
+    var dw = BOX_W * s, dh = BOX_H * s;
+    var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
+    var bob = moving ? (-stride * 0.08 * s) : 0;
+    var footY = spy + 0.06 * s;
+
+    ctx.save();
+    /* 1. 方向性真实人形剪影长投影（靠近中央圆桌时背向圆桌光源投射，其他舱室按统一顶斜光源投射） */
+    var sh = getShadowSheet(im);
+    if (sh) {
+      var skewX = 0.42, scaleY = 0.34;
+      var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
+      var distH = Math.hypot(dxH, dyH);
+      if (distH < 10.5 && distH > 0.5) {
+        /* 背向圆桌中央光源的动态投影斜率 */
+        skewX = Math.max(-0.72, Math.min(0.72, (dxH / distH) * 0.62));
+        scaleY = 0.30 + Math.max(0, (dyH / distH) * 0.10);
+      }
+      ctx.save();
+      ctx.globalAlpha = (alpha != null ? alpha : 1) * 0.34;
+      ctx.translate(spx, footY);
+      ctx.transform(1, 0, skewX, -scaleY, 0, 0);
+      ctx.drawImage(sh, col * fw, row * fh, fw, fh, -dw * 0.5, -dh * 0.86, dw, dh);
+      ctx.restore();
+    }
+
+    /* 2. 双层环境光遮蔽接触暗影（Contact AO，把双脚焊死在钢板上） */
+    var aoScale = 1 - stride * 0.08;
+    var aoOuter = ctx.createRadialGradient(spx, footY, 0.04 * s, spx, footY, 0.62 * s * aoScale);
+    aoOuter.addColorStop(0, 'rgba(2, 5, 11, 0.64)');
+    aoOuter.addColorStop(0.52, 'rgba(3, 7, 14, 0.32)');
+    aoOuter.addColorStop(1, 'rgba(3, 7, 14, 0)');
+    ctx.fillStyle = aoOuter;
+    ctx.save();
+    ctx.translate(spx, footY);
+    ctx.scale(1, 0.38);
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.62 * s * aoScale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    /* 3. 人物本体绘制（带步伐起伏） */
+    ctx.globalAlpha = alpha != null ? alpha : 1;
+    ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86 + bob, dw, dh);
+
+    /* 4. 顶部微弱轮廓受光 + 靠近全息圆桌时的环境青蓝反光融合 */
+    ctx.globalCompositeOperation = 'screen';
+    var rimG = ctx.createRadialGradient(spx, spy - dh * 0.66 + bob, 0.04 * s, spx, spy - dh * 0.50 + bob, 0.58 * s);
+    var nearHolo = Math.hypot(wx - HOLO.x, wy - HOLO.y) < 8.0;
+    rimG.addColorStop(0, nearHolo ? 'rgba(155, 228, 255, 0.16)' : 'rgba(225, 238, 255, 0.10)');
+    rimG.addColorStop(1, 'rgba(120, 200, 240, 0)');
+    ctx.fillStyle = rimG;
+    ctx.beginPath();
+    ctx.arc(spx, spy - dh * 0.55 + bob, 0.58 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   var dpr = Math.min(global.devicePixelRatio || 1, 2);
   function defaultScale() {
     return Math.max(24, Math.min(46, Math.min(global.innerWidth / 24, global.innerHeight / 15)));
@@ -1090,17 +1169,10 @@
         var asp = wxToScreen(amb.x, amb.y);
         if (asp[0] < -80 || asp[0] > global.innerWidth + 80 || asp[1] < -80 || asp[1] > global.innerHeight + 80) return;
         ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,0.42)';
-        ctx.beginPath();
-        ctx.ellipse(asp[0], asp[1] + 0.06 * s, 0.42 * s, 0.16 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
         if (amb.img && amb.img.complete && amb.img.naturalWidth > 0) {
-          var afw = amb.img.naturalWidth / 4, afh = amb.img.naturalHeight / 5;
           var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 2);
           var acol = amb.moving ? (Math.floor(amb.walkT * 7.5) % 4) : (Math.floor(T * (amb.working ? 3.2 : 2)) % 4);
-          var adw = BOX_W * s, adh = BOX_H * s;
-          ctx.globalAlpha = 0.90;
-          ctx.drawImage(amb.img, acol * afw, arow * afh, afw, afh, asp[0] - adw * 0.5, asp[1] - adh * 0.86, adw, adh);
+          drawGroundedSprite(amb.img, acol, arow, asp[0], asp[1], amb.x, amb.y, s, amb.moving, amb.walkT, 0.94);
         }
         /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条 */
         if (amb.working && amb.targetPt) {
@@ -1131,26 +1203,18 @@
         if (isSel || isHover || isNear) {
           var rad = (isSel || isNear ? 1.45 : 1.15) * s;
           var grad = ctx.createRadialGradient(sp[0], sp[1], 2, sp[0], sp[1], rad);
-          grad.addColorStop(0, isNear ? 'rgba(240,198,116,0.34)' : 'rgba(127,211,240,0.30)');
+          grad.addColorStop(0, isNear ? 'rgba(240,198,116,0.28)' : 'rgba(127,211,240,0.24)');
           grad.addColorStop(1, 'rgba(127,211,240,0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(sp[0], sp[1], rad, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.fillStyle = 'rgba(0,0,0,0.46)';
-        ctx.beginPath();
-        ctx.ellipse(sp[0], sp[1] + 0.08 * s, 0.44 * s, 0.17 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-
         var im = crewImgs[seat.id];
         if (im && im.complete && im.naturalWidth > 0) {
-          var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
           var row = seat.moving ? seat.facing : (isNear ? seat.facing : 2);
           var col = seat.moving ? (Math.floor(seat.walkT * 7) % 4) : (Math.floor(T * 2.4) % 4);
-          var dw = BOX_W * s, dh = BOX_H * s;
-          ctx.globalAlpha = (isSel || isHover || isNear) ? 1 : 0.90;
-          ctx.drawImage(im, col * fw, row * fh, fw, fh, sp[0] - dw * 0.5, sp[1] - dh * 0.86, dw, dh);
+          drawGroundedSprite(im, col, row, sp[0], sp[1], seat.x, seat.y, s, seat.moving, seat.walkT, (isSel || isHover || isNear) ? 1 : 0.94);
         }
         ctx.restore();
 
@@ -1179,17 +1243,10 @@
         ctx.ellipse(psp[0], psp[1] + 0.06 * s, 0.54 * s, 0.22 * s, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.beginPath();
-        ctx.ellipse(psp[0], psp[1] + 0.06 * s, 0.44 * s, 0.17 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-
         if (playerImg.complete && playerImg.naturalWidth > 0) {
-          var pfw = playerImg.naturalWidth / 4, pfh = playerImg.naturalHeight / 5;
           var prow = state.moving ? state.facing : 2;
           var pcol = state.moving ? (Math.floor(state.walkT * 9) % 4) : (Math.floor(T * 2.5) % 4);
-          var pdw = BOX_W * s, pdh = BOX_H * s;
-          ctx.drawImage(playerImg, pcol * pfw, prow * pfh, pfw, pfh, psp[0] - pdw * 0.5, psp[1] - pdh * 0.86, pdw, pdh);
+          drawGroundedSprite(playerImg, pcol, prow, psp[0], psp[1], state.px, state.py, s, state.moving, state.walkT, 1);
         }
 
         /* 玩家自定义名称牌 */
