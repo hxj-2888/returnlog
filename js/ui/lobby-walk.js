@@ -29,7 +29,7 @@
     fun:       { title: '娱乐室',     desc: '按 E 编辑本局 15 人名单' }
   };
 
-  /* 圆桌 4 常驻剧情 NPC（在圆桌周边工位与巡视点间自然踱步，玩家靠近时自动停步转身） */
+  /* 圆桌 4 常驻剧情 NPC（全部位于圆桌与 6 把椅子外围的开阔过道，经 A* 寻路走动，彻底不踩不卡椅子） */
   var SEATS = [
     {
       id: 'social',
@@ -38,8 +38,8 @@
       defaultMode: 'trio',
       crewFile: 'crew-02.webp',
       row: 0,
-      pos: [55.4, 29.9],
-      waypoints: [[55.4, 29.9], [56.8, 30.8], [54.4, 28.9], [55.4, 29.9]],
+      pos: [57.8, 28.2],
+      waypoints: [[57.8, 28.2], [59.4, 29.8], [56.8, 27.8], [59.2, 28.2]],
       rooms: ['bridge', 'ecosys', 'power', 'cam']
     },
     {
@@ -49,8 +49,8 @@
       defaultMode: 'control',
       crewFile: 'crew-04.webp',
       row: 1,
-      pos: [55.4, 36.2],
-      waypoints: [[55.4, 36.2], [57.2, 35.2], [56.0, 37.6], [55.4, 36.2]],
+      pos: [57.8, 37.6],
+      waypoints: [[57.8, 37.6], [59.4, 34.4], [59.2, 37.8], [56.8, 38.0]],
       rooms: ['bridge', 'armory', 'med', 'fun']
     },
     {
@@ -60,8 +60,8 @@
       defaultMode: 'expedition',
       crewFile: 'crew-08.webp',
       row: 1,
-      pos: [50.6, 36.2],
-      waypoints: [[50.6, 36.2], [48.8, 35.1], [49.9, 37.6], [50.6, 36.2]],
+      pos: [48.2, 37.6],
+      waypoints: [[48.2, 37.6], [46.8, 34.4], [47.2, 38.0], [49.2, 38.0]],
       rooms: ['airlock', 'ecosys', 'warehouse', 'armory', 'transit']
     },
     {
@@ -71,8 +71,8 @@
       defaultMode: 'bio',
       crewFile: 'crew-12.webp',
       row: 0,
-      pos: [50.6, 29.9],
-      waypoints: [[50.6, 29.9], [48.9, 30.8], [51.6, 28.9], [50.6, 29.9]],
+      pos: [48.2, 28.2],
+      waypoints: [[48.2, 28.2], [46.8, 29.8], [49.2, 27.8], [47.2, 28.2]],
       rooms: ['bridge', 'fun', 'med', 'power']
     }
   ];
@@ -111,7 +111,7 @@
   var HOLO = { x: 53.0, y: 32.98, r: 2.18 };
   var SPAWN = G.nearestFree(53.0, 38.4);
 
-  /* 初始化 4 名剧情 NPC 的动态行走状态 */
+  /* 初始化 4 名剧情 NPC 的动态行走状态（走 A* 路径避开所有椅子与圆桌掩体） */
   SEATS.forEach(function (s, idx) {
     var p0 = G.nearestFree(s.pos[0], s.pos[1]);
     s.x = p0[0];
@@ -120,7 +120,8 @@
     s.moving = false;
     s.walkT = idx * 1.7;
     s.wpIdx = 0;
-    s.wait = 1.6 + idx * 1.1;
+    s.path = null;
+    s.wait = 1.4 + idx * 0.9;
   });
 
   /* 初始化 5 名全船任务点巡检船员（按片区分配 SKMapData.points 真实任务点） */
@@ -1249,11 +1250,11 @@
       markGuide('moved');
     }
 
-    /* 4 名剧情 NPC 在圆桌周边自然踱步，玩家靠近或对话时立即停步转向玩家 */
+    /* 4 名剧情 NPC 在圆桌外圈开阔通道经 A* 寻路自然踱步（绝不踩/卡椅子），玩家靠近或对话时立即停步转向 */
     SEATS.forEach(function (seat) {
       var distP = Math.hypot(state.px - seat.x, state.py - seat.y);
       var talkingToMe = state.dlg && state.dlg.seat && state.dlg.seat.id === seat.id;
-      if (distP < 2.8 || talkingToMe) {
+      if (distP < 2.6 || talkingToMe) {
         seat.moving = false;
         var dxp = state.px - seat.x, dyp = state.py - seat.y;
         if (Math.abs(dxp) > Math.abs(dyp)) seat.facing = dxp > 0 ? 4 : 3;
@@ -1265,20 +1266,27 @@
         seat.moving = false;
         return;
       }
-      var wp = seat.waypoints[seat.wpIdx];
+      if (!seat.path || !seat.path.length) {
+        seat.wpIdx = (seat.wpIdx + 1) % seat.waypoints.length;
+        var tgt = G.nearestFree(seat.waypoints[seat.wpIdx][0], seat.waypoints[seat.wpIdx][1]);
+        var p = G.astar(seat.x, seat.y, tgt[0], tgt[1]);
+        seat.path = p ? G.smoothPath(p) : null;
+        if (!seat.path || !seat.path.length) { seat.wait = 2.0; return; }
+      }
+      var wp = seat.path[0];
       var dx = wp[0] - seat.x, dy = wp[1] - seat.y;
       var d = Math.hypot(dx, dy);
-      var spd = 1.65;
+      var spd = 1.85;
       if (d <= spd * dt + 0.08) {
         seat.x = wp[0]; seat.y = wp[1];
-        seat.moving = false;
-        seat.wpIdx = (seat.wpIdx + 1) % seat.waypoints.length;
-        seat.wait = 2.6 + Math.random() * 2.8;
+        seat.path.shift();
+        if (!seat.path.length) {
+          seat.moving = false;
+          seat.wait = 2.4 + Math.random() * 2.6;
+        }
       } else {
-        var nx = seat.x + (dx / d) * spd * dt;
-        var ny = seat.y + (dy / d) * spd * dt;
-        if (G.free(nx, seat.y)) seat.x = nx;
-        if (G.free(seat.x, ny)) seat.y = ny;
+        seat.x += (dx / d) * spd * dt;
+        seat.y += (dy / d) * spd * dt;
         seat.moving = true;
         seat.walkT += dt;
         if (Math.abs(dx) > Math.abs(dy)) seat.facing = dx > 0 ? 4 : 3;
