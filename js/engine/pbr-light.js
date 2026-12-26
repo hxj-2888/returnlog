@@ -54,19 +54,9 @@
     ctx.fill();
     ctx.restore();
 
-    /* C. 角色本体（原图清晰绘制，绝不加假白边） */
+    /* C. 角色本体（原图清晰绘制，绝不加假白边、绝不画矩形暗角黑幕） */
     ctx.globalAlpha = alpha;
     ctx.drawImage(im, col * fw, row * fh, fw, fh, footX - w * 0.5, footY - h * 0.86 + bob, w, h);
-
-    /* D. 脚踝底部柔和暗角压实（使用 multiply 让双脚融入地板环境阴影，file:// 100% 安全） */
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    var footShade = ctx.createLinearGradient(0, footY - h * 0.26 + bob, 0, footY + 0.04 * s);
-    footShade.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    footShade.addColorStop(1, 'rgba(130, 145, 168, 1)');
-    ctx.fillStyle = footShade;
-    ctx.fillRect(footX - w * 0.36, footY - h * 0.26 + bob, w * 0.72, h * 0.30);
-    ctx.restore();
 
     ctx.restore();
   }
