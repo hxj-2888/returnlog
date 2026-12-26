@@ -139,16 +139,18 @@
     padding:0 !important;margin:0 !important;border:0 !important;border-radius:0 !important;
     background:#05080D;display:block;overflow:hidden !important;color:#DDE3EC;box-shadow:none !important}
   #mg .hd{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;
-    gap:12px;padding:7px 14px 6px;border:0;font-size:13px;font-weight:600;
-    color:#F0C674;background:linear-gradient(rgba(5,8,13,.76),rgba(5,8,13,0));
-    text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none}
-  #mg .hd strong{flex:1 1 auto}
-  #mg .hd span{font-size:11.5px;font-weight:500;color:#9BB1C9;font-variant-numeric:tabular-nums}
-  #mg .hd #mg-s{color:#F0C674}
-  #mg .tm{position:static;font-size:11.5px;color:#C9D6E4;font-variant-numeric:tabular-nums;
-    text-shadow:0 1px 3px rgba(0,0,0,.9)}
-  #mg .bar{position:absolute;left:0;right:0;top:31px;z-index:6;height:2px;background:rgba(34,40,51,.45);pointer-events:none}
-  #mg .bar i{display:block;height:100%;background:#F0C674;width:100%}
+    gap:10px;padding:8px 14px 10px;border:0;font-size:12.5px;font-weight:600;
+    color:#E2E8F0;background:linear-gradient(rgba(5,8,13,.82),rgba(5,8,13,0));
+    text-shadow:0 1px 2px rgba(0,0,0,.95);pointer-events:none}
+  #mg .hd strong{flex:1 1 auto;color:#E2E8F0;letter-spacing:1.4px;
+    border-left:2px solid #D4A959;padding-left:8px;line-height:1.1}
+  #mg .hd span{font-size:11px;font-weight:500;color:#94A3B8;font-variant-numeric:tabular-nums}
+  #mg .hd #mg-s{color:#D4A959;letter-spacing:.5px}
+  #mg .tm{position:static;font-size:11px;color:#94A3B8;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 2px rgba(0,0,0,.95)}
+  #mg .bar{position:relative;flex:0 0 64px;height:4px;background:rgba(15,21,29,.88);
+    border:1px solid rgba(148,163,184,.28);overflow:hidden;pointer-events:none}
+  #mg .bar i{display:block;height:100%;background:#D4A959;width:0;transition:width .16s linear}
   #mg .bd{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
     align-items:center;gap:12px;padding:0;overflow:hidden}
   #mg .tip{position:absolute;left:0;right:0;bottom:46px;z-index:6;font-size:11.5px;color:#C9D3E1;
@@ -339,16 +341,12 @@
   #mg .paim-mk{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;
     background:var(--mg-accent);box-shadow:0 0 8px var(--mg-accent);pointer-events:none}
   #mg .pspot.paim.hit{background:rgba(240,198,116,.22)}
-  /* 2026-11-06：每任务独立主题色；只改强调色，不改卡片骨架 */
-  #mg{--mg-accent:#F0C674}
-  #mg .hd strong,#mg .hd #mg-s{color:var(--mg-accent)}
-  #mg .bar i{background:var(--mg-accent);transition:width .18s,box-shadow .18s}
-  #mg.near-done .card{box-shadow:0 0 0 1px rgba(240,198,116,.55),0 0 28px rgba(90,220,160,.28)}
-  #mg.near-done .bar i{box-shadow:0 0 12px var(--mg-accent);animation:mgPulse .7s ease-in-out infinite alternate}
-  #mg.done-surge .card{box-shadow:0 0 0 2px #5ADCA0,0 0 42px rgba(90,220,160,.55);transition:box-shadow .18s}
-  @keyframes mgPulse{from{filter:brightness(1)}to{filter:brightness(1.45)}}
-  #mg .tip.good{color:var(--mg-accent)}
-  #mg button:hover{border-color:var(--mg-accent);color:var(--mg-accent)}
+  /* 顶栏铭牌与机械刻槽保持统一冷灰+哑光琥珀，不随任务色染绿/发光 */
+  #mg{--mg-accent:#D4A959}
+  #mg.near-done .bar i{background:#E2BE74}
+  #mg.done-surge .bar i{background:#7FB896}
+  #mg .tip.good{color:#E2BE74}
+  #mg button:hover{border-color:#D4A959;color:#E2BE74}
   `;
 
   let node = null, api = null;
@@ -362,8 +360,8 @@
     node.id = 'mg';
     node.innerHTML =
       '<div class="card"><div class="hd"><strong id="mg-t">小游戏</strong>' +
-      '<span id="mg-s">—</span><span class="tm" id="mg-tm">—</span></div>' +
-      '<div class="bar"><i id="mg-p"></i></div><div class="bd" id="mg-b"></div>' +
+      '<span id="mg-s">—</span><div class="bar"><i id="mg-p"></i></div><span class="tm" id="mg-tm">—</span></div>' +
+      '<div class="bd" id="mg-b"></div>' +
       '<div class="ft"><span id="mg-f">—</span><button id="mg-a">中断（进度清零）</button></div></div>';
     /* 2026-11-06 补：这个按钮此前只有样子、没有绑定，点它不会中断。
        与 Esc 走同一条口径：不结算、进度清零、回调交回 game.js。 */
