@@ -77,13 +77,13 @@
     }
   ];
 
-  /* 全船自主巡逻的环境船员（在 11 间舱室与走廊间真实走动检修，让飞船活起来） */
+  /* 全船自主巡检船员：直接读取 SKMapData.points 26 个真实任务点，走到具体设备旁停步维修，兼作玩家任务点动态指引 */
   var AMBIENT_CREW_DEFS = [
-    { id: 'amb-1', crewFile: 'crew-03.webp', name: '检修员', rooms: ['ecosys', 'airlock', 'med'] },
-    { id: 'amb-2', crewFile: 'crew-05.webp', name: '轮机员', rooms: ['engine', 'power', 'warehouse'] },
-    { id: 'amb-3', crewFile: 'crew-06.webp', name: '值班员', rooms: ['cam', 'transit', 'fun'] },
-    { id: 'amb-4', crewFile: 'crew-09.webp', name: '护卫员', rooms: ['armory', 'transit', 'bridge'] },
-    { id: 'amb-5', crewFile: 'crew-10.webp', name: '补给员', rooms: ['warehouse', 'transit', 'ecosys'] }
+    { id: 'amb-1', crewFile: 'crew-03.webp', name: '生态检修员', rooms: ['ecosys', 'airlock', 'med'] },
+    { id: 'amb-2', crewFile: 'crew-05.webp', name: '动力轮机员', rooms: ['engine', 'power'] },
+    { id: 'amb-3', crewFile: 'crew-06.webp', name: '监控值班员', rooms: ['cam', 'bridge', 'fun'] },
+    { id: 'amb-4', crewFile: 'crew-09.webp', name: '军械技术员', rooms: ['armory', 'transit'] },
+    { id: 'amb-5', crewFile: 'crew-10.webp', name: '仓储盘点员', rooms: ['warehouse', 'transit', 'airlock'] }
   ];
 
   /* 全船功能舱室地面交互终端（走近按 E 或直接点击触发） */
@@ -123,20 +123,31 @@
     s.wait = 1.6 + idx * 1.1;
   });
 
-  /* 初始化 5 名全船巡逻船员 */
-  function roomCenter(rid) {
-    var r = M.rooms.find(function (rm) { return rm.id === rid; });
-    if (!r) return SPAWN;
-    return G.nearestFree(r.rect[0] + r.rect[2] * 0.5, r.rect[1] + r.rect[3] * 0.5);
+  /* 初始化 5 名全船任务点巡检船员（按片区分配 SKMapData.points 真实任务点） */
+  function pointsForRooms(rooms) {
+    var set = {};
+    rooms.forEach(function (r) { set[r] = true; });
+    return (M.points || []).filter(function (pt) { return !!set[pt.room]; });
+  }
+  function standPosNear(x, y) {
+    var offsets = [[0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0], [0.7, 0.7], [-0.7, 0.7]];
+    for (var i = 0; i < offsets.length; i++) {
+      var tx = x + offsets[i][0], ty = y + offsets[i][1];
+      if (G.free(tx, ty)) return [tx, ty];
+    }
+    return G.nearestFree(x, y);
   }
   var ambientCrew = AMBIENT_CREW_DEFS.map(function (def, idx) {
-    var p0 = roomCenter(def.rooms[0]);
+    var pts = pointsForRooms(def.rooms);
+    var firstPt = pts[0] || { x: SPAWN[0], y: SPAWN[1], label: '例行巡检', kind: 'normal', room: def.rooms[0] };
+    var p0 = standPosNear(firstPt.x, firstPt.y);
     var im = new Image();
     im.src = 'assets/scene/crew/' + def.crewFile;
     return {
-      id: def.id, name: def.name, rooms: def.rooms, img: im,
-      x: p0[0], y: p0[1], facing: 0, moving: false, walkT: idx * 2.1,
-      roomIdx: 0, path: null, wait: 1.0 + idx * 0.9
+      id: def.id, name: def.name, rooms: def.rooms, points: pts, img: im,
+      x: p0[0], y: p0[1], facing: 1, moving: false, walkT: idx * 2.1,
+      ptIdx: 0, targetPt: firstPt, path: null,
+      working: true, workDur: 4.5 + idx * 0.5, workLeft: 3.0 + idx * 0.6
     };
   });
 
@@ -693,6 +704,7 @@
   function isLobbyVisible() {
     if (!pickEl) return false;
     if (pickEl.style.display === 'none' || pickEl.hidden) return false;
+    if (global.SKMiniGame && global.SKMiniGame.isOpen && global.SKMiniGame.isOpen()) return false;
     var settings = document.getElementById('settings');
     var feedback = document.getElementById('feedback');
     var replay = document.getElementById('replay');
@@ -700,6 +712,24 @@
     if (feedback && !feedback.classList.contains('hide')) return false;
     if (replay && !replay.classList.contains('hide')) return false;
     return true;
+  }
+
+  function tryOpenTaskPreview(pt) {
+    if (!pt || !global.SKMiniGame || !global.SKMiniGame.open) return;
+    closeAllDrawers();
+    state.keys = {};
+    global.SKMiniGame.open('task', {
+      label: pt.label,
+      title: pt.label + ' · 大厅试做',
+      tier: pt.kind === 'hard' ? 'hard' : 'normal',
+      onDone: function () {
+        showToast('试做完成：「' + pt.label + '」');
+        setTimeout(ensureRunning, 60);
+      },
+      onCancel: function () {
+        setTimeout(ensureRunning, 60);
+      }
+    });
   }
 
   global.addEventListener('keydown', function (ev) {
@@ -717,6 +747,7 @@
         ev.preventDefault();
         if (state.nearPrompt.type === 'seat') activateSeat(state.nearPrompt.item);
         else if (state.nearPrompt.type === 'term') triggerAction(state.nearPrompt.item.action);
+        else if (state.nearPrompt.type === 'task') tryOpenTaskPreview(state.nearPrompt.item);
       }
       return;
     }
@@ -974,6 +1005,71 @@
     });
   }
 
+  function drawTaskPoints(T, s) {
+    if (!M.points || !M.points.length) return;
+    var activeTaskMap = {};
+    ambientCrew.forEach(function (amb) {
+      if (amb.working && amb.targetPt) activeTaskMap[amb.targetPt.label] = amb;
+    });
+    var pulse = 0.5 + 0.5 * Math.sin(T * 4.2);
+
+    M.points.forEach(function (pt) {
+      var sp = wxToScreen(pt.x, pt.y);
+      if (sp[0] < -60 || sp[0] > global.innerWidth + 60 || sp[1] < -60 || sp[1] > global.innerHeight + 60) return;
+      var worker = activeTaskMap[pt.label];
+      var distP = Math.hypot(state.px - pt.x, state.py - pt.y);
+      var isNear = state.nearPrompt && state.nearPrompt.type === 'task' && state.nearPrompt.item === pt;
+      if (!worker && distP > 11.5) return;
+
+      var isHard = pt.kind === 'hard';
+      var col = isHard ? 'rgba(240, 198, 116,' : 'rgba(127, 211, 240,';
+      var r = (isNear ? 0.52 : worker ? 0.44 : 0.30) * s;
+
+      ctx.save();
+      /* 正在被 NPC 维修时：绘制与局内同源的脉冲维修环 + 微弱校准火花 */
+      if (worker || isNear) {
+        ctx.strokeStyle = col + (0.42 + pulse * 0.45).toFixed(2) + ')';
+        ctx.lineWidth = isNear ? 1.8 : 1.3;
+        ctx.beginPath();
+        ctx.arc(sp[0], sp[1], r * (1.15 + pulse * 0.25), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.translate(sp[0], sp[1]);
+      ctx.rotate(Math.PI * 0.25);
+      ctx.fillStyle = col + (isNear ? '0.32)' : worker ? '0.24)' : '0.12)');
+      ctx.strokeStyle = col + (isNear ? '0.95)' : worker ? '0.82)' : '0.45)');
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-r * 0.45, -r * 0.45, r * 0.9, r * 0.9);
+      ctx.strokeRect(-r * 0.45, -r * 0.45, r * 0.9, r * 0.9);
+      ctx.restore();
+
+      /* 火花微粒（仅 NPC 正在检修时闪烁） */
+      if (worker) {
+        ctx.save();
+        for (var si = 0; si < 3; si++) {
+          var ang = T * 5.2 + si * 2.1;
+          var sr = (0.28 + ((T * 1.4 + si * 0.33) % 0.55)) * s;
+          ctx.fillStyle = isHard ? 'rgba(240,198,116,0.75)' : 'rgba(140,225,255,0.75)';
+          ctx.fillRect(sp[0] + Math.cos(ang) * sr - 1, sp[1] + Math.sin(ang) * sr - 1, 2.2, 2.2);
+        }
+        ctx.restore();
+      }
+
+      /* 靠近或正在检修时显示精炼任务点名牌 */
+      if (isNear || distP < 5.5) {
+        ctx.save();
+        ctx.font = '600 10.5px system-ui,"Microsoft YaHei",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = isNear ? '#F0C674' : (isHard ? 'rgba(240,198,116,0.84)' : 'rgba(200,232,248,0.78)');
+        ctx.shadowColor = 'rgba(5,8,13,0.95)';
+        ctx.shadowBlur = 3;
+        ctx.fillText((isNear ? '[E] ' : '') + pt.label + (isHard ? ' · 高难' : ''), sp[0], sp[1] + r + 5);
+        ctx.restore();
+      }
+    });
+  }
+
   function drawActors(T, s) {
     var BOX_W = 1.84, BOX_H = 3.067;
     var actors = [];
@@ -999,11 +1095,28 @@
         ctx.fill();
         if (amb.img && amb.img.complete && amb.img.naturalWidth > 0) {
           var afw = amb.img.naturalWidth / 4, afh = amb.img.naturalHeight / 5;
-          var arow = amb.moving ? amb.facing : 2;
-          var acol = amb.moving ? (Math.floor(amb.walkT * 7.5) % 4) : (Math.floor(T * 2) % 4);
+          var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 2);
+          var acol = amb.moving ? (Math.floor(amb.walkT * 7.5) % 4) : (Math.floor(T * (amb.working ? 3.2 : 2)) % 4);
           var adw = BOX_W * s, adh = BOX_H * s;
-          ctx.globalAlpha = 0.88;
+          ctx.globalAlpha = 0.90;
           ctx.drawImage(amb.img, acol * afw, arow * afh, afw, afh, asp[0] - adw * 0.5, asp[1] - adh * 0.86, adw, adh);
+        }
+        /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条 */
+        if (amb.working && amb.targetPt) {
+          var pct = Math.max(0, Math.min(1, 1 - amb.workLeft / Math.max(0.5, amb.workDur)));
+          var ly = asp[1] - BOX_H * s * 0.92;
+          ctx.font = '500 10px system-ui,"Microsoft YaHei",sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = 'rgba(216, 234, 246, 0.86)';
+          ctx.shadowColor = 'rgba(5,8,13,0.95)';
+          ctx.shadowBlur = 3;
+          ctx.fillText('检修 · ' + amb.targetPt.label, asp[0], ly - 4);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(12, 18, 26, 0.82)';
+          ctx.fillRect(asp[0] - 22, ly - 2, 44, 3);
+          ctx.fillStyle = amb.targetPt.kind === 'hard' ? '#D4A959' : '#7FD3F0';
+          ctx.fillRect(asp[0] - 22, ly - 2, Math.round(44 * pct), 3);
         }
         ctx.restore();
       } else if (a.kind === 'npc') {
@@ -1173,28 +1286,46 @@
       }
     });
 
-    /* 5 名背景巡检船员在全船 11 舱室间自主 A* 寻路巡逻 */
+    /* 5 名巡检船员在 26 个真实任务点间自主 A* 寻路 + 停步维修演示 */
     ambientCrew.forEach(function (amb) {
-      if (amb.wait > 0) {
-        amb.wait -= dt;
+      if (!amb.points || !amb.points.length) return;
+      if (amb.working) {
         amb.moving = false;
+        amb.workLeft -= dt;
+        if (amb.targetPt) {
+          var dxt = amb.targetPt.x - amb.x, dyt = amb.targetPt.y - amb.y;
+          if (Math.abs(dxt) > Math.abs(dyt)) amb.facing = dxt > 0 ? 4 : 3;
+          else amb.facing = dyt > 0 ? 0 : 1;
+        }
+        if (amb.workLeft <= 0) {
+          amb.working = false;
+          amb.ptIdx = (amb.ptIdx + 1) % amb.points.length;
+          amb.targetPt = amb.points[amb.ptIdx];
+          var dst = standPosNear(amb.targetPt.x, amb.targetPt.y);
+          var p = G.astar(amb.x, amb.y, dst[0], dst[1]);
+          amb.path = p ? G.smoothPath(p) : null;
+        }
         return;
       }
       if (!amb.path || !amb.path.length) {
-        amb.roomIdx = (amb.roomIdx + 1) % amb.rooms.length;
-        var dst = roomCenter(amb.rooms[amb.roomIdx]);
-        var p = G.astar(amb.x, amb.y, dst[0], dst[1]);
-        amb.path = p ? G.smoothPath(p) : null;
-        if (!amb.path) { amb.wait = 2.0; return; }
+        amb.working = true;
+        amb.workDur = 4.5 + Math.random() * 2.5;
+        amb.workLeft = amb.workDur;
+        return;
       }
       var wp = amb.path[0];
       var dx = wp[0] - amb.x, dy = wp[1] - amb.y;
       var d = Math.hypot(dx, dy);
-      var spd = 3.2;
+      var spd = 3.1;
       if (d <= spd * dt + 0.1) {
         amb.x = wp[0]; amb.y = wp[1];
         amb.path.shift();
-        if (!amb.path.length) { amb.moving = false; amb.wait = 2.5 + Math.random() * 3.0; }
+        if (!amb.path.length) {
+          amb.moving = false;
+          amb.working = true;
+          amb.workDur = 4.5 + Math.random() * 2.5;
+          amb.workLeft = amb.workDur;
+        }
       } else {
         amb.x += (dx / d) * spd * dt;
         amb.y += (dy / d) * spd * dt;
@@ -1230,6 +1361,16 @@
       var d = Math.hypot(state.px - t.x, state.py - t.y);
       if (d < bestD) { bestD = d; best = { type: 'term', item: t, label: '按 E ' + t.label }; }
     });
+    if (!best && M.points) {
+      var taskBestD = 2.2;
+      M.points.forEach(function (pt) {
+        var d = Math.hypot(state.px - pt.x, state.py - pt.y);
+        if (d < taskBestD) {
+          taskBestD = d;
+          best = { type: 'task', item: pt, label: '按 E 试做任务「' + pt.label + '」' };
+        }
+      });
+    }
     state.nearPrompt = best;
 
     var promptEl = document.getElementById('lobby-interact-tip');
@@ -1325,8 +1466,9 @@
     var hp = wxToScreen(HOLO.x, HOLO.y);
     drawHoloShip(T, hp[0], hp[1], HOLO.r * s);
 
-    /* 4. 全船功能舱室交互终端 */
+    /* 4. 全船功能舱室交互终端与 26 真实任务点维修提示 */
     drawTerminals(T, s);
+    drawTaskPoints(T, s);
 
     /* 5. Z-sort 船员与主角 */
     drawActors(T, s);
