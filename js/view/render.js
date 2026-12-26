@@ -2019,22 +2019,13 @@
           const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0);
           const dx=footX-w/2;
           const dy=footY-h*0.86+bob;
-          /* 优先使用原生 WebGL 真 3D 宇航员模型（58° 高俯角、360° 丝滑转向、真实 3D 骨骼与地面投影） */
-          const yaw3d=acting?Math.atan2(Math.cos(a.act.ang),Math.sin(a.act.ang))
-            :(a===me&&G.aimX!=null?Math.atan2(G.aimX-ax,G.aimY-ay)
-            :(a.dir==='r'?Math.PI*0.5:a.dir==='l'?-Math.PI*0.5:a.dir==='u'?Math.PI:0));
-          const drew3d=(global.SKCrew3D&&SKCrew3D.draw)&&SKCrew3D.draw(ctx,footX,footY,VIEW.s*0.86,yaw3d,T*8.5+a.i,a.moving,a.i,{
-            darkFactor:G.lightState===2?0.78:1.0
-          });
-          if(!drew3d){
-            if(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew){
-              SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
-                scale:VIEW.s, skewX:0.44, scaleY:0.34, bob:bob, stride:walkStride,
-                aoRadius:0.46*VIEW.s, shadowAlpha:0.50
-              });
-            }else{
-              ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);
-            }
+          if(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew){
+            SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
+              scale:VIEW.s, skewX:0.44, scaleY:0.34, bob:bob, stride:walkStride,
+              aoRadius:0.46*VIEW.s, shadowAlpha:0.50
+            });
+          }else{
+            ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);
           }
           if(a.redT>0){
             const tim=tintedSheet(im);

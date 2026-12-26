@@ -231,39 +231,28 @@
     im.src = 'assets/scene/crew/' + s.crewFile;
   });
 
-  /* ---------------- 原生 WebGL 真 3D 宇航员绘制（匹配 58° 俯视视角 + 动态光源投影） ---------------- */
-  function faceToYaw(facing) {
-    if (facing === 0) return 0;
-    if (facing === 1) return Math.PI;
-    if (facing === 3) return -Math.PI * 0.5;
-    if (facing === 4) return Math.PI * 0.5;
-    return 0;
-  }
-  function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha, palIdx, yawOverride) {
-    if (global.SKCrew3D && SKCrew3D.draw) {
-      var yaw = yawOverride != null ? yawOverride : faceToYaw(row);
-      var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
-      var distH = Math.hypot(dxH, dyH);
-      var shDir = [0.42, 0.34];
-      var lDir = [-0.42, 0.86, 0.36];
-      var rim = [0.45, 0.78, 0.96];
-      if (distH < 10.5 && distH > 0.5) {
-        shDir = [(dxH / distH) * 0.58, (dyH / distH) * 0.58];
-        lDir = [-(dxH / distH) * 0.65, 0.82, -(dyH / distH) * 0.65];
-        rim = [0.55, 0.88, 1.0];
-      }
-      var ok = SKCrew3D.draw(ctx, spx, spy, s, yaw, walkT * 8.5, moving, palIdx || 0, {
-        alpha: alpha != null ? alpha : 1,
-        shadowDir: shDir,
-        lightDir: lDir,
-        rimColor: rim
-      });
-      if (ok) return;
-    }
+  function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha) {
+    if (!im || !im.complete || !im.naturalWidth) return;
     var BOX_W = 1.84, BOX_H = 3.067;
     var dw = BOX_W * s, dh = BOX_H * s;
-    var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
-    ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86, dw, dh);
+    var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
+    var bob = moving ? (-stride * 0.08 * s) : 0;
+    var skewX = 0.44, scaleY = 0.34;
+    var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
+    var distH = Math.hypot(dxH, dyH);
+    if (distH < 10.5 && distH > 0.5) {
+      skewX = Math.max(-0.72, Math.min(0.72, (dxH / distH) * 0.62));
+      scaleY = 0.30 + Math.max(0, (dyH / distH) * 0.10);
+    }
+    if (global.SKPbrLight && SKPbrLight.drawVolumetricCrew) {
+      SKPbrLight.drawVolumetricCrew(ctx, im, col, row, spx, spy, dw, dh, {
+        scale: s, skewX: skewX, scaleY: scaleY, bob: bob, stride: stride,
+        alpha: alpha != null ? alpha : 1, aoRadius: 0.56 * s, shadowAlpha: 0.46
+      });
+    } else {
+      var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
+      ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86 + bob, dw, dh);
+    }
   }
 
   var dpr = Math.min(global.devicePixelRatio || 1, 2);
