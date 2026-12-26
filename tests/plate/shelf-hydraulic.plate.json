@@ -1,0 +1,57 @@
+{
+  "id": "shelf-hydraulic",
+  "label": "货架校准 · 液压水平调平",
+  "image": "assets/minigame/shelf-hydraulic.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "jack-1",
+      "shape": "rect",
+      "x": 205,
+      "y": 245,
+      "w": 150,
+      "h": 325,
+      "order": 1,
+      "role": "deck"
+    },
+    {
+      "id": "jack-2",
+      "shape": "rect",
+      "x": 445,
+      "y": 245,
+      "w": 150,
+      "h": 325,
+      "order": 2,
+      "role": "deck"
+    },
+    {
+      "id": "jack-3",
+      "shape": "rect",
+      "x": 685,
+      "y": 245,
+      "w": 150,
+      "h": 325,
+      "order": 3,
+      "role": "deck"
+    },
+    {
+      "id": "jack-4",
+      "shape": "rect",
+      "x": 925,
+      "y": 245,
+      "w": 150,
+      "h": 325,
+      "order": 4,
+      "role": "deck"
+    }
+  ]
+}

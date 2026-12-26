@@ -1,0 +1,62 @@
+{
+  "id": "airlock-seal",
+  "label": "外门气密 · 螺栓锁紧",
+  "image": "assets/minigame/airlock-seal.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "spots": [
+    {
+      "id": "bolt-1",
+      "shape": "circle",
+      "x": 332,
+      "y": 458,
+      "r": 62,
+      "order": 1,
+      "role": "bolt",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "bolt-2",
+      "shape": "circle",
+      "x": 706,
+      "y": 242,
+      "r": 62,
+      "order": 2,
+      "role": "bolt",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "bolt-3",
+      "shape": "circle",
+      "x": 706,
+      "y": 672,
+      "r": 62,
+      "order": 3,
+      "role": "bolt",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.24
+      }
+    }
+  ]
+}

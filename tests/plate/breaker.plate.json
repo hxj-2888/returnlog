@@ -1,0 +1,116 @@
+{
+  "id": "breaker",
+  "label": "电闸柜 · 加热管与拨钮",
+  "image": "assets/scene/v4/facility/breaker.webp",
+  "size": [
+    1024,
+    1024
+  ],
+  "crop": [
+    48,
+    24,
+    928,
+    928
+  ],
+  "spots": [
+    {
+      "id": "tube-1",
+      "shape": "rect",
+      "x": 648,
+      "y": 296,
+      "w": 168,
+      "h": 84,
+      "order": 1,
+      "role": "tube",
+      "band": [
+        56,
+        76
+      ],
+      "fx": {
+        "k": "lit",
+        "lit": 1.22
+      }
+    },
+    {
+      "id": "tube-2",
+      "shape": "rect",
+      "x": 648,
+      "y": 384,
+      "w": 168,
+      "h": 84,
+      "order": 2,
+      "role": "tube",
+      "band": [
+        56,
+        76
+      ],
+      "fx": {
+        "k": "lit",
+        "lit": 1.22
+      }
+    },
+    {
+      "id": "tube-3",
+      "shape": "rect",
+      "x": 648,
+      "y": 472,
+      "w": 168,
+      "h": 84,
+      "order": 3,
+      "role": "tube",
+      "band": [
+        48,
+        68
+      ],
+      "fx": {
+        "k": "lit",
+        "lit": 1.22
+      }
+    },
+    {
+      "id": "sw-1",
+      "shape": "rect",
+      "x": 332,
+      "y": 428,
+      "w": 80,
+      "h": 84,
+      "order": 4,
+      "role": "switch",
+      "fx": {
+        "k": "press",
+        "s": 0.92,
+        "lit": 1.18
+      }
+    },
+    {
+      "id": "sw-2",
+      "shape": "rect",
+      "x": 324,
+      "y": 576,
+      "w": 80,
+      "h": 84,
+      "order": 5,
+      "role": "switch",
+      "fx": {
+        "k": "press",
+        "s": 0.92,
+        "lit": 1.18
+      }
+    },
+    {
+      "id": "knob",
+      "shape": "circle",
+      "x": 900,
+      "y": 464,
+      "r": 38,
+      "order": 6,
+      "role": "knob",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.22
+      }
+    }
+  ]
+}

@@ -209,20 +209,21 @@
   /* 身份卡改为"先选后进"：点卡片只切换选中态（主页会同时锚亮船上对应舱室），
      真正的开局走「进入舱段」或双击卡片。卡片没有 #home-go 时（旧页面）保持点一下就开局。 */
   var picked = 'human';
-  var EXT_MODES = ['extract', 'escape', 'control', 'escort', 'boss', 'br'];
+  var EXT_MODES = ['expedition', 'extract', 'escape', 'control', 'escort', 'boss', 'br'];
   function isExtMode(m) { return EXT_MODES.indexOf(m) >= 0; }
   function groupOfMode(m) {
-    if (m === 'brawl' || m === 'bio') return 'arcade';
-    if (isExtMode(m)) return 'tactical';
+    if (m === 'bio') return 'arcade';
+    if (m === 'brawl' || isExtMode(m)) return 'tactical';
     return 'social';
   }
-  /* 对局模式（2026-11-22：经典局=trio 三形互认；盲鬼局=classic 四形互不相识；2026-12-21 新增三大分组与 5 个写实战术模式） */
+  /* 对局模式（2026-11-22：经典局=trio 三形互认；盲鬼局=classic 四形互不相识；2026-12-21 新增三大分组与写实战术模式） */
   var pickedGroup = 'social';
   var pickedSocialMode = 'trio';
-  var pickedArcadeRule = 'brawl';
-  var pickedTacticalMode = 'extract';
+  var pickedArcadeRule = 'bio';
+  var pickedTacticalMode = 'expedition';
   var pickedMode = 'trio';
-  var pickedBrawlDur = 90;
+  var pickedBrawlDur = 120;
+  var pickedCoreDur = 90;
   var pickedBrawlFog = 0;
   var pickedExtVis = 1;
 
@@ -258,15 +259,22 @@
     });
   }
 
+  function syncCoreDurUI() {
+    var box = $('home-core-dur');
+    if (!box) return;
+    box.hidden = (pickedMode !== 'brawl');
+    box.querySelectorAll('[data-core-dur]').forEach(function (x) {
+      x.classList.toggle('sel', String(pickedCoreDur) === x.getAttribute('data-core-dur'));
+    });
+  }
+
   function syncArcadeDurUI() {
     var durBox = $('home-brawl-dur');
     if (!durBox) return;
-    if (pickedMode !== 'bio' && pickedMode !== 'brawl') return;
+    if (pickedMode !== 'bio') return;
     var capEl = $('home-brawl-dur-cap');
-    if (capEl) capEl.textContent = pickedMode === 'bio' ? '生 化 模 式 · 存 活 时 长' : '人 鬼 大 战 · 存 活 时 长';
-    var defs = pickedMode === 'bio'
-      ? [{ d: '90', t: '90 秒', s: '速战节奏' }, { d: '120', t: '120 秒', s: '标准模式' }, { d: '150', t: '150 秒', s: '持久防守' }, { d: '0', t: '无尽守卫', s: '极限存活 · 击倒计数' }]
-      : [{ d: '60', t: '60 秒', s: '速战节奏' }, { d: '90', t: '90 秒', s: '标准模式' }, { d: '120', t: '120 秒', s: '持久防守' }, { d: '0', t: '无尽守卫', s: '极限存活 · 击倒计数' }];
+    if (capEl) capEl.textContent = '生 化 模 式 · 存 活 时 长';
+    var defs = [{ d: '90', t: '90 秒', s: '速战节奏' }, { d: '120', t: '120 秒', s: '标准模式' }, { d: '150', t: '150 秒', s: '持久防守' }, { d: '0', t: '无尽守卫', s: '极限存活 · 击倒计数' }];
     var btns = durBox.querySelectorAll('[data-brawl-dur]');
     var foundSel = false;
     btns.forEach(function (b, idx) {
@@ -306,6 +314,7 @@
       x.classList.toggle('sel', x.getAttribute('data-arcade-rule') === pickedArcadeRule);
     });
     syncArcadeDurUI();
+    syncCoreDurUI();
     syncExtVisUI();
     if (!silent) emitModeEvent(m);
   }
@@ -337,6 +346,13 @@
     var r = el.getAttribute('data-arcade-rule');
     if (r !== 'brawl' && r !== 'bio') return;
     applyMode(r);
+  }
+
+  function selectCoreDur(el) {
+    var d = el.getAttribute('data-core-dur');
+    if (d == null) return;
+    pickedCoreDur = parseInt(d, 10) || 0;
+    syncCoreDurUI();
   }
 
   function selectBrawlDur(el) {
@@ -432,8 +448,12 @@
     /* 模式与身份正交（2026-11-21）：mode 决定阵容（经典 4 形互不相识 / 结伴 3 形互认），
        role 决定玩家席位。旧入口 role='trio' 仍兼容（start 内部会兜成 trio 模式）。 */
     var md = mode || pickedMode || null;
-    if (window.SKV3 && window.SKV3.setBrawlDur) window.SKV3.setBrawlDur(pickedBrawlDur);
-    if (window.SKV3 && window.SKV3.setBrawlFog) window.SKV3.setBrawlFog(pickedBrawlFog);
+    if (window.SKV3 && window.SKV3.setBrawlDur) {
+      window.SKV3.setBrawlDur(md === 'brawl' ? pickedCoreDur : pickedBrawlDur);
+    }
+    if (window.SKV3 && window.SKV3.setBrawlFog) {
+      window.SKV3.setBrawlFog(md === 'brawl' ? pickedExtVis : pickedBrawlFog);
+    }
     var opts = isExtMode(md) ? { vis: (md === 'escape' ? 2 : pickedExtVis) } : undefined;
     if (window.SKV3) window.SKV3.start(role, roster, md, opts);
     setTimeout(function () { apply(); syncSettings(); }, 0);
@@ -451,6 +471,9 @@
     document.querySelectorAll('[data-mode]').forEach(function (el) {
       if (el.hasAttribute('data-arcade-rule')) return;
       el.addEventListener('click', function () { selectMode(el); });
+    });
+    document.querySelectorAll('[data-core-dur]').forEach(function (el) {
+      el.addEventListener('click', function () { selectCoreDur(el); });
     });
     document.querySelectorAll('[data-brawl-dur]').forEach(function (el) {
       el.addEventListener('click', function () { selectBrawlDur(el); });
@@ -492,9 +515,9 @@
     var ver = (window.SKVersion && (window.SKVersion.label || window.SKVersion.version)) || '返航录V2.5.4';
     var mode = pickedMode || 'classic';
     var vision = '经典';
-    if (mode === 'brawl' || mode === 'bio') {
+    if (mode === 'bio') {
       vision = pickedBrawlFog === 2 ? '迷雾版' : (pickedBrawlFog === 1 ? '正常版' : '明亮版');
-    } else if (isExtMode(mode)) {
+    } else if (mode === 'brawl' || isExtMode(mode)) {
       var ev = mode === 'escape' ? 2 : pickedExtVis;
       vision = ev === 2 ? '迷雾版' : (ev === 0 ? '明亮版' : '正常版');
     }
@@ -519,7 +542,7 @@
     var modeEl = $('fb-mode');
     if (modeEl) {
       var want = presetMode || meta.mode;
-      if (['classic', 'trio', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'boss', 'br', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
+      if (['classic', 'trio', 'expedition', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'boss', 'br', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
     }
     var metaEl = $('fb-meta');
     if (metaEl) {

@@ -1,0 +1,81 @@
+{
+  "id": "sterilize-chamber",
+  "label": "消毒循环 · 紫外压力手轮",
+  "image": "assets/minigame/sterilize-chamber.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "val-1",
+      "shape": "rect",
+      "x": 145,
+      "y": 449,
+      "w": 190,
+      "h": 190,
+      "order": 1,
+      "role": "valve",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "val-2",
+      "shape": "rect",
+      "x": 412,
+      "y": 449,
+      "w": 190,
+      "h": 190,
+      "order": 2,
+      "role": "valve",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "val-3",
+      "shape": "rect",
+      "x": 677,
+      "y": 449,
+      "w": 190,
+      "h": 190,
+      "order": 3,
+      "role": "valve",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "val-4",
+      "shape": "rect",
+      "x": 947,
+      "y": 449,
+      "w": 190,
+      "h": 190,
+      "order": 4,
+      "role": "valve",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    }
+  ]
+}

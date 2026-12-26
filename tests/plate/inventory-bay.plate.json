@@ -1,0 +1,57 @@
+{
+  "id": "inventory-bay",
+  "label": "库存盘点 · 货架条码扫描",
+  "image": "assets/minigame/inventory-bay.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "bay-1",
+      "shape": "rect",
+      "x": 110,
+      "y": 112,
+      "w": 1060,
+      "h": 86,
+      "order": 1,
+      "role": "deck"
+    },
+    {
+      "id": "bay-2",
+      "shape": "rect",
+      "x": 110,
+      "y": 262,
+      "w": 1060,
+      "h": 86,
+      "order": 2,
+      "role": "deck"
+    },
+    {
+      "id": "bay-3",
+      "shape": "rect",
+      "x": 110,
+      "y": 412,
+      "w": 1060,
+      "h": 86,
+      "order": 3,
+      "role": "deck"
+    },
+    {
+      "id": "bay-4",
+      "shape": "rect",
+      "x": 110,
+      "y": 562,
+      "w": 1060,
+      "h": 86,
+      "order": 4,
+      "role": "deck"
+    }
+  ]
+}

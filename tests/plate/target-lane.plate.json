@@ -1,0 +1,40 @@
+{
+  "id": "target-lane",
+  "label": "靶道 · 滑轨与亮带",
+  "image": "assets/minigame/target-lane.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "rail",
+      "shape": "rect",
+      "x": 590,
+      "y": 310,
+      "w": 100,
+      "h": 100,
+      "order": 1,
+      "role": "rail"
+    }
+  ],
+  "lanes": [
+    {
+      "x": 110,
+      "y": 260,
+      "w": 1060,
+      "h": 200,
+      "band": [
+        0.43,
+        0.57
+      ],
+      "period": 1.55
+    }
+  ]
+}

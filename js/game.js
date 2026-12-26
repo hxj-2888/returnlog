@@ -233,7 +233,7 @@
     loadImg('fx_supply_med','v4/facility/supply-med.webp');
     /* 通风管道口（2026-11-10 写实版）：千问出百叶风口贴图 + Blender 渲染 8 舱精灵，
        边圈按 PIPE_TINT 舱室配色；不再矢量直接画。冷启动未加载完时回退暗色矩形不留白。 */
-    for(const q of MAP.pipes) loadImg('pipe_'+q.room,'v4/facility/pipe-port-'+q.room+'.webp');
+    for(const q of MAP.pipes) loadImg('pipe_'+q.room,'v4/facility/pipe-port-'+(q.room==='airlock'?'engine':q.room)+'.webp');
     /* 监控台 / 电闸的贴图不再进运行时：它们的本体由 Blender 底图烘出来，
        面板与屏幕材质走 assets/scene/v4/tex/facility-*.png（见 tools/blender-ship.py）。
        assets/scene/v4/facility/monitor.png / breaker.png 保留为素材库。 */

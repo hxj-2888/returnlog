@@ -1,0 +1,39 @@
+{
+  "id": "thermal-coils",
+  "label": "温控面板 · 恒温转盘",
+  "image": "assets/minigame/thermal-coils.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/thermal-coils-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "global"
+  },
+  "spots": [
+    {
+      "id": "thermal-dial",
+      "shape": "circle",
+      "x": 542,
+      "y": 476,
+      "r": 192,
+      "order": 1,
+      "role": "dial",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.24
+      }
+    }
+  ]
+}

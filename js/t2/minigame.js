@@ -33,78 +33,78 @@
     '引擎组同步': { k:'plate', plate:'engine-sync', verb:'turn', use:'turbine', n:4,
       targetBands:[[120,175],[215,270],[60,115],[185,240]],
       color:'#F5A64A', hint:'转动四组黄铜涡轮盘，将指针停在绿色目标刻度带松手锁定' },
-    '温控面板': { k:'animHold', mode:'dwellBalance', sheet:'assets/minigame/thermal-coils-sheet.webp', band:[56, 76], dur:2.0, dwell:0.9, n:1,
-      btn:'按住调温 · 绿区稳住', color:'#3DC7F2', hint:'按住舞台或按钮调温，在绿色亮带内稳住 0.9 秒完成热平衡' },
-    '消毒循环': { k:'plate', plate:'sterilize-chamber', verb:'turn', use:'valve', n:4,
+    '温控面板': { k:'plate', plate:'thermal-coils', verb:'turn', use:'dial', n:1,
+      targetBands:[[115,185]],
+      color:'#3DC7F2', hint:'转动左侧重型调温转盘，将右侧温度指针稳在绿色恒温区锁定' },
+    '消毒循环': { k:'plate', plate:'sterilize-chamber', verb:'turn', use:'valve', n:4, seq:true,
       targetBands:[[110,170],[190,250],[80,140],[200,260]],
-      color:'#00E5B0', hint:'转动四枚紫外消毒手轮，将指针停在绿色刻度带松手锁定' },
+      color:'#00E5B0', hint:'按 1→2→3→4 顺序转动紫外消毒手轮，停在绿色刻度带松手锁定' },
 
     /* ---- 维修 · 电路板 / 扳手 ---- */
-    /* 2026-11-20 用户裁定：电路维修最多 5 处断口，取消「3 处锁死 × 2 组」的旧设计。
-       板数据里有 5 根真实电线，n 取满 5（不再靠重复组数加难）。 */
-    '电路维修': { k:'wire', n:5, color:'#E0574F',
-      hint:'直接操控面板图里的五处断线：点一头 → 再点另一头，接错不重置' },
-    '保险盘接线': { k:'wire', n:2, color:'#F0C674',
-      hint:'接回保险盘上的两处断线；接错不重置' },
+    '电路维修': { k:'plate', plate:'panel-fix-wide', verb:'drag', use:'part', n:4, color:'#E0574F',
+      hint:'将左侧红/蓝/黄/绿四枚接线端子拖入右侧对应颜色插座完成接线' },
+    '保险盘接线': { k:'wire', n:3, color:'#F0C674',
+      hint:'点断口一端再点另一端，直接将配电盘实线断口逐一焊通' },
     '零件车': { k:'plate', plate:'parts-cart', verb:'drag', use:'part', n:3,
       color:'#73A7FF', hint:'将左侧三件机械零件拖入右侧对应凹槽' },
-    '变压器换芯': { k:'plate', plate:'transformer-core', verb:'drag', use:'core', n:3, lockClick:true, cross:true,
+    '变压器换芯': { k:'plate', plate:'transformer-core', verb:'drag', use:'core', n:3, lockClick:true,
       color:'#B07CFF', hint:'将左侧电芯拖入右侧横向卡槽，再点击「锁紧卡爪」完成固定' },
-    '工具台': { k:'plate', plate:'tool-rack', verb:'drag', use:'tool', n:3,
-      color:'#5AD1C0', hint:'将左侧三件工具拖回右侧对应的挂架槽位' },
+    '外门气密': { k:'plate', plate:'airlock-seal', verb:'turn', use:'bolt', n:3, deg:270,
+      color:'#7FD3F0', hint:'按住气闸外门三枚六角气压螺栓绕圈旋紧完成气密锁定' },
     '工作台': { k:'plate', plate:'armory-bench', verb:'turn', use:'bolt', n:3, deg:270,
       color:'#F5A64A', hint:'按住枪械机匣上的三枚六角螺栓绕圈拧紧' },
 
     /* ---- 生态 · 通风与补液 ---- */
-    '氧气循环': { k:'multiLever', sheet:'assets/minigame/oxygen-vents-anim-sheet.webp', n:4,
-      dirs:['up','up','up','up'], band:[62,84], dwell:0.45,
-      color:'#57DB70', hint:'高难 · 逐一向上拖动 4 组通风拉杆，在绿色气流域稳住 0.45 秒释放氧气' },
-    '培养罐补液': { k:'animHold', mode:'multiStage', sheet:'assets/minigame/tank-fill-sheet.webp', bands:[[28,44],[56,72],[82,95]], dur:2.6, n:3,
-      btn:'按住注液 · 分档松手', color:'#00E5B0', hint:'三档配合注液：按住注入并在每档绿区松手锁定（30% → 65% → 90%）' },
+    '氧气循环': { k:'plate', plate:'oxygen-vents', verb:'slide', use:'vent', n:4,
+      dirs:['up','up','up','up'], band:[62,82], dwell:0.45, spring:true,
+      color:'#57DB70', hint:'高难 · 顶住气压阻力上推四根通风拉杆，在绿色目标框内稳住 0.45 秒锁定' },
+    '培养罐补液': { k:'plate', plate:'tank-fill', verb:'holdBand', use:'valve', n:3, band:[62,82], dur:2.0,
+      color:'#00E5B0', hint:'长按三座培养罐下方注液阀蓄力，待营养液升至绿色刻度带时松手停注' },
 
     /* ---- 医疗 · 医疗箱 / 无人机 ---- */
-    '药柜': { k:'multiLever', sheet:'assets/minigame/med-case-anim-sheet.webp', n:3,
-      dirs:['up','up','up'],
-      color:'#5AD1C0', hint:'逐一向上拖动 3 枚金属锁扣推到底解锁医疗药柜' },
+    '药柜': { k:'plate', plate:'med-case', verb:'slide', use:'latch', n:3,
+      dirs:['up','up','up'], band:[68,88],
+      color:'#5AD1C0', hint:'依次向上推起三枚实体金属锁扣，推入顶部绿色解锁框瞬间弹锁' },
     '手术台校准': { k:'plate', plate:'surgery-cal', verb:'drag', use:'probe', n:3, lockClick:true,
       color:'#00E5B0', hint:'将左侧探针拖入右侧同形底座，再点击「锁紧卡爪」完成校准' },
     '餐台清洁': { k:'plate', plate:'galley-clean', verb:'scrub', use:'dish', n:5,
       color:'#F5A64A', hint:'按住鼠标在五个餐盘油污上来回擦拭，起泡擦净全部污渍' },
-    '配餐台盘点': { k:'plate', plate:'galley-ration', verb:'drag', use:'pack', n:3, cross:true,
-      color:'#F0C674', hint:'将左侧三份真空餐盒拖入右侧 1/2/3 号保温槽完成配餐' },
+    '配餐台盘点': { k:'plate', plate:'galley-ration', verb:'tapSeq', use:'pack', n:3,
+      color:'#F0C674', hint:'按 1→2→3 编号顺序点击左侧真空餐盒完成清点出餐' },
 
     /* ---- 娱乐 · 全息桌与点唱机 ---- */
-    '娱乐桌': { k:'plate', plate:'rec-board', verb:'drag', use:'puck', n:3, cross:true,
+    '娱乐桌': { k:'plate', plate:'rec-board', verb:'drag', use:'puck', n:3,
       color:'#E052CC', hint:'将左侧三枚霓虹全息圆盘拖入右侧对应彩环槽位' },
-    '点唱机': { k:'animHold', mode:'beatGate', sheet:'assets/minigame/jukebox-panel-anim-sheet.webp', band:[54, 80], dur:1.5, n:4,
-      btn:'节拍抓拍 · 绿区点按', color:'#B07CFF', hint:'音柱自动扫频，进入绿色音准区时点按舞台或按钮锁定 4 轨' },
+    '点唱机': { k:'plate', plate:'jukebox-panel', verb:'slide', use:'key', n:4,
+      dirs:['up','up','up','up'], bands:[[42,60],[68,86],[34,52],[58,76]], dwell:0.2,
+      color:'#B07CFF', hint:'将四根实体均衡器推子分别推入各自高度的绿色音准框内调音' },
 
     /* ---- 监控 · 监控墙与操作台 ---- */
     '监控墙重连': { k:'plate', plate:'cam-wall', verb:'turn', use:'channel', n:4,
       targetBands:[[130,190],[210,270],[70,130],[170,230]], staticNoise:true,
       color:'#3DC7F2', hint:'转动四枚调频旋钮至绿色刻度带，消除上方监控屏雪花噪点' },
-    '操作台': { k:'multiLever', sheet:'assets/minigame/bridge-console-anim-sheet.webp', n:5,
-      dirs:['up','down','up','down','up'],
-      color:'#73A7FF', hint:'按箭头方向逐一上下拨动 5 路重型拨杆激活监控操作台' },
-    '录像归档': { k:'plate', plate:'archive-desk', verb:'drag', use:'tape', n:3, cross:true,
-      color:'#5AD1C0', hint:'按住左侧带「拖」标的录像带，沿虚线拖入右侧归档插槽' },
+    '操作台': { k:'plate', plate:'bridge-console', verb:'slide', use:'key', n:5,
+      dirs:['down','up','down','down','up'],
+      color:'#73A7FF', hint:'按槽位方向依次拨动五路实体金属拨杆，拨到底清脆锁定' },
+    '录像归档': { k:'plate', plate:'archive-desk', verb:'hold', use:'tape', n:3, hold:0.75,
+      color:'#5AD1C0', hint:'长按三盘监控录像带直至读取进度充满，完成归档备份' },
 
     /* ---- 军械 · 弹药箱 ---- */
-    '弹药清点': { k:'multiLever', sheet:'assets/minigame/ammo-load-anim-sheet.webp', n:5,
-      dirs:['down','down','down','down','down'],
-      color:'#F0C674', hint:'逐一向下拖动 5 发黄铜子弹推杆压入弹匣锁紧' },
+    '弹药清点': { k:'plate', plate:'ammo-load', verb:'slide', use:'round', n:5,
+      dirs:['down','down','down','down','down'], band:[8,28], seq:true,
+      color:'#F0C674', hint:'按 1→2→3→4→5 顺序逐一向下压到底部绿色锁槽完成装弹' },
     '靶道校准': { k:'plate', plate:'target-lane', verb:'aim', n:4,
       color:'#E0574F', hint:'准星扫进亮带时点击，连中 4 次；脱靶不扣进度' },
 
     /* ---- 仓储 · 舱门板与货位 ---- */
     '库存盘点': { k:'plate', plate:'inventory-bay', verb:'scan', use:'deck', n:4, stamp:'已入库 ✓',
       color:'#F5A64A', hint:'拖住激光扫描条上下扫过四层条码货架完成库存盘点' },
-    '货架校准': { k:'multiLever', sheet:'assets/minigame/shelf-hydraulic-anim-sheet.webp', n:4,
-      dirs:['up','down','up','down'], band:[46, 68], dwell:0.45,
-      color:'#F0C674', hint:'高难 · 按箭头方向拖动 4 组液压调平杆，在绿色居中区稳住 0.45 秒完成校准' },
-    '货箱封条': { k:'multiLever', sheet:'assets/minigame/cargo-seal-anim-sheet.webp', n:4,
-      dirs:['down','down','down','down'],
-      color:'#F0C674', hint:'逐一向下拉动 4 道磁力封条到底部锁紧' },
+    '舱压均衡': { k:'plate', plate:'airlock-pressure', verb:'turn', use:'valve', n:4,
+      targetBands:[[120,175],[215,270],[60,115],[185,240]],
+      color:'#F0C674', hint:'转动四组气闸减压手轮，将对应气压表指针稳在绿色安全区锁定' },
+    '货箱封条': { k:'plate', plate:'cargo-seal', verb:'slide', use:'seal', n:4,
+      dirs:['down','down','down','down'], band:[8,28], lockClick:true,
+      color:'#F0C674', hint:'向下拉动磁力封条卡扣到底部绿槽，再点击「扣锁」完成封箱' },
     '出库扫描': { k:'plate', plate:'outbound-scan', verb:'scan', use:'tag', n:4, stamp:'已出库 ✓',
       color:'#73A7FF', hint:'按住激光扫描条上下扫过货箱上的四个电子标签完成核验' }
   };
@@ -131,10 +131,9 @@
      DOM 里 open=true、元素也 visible，但玩家一个字都看不见（2026-11-05 实测）。
      仍低于设置面板（10010）与复盘（10005）：那两层是模态，该压住小游戏。 */
   #mg{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;
-    background:rgba(3,6,11,.62);font-family:system-ui,"Microsoft YaHei",sans-serif}
+    background:#05080D;font-family:system-ui,"Microsoft YaHei",sans-serif}
   #mg.on{display:flex}
-  /* 2026-11-19 晚用户裁定：板图直接占满整张屏幕，不再露出背后的铁板与外框；
-     HUD 改为浮层（顶部标题+步骤、时间提示在任务栏上方、底部提示与中断）。 */
+  /* 纯净全屏舞台：无磨砂玻璃、无圆角边框，16:9 板图直接 100% 铺满屏幕 */
   #mg .card{position:relative;width:100vw;height:100vh;border:0;border-radius:0;
     background:#05080D;display:block;overflow:hidden;color:#DDE3EC;box-shadow:none}
   #mg .hd{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;
@@ -156,7 +155,7 @@
   #mg .ft{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;
     justify-content:space-between;align-items:center;padding:8px 14px;border:0;font-size:11px;
     color:#C9D3E0;background:linear-gradient(rgba(5,8,13,0),rgba(5,8,13,.82))}
-  #mg button{background:#1D2530;color:#DDE3EC;border:1px solid #313B4B;border-radius:8px;
+  #mg button{background:#101722;color:#DDE3EC;border:1px solid rgba(127,211,240,.35);border-radius:2px;
     padding:6px 12px;font-size:12px;font-family:inherit;cursor:pointer}
   #mg button:hover{border-color:#F0C674;color:#F0C674}
   #mg .wire{position:relative;display:flex;justify-content:space-between;gap:40px;width:68%;height:180px}
@@ -217,7 +216,7 @@
   #mg .arm{transition:transform .06s linear;transform-origin:63px 116px}
   #mg .spark{opacity:0}#mg .fire .spark{opacity:1}
   /* 图内要素板：两层都引用同一张图，断口是面层的 mask，不是新增线条 */
-  #mg .plate-wrap{position:relative;width:min(330px,84%);aspect-ratio:1/1;flex:0 0 auto;
+  #mg .plate-wrap{position:relative;flex:0 0 auto;
     overflow:hidden;background:transparent}
   #mg .plate-svg{display:block;width:100%;height:100%}
   #mg .plate-under{filter:blur(7px) brightness(.34) saturate(.7)}
@@ -225,17 +224,27 @@
   #mg .ember-hit{cursor:pointer}
   @keyframes mghalo{0%{transform:scale(1);opacity:.5}70%{opacity:.12}100%{transform:scale(2.4);opacity:0}}
   #mg .plate-halo{transform-box:fill-box;transform-origin:center;animation:mghalo 1.7s ease-out infinite}
-  #mg button.plate-peek{position:absolute;right:14px;bottom:52px;z-index:7;padding:4px 10px;font-size:11px}
+  #mg button.plate-peek{display:none}
   /* 图内任务热点（js/t2/plate-task.js）：点击层盖在贴图上，坐标是百分比；
      洞的收缩交给 .spot-hole 的过渡，原图像素自己长回来 */
   #mg .plate-spots{position:absolute;inset:0}
-  #mg .pspot{position:absolute;border-radius:10px;background:transparent;cursor:pointer;
-    transition:background .15s,box-shadow .18s}
-  #mg .pspot:hover{background:rgba(240,198,116,.08);box-shadow:inset 0 0 0 1px rgba(240,198,116,.38)}
-  #mg .pspot.next{box-shadow:0 0 0 1.5px rgba(90,209,192,.65);animation:mgpulse 1.1s ease-in-out infinite}
-  #mg .pspot.done{pointer-events:none;box-shadow:none}
-  #mg .pspot.phold.holding{box-shadow:0 0 16px rgba(240,198,116,.35);animation:mgpulse .65s ease-in-out infinite}
-  #mg .pspot.phold.inband{box-shadow:0 0 18px rgba(90,220,160,.75)}
+  #mg .pspot{position:absolute;border-radius:3px;background:transparent;cursor:pointer;
+    box-sizing:border-box;transition:background .15s,box-shadow .18s,border-color .18s}
+  /* 复用飞船地图同源视觉语言（render.js #FF4B3E 信号红脉冲边框）：待交互按键/部件自带呼吸红边提示 */
+  @keyframes mgRedPulse{
+    0%,100%{border-color:rgba(255,75,62,.36);box-shadow:0 0 6px rgba(255,75,62,.18),inset 0 0 6px rgba(255,75,62,.08)}
+    50%{border-color:rgba(255,75,62,.92);box-shadow:0 0 16px rgba(255,75,62,.48),inset 0 0 10px rgba(255,75,62,.20)}
+  }
+  #mg .pspot:not(.done):not(.idle):not(.pscan-tag):not(.pscrub-spot):not(.paim){
+    border:1.5px solid rgba(255,75,62,.68);
+    animation:mgRedPulse 1.15s ease-in-out infinite}
+  #mg .pspot:not(.done):hover{background:rgba(255,75,62,.10);border-color:#FF6B5E;
+    box-shadow:0 0 18px rgba(255,75,62,.55),inset 0 0 10px rgba(255,75,62,.22)}
+  #mg .pspot.next{border:2px solid #FF4B3E;animation:mgRedPulse .75s ease-in-out infinite}
+  #mg .pspot.dragging,#mg .pspot.holding{animation:none;border-color:rgba(240,198,116,.88);
+    box-shadow:0 0 16px rgba(240,198,116,.38)}
+  #mg .pspot.done{pointer-events:none;border-color:transparent !important;box-shadow:none !important;animation:none !important}
+  #mg .pspot.phold.inband{border-color:#5ADCA0;box-shadow:0 0 18px rgba(90,220,160,.75)}
   #mg .plate-anim-bg{position:absolute;inset:0;background-repeat:no-repeat;opacity:.28;pointer-events:none;mix-blend-mode:screen}
   @keyframes spotpop{0%{transform:scale(.6);opacity:.95}100%{transform:scale(1.65);opacity:0}}
   @keyframes spotburst{0%{transform:scale(.4);opacity:.7}100%{transform:scale(1.9);opacity:0}}
@@ -254,14 +263,10 @@
   #mg .pmoved image{transition:filter .35s ease}
   #mg .pglow{filter:blur(7px);animation:mgGlow .9s ease-out forwards}
   @keyframes mgGlow{0%{opacity:0}45%{opacity:.5}100%{opacity:.24}}
-  /* 六动词的公共反馈：编号徽章 / 拖动 / 亮带 / 准星 / 顺序点错 */
+  /* 去掉每个零件上贴“拖”字的廉价狗皮膏药标签，改为干净的悬停与拖动光边 */
   #mg .pspot.pdrag{cursor:grab;touch-action:none}
   #mg .pspot.pdrag.dragging{cursor:grabbing;z-index:3}
-  #mg .pspot.pdrag:not(.done)::after{content:"拖";position:absolute;right:3px;top:3px;
-    padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.5px;
-    background:rgba(10,16,24,.86);color:var(--mg-accent);border:1px solid var(--mg-accent);
-    pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.6)}
-  #mg .pspot.pdrag.dragging::after{opacity:0}
+  #mg .pspot.pdrag:not(.done):hover{box-shadow:inset 0 0 0 1.5px rgba(127,211,240,.65)}
   #mg .ptarget.snap{border-color:#5ADCA0;background:rgba(90,220,160,.18);box-shadow:0 0 18px rgba(90,220,160,.55)}
   #mg .drag-guide{stroke-dasharray:6 5;animation:mgguide .8s linear infinite;pointer-events:none}
   @keyframes mgguide{to{stroke-dashoffset:-22}}
@@ -271,11 +276,11 @@
   #mg .pscan-beam{position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;
     background:linear-gradient(90deg,transparent,#3DC7F2 12%,#9DF4FF 50%,#3DC7F2 88%,transparent);
     box-shadow:0 0 14px #3DC7F2,0 0 28px rgba(61,199,242,.65);pointer-events:none}
-  #mg .pscan-grip{position:relative;padding:2px 10px;border-radius:10px;font-size:10px;font-weight:700;
+  #mg .pscan-grip{position:relative;padding:2px 10px;border-radius:2px;font-size:10px;font-weight:700;
     background:rgba(10,20,30,.92);color:#9DF4FF;border:1px solid #3DC7F2;
     box-shadow:0 0 10px rgba(61,199,242,.45);letter-spacing:.5px;user-select:none}
   #mg .pscan-tag{position:absolute;pointer-events:none;box-sizing:border-box;
-    border:1.5px solid rgba(115,167,255,.55);border-radius:6px;transition:border-color .18s,background .18s}
+    border:1.5px solid rgba(115,167,255,.55);border-radius:2px;transition:border-color .18s,background .18s}
   #mg .pscan-tag.scanning{border-color:#9DF4FF;background:rgba(61,199,242,.18);box-shadow:0 0 14px rgba(61,199,242,.45)}
   #mg .pscan-tag.done{border-color:#5ADCA0;background:rgba(90,220,160,.14)}
   #mg .pscan-prog{position:absolute;left:0;bottom:0;height:4px;background:#3DC7F2;width:0;transition:width .04s linear}
@@ -302,9 +307,9 @@
   #mg .pdrag-lock-btn:hover{background:#243242;color:#5ADCA0;border-color:#5ADCA0}
   #mg .pspot.pturn{cursor:grab;touch-action:none}
   #mg .pspot.pturn.dragging{cursor:grabbing;z-index:4}
-  #mg .pturn-deg{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);
-    padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;white-space:nowrap;
-    background:rgba(8,14,22,.88);color:var(--mg-accent);border:1px solid rgba(240,198,116,.45);pointer-events:none}
+  #mg .pturn-deg{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);
+    padding:1px 6px;border-radius:2px;font-size:10px;font-weight:600;white-space:nowrap;
+    background:rgba(8,14,22,.82);color:var(--mg-accent);border:1px solid rgba(127,211,240,.35);pointer-events:none}
   #mg .pspot.pturn.done .pturn-deg{color:#5ADCA0;border-color:#5ADCA0}
   #mg .pscrub-layer{position:absolute;inset:0;cursor:none;touch-action:none;z-index:5}
   #mg .pscrub-cloth{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
@@ -395,6 +400,10 @@
       api.done = true;
       if (api.raf) cancelAnimationFrame(api.raf);
       if (api.anim) cancelAnimationFrame(api.anim);
+      if (api.cleanups && api.cleanups.length) {
+        api.cleanups.forEach(function (fn) { try { fn(); } catch (_) {} });
+        api.cleanups.length = 0;
+      }
     }
     api = null;
     if (node) node.classList.remove('on', 'near-done', 'done-surge');
@@ -441,7 +450,6 @@
       return;
     }
     node.querySelector('#mg-tm').textContent = '保底 ' + Math.ceil(left) + 's';
-    node.querySelector('#mg-p').style.width = Math.min(100, el2 / api.limit * 100).toFixed(1) + '%';
     api.raf = requestAnimationFrame(tick);
   }
   /* 步骤进度：让玩家随时知道「还差几步」。total 由各玩法自己定。 */
@@ -516,8 +524,11 @@
     /* 与 plate-task 同一口径：整块板图完整装进屏幕（contain），上下让出 HUD 浮层高度。
        cover 会把 crop 放大推出屏幕，断口/线头就落到看不见的地方（2026-11-20 用户裁定改回）。 */
     const cw = crop[2], ch = crop[3];
-    const availW = (bd.clientWidth || 720) - 16, availH = (bd.clientHeight || 440) - 128;
-    const sc = Math.min(availW / cw, availH / ch);
+    const availW = bd.clientWidth || global.innerWidth || 1280;
+    const availH = bd.clientHeight || global.innerHeight || 720;
+    const viewRatio = availW / Math.max(1, availH);
+    const useCover = (cw / ch) >= 1.5 && viewRatio >= 1.25 && viewRatio <= 2.35;
+    const sc = useCover ? Math.max(availW / cw, availH / ch) : Math.min(availW / cw, availH / ch);
     wrap.style.width = (cw * sc).toFixed(1) + 'px';
     wrap.style.height = (ch * sc).toFixed(1) + 'px';
     wrap.style.aspectRatio = cw + ' / ' + ch;
@@ -1156,7 +1167,7 @@
     const task = (opts.label && TASKS[opts.label]) || null;
     api = {
       done: false, raf: 0, anim: 0, kind: kind, tier: tier, label: opts.label || null,
-      cfg: task || {},
+      cfg: task || {}, cleanups: [],
       limit: Math.max(3, opts.fallback || (task && task.fallback) ||
         FALLBACK[tier] || FALLBACK.normal),
       t0: performance.now(), onDone: opts.onDone, onCancel: opts.onCancel
@@ -1179,6 +1190,7 @@
       if (plate && P && P.build) {
         const host = {
           el: el, cfg: cfg, setProg: setProg, settle: settle, tip: tip, api: api,
+          onCleanup: function (fn) { if (api && api.cleanups) api.cleanups.push(fn); },
           fallback: function () {
             if (api && api.done) return;
             bd.innerHTML = '';

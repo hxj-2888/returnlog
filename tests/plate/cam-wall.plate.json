@@ -1,0 +1,81 @@
+{
+  "id": "cam-wall",
+  "label": "监控墙重连 · 旋钮调频",
+  "image": "assets/minigame/cam-wall.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "dial-1",
+      "shape": "rect",
+      "x": 93,
+      "y": 429,
+      "w": 184,
+      "h": 184,
+      "order": 1,
+      "role": "channel",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "dial-2",
+      "shape": "rect",
+      "x": 395,
+      "y": 429,
+      "w": 184,
+      "h": 184,
+      "order": 2,
+      "role": "channel",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "dial-3",
+      "shape": "rect",
+      "x": 699,
+      "y": 429,
+      "w": 184,
+      "h": 184,
+      "order": 3,
+      "role": "channel",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "dial-4",
+      "shape": "rect",
+      "x": 1003,
+      "y": 429,
+      "w": 184,
+      "h": 184,
+      "order": 4,
+      "role": "channel",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 240,
+        "lit": 1.2
+      }
+    }
+  ]
+}

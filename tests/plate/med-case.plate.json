@@ -1,0 +1,81 @@
+{
+  "id": "med-case",
+  "label": "药柜 · 三枚金属锁扣",
+  "image": "assets/minigame/med-case.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/med-case-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "mlatch-1",
+      "shape": "rect",
+      "x": 440,
+      "y": 78,
+      "w": 180,
+      "h": 710,
+      "order": 1,
+      "role": "latch",
+      "band": [
+        68,
+        88
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.24,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "mlatch-2",
+      "shape": "rect",
+      "x": 710,
+      "y": 78,
+      "w": 180,
+      "h": 710,
+      "order": 2,
+      "role": "latch",
+      "band": [
+        68,
+        88
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.24,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "mlatch-3",
+      "shape": "rect",
+      "x": 980,
+      "y": 78,
+      "w": 180,
+      "h": 710,
+      "order": 3,
+      "role": "latch",
+      "band": [
+        68,
+        88
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.24,
+        "lit": 1.24
+      }
+    }
+  ]
+}

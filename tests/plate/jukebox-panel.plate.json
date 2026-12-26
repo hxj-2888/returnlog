@@ -1,0 +1,100 @@
+{
+  "id": "jukebox-panel",
+  "label": "点唱机 · 均衡器调音",
+  "image": "assets/minigame/jukebox-panel.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/jukebox-panel-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "eq-1",
+      "shape": "rect",
+      "x": 365,
+      "y": 90,
+      "w": 145,
+      "h": 720,
+      "order": 1,
+      "role": "key",
+      "band": [
+        52,
+        72
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.22,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "eq-2",
+      "shape": "rect",
+      "x": 605,
+      "y": 90,
+      "w": 145,
+      "h": 720,
+      "order": 2,
+      "role": "key",
+      "band": [
+        52,
+        72
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.22,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "eq-3",
+      "shape": "rect",
+      "x": 848,
+      "y": 90,
+      "w": 145,
+      "h": 720,
+      "order": 3,
+      "role": "key",
+      "band": [
+        52,
+        72
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.22,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "eq-4",
+      "shape": "rect",
+      "x": 1092,
+      "y": 90,
+      "w": 145,
+      "h": 720,
+      "order": 4,
+      "role": "key",
+      "band": [
+        52,
+        72
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.22,
+        "lit": 1.24
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "id": "ammo-load",
+  "label": "弹药清点 · 五路装填",
+  "image": "assets/minigame/ammo-load.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/ammo-load-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "round-1",
+      "shape": "rect",
+      "x": 195,
+      "y": 95,
+      "w": 160,
+      "h": 680,
+      "order": 1,
+      "role": "round",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "round-2",
+      "shape": "rect",
+      "x": 457,
+      "y": 95,
+      "w": 160,
+      "h": 680,
+      "order": 2,
+      "role": "round",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "round-3",
+      "shape": "rect",
+      "x": 720,
+      "y": 95,
+      "w": 160,
+      "h": 680,
+      "order": 3,
+      "role": "round",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "round-4",
+      "shape": "rect",
+      "x": 983,
+      "y": 95,
+      "w": 160,
+      "h": 680,
+      "order": 4,
+      "role": "round",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "round-5",
+      "shape": "rect",
+      "x": 1245,
+      "y": 95,
+      "w": 160,
+      "h": 680,
+      "order": 5,
+      "role": "round",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "id": "galley",
+  "label": "餐台 · 托盘与餐具",
+  "image": "assets/scene/v4/facility/galley.webp",
+  "size": [
+    1024,
+    1024
+  ],
+  "crop": [
+    93,
+    107,
+    853,
+    827
+  ],
+  "skin": "dirty",
+  "spots": [
+    {
+      "id": "tray-1",
+      "shape": "rect",
+      "x": 580,
+      "y": 207,
+      "w": 173,
+      "h": 91,
+      "order": 1,
+      "role": "dish",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "tray-2",
+      "shape": "rect",
+      "x": 580,
+      "y": 300,
+      "w": 173,
+      "h": 107,
+      "order": 2,
+      "role": "dish",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "sink",
+      "shape": "rect",
+      "x": 420,
+      "y": 487,
+      "w": 200,
+      "h": 147,
+      "order": 3,
+      "role": "dish",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "cup-utensil",
+      "shape": "rect",
+      "x": 180,
+      "y": 460,
+      "w": 107,
+      "h": 120,
+      "order": 4,
+      "role": "dish",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "cup-metal",
+      "shape": "rect",
+      "x": 287,
+      "y": 493,
+      "w": 80,
+      "h": 107,
+      "order": 5,
+      "role": "dish",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.2
+      }
+    }
+  ]
+}

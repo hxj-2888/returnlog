@@ -1,0 +1,121 @@
+{
+  "id": "supply-ammo",
+  "label": "弹药清点 · 逐颗点按",
+  "image": "assets/scene/v4/facility/supply-ammo.webp",
+  "size": [
+    512,
+    512
+  ],
+  "crop": [
+    50,
+    120,
+    412,
+    340
+  ],
+  "skin": "dirty",
+  "spots": [
+    {
+      "id": "ammo-1",
+      "shape": "rect",
+      "x": 88,
+      "y": 235,
+      "w": 44,
+      "h": 150,
+      "role": "bullet",
+      "order": 1,
+      "fx": {
+        "k": "press",
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "ammo-2",
+      "shape": "rect",
+      "x": 147,
+      "y": 235,
+      "w": 44,
+      "h": 150,
+      "role": "bullet",
+      "order": 2,
+      "fx": {
+        "k": "press",
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "ammo-3",
+      "shape": "rect",
+      "x": 206,
+      "y": 235,
+      "w": 44,
+      "h": 150,
+      "role": "bullet",
+      "order": 3,
+      "fx": {
+        "k": "press",
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "ammo-4",
+      "shape": "rect",
+      "x": 265,
+      "y": 235,
+      "w": 44,
+      "h": 150,
+      "role": "bullet",
+      "order": 4,
+      "fx": {
+        "k": "press",
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "ammo-5",
+      "shape": "rect",
+      "x": 324,
+      "y": 235,
+      "w": 44,
+      "h": 150,
+      "role": "bullet",
+      "order": 5,
+      "fx": {
+        "k": "press",
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "ammo-6",
+      "shape": "rect",
+      "x": 383,
+      "y": 235,
+      "w": 44,
+      "h": 150,
+      "role": "bullet",
+      "order": 6,
+      "fx": {
+        "k": "press",
+        "lit": 1.25,
+        "glow": true
+      }
+    }
+  ],
+  "lanes": [
+    {
+      "x": 70,
+      "y": 155,
+      "w": 372,
+      "h": 190,
+      "band": [
+        0.55,
+        0.67
+      ],
+      "period": 1.55
+    }
+  ]
+}

@@ -29,13 +29,67 @@
   'use strict';
 
   var plates = {
+    'thermal-coils': {
+      id: 'thermal-coils',
+      label: '温控面板 · 恒温转盘',
+      image: 'assets/minigame/thermal-coils.webp',
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/thermal-coils-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'global' },
+      spots: [
+        { id: 'thermal-dial', shape: 'circle', x: 542, y: 476, r: 192, order: 1, role: 'dial', fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.24 } }
+      ]
+    },
+
+    'tank-fill': {
+      id: 'tank-fill',
+      label: '培养罐补液 · 三联注液阀',
+      image: 'assets/minigame/tank-fill.webp',
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/tank-fill-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
+      spots: [
+        { id: 'tank-v1', shape: 'circle', x: 388, y: 716, r: 92, order: 1, role: 'valve', animBox: { x: 240, y: 40, w: 380, h: 785 }, fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.25 } },
+        { id: 'tank-v2', shape: 'circle', x: 800, y: 716, r: 92, order: 2, role: 'valve', animBox: { x: 645, y: 40, w: 355, h: 785 }, fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.25 } },
+        { id: 'tank-v3', shape: 'circle', x: 1212, y: 716, r: 92, order: 3, role: 'valve', animBox: { x: 1025, y: 40, w: 355, h: 785 }, fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.25 } }
+      ]
+    },
+
+    'airlock-pressure': {
+      id: 'airlock-pressure',
+      label: '舱压均衡 · 阀门校准',
+      image: 'assets/minigame/airlock-pressure.webp',
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/airlock-pressure-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
+      spots: [
+        { id: 'valve-1', shape: 'circle', x: 224, y: 552, r: 108, order: 1, role: 'valve', animBox: { x: 96, y: 215, w: 266, h: 465 }, fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.24 } },
+        { id: 'valve-2', shape: 'circle', x: 528, y: 552, r: 108, order: 2, role: 'valve', animBox: { x: 404, y: 215, w: 256, h: 465 }, fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.24 } },
+        { id: 'valve-3', shape: 'circle', x: 1072, y: 552, r: 108, order: 3, role: 'valve', animBox: { x: 944, y: 215, w: 256, h: 465 }, fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.24 } },
+        { id: 'valve-4', shape: 'circle', x: 1376, y: 552, r: 108, order: 4, role: 'valve', animBox: { x: 1238, y: 215, w: 266, h: 465 }, fx: { k: 'turn', clip: 'circle', deg: 180, lit: 1.24 } }
+      ]
+    },
+
+    'airlock-seal': {
+      id: 'airlock-seal',
+      label: '外门气密 · 螺栓锁紧',
+      image: 'assets/minigame/airlock-seal.webp',
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      spots: [
+        { id: 'bolt-1', shape: 'circle', x: 332, y: 458, r: 62, order: 1, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: 270, lit: 1.24 } },
+        { id: 'bolt-2', shape: 'circle', x: 706, y: 242, r: 62, order: 2, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: 270, lit: 1.24 } },
+        { id: 'bolt-3', shape: 'circle', x: 706, y: 672, r: 62, order: 3, role: 'bolt', fx: { k: 'turn', clip: 'circle', deg: 270, lit: 1.24 } }
+      ]
+    },
+
     /* ---------- 电路板：仍是「直接接图里的线」 ---------- */
     'panel-fix': {
       id: 'panel-fix',
       label: '电路维修 · 断线重接',
       image: 'assets/minigame/panel-fix.webp',
       size: [1024, 1024],
-      crop: [357, 504, 379, 379],
+      crop: [210, 504, 674, 379],
       cut: { w: 21, h: 40 },
       ember: { r: 6.1, hit: 24 },
       wires: [
@@ -356,13 +410,14 @@
       id: 'cargo-seal',
       label: '货箱封条 · 磁力锁扣',
       image: 'assets/minigame/cargo-seal.webp',
-      size: [1024, 1024],
-      crop: [0, 120, 1024, 784],
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/cargo-seal-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
       spots: [
-        { id: 'seal-1', shape: 'rect', x: 46, y: 365, w: 120, h: 290, order: 1, role: 'seal', fx: { k: 'press', lit: 1.25, glow: true } },
-        { id: 'seal-2', shape: 'rect', x: 312, y: 365, w: 120, h: 290, order: 2, role: 'seal', fx: { k: 'press', lit: 1.25, glow: true } },
-        { id: 'seal-3', shape: 'rect', x: 574, y: 365, w: 120, h: 290, order: 3, role: 'seal', fx: { k: 'press', lit: 1.25, glow: true } },
-        { id: 'seal-4', shape: 'rect', x: 836, y: 365, w: 120, h: 290, order: 4, role: 'seal', fx: { k: 'press', lit: 1.25, glow: true } }
+        { id: 'seal-1', shape: 'rect', x: 295, y: 120, w: 140, h: 680, order: 1, role: 'seal', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } },
+        { id: 'seal-2', shape: 'rect', x: 585, y: 120, w: 140, h: 680, order: 2, role: 'seal', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } },
+        { id: 'seal-3', shape: 'rect', x: 875, y: 120, w: 140, h: 680, order: 3, role: 'seal', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } },
+        { id: 'seal-4', shape: 'rect', x: 1165, y: 120, w: 140, h: 680, order: 4, role: 'seal', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } }
       ]
     },
     'outbound-scan': {
@@ -370,7 +425,7 @@
       label: '出库扫描 · 激光识读',
       image: 'assets/minigame/outbound-scan.webp',
       size: [1024, 1024],
-      crop: [0, 120, 1024, 784],
+      crop: [0, 224, 1024, 576],
       spots: [
         { id: 'tag-1', shape: 'rect', x: 220, y: 330, w: 180, h: 90, order: 1, role: 'tag', fx: { k: 'press', lit: 1.30, glow: true } },
         { id: 'tag-2', shape: 'rect', x: 610, y: 330, w: 180, h: 90, order: 2, role: 'tag', fx: { k: 'press', lit: 1.30, glow: true } },
@@ -382,12 +437,25 @@
       id: 'parts-cart',
       label: '零件车 · 机械归槽',
       image: 'assets/minigame/parts-cart.webp',
-      size: [1024, 1024],
-      crop: [0, 60, 1024, 880],
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
       spots: [
-        { id: 'part-1', shape: 'rect', x: 88, y: 157, w: 208, h: 208, order: 1, role: 'part', to: [830, 266], toR: 108, hole: { x: 726, y: 162, w: 208, h: 208 }, fx: { k: 'press', lit: 1.20 } },
-        { id: 'part-2', shape: 'rect', x: 45, y: 412, w: 280, h: 184, order: 2, role: 'part', to: [786, 506], toR: 110, hole: { x: 646, y: 414, w: 280, h: 184 }, fx: { k: 'press', lit: 1.20 } },
-        { id: 'part-3', shape: 'rect', x: 0, y: 660, w: 455, h: 185, order: 3, role: 'part', to: [792, 758], toR: 115, hole: { x: 565, y: 665, w: 455, h: 185 }, fx: { k: 'press', lit: 1.20 } }
+        { id: 'part-1', shape: 'rect', x: 325, y: 118, w: 280, h: 244, order: 1, role: 'part', to: [1150, 240], toR: 122, hole: { x: 1010, y: 118, w: 280, h: 244 }, fx: { k: 'press', lit: 1.24 } },
+        { id: 'part-2', shape: 'rect', x: 155, y: 376, w: 580, h: 180, order: 2, role: 'part', to: [1155, 466], toR: 130, hole: { x: 865, y: 376, w: 580, h: 180 }, fx: { k: 'press', lit: 1.24 } },
+        { id: 'part-3', shape: 'rect', x: 205, y: 570, w: 480, h: 230, order: 3, role: 'part', to: [1145, 685], toR: 130, hole: { x: 905, y: 570, w: 480, h: 230 }, fx: { k: 'press', lit: 1.24 } }
+      ]
+    },
+    'panel-fix-wide': {
+      id: 'panel-fix-wide',
+      label: '电路接线 · 四色端子直连',
+      image: 'assets/minigame/panel-fix-wide.webp',
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      spots: [
+        { id: 'wire-r', shape: 'rect', x: 280, y: 165, w: 240, h: 135, order: 1, role: 'part', to: [1160, 560], toR: 110, hole: { x: 1040, y: 492, w: 240, h: 135 }, fx: { k: 'press', lit: 1.24 } },
+        { id: 'wire-b', shape: 'rect', x: 280, y: 310, w: 240, h: 135, order: 2, role: 'part', to: [1160, 232], toR: 110, hole: { x: 1040, y: 165, w: 240, h: 135 }, fx: { k: 'press', lit: 1.24 } },
+        { id: 'wire-y', shape: 'rect', x: 280, y: 458, w: 240, h: 135, order: 3, role: 'part', to: [1160, 725], toR: 110, hole: { x: 1040, y: 658, w: 240, h: 135 }, fx: { k: 'press', lit: 1.24 } },
+        { id: 'wire-g', shape: 'rect', x: 280, y: 605, w: 240, h: 135, order: 4, role: 'part', to: [1160, 396], toR: 110, hole: { x: 1040, y: 328, w: 240, h: 135 }, fx: { k: 'press', lit: 1.24 } }
       ]
     },
     'archive-desk': {
@@ -397,22 +465,23 @@
       size: [1280, 720],
       crop: [0, 0, 1280, 720],
       spots: [
-        { id: 'tape-1', shape: 'rect', x: 174, y: 58, w: 318, h: 184, order: 1, role: 'tape', to: [944, 150], toR: 120, hole: { x: 785, y: 58, w: 318, h: 184 } },
-        { id: 'tape-2', shape: 'rect', x: 174, y: 274, w: 318, h: 184, order: 2, role: 'tape', to: [944, 366], toR: 120, hole: { x: 785, y: 274, w: 318, h: 184 } },
-        { id: 'tape-3', shape: 'rect', x: 174, y: 490, w: 318, h: 184, order: 3, role: 'tape', to: [944, 582], toR: 120, hole: { x: 785, y: 490, w: 318, h: 184 } }
+        { id: 'tape-1', shape: 'rect', x: 174, y: 54, w: 318, h: 176, order: 1, role: 'tape', to: [944, 142], toR: 118, hole: { x: 785, y: 54, w: 318, h: 176 } },
+        { id: 'tape-2', shape: 'rect', x: 174, y: 268, w: 318, h: 176, order: 2, role: 'tape', to: [944, 356], toR: 118, hole: { x: 785, y: 268, w: 318, h: 176 } },
+        { id: 'tape-3', shape: 'rect', x: 174, y: 482, w: 318, h: 172, order: 3, role: 'tape', to: [944, 568], toR: 118, hole: { x: 785, y: 482, w: 318, h: 172 } }
       ]
     },
     'oxygen-vents': {
       id: 'oxygen-vents',
-      label: '氧气循环 · 四叶风口',
+      label: '氧气循环 · 实体拉杆',
       image: 'assets/minigame/oxygen-vents.webp',
-      size: [1280, 720],
-      crop: [0, 0, 1280, 720],
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/oxygen-vents-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
       spots: [
-        { id: 'vent-1', shape: 'rect', x: 110, y: 110, w: 220, h: 520, order: 1, role: 'vent', fx: { k: 'slide', dy: -0.08, lit: 1.25 } },
-        { id: 'vent-2', shape: 'rect', x: 390, y: 110, w: 220, h: 520, order: 2, role: 'vent', fx: { k: 'slide', dy: -0.08, lit: 1.25 } },
-        { id: 'vent-3', shape: 'rect', x: 670, y: 110, w: 220, h: 520, order: 3, role: 'vent', fx: { k: 'slide', dy: -0.08, lit: 1.25 } },
-        { id: 'vent-4', shape: 'rect', x: 950, y: 110, w: 220, h: 520, order: 4, role: 'vent', fx: { k: 'slide', dy: -0.08, lit: 1.25 } }
+        { id: 'vent-1', shape: 'rect', x: 340, y: 130, w: 180, h: 630, order: 1, role: 'vent', band: [62, 82], fx: { k: 'slide', dy: -0.18, lit: 1.25 } },
+        { id: 'vent-2', shape: 'rect', x: 585, y: 130, w: 180, h: 630, order: 2, role: 'vent', band: [62, 82], fx: { k: 'slide', dy: -0.18, lit: 1.25 } },
+        { id: 'vent-3', shape: 'rect', x: 830, y: 130, w: 180, h: 630, order: 3, role: 'vent', band: [62, 82], fx: { k: 'slide', dy: -0.18, lit: 1.25 } },
+        { id: 'vent-4', shape: 'rect', x: 1075, y: 130, w: 180, h: 630, order: 4, role: 'vent', band: [62, 82], fx: { k: 'slide', dy: -0.18, lit: 1.25 } }
       ]
     },
     'tool-rack': {
@@ -531,27 +600,29 @@
       id: 'jukebox-panel',
       label: '点唱机 · 均衡器调音',
       image: 'assets/minigame/jukebox-panel.webp',
-      size: [1280, 720],
-      crop: [0, 0, 1280, 720],
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/jukebox-panel-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
       spots: [
-        { id: 'eq-1', shape: 'rect', x: 215, y: 138, w: 92, h: 444, order: 1, role: 'key' },
-        { id: 'eq-2', shape: 'rect', x: 458, y: 138, w: 92, h: 444, order: 2, role: 'key' },
-        { id: 'eq-3', shape: 'rect', x: 700, y: 138, w: 92, h: 444, order: 3, role: 'key' },
-        { id: 'eq-4', shape: 'rect', x: 942, y: 138, w: 92, h: 444, order: 4, role: 'key' }
+        { id: 'eq-1', shape: 'rect', x: 365, y: 90, w: 145, h: 720, order: 1, role: 'key', band: [52, 72], fx: { k: 'slide', dy: -0.22, lit: 1.24 } },
+        { id: 'eq-2', shape: 'rect', x: 605, y: 90, w: 145, h: 720, order: 2, role: 'key', band: [52, 72], fx: { k: 'slide', dy: -0.22, lit: 1.24 } },
+        { id: 'eq-3', shape: 'rect', x: 848, y: 90, w: 145, h: 720, order: 3, role: 'key', band: [52, 72], fx: { k: 'slide', dy: -0.22, lit: 1.24 } },
+        { id: 'eq-4', shape: 'rect', x: 1092, y: 90, w: 145, h: 720, order: 4, role: 'key', band: [52, 72], fx: { k: 'slide', dy: -0.22, lit: 1.24 } }
       ]
     },
     'bridge-console': {
       id: 'bridge-console',
       label: '操作台 · 五路拨杆激活',
       image: 'assets/minigame/bridge-console.webp',
-      size: [1280, 720],
-      crop: [0, 0, 1280, 720],
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/bridge-console-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
       spots: [
-        { id: 'sw-1', shape: 'rect', x: 162, y: 205, w: 150, h: 420, order: 1, role: 'key' },
-        { id: 'sw-2', shape: 'rect', x: 365, y: 205, w: 150, h: 420, order: 2, role: 'key' },
-        { id: 'sw-3', shape: 'rect', x: 565, y: 205, w: 150, h: 420, order: 3, role: 'key' },
-        { id: 'sw-4', shape: 'rect', x: 768, y: 205, w: 150, h: 420, order: 4, role: 'key' },
-        { id: 'sw-5', shape: 'rect', x: 968, y: 205, w: 150, h: 420, order: 5, role: 'key' }
+        { id: 'sw-1', shape: 'rect', x: 328, y: 185, w: 135, h: 520, order: 1, role: 'key', band: [12, 32], fx: { k: 'slide', dy: 0.2, lit: 1.24 } },
+        { id: 'sw-2', shape: 'rect', x: 530, y: 185, w: 135, h: 520, order: 2, role: 'key', band: [68, 88], fx: { k: 'slide', dy: -0.2, lit: 1.24 } },
+        { id: 'sw-3', shape: 'rect', x: 732, y: 185, w: 135, h: 520, order: 3, role: 'key', band: [12, 32], fx: { k: 'slide', dy: 0.2, lit: 1.24 } },
+        { id: 'sw-4', shape: 'rect', x: 934, y: 185, w: 135, h: 520, order: 4, role: 'key', band: [12, 32], fx: { k: 'slide', dy: 0.2, lit: 1.24 } },
+        { id: 'sw-5', shape: 'rect', x: 1136, y: 185, w: 135, h: 520, order: 5, role: 'key', band: [68, 88], fx: { k: 'slide', dy: -0.2, lit: 1.24 } }
       ]
     },
     'shelf-hydraulic': {
@@ -584,26 +655,28 @@
       id: 'med-case',
       label: '药柜 · 三枚金属锁扣',
       image: 'assets/minigame/med-case.webp',
-      size: [1280, 720],
-      crop: [0, 0, 1280, 720],
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/med-case-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
       spots: [
-        { id: 'mlatch-1', shape: 'rect', x: 250, y: 445, w: 124, h: 230, order: 1, role: 'latch' },
-        { id: 'mlatch-2', shape: 'rect', x: 578, y: 445, w: 124, h: 230, order: 2, role: 'latch' },
-        { id: 'mlatch-3', shape: 'rect', x: 906, y: 445, w: 124, h: 230, order: 3, role: 'latch' }
+        { id: 'mlatch-1', shape: 'rect', x: 440, y: 78, w: 180, h: 710, order: 1, role: 'latch', band: [68, 88], fx: { k: 'slide', dy: -0.24, lit: 1.24 } },
+        { id: 'mlatch-2', shape: 'rect', x: 710, y: 78, w: 180, h: 710, order: 2, role: 'latch', band: [68, 88], fx: { k: 'slide', dy: -0.24, lit: 1.24 } },
+        { id: 'mlatch-3', shape: 'rect', x: 980, y: 78, w: 180, h: 710, order: 3, role: 'latch', band: [68, 88], fx: { k: 'slide', dy: -0.24, lit: 1.24 } }
       ]
     },
     'ammo-load': {
       id: 'ammo-load',
       label: '弹药清点 · 五路装填',
       image: 'assets/minigame/ammo-load.webp',
-      size: [1280, 720],
-      crop: [0, 0, 1280, 720],
+      size: [1600, 900],
+      crop: [0, 0, 1600, 900],
+      sheet: { image: 'assets/minigame/ammo-load-sheet.webp', cols: 6, rows: 4, frames: 24, mode: 'spot' },
       spots: [
-        { id: 'round-1', shape: 'rect', x: 108, y: 65, w: 128, h: 590, order: 1, role: 'round' },
-        { id: 'round-2', shape: 'rect', x: 342, y: 65, w: 128, h: 590, order: 2, role: 'round' },
-        { id: 'round-3', shape: 'rect', x: 576, y: 65, w: 128, h: 590, order: 3, role: 'round' },
-        { id: 'round-4', shape: 'rect', x: 810, y: 65, w: 128, h: 590, order: 4, role: 'round' },
-        { id: 'round-5', shape: 'rect', x: 1044, y: 65, w: 128, h: 590, order: 5, role: 'round' }
+        { id: 'round-1', shape: 'rect', x: 195, y: 95, w: 160, h: 680, order: 1, role: 'round', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } },
+        { id: 'round-2', shape: 'rect', x: 457, y: 95, w: 160, h: 680, order: 2, role: 'round', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } },
+        { id: 'round-3', shape: 'rect', x: 720, y: 95, w: 160, h: 680, order: 3, role: 'round', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } },
+        { id: 'round-4', shape: 'rect', x: 983, y: 95, w: 160, h: 680, order: 4, role: 'round', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } },
+        { id: 'round-5', shape: 'rect', x: 1245, y: 95, w: 160, h: 680, order: 5, role: 'round', band: [8, 28], fx: { k: 'slide', dy: 0.24, lit: 1.25 } }
       ]
     },
     'engine-sync': {
@@ -624,7 +697,7 @@
   /* 任务名 → 板。26 个任务一一对应，不留「图外控件」。
      3D 端要复用同一套「哪块板配哪个任务」时读这张表，不要再抄一份。 */
   var byLabel = {
-    '电路维修': 'panel-fix',
+    '电路维修': 'panel-fix-wide',
     '保险盘接线': 'panel-fix',
     '零件车': 'parts-cart',
     '变压器换芯': 'transformer-core',
@@ -633,18 +706,18 @@
     '靶道校准': 'target-lane',
     '配餐台盘点': 'galley-ration',
     '引擎组同步': 'engine-sync',
-    '温控面板': 'breaker',
+    '温控面板': 'thermal-coils',
     '氧气循环': 'oxygen-vents',
-    '培养罐补液': 'tank-gauge',
+    '培养罐补液': 'tank-fill',
     '药柜': 'med-case',
     '餐台清洁': 'galley-clean',
     '手术台校准': 'surgery-cal',
-    '工具台': 'tool-rack',
+    '外门气密': 'airlock-seal',
     '工作台': 'armory-bench',
     '消毒循环': 'sterilize-chamber',
     '货箱封条': 'cargo-seal',
     '出库扫描': 'outbound-scan',
-    '货架校准': 'shelf-hydraulic',
+    '舱压均衡': 'airlock-pressure',
     '监控墙重连': 'cam-wall',
     '操作台': 'bridge-console',
     '录像归档': 'archive-desk',

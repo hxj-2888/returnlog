@@ -1,0 +1,445 @@
+/* =============================================================
+ * Returnlog Lobby Styles · 《新返航录》场景化沉浸大厅样式表
+ * -------------------------------------------------------------
+ * 规范：
+ *   · 100% 消费 css/tokens.css，零裸色值、零裸字号、零裸间距
+ *   · 零胶囊（无 999px 圆角）、零磨砂玻璃（无 backdrop-filter）
+ *   · 全屏仅 .cta-go 一处使用高饱和行动强调色（--cta-accent）
+ * ============================================================= */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: var(--focus-w) solid var(--holo-100);
+  outline-offset: var(--focus-w);
+}
+
+/* ---------------- 全屏 2.5D 飞船实景舞台 ---------------- */
+#stage-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(circle at 50% 48%, var(--bg-hull) 0%, var(--bg-void) 76%);
+}
+
+#lobby-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------------- 极简边缘 HUD 层（中心 70%+ 完全留白） ---------------- */
+.hud-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.hud-layer > * {
+  pointer-events: auto;
+}
+
+/* 左上：纯文字标识，无底框 */
+.hud-brand {
+  position: fixed;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0);
+  text-shadow: var(--shadow-text);
+  pointer-events: none;
+}
+
+.hud-brand-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-mid);
+  color: var(--text-secondary);
+}
+
+.hud-brand-sub i {
+  display: inline-block;
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  background: var(--holo-100);
+  transform: rotate(45deg);
+  box-shadow: 0 0 var(--sp-1) var(--holo-60);
+}
+
+.hud-brand-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  letter-spacing: var(--track-wide);
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+/* 左上品牌下方：当前舱室状态与一键回会议室 */
+.hud-loc {
+  position: fixed;
+  top: var(--sp-10);
+  left: var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  text-shadow: var(--shadow-text);
+}
+
+.loc-diamond {
+  display: inline-block;
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border: var(--border-w) solid var(--holo-100);
+  background: var(--holo-35);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.loc-name {
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  font-weight: 500;
+  letter-spacing: var(--track-tight);
+}
+
+.loc-desc {
+  color: var(--text-secondary);
+}
+
+.loc-back-frame {
+  display: inline-flex;
+  margin-left: var(--sp-1);
+  padding: var(--border-w);
+  background: var(--border-active);
+  clip-path: var(--clip-tag-l);
+}
+
+.loc-back-frame[hidden] {
+  display: none;
+}
+
+.loc-back {
+  padding: var(--sp-0) var(--sp-2);
+  background: var(--bg-panel-solid);
+  color: var(--holo-100);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-tight);
+  clip-path: var(--clip-tag-l);
+  transition: background var(--ease-fast), color var(--ease-fast);
+}
+
+.loc-back:hover {
+  background: var(--holo-15);
+  color: var(--text-primary);
+}
+
+/* 右上：全局轻量线框图标流（44px 隐形触控热区，硬边提示） */
+.hud-top-right {
+  position: fixed;
+  top: var(--sp-2);
+  right: var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0);
+}
+
+.icon-btn {
+  position: relative;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sharp);
+  border: var(--border-w) solid transparent;
+  color: var(--text-secondary);
+  transition: color var(--ease-fast), background var(--ease-fast), border-color var(--ease-fast);
+}
+
+.icon-btn svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.icon-btn:hover {
+  color: var(--holo-100);
+  background: var(--holo-06);
+  border-color: var(--border-subtle);
+}
+
+.icon-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + var(--sp-0));
+  right: 0;
+  padding: var(--sp-0) var(--sp-1);
+  border-radius: var(--radius-sharp);
+  background: var(--bg-panel-solid);
+  border: var(--border-w) solid var(--border-mid);
+  font-size: var(--fs-xs);
+  color: var(--text-primary);
+  letter-spacing: var(--track-tight);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ease-fast);
+}
+
+.icon-btn:hover::after {
+  opacity: 1;
+}
+
+/* ---------------- 空间铭牌（无框纯文字，融入环境） ---------------- */
+#seat-tags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.seat-tag {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: var(--sp-0) var(--sp-1);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-tight);
+  color: var(--text-tag);
+  text-shadow: var(--shadow-text);
+  border-bottom: var(--border-w) solid transparent;
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: color var(--ease-fast), border-color var(--ease-fast), background var(--ease-fast);
+}
+
+.seat-tag:hover,
+.seat-tag.hovered,
+.seat-tag.sel {
+  color: var(--holo-100);
+  border-bottom-color: var(--holo-100);
+}
+
+.seat-tag.sel {
+  background: var(--holo-06);
+}
+
+.seat-tag.empty {
+  color: var(--text-tag-empty);
+}
+
+.seat-tag.empty:hover {
+  color: var(--text-secondary);
+  border-bottom-color: var(--border-subtle);
+}
+
+/* ---------------- 底部正中：硬边八角切角控制台 ---------------- */
+.hud-bottom-center {
+  position: fixed;
+  bottom: var(--sp-3);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  max-width: var(--dock-max-w);
+}
+
+/* 就地展开细分抽屉（常态隐藏，完整闭合八角切角边框） */
+.pop-frame {
+  padding: var(--border-w);
+  background: var(--border-active);
+  clip-path: var(--clip-oct-sm);
+  filter: drop-shadow(var(--shadow-panel));
+}
+
+.pop-frame[hidden] {
+  display: none;
+}
+
+.pop-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-panel-solid);
+  clip-path: var(--clip-oct-sm);
+}
+
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--border-w);
+  padding: var(--border-w);
+  background: var(--bg-void);
+  border: var(--border-w) solid var(--border-subtle);
+}
+
+.seg-btn {
+  padding: var(--sp-0) var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  letter-spacing: var(--track-tight);
+  border-radius: var(--radius-sharp);
+  transition: background var(--ease-fast), color var(--ease-fast);
+  white-space: nowrap;
+}
+
+.seg-btn:hover {
+  color: var(--text-primary);
+  background: var(--holo-06);
+}
+
+.seg-btn.sel {
+  background: var(--holo-15);
+  color: var(--holo-100);
+}
+
+/* 一体化底部控制台条（双层切角闭合 1px 金属斜边） */
+.dock-frame {
+  padding: var(--border-w);
+  background: var(--border-active);
+  clip-path: var(--clip-dock);
+  filter: drop-shadow(var(--shadow-panel));
+}
+
+.dock-bar {
+  display: flex;
+  align-items: stretch;
+  background: var(--bg-panel-solid);
+  clip-path: var(--clip-dock);
+}
+
+.mode-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--cta-h);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  border-right: var(--border-w) solid var(--border-subtle);
+  transition: background var(--ease-fast), color var(--ease-fast);
+  white-space: nowrap;
+}
+
+.mode-trigger:hover {
+  background: var(--holo-06);
+}
+
+.mode-trigger .cat {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-tight);
+  color: var(--holo-100);
+}
+
+.mode-trigger .sep {
+  color: var(--text-muted);
+}
+
+.mode-trigger .sub {
+  color: var(--text-primary);
+}
+
+.mode-trigger .caret {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  margin-left: var(--sp-0);
+}
+
+/* 全屏唯一高饱和呼吸主行动按钮 */
+.cta-go {
+  min-height: var(--cta-h);
+  padding: 0 var(--sp-3);
+  background: var(--cta-accent);
+  color: var(--cta-ink);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: var(--track-mid);
+  box-shadow: inset 0 0 var(--sp-2) var(--cta-sheen);
+  white-space: nowrap;
+  animation: cta-breathe var(--pulse-dur) ease-in-out infinite;
+  transition: filter var(--ease-fast);
+}
+
+.cta-go:hover {
+  filter: brightness(1.08);
+}
+
+@keyframes cta-breathe {
+  0%,
+  100% {
+    box-shadow: inset 0 0 var(--sp-1) var(--cta-sheen);
+  }
+  50% {
+    box-shadow: inset 0 0 var(--sp-2) var(--cta-sheen), 0 0 var(--sp-2) var(--cta-glow);
+  }
+}
+
+/* ---------------- 顶部轻量硬边通知条 ---------------- */
+.toast {
+  position: fixed;
+  top: var(--sp-3);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--sp-0) var(--sp-2);
+  border-radius: var(--radius-sharp);
+  background: var(--bg-panel-solid);
+  border: var(--border-w) solid var(--border-active);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-tight);
+  color: var(--holo-100);
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ease-fast);
+}
+
+.toast.show {
+  opacity: 1;
+}

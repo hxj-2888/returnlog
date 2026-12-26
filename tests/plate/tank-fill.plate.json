@@ -1,0 +1,87 @@
+{
+  "id": "tank-fill",
+  "label": "培养罐补液 · 三联注液阀",
+  "image": "assets/minigame/tank-fill.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/tank-fill-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "tank-v1",
+      "shape": "circle",
+      "x": 388,
+      "y": 716,
+      "r": 92,
+      "order": 1,
+      "role": "valve",
+      "animBox": {
+        "x": 240,
+        "y": 40,
+        "w": 380,
+        "h": 785
+      },
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "tank-v2",
+      "shape": "circle",
+      "x": 800,
+      "y": 716,
+      "r": 92,
+      "order": 2,
+      "role": "valve",
+      "animBox": {
+        "x": 645,
+        "y": 40,
+        "w": 355,
+        "h": 785
+      },
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "tank-v3",
+      "shape": "circle",
+      "x": 1212,
+      "y": 716,
+      "r": 92,
+      "order": 3,
+      "role": "valve",
+      "animBox": {
+        "x": 1025,
+        "y": 40,
+        "w": 355,
+        "h": 785
+      },
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.25
+      }
+    }
+  ]
+}

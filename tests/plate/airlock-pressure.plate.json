@@ -1,0 +1,108 @@
+{
+  "id": "airlock-pressure",
+  "label": "舱压均衡 · 阀门校准",
+  "image": "assets/minigame/airlock-pressure.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/airlock-pressure-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "valve-1",
+      "shape": "circle",
+      "x": 224,
+      "y": 552,
+      "r": 108,
+      "order": 1,
+      "role": "valve",
+      "animBox": {
+        "x": 96,
+        "y": 215,
+        "w": 266,
+        "h": 465
+      },
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "valve-2",
+      "shape": "circle",
+      "x": 528,
+      "y": 552,
+      "r": 108,
+      "order": 2,
+      "role": "valve",
+      "animBox": {
+        "x": 404,
+        "y": 215,
+        "w": 256,
+        "h": 465
+      },
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "valve-3",
+      "shape": "circle",
+      "x": 1072,
+      "y": 552,
+      "r": 108,
+      "order": 3,
+      "role": "valve",
+      "animBox": {
+        "x": 944,
+        "y": 215,
+        "w": 256,
+        "h": 465
+      },
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "valve-4",
+      "shape": "circle",
+      "x": 1376,
+      "y": 552,
+      "r": 108,
+      "order": 4,
+      "role": "valve",
+      "animBox": {
+        "x": 1238,
+        "y": 215,
+        "w": 266,
+        "h": 465
+      },
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 180,
+        "lit": 1.24
+      }
+    }
+  ]
+}

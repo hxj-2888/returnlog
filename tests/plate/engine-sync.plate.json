@@ -1,0 +1,81 @@
+{
+  "id": "engine-sync",
+  "label": "引擎组同步 · 涡轮相位校准",
+  "image": "assets/minigame/engine-sync.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "turb-1",
+      "shape": "rect",
+      "x": 144,
+      "y": 248,
+      "w": 224,
+      "h": 224,
+      "order": 1,
+      "role": "turbine",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.22
+      }
+    },
+    {
+      "id": "turb-2",
+      "shape": "rect",
+      "x": 399,
+      "y": 248,
+      "w": 224,
+      "h": 224,
+      "order": 2,
+      "role": "turbine",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.22
+      }
+    },
+    {
+      "id": "turb-3",
+      "shape": "rect",
+      "x": 655,
+      "y": 248,
+      "w": 224,
+      "h": 224,
+      "order": 3,
+      "role": "turbine",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.22
+      }
+    },
+    {
+      "id": "turb-4",
+      "shape": "rect",
+      "x": 910,
+      "y": 248,
+      "w": 224,
+      "h": 224,
+      "order": 4,
+      "role": "turbine",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.22
+      }
+    }
+  ]
+}

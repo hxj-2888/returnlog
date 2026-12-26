@@ -1,0 +1,81 @@
+{
+  "id": "jukebox",
+  "label": "点唱机 · 四个音键",
+  "image": "assets/scene/v4/facility/jukebox.webp",
+  "size": [
+    1024,
+    1024
+  ],
+  "crop": [
+    60,
+    220,
+    920,
+    600
+  ],
+  "spots": [
+    {
+      "id": "key-1",
+      "shape": "rect",
+      "x": 482,
+      "y": 530,
+      "w": 72,
+      "h": 76,
+      "order": 1,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "key-2",
+      "shape": "rect",
+      "x": 526,
+      "y": 510,
+      "w": 72,
+      "h": 76,
+      "order": 2,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "key-3",
+      "shape": "rect",
+      "x": 568,
+      "y": 490,
+      "w": 72,
+      "h": 76,
+      "order": 3,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.25,
+        "glow": true
+      }
+    },
+    {
+      "id": "key-4",
+      "shape": "rect",
+      "x": 608,
+      "y": 470,
+      "w": 72,
+      "h": 76,
+      "order": 4,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.94,
+        "lit": 1.25,
+        "glow": true
+      }
+    }
+  ]
+}

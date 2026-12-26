@@ -1,0 +1,93 @@
+/* =============================================================
+ * Returnlog Design Tokens · 《新返航录》视觉令牌真源
+ * -------------------------------------------------------------
+ * 规范红线：
+ *   1. 三层低噪冷暗底色 + 单主色透明梯度（全息青）
+ *   2. 全屏仅允许 1 处高饱和行动强调色（--cta-accent，留给底部唯一开局按钮）
+ *   3. 严格 8px 网格间距（--sp-0..--sp-10）与 4 级字号阶梯（--fs-xs..lg）
+ *   4. 严禁胶囊圆角（999px）与磨砂玻璃（backdrop-filter）；统一硬边工业切角
+ *   5. 令牌层之下禁止出现裸色值、裸字号、裸间距
+ * ============================================================= */
+:root {
+  /* 三层冷暗底色（工业钢板基底，不透明硬边） */
+  --bg-void: #05080D;
+  --bg-hull: #0B1018;
+  --bg-plate: #0D141F;
+  --bg-panel-solid: #0A1018;
+  --bg-panel: rgba(10, 16, 24, 0.94);
+
+  /* 边框与分割线 */
+  --border-subtle: rgba(127, 211, 240, 0.16);
+  --border-mid: rgba(127, 211, 240, 0.30);
+  --border-active: rgba(127, 211, 240, 0.56);
+  --border-bright: rgba(127, 211, 240, 0.88);
+
+  /* 文字层级 */
+  --text-primary: #E2E8F0;
+  --text-secondary: #8FA0B5;
+  --text-muted: #526275;
+  --text-tag: rgba(226, 232, 240, 0.64);
+  --text-tag-empty: rgba(143, 160, 181, 0.36);
+
+  /* 单主色透明梯度（全息青） */
+  --holo-100: rgba(127, 211, 240, 0.96);
+  --holo-60: rgba(127, 211, 240, 0.56);
+  --holo-35: rgba(127, 211, 240, 0.32);
+  --holo-15: rgba(127, 211, 240, 0.14);
+  --holo-06: rgba(127, 211, 240, 0.06);
+
+  /* 全屏唯一高饱和行动强调色（仅用于底部正中主开局键） */
+  --cta-accent: #F0C674;
+  --cta-ink: #090D14;
+  --cta-glow: rgba(240, 198, 116, 0.36);
+  --cta-sheen: rgba(255, 255, 255, 0.22);
+
+  /* 阴影与字底压暗 */
+  --shadow-ink: rgba(5, 8, 13, 0.94);
+  --shadow-text: 0 2px 10px rgba(5, 8, 13, 0.94);
+  --shadow-panel: 0 8px 24px rgba(5, 8, 13, 0.72);
+
+  /* 8px 网格间距 */
+  --sp-0: 4px;
+  --sp-1: 8px;
+  --sp-2: 16px;
+  --sp-3: 24px;
+  --sp-4: 32px;
+  --sp-5: 40px;
+  --sp-6: 48px;
+  --sp-10: 80px;
+
+  /* 4 级字号阶梯 */
+  --fs-xs: 11px;
+  --fs-sm: 13px;
+  --fs-md: 16px;
+  --fs-lg: 22px;
+
+  /* 字体与字距 */
+  --font-sans: system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --track-tight: 1px;
+  --track-mid: 2px;
+  --track-wide: 6px;
+
+  /* 硬边与八角切角几何（严禁胶囊圆角） */
+  --radius-sharp: 0px;
+  --radius-edge: 2px;
+  --border-w: 1px;
+  --focus-w: 2px;
+  --clip-oct-sm: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  --clip-dock: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  --clip-tag-l: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px);
+
+  /* 触控热区与控件尺寸 */
+  --touch-min: 44px;
+  --cta-h: 44px;
+  --icon-size: 18px;
+  --dot-sm: 6px;
+  --dock-max-w: calc(100vw - 64px);
+
+  /* 动效曲线 */
+  --ease-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-cam: 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  --pulse-dur: 2.8s;
+}

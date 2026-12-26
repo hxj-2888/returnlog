@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>新返航录 · 场景化沉浸大厅</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/lobby.css">
+</head>
+<body>
+
+<div id="stage-wrap">
+  <canvas id="lobby-canvas"></canvas>
+</div>
+
+<div class="hud-layer">
+  <!-- 左上：纯文字品牌标识 -->
+  <div class="hud-brand">
+    <div class="hud-brand-sub"><i></i>RETURN LOG · BRIDGE DECK</div>
+    <h1 class="hud-brand-title">新返航录</h1>
+  </div>
+
+  <!-- 左上品牌正下方：当前舱室状态与返回会议室 -->
+  <div class="hud-loc">
+    <i class="loc-diamond"></i>
+    <span class="loc-name" id="loc-name">中央会议室</span>
+    <span class="loc-desc" id="loc-desc">· 圆桌选模式 · 沙盘全船瞬移</span>
+    <span class="loc-back-frame" id="btn-back-wrap" hidden>
+      <button type="button" class="loc-back" id="btn-back-bridge">返回会议室 [ESC]</button>
+    </span>
+  </div>
+
+  <!-- 右上：全部全局功能收拢于此（18px 线框图标 + 44px 隐形触控热区） -->
+  <div class="hud-top-right">
+    <button type="button" class="icon-btn" data-tip="新手教程" data-action="tutorial" aria-label="新手教程">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2.4-2.5 3.8"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </button>
+    <button type="button" class="icon-btn" data-tip="旁观 / 沙盒" data-action="sandbox" aria-label="旁观与沙盒">
+      <svg viewBox="0 0 24 24"><polygon points="2 12 7 6 17 6 22 12 17 18 7 18"/><rect x="10" y="10" width="4" height="4"/></svg>
+    </button>
+    <button type="button" class="icon-btn" data-tip="本局名单" data-action="roster" aria-label="本局名单">
+      <svg viewBox="0 0 24 24"><path d="M16 20v-2l-2-2H6l-2 2v2"/><rect x="7" y="4" width="6" height="6"/><line x1="17" y1="7" x2="21" y2="7"/><line x1="17" y1="11" x2="21" y2="11"/></svg>
+    </button>
+    <button type="button" class="icon-btn" data-tip="载入回放" data-action="replay" aria-label="载入回放">
+      <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+    </button>
+    <button type="button" class="icon-btn" data-tip="提交反馈" data-action="feedback" aria-label="提交反馈">
+      <svg viewBox="0 0 24 24"><polygon points="3 4 21 4 21 16 9 16 4 20 4 16 3 16"/></svg>
+    </button>
+    <button type="button" class="icon-btn" data-tip="系统设置" data-action="settings" aria-label="系统设置">
+      <svg viewBox="0 0 24 24"><polygon points="12 2 15 5 19 5 19 9 22 12 19 15 19 19 15 19 12 22 9 19 5 19 5 15 2 12 5 9 5 5 9 5"/><rect x="9.5" y="9.5" width="5" height="5"/></svg>
+    </button>
+  </div>
+
+  <!-- 座位空间铭牌容器 -->
+  <div id="seat-tags"></div>
+
+  <!-- 底部正中：硬边八角切角控制台 + 就地展开抽屉（常态收起） -->
+  <div class="hud-bottom-center">
+    <div class="pop-frame" id="pop-frame" hidden>
+      <div class="pop-options" id="pop-options"></div>
+    </div>
+    <div class="dock-frame">
+      <div class="dock-bar">
+        <button type="button" class="mode-trigger" id="mode-trigger" aria-expanded="false">
+          <span class="cat" id="drawer-cat">经典推理</span>
+          <span class="sep">/</span>
+          <span class="sub" id="drawer-sub">经典局 · 人类</span>
+          <span class="caret" id="drawer-caret">▴</span>
+        </button>
+        <button type="button" class="cta-go" id="btn-go">登船开局</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/data/map.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* 直接只读单一事实源 window.SKMapData（已正式包含 airlock 气闸与 c6a/c6b 走廊） */
+  var mapData = window.SKMapData;
+  if (!mapData || !Array.isArray(mapData.rooms)) return;
+
+  var ROOM_FUNCTION = {
+    bridge: { title: '中央会议室', short: '圆桌与全息沙盘', desc: '圆桌选模式 · 沙盘全船瞬移' },
+    armory: { title: '军械库', short: '配装与试射靶场', desc: '枪械与投掷物配装 · 靶场' },
+    med: { title: '医疗间', short: '教程与机制图鉴', desc: '新手教程 · 机制图鉴' },
+    cam: { title: '监控室', short: '战绩与录像回放', desc: '历史战绩 · 监控视角' },
+    warehouse: { title: '仓库', short: '探险物资备战', desc: '探险物资备战 · 成就陈列' },
+    engine: { title: '引擎室', short: '动力核心彩蛋', desc: '动力核心 · 维修氛围彩蛋' },
+    airlock: { title: '气闸', short: '西南外舱出口', desc: '上通生态舱 · 右接医疗走廊' },
+    ecosys: { title: '生态舱', short: '氧气循环生态区', desc: '氧气循环区 · 下通气闸' },
+    power: { title: '配电室', short: '全船电网总闸', desc: '全船电网总闸 · 断电核心' },
+    transit: { title: '食堂', short: '补给与撤离枢纽', desc: '补给交汇 · 撤离路线节点' },
+    fun: { title: '娱乐室', short: '船员休整互动', desc: '船员休整互动区' }
+  };
+
+  /* 圆桌 4 常驻模式席位（严格对齐最新模式收口） + 2 个低存在感预留席 */
+  /* crew 图行序：0=down, 1=up, 2=idle, 3=left, 4=right */
+  var SEATS = [
+    {
+      id: 'classic_social',
+      name: '经典推理',
+      crewFile: 'crew-02.webp',
+      row: 0,
+      chair: [54.85, 28.71],
+      rooms: ['bridge', 'ecosys', 'power', 'cam'],
+      modes: [
+        { id: 'trio', label: '经典局' },
+        { id: 'classic', label: '盲鬼局' }
+      ],
+      roles: ['人类', '内鬼']
+    },
+    {
+      id: 'arena_pvp',
+      name: '竞技对抗',
+      crewFile: 'crew-04.webp',
+      row: 1,
+      chair: [54.85, 35.99],
+      rooms: ['bridge', 'armory', 'med', 'fun'],
+      modes: [
+        { id: 'control', label: '热点争夺 7v7' },
+        { id: 'escort', label: '护送 VIP' }
+      ],
+      roles: ['蓝队 / 护卫', '红队 / 伏击'],
+      extra: ['手雷', '燃烧弹', '烟雾弹']
+    },
+    {
+      id: 'tri_expedition',
+      name: '三合一探险',
+      crewFile: 'crew-08.webp',
+      row: 1,
+      chair: [50.25, 35.99],
+      rooms: ['airlock', 'ecosys', 'warehouse', 'armory', 'transit'],
+      modes: [
+        { id: 'expedition', label: '尖塔远征 · 三合一' },
+        { id: 'extract', label: '搜打撤' },
+        { id: 'escape', label: '黑夜逃生' },
+        { id: 'boss', label: '头目围剿' }
+      ],
+      roles: ['探险员'],
+      extra: ['标准视野', '迷雾断电']
+    },
+    {
+      id: 'core_defense',
+      name: '守卫核心',
+      crewFile: 'crew-12.webp',
+      row: 0,
+      chair: [50.25, 28.71],
+      rooms: ['bridge', 'fun', 'med', 'power'],
+      modes: [
+        { id: 'brawl', label: '人类守卫核心' },
+        { id: 'bio', label: '生化模式' }
+      ],
+      roles: ['守卫者', '进攻方'],
+      extra: ['60 秒', '90 秒', '120 秒', '无尽']
+    },
+    { id: 'empty_e', name: '预留席', empty: true, chair: [57.15, 32.35], rooms: [] },
+    { id: 'empty_w', name: '预留席', empty: true, chair: [47.95, 32.35], rooms: [] }
+  ];
+
+  var BRIDGE_CAM = { x: 53.0, y: 32.95 };
+  var HOLO = { x: 53.0, y: 32.98, r: 2.46 };
+
+  var state = {
+    seatId: 'classic_social',
+    subModeIdx: 0,
+    roleIdx: 0,
+    extraIdx: 0,
+    popOpen: false,
+    focusRoom: 'bridge',
+    hoverRoomId: null,
+    hoverSeatId: null,
+    camX: BRIDGE_CAM.x,
+    camY: BRIDGE_CAM.y,
+    camScale: 38,
+    targetX: BRIDGE_CAM.x,
+    targetY: BRIDGE_CAM.y,
+    targetScale: 38
+  };
+
+  /* ---------------- 预加载 2.5D 飞船底图与真实船员行走图 ---------------- */
+  var baseImg = new Image();
+  var baseReady = false;
+  baseImg.onload = function () { baseReady = true; };
+  baseImg.src = 'assets/scene/v4/base-lit.webp';
+
+  var crewImgs = {};
+  SEATS.forEach(function (s) {
+    if (!s.crewFile) return;
+    var im = new Image();
+    im.onload = function () { crewImgs[s.id] = im; };
+    im.src = 'assets/scene/crew/' + s.crewFile;
+  });
+
+  var canvas = document.getElementById('lobby-canvas');
+  var ctx = canvas.getContext('2d');
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function bridgeScale() {
+    return Math.min(window.innerWidth / 24, window.innerHeight / 15);
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (state.focusRoom === 'bridge') {
+      state.targetScale = bridgeScale();
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  state.camScale = state.targetScale;
+
+  function wxToScreen(wx, wy) {
+    var cx = window.innerWidth * 0.5;
+    var cy = window.innerHeight * 0.45;
+    return [
+      cx + (wx - state.camX) * state.camScale,
+      cy + (wy - state.camY) * state.camScale
+    ];
+  }
+
+  function screenToWx(sx, sy) {
+    var cx = window.innerWidth * 0.5;
+    var cy = window.innerHeight * 0.45;
+    return [
+      state.camX + (sx - cx) / state.camScale,
+      state.camY + (sy - cy) / state.camScale
+    ];
+  }
+
+  function pointInPoly(px, py, poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], yi = poly[i][1];
+      var xj = poly[j][0], yj = poly[j][1];
+      var intersect = ((yi > py) !== (yj > py)) &&
+        (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function getHoloTransform(cx, cy, radius) {
+    var scale = (radius * 1.66) / Math.max(mapData.bounds.w, mapData.bounds.h);
+    return {
+      scale: scale,
+      ox: cx - mapData.bounds.w * 0.5 * scale,
+      oy: cy - mapData.bounds.h * 0.5 * scale
+    };
+  }
+
+  function hitTestHoloRoom(sx, sy) {
+    if (state.focusRoom !== 'bridge') return null;
+    var hPos = wxToScreen(HOLO.x, HOLO.y);
+    var hr = HOLO.r * state.camScale;
+    if (Math.hypot(sx - hPos[0], sy - hPos[1]) > hr) return null;
+
+    var tf = getHoloTransform(hPos[0], hPos[1], hr);
+    var mx = (sx - tf.ox) / tf.scale;
+    var my = (sy - tf.oy) / tf.scale;
+
+    for (var i = 0; i < mapData.rooms.length; i++) {
+      var r = mapData.rooms[i];
+      if (pointInPoly(mx, my, r.poly)) return r;
+    }
+    /* 小舱室（如气闸/监控室）边缘容差 2.2 格 */
+    for (var k = 0; k < mapData.rooms.length; k++) {
+      var rk = mapData.rooms[k];
+      if (mx >= rk.rect[0] - 2.2 && mx <= rk.rect[0] + rk.rect[2] + 2.2 &&
+          my >= rk.rect[1] - 2.2 && my <= rk.rect[1] + rk.rect[3] + 2.2) {
+        return rk;
+      }
+    }
+    return null;
+  }
+
+  function hitTestSeat(sx, sy) {
+    if (state.focusRoom !== 'bridge') return null;
+    var wpt = screenToWx(sx, sy);
+    for (var i = 0; i < SEATS.length; i++) {
+      var s = SEATS[i];
+      if (Math.hypot(wpt[0] - (s.chair[0] + 0.45), wpt[1] - (s.chair[1] + 0.45)) <= 1.55) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /* ---------------- 空间铭牌（低存在感无框文字） ---------------- */
+  var tagsHost = document.getElementById('seat-tags');
+  var tagEls = {};
+  SEATS.forEach(function (s) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'seat-tag' + (s.empty ? ' empty' : '');
+    btn.textContent = s.name;
+    btn.addEventListener('mouseenter', function () { state.hoverSeatId = s.id; });
+    btn.addEventListener('mouseleave', function () {
+      if (state.hoverSeatId === s.id) state.hoverSeatId = null;
+    });
+    btn.addEventListener('click', function () {
+      if (s.empty) {
+        showToast('该席位预留给未来联机 / 扩展模式');
+        return;
+      }
+      selectSeat(s.id, true);
+    });
+    tagsHost.appendChild(btn);
+    tagEls[s.id] = btn;
+  });
+
+  function selectSeat(id, openPop) {
+    var exists = SEATS.find(function (s) { return s.id === id && !s.empty; });
+    if (!exists) return;
+    state.seatId = id;
+    state.subModeIdx = 0;
+    state.roleIdx = 0;
+    state.extraIdx = 0;
+    if (typeof openPop === 'boolean') state.popOpen = openPop;
+    focusRoom('bridge');
+    syncDock();
+  }
+
+  function focusRoom(roomId) {
+    var r = mapData.rooms.find(function (rm) { return rm.id === roomId; });
+    if (!r) return;
+    state.focusRoom = roomId;
+    if (roomId === 'bridge') {
+      state.targetX = BRIDGE_CAM.x;
+      state.targetY = BRIDGE_CAM.y;
+      state.targetScale = bridgeScale();
+    } else {
+      state.targetX = r.rect[0] + r.rect[2] * 0.5;
+      state.targetY = r.rect[1] + r.rect[3] * 0.5;
+      state.targetScale = Math.min(
+        window.innerWidth / (r.rect[2] + 9),
+        window.innerHeight / (r.rect[3] + 9),
+        46
+      );
+      state.hoverRoomId = null;
+      state.hoverSeatId = null;
+    }
+    var info = ROOM_FUNCTION[roomId] || { title: r.name, desc: '' };
+    document.getElementById('loc-name').textContent = info.title;
+    document.getElementById('loc-desc').textContent = info.desc ? ('· ' + info.desc) : '';
+    document.getElementById('btn-back-wrap').hidden = (roomId === 'bridge');
+  }
+
+  document.getElementById('btn-back-bridge').addEventListener('click', function () {
+    focusRoom('bridge');
+  });
+
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      if (state.focusRoom !== 'bridge') {
+        focusRoom('bridge');
+      } else if (state.popOpen) {
+        state.popOpen = false;
+        syncDock();
+      }
+    }
+  });
+
+  /* ---------------- 底部硬边切角控制台与就地展开浮层 ---------------- */
+  var popFrame = document.getElementById('pop-frame');
+  var popEl = document.getElementById('pop-options');
+  var modeTrigger = document.getElementById('mode-trigger');
+
+  modeTrigger.addEventListener('click', function () {
+    state.popOpen = !state.popOpen;
+    syncDock();
+  });
+
+  function syncDock() {
+    var seat = SEATS.find(function (s) { return s.id === state.seatId; }) || SEATS[0];
+    var modeObj = seat.modes[state.subModeIdx] || seat.modes[0];
+    var roleName = seat.roles[state.roleIdx] || seat.roles[0];
+    var extraName = seat.extra ? ' · ' + seat.extra[state.extraIdx] : '';
+
+    document.getElementById('drawer-cat').textContent = seat.name;
+    document.getElementById('drawer-sub').textContent = modeObj.label + ' · ' + roleName + extraName;
+    document.getElementById('drawer-caret').textContent = state.popOpen ? '▾' : '▴';
+    modeTrigger.setAttribute('aria-expanded', state.popOpen ? 'true' : 'false');
+
+    popFrame.hidden = !state.popOpen;
+    popEl.innerHTML = '';
+
+    function addSegGroup(items, curIdx, onPick) {
+      if (!items || !items.length) return;
+      var g = document.createElement('div');
+      g.className = 'seg-group';
+      items.forEach(function (it, idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'seg-btn' + (idx === curIdx ? ' sel' : '');
+        b.textContent = typeof it === 'string' ? it : it.label;
+        b.addEventListener('click', function () { onPick(idx); });
+        g.appendChild(b);
+      });
+      popEl.appendChild(g);
+    }
+
+    addSegGroup(seat.modes, state.subModeIdx, function (i) {
+      state.subModeIdx = i;
+      syncDock();
+    });
+    if (seat.roles.length > 1) {
+      addSegGroup(seat.roles, state.roleIdx, function (i) {
+        state.roleIdx = i;
+        syncDock();
+      });
+    }
+    if (seat.extra) {
+      addSegGroup(seat.extra, state.extraIdx, function (i) {
+        state.extraIdx = i;
+        syncDock();
+      });
+    }
+
+    Object.keys(tagEls).forEach(function (id) {
+      tagEls[id].classList.toggle('sel', id === state.seatId);
+    });
+  }
+
+  /* ---------------- 精密矢量全息沙盘（单主色全息青） ---------------- */
+  function drawHoloShip(T, cx, cy, radius) {
+    if (radius < 12) return;
+    var tf = getHoloTransform(cx, cy, radius);
+    var scale = tf.scale;
+    var ox = tf.ox;
+    var oy = tf.oy;
+
+    var seat = SEATS.find(function (s) { return s.id === state.seatId; });
+    var hlSet = {};
+    if (seat && seat.rooms) seat.rooms.forEach(function (id) { hlSet[id] = true; });
+
+    ctx.save();
+
+    /* 1. 外围投影光晕与精密刻度盘底座 */
+    var outerGlow = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius * 1.16);
+    outerGlow.addColorStop(0, 'rgba(127, 211, 240, 0.14)');
+    outerGlow.addColorStop(1, 'rgba(127, 211, 240, 0)');
+    ctx.fillStyle = outerGlow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(5, 14, 22, 0.90)';
+    ctx.fill();
+
+    /* 2. 内部裁切：工程经纬网 + 走廊 + 11 舱室矢量轮廓 */
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius - 1.5, 0, Math.PI * 2);
+    ctx.clip();
+
+    /* 极淡工业网格 */
+    var gridStep = Math.max(12, radius * 0.24);
+    ctx.strokeStyle = 'rgba(127, 211, 240, 0.06)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    for (var gx = cx - radius; gx <= cx + radius; gx += gridStep) {
+      ctx.moveTo(gx, cy - radius);
+      ctx.lineTo(gx, cy + radius);
+    }
+    for (var gy = cy - radius; gy <= cy + radius; gy += gridStep) {
+      ctx.moveTo(cx - radius, gy);
+      ctx.lineTo(cx + radius, gy);
+    }
+    ctx.stroke();
+
+    /* 走廊双层通道（暗壳 + 青蓝中轴） */
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    mapData.corridors.forEach(function (c) {
+      ctx.beginPath();
+      c.pts.forEach(function (p, i) {
+        var px = ox + p[0] * scale;
+        var py = oy + p[1] * scale;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = 'rgba(127, 211, 240, 0.14)';
+      ctx.lineWidth = Math.max(2.4, mapData.scale.corridor_w * scale);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(127, 211, 240, 0.42)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+    });
+
+    /* 11 间舱室真实多边形 */
+    var pulse = 0.5 + 0.5 * Math.sin(T * 2.6);
+    var hoveredRoom = null;
+
+    mapData.rooms.forEach(function (r) {
+      var isHover = state.hoverRoomId === r.id;
+      var isHl = !!hlSet[r.id];
+      if (isHover) hoveredRoom = r;
+
+      ctx.beginPath();
+      r.poly.forEach(function (p, i) {
+        var px = ox + p[0] * scale;
+        var py = oy + p[1] * scale;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+
+      if (isHover) {
+        ctx.fillStyle = 'rgba(127, 211, 240, 0.36)';
+        ctx.strokeStyle = 'rgba(210, 245, 255, 0.98)';
+        ctx.lineWidth = 1.75;
+      } else if (isHl) {
+        ctx.fillStyle = 'rgba(127, 211, 240, ' + (0.17 + pulse * 0.08).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(127, 211, 240, ' + (0.76 + pulse * 0.2).toFixed(3) + ')';
+        ctx.lineWidth = 1.3;
+      } else {
+        ctx.fillStyle = 'rgba(127, 211, 240, 0.07)';
+        ctx.strokeStyle = 'rgba(127, 211, 240, 0.34)';
+        ctx.lineWidth = 0.9;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      /* 悬停或高亮舱室中心极简节点 */
+      if (isHover || isHl) {
+        var lx = ox + (r.rect[0] + r.rect[2] * 0.5) * scale;
+        var ly = oy + (r.rect[1] + r.rect[3] * 0.5) * scale;
+        ctx.fillStyle = isHover ? '#E2F6FF' : 'rgba(127, 211, 240, 0.85)';
+        ctx.fillRect(lx - 1.5, ly - 1.5, 3, 3);
+      }
+    });
+
+    /* 全息轻扫描线 */
+    var scanY = cy - radius + ((T * 28) % (radius * 2));
+    var scanGrad = ctx.createLinearGradient(0, scanY - 12, 0, scanY + 2);
+    scanGrad.addColorStop(0, 'rgba(127, 211, 240, 0)');
+    scanGrad.addColorStop(1, 'rgba(127, 211, 240, 0.22)');
+    ctx.fillStyle = scanGrad;
+    ctx.fillRect(cx - radius, scanY - 12, radius * 2, 14);
+
+    ctx.strokeStyle = 'rgba(127, 211, 240, 0.42)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, scanY);
+    ctx.lineTo(cx + radius, scanY);
+    ctx.stroke();
+
+    ctx.restore();
+
+    /* 3. 外圈精密双环与 12 方位刻度 */
+    ctx.strokeStyle = 'rgba(127, 211, 240, 0.54)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(T * 0.08);
+    ctx.strokeStyle = 'rgba(127, 211, 240, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(127, 211, 240, 0.56)';
+    ctx.lineWidth = 1;
+    for (var ti = 0; ti < 12; ti++) {
+      var ang = (ti * Math.PI) / 6;
+      var major = (ti % 3 === 0);
+      var r0 = radius - (major ? 5 : 3);
+      var r1 = radius + (major ? 4 : 2);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+      ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+      ctx.stroke();
+    }
+
+    /* 4. 悬停舱室清晰硬边标签（画在全息盘上方，不被圆盘裁切） */
+    if (hoveredRoom && state.focusRoom === 'bridge') {
+      var info = ROOM_FUNCTION[hoveredRoom.id] || { title: hoveredRoom.name, short: '点击瞬移' };
+      var rx = ox + (hoveredRoom.rect[0] + hoveredRoom.rect[2] * 0.5) * scale;
+      var ry = oy + hoveredRoom.rect[1] * scale;
+      var labelTitle = info.title;
+      var labelSub = info.short;
+
+      ctx.font = '600 12px system-ui, "Microsoft YaHei", sans-serif';
+      var w1 = ctx.measureText(labelTitle).width;
+      ctx.font = '400 11px system-ui, "Microsoft YaHei", sans-serif';
+      var w2 = ctx.measureText(labelSub).width;
+
+      var padX = 10;
+      var boxW = Math.max(w1, w2) + padX * 2;
+      var boxH = 38;
+      var bx = Math.round(rx - boxW * 0.5);
+      var by = Math.round(ry - boxH - 10);
+      if (by < 12) by = Math.round(ry + hoveredRoom.rect[3] * scale + 10);
+
+      /* 引线 */
+      ctx.strokeStyle = 'rgba(127, 211, 240, 0.78)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx, by + boxH);
+      ctx.stroke();
+
+      /* 硬边切角铭牌 */
+      var ch = 5;
+      ctx.beginPath();
+      ctx.moveTo(bx + ch, by);
+      ctx.lineTo(bx + boxW, by);
+      ctx.lineTo(bx + boxW, by + boxH - ch);
+      ctx.lineTo(bx + boxW - ch, by + boxH);
+      ctx.lineTo(bx, by + boxH);
+      ctx.lineTo(bx, by + ch);
+      ctx.closePath();
+      ctx.fillStyle = '#0A1018';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(127, 211, 240, 0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.font = '600 12px system-ui, "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillText(labelTitle, bx + padX, by + 6);
+      ctx.font = '400 11px system-ui, "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = 'rgba(127, 211, 240, 0.92)';
+      ctx.fillText(labelSub, bx + padX, by + 21);
+    }
+
+    ctx.restore();
+  }
+
+  /* 非会议室聚焦时，在实景上给目标舱室叠加极克制全息边框 */
+  function drawFocusedRoomOutline(T) {
+    if (state.focusRoom === 'bridge') return;
+    var r = mapData.rooms.find(function (rm) { return rm.id === state.focusRoom; });
+    if (!r) return;
+    var pulse = 0.5 + 0.5 * Math.sin(T * 2.4);
+    ctx.save();
+    ctx.beginPath();
+    r.poly.forEach(function (pt, i) {
+      var sp = wxToScreen(pt[0], pt[1]);
+      if (i === 0) ctx.moveTo(sp[0], sp[1]);
+      else ctx.lineTo(sp[0], sp[1]);
+    });
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(127, 211, 240, ' + (0.34 + pulse * 0.24).toFixed(3) + ')';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------------- 圆桌真实船员精灵与空间铭牌定位 ---------------- */
+  function drawCrewSeats(T, s) {
+    var BOX_W = 1.84;
+    var BOX_H = 3.067;
+
+    SEATS.forEach(function (seat) {
+      var wx = seat.chair[0] + 0.45;
+      var wy = seat.chair[1] + 0.45;
+      var sp = wxToScreen(wx, wy);
+      var isSel = seat.id === state.seatId;
+      var isHover = seat.id === state.hoverSeatId;
+
+      ctx.save();
+      if (seat.empty) {
+        var rBox = 0.42 * s;
+        ctx.strokeStyle = isHover ? 'rgba(127, 211, 240, 0.42)' : 'rgba(127, 211, 240, 0.18)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(sp[0] - rBox, sp[1] - rBox, rBox * 2, rBox * 2);
+        ctx.setLineDash([]);
+      } else {
+        /* 选中 / 悬停聚光灯底座 */
+        if (isSel || isHover) {
+          var rad = (isSel ? 1.75 : 1.35) * s;
+          var grad = ctx.createRadialGradient(sp[0], sp[1], 2, sp[0], sp[1], rad);
+          grad.addColorStop(0, isSel ? 'rgba(127, 211, 240, 0.36)' : 'rgba(127, 211, 240, 0.20)');
+          grad.addColorStop(1, 'rgba(127, 211, 240, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(sp[0], sp[1], rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        /* 真实船员行走图（4列×5行自适应切帧） */
+        var im = crewImgs[seat.id];
+        if (im && im.complete && im.naturalWidth > 0) {
+          var FRAME_W = im.naturalWidth / 4;
+          var FRAME_H = im.naturalHeight / 5;
+          var row = isSel ? 2 : seat.row;
+          var col = isSel ? (Math.floor(T * 4) % 4) : 0;
+          var dw = BOX_W * s;
+          var dh = BOX_H * s;
+          var bob = isSel ? Math.sin(T * 3.5) * 1.4 : (isHover ? -1.5 : 0);
+
+          ctx.globalAlpha = (isSel || isHover) ? 1 : 0.78;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+          ctx.beginPath();
+          ctx.ellipse(sp[0], sp[1] + 0.1 * s, 0.46 * s, 0.18 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.drawImage(
+            im,
+            col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H,
+            sp[0] - dw * 0.5, sp[1] - dh * 0.88 + bob, dw, dh
+          );
+        } else {
+          ctx.fillStyle = isSel ? '#E2E8F0' : '#4E6075';
+          ctx.fillRect(sp[0] - 0.36 * s, sp[1] - 0.36 * s, 0.72 * s, 0.72 * s);
+        }
+      }
+      ctx.restore();
+
+      /* 更新空间铭牌位置与联动状态 */
+      var tag = tagEls[seat.id];
+      if (tag) {
+        var inBridge = state.focusRoom === 'bridge';
+        tag.style.display = inBridge ? '' : 'none';
+        tag.classList.toggle('hovered', isHover);
+        if (inBridge) {
+          var dx = wx - BRIDGE_CAM.x;
+          var dy = wy - BRIDGE_CAM.y;
+          var tsp;
+          if (seat.empty) {
+            tsp = wxToScreen(wx + (dx >= 0 ? 1.85 : -1.85), wy);
+          } else {
+            /* 四常驻席铭牌锚在人物外侧肩部齐平，彻底避开底部控制台与展开抽屉 */
+            var side = dx >= 0 ? 1 : -1;
+            var offsetY = dy < 0 ? -1.45 : -0.95;
+            tsp = wxToScreen(wx + side * 2.15, wy + offsetY);
+          }
+          tag.style.left = tsp[0] + 'px';
+          tag.style.top = tsp[1] + 'px';
+        }
+      }
+    });
+  }
+
+  /* ---------------- 指针悬停与点击交互 ---------------- */
+  canvas.addEventListener('mousemove', function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    var sx = ev.clientX - rect.left;
+    var sy = ev.clientY - rect.top;
+
+    var hr = hitTestHoloRoom(sx, sy);
+    state.hoverRoomId = hr ? hr.id : null;
+
+    var hs = hr ? null : hitTestSeat(sx, sy);
+    state.hoverSeatId = hs ? hs.id : null;
+
+    canvas.style.cursor = (hr || hs) ? 'pointer' : 'default';
+  });
+
+  canvas.addEventListener('mouseleave', function () {
+    state.hoverRoomId = null;
+    state.hoverSeatId = null;
+    canvas.style.cursor = 'default';
+  });
+
+  canvas.addEventListener('click', function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    var sx = ev.clientX - rect.left;
+    var sy = ev.clientY - rect.top;
+
+    if (state.focusRoom === 'bridge') {
+      var hr = hitTestHoloRoom(sx, sy);
+      if (hr) {
+        focusRoom(hr.id);
+        showToast('瞬移至舱室：' + hr.name);
+        return;
+      }
+      var hs = hitTestSeat(sx, sy);
+      if (hs) {
+        if (hs.empty) showToast('预留席位');
+        else selectSeat(hs.id, true);
+        return;
+      }
+      if (state.popOpen) {
+        state.popOpen = false;
+        syncDock();
+      }
+    }
+  });
+
+  canvas.addEventListener('contextmenu', function (ev) {
+    if (state.focusRoom !== 'bridge') {
+      ev.preventDefault();
+      focusRoom('bridge');
+    }
+  });
+
+  /* ---------------- 通知与按钮事件 ---------------- */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
+  }
+
+  document.querySelectorAll('[data-action]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      showToast(btn.getAttribute('data-tip') || btn.textContent);
+    });
+  });
+
+  document.getElementById('btn-go').addEventListener('click', function () {
+    var seat = SEATS.find(function (s) { return s.id === state.seatId; });
+    var m = seat && seat.modes[state.subModeIdx];
+    showToast('登船开局：' + (seat ? seat.name : '') + ' · ' + (m ? m.label : ''));
+  });
+
+  /* 暴露轻量桥接接口，便于直接接入 index.html 与自动化验证 */
+  window.SKLobbyDemo = {
+    getState: function () {
+      return {
+        seatId: state.seatId,
+        subModeIdx: state.subModeIdx,
+        roleIdx: state.roleIdx,
+        extraIdx: state.extraIdx,
+        popOpen: state.popOpen,
+        focusRoom: state.focusRoom,
+        hoverRoomId: state.hoverRoomId,
+        roomCount: mapData.rooms.length,
+        hasAirlock: mapData.rooms.some(function (r) { return r.id === 'airlock'; })
+      };
+    },
+    selectSeat: selectSeat,
+    focusRoom: focusRoom
+  };
+
+  focusRoom('bridge');
+  syncDock();
+
+  /* ---------------- 主渲染循环 ---------------- */
+  function frame(now) {
+    var T = now * 0.001;
+    state.camX += (state.targetX - state.camX) * 0.14;
+    state.camY += (state.targetY - state.camY) * 0.14;
+    state.camScale += (state.targetScale - state.camScale) * 0.14;
+
+    var W = window.innerWidth;
+    var H = window.innerHeight;
+    ctx.clearRect(0, 0, W, H);
+
+    var s = state.camScale;
+    var p0 = wxToScreen(0, 0);
+
+    if (baseReady) {
+      ctx.save();
+      ctx.globalAlpha = 0.94;
+      ctx.drawImage(baseImg, p0[0], p0[1], mapData.bounds.w * s, mapData.bounds.h * s);
+      ctx.restore();
+    }
+
+    /* 四周暗角收敛视线到圆桌与聚焦舱室 */
+    var vg = ctx.createRadialGradient(
+      W * 0.5, H * 0.47, Math.min(W, H) * 0.28,
+      W * 0.5, H * 0.47, Math.max(W, H) * 0.72
+    );
+    vg.addColorStop(0, 'rgba(5, 8, 13, 0)');
+    vg.addColorStop(1, 'rgba(5, 8, 13, 0.80)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+
+    drawFocusedRoomOutline(T);
+
+    var hPos = wxToScreen(HOLO.x, HOLO.y);
+    drawHoloShip(T, hPos[0], hPos[1], HOLO.r * s);
+    drawCrewSeats(T, s);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

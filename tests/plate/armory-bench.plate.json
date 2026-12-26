@@ -1,0 +1,65 @@
+{
+  "id": "armory-bench",
+  "label": "工作台 · 枪械螺栓旋紧",
+  "image": "assets/minigame/armory-bench.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "abolt-1",
+      "shape": "rect",
+      "x": 272,
+      "y": 303,
+      "w": 112,
+      "h": 112,
+      "order": 1,
+      "role": "bolt",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "abolt-2",
+      "shape": "rect",
+      "x": 583,
+      "y": 303,
+      "w": 112,
+      "h": 112,
+      "order": 2,
+      "role": "bolt",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.2
+      }
+    },
+    {
+      "id": "abolt-3",
+      "shape": "rect",
+      "x": 891,
+      "y": 303,
+      "w": 112,
+      "h": 112,
+      "order": 3,
+      "role": "bolt",
+      "fx": {
+        "k": "turn",
+        "clip": "circle",
+        "deg": 270,
+        "lit": 1.2
+      }
+    }
+  ]
+}

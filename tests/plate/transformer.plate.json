@@ -1,0 +1,59 @@
+{
+  "id": "transformer",
+  "label": "变压器 · 三枚芯螺栓",
+  "image": "assets/scene/v4/facility/transformer.webp",
+  "size": [
+    1024,
+    1024
+  ],
+  "crop": [
+    110,
+    140,
+    800,
+    740
+  ],
+  "spots": [
+    {
+      "id": "bolt-1",
+      "shape": "rect",
+      "x": 360,
+      "y": 250,
+      "w": 130,
+      "h": 110,
+      "order": 1,
+      "role": "bolt",
+      "fx": {
+        "k": "press",
+        "dim": 0.65
+      }
+    },
+    {
+      "id": "bolt-2",
+      "shape": "rect",
+      "x": 440,
+      "y": 300,
+      "w": 130,
+      "h": 110,
+      "order": 2,
+      "role": "bolt",
+      "fx": {
+        "k": "press",
+        "dim": 0.65
+      }
+    },
+    {
+      "id": "bolt-3",
+      "shape": "rect",
+      "x": 520,
+      "y": 350,
+      "w": 130,
+      "h": 110,
+      "order": 3,
+      "role": "bolt",
+      "fx": {
+        "k": "press",
+        "dim": 0.65
+      }
+    }
+  ]
+}

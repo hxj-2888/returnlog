@@ -1,0 +1,100 @@
+{
+  "id": "cargo-seal",
+  "label": "货箱封条 · 磁力锁扣",
+  "image": "assets/minigame/cargo-seal.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/cargo-seal-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "seal-1",
+      "shape": "rect",
+      "x": 295,
+      "y": 120,
+      "w": 140,
+      "h": 680,
+      "order": 1,
+      "role": "seal",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "seal-2",
+      "shape": "rect",
+      "x": 585,
+      "y": 120,
+      "w": 140,
+      "h": 680,
+      "order": 2,
+      "role": "seal",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "seal-3",
+      "shape": "rect",
+      "x": 875,
+      "y": 120,
+      "w": 140,
+      "h": 680,
+      "order": 3,
+      "role": "seal",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "seal-4",
+      "shape": "rect",
+      "x": 1165,
+      "y": 120,
+      "w": 140,
+      "h": 680,
+      "order": 4,
+      "role": "seal",
+      "band": [
+        8,
+        28
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.24,
+        "lit": 1.25
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "id": "bridge-console",
+  "label": "操作台 · 五路拨杆激活",
+  "image": "assets/minigame/bridge-console.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/bridge-console-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "sw-1",
+      "shape": "rect",
+      "x": 328,
+      "y": 185,
+      "w": 135,
+      "h": 520,
+      "order": 1,
+      "role": "key",
+      "band": [
+        12,
+        32
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.2,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "sw-2",
+      "shape": "rect",
+      "x": 530,
+      "y": 185,
+      "w": 135,
+      "h": 520,
+      "order": 2,
+      "role": "key",
+      "band": [
+        68,
+        88
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.2,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "sw-3",
+      "shape": "rect",
+      "x": 732,
+      "y": 185,
+      "w": 135,
+      "h": 520,
+      "order": 3,
+      "role": "key",
+      "band": [
+        12,
+        32
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.2,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "sw-4",
+      "shape": "rect",
+      "x": 934,
+      "y": 185,
+      "w": 135,
+      "h": 520,
+      "order": 4,
+      "role": "key",
+      "band": [
+        12,
+        32
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": 0.2,
+        "lit": 1.24
+      }
+    },
+    {
+      "id": "sw-5",
+      "shape": "rect",
+      "x": 1136,
+      "y": 185,
+      "w": 135,
+      "h": 520,
+      "order": 5,
+      "role": "key",
+      "band": [
+        68,
+        88
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.2,
+        "lit": 1.24
+      }
+    }
+  ]
+}

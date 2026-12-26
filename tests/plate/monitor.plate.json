@@ -1,0 +1,256 @@
+{
+  "id": "monitor",
+  "label": "监控台 · 屏幕与键盘",
+  "image": "assets/scene/v4/facility/monitor.webp",
+  "size": [
+    1024,
+    1024
+  ],
+  "crop": [
+    80,
+    16,
+    864,
+    600
+  ],
+  "spots": [
+    {
+      "id": "scr1-t",
+      "shape": "rect",
+      "x": 296,
+      "y": 80,
+      "w": 120,
+      "h": 72,
+      "order": 1,
+      "role": "channel",
+      "fx": {
+        "k": "lit",
+        "lit": 1.35
+      }
+    },
+    {
+      "id": "scr1-b",
+      "shape": "rect",
+      "x": 296,
+      "y": 158,
+      "w": 120,
+      "h": 72,
+      "order": 2,
+      "role": "channel",
+      "fx": {
+        "k": "lit",
+        "lit": 1.35
+      }
+    },
+    {
+      "id": "scr2-t",
+      "shape": "rect",
+      "x": 460,
+      "y": 80,
+      "w": 120,
+      "h": 72,
+      "order": 3,
+      "role": "channel",
+      "fx": {
+        "k": "lit",
+        "lit": 1.35
+      }
+    },
+    {
+      "id": "scr2-b",
+      "shape": "rect",
+      "x": 460,
+      "y": 158,
+      "w": 120,
+      "h": 72,
+      "order": 4,
+      "role": "channel",
+      "fx": {
+        "k": "lit",
+        "lit": 1.35
+      }
+    },
+    {
+      "id": "key-1",
+      "shape": "rect",
+      "x": 192,
+      "y": 256,
+      "w": 56,
+      "h": 60,
+      "order": 5,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.9,
+        "lit": 1.3,
+        "glow": true
+      }
+    },
+    {
+      "id": "key-2",
+      "shape": "rect",
+      "x": 258,
+      "y": 256,
+      "w": 56,
+      "h": 60,
+      "order": 6,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.9,
+        "lit": 1.3,
+        "glow": true
+      }
+    },
+    {
+      "id": "key-3",
+      "shape": "rect",
+      "x": 324,
+      "y": 256,
+      "w": 56,
+      "h": 60,
+      "order": 7,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.9,
+        "lit": 1.3,
+        "glow": true
+      }
+    },
+    {
+      "id": "key-4",
+      "shape": "rect",
+      "x": 390,
+      "y": 256,
+      "w": 56,
+      "h": 60,
+      "order": 8,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.9,
+        "lit": 1.3,
+        "glow": true
+      }
+    },
+    {
+      "id": "key-5",
+      "shape": "rect",
+      "x": 456,
+      "y": 256,
+      "w": 56,
+      "h": 60,
+      "order": 9,
+      "role": "key",
+      "fx": {
+        "k": "press",
+        "s": 0.9,
+        "lit": 1.3,
+        "glow": true
+      }
+    },
+    {
+      "id": "tape-1",
+      "shape": "rect",
+      "x": 600,
+      "y": 252,
+      "w": 68,
+      "h": 60,
+      "order": 10,
+      "role": "tape",
+      "to": [
+        344,
+        116
+      ],
+      "toR": 60,
+      "hole": {
+        "x": 312,
+        "y": 84,
+        "w": 64,
+        "h": 64
+      }
+    },
+    {
+      "id": "tape-2",
+      "shape": "rect",
+      "x": 680,
+      "y": 264,
+      "w": 68,
+      "h": 60,
+      "order": 11,
+      "role": "tape",
+      "to": [
+        480,
+        116
+      ],
+      "toR": 60,
+      "hole": {
+        "x": 448,
+        "y": 84,
+        "w": 64,
+        "h": 64
+      }
+    },
+    {
+      "id": "tape-3",
+      "shape": "rect",
+      "x": 760,
+      "y": 252,
+      "w": 68,
+      "h": 60,
+      "order": 12,
+      "role": "tape",
+      "to": [
+        480,
+        200
+      ],
+      "toR": 60,
+      "hole": {
+        "x": 448,
+        "y": 168,
+        "w": 64,
+        "h": 64
+      }
+    },
+    {
+      "id": "panel-1",
+      "shape": "rect",
+      "x": 164,
+      "y": 244,
+      "w": 124,
+      "h": 88,
+      "order": 13,
+      "role": "panel"
+    },
+    {
+      "id": "panel-2",
+      "shape": "rect",
+      "x": 300,
+      "y": 244,
+      "w": 124,
+      "h": 88,
+      "order": 14,
+      "role": "panel"
+    },
+    {
+      "id": "panel-3",
+      "shape": "rect",
+      "x": 436,
+      "y": 244,
+      "w": 124,
+      "h": 88,
+      "order": 15,
+      "role": "panel"
+    },
+    {
+      "id": "panel-4",
+      "shape": "rect",
+      "x": 572,
+      "y": 244,
+      "w": 124,
+      "h": 88,
+      "order": 16,
+      "role": "panel"
+    }
+  ]
+}

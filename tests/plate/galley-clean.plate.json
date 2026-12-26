@@ -1,0 +1,67 @@
+{
+  "id": "galley-clean",
+  "label": "餐台清洁 · 餐盘擦拭",
+  "image": "assets/minigame/galley-clean.webp",
+  "size": [
+    1280,
+    720
+  ],
+  "crop": [
+    0,
+    0,
+    1280,
+    720
+  ],
+  "spots": [
+    {
+      "id": "tray-1",
+      "shape": "rect",
+      "x": 96,
+      "y": 235,
+      "w": 196,
+      "h": 250,
+      "order": 1,
+      "role": "dish"
+    },
+    {
+      "id": "tray-2",
+      "shape": "rect",
+      "x": 318,
+      "y": 235,
+      "w": 196,
+      "h": 250,
+      "order": 2,
+      "role": "dish"
+    },
+    {
+      "id": "tray-3",
+      "shape": "rect",
+      "x": 542,
+      "y": 235,
+      "w": 196,
+      "h": 250,
+      "order": 3,
+      "role": "dish"
+    },
+    {
+      "id": "tray-4",
+      "shape": "rect",
+      "x": 764,
+      "y": 235,
+      "w": 196,
+      "h": 250,
+      "order": 4,
+      "role": "dish"
+    },
+    {
+      "id": "tray-5",
+      "shape": "rect",
+      "x": 988,
+      "y": 235,
+      "w": 196,
+      "h": 250,
+      "order": 5,
+      "role": "dish"
+    }
+  ]
+}

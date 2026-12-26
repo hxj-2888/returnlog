@@ -40,7 +40,7 @@
   /* 身份 → 船上的锚点舱室与说明。人类看任务舱；异形看管道口；旁观看会议室。 */
   var ANCHOR = {
     human: {
-      rooms: ['ecosys', 'engine', 'power', 'med', 'armory', 'cam', 'warehouse', 'transit', 'fun'],
+      rooms: ['ecosys', 'engine', 'power', 'med', 'armory', 'cam', 'warehouse', 'transit', 'fun', 'airlock'],
       what: 'point', acc: '#8FA6C0',
       note: '<h4>人类 · 你在这艘船上要做什么</h4>每人派发 <b>1 高难 + 3 普通</b>共 4 个任务点，' +
         '站桩维修（普通 8 秒 / 高难 12 秒 / 电路维修 15 秒）。' +
@@ -69,7 +69,7 @@
     },
     design: {
       rooms: ['bridge', 'cam', 'ecosys', 'power', 'transit', 'fun', 'engine',
-        'med', 'armory', 'warehouse'],
+        'med', 'armory', 'warehouse', 'airlock'],
       what: 'all', acc: '#63E0A8',
       note: '<h4>设计者 · 纯净视图</h4>给做地图和任务点的人用的静态沙盒：' +
         '<b>15 个席位不绘制</b>，画面只剩船体、掩体、门、管道口与 <b>26 个任务点</b>。' +
@@ -81,11 +81,16 @@
 
   /* 娱乐模式 / 写实战术新模式 → 关键舱室锚点与说明（仅在选中该模式时高亮，切回角色悬停/点击恢复角色高亮） */
   var MODE_ANCHOR = {
+    expedition: {
+      rooms: ['warehouse', 'armory', 'power', 'engine', 'ecosys', 'airlock', 'bridge'],
+      what: 'all', acc: '#F0C674',
+      note: '<h4>肉鸽探险 · 四合一爬塔构筑</h4>' +
+        '融合<b>搜打撤 + 黑夜逃生 + 缩圈突围 + 虚空议长终战</b>：按四幕式舱段递进（搜刮构筑 → 断电应急拉闸突围 → 失压毒圈精英 → 虚空议长终战），每幕可触发<b>三选一战术遗物</b>叠加强化，最终由气闸撤离。'
+    },
     brawl: {
       rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#E0574F',
-      note: '<h4>人鬼大战 · 生存对抗</h4>' +
-        '<b>3 名人类</b>对抗<b>12 名无限复活的内鬼</b>：人类活到倒计时结束（60/90/120 秒或无尽快乐）即胜，' +
-        '击倒内鬼可推动进化、回血与弹药补给；内鬼靠出刀、飞刀、短按冲刺与长按地道持续围猎。'
+      note: '<h4>人类守卫核心 · 硬核战术防御</h4>' +
+        '（原人鬼大战整改）<b>人类守卫小队</b>死守飞船中央核心，抵御<b>无限复活波次内鬼</b>的围攻；击倒内鬼可进化强化火力与回血，撑过倒计时或守住核心即胜。'
     },
     bio: {
       rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#63E0A8',
@@ -95,7 +100,7 @@
         '人类撑到结束或清空僵尸获胜。'
     },
     extract: {
-      rooms: ['warehouse', 'armory', 'engine', 'transit'],
+      rooms: ['warehouse', 'armory', 'engine', 'transit', 'airlock'],
       what: 'point', acc: '#F0C674',
       note: '<h4>暗舱搜打撤 · 搜刮与撤离</h4>' +
         '<b>15 人各自为战</b>：高价值物资集中于<b>货仓 / 军火库 / 引擎室</b>，搜刮装包后护送至<b>交通站</b>撤离点，' +
@@ -124,7 +129,7 @@
         '博士自带护佑光环与自保扫射但生命有限，<b>伏击方</b>则会沿途伏击截杀，护卫可借医疗间为博士回血。'
     },
     boss: {
-      rooms: ['bridge', 'warehouse', 'ecosys', 'fun', 'engine', 'med', 'armory', 'power', 'cam', 'transit'],
+      rooms: ['bridge', 'warehouse', 'ecosys', 'fun', 'engine', 'med', 'armory', 'power', 'cam', 'transit', 'airlock'],
       what: 'all', acc: '#E0574F',
       note: '<h4>头目模式 · 全船样本怪围剿（原型）</h4>' +
         '15 名船员全部编入<b>围剿小队</b>：<b>中央会议室</b>驻守唯一 <b>大头目「虚空议长」</b>，' +
@@ -135,11 +140,17 @@
   /* 各模式在首页的角色卡、角色说明、玩法说明（与局内 HUD / 结算同一套叫法；切回经典局自动恢复） */
   var CLASSIC_CARDS = {
     human: { title: '人 类', desc: '做任务推维修进度 · 搜尸取证 · 会议上投票', where: '26 个任务点' },
-    alien: { title: '内 鬼', desc: '出刀 · 钻管道 · 破坏舱室 · 伪装成人在开会', where: '9 个管道口' }
+    alien: { title: '内 鬼', desc: '出刀 · 钻管道 · 破坏舱室 · 伪装成人在开会', where: '10 个管道口' }
   };
   var MODE_ROLE_COPY = {
+    expedition: {
+      label: '肉鸽探险', hideAlien: true,
+      human: { title: '探 险 员', desc: '搜刮构筑遗物 · 黑夜拉闸逃生 · 缩圈突围 · 击败议长', where: '四幕肉鸽探险',
+        note: '<h4>探险员 · 四合一肉鸽爬塔</h4>融合搜打撤、黑夜逃生、缩圈与头目战：每推进一幕舱段可三选一获取战术遗物（扩容弹匣 / 应急强光手电 / 纳米护甲 / 穿甲弹等），最终清除虚空议长并由气闸撤离。' },
+      rules: '四合一肉鸽探险（类杀戮尖塔）：第 1 幕暗舱搜刮与构筑，第 2 幕黑夜逃生断电拉闸，第 3 幕缩圈精英突围，第 4 幕决战中央会议室大头目「虚空议长」并携宝撤离。'
+    },
     brawl: {
-      label: '人鬼大战', hideAlien: false,
+      label: '人类守卫核心', hideAlien: false,
       human: { title: '人 类', desc: '躲开内鬼追杀 · 开枪反击 · 拾取物资箱进化', where: '3 名人类',
         note: '<h4>人类 · 活到倒计时结束</h4>人类初始 1 血，靠拾取物资箱积累进化：解锁子弹上限、回血与击杀回血，坚持到倒计时归零即胜。按 <code>空格</code> 开枪，<code>E</code> 交互。' },
       alien: { title: '内 鬼', desc: '无限复活 · 冲刺/地道 · 飞刀猎杀人类', where: '12 名内鬼',

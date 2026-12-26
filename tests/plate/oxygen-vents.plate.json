@@ -1,0 +1,100 @@
+{
+  "id": "oxygen-vents",
+  "label": "氧气循环 · 实体拉杆",
+  "image": "assets/minigame/oxygen-vents.webp",
+  "size": [
+    1600,
+    900
+  ],
+  "crop": [
+    0,
+    0,
+    1600,
+    900
+  ],
+  "sheet": {
+    "image": "assets/minigame/oxygen-vents-sheet.webp",
+    "cols": 6,
+    "rows": 4,
+    "frames": 24,
+    "mode": "spot"
+  },
+  "spots": [
+    {
+      "id": "vent-1",
+      "shape": "rect",
+      "x": 340,
+      "y": 130,
+      "w": 180,
+      "h": 630,
+      "order": 1,
+      "role": "vent",
+      "band": [
+        62,
+        82
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.18,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "vent-2",
+      "shape": "rect",
+      "x": 585,
+      "y": 130,
+      "w": 180,
+      "h": 630,
+      "order": 2,
+      "role": "vent",
+      "band": [
+        62,
+        82
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.18,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "vent-3",
+      "shape": "rect",
+      "x": 830,
+      "y": 130,
+      "w": 180,
+      "h": 630,
+      "order": 3,
+      "role": "vent",
+      "band": [
+        62,
+        82
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.18,
+        "lit": 1.25
+      }
+    },
+    {
+      "id": "vent-4",
+      "shape": "rect",
+      "x": 1075,
+      "y": 130,
+      "w": 180,
+      "h": 630,
+      "order": 4,
+      "role": "vent",
+      "band": [
+        62,
+        82
+      ],
+      "fx": {
+        "k": "slide",
+        "dy": -0.18,
+        "lit": 1.25
+      }
+    }
+  ]
+}
