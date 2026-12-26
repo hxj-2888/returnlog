@@ -1,23 +1,17 @@
 /* =============================================================
- * Returnlog Lobby Styles · 《新返航录》场景化沉浸大厅样式表
+ * Returnlog Lobby Styles · 《新返航录》可走动实景飞船大厅样式
  * -------------------------------------------------------------
  * 规范：
- *   · 100% 消费 css/tokens.css，零裸色值、零裸字号、零裸间距
+ *   · 全部限定在 #pick 作用域，绝不污染局内 / #mg / #settings / #replay
+ *   · 100% 消费 css/tokens.css
  *   · 零胶囊（无 999px 圆角）、零磨砂玻璃（无 backdrop-filter）
- *   · 全屏仅 .cta-go 一处使用高饱和行动强调色（--cta-accent）
+ *   · 全屏仅 #home-go 一处使用高饱和行动强调色（--cta-accent）
  * ============================================================= */
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  margin: 0;
-  width: 100%;
-  height: 100%;
+#pick {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
   overflow: hidden;
   background: var(--bg-void);
   color: var(--text-primary);
@@ -27,7 +21,7 @@ body {
   -webkit-user-select: none;
 }
 
-button {
+#pick button {
   font: inherit;
   color: inherit;
   background: none;
@@ -36,43 +30,38 @@ button {
   cursor: pointer;
 }
 
-button:focus {
-  outline: none;
+#pick [hidden] {
+  display: none !important;
 }
 
-button:focus-visible {
-  outline: var(--focus-w) solid var(--holo-100);
-  outline-offset: var(--focus-w);
-}
-
-/* ---------------- 全屏 2.5D 飞船实景舞台 ---------------- */
-#stage-wrap {
+/* ---------------- 全屏 2.5D 可走动飞船舞台 ---------------- */
+#pick #stage-wrap {
   position: fixed;
   inset: 0;
   z-index: 1;
   background: radial-gradient(circle at 50% 48%, var(--bg-hull) 0%, var(--bg-void) 76%);
 }
 
-#lobby-canvas {
+#pick #lobby-canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* ---------------- 极简边缘 HUD 层（中心 70%+ 完全留白） ---------------- */
-.hud-layer {
+/* ---------------- 极简边缘 HUD 层 ---------------- */
+#pick .hud-layer {
   position: fixed;
   inset: 0;
   z-index: 10;
   pointer-events: none;
 }
 
-.hud-layer > * {
+#pick .hud-layer > * {
   pointer-events: auto;
 }
 
-/* 左上：纯文字标识，无底框 */
-.hud-brand {
+/* 左上：纯文字品牌标识 */
+#pick .hud-brand {
   position: fixed;
   top: var(--sp-3);
   left: var(--sp-3);
@@ -83,7 +72,7 @@ button:focus-visible {
   pointer-events: none;
 }
 
-.hud-brand-sub {
+#pick .hud-brand-sub {
   display: flex;
   align-items: center;
   gap: var(--sp-1);
@@ -93,16 +82,15 @@ button:focus-visible {
   color: var(--text-secondary);
 }
 
-.hud-brand-sub i {
+#pick .hud-brand-sub i {
   display: inline-block;
   width: var(--dot-sm);
   height: var(--dot-sm);
   background: var(--holo-100);
   transform: rotate(45deg);
-  box-shadow: 0 0 var(--sp-1) var(--holo-60);
 }
 
-.hud-brand-title {
+#pick .hud-brand-title {
   margin: 0;
   font-size: var(--fs-lg);
   font-weight: 500;
@@ -111,8 +99,8 @@ button:focus-visible {
   line-height: 1.15;
 }
 
-/* 左上品牌下方：当前舱室状态与一键回会议室 */
-.hud-loc {
+/* 左上品牌下方：当前所在舱室实时播报 + 一键回会议室 */
+#pick .hud-loc {
   position: fixed;
   top: var(--sp-10);
   left: var(--sp-3);
@@ -124,7 +112,7 @@ button:focus-visible {
   text-shadow: var(--shadow-text);
 }
 
-.loc-diamond {
+#pick .loc-diamond {
   display: inline-block;
   width: var(--dot-sm);
   height: var(--dot-sm);
@@ -134,18 +122,18 @@ button:focus-visible {
   flex-shrink: 0;
 }
 
-.loc-name {
+#pick .loc-name {
   font-size: var(--fs-sm);
   color: var(--text-primary);
   font-weight: 500;
   letter-spacing: var(--track-tight);
 }
 
-.loc-desc {
+#pick .loc-desc {
   color: var(--text-secondary);
 }
 
-.loc-back-frame {
+#pick .loc-back-frame {
   display: inline-flex;
   margin-left: var(--sp-1);
   padding: var(--border-w);
@@ -153,11 +141,7 @@ button:focus-visible {
   clip-path: var(--clip-tag-l);
 }
 
-.loc-back-frame[hidden] {
-  display: none;
-}
-
-.loc-back {
+#pick .loc-back {
   padding: var(--sp-0) var(--sp-2);
   background: var(--bg-panel-solid);
   color: var(--holo-100);
@@ -167,13 +151,26 @@ button:focus-visible {
   transition: background var(--ease-fast), color var(--ease-fast);
 }
 
-.loc-back:hover {
+#pick .loc-back:hover {
   background: var(--holo-15);
   color: var(--text-primary);
 }
 
-/* 右上：全局轻量线框图标流（44px 隐形触控热区，硬边提示） */
-.hud-top-right {
+/* 左下：走动操作极简提示 */
+#pick .hud-walk-hint {
+  position: fixed;
+  left: var(--sp-3);
+  bottom: var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  text-shadow: var(--shadow-text);
+  letter-spacing: var(--track-tight);
+  pointer-events: none;
+}
+
+/* 右上：6 枚极简线框图标 */
+#pick .hud-top-right {
   position: fixed;
   top: var(--sp-2);
   right: var(--sp-3);
@@ -182,7 +179,7 @@ button:focus-visible {
   gap: var(--sp-0);
 }
 
-.icon-btn {
+#pick .icon-btn {
   position: relative;
   width: var(--touch-min);
   height: var(--touch-min);
@@ -195,7 +192,7 @@ button:focus-visible {
   transition: color var(--ease-fast), background var(--ease-fast), border-color var(--ease-fast);
 }
 
-.icon-btn svg {
+#pick .icon-btn svg {
   width: var(--icon-size);
   height: var(--icon-size);
   stroke: currentColor;
@@ -205,13 +202,13 @@ button:focus-visible {
   stroke-linejoin: miter;
 }
 
-.icon-btn:hover {
+#pick .icon-btn:hover {
   color: var(--holo-100);
   background: var(--holo-06);
   border-color: var(--border-subtle);
 }
 
-.icon-btn::after {
+#pick .icon-btn::after {
   content: attr(data-tip);
   position: absolute;
   top: calc(100% + var(--sp-0));
@@ -229,21 +226,21 @@ button:focus-visible {
   transition: opacity var(--ease-fast);
 }
 
-.icon-btn:hover::after {
+#pick .icon-btn:hover::after {
   opacity: 1;
 }
 
-/* ---------------- 空间铭牌（无框纯文字，融入环境） ---------------- */
-#seat-tags {
+/* ---------------- 空间铭牌（圆桌 NPC） ---------------- */
+#pick #lobby-seat-tags {
   position: fixed;
   inset: 0;
   pointer-events: none;
 }
 
-.seat-tag {
+#pick .seat-tag {
   position: fixed;
-  transform: translate(-50%, -50%);
-  padding: var(--sp-0) var(--sp-1);
+  transform: translate(-50%, -100%);
+  padding: 2px var(--sp-1);
   font-size: var(--fs-xs);
   letter-spacing: var(--track-tight);
   color: var(--text-tag);
@@ -254,28 +251,16 @@ button:focus-visible {
   transition: color var(--ease-fast), border-color var(--ease-fast), background var(--ease-fast);
 }
 
-.seat-tag:hover,
-.seat-tag.hovered,
-.seat-tag.sel {
+#pick .seat-tag:hover,
+#pick .seat-tag.hovered,
+#pick .seat-tag.sel {
   color: var(--holo-100);
   border-bottom-color: var(--holo-100);
-}
-
-.seat-tag.sel {
   background: var(--holo-06);
 }
 
-.seat-tag.empty {
-  color: var(--text-tag-empty);
-}
-
-.seat-tag.empty:hover {
-  color: var(--text-secondary);
-  border-bottom-color: var(--border-subtle);
-}
-
-/* ---------------- 底部正中：硬边八角切角控制台 ---------------- */
-.hud-bottom-center {
+/* ---------------- 底部正中：硬边八角切角控制台与展开抽屉 ---------------- */
+#pick .hud-bottom-center {
   position: fixed;
   bottom: var(--sp-3);
   left: 50%;
@@ -287,159 +272,380 @@ button:focus-visible {
   max-width: var(--dock-max-w);
 }
 
-/* 就地展开细分抽屉（常态隐藏，完整闭合八角切角边框） */
-.pop-frame {
+#pick .interact-tip {
+  padding: 4px 12px;
+  background: var(--bg-panel-solid);
+  border: var(--border-w) solid var(--border-active);
+  color: var(--cta-accent);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-tight);
+  clip-path: var(--clip-tag-l);
+  pointer-events: none;
+}
+
+/* 硬边八角切角配置抽屉 */
+#pick .pop-frame {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(68vh, 520px);
   padding: var(--border-w);
   background: var(--border-active);
   clip-path: var(--clip-oct-sm);
   filter: drop-shadow(var(--shadow-panel));
 }
 
-.pop-frame[hidden] {
+#pick .pop-inner {
+  background: var(--bg-panel);
+  clip-path: var(--clip-oct-sm);
+  padding: 14px 16px;
+  max-height: calc(min(68vh, 520px) - 2px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#pick .pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+#pick .pop-head strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: var(--track-mid);
+  color: var(--text-primary);
+}
+
+#pick .pop-close {
+  padding: 3px 10px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-panel-solid);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+}
+
+#pick .pop-close:hover {
+  border-color: var(--holo-100);
+  color: var(--text-primary);
+}
+
+/* 抽屉内：模式与身份按钮（硬边工业切角，零胶囊） */
+#pick .modecap,
+#pick .rolecap {
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-mid);
+  color: var(--text-muted);
+  margin: 2px 0 0;
+}
+
+#pick .modebar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+#pick .modebar.modebar-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+#pick .modebar.modebar-ext {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+#pick .mode,
+#pick .role {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sharp);
+  background: var(--bg-plate);
+  text-align: left;
+  transition: border-color var(--ease-fast), background var(--ease-fast);
+}
+
+#pick .mode:hover,
+#pick .role:hover {
+  border-color: var(--border-active);
+  background: var(--holo-06);
+}
+
+#pick .mode.sel,
+#pick .role.sel {
+  border-color: var(--holo-100);
+  background: var(--holo-15);
+}
+
+#pick .mode b,
+#pick .role b {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text-primary);
+}
+
+#pick .mode.sel b,
+#pick .role.sel b {
+  color: var(--holo-100);
+}
+
+#pick .mode span,
+#pick .role span {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+#pick .mode.is-locked,
+#pick .mode[disabled],
+#pick .mode.mode-dev {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+#pick .mode .dev-pill {
+  font-style: normal;
+  font-size: 9px;
+  padding: 1px 4px;
+  margin-left: 5px;
+  border: 1px solid var(--border-mid);
+  color: var(--text-secondary);
+}
+
+#pick .roles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+#pick .role .dot,
+#pick .role .where {
   display: none;
 }
 
-.pop-options {
+/* 名单编辑与教程面板内部控件 */
+#pick .nrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+#pick .names input {
+  background: var(--bg-void);
+  border: 1px solid var(--border-mid);
+  color: var(--text-primary);
+  font: 11px/1.4 inherit;
+  padding: 5px 8px;
+  outline: none;
+  min-width: 0;
+}
+
+#pick .names input:focus {
+  border-color: var(--holo-100);
+}
+
+#pick .nrow input {
+  flex: 1;
+}
+
+#pick .ngrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px 8px;
+}
+
+#pick .ngrid label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+#pick .ngrid input {
+  flex: 1;
+}
+
+#pick .nbtns,
+#pick .tut-acts {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--sp-1);
-  padding: var(--sp-1) var(--sp-2);
-  background: var(--bg-panel-solid);
-  clip-path: var(--clip-oct-sm);
+  gap: 6px;
 }
 
-.seg-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--border-w);
-  padding: var(--border-w);
-  background: var(--bg-void);
-  border: var(--border-w) solid var(--border-subtle);
-}
-
-.seg-btn {
-  padding: var(--sp-0) var(--sp-1);
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
-  letter-spacing: var(--track-tight);
-  border-radius: var(--radius-sharp);
-  transition: background var(--ease-fast), color var(--ease-fast);
-  white-space: nowrap;
-}
-
-.seg-btn:hover {
+#pick .nbtns button,
+#pick .tut-acts button {
+  padding: 7px 12px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-plate);
   color: var(--text-primary);
-  background: var(--holo-06);
+  font-size: 11.5px;
 }
 
-.seg-btn.sel {
-  background: var(--holo-15);
+#pick .nbtns button:hover,
+#pick .tut-acts button:hover {
+  border-color: var(--holo-100);
   color: var(--holo-100);
 }
 
-/* 一体化底部控制台条（双层切角闭合 1px 金属斜边） */
-.dock-frame {
+#pick .tut-chk {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+#pick .tut-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* 底部常驻控制台（硬边切角 + 唯一高饱和行动键） */
+#pick .dock-frame {
   padding: var(--border-w);
   background: var(--border-active);
   clip-path: var(--clip-dock);
   filter: drop-shadow(var(--shadow-panel));
 }
 
-.dock-bar {
+#pick .dock-bar {
   display: flex;
   align-items: stretch;
+  height: var(--cta-h);
   background: var(--bg-panel-solid);
   clip-path: var(--clip-dock);
 }
 
-.mode-trigger {
-  display: inline-flex;
+#pick .mode-trigger {
+  display: flex;
   align-items: center;
   gap: var(--sp-1);
-  min-height: var(--cta-h);
   padding: 0 var(--sp-2);
+  min-width: 220px;
   font-size: var(--fs-sm);
   color: var(--text-primary);
-  border-right: var(--border-w) solid var(--border-subtle);
-  transition: background var(--ease-fast), color var(--ease-fast);
   white-space: nowrap;
+  transition: background var(--ease-fast);
 }
 
-.mode-trigger:hover {
+#pick .mode-trigger:hover {
   background: var(--holo-06);
 }
 
-.mode-trigger .cat {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--track-tight);
+#pick .mode-trigger .cat {
   color: var(--holo-100);
+  font-weight: 500;
 }
 
-.mode-trigger .sep {
+#pick .mode-trigger .sep {
   color: var(--text-muted);
 }
 
-.mode-trigger .sub {
+#pick .mode-trigger .sub {
   color: var(--text-primary);
 }
 
-.mode-trigger .caret {
-  font-size: var(--fs-xs);
+#pick .mode-trigger .caret {
+  margin-left: auto;
   color: var(--text-secondary);
-  margin-left: var(--sp-0);
+  font-size: var(--fs-xs);
 }
 
-/* 全屏唯一高饱和呼吸主行动按钮 */
-.cta-go {
-  min-height: var(--cta-h);
-  padding: 0 var(--sp-3);
+/* 全屏唯一高饱和行动强调色 */
+#pick .cta-go {
+  padding: 0 var(--sp-4);
   background: var(--cta-accent);
   color: var(--cta-ink);
   font-size: var(--fs-sm);
   font-weight: 700;
   letter-spacing: var(--track-mid);
-  box-shadow: inset 0 0 var(--sp-2) var(--cta-sheen);
   white-space: nowrap;
-  animation: cta-breathe var(--pulse-dur) ease-in-out infinite;
   transition: filter var(--ease-fast);
 }
 
-.cta-go:hover {
+#pick .cta-go:hover:not([disabled]) {
   filter: brightness(1.08);
 }
 
-@keyframes cta-breathe {
-  0%,
-  100% {
-    box-shadow: inset 0 0 var(--sp-1) var(--cta-sheen);
-  }
-  50% {
-    box-shadow: inset 0 0 var(--sp-2) var(--cta-sheen), 0 0 var(--sp-2) var(--cta-glow);
-  }
+#pick .cta-go[disabled] {
+  background: #232C39;
+  color: var(--text-secondary);
+  cursor: progress;
 }
 
-/* ---------------- 顶部轻量硬边通知条 ---------------- */
-.toast {
+/* 控制台底部极细素材加载条 */
+#pick .load {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  text-shadow: var(--shadow-text);
+}
+
+#pick .load .lbar {
+  width: 90px;
+  height: 3px;
+  background: rgba(27, 36, 48, 0.85);
+  overflow: hidden;
+}
+
+#pick .load .lbar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--cta-accent);
+  transition: width 0.18s ease;
+}
+
+#pick .load.ok {
+  display: none;
+}
+
+#pick .load button {
+  padding: 2px 8px;
+  border: 1px solid #6B3A34;
+  background: #2A1714;
+  color: #FFB4A8;
+  font-size: 10px;
+}
+
+/* 右下轻量提示吐司 */
+#pick .lobby-toast {
   position: fixed;
-  top: var(--sp-3);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: var(--sp-0) var(--sp-2);
-  border-radius: var(--radius-sharp);
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  z-index: 25;
+  padding: 6px 12px;
   background: var(--bg-panel-solid);
-  border: var(--border-w) solid var(--border-active);
+  border: 1px solid var(--border-active);
+  color: var(--text-primary);
   font-size: var(--fs-xs);
   letter-spacing: var(--track-tight);
-  color: var(--holo-100);
-  z-index: 20;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--ease-fast);
 }
 
-.toast.show {
+#pick .lobby-toast.show {
   opacity: 1;
+}
+
+@media (max-width: 720px) {
+  #pick .hud-walk-hint { display: none; }
+  #pick .mode-trigger { min-width: 150px; padding: 0 10px; font-size: 12px; }
+  #pick .cta-go { padding: 0 16px; }
+  #pick .modebar { grid-template-columns: repeat(2, 1fr); }
+  #pick .modebar.modebar-4 { grid-template-columns: repeat(2, 1fr); }
 }
