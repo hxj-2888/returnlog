@@ -231,83 +231,28 @@
     im.src = 'assets/scene/crew/' + s.crewFile;
   });
 
-  /* ---------------- 电影级 2.5D 人物立体光影引擎（剪影长投影 + 双层接触 AO + 环境边光） ---------------- */
-  var shadowSheetCache = {};
-  function getShadowSheet(im) {
-    if (!im || !im.complete || !im.naturalWidth) return null;
-    var key = im.src;
-    if (shadowSheetCache[key]) return shadowSheetCache[key];
-    var c = document.createElement('canvas');
-    c.width = im.naturalWidth;
-    c.height = im.naturalHeight;
-    var g = c.getContext('2d');
-    g.drawImage(im, 0, 0);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = '#030710';
-    g.fillRect(0, 0, c.width, c.height);
-    shadowSheetCache[key] = c;
-    return c;
-  }
-
+  /* ---------------- 3D 体积法线人物绘制（直连 SKPbrLight 引擎） ---------------- */
   function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha) {
     var BOX_W = 1.84, BOX_H = 3.067;
-    var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
     var dw = BOX_W * s, dh = BOX_H * s;
     var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
     var bob = moving ? (-stride * 0.08 * s) : 0;
-    var footY = spy + 0.06 * s;
-
-    ctx.save();
-    /* 1. 方向性真实人形剪影长投影（靠近中央圆桌时背向圆桌光源投射，其他舱室按统一顶斜光源投射） */
-    var sh = getShadowSheet(im);
-    if (sh) {
-      var skewX = 0.42, scaleY = 0.34;
-      var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
-      var distH = Math.hypot(dxH, dyH);
-      if (distH < 10.5 && distH > 0.5) {
-        /* 背向圆桌中央光源的动态投影斜率 */
-        skewX = Math.max(-0.72, Math.min(0.72, (dxH / distH) * 0.62));
-        scaleY = 0.30 + Math.max(0, (dyH / distH) * 0.10);
-      }
-      ctx.save();
-      ctx.globalAlpha = (alpha != null ? alpha : 1) * 0.34;
-      ctx.translate(spx, footY);
-      ctx.transform(1, 0, skewX, -scaleY, 0, 0);
-      ctx.drawImage(sh, col * fw, row * fh, fw, fh, -dw * 0.5, -dh * 0.86, dw, dh);
-      ctx.restore();
+    var skewX = 0.44, scaleY = 0.34;
+    var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
+    var distH = Math.hypot(dxH, dyH);
+    if (distH < 10.5 && distH > 0.5) {
+      skewX = Math.max(-0.72, Math.min(0.72, (dxH / distH) * 0.62));
+      scaleY = 0.30 + Math.max(0, (dyH / distH) * 0.10);
     }
-
-    /* 2. 双层环境光遮蔽接触暗影（Contact AO，把双脚焊死在钢板上） */
-    var aoScale = 1 - stride * 0.08;
-    var aoOuter = ctx.createRadialGradient(spx, footY, 0.04 * s, spx, footY, 0.62 * s * aoScale);
-    aoOuter.addColorStop(0, 'rgba(2, 5, 11, 0.64)');
-    aoOuter.addColorStop(0.52, 'rgba(3, 7, 14, 0.32)');
-    aoOuter.addColorStop(1, 'rgba(3, 7, 14, 0)');
-    ctx.fillStyle = aoOuter;
-    ctx.save();
-    ctx.translate(spx, footY);
-    ctx.scale(1, 0.38);
-    ctx.beginPath();
-    ctx.arc(0, 0, 0.62 * s * aoScale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    /* 3. 人物本体绘制（带步伐起伏） */
-    ctx.globalAlpha = alpha != null ? alpha : 1;
-    ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86 + bob, dw, dh);
-
-    /* 4. 顶部微弱轮廓受光 + 靠近全息圆桌时的环境青蓝反光融合 */
-    ctx.globalCompositeOperation = 'screen';
-    var rimG = ctx.createRadialGradient(spx, spy - dh * 0.66 + bob, 0.04 * s, spx, spy - dh * 0.50 + bob, 0.58 * s);
-    var nearHolo = Math.hypot(wx - HOLO.x, wy - HOLO.y) < 8.0;
-    rimG.addColorStop(0, nearHolo ? 'rgba(155, 228, 255, 0.16)' : 'rgba(225, 238, 255, 0.10)');
-    rimG.addColorStop(1, 'rgba(120, 200, 240, 0)');
-    ctx.fillStyle = rimG;
-    ctx.beginPath();
-    ctx.arc(spx, spy - dh * 0.55 + bob, 0.58 * s, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
+    if (global.SKPbrLight && SKPbrLight.drawVolumetricCrew) {
+      SKPbrLight.drawVolumetricCrew(ctx, im, col, row, spx, spy, dw, dh, {
+        scale: s, skewX: skewX, scaleY: scaleY, bob: bob, stride: stride,
+        alpha: alpha != null ? alpha : 1, aoRadius: 0.60 * s, shadowAlpha: 0.48
+      });
+    } else {
+      var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
+      ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86 + bob, dw, dh);
+    }
   }
 
   var dpr = Math.min(global.devicePixelRatio || 1, 2);
@@ -1481,10 +1426,13 @@
     ctx.clearRect(0, 0, global.innerWidth, global.innerHeight);
     var s = state.camScale;
 
-    /* 1. 绘制 2.5D 完整飞船实景底图 */
+    /* 1. 绘制 2.5D 完整飞船实景底图 + 写实舱室顶光池与色温材质反光 */
     if (baseReady) {
       var p0 = wxToScreen(0, 0);
       ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
+      if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
+        SKPbrLight.drawRoomAtmosphere(ctx, M, null, false, function (x) { return wxToScreen(x, 0)[0]; }, function (y) { return wxToScreen(0, y)[1]; }, s, T);
+      }
     }
 
     /* 2. 绘制寻路落点、游览引导虚线与传送特效 */

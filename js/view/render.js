@@ -1705,25 +1705,12 @@
 
     /* 刀者红身：把行走图整张染红后按帧复用，避免每帧重绘 */
     const TINT_SHEETS={};
-    const SHADOW_SHEETS={};
-    function shadowSheet(im){
-      if(!im||!im.src)return null;
-      const hit=SHADOW_SHEETS[im.src];
-      if(hit)return hit;
-      try{
-        const c=document.createElement('canvas');
-        c.width=im.naturalWidth||im.width;
-        c.height=im.naturalHeight||im.height;
-        if(!c.width||!c.height)return null;
-        const g=c.getContext('2d');
-        g.drawImage(im,0,0);
-        g.globalCompositeOperation='source-in';
-        g.fillStyle='#030710';
-        g.fillRect(0,0,c.width,c.height);
-        SHADOW_SHEETS[im.src]=c;
-        return c;
-      }catch(e){return null;}
-    }
+    const BASE_DARK_IMG=(function(){
+      if(typeof Image==='undefined')return null;
+      const im=new Image();
+      im.src='assets/scene/v4/base-dark.webp';
+      return im;
+    })();
     function tintedSheet(im){
       if(!im||!im.src)return null;
       const hit=TINT_SHEETS[im.src];
@@ -1767,13 +1754,32 @@
         if(G.lightState===2){ctx.fillStyle='rgba(4,7,11,.45)';ctx.fillRect(SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);}
       }
       if(mapReady(base)){
-        ctx.drawImage(base,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
-        for(const r of M.rooms){
-          if(G.lit[r.id])continue;
-          ctx.beginPath();
-          r.poly.forEach((p,i)=>i?ctx.lineTo(SX(p[0]),SY(p[1])):ctx.moveTo(SX(p[0]),SY(p[1])));
-          ctx.closePath();
-          ctx.fillStyle='rgba(3,6,11,.55)';ctx.fill();
+        const hasDark=!!(BASE_DARK_IMG&&BASE_DARK_IMG.complete&&BASE_DARK_IMG.naturalWidth>0);
+        if(G.lightState===2&&hasDark){
+          /* 断电时直接绘制高反差深黑暗舱底图，真正拉开明暗物理反差 */
+          ctx.drawImage(BASE_DARK_IMG,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
+        }else{
+          ctx.drawImage(base,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
+          for(const r of M.rooms){
+            if(G.lit[r.id])continue;
+            ctx.save();
+            ctx.beginPath();
+            r.poly.forEach((p,i)=>i?ctx.lineTo(SX(p[0]),SY(p[1])):ctx.moveTo(SX(p[0]),SY(p[1])));
+            ctx.closePath();
+            ctx.clip();
+            if(hasDark){
+              ctx.drawImage(BASE_DARK_IMG,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
+              ctx.fillStyle='rgba(2,5,11,.28)';
+              ctx.fillRect(SX(r.rect[0]),SY(r.rect[1]),r.rect[2]*VIEW.s,r.rect[3]*VIEW.s);
+            }else{
+              ctx.fillStyle='rgba(2,5,11,.72)';ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+        /* 写实舱室专属色温顶光池 / 断电应急红光反光 */
+        if(global.SKPbrLight&&SKPbrLight.drawRoomAtmosphere){
+          SKPbrLight.drawRoomAtmosphere(ctx,M,G.lit,G.lightState===2,SX,SY,VIEW.s,T);
         }
       }else drawLegacyMap();
       drawCorridorLights(T);
@@ -2013,38 +2019,15 @@
           const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0);
           const dx=footX-w/2;
           const dy=footY-h*0.86+bob;
-          /* 1. 方向性真实人形剪影长投影 + 双层 Contact AO（消除纸片贴图感） */
-          const shIm=shadowSheet(im);
-          if(shIm){
-            ctx.save();
-            ctx.globalAlpha=0.34;
-            ctx.translate(footX,footY+0.04*VIEW.s);
-            ctx.transform(1,0,0.42,-0.34,0,0);
-            ctx.drawImage(shIm,fr*cw,row*ch,cw,ch,-w/2,-h*0.86,w,h);
-            ctx.restore();
+          /* 3D 体积法线重光船员 + 柔焦衰减长投影 + 双层 Contact AO（彻底摆脱平光纸片感） */
+          if(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew){
+            SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
+              scale:VIEW.s, skewX:0.44, scaleY:0.34, bob:bob, stride:walkStride,
+              aoRadius:0.46*VIEW.s, shadowAlpha:0.50
+            });
+          }else{
+            ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);
           }
-          ctx.save();
-          const aoR=0.46*VIEW.s*(1-walkStride*0.07);
-          const aoG=ctx.createRadialGradient(footX,footY+0.03*VIEW.s,0.03*VIEW.s,footX,footY+0.03*VIEW.s,aoR);
-          aoG.addColorStop(0,'rgba(2,5,11,.62)');
-          aoG.addColorStop(0.55,'rgba(3,7,14,.28)');
-          aoG.addColorStop(1,'rgba(3,7,14,0)');
-          ctx.fillStyle=aoG;
-          ctx.translate(footX,footY+0.03*VIEW.s);
-          ctx.scale(1,0.38);
-          ctx.beginPath();ctx.arc(0,0,aoR,0,7);ctx.fill();
-          ctx.restore();
-          /* 2. 船员本体绘制 */
-          ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);
-          /* 3. 顶部微弱轮廓受光（Rim Highlight） */
-          ctx.save();
-          ctx.globalCompositeOperation='screen';
-          const rimG=ctx.createRadialGradient(footX,footY-h*0.64+bob,0.03*VIEW.s,footX,footY-h*0.50+bob,0.44*VIEW.s);
-          rimG.addColorStop(0,'rgba(215,236,255,.11)');
-          rimG.addColorStop(1,'rgba(120,200,240,0)');
-          ctx.fillStyle=rimG;
-          ctx.beginPath();ctx.arc(footX,footY-h*0.54+bob,0.44*VIEW.s,0,7);ctx.fill();
-          ctx.restore();
           if(a.redT>0){
             const tim=tintedSheet(im);
             const k=Math.min(1,a.redT/SKSanity.RED_BODY.dur);
@@ -3447,6 +3430,11 @@
       }
       o.globalCompositeOperation='source-over';
       ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(FOG,0,0,cv.width,cv.height);ctx.restore();
+      /* 暗舱或断电时：在手电视野锥内叠加写实暖白核心+冷青体积光束，营造真实金属光照感 */
+      if(!(r&&G.lit[r.id])&&!meCorr&&global.SKPbrLight&&SKPbrLight.drawFlashlightBeam){
+        const aBeam=Math.atan2(G.aimY-ay,G.aimX-ax);
+        SKPbrLight.drawFlashlightBeam(ctx,SX(ax),SY(ay),aBeam,HUMAN_LIGHT_R*VIEW.s,Math.PI/3);
+      }
     }
     /* 缓存 blender-ship.py 烘焙的真实灯带坐标（wall_lamp 124 / corr_glow 34），
        供 drawFog() 在断电时直接透出原底图真实灯带与周边微光（不再额外叠假灯条贴图）。 */
