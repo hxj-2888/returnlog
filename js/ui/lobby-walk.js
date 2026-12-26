@@ -125,7 +125,9 @@
     nearPrompt: null,
     activeSeatId: 'social',
     keys: {},
-    toastTimer: 0
+    toastTimer: 0,
+    dlg: null,       /* { kind:'npc'|'tour', seatId, idx, fullText, shown, timer } */
+    tour: null       /* { active, idx, guidePath, lastRoom } */
   };
 
   /* ---------------- 预加载底图与船员精灵 ---------------- */
@@ -181,9 +183,19 @@
     state.toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
   }
 
-  /* ---------------- 浮层与底部抽屉统一管理 ---------------- */
-  var DRAWER_IDS = ['lobby-pop-config', 'lobby-pop-tut', 'lobby-pop-roster', 'lobby-pop-sandbox'];
+  /* ---------------- 浮层、剧情对话与 6 站游览模式统一管理 ---------------- */
+  var DRAWER_IDS = ['lobby-pop-config', 'lobby-pop-tut', 'lobby-pop-roster', 'lobby-pop-sandbox', 'lobby-dlg'];
+  function stopTypewriter() {
+    if (state.dlg && state.dlg.timer) {
+      clearInterval(state.dlg.timer);
+      state.dlg.timer = 0;
+    }
+  }
   function closeAllDrawers(exceptId) {
+    if (exceptId !== 'lobby-dlg') {
+      stopTypewriter();
+      state.dlg = null;
+    }
     DRAWER_IDS.forEach(function (id) {
       if (id === exceptId) return;
       var el = document.getElementById(id);
@@ -259,7 +271,7 @@
     else state.activeSeatId = 'core_bio';
   }
 
-  function activateSeat(seat) {
+  function selectSeatMode(seat) {
     if (!seat) return;
     state.activeSeatId = seat.id;
     var grpBtn = pickEl.querySelector('[data-mode-group="' + seat.group + '"]');
@@ -267,8 +279,207 @@
     var mBtn = pickEl.querySelector('[data-mode="' + seat.defaultMode + '"]');
     if (mBtn) mBtn.click();
     syncDockSummary();
-    openDrawer('lobby-pop-config');
-    showToast('已切换至「' + seat.name + '」');
+  }
+
+  function setPortrait(imgEl, primarySrc, fallbackSrc) {
+    if (!imgEl) return;
+    imgEl.classList.remove('is-fallback');
+    imgEl.onerror = function () {
+      imgEl.onerror = null;
+      if (fallbackSrc) {
+        imgEl.classList.add('is-fallback');
+        imgEl.src = fallbackSrc;
+      }
+    };
+    imgEl.src = primarySrc || fallbackSrc || '';
+  }
+
+  function renderDlg(opts) {
+    var box = document.getElementById('lobby-dlg');
+    var img = document.getElementById('lobby-dlg-img');
+    var nameEl = document.getElementById('lobby-dlg-name');
+    var stepEl = document.getElementById('lobby-dlg-step');
+    var textEl = document.getElementById('lobby-dlg-text');
+    var actsEl = document.getElementById('lobby-dlg-acts');
+    if (!box || !textEl || !actsEl) return;
+
+    closeAllDrawers('lobby-dlg');
+    box.hidden = false;
+    setPortrait(img, opts.portrait, opts.fallbackCrew);
+    if (nameEl) nameEl.textContent = opts.speaker || '';
+    if (stepEl) stepEl.textContent = opts.step || '';
+
+    stopTypewriter();
+    var full = opts.text || '';
+    state.dlg = { kind: opts.kind, seat: opts.seat || null, idx: opts.idx || 0, fullText: full, shown: 0, timer: 0 };
+    textEl.textContent = '';
+    state.dlg.timer = setInterval(function () {
+      if (!state.dlg) return;
+      state.dlg.shown = Math.min(full.length, state.dlg.shown + 2);
+      textEl.textContent = full.slice(0, state.dlg.shown);
+      if (state.dlg.shown >= full.length) stopTypewriter();
+    }, 24);
+    textEl.onclick = function () {
+      if (state.dlg && state.dlg.shown < state.dlg.fullText.length) {
+        stopTypewriter();
+        state.dlg.shown = state.dlg.fullText.length;
+        textEl.textContent = state.dlg.fullText;
+      }
+    };
+
+    actsEl.innerHTML = '';
+    (opts.buttons || []).forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dlg-btn' + (b.primary ? ' primary' : '');
+      btn.textContent = b.label;
+      btn.addEventListener('click', b.onClick);
+      actsEl.appendChild(btn);
+    });
+  }
+
+  function openNpcDialogue(seat, lineIdx) {
+    var story = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seat.id];
+    selectSeatMode(seat);
+    if (!story) {
+      openDrawer('lobby-pop-config');
+      return;
+    }
+    var idx = Math.max(0, Math.min(story.lines.length - 1, lineIdx || 0));
+    var hasNext = idx < story.lines.length - 1;
+    var btns = [];
+    if (hasNext) {
+      btns.push({
+        label: story.choices[0] ? story.choices[0].label : '继续聊',
+        onClick: function () { openNpcDialogue(seat, idx + 1); }
+      });
+    }
+    btns.push({
+      label: '开启全船游览模式',
+      onClick: function () { startTour(); }
+    });
+    btns.push({
+      label: '跳过 · 直接选模式',
+      primary: true,
+      onClick: function () {
+        closeAllDrawers();
+        openDrawer('lobby-pop-config');
+      }
+    });
+    renderDlg({
+      kind: 'npc',
+      seat: seat,
+      idx: idx,
+      speaker: story.name + ' · ' + story.title,
+      step: (idx + 1) + ' / ' + story.lines.length,
+      portrait: story.portrait,
+      fallbackCrew: story.fallbackCrew,
+      text: story.lines[idx],
+      buttons: btns
+    });
+  }
+
+  function updateTourGuidePath() {
+    if (!state.tour || !state.tour.active) return;
+    var stops = (global.SKLobbyStory && global.SKLobbyStory.tour) || [];
+    var cur = stops[state.tour.idx];
+    if (!cur) return;
+    var r = M.rooms.find(function (rm) { return rm.id === cur.room; });
+    if (!r) return;
+    var dst = G.nearestFree(r.rect[0] + r.rect[2] * 0.5, r.rect[1] + r.rect[3] * 0.5);
+    var p = G.astar(state.px, state.py, dst[0], dst[1]);
+    state.tour.guidePath = p ? G.smoothPath(p) : null;
+  }
+
+  function showTourStop(idx) {
+    var stops = (global.SKLobbyStory && global.SKLobbyStory.tour) || [];
+    var stop = stops[idx];
+    if (!stop) { endTour(true); return; }
+    var bar = document.getElementById('lobby-tour-bar');
+    var ttl = document.getElementById('lobby-tour-title');
+    var tgt = document.getElementById('lobby-tour-target');
+    var r = M.rooms.find(function (rm) { return rm.id === stop.room; });
+    if (bar) bar.hidden = false;
+    if (ttl) ttl.textContent = '游览模式 · ' + (idx + 1) + '/' + stops.length;
+    if (tgt) tgt.textContent = '当前站：' + (r ? r.name : stop.room);
+
+    var isLast = idx >= stops.length - 1;
+    var nextStop = stops[idx + 1];
+    var nextRoom = nextStop ? M.rooms.find(function (rm) { return rm.id === nextStop.room; }) : null;
+    renderDlg({
+      kind: 'tour',
+      idx: idx,
+      speaker: stop.speaker,
+      step: '导览 ' + (idx + 1) + ' / ' + stops.length,
+      portrait: stop.portrait,
+      fallbackCrew: stop.fallbackCrew,
+      text: stop.text,
+      buttons: isLast ? [
+        {
+          label: '返回会议室并选模式',
+          primary: true,
+          onClick: function () {
+            endTour(false);
+            teleportToRoom('bridge');
+            openDrawer('lobby-pop-config');
+          }
+        },
+        {
+          label: '留在舱内自由走动',
+          onClick: function () { endTour(false); }
+        }
+      ] : [
+        {
+          label: '步行前往：' + (nextRoom ? nextRoom.name : '下一站'),
+          onClick: function () {
+            state.tour.idx = idx + 1;
+            state.tour.arrived = false;
+            closeAllDrawers();
+            updateTourGuidePath();
+            if (ttl) ttl.textContent = '游览模式 · ' + (state.tour.idx + 1) + '/' + stops.length;
+            if (tgt) tgt.textContent = '请前往：' + (nextRoom ? nextRoom.name : '下一站');
+          }
+        },
+        {
+          label: '直接瞬移至下一站',
+          onClick: function () {
+            state.tour.idx = idx + 1;
+            state.tour.arrived = true;
+            teleportToRoom(nextStop.room);
+            showTourStop(state.tour.idx);
+          }
+        },
+        {
+          label: '跳过游览 · 选模式',
+          primary: true,
+          onClick: function () {
+            endTour(false);
+            openDrawer('lobby-pop-config');
+          }
+        }
+      ]
+    });
+  }
+
+  function startTour() {
+    var stops = (global.SKLobbyStory && global.SKLobbyStory.tour) || [];
+    if (!stops.length) return;
+    state.tour = { active: true, idx: 0, arrived: true, guidePath: null };
+    if (state.curRoomId !== stops[0].room) teleportToRoom(stops[0].room);
+    showTourStop(0);
+  }
+
+  function endTour(silent) {
+    state.tour = null;
+    var bar = document.getElementById('lobby-tour-bar');
+    if (bar) bar.hidden = true;
+    closeAllDrawers();
+    if (!silent) showToast('已结束全船游览，随时自由探索或开局');
+  }
+
+  function activateSeat(seat) {
+    if (!seat) return;
+    openNpcDialogue(seat, 0);
   }
 
   function triggerAction(action) {
@@ -486,6 +697,19 @@
 
   var backBtn = document.getElementById('lobby-back-bridge');
   if (backBtn) backBtn.addEventListener('click', function () { teleportToRoom('bridge'); });
+
+  var tourTpBtn = document.getElementById('lobby-tour-tp');
+  if (tourTpBtn) tourTpBtn.addEventListener('click', function () {
+    if (!state.tour || !state.tour.active) return;
+    var stops = (global.SKLobbyStory && global.SKLobbyStory.tour) || [];
+    var stop = stops[state.tour.idx];
+    if (!stop) return;
+    state.tour.arrived = true;
+    teleportToRoom(stop.room);
+    showTourStop(state.tour.idx);
+  });
+  var tourExitBtn = document.getElementById('lobby-tour-exit');
+  if (tourExitBtn) tourExitBtn.addEventListener('click', function () { endTour(false); });
 
   pickEl.querySelectorAll('[data-lobby-action]').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -805,6 +1029,19 @@
       }
     }
     updateRoomHUD();
+
+    /* 游览模式：实时更新地面引导线，走到目标舱室自动弹出解说 */
+    if (state.tour && state.tour.active && !state.tour.arrived) {
+      var stops = (global.SKLobbyStory && global.SKLobbyStory.tour) || [];
+      var targetStop = stops[state.tour.idx];
+      if (targetStop && state.curRoomId === targetStop.room) {
+        state.tour.arrived = true;
+        state.tour.guidePath = null;
+        showTourStop(state.tour.idx);
+      } else if (state.moving) {
+        updateTourGuidePath();
+      }
+    }
   }
 
   var lastNow = performance.now();
@@ -831,7 +1068,24 @@
       ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
     }
 
-    /* 2. 绘制寻路落点与传送特效 */
+    /* 2. 绘制寻路落点、游览引导虚线与传送特效 */
+    if (state.tour && state.tour.active && state.tour.guidePath && state.tour.guidePath.length) {
+      ctx.save();
+      ctx.beginPath();
+      var sp0 = wxToScreen(state.px, state.py);
+      ctx.moveTo(sp0[0], sp0[1]);
+      state.tour.guidePath.forEach(function (pt) {
+        var sp = wxToScreen(pt[0], pt[1]);
+        ctx.lineTo(sp[0], sp[1]);
+      });
+      ctx.strokeStyle = 'rgba(127, 211, 240, 0.72)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -T * 42;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     if (state.pathGoal) {
       var gp = wxToScreen(state.pathGoal[0], state.pathGoal[1]);
       var r = (0.35 + (1 - state.pathPulse) * 0.35) * s;
@@ -898,7 +1152,13 @@
     teleport: teleportToRoom,
     syncDock: syncDockSummary,
     openDrawer: openDrawer,
-    closeAllDrawers: closeAllDrawers
+    closeAllDrawers: closeAllDrawers,
+    talkTo: function (seatId) {
+      var s = SEATS.find(function (x) { return x.id === seatId; });
+      if (s) openNpcDialogue(s, 0);
+    },
+    startTour: startTour,
+    endTour: endTour
   });
 
   syncDockSummary();

@@ -642,10 +642,167 @@
   opacity: 1;
 }
 
+/* ---------------- 顶部正中：全船游览导览状态条（硬边切角） ---------------- */
+#pick .tour-bar {
+  position: fixed;
+  top: var(--sp-2);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--bg-panel-solid);
+  border: 1px solid var(--border-active);
+  clip-path: var(--clip-tag-l);
+  font-size: var(--fs-xs);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+#pick .tour-bar strong {
+  color: var(--holo-100);
+  letter-spacing: 1px;
+}
+
+#pick .tour-bar button {
+  padding: 3px 9px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-plate);
+  color: var(--text-primary);
+  font-size: var(--fs-xs);
+}
+
+#pick .tour-bar button:hover {
+  border-color: var(--holo-100);
+  color: var(--holo-100);
+}
+
+/* ---------------- 硬边通讯对白框（NPC 闲聊 / 游览解说） ---------------- */
+#pick .dlg-frame {
+  width: min(680px, calc(100vw - 32px));
+  padding: var(--border-w);
+  background: var(--border-active);
+  clip-path: var(--clip-oct-sm);
+  filter: drop-shadow(var(--shadow-panel));
+}
+
+#pick .dlg-inner {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  background: var(--bg-panel);
+  clip-path: var(--clip-oct-sm);
+  padding: 12px 14px;
+  align-items: stretch;
+}
+
+#pick .dlg-portrait {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-void);
+  overflow: hidden;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+#pick .dlg-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+#pick .dlg-portrait img.is-fallback {
+  width: 400%;
+  height: 500%;
+  object-fit: none;
+  object-position: 0 0;
+  pointer-events: none;
+}
+
+#pick .dlg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+#pick .dlg-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 5px;
+}
+
+#pick .dlg-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--holo-100);
+  letter-spacing: 1px;
+}
+
+#pick .dlg-step {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+#pick .dlg-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-primary);
+  min-height: 42px;
+  cursor: pointer;
+}
+
+#pick .dlg-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+#pick .dlg-btn {
+  padding: 6px 11px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-plate);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  transition: border-color var(--ease-fast), background var(--ease-fast), color var(--ease-fast);
+}
+
+#pick .dlg-btn:hover {
+  border-color: var(--holo-100);
+  background: var(--holo-15);
+  color: var(--holo-100);
+}
+
+#pick .dlg-btn.primary {
+  margin-left: auto;
+  border-color: var(--border-active);
+  color: var(--cta-accent);
+}
+
+#pick .dlg-btn.primary:hover {
+  border-color: var(--cta-accent);
+  background: rgba(240, 198, 116, 0.14);
+}
+
 @media (max-width: 720px) {
   #pick .hud-walk-hint { display: none; }
   #pick .mode-trigger { min-width: 150px; padding: 0 10px; font-size: 12px; }
   #pick .cta-go { padding: 0 16px; }
   #pick .modebar { grid-template-columns: repeat(2, 1fr); }
   #pick .modebar.modebar-4 { grid-template-columns: repeat(2, 1fr); }
+  #pick .dlg-inner { grid-template-columns: 68px 1fr; gap: 10px; }
+  #pick .dlg-portrait { width: 68px; height: 68px; }
 }
