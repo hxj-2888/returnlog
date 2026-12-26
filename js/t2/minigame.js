@@ -41,8 +41,9 @@
       color:'#00E5B0', hint:'按 1→2→3→4 顺序转动紫外消毒手轮，停在绿色刻度带松手锁定' },
 
     /* ---- 维修 · 电路板 / 扳手 ---- */
-    '电路维修': { k:'plate', plate:'panel-fix-wide', verb:'drag', use:'part', n:4, color:'#E0574F',
-      hint:'将左侧红/蓝/黄/绿四枚接线端子拖入右侧对应颜色插座完成接线' },
+    '电路维修': { k:'plate', plate:'panel-fix-wide', verb:'drag', use:'part', n:4,
+      wireDrag:true, wireColors:['#D93829','#2E72D8','#D9A726','#2FA858'], color:'#E0574F',
+      hint:'按住左侧红/蓝/黄/绿端子拉出工业电缆，插入右侧对应颜色插座完成接线' },
     '保险盘接线': { k:'wire', n:3, color:'#F0C674',
       hint:'点断口一端再点另一端，直接将配电盘实线断口逐一焊通' },
     '零件车': { k:'plate', plate:'parts-cart', verb:'drag', use:'part', n:3,

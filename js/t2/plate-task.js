@@ -66,12 +66,11 @@
       var sc = f.s;
       m.setAttribute('transform', 'translate(' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ') scale(' + sc + ') translate(' + (-cx).toFixed(1) + ' ' + (-cy).toFixed(1) + ')');
     }
-    /* 克制的硬表面工业锁定角标（方框指示灯，取代圆章打勾） */
-    var lockS = Math.max(14, Math.min(b.w, b.h) * 0.14);
-    var lx = b.x + b.w - lockS - 6, ly = b.y + 6;
+    /* 克制的极简状态微灯（去掉显眼的绿色方框角标） */
+    var dotR = Math.max(4, Math.min(b.w, b.h) * 0.04);
+    var lx = b.x + b.w - dotR * 2.2, ly = b.y + dotR * 2.2;
     var badge = svgEl('g', { 'class': 'spot-done-mark' });
-    badge.appendChild(svgEl('rect', { x: lx, y: ly, width: lockS, height: lockS, rx: 2, fill: 'rgba(8,16,20,0.88)', stroke: '#5ADCA0', 'stroke-width': 1.8 }));
-    badge.appendChild(svgEl('rect', { x: lx + lockS * 0.28, y: ly + lockS * 0.28, width: lockS * 0.44, height: lockS * 0.44, rx: 1, fill: '#5ADCA0' }));
+    badge.appendChild(svgEl('circle', { cx: lx, cy: ly, r: dotR, fill: '#7FB896', stroke: 'rgba(8,14,18,0.85)', 'stroke-width': 1.5 }));
     S.fx.appendChild(badge);
   }
   /* 舞台：两层贴图 + 遮罩 + 三组反馈层 + 热点层 + 「按住看原图」。
@@ -694,6 +693,105 @@
         var sw = slotMap[0]; slotMap[0] = slotMap[1]; slotMap[1] = sw;
       }
     }
+    if (spec.wireDrag) {
+      var wireColors = spec.wireColors || ['#D93829', '#2E72D8', '#D9A726', '#2FA858'];
+      list.forEach(function (p, i) {
+        var st = S.spot(i, p, 'pdrag');
+        var origCx = st.box.x + st.box.w / 2, origCy = st.box.y + st.box.h / 2;
+        var startX = st.box.x + st.box.w - 6, startY = origCy;
+        var to = p.to || [origCx + 600, origCy];
+        var tr = Math.max(48, p.toR || 95);
+        var wColor = wireColors[i % wireColors.length];
+        st.to = { x: to[0], y: to[1], r: tr };
+
+        var cableG = svgEl('g', { opacity: '0', 'pointer-events': 'none' });
+        var cableShadow = svgEl('path', { fill: 'none', stroke: 'rgba(0,0,0,0.62)', 'stroke-width': 17, 'stroke-linecap': 'round' });
+        var cableBody = svgEl('path', { fill: 'none', stroke: wColor, 'stroke-width': 12, 'stroke-linecap': 'round' });
+        var cableHi = svgEl('path', { fill: 'none', stroke: 'rgba(255,255,255,0.34)', 'stroke-width': 3, 'stroke-linecap': 'round' });
+        var plugG = svgEl('g', {});
+        plugG.appendChild(svgEl('rect', { x: -16, y: -11, width: 22, height: 22, rx: 3, fill: '#1B222C', stroke: '#4A5568', 'stroke-width': 1.5 }));
+        plugG.appendChild(svgEl('rect', { x: 6, y: -7, width: 14, height: 4.5, rx: 1, fill: '#CBD5E1' }));
+        plugG.appendChild(svgEl('rect', { x: 6, y: 2.5, width: 14, height: 4.5, rx: 1, fill: '#CBD5E1' }));
+        var startBoot = svgEl('circle', { cx: startX, cy: startY, r: 8, fill: '#1B222C', stroke: wColor, 'stroke-width': 2.5 });
+        cableG.appendChild(cableShadow);
+        cableG.appendChild(cableBody);
+        cableG.appendChild(cableHi);
+        cableG.appendChild(startBoot);
+        cableG.appendChild(plugG);
+        S.fx.appendChild(cableG);
+
+        var targetGlow = svgEl('circle', {
+          cx: to[0], cy: to[1], r: 34, fill: 'none',
+          stroke: wColor, 'stroke-width': 2.5, 'stroke-dasharray': '5 4', opacity: '0', 'pointer-events': 'none'
+        });
+        S.rings.appendChild(targetGlow);
+
+        function drawCable(ex, ey) {
+          var dx = ex - startX, dy = ey - startY;
+          var dist = Math.hypot(dx, dy);
+          var sag = Math.min(95, 22 + dist * 0.11);
+          var c1x = startX + Math.max(70, Math.abs(dx) * 0.38), c1y = startY + sag * 0.65;
+          var c2x = ex - Math.max(70, Math.abs(dx) * 0.35), c2y = ey + sag;
+          var d = 'M' + startX.toFixed(1) + ',' + startY.toFixed(1) +
+            ' C' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + ex.toFixed(1) + ',' + ey.toFixed(1);
+          var ds = 'M' + startX.toFixed(1) + ',' + (startY + 8).toFixed(1) +
+            ' C' + c1x.toFixed(1) + ',' + (c1y + 10).toFixed(1) + ' ' + c2x.toFixed(1) + ',' + (c2y + 10).toFixed(1) + ' ' + ex.toFixed(1) + ',' + (ey + 8).toFixed(1);
+          var dh = 'M' + startX.toFixed(1) + ',' + (startY - 2.5).toFixed(1) +
+            ' C' + c1x.toFixed(1) + ',' + (c1y - 2.5).toFixed(1) + ' ' + c2x.toFixed(1) + ',' + (c2y - 2.5).toFixed(1) + ' ' + ex.toFixed(1) + ',' + (ey - 2.5).toFixed(1);
+          cableShadow.setAttribute('d', ds);
+          cableBody.setAttribute('d', d);
+          cableHi.setAttribute('d', dh);
+          var ang = Math.atan2(ey - c2y, ex - c2x) * 180 / Math.PI;
+          plugG.setAttribute('transform', 'translate(' + ex.toFixed(1) + ' ' + ey.toFixed(1) + ') rotate(' + ang.toFixed(1) + ')');
+        }
+        function nearSock(pt) {
+          return Math.hypot(pt.x - to[0], pt.y - to[1]) <= tr * 1.15;
+        }
+        var grabbing = false, pid = null;
+        function onMove(ev) {
+          if (!grabbing || (pid != null && ev.pointerId !== pid)) return;
+          var cur = S.toImg(ev.clientX, ev.clientY);
+          var near = nearSock(cur);
+          drawCable(near ? to[0] : cur.x, near ? to[1] : cur.y);
+          targetGlow.setAttribute('opacity', near ? '0.95' : '0.42');
+        }
+        function onUp(ev) {
+          if (!grabbing || (pid != null && ev.pointerId !== pid)) return;
+          grabbing = false;
+          st.node.classList.remove('dragging');
+          global.removeEventListener('pointermove', onMove);
+          global.removeEventListener('pointerup', onUp);
+          global.removeEventListener('pointercancel', onUp);
+          var cur = S.toImg(ev.clientX, ev.clientY);
+          if (nearSock(cur)) {
+            drawCable(to[0] - 8, to[1]);
+            plugG.setAttribute('transform', 'translate(' + (to[0] - 8).toFixed(1) + ' ' + to[1].toFixed(1) + ') rotate(0)');
+            targetGlow.setAttribute('opacity', '0');
+            var spark = svgEl('circle', { cx: to[0], cy: to[1], r: 22, fill: '#F0C674', opacity: '0.85', 'class': 'spot-pop', 'pointer-events': 'none' });
+            S.fx.appendChild(spark);
+            S.mark(st, '已接通 ' + (S.done + 1) + ' / ' + S.need);
+          } else {
+            cableG.setAttribute('opacity', '0');
+            targetGlow.setAttribute('opacity', '0');
+            S.tip('请将电缆拖入右侧对应颜色插座', true);
+          }
+        }
+        st.node.addEventListener('pointerdown', function (ev) {
+          if (st.done) return;
+          ev.preventDefault();
+          grabbing = true; pid = ev.pointerId;
+          st.node.classList.add('dragging');
+          cableG.setAttribute('opacity', '1');
+          targetGlow.setAttribute('opacity', '0.42');
+          var cur = S.toImg(ev.clientX, ev.clientY);
+          drawCable(cur.x, cur.y);
+          global.addEventListener('pointermove', onMove);
+          global.addEventListener('pointerup', onUp);
+          global.addEventListener('pointercancel', onUp);
+        });
+      });
+      return;
+    }
     list.forEach(function (p, i) {
       var st = S.spot(i, p, 'pdrag');
       var tp = (spec.cross && list[slotMap[i]]) ? list[slotMap[i]] : p;
@@ -1002,18 +1100,18 @@
       var hh = Math.max(26, Math.min(44, b.h * 0.14));
       var travelTop = b.y + b.h * 0.08, travelBot = b.y + b.h * 0.92 - hh;
 
-      /* 目标区仅保留低噪角标虚线框 + 稳态停留充能填充 */
+      /* 去掉突兀的绿色虚线提示方框，仅保留隐形的目标区间计算与极细底部蓄力刻度线 */
       var targetTop = band ? (b.y + b.h * (1 - band[1] / 100)) : (dir === 'down' ? travelBot : travelTop);
       var targetH = Math.max(18, band ? (b.h * (band[1] - band[0]) / 100) : hh);
-      var targetX = b.x + b.w * 0.14, targetW = b.w * 0.72;
+      var targetX = b.x + b.w * 0.16, targetW = b.w * 0.68;
       var dwellFill = svgEl('rect', {
-        x: targetX, y: targetTop, width: 0, height: targetH,
-        rx: 2, fill: 'rgba(90, 220, 160, 0.32)', 'pointer-events': 'none'
+        x: targetX, y: targetTop + targetH - 3, width: 0, height: 3,
+        rx: 1, fill: '#D4A959', 'pointer-events': 'none'
       });
       S.fills.appendChild(dwellFill);
       var targetBox = svgEl('rect', {
         x: targetX, y: targetTop, width: targetW, height: targetH,
-        rx: 2, fill: 'none', stroke: 'rgba(90, 220, 160, 0.58)', 'stroke-width': 1.8, 'stroke-dasharray': '6 4', 'pointer-events': 'none'
+        rx: 2, fill: 'none', stroke: 'none', 'pointer-events': 'none'
       });
       S.fills.appendChild(targetBox);
 
@@ -1073,8 +1171,7 @@
           cursorLine.setAttribute('stroke', ok ? '#5ADCA0' : S.accent);
         } else if (band) {
           var inB = isInTarget();
-          cursorLine.setAttribute('stroke', inB ? '#5ADCA0' : S.accent);
-          targetBox.setAttribute('stroke', inB ? '#5ADCA0' : 'rgba(90, 220, 160, 0.58)');
+          cursorLine.setAttribute('stroke', inB ? '#7FB896' : S.accent);
         } else {
           var donePos = dir === 'down' ? t <= 0.18 : t >= 0.82;
           cursorLine.setAttribute('stroke', donePos ? '#5ADCA0' : S.accent);
@@ -1106,8 +1203,7 @@
         t = bubble ? 0.5 : tGoal;
         dwellAcc = dwellNeed;
         if (useSeq) nextOrd++;
-        cursorLine.setAttribute('stroke', '#5ADCA0');
-        targetBox.setAttribute('stroke', '#5ADCA0');
+        cursorLine.setAttribute('stroke', '#7FB896');
         targetBox.removeAttribute('stroke-dasharray');
         dwellFill.setAttribute('width', targetW.toFixed(1));
         if (spec.airflow) {
