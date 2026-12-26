@@ -17,7 +17,8 @@
     var bob = opts.bob || 0;
     var stride = opts.stride || 0;
     var alpha = opts.alpha != null ? opts.alpha : 1;
-    var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
+    var cols = opts.cols || 4;
+    var fw = im.naturalWidth / cols, fh = im.naturalHeight / 5;
 
     ctx.save();
     /* A. 柔和方向偏移地影（无锐边剪纸，自然融入地板材质） */

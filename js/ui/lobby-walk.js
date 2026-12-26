@@ -231,12 +231,20 @@
     im.src = 'assets/scene/crew/' + s.crewFile;
   });
 
+  /* 自适应精灵表列数（同时兼容 4 帧旧表与 8/12 帧视频抽帧高刷步态表，单格宽高比固定 192:320 = 0.6） */
+  function sheetCols(im) {
+    if (!im || !im.naturalWidth || !im.naturalHeight) return 4;
+    var cellH = im.naturalHeight / 5;
+    var est = Math.round(im.naturalWidth / (cellH * 0.6));
+    return est >= 6 ? est : 4;
+  }
   function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha) {
     if (!im || !im.complete || !im.naturalWidth) return;
+    var cols = sheetCols(im);
     var BOX_W = 1.84, BOX_H = 3.067;
     var dw = BOX_W * s, dh = BOX_H * s;
     var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
-    var bob = moving ? (-stride * 0.08 * s) : 0;
+    var bob = moving ? (-stride * 0.05 * s) : 0;
     var skewX = 0.44, scaleY = 0.34;
     var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
     var distH = Math.hypot(dxH, dyH);
@@ -244,14 +252,15 @@
       skewX = Math.max(-0.72, Math.min(0.72, (dxH / distH) * 0.62));
       scaleY = 0.30 + Math.max(0, (dyH / distH) * 0.10);
     }
+    var useCol = col % cols;
     if (global.SKPbrLight && SKPbrLight.drawVolumetricCrew) {
-      SKPbrLight.drawVolumetricCrew(ctx, im, col, row, spx, spy, dw, dh, {
-        scale: s, skewX: skewX, scaleY: scaleY, bob: bob, stride: stride,
+      SKPbrLight.drawVolumetricCrew(ctx, im, useCol, row, spx, spy, dw, dh, {
+        scale: s, cols: cols, skewX: skewX, scaleY: scaleY, bob: bob, stride: stride,
         alpha: alpha != null ? alpha : 1, aoRadius: 0.56 * s, shadowAlpha: 0.46
       });
     } else {
-      var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
-      ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86 + bob, dw, dh);
+      var fw = im.naturalWidth / cols, fh = im.naturalHeight / 5;
+      ctx.drawImage(im, useCol * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86 + bob, dw, dh);
     }
   }
 
@@ -1115,8 +1124,9 @@
         if (asp[0] < -80 || asp[0] > global.innerWidth + 80 || asp[1] < -80 || asp[1] > global.innerHeight + 80) return;
         ctx.save();
         var ambPal = [2, 4, 5, 8, 9][ambientCrew.indexOf(amb) % 5];
-        var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 0);
-        var acol = amb.moving ? (Math.floor(amb.walkT * 7.5) % 4) : 0;
+        var ambCols = sheetCols(amb.img);
+        var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 2);
+        var acol = amb.moving ? (Math.floor(amb.walkT * (ambCols * 1.45)) % ambCols) : (Math.floor(T * 2.5) % ambCols);
         drawGroundedSprite(amb.img, acol, arow, asp[0], asp[1], amb.x, amb.y, s, amb.moving, amb.walkT, 0.96, ambPal, amb.yaw);
         /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条 */
         if (amb.working && amb.targetPt) {
@@ -1155,9 +1165,10 @@
           ctx.fill();
         }
         var im = crewImgs[seat.id];
+        var seatCols = sheetCols(im);
         var seatPalMap = { social: 1, tactical_pvp: 3, expedition: 7, core_bio: 11 };
-        var row = seat.moving ? seat.facing : (isNear ? seat.facing : seat.row);
-        var col = seat.moving ? (Math.floor(seat.walkT * 7) % 4) : 0;
+        var row = seat.moving ? seat.facing : (isNear ? seat.facing : 2);
+        var col = seat.moving ? (Math.floor(seat.walkT * (seatCols * 1.35)) % seatCols) : (Math.floor(T * 2.2) % seatCols);
         drawGroundedSprite(im, col, row, sp[0], sp[1], seat.x, seat.y, s, seat.moving, seat.walkT, (isSel || isHover || isNear) ? 1 : 0.96, seatPalMap[seat.id] || 1, seat.yaw);
         ctx.restore();
 
@@ -1186,8 +1197,9 @@
         ctx.ellipse(psp[0], psp[1] + 0.06 * s, 0.54 * s, 0.22 * s, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        var prow = state.moving ? state.facing : 0;
-        var pcol = state.moving ? (Math.floor(state.walkT * 9) % 4) : 0;
+        var pCols = sheetCols(playerImg);
+        var prow = state.moving ? state.facing : 2;
+        var pcol = state.moving ? (Math.floor(state.walkT * (pCols * 1.6)) % pCols) : (Math.floor(T * 2.2) % pCols);
         drawGroundedSprite(playerImg, pcol, prow, psp[0], psp[1], state.px, state.py, s, state.moving, state.walkT, 1, 0, state.yaw);
 
         /* 玩家自定义名称牌 */
