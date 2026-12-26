@@ -133,19 +133,21 @@
   #mg{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;
     background:#05080D;font-family:system-ui,"Microsoft YaHei",sans-serif}
   #mg.on{display:flex}
-  /* 纯净全屏舞台：无磨砂玻璃、无圆角边框，16:9 板图直接 100% 铺满屏幕 */
-  #mg .card{position:relative;width:100vw;height:100vh;border:0;border-radius:0;
-    background:#05080D;display:block;overflow:hidden;color:#DDE3EC;box-shadow:none}
+  /* 纯净全屏舞台：无磨砂玻璃、无圆角边框，彻底免疫 templates.js / mobile.css 的全局 .card 限宽，16:9 板图 100% 铺满整个视口 */
+  #mg .card,html[data-mobile="1"] #mg .card{position:relative;width:100vw !important;height:100vh !important;
+    min-width:0 !important;max-width:none !important;max-height:none !important;
+    padding:0 !important;margin:0 !important;border:0 !important;border-radius:0 !important;
+    background:#05080D;display:block;overflow:hidden !important;color:#DDE3EC;box-shadow:none !important}
   #mg .hd{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;
-    justify-content:space-between;padding:10px 14px 6px;border:0;font-size:13px;font-weight:600;
-    color:#F0C674;background:linear-gradient(rgba(5,8,13,.78),rgba(5,8,13,0));
-    text-shadow:0 1px 3px rgba(0,0,0,.85)}
-  #mg .tm{position:absolute;left:0;right:0;top:38px;z-index:6;text-align:center;font-size:12px;
-    color:#F0C674;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}
-  #mg .hd span{font-size:11px;font-weight:400;color:#8FA6C0;font-variant-numeric:tabular-nums}
+    gap:12px;padding:7px 14px 6px;border:0;font-size:13px;font-weight:600;
+    color:#F0C674;background:linear-gradient(rgba(5,8,13,.76),rgba(5,8,13,0));
+    text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none}
   #mg .hd strong{flex:1 1 auto}
-  #mg .hd #mg-s{color:#F0C674;margin-right:10px}
-  #mg .bar{position:absolute;left:0;right:0;top:60px;z-index:6;height:3px;background:rgba(34,40,51,.55)}
+  #mg .hd span{font-size:11.5px;font-weight:500;color:#9BB1C9;font-variant-numeric:tabular-nums}
+  #mg .hd #mg-s{color:#F0C674}
+  #mg .tm{position:static;font-size:11.5px;color:#C9D6E4;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 3px rgba(0,0,0,.9)}
+  #mg .bar{position:absolute;left:0;right:0;top:31px;z-index:6;height:2px;background:rgba(34,40,51,.45);pointer-events:none}
   #mg .bar i{display:block;height:100%;background:#F0C674;width:100%}
   #mg .bd{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
     align-items:center;gap:12px;padding:0;overflow:hidden}
@@ -224,7 +226,7 @@
   #mg .ember-hit{cursor:pointer}
   @keyframes mghalo{0%{transform:scale(1);opacity:.5}70%{opacity:.12}100%{transform:scale(2.4);opacity:0}}
   #mg .plate-halo{transform-box:fill-box;transform-origin:center;animation:mghalo 1.7s ease-out infinite}
-  #mg button.plate-peek{display:none}
+  #mg button.plate-peek,html[data-mobile="1"] #mg button.plate-peek{display:none !important}
   /* 图内任务热点（js/t2/plate-task.js）：点击层盖在贴图上，坐标是百分比；
      洞的收缩交给 .spot-hole 的过渡，原图像素自己长回来 */
   #mg .plate-spots{position:absolute;inset:0}
@@ -360,8 +362,8 @@
     node.id = 'mg';
     node.innerHTML =
       '<div class="card"><div class="hd"><strong id="mg-t">小游戏</strong>' +
-      '<span id="mg-s">—</span></div>' +
-      '<div class="tm" id="mg-tm">—</div><div class="bar"><i id="mg-p"></i></div><div class="bd" id="mg-b"></div>' +
+      '<span id="mg-s">—</span><span class="tm" id="mg-tm">—</span></div>' +
+      '<div class="bar"><i id="mg-p"></i></div><div class="bd" id="mg-b"></div>' +
       '<div class="ft"><span id="mg-f">—</span><button id="mg-a">中断（进度清零）</button></div></div>';
     /* 2026-11-06 补：这个按钮此前只有样子、没有绑定，点它不会中断。
        与 Esc 走同一条口径：不结算、进度清零、回调交回 game.js。 */

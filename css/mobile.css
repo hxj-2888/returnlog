@@ -354,8 +354,8 @@ html[data-mobile="1"] .wheel-sub { bottom: 14px; font-size: 10px; }
 
 /* 任务小游戏 (#mg)：手机端放大所有热点与长按感应区，彻底杜绝手指微移断触与长按呼出系统菜单 */
 html[data-mobile="1"] #mg .hd { padding: 4px 12px; font-size: 11.5px; }
-html[data-mobile="1"] #mg .tm { top: 24px; font-size: 10px; }
-html[data-mobile="1"] #mg .bar { top: 40px; height: 3px; }
+html[data-mobile="1"] #mg .tm { font-size: 10px; }
+html[data-mobile="1"] #mg .bar { top: 24px; height: 2px; }
 html[data-mobile="1"] #mg .ft { padding: 4px 12px; font-size: 11px; justify-content: flex-end; }
 html[data-mobile="1"] #mg .ft span { display: none; }
 html[data-mobile="1"] #mg .ft button { min-height: 34px; padding: 5px 12px; font-size: 11px; }
