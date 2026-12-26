@@ -231,28 +231,39 @@
     im.src = 'assets/scene/crew/' + s.crewFile;
   });
 
-  /* ---------------- 3D 体积法线人物绘制（直连 SKPbrLight 引擎） ---------------- */
-  function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha) {
+  /* ---------------- 原生 WebGL 真 3D 宇航员绘制（匹配 58° 俯视视角 + 动态光源投影） ---------------- */
+  function faceToYaw(facing) {
+    if (facing === 0) return 0;
+    if (facing === 1) return Math.PI;
+    if (facing === 3) return -Math.PI * 0.5;
+    if (facing === 4) return Math.PI * 0.5;
+    return 0;
+  }
+  function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha, palIdx, yawOverride) {
+    if (global.SKCrew3D && SKCrew3D.draw) {
+      var yaw = yawOverride != null ? yawOverride : faceToYaw(row);
+      var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
+      var distH = Math.hypot(dxH, dyH);
+      var shDir = [0.42, 0.34];
+      var lDir = [-0.42, 0.86, 0.36];
+      var rim = [0.45, 0.78, 0.96];
+      if (distH < 10.5 && distH > 0.5) {
+        shDir = [(dxH / distH) * 0.58, (dyH / distH) * 0.58];
+        lDir = [-(dxH / distH) * 0.65, 0.82, -(dyH / distH) * 0.65];
+        rim = [0.55, 0.88, 1.0];
+      }
+      var ok = SKCrew3D.draw(ctx, spx, spy, s, yaw, walkT * 8.5, moving, palIdx || 0, {
+        alpha: alpha != null ? alpha : 1,
+        shadowDir: shDir,
+        lightDir: lDir,
+        rimColor: rim
+      });
+      if (ok) return;
+    }
     var BOX_W = 1.84, BOX_H = 3.067;
     var dw = BOX_W * s, dh = BOX_H * s;
-    var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
-    var bob = moving ? (-stride * 0.08 * s) : 0;
-    var skewX = 0.44, scaleY = 0.34;
-    var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
-    var distH = Math.hypot(dxH, dyH);
-    if (distH < 10.5 && distH > 0.5) {
-      skewX = Math.max(-0.72, Math.min(0.72, (dxH / distH) * 0.62));
-      scaleY = 0.30 + Math.max(0, (dyH / distH) * 0.10);
-    }
-    if (global.SKPbrLight && SKPbrLight.drawVolumetricCrew) {
-      SKPbrLight.drawVolumetricCrew(ctx, im, col, row, spx, spy, dw, dh, {
-        scale: s, skewX: skewX, scaleY: scaleY, bob: bob, stride: stride,
-        alpha: alpha != null ? alpha : 1, aoRadius: 0.60 * s, shadowAlpha: 0.48
-      });
-    } else {
-      var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
-      ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86 + bob, dw, dh);
-    }
+    var fw = im.naturalWidth / 4, fh = im.naturalHeight / 5;
+    ctx.drawImage(im, col * fw, row * fh, fw, fh, spx - dw * 0.5, spy - dh * 0.86, dw, dh);
   }
 
   var dpr = Math.min(global.devicePixelRatio || 1, 2);
@@ -1114,11 +1125,10 @@
         var asp = wxToScreen(amb.x, amb.y);
         if (asp[0] < -80 || asp[0] > global.innerWidth + 80 || asp[1] < -80 || asp[1] > global.innerHeight + 80) return;
         ctx.save();
-        if (amb.img && amb.img.complete && amb.img.naturalWidth > 0) {
-          var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 2);
-          var acol = amb.moving ? (Math.floor(amb.walkT * 7.5) % 4) : (Math.floor(T * (amb.working ? 3.2 : 2)) % 4);
-          drawGroundedSprite(amb.img, acol, arow, asp[0], asp[1], amb.x, amb.y, s, amb.moving, amb.walkT, 0.94);
-        }
+        var ambPal = [2, 4, 5, 8, 9][ambientCrew.indexOf(amb) % 5];
+        var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 0);
+        var acol = amb.moving ? (Math.floor(amb.walkT * 7.5) % 4) : 0;
+        drawGroundedSprite(amb.img, acol, arow, asp[0], asp[1], amb.x, amb.y, s, amb.moving, amb.walkT, 0.96, ambPal, amb.yaw);
         /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条 */
         if (amb.working && amb.targetPt) {
           var pct = Math.max(0, Math.min(1, 1 - amb.workLeft / Math.max(0.5, amb.workDur)));
@@ -1156,11 +1166,10 @@
           ctx.fill();
         }
         var im = crewImgs[seat.id];
-        if (im && im.complete && im.naturalWidth > 0) {
-          var row = seat.moving ? seat.facing : (isNear ? seat.facing : 2);
-          var col = seat.moving ? (Math.floor(seat.walkT * 7) % 4) : (Math.floor(T * 2.4) % 4);
-          drawGroundedSprite(im, col, row, sp[0], sp[1], seat.x, seat.y, s, seat.moving, seat.walkT, (isSel || isHover || isNear) ? 1 : 0.94);
-        }
+        var seatPalMap = { social: 1, tactical_pvp: 3, expedition: 7, core_bio: 11 };
+        var row = seat.moving ? seat.facing : (isNear ? seat.facing : seat.row);
+        var col = seat.moving ? (Math.floor(seat.walkT * 7) % 4) : 0;
+        drawGroundedSprite(im, col, row, sp[0], sp[1], seat.x, seat.y, s, seat.moving, seat.walkT, (isSel || isHover || isNear) ? 1 : 0.96, seatPalMap[seat.id] || 1, seat.yaw);
         ctx.restore();
 
         var tag = tagEls[seat.id];
@@ -1188,11 +1197,9 @@
         ctx.ellipse(psp[0], psp[1] + 0.06 * s, 0.54 * s, 0.22 * s, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        if (playerImg.complete && playerImg.naturalWidth > 0) {
-          var prow = state.moving ? state.facing : 2;
-          var pcol = state.moving ? (Math.floor(state.walkT * 9) % 4) : (Math.floor(T * 2.5) % 4);
-          drawGroundedSprite(playerImg, pcol, prow, psp[0], psp[1], state.px, state.py, s, state.moving, state.walkT, 1);
-        }
+        var prow = state.moving ? state.facing : 0;
+        var pcol = state.moving ? (Math.floor(state.walkT * 9) % 4) : 0;
+        drawGroundedSprite(playerImg, pcol, prow, psp[0], psp[1], state.px, state.py, s, state.moving, state.walkT, 1, 0, state.yaw);
 
         /* 玩家自定义名称牌 */
         var meInput = document.getElementById('home-name-me');
@@ -1227,6 +1234,7 @@
       if (G.free(nx, state.py)) state.px = nx;
       if (G.free(state.px, ny)) state.py = ny;
       state.moving = true;
+      state.yaw = Math.atan2(vx, vy);
       if (Math.abs(vx) > Math.abs(vy)) state.facing = vx > 0 ? 4 : 3;
       else state.facing = vy > 0 ? 0 : 1;
     } else if (state.path && state.path.length) {
@@ -1242,6 +1250,7 @@
         state.px += (dx / d) * speed * dt;
         state.py += (dy / d) * speed * dt;
         state.moving = true;
+        state.yaw = Math.atan2(dx, dy);
         if (Math.abs(dx) > Math.abs(dy)) state.facing = dx > 0 ? 4 : 3;
         else state.facing = dy > 0 ? 0 : 1;
       }
@@ -1259,6 +1268,7 @@
       if (distP < 2.6 || talkingToMe) {
         seat.moving = false;
         var dxp = state.px - seat.x, dyp = state.py - seat.y;
+        seat.yaw = Math.atan2(dxp, dyp);
         if (Math.abs(dxp) > Math.abs(dyp)) seat.facing = dxp > 0 ? 4 : 3;
         else seat.facing = dyp > 0 ? 0 : 1;
         return;
@@ -1291,6 +1301,7 @@
         seat.y += (dy / d) * spd * dt;
         seat.moving = true;
         seat.walkT += dt;
+        seat.yaw = Math.atan2(dx, dy);
         if (Math.abs(dx) > Math.abs(dy)) seat.facing = dx > 0 ? 4 : 3;
         else seat.facing = dy > 0 ? 0 : 1;
       }
@@ -1304,6 +1315,7 @@
         amb.workLeft -= dt;
         if (amb.targetPt) {
           var dxt = amb.targetPt.x - amb.x, dyt = amb.targetPt.y - amb.y;
+          amb.yaw = Math.atan2(dxt, dyt);
           if (Math.abs(dxt) > Math.abs(dyt)) amb.facing = dxt > 0 ? 4 : 3;
           else amb.facing = dyt > 0 ? 0 : 1;
         }
@@ -1341,6 +1353,7 @@
         amb.y += (dy / d) * spd * dt;
         amb.moving = true;
         amb.walkT += dt;
+        amb.yaw = Math.atan2(dx, dy);
         if (Math.abs(dx) > Math.abs(dy)) amb.facing = dx > 0 ? 4 : 3;
         else amb.facing = dy > 0 ? 0 : 1;
       }
