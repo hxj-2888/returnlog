@@ -241,10 +241,10 @@
   function drawGroundedSprite(im, col, row, spx, spy, wx, wy, s, moving, walkT, alpha) {
     if (!im || !im.complete || !im.naturalWidth) return;
     var cols = sheetCols(im);
-    var BOX_W = 1.84, BOX_H = 3.067;
+    var BOX_W = 1.26, BOX_H = 1.72;
     var dw = BOX_W * s, dh = BOX_H * s;
     var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
-    var bob = moving ? (-stride * 0.05 * s) : 0;
+    var bob = moving ? (-stride * 0.04 * s) : 0;
     var skewX = 0.44, scaleY = 0.34;
     var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
     var distH = Math.hypot(dxH, dyH);
@@ -256,7 +256,7 @@
     if (global.SKPbrLight && SKPbrLight.drawVolumetricCrew) {
       SKPbrLight.drawVolumetricCrew(ctx, im, useCol, row, spx, spy, dw, dh, {
         scale: s, cols: cols, skewX: skewX, scaleY: scaleY, bob: bob, stride: stride,
-        alpha: alpha != null ? alpha : 1, aoRadius: 0.56 * s, shadowAlpha: 0.46
+        alpha: alpha != null ? alpha : 1, aoRadius: 0.40 * s, shadowAlpha: 0.68
       });
     } else {
       var fw = im.naturalWidth / cols, fh = im.naturalHeight / 5;
@@ -1105,7 +1105,7 @@
   }
 
   function drawActors(T, s) {
-    var BOX_W = 1.84, BOX_H = 3.067;
+    var BOX_W = 1.26, BOX_H = 1.72;
     var actors = [];
 
     SEATS.forEach(function (seat) {
@@ -1181,7 +1181,7 @@
           tag.textContent = (isNear ? '[E] ' : '') + seat.name;
           if (onScreen) {
             var side = seat.x >= HOLO.x ? 1 : -1;
-            var tsp = wxToScreen(seat.x + side * 2.0, seat.y - 1.35);
+            var tsp = wxToScreen(seat.x + side * 1.45, seat.y - 0.82);
             tag.style.left = tsp[0] + 'px';
             tag.style.top = tsp[1] + 'px';
           }
@@ -1194,7 +1194,7 @@
         ctx.strokeStyle = 'rgba(240, 198, 116, 0.72)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.ellipse(psp[0], psp[1] + 0.06 * s, 0.54 * s, 0.22 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(psp[0], psp[1] + 0.04 * s, 0.40 * s, 0.16 * s, 0, 0, Math.PI * 2);
         ctx.stroke();
 
         var pCols = sheetCols(playerImg);

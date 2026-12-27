@@ -1,15 +1,36 @@
 /* =============================================================
- * SKPbrLight · 2.5D 写实明暗光照与贴地阴影融合引擎（100% file:// 安全）
+ * SKPbrLight · 2.5D 立体轮廓投射阴影 + 顶光体积明暗引擎（100% file:// 安全）
  * -------------------------------------------------------------
  * 约束：
- *   · 绝不使用 getImageData()（file:// 协议下会触发 SecurityError 被静默跳过）
- *   · 绝不给 2D 角色加硬白描边（避免放大抠图贴纸感）
- *   · 纯 Canvas 硬件合成：柔和贴地接触暗影 + 极柔和自然投影 + 舱室写实色温光池 + 手电体积光束
+ *   · 绝不使用 getImageData()（file:// 下无 SecurityError）
+ *   · 绝不在主画布画矩形阴影/暗角（彻底杜绝脚旁黑幕）
+ *   · 离屏 source-in 生成实时人形轮廓斜拉投影（迈腿摆臂 1:1 同步）
+ *   · 离屏 source-atop 在角色自身像素内部叠加顶光与背光阴影（零溢出）
  * ============================================================= */
 (function (global) {
   'use strict';
 
-  /* 1. 干净柔和的 2.5D 角色贴地绘制（零白边、零黑剪纸、file:// 与 http:// 表现完全一致） */
+  /* 复用离屏缓冲（零每帧 GC） */
+  var _shC = null, _shCtx = null;
+  var _litC = null, _litCtx = null;
+
+  function ensureBuf(w, h) {
+    var bw = Math.max(64, Math.min(256, Math.ceil(w * 1.4)));
+    var bh = Math.max(64, Math.min(256, Math.ceil(h * 1.4)));
+    if (!_shC) {
+      _shC = document.createElement('canvas');
+      _shCtx = _shC.getContext('2d');
+      _litC = document.createElement('canvas');
+      _litCtx = _litC.getContext('2d');
+    }
+    if (_shC.width !== bw || _shC.height !== bh) {
+      _shC.width = bw; _shC.height = bh;
+      _litC.width = bw; _litC.height = bh;
+    }
+    return { w: bw, h: bh };
+  }
+
+  /* 1. 真实人形轮廓投影 + 紧实鞋底 Contact AO + 角色内部立体明暗 */
   function drawVolumetricCrew(ctx, im, col, row, footX, footY, w, h, opts) {
     if (!im || !im.complete || !im.naturalWidth) return;
     opts = opts || {};
@@ -19,44 +40,86 @@
     var alpha = opts.alpha != null ? opts.alpha : 1;
     var cols = opts.cols || 4;
     var fw = im.naturalWidth / cols, fh = im.naturalHeight / 5;
+    var skewX = opts.skewX != null ? opts.skewX : 0.42;
+    var shadowAlpha = opts.shadowAlpha != null ? opts.shadowAlpha : 0.50;
+
+    var buf = ensureBuf(w, h);
+    var bw = buf.w, bh = buf.h;
+
+    /* ---- A. 离屏生成当前帧的真实人形轮廓投影（含脚实头虚渐隐） ---- */
+    _shCtx.clearRect(0, 0, bw, bh);
+    _shCtx.globalCompositeOperation = 'source-over';
+    _shCtx.drawImage(im, col * fw, row * fh, fw, fh, 0, 0, bw, bh);
+    _shCtx.globalCompositeOperation = 'source-in';
+    _shCtx.fillStyle = '#03060d';
+    _shCtx.fillRect(0, 0, bw, bh);
+    /* 阴影由脚底向头顶远处渐隐：近脚实黑、远处柔和 */
+    _shCtx.globalCompositeOperation = 'destination-in';
+    var fadeG = _shCtx.createLinearGradient(0, bh * 0.94, 0, bh * 0.04);
+    fadeG.addColorStop(0, 'rgba(0,0,0,1)');
+    fadeG.addColorStop(0.62, 'rgba(0,0,0,0.82)');
+    fadeG.addColorStop(1, 'rgba(0,0,0,0.28)');
+    _shCtx.fillStyle = fadeG;
+    _shCtx.fillRect(0, 0, bw, bh);
+    _shCtx.globalCompositeOperation = 'source-over';
+
+    /* ---- B. 离屏生成带强烈顶光/背光立体明暗的角色本体（100% 裁剪在角色像素内） ---- */
+    _litCtx.clearRect(0, 0, bw, bh);
+    _litCtx.globalCompositeOperation = 'source-over';
+    _litCtx.drawImage(im, col * fw, row * fh, fw, fh, 0, 0, bw, bh);
+    /* B1. 右下背光面与脚踝立体深影压实（source-atop，绝不溢出地板） */
+    _litCtx.globalCompositeOperation = 'source-atop';
+    var shadeG = _litCtx.createLinearGradient(bw * 0.14, bh * 0.06, bw * 0.88, bh * 0.94);
+    shadeG.addColorStop(0, 'rgba(255,255,255,0)');
+    shadeG.addColorStop(0.45, 'rgba(14,22,38,0.16)');
+    shadeG.addColorStop(0.78, 'rgba(8,14,26,0.38)');
+    shadeG.addColorStop(1, 'rgba(4,8,16,0.58)');
+    _litCtx.fillStyle = shadeG;
+    _litCtx.fillRect(0, 0, bw, bh);
+    /* B2. 头顶/左上肩强顶光高光（拉出 60° 高俯视头肩体积感） */
+    var topRim = _litCtx.createRadialGradient(bw * 0.38, bh * 0.15, bw * 0.03, bw * 0.42, bh * 0.22, bw * 0.48);
+    topRim.addColorStop(0, 'rgba(225,244,255,0.32)');
+    topRim.addColorStop(0.55, 'rgba(165,215,250,0.10)');
+    topRim.addColorStop(1, 'rgba(0,0,0,0)');
+    _litCtx.fillStyle = topRim;
+    _litCtx.fillRect(0, 0, bw, bh);
+    _litCtx.globalCompositeOperation = 'source-over';
 
     ctx.save();
-    /* A. 柔和方向偏移地影（无锐边剪纸，自然融入地板材质） */
-    var shOffX = (opts.skewX != null ? opts.skewX : 0.35) * 0.28 * s;
-    var shR = (opts.aoRadius || (w * 0.42)) * (1 - stride * 0.06);
-    var shG = ctx.createRadialGradient(footX + shOffX, footY + 0.05 * s, shR * 0.05, footX + shOffX, footY + 0.05 * s, shR * 1.35);
-    shG.addColorStop(0, 'rgba(2, 5, 10, 0.42)');
-    shG.addColorStop(0.55, 'rgba(2, 5, 10, 0.16)');
-    shG.addColorStop(1, 'rgba(2, 5, 10, 0)');
+
+    /* ---- 1. 主画布绘制高存在感真实人形斜拉长投影（统一左上主顶光 → 往右下方投射） ---- */
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = shG;
-    ctx.translate(footX + shOffX, footY + 0.05 * s);
-    ctx.scale(1.15, 0.40);
-    ctx.beginPath();
-    ctx.arc(0, 0, shR * 1.35, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = alpha * Math.max(0.66, shadowAlpha);
+    /* 固定以左上主顶光为主轴（+0.56 右下斜拉），再叠加局部圆桌微偏移，避免正下方影子缩成竖条 */
+    var effSkew = 0.56 + (skewX || 0) * 0.25;
+    var castScaleY = -(opts.scaleY != null ? Math.max(0.48, opts.scaleY * 1.45) : 0.52);
+    var castSkew = -Math.max(-0.85, Math.min(0.85, effSkew));
+    ctx.translate(footX, footY + 0.03 * s);
+    ctx.transform(1, 0, castSkew, castScaleY, 0, 0);
+    if (ctx.filter !== undefined) ctx.filter = 'blur(1.1px)';
+    ctx.drawImage(_shC, 0, 0, bw, bh, -w * 0.5, -h * 0.88, w, h);
+    if (ctx.filter !== undefined) ctx.filter = 'none';
     ctx.restore();
 
-    /* B. 紧贴鞋底的 Contact AO（让双脚自然踩实钢板） */
-    var aoR = (opts.aoRadius || (w * 0.32)) * (1 - stride * 0.08);
-    var aoG = ctx.createRadialGradient(footX, footY + 0.02 * s, aoR * 0.05, footX, footY + 0.02 * s, aoR);
-    aoG.addColorStop(0, 'rgba(1, 3, 7, 0.68)');
-    aoG.addColorStop(0.55, 'rgba(2, 5, 10, 0.26)');
-    aoG.addColorStop(1, 'rgba(2, 5, 10, 0)');
+    /* ---- 2. 紧贴鞋底的高实度 Contact AO（彻底钉实双脚，杜绝漂浮感） ---- */
+    var aoR = (opts.aoRadius || (w * 0.40)) * (1 - stride * 0.05);
+    var aoG = ctx.createRadialGradient(footX + 0.06 * s, footY + 0.02 * s, aoR * 0.05, footX + 0.06 * s, footY + 0.02 * s, aoR);
+    aoG.addColorStop(0, 'rgba(1, 3, 8, 0.88)');
+    aoG.addColorStop(0.48, 'rgba(2, 5, 12, 0.52)');
+    aoG.addColorStop(1, 'rgba(2, 5, 12, 0)');
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = aoG;
-    ctx.translate(footX, footY + 0.02 * s);
-    ctx.scale(1, 0.34);
+    ctx.translate(footX + 0.06 * s, footY + 0.02 * s);
+    ctx.scale(1.18, 0.42);
     ctx.beginPath();
     ctx.arc(0, 0, aoR, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    /* C. 角色本体（原图清晰绘制，绝不加假白边、绝不画矩形暗角黑幕） */
+    /* ---- 3. 主画布绘制带立体明暗的角色本体 ---- */
     ctx.globalAlpha = alpha;
-    ctx.drawImage(im, col * fw, row * fh, fw, fh, footX - w * 0.5, footY - h * 0.86 + bob, w, h);
+    ctx.drawImage(_litC, 0, 0, bw, bh, footX - w * 0.5, footY - h * 0.86 + bob, w, h);
 
     ctx.restore();
   }

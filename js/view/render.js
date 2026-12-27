@@ -2014,18 +2014,18 @@
           const colsEst=Math.round((im.naturalWidth||384)/(ch*0.6));
           const cols=colsEst>=6?colsEst:4;
           const cw=(im.naturalWidth||384)/cols;
-          const w=1.25*VIEW.s,h=w*ch/cw;
+          const w=1.08*VIEW.s,h=w*(ch/cw)*0.82;
           const row=acting?rowForAng(a.act.ang):(a.moving?(ROW[a.dir]||0):2);
           const fr=a.moving?(Math.floor(T*(cols*1.55))%cols):0;
           const walkStride=a.moving?Math.abs(Math.sin(T*7*Math.PI/2)):0;
-          const bob=(a.doing>0?Math.sin(T*11)*0.02*VIEW.s:0)-(a.moving?walkStride*0.04*VIEW.s:0);
+          const bob=(a.doing>0?Math.sin(T*11)*0.018*VIEW.s:0)-(a.moving?walkStride*0.03*VIEW.s:0);
           const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0);
           const dx=footX-w/2;
           const dy=footY-h*0.86+bob;
           if(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew){
             SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
               scale:VIEW.s, cols:cols, skewX:0.44, scaleY:0.34, bob:bob, stride:walkStride,
-              aoRadius:0.46*VIEW.s, shadowAlpha:0.50
+              aoRadius:0.36*VIEW.s, shadowAlpha:0.68
             });
           }else{
             ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);
@@ -2080,7 +2080,7 @@
         }
         {
           const cw=(im&&im.naturalWidth?im.naturalWidth/4:96),ch=(im&&im.naturalHeight?im.naturalHeight/5:160);
-          const topY=SY(ay)-(ready(im)?(1.25*VIEW.s*ch/cw)*0.86:0)-9;
+          const topY=SY(ay)-(ready(im)?(1.08*VIEW.s*(ch/cw)*0.82)*0.84:0)-6;
           const tagY=(!G.dev)?drawNameTag(a,SX(ax),topY,!G.spectMode&&a===me):topY;
           /* 连续血条（2026-12-23）：乱斗/生化/写实战术模式下统一绘制 58px 连续血条 + 延迟黄血残影（绿→黄→透明）+ 安全取整数值 */
           if((G.brawlMode||G.extMode)&&a.alive&&!a.downed){
