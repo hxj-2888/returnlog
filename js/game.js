@@ -739,7 +739,9 @@
     function pushDecal(mat,x,y,ang){
       if(!G||G.simMode||SIM_RUN)return;
       G.decals=G.decals||[];
-      G.decals.push({mat:mat||'steel',x:x,y:y,ang:(ang||0)+(Math.random()-0.5)*0.4,t:25,dur:25});
+      /* 2026-12-27 用户裁定：弹孔限时消逝，寿命 5 秒（后续整体改为火星） */
+      const DECAL_LIFE=5;
+      G.decals.push({mat:mat||'steel',x:x,y:y,ang:(ang||0)+(Math.random()-0.5)*0.4,t:DECAL_LIFE,dur:DECAL_LIFE});
       if(G.decals.length>120)G.decals.shift();
     }
     function emitWallImpact(ox,oy,nx,ny,ang){

@@ -1920,7 +1920,7 @@
       drawPipes(T);
       drawReqTable(T);
       drawDoors(T);
-      /* R4 持久弹孔贴花层：绘制在地板/门之后、角色之前，按可见性裁剪，最后 5s 淡出 */
+      /* R4 弹孔贴花层：绘制在地板/门之后、角色之前，按可见性裁剪；5 秒寿命内随时间线性淡出，到时移除 */
       if(G.decals&&G.decals.length){
         for(let di=G.decals.length-1;di>=0;di--){
           const dc=G.decals[di];
@@ -1928,7 +1928,7 @@
           if(dc.t<=0){G.decals.splice(di,1);continue;}
           if(!visibleAt(dc.x,dc.y))continue;
           const imD=IMG['fx_decal_'+dc.mat]||IMG['fx_decal_steel'];
-          const al=dc.t<5?Math.max(0,dc.t/5):1;
+          const al=Math.max(0,Math.min(1,dc.t/(dc.dur||5)));
           const sz=0.56*VIEW.s;
           ctx.save();
           ctx.globalCompositeOperation='source-over';
