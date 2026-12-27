@@ -1990,10 +1990,12 @@
         const im=IMG['cr_'+((a.i%15)+1)];
         const off=actOffset(a);
         const acting=a.act&&(a.act.kind==='stab'||a.act.kind==='shoot');
-        /* 脚下软阴影 + 阵营/敌我脚底光环（对抗/战术模式下混战一眼分敌我） */
+        /* 阵营/敌我脚底光环（底影由物理光照引擎 SKPbrLight 统一负责，避免叠双层硬黑圆） */
         ctx.save();
-        ctx.fillStyle='rgba(0,0,0,.34)';
-        ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),0.42*VIEW.s,0.15*VIEW.s,0,0,7);ctx.fill();
+        if(!(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew)){
+          ctx.fillStyle='rgba(0,0,0,.34)';
+          ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),0.42*VIEW.s,0.15*VIEW.s,0,0,7);ctx.fill();
+        }
         {
           const iff=iffOf(a);
           if(iff&&iff.ring&&(G.brawlMode||G.extMode||iff.kind==='me'||iff.kind==='mate')){
@@ -2023,9 +2025,14 @@
           const dx=footX-w/2;
           const dy=footY-h*0.86+bob;
           if(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew){
+            const isBo=!!(G.sab&&G.sab.kind==='blackout');
+            const aRoom=M.rooms&&M.rooms.find(r=>ax>=r.rect[0]&&ax<=r.rect[0]+r.rect[2]&&ay>=r.rect[1]&&ay<=r.rect[1]+r.rect[3]);
+            const isDarkCell=isBo||(aRoom&&G.lit&&!G.lit[aRoom.id]);
+            const flObj=(me&&me.alive&&!me.downed&&a!==me)?{x:_rx(me),y:_ry(me),ang:(me.aim!=null?me.aim:0),range:10.5,span:0.82}:null;
             SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
-              scale:VIEW.s, cols:cols, skewX:0.44, scaleY:0.34, bob:bob, stride:walkStride,
-              aoRadius:0.36*VIEW.s, shadowAlpha:0.68
+              scale:VIEW.s, cols:cols, wx:ax, wy:ay,
+              mapData:M, litMap:G.lit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
+              bob:bob, stride:walkStride, aoRadius:0.34*VIEW.s, shadowAlpha:0.52
             });
           }else{
             ctx.drawImage(im,fr*cw,row*ch,cw,ch,dx,dy,w,h);

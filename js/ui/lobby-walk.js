@@ -245,18 +245,20 @@
     var dw = BOX_W * s, dh = BOX_H * s;
     var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
     var bob = moving ? (-stride * 0.04 * s) : 0;
-    var skewX = 0.44, scaleY = 0.34;
-    var dxH = wx - HOLO.x, dyH = wy - HOLO.y;
-    var distH = Math.hypot(dxH, dyH);
-    if (distH < 10.5 && distH > 0.5) {
-      skewX = Math.max(-0.72, Math.min(0.72, (dxH / distH) * 0.62));
-      scaleY = 0.30 + Math.max(0, (dyH / distH) * 0.10);
-    }
+    var LOBBY_LIGHTS = [
+      { x: HOLO.x, y: HOLO.y, z: 3.2, r: 185, g: 230, b: 255, intensity: 1.15, radius: 13.5 },
+      { x: 46.6, y: 28.4, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 },
+      { x: 59.4, y: 28.4, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 },
+      { x: 46.6, y: 35.2, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 },
+      { x: 59.4, y: 35.2, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 }
+    ];
     var useCol = col % cols;
     if (global.SKPbrLight && SKPbrLight.drawVolumetricCrew) {
       SKPbrLight.drawVolumetricCrew(ctx, im, useCol, row, spx, spy, dw, dh, {
-        scale: s, cols: cols, skewX: skewX, scaleY: scaleY, bob: bob, stride: stride,
-        alpha: alpha != null ? alpha : 1, aoRadius: 0.40 * s, shadowAlpha: 0.68
+        scale: s, cols: cols, wx: wx, wy: wy,
+        lights: LOBBY_LIGHTS, mapData: M,
+        bob: bob, stride: stride,
+        alpha: alpha != null ? alpha : 1, aoRadius: 0.36 * s, shadowAlpha: 0.52
       });
     } else {
       var fw = im.naturalWidth / cols, fh = im.naturalHeight / 5;
