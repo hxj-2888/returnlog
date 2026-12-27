@@ -93,8 +93,10 @@ tests/_mc-*.md
 tests/_*.log
 tests/_*.err
 tests/mc-results.json
+tests/mc-*.json
 tests/plate-demo.html
 tests/reports/mc-results.csv
+tests/reports/mc-*.csv
 # Python 字节码不入库
 3d/tools/__pycache__/
 # 一次性 bench / 对齐临时产物
@@ -117,5 +119,11 @@ docs/_worklog/
 # 只用于云端上传；ship.cjs 走 git add -A，必须在此排除。
 dist/
 *.qoder.site
-tests/mc-*.json
-tests/reports/mc-*.csv
+
+windows/ReturnLog.exe
+
+# 2026-12-26 任务动作视频原始 MP4 中间件（运行时仅加载轻量 WebP 雪碧图，原片留存本机不入库）
+assets/minigame/raw/
+
+assets/fx/_raw/
+assets/ui/_raw/

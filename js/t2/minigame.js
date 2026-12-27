@@ -58,18 +58,18 @@
     /* ---- 生态 · 通风与补液 ---- */
     '氧气循环': { k:'plate', plate:'oxygen-vents', verb:'slide', use:'vent', n:4,
       dirs:['up','up','up','up'], band:[62,82], dwell:0.45, spring:true,
-      color:'#57DB70', hint:'高难 · 顶住气压阻力上推四根通风拉杆，在绿色目标框内稳住 0.45 秒锁定' },
+      color:'#57DB70', hint:'高难 · 顶住气压阻力上推四根通风拉杆，在双侧目标刻度间稳住 0.45 秒锁定' },
     '培养罐补液': { k:'plate', plate:'tank-fill', verb:'holdBand', use:'valve', n:3, band:[62,82], dur:2.0,
       color:'#00E5B0', hint:'长按三座培养罐下方注液阀蓄力，待营养液升至绿色刻度带时松手停注' },
 
     /* ---- 医疗 · 医疗箱 / 无人机 ---- */
     '药柜': { k:'plate', plate:'med-case', verb:'slide', use:'latch', n:3,
       dirs:['up','up','up'], band:[68,88],
-      color:'#5AD1C0', hint:'依次向上推起三枚实体金属锁扣，推入顶部绿色解锁框瞬间弹锁' },
+      color:'#5AD1C0', hint:'依次向上推起三枚实体金属锁扣，推入顶部目标刻度区间瞬间弹锁' },
     '手术台校准': { k:'plate', plate:'surgery-cal', verb:'drag', use:'probe', n:3, lockClick:true,
       color:'#00E5B0', hint:'将左侧探针拖入右侧同形底座，再点击「锁紧卡爪」完成校准' },
     '餐台清洁': { k:'plate', plate:'galley-clean', verb:'scrub', use:'dish', n:5,
-      color:'#F5A64A', hint:'按住鼠标在五个餐盘油污上来回擦拭，起泡擦净全部污渍' },
+      color:'#F5A64A', hint:'按住抹布在五个餐盘油污上来回擦拭，起泡擦净全部污渍' },
     '配餐台盘点': { k:'plate', plate:'galley-ration', verb:'tapSeq', use:'pack', n:3,
       color:'#F0C674', hint:'按 1→2→3 编号顺序点击左侧真空餐盒完成清点出餐' },
 
@@ -78,7 +78,7 @@
       color:'#E052CC', hint:'将左侧三枚霓虹全息圆盘拖入右侧对应彩环槽位' },
     '点唱机': { k:'plate', plate:'jukebox-panel', verb:'slide', use:'key', n:4,
       dirs:['up','up','up','up'], bands:[[42,60],[68,86],[34,52],[58,76]], dwell:0.2,
-      color:'#B07CFF', hint:'将四根实体均衡器推子分别推入各自高度的绿色音准框内调音' },
+      color:'#B07CFF', hint:'将四根实体均衡器推子分别推入各自高度的双侧音准刻度间调音' },
 
     /* ---- 监控 · 监控墙与操作台 ---- */
     '监控墙重连': { k:'plate', plate:'cam-wall', verb:'turn', use:'channel', n:4,
@@ -93,7 +93,7 @@
     /* ---- 军械 · 弹药箱 ---- */
     '弹药清点': { k:'plate', plate:'ammo-load', verb:'slide', use:'round', n:5,
       dirs:['down','down','down','down','down'], band:[8,28], seq:true,
-      color:'#F0C674', hint:'按 1→2→3→4→5 顺序逐一向下压到底部绿色锁槽完成装弹' },
+      color:'#F0C674', hint:'按 1→2→3→4→5 顺序逐一向下压至底部目标刻度区间完成装弹' },
     '靶道校准': { k:'plate', plate:'target-lane', verb:'aim', n:4,
       color:'#E0574F', hint:'准星扫进亮带时点击，连中 4 次；脱靶不扣进度' },
 
@@ -105,7 +105,7 @@
       color:'#F0C674', hint:'转动四组气闸减压手轮，将对应气压表指针稳在绿色安全区锁定' },
     '货箱封条': { k:'plate', plate:'cargo-seal', verb:'slide', use:'seal', n:4,
       dirs:['down','down','down','down'], band:[8,28], lockClick:true,
-      color:'#F0C674', hint:'向下拉动磁力封条卡扣到底部绿槽，再点击「扣锁」完成封箱' },
+      color:'#F0C674', hint:'向下拉动磁力封条卡扣到底部目标刻度，再点击「扣锁」完成封箱' },
     '出库扫描': { k:'plate', plate:'outbound-scan', verb:'scan', use:'tag', n:4, stamp:'已出库 ✓',
       color:'#73A7FF', hint:'按住激光扫描条上下扫过货箱上的四个电子标签完成核验' }
   };
@@ -233,23 +233,27 @@
   /* 图内任务热点（js/t2/plate-task.js）：点击层盖在贴图上，坐标是百分比；
      洞的收缩交给 .spot-hole 的过渡，原图像素自己长回来 */
   #mg .plate-spots{position:absolute;inset:0}
-  #mg .pspot{position:absolute;border-radius:3px;background:transparent;cursor:pointer;
+  #mg .pspot{position:absolute;border-radius:2px;background:transparent;cursor:pointer;
     box-sizing:border-box;transition:background .15s,box-shadow .18s,border-color .18s}
+  #mg .pspot.pcircle{border-radius:50%}
   /* 复用飞船地图同源视觉语言（render.js #FF4B3E 信号红脉冲边框）：待交互按键/部件自带呼吸红边提示 */
   @keyframes mgRedPulse{
     0%,100%{border-color:rgba(255,75,62,.36);box-shadow:0 0 6px rgba(255,75,62,.18),inset 0 0 6px rgba(255,75,62,.08)}
     50%{border-color:rgba(255,75,62,.92);box-shadow:0 0 16px rgba(255,75,62,.48),inset 0 0 10px rgba(255,75,62,.20)}
   }
-  #mg .pspot:not(.done):not(.idle):not(.pscan-tag):not(.pscrub-spot):not(.paim){
+  #mg .pspot:not(.done):not(.idle):not(.pscan-tag):not(.pscrub-spot):not(.paim):not(.pturn):not(.phold-band){
     border:1.5px solid rgba(255,75,62,.68);
     animation:mgRedPulse 1.15s ease-in-out infinite}
-  #mg .pspot:not(.done):hover{background:rgba(255,75,62,.10);border-color:#FF6B5E;
+  #mg .pspot:not(.done):not(.pturn):not(.phold-band):not(.pscan-tag):not(.pscrub-spot):hover{
+    background:rgba(255,75,62,.10);border-color:#FF6B5E;
     box-shadow:0 0 18px rgba(255,75,62,.55),inset 0 0 10px rgba(255,75,62,.22)}
-  #mg .pspot.next{border:2px solid #FF4B3E;animation:mgRedPulse .75s ease-in-out infinite}
-  #mg .pspot.dragging,#mg .pspot.holding{animation:none;border-color:rgba(240,198,116,.88);
+  #mg .pspot.pturn:not(.done):hover,#mg .pspot.phold-band:not(.done):hover{
+    background:rgba(240,198,116,.08)}
+  #mg .pspot.next:not(.pturn){border:2px solid #FF4B3E;animation:mgRedPulse .75s ease-in-out infinite}
+  #mg .pspot.dragging:not(.pturn),#mg .pspot.holding:not(.phold-band){animation:none;border-color:rgba(240,198,116,.88);
     box-shadow:0 0 16px rgba(240,198,116,.38)}
   #mg .pspot.done{pointer-events:none;border-color:transparent !important;box-shadow:none !important;animation:none !important}
-  #mg .pspot.phold.inband{border-color:#5ADCA0;box-shadow:0 0 18px rgba(90,220,160,.75)}
+  #mg .pspot.phold.inband:not(.phold-band){border-color:#7FB896;box-shadow:0 0 16px rgba(127,184,150,.55)}
   #mg .plate-anim-bg{position:absolute;inset:0;background-repeat:no-repeat;opacity:.28;pointer-events:none;mix-blend-mode:screen}
   @keyframes spotpop{0%{transform:scale(.6);opacity:.95}100%{transform:scale(1.65);opacity:0}}
   @keyframes spotburst{0%{transform:scale(.4);opacity:.7}100%{transform:scale(1.9);opacity:0}}
@@ -271,8 +275,8 @@
   /* 去掉每个零件上贴“拖”字的廉价狗皮膏药标签，改为干净的悬停与拖动光边 */
   #mg .pspot.pdrag{cursor:grab;touch-action:none}
   #mg .pspot.pdrag.dragging{cursor:grabbing;z-index:3}
-  #mg .pspot.pdrag:not(.done):hover{box-shadow:inset 0 0 0 1.5px rgba(127,211,240,.65)}
-  #mg .ptarget.snap{border-color:#5ADCA0;background:rgba(90,220,160,.18);box-shadow:0 0 18px rgba(90,220,160,.55)}
+  #mg .pspot.pdrag:not(.done):hover{box-shadow:inset 0 0 0 1.5px rgba(240,198,116,.75)}
+  #mg .ptarget.snap{background:rgba(240,198,116,.14);box-shadow:inset 0 0 14px rgba(240,198,116,.38)}
   #mg .drag-guide{stroke-dasharray:6 5;animation:mgguide .8s linear infinite;pointer-events:none}
   @keyframes mgguide{to{stroke-dashoffset:-22}}
   /* V2.0 新增物理交互动词样式：scan 激光扫描 / slide 推杆锁扣 / turn 旋转阀门 / scrub 擦拭清洁 */
@@ -282,66 +286,65 @@
     background:linear-gradient(90deg,transparent,#3DC7F2 12%,#9DF4FF 50%,#3DC7F2 88%,transparent);
     box-shadow:0 0 14px #3DC7F2,0 0 28px rgba(61,199,242,.65);pointer-events:none}
   #mg .pscan-grip{position:relative;padding:2px 10px;border-radius:2px;font-size:10px;font-weight:700;
-    background:rgba(10,20,30,.92);color:#9DF4FF;border:1px solid #3DC7F2;
+    background:#0A141E;color:#9DF4FF;border:1px solid #3DC7F2;
     box-shadow:0 0 10px rgba(61,199,242,.45);letter-spacing:.5px;user-select:none}
   #mg .pscan-tag{position:absolute;pointer-events:none;box-sizing:border-box;
-    border:1.5px solid rgba(115,167,255,.55);border-radius:2px;transition:border-color .18s,background .18s}
-  #mg .pscan-tag.scanning{border-color:#9DF4FF;background:rgba(61,199,242,.18);box-shadow:0 0 14px rgba(61,199,242,.45)}
-  #mg .pscan-tag.done{border-color:#5ADCA0;background:rgba(90,220,160,.14)}
+    border:none;border-radius:2px;transition:background .18s}
+  #mg .pscan-tag.scanning{background:rgba(61,199,242,.14)}
+  #mg .pscan-tag.done{background:transparent}
   #mg .pscan-prog{position:absolute;left:0;bottom:0;height:4px;background:#3DC7F2;width:0;transition:width .04s linear}
-  #mg .pscan-tag.done .pscan-prog{background:#5ADCA0;width:100%!important}
+  #mg .pscan-tag.done .pscan-prog{background:#7FB896;width:100%!important;opacity:0}
   #mg .pscan-stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.7);
-    padding:2px 7px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.6px;
-    background:rgba(9,24,18,.92);color:#5ADCA0;border:1.5px solid #5ADCA0;opacity:0;
+    padding:2px 8px;border-radius:2px;font-size:10px;font-weight:800;letter-spacing:.6px;
+    background:#0B1612;color:#7FB896;border:1.5px solid #7FB896;opacity:0;
     transition:opacity .2s,transform .2s;white-space:nowrap}
   #mg .pscan-tag.done .pscan-stamp{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #mg .pspot.pslide{cursor:grab;touch-action:none}
   #mg .pspot.pslide.dragging{cursor:grabbing;z-index:4}
   #mg .pslide-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-    padding:2px 7px;border-radius:5px;background:rgba(8,14,22,.84);border:1px solid var(--mg-accent);
+    padding:2px 7px;border-radius:2px;background:#080E16;border:1px solid var(--mg-accent);
     color:var(--mg-accent);font-size:10px;font-weight:700;pointer-events:none;white-space:nowrap;
     box-shadow:0 2px 8px rgba(0,0,0,.65);transition:opacity .15s}
   #mg .pspot.pslide.dragging .pslide-hint,#mg .pspot.pslide.done .pslide-hint{opacity:0}
-  #mg .pslide-band{position:absolute;left:18%;right:18%;border-radius:4px;
-    background:rgba(90,220,160,.22);border:1.5px solid #5ADCA0;pointer-events:none;
-    box-shadow:0 0 10px rgba(90,220,160,.35)}
   #mg .pdrag-lock-btn{position:absolute;transform:translate(-50%,-50%);z-index:6;
-    padding:4px 10px;border-radius:6px;background:rgba(12,20,28,.94);color:#F0C674;
+    padding:4px 10px;border-radius:2px;background:#0C141C;color:#F0C674;
     border:1.5px solid #F0C674;font-size:11px;font-weight:700;cursor:pointer;
     box-shadow:0 0 14px rgba(240,198,116,.55);animation:mgpulse .9s ease-in-out infinite}
-  #mg .pdrag-lock-btn:hover{background:#243242;color:#5ADCA0;border-color:#5ADCA0}
+  #mg .pdrag-lock-btn:hover{background:#1D2A38;color:#FFF2CC;border-color:#FFF2CC}
   #mg .pspot.pturn{cursor:grab;touch-action:none}
   #mg .pspot.pturn.dragging{cursor:grabbing;z-index:4}
   #mg .pturn-deg{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);
     padding:1px 6px;border-radius:2px;font-size:10px;font-weight:600;white-space:nowrap;
-    background:rgba(8,14,22,.82);color:var(--mg-accent);border:1px solid rgba(127,211,240,.35);pointer-events:none}
-  #mg .pspot.pturn.done .pturn-deg{color:#5ADCA0;border-color:#5ADCA0}
-  #mg .pscrub-layer{position:absolute;inset:0;cursor:none;touch-action:none;z-index:5}
-  #mg .pscrub-cloth{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
-    background:radial-gradient(circle,rgba(190,245,255,.78),rgba(90,210,240,.28) 65%,transparent);
-    border:2px solid rgba(220,250,255,.85);box-shadow:0 0 16px rgba(90,220,255,.55);
-    pointer-events:none;opacity:0;transition:opacity .12s}
-  #mg .pscrub-cloth.on{opacity:1}
+    background:#080E16;color:var(--mg-accent);border:1px solid rgba(127,211,240,.35);pointer-events:none}
+  #mg .pspot.pturn.done .pturn-deg{display:none}
+  #mg .pscrub-layer{position:absolute;inset:0;cursor:none;touch-action:none;z-index:5;overflow:hidden}
+  #mg .pscrub-cloth{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;
+    pointer-events:none;opacity:0;will-change:transform;transition:opacity .12s ease}
+  #mg .pscrub-cloth.visible{opacity:1}
+  #mg .pscrub-cloth.rubbing svg{filter:drop-shadow(0 0 10px rgba(240,198,116,.65))}
   @keyframes bubblepop{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.6) translateY(-10px);opacity:0}}
   #mg .scrub-bubble{transform-box:fill-box;transform-origin:center;animation:bubblepop .48s ease-out forwards}
   @keyframes airflow{0%{stroke-dashoffset:24;opacity:.25}50%{opacity:.95}100%{stroke-dashoffset:0;opacity:.25}}
   #mg .vent-air{stroke-dasharray:8 6;animation:airflow .7s linear infinite;pointer-events:none}
   #mg .pspot.idle{pointer-events:none;opacity:.32}
   #mg .pspot.holding{background:rgba(240,198,116,.16)}
-  #mg .pord{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;
-    background:rgba(10,14,20,.84);color:var(--mg-accent);font-size:10px;font-style:normal;
-    line-height:16px;text-align:center;pointer-events:none;border:1px solid var(--mg-accent)}
-  #mg .ptarget{position:absolute;border-radius:50%;border:2px dashed var(--mg-accent);
-    opacity:.8;pointer-events:none;box-sizing:border-box}
+  #mg .pord{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:2px;
+    background:#0A0E14;color:var(--mg-accent);font-size:11px;font-weight:800;font-style:normal;
+    line-height:20px;text-align:center;pointer-events:none;border:1.5px solid var(--mg-accent)}
+  #mg .pspot.next .pord{background:#F0C674;color:#0A0E14;border-color:#FFF2CC;box-shadow:0 0 10px rgba(240,198,116,.7)}
+  #mg .ptarget{position:absolute;border-radius:2px;border:none;
+    opacity:1;pointer-events:none;box-sizing:border-box}
   #mg .pfill,#mg .pband{pointer-events:none}
   #mg .pspot.shake{animation:mgshake .28s ease-in-out}
   @keyframes mgshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-  #mg .pspot.paim{cursor:crosshair}
-  #mg .paim-band{position:absolute;top:0;bottom:0;background:rgba(240,198,116,.20);
-    border-left:1px solid var(--mg-accent);border-right:1px solid var(--mg-accent);pointer-events:none}
-  #mg .paim-mk{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;
-    background:var(--mg-accent);box-shadow:0 0 8px var(--mg-accent);pointer-events:none}
-  #mg .pspot.paim.hit{background:rgba(240,198,116,.22)}
+  #mg .pspot.paim{cursor:crosshair;border-top:1.5px solid rgba(220,235,250,.35);border-bottom:1.5px solid rgba(220,235,250,.35)}
+  #mg .paim-band{position:absolute;top:0;bottom:0;background:rgba(240,198,116,.18);
+    border-left:2px solid var(--mg-accent);border-right:2px solid var(--mg-accent);pointer-events:none;transition:background .08s}
+  #mg .pspot.paim.inband .paim-band{background:rgba(240,198,116,.34);border-color:#FFF2CC}
+  #mg .paim-mk{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;
+    background:#FF4B3E;box-shadow:0 0 10px rgba(255,75,62,.85);pointer-events:none}
+  #mg .pspot.paim.inband .paim-mk{background:#FFF2CC;box-shadow:0 0 14px #F0C674}
+  #mg .pspot.paim.hit{background:rgba(240,198,116,.24)}
   /* 顶栏铭牌与机械刻槽保持统一冷灰+哑光琥珀，不随任务色染绿/发光 */
   #mg{--mg-accent:#D4A959}
   #mg.near-done .bar i{background:#E2BE74}

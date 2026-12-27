@@ -418,6 +418,7 @@
                 ? global.SKSanity.hpDamage(a._extHp, dmgTick, a._extHpMax || cfg.hpStart || 100)
                 : { hp: Math.max(0, (a._extHp | 0) - dmgTick), dealt: dmgTick, dead: (a._extHp | 0) - dmgTick <= 0 };
               a._extHp = dRes.hp;
+              a._hpHitT = Math.max(a._hpHitT || 0, 0.25);
               if (dRes.dead) break;
             }
             if ((a._extHp | 0) <= 0) {
@@ -434,6 +435,8 @@
               a.moving = false;
               a.doing = 0;
               a._doing = null;
+              if (ctx.markDownedVisual) ctx.markDownedVisual(a, Math.PI / 2);
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup(a, '失压倒地!', { crit: true });
               _recordElim(st, a);
               if (ctx.addStat) ctx.addStat(a, 0, 'd', 1);
               if (ctx.logEvent) ctx.logEvent('depressure_down', { victim: a.i, room: curRid, outOfRing: outOfRing, rank: a._brRank });
@@ -489,8 +492,8 @@
           y: best.y,
           short: '拾取空投箱',
           pill: '[E] 拾取空投箱（+2子弹 / 回血）',
-          accent: 'rgba(99,224,168,.85)',
-          fg: '#B9F5DA',
+          accent: 'rgba(143,168,107,.88)',
+          fg: '#D4E0B8',
           run: function () {
             var curSt = ctx.G && ctx.G.modeState;
             if (!curSt || !Array.isArray(curSt.crates)) return;
@@ -752,7 +755,7 @@
       if (!a) return null;
       var rank = (a._brRank | 0) > 0 ? (a._brRank | 0) : null;
       var alive = !!(a.alive && !a.downed);
-      var col = rank === 1 ? '#F0C674' : (rank && rank <= 3 ? '#63E0A8' : (alive ? '#7FD3F0' : '#FF8A7A'));
+      var col = rank === 1 ? '#E0B66E' : (rank && rank <= 3 ? '#8FA86B' : (alive ? '#9AA6B4' : '#FF8A7A'));
       return {
         camp: rank ? ('#' + rank) : (alive ? '存活' : '淘汰'),
         campCol: col,
@@ -807,19 +810,19 @@
             var sx = SX(sc.x), sy = SY(sc.y);
             var cp = 0.5 + 0.4 * Math.sin((sc.t || 0) * 4.5);
             var isMed = sc.kind === 'med';
-            var ringRgb = isMed ? '99,224,168' : '240,198,116';
-            var hex = isMed ? '#63E0A8' : '#F0C674';
+            var ringRgb = isMed ? '143,168,107' : '212,168,98';
+            var hex = isMed ? '#8FA86B' : '#D4A862';
             ctx.save();
             ctx.strokeStyle = 'rgba(' + ringRgb + ',' + cp.toFixed(2) + ')';
             ctx.lineWidth = 1.8;
             ctx.beginPath();
             ctx.arc(sx, sy, 13, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.fillStyle = isMed ? '#172E28' : '#2F2614';
+            ctx.fillStyle = isMed ? '#1B241A' : '#262015';
             ctx.strokeStyle = hex;
             ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.roundRect(sx - 9, sy - 8, 18, 16, 3);
+            ctx.rect(sx - 9, sy - 8, 18, 16);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = hex;
@@ -827,7 +830,7 @@
             ctx.fillRect(sx - 5, sy - 1.5, 10, 3);
             ctx.font = '600 9px system-ui';
             ctx.textAlign = 'center';
-            ctx.fillStyle = isMed ? '#D6FFF0' : '#FFF2CC';
+            ctx.fillStyle = isMed ? '#D4E0B8' : '#F3DFB6';
             ctx.fillText('空投箱', sx, sy - 13);
             ctx.restore();
           }
@@ -850,7 +853,7 @@
             ctx.save();
             ctx.fillStyle = 'rgba(20,26,34,0.85)';
             ctx.fillRect(ax - bw / 2, ay, bw, 4);
-            ctx.fillStyle = (hpCur / hpMax <= 0.35) ? '#FF6B61' : '#63E0A8';
+            ctx.fillStyle = (hpCur / hpMax <= 0.35) ? '#C9443A' : '#8FA86B';
             ctx.fillRect(ax - bw / 2, ay, bw * (hpCur / hpMax), 4);
             ctx.restore();
           }
@@ -927,9 +930,9 @@
           var warnTxt = '⚠ 处于毒圈/失压区！正在持续掉血，向' + safeLbl + '撤离！';
           ctx.font = '700 13px system-ui';
           var ww = ctx.measureText(warnTxt).width + 24;
-          ctx.fillStyle = 'rgba(48, 10, 12, 0.88)';
+          ctx.fillStyle = 'rgba(48, 10, 12, 0.92)';
           ctx.beginPath();
-          ctx.roundRect(cw / 2 - ww / 2, 74, ww, 26, 6);
+          ctx.rect(cw / 2 - ww / 2, 74, ww, 26);
           ctx.fill();
           ctx.strokeStyle = 'rgba(255, 107, 97, 0.85)';
           ctx.lineWidth = 1.4;
@@ -963,14 +966,14 @@
         ctx.save();
         ctx.font = '600 12px system-ui';
         var pw = ctx.measureText(pillTxt).width + 22;
-        ctx.fillStyle = inHazard ? 'rgba(46, 12, 14, 0.88)' : 'rgba(10, 16, 24, 0.82)';
+        ctx.fillStyle = inHazard ? 'rgba(46, 12, 14, 0.92)' : 'rgba(17, 21, 28, 0.90)';
         ctx.beginPath();
-        ctx.roundRect(cw / 2 - pw / 2, 44, pw, 24, 6);
+        ctx.rect(cw / 2 - pw / 2, 44, pw, 24);
         ctx.fill();
-        ctx.strokeStyle = inHazard ? 'rgba(255, 107, 97, 0.75)' : 'rgba(127, 211, 240, 0.45)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = inHazard ? 'rgba(201, 68, 58, 0.82)' : 'rgba(184, 139, 74, 0.55)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
-        ctx.fillStyle = inHazard ? '#FFD2CD' : '#DCECF7';
+        ctx.fillStyle = inHazard ? '#FFD2CD' : '#E5E7EB';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(pillTxt, cw / 2, 56);

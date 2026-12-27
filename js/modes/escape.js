@@ -182,20 +182,14 @@
   }
 
   function safeRoundRect(c, x, y, w, h, r) {
-    if (typeof c.roundRect === 'function') {
-      c.roundRect(x, y, w, h, r);
-      return;
-    }
-    var rr = Math.min(r || 0, Math.abs(w) * 0.5, Math.abs(h) * 0.5);
-    c.moveTo(x + rr, y);
-    c.lineTo(x + w - rr, y);
-    c.quadraticCurveTo(x + w, y, x + w, y + rr);
-    c.lineTo(x + w, y + h - rr);
-    c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-    c.lineTo(x + rr, y + h);
-    c.quadraticCurveTo(x, y + h, x, y + h - rr);
-    c.lineTo(x, y + rr);
-    c.quadraticCurveTo(x, y, x + rr, y);
+    var cut = Math.min(5, Math.abs(w) * 0.22, Math.abs(h) * 0.22);
+    c.moveTo(x + cut, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h - cut);
+    c.lineTo(x + w - cut, y + h);
+    c.lineTo(x, y + h);
+    c.lineTo(x, y + cut);
+    c.closePath();
   }
 
   function drawHudLabel(ctx, text, x, y, fg, borderCol) {
@@ -608,8 +602,8 @@
             y: st.exitPt.y,
             short: '进入逃生门撤离',
             pill: '[E] 进入逃生门撤离',
-            accent: 'rgba(95,224,168,.92)',
-            fg: '#B9F5DA',
+            accent: 'rgba(143,168,107,.92)',
+            fg: '#D4E0B8',
             run: function () { escapeAgent(ctx, st, me); }
           });
         }
@@ -622,10 +616,12 @@
         victim.stunT = HUNTER_STUN_SEC;
         victim.downed = false;
         victim.downAt = 0;
+        victim._knockDownT = 0;
         victim.alive = true;
         victim.path = null;
         victim.moving = false;
         victim._extHp = victim._extHpMax || 2;
+        if (ctx.pushDmgPopup) ctx.pushDmgPopup(victim, '击晕 ' + HUNTER_STUN_SEC + 's!', { crit: true, color: '#E0B66E' });
         if (!ctx.G.simMode) {
           if (victim === ctx.G.me) ctx.toast('被子弹击晕 ' + HUNTER_STUN_SEC + ' 秒！');
           else if (killer === ctx.G.me) ctx.toast('击晕猎手 ' + victim.name + ' ' + HUNTER_STUN_SEC + ' 秒！');
@@ -831,7 +827,7 @@
       }
       return {
         camp: '幸存者',
-        campCol: '#7FD3F0',
+        campCol: '#9AA6B4',
         extra: a._escaped ? '已撤离' : ((a.downed || !a.alive) ? '已淘汰' : '未撤离')
       };
     },
@@ -855,7 +851,7 @@
           var by = SY(b.y);
           var pulse = 0.45 + 0.35 * (0.5 + 0.5 * Math.sin(T * 4.5 + i));
           if (b.done) {
-            drawWorldBeacon(ctx, bx, by, 0.72 * s, 'rgba(95,224,168,.85)', 'rgba(95,224,168,.16)', 2);
+            drawWorldBeacon(ctx, bx, by, 0.72 * s, 'rgba(143,168,107,.88)', 'rgba(143,168,107,.16)', 2);
           } else {
             drawWorldBeacon(ctx, bx, by, 0.88 * s, 'rgba(255,190,64,' + pulse.toFixed(2) + ')', 'rgba(255,176,32,.14)', 2.2);
             if (b.prog > 0) {
@@ -878,9 +874,9 @@
           ctx.save();
           ctx.setLineDash(st.exitOpen ? [] : [6, 5]);
           ctx.strokeStyle = st.exitOpen
-            ? ('rgba(95,224,168,' + ep.toFixed(2) + ')')
+            ? ('rgba(143,168,107,' + ep.toFixed(2) + ')')
             : 'rgba(140,151,166,.55)';
-          ctx.fillStyle = st.exitOpen ? 'rgba(95,224,168,.14)' : 'rgba(90,100,115,.09)';
+          ctx.fillStyle = st.exitOpen ? 'rgba(143,168,107,.14)' : 'rgba(90,100,115,.09)';
           ctx.lineWidth = st.exitOpen ? 2.6 : 1.8;
           ctx.beginPath();
           ctx.arc(ex, ey, exitR * s, 0, Math.PI * 2);
@@ -918,8 +914,8 @@
           var y = SY(br.y);
           var rName = rc.roomNameById ? rc.roomNameById(br.room) : br.room;
           if (br.done) {
-            drawWorldBeacon(ctx, x, y, 0.42 * s, 'rgba(95,224,168,.75)', 'rgba(95,224,168,.2)', 1.6);
-            drawHudLabel(ctx, '电闸已合 · ' + rName, x, y - 0.9 * s, '#B9F5DA', 'rgba(95,224,168,.5)');
+            drawWorldBeacon(ctx, x, y, 0.42 * s, 'rgba(143,168,107,.78)', 'rgba(143,168,107,.2)', 1.6);
+            drawHudLabel(ctx, '电闸已合 · ' + rName, x, y - 0.9 * s, '#D4E0B8', 'rgba(143,168,107,.55)');
           } else {
             var p = 0.5 + 0.5 * Math.sin(T * 5 + j);
             var ringR = (0.58 + 0.16 * p) * s;
@@ -946,9 +942,9 @@
           var gy = SY(st.exitPt.y);
           var gp = 0.5 + 0.5 * Math.sin(T * 5.5);
           if (st.exitOpen) {
-            drawWorldBeacon(ctx, gx, gy, (0.72 + 0.18 * gp) * s, 'rgba(74,222,128,' + (0.68 + 0.32 * gp).toFixed(2) + ')', 'rgba(74,222,128,.24)', 2.6);
+            drawWorldBeacon(ctx, gx, gy, (0.72 + 0.18 * gp) * s, 'rgba(143,168,107,' + (0.68 + 0.32 * gp).toFixed(2) + ')', 'rgba(143,168,107,.24)', 2.6);
           } else {
-            drawWorldBeacon(ctx, gx, gy, 0.55 * s, 'rgba(127,211,240,.58)', 'rgba(90,100,115,.16)', 1.7);
+            drawWorldBeacon(ctx, gx, gy, 0.55 * s, 'rgba(154,166,180,.62)', 'rgba(90,100,115,.16)', 1.7);
           }
         }
 
@@ -996,9 +992,9 @@
               vw: vw,
               vh: vh,
               label: '逃生门(锁) · ' + eRoomName + ' ' + eDist + '格',
-              col: '#7FD3F0',
-              borderCol: 'rgba(127,211,240,.62)',
-              bgCol: 'rgba(10,16,24,.88)',
+              col: '#9AA6B4',
+              borderCol: 'rgba(154,166,180,.62)',
+              bgCol: 'rgba(17,21,28,.90)',
               pulse: ePulse * 0.6,
               floatY: SY(st.exitPt.y) - 1.0 * s,
               avoidRect: brkPillRect
@@ -1027,8 +1023,8 @@
           statusTxt,
           vw * 0.5,
           44,
-          st.exitOpen ? '#B9F5DA' : '#FFE8B0',
-          st.exitOpen ? 'rgba(95,224,168,.65)' : 'rgba(240,198,116,.55)'
+          st.exitOpen ? '#D4E0B8' : '#E0B66E',
+          st.exitOpen ? 'rgba(143,168,107,.68)' : 'rgba(212,168,98,.58)'
         );
       }
     },
@@ -1055,7 +1051,7 @@
             c.arc(bx, by, 3.6, 0, Math.PI * 2);
             c.fill();
             c.stroke();
-            c.strokeStyle = 'rgba(95,224,168,.85)';
+            c.strokeStyle = 'rgba(143,168,107,.85)';
             c.lineWidth = 1.4;
             c.lineCap = 'round';
             c.lineJoin = 'round';
@@ -1115,7 +1111,7 @@
           c.restore();
           drawMiniLabel(c, '逃生门(开)', ex, ey - 10.5, '#4ADE80', mc);
         } else {
-          c.strokeStyle = 'rgba(127,211,240,' + (0.38 + 0.42 * ep).toFixed(2) + ')';
+          c.strokeStyle = 'rgba(154,166,180,' + (0.38 + 0.42 * ep).toFixed(2) + ')';
           c.lineWidth = 1.5;
           c.beginPath();
           c.arc(ex, ey, 4.8 + 1.4 * ep, 0, Math.PI * 2);
@@ -1129,7 +1125,7 @@
           c.fill();
           c.stroke();
           c.restore();
-          drawMiniLabel(c, '逃生门(锁)', ex, ey - 9.5, '#7FD3F0', mc);
+          drawMiniLabel(c, '逃生门(锁)', ex, ey - 9.5, '#9AA6B4', mc);
         }
       }
     }

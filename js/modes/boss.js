@@ -321,12 +321,16 @@
       tg.downX = tg.x;
       tg.downY = tg.y;
       tg.downRoom = ctx.roomIdAt ? ctx.roomIdAt(tg.x, tg.y) : '';
+      if (ctx.triggerHitFeedback) ctx.triggerHitFeedback(tg, ang, { lethal: true, dmg: res.dealt });
       if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
       if (!G.spectMode && tg === G.me && ctx.toast) {
         ctx.toast('你被「' + mob.name + '」击倒，' + Math.round(cfg.crewRespawnSec || 5) + ' 秒后复活');
       }
-    } else if (!G.spectMode && tg === G.me && ctx.toast) {
-      ctx.toast('受到「' + mob.name + '」攻击 -' + res.dealt + '！剩余血量 ' + tg._extHp + '/' + hpMax);
+    } else {
+      if (ctx.triggerHitFeedback) ctx.triggerHitFeedback(tg, ang, { dmg: res.dealt, knockDist: 0.28, knockDur: 0.14 });
+      if (!G.spectMode && tg === G.me && ctx.toast) {
+        ctx.toast('受到「' + mob.name + '」攻击 -' + res.dealt + '！剩余血量 ' + tg._extHp + '/' + hpMax);
+      }
     }
   }
 
@@ -353,6 +357,7 @@
       mob.alive = false;
       mob.deadAt = G.modeState ? (G.modeState.elapsed || 0) : 0;
       if (G.fx) G.fx.push({ type: 'impact', x: mob.x, y: mob.y, t: 0.85, dur: 0.85 });
+      if (ctx.pushDmgPopup) ctx.pushDmgPopup(mob, '-' + res.dealt + ' 清除!', { crit: true });
       if (shooter && ctx.addStat) {
         ctx.addStat(shooter, mob.scoreKill || 10, 'k', 1);
       }
@@ -363,8 +368,11 @@
       if (!G.spectMode && shooter === G.me && ctx.pushCombatFeedback) {
         ctx.pushCombatFeedback('kill', '清除 ' + mob.name + ' · +' + (mob.scoreKill || 10) + ' 分');
       }
-    } else if (!G.spectMode && shooter === G.me && ctx.pushCombatFeedback) {
-      ctx.pushCombatFeedback('hit', '命中 ' + mob.name + '（' + mob.hp + '/' + mob.hpMax + '）', mob.rim || '#FDE68A');
+    } else {
+      if (ctx.pushDmgPopup) ctx.pushDmgPopup(mob, res.dealt, { color: mob.rim || '#FDE68A' });
+      if (!G.spectMode && shooter === G.me && ctx.pushCombatFeedback) {
+        ctx.pushCombatFeedback('hit', '命中 ' + mob.name + '（' + mob.hp + '/' + mob.hpMax + '）', mob.rim || '#FDE68A');
+      }
     }
   }
 
@@ -678,7 +686,7 @@
 
   function scoreMeta(ctx, a) {
     if (!a) return null;
-    return { camp: '围剿小队', campCol: '#7FD3F0', extra: '' };
+    return { camp: '围剿小队', campCol: '#D4A862', extra: '' };
   }
 
   function drawWorldMob(rc, m, T) {

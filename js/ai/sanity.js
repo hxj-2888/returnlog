@@ -1782,7 +1782,7 @@
       startRoom: 'bridge',
       goalRoom: 'bridge',
       goalRadius: 3.6,
-      waypoints: ['bridge', 'warehouse', 'cam', 'fun', 'armory', 'med', 'transit', 'power', 'ecosys', 'engine', 'bridge'],
+      waypoints: ['bridge', 'warehouse', 'cam', 'armory', 'med', 'airlock', 'ecosys', 'power', 'engine', 'bridge'], /* 中央会议室→仓库→监控室→军械库(直穿娱乐室)→医疗间→气闸→生态舱→配电室→引擎→中央会议室（不经过食堂） */
       ambushCount: 4,
       ambushHp: 100,
       guardHp: 100,

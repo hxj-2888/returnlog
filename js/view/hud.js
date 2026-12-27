@@ -169,17 +169,17 @@
       if (kCount >= 1) {
         if (lock > 0) {
           kTxt = '禁刀 ' + Math.ceil(lock) + 's';
-          kCol = '#F0C674';
+          kCol = '#E0B66E';
           knifeTag = '开夜禁刀 ' + Math.ceil(lock) + 's';
         } else {
           kTxt = kCount > 1 ? ('就绪×' + kCount) : '就绪';
-          kCol = '#57DB70';
+          kCol = '#C8A252';
           knifeTag = kCount > 1 ? ('就绪×' + kCount) : '就绪';
         }
       } else {
         const cd = Math.max(0, Math.ceil(G.me.knifeCD || 0));
         kTxt = '冷却 ' + cd + 's';
-        kCol = '#FF8A80';
+        kCol = '#D97724';
         knifeTag = '冷却 ' + cd + 's';
       }
       if (kf) {
@@ -192,7 +192,7 @@
       hudText('mt', Math.max(0, (G.nightMeets || 0)));
       const cap = global.SKSanity.MEET.perNight;
       const full = (G.nightMeets || 0) >= cap;
-      const col = full ? '#FF8A80' : '';
+      const col = full ? '#C9443A' : '';
       if (mtEl.style.color !== col) mtEl.style.color = col;
     }
     const pwr = hudEl('pwr');

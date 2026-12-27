@@ -29,6 +29,15 @@
   var DEFAULTS = { music: 0.35, sfx: 0.8, musicOn: true, sfxOn: true, fps: true, fpsCap: 0, spectDev: true, controlMode: 'click' };
   var S = load();
   var bgmStarted = false;
+  var TEST_PAGE = /[?&]test\b/.test(location.search);
+  function preloadCoreAudio() {
+    if (TEST_PAGE) return;
+    if (window.SND && typeof window.SND.preloadCore === 'function') {
+      window.SND.preloadCore();
+    } else if (window.SKAudio && typeof window.SKAudio.preloadCore === 'function') {
+      window.SKAudio.preloadCore();
+    }
+  }
 
   function load() {
     try {
@@ -83,13 +92,28 @@
     if (window.SKV3 && SKV3.setSpectDev) SKV3.setSpectDev(S.spectDev);
     if (window.SKV3 && SKV3.setControlMode) SKV3.setControlMode(S.controlMode);
   }
+  function markBgmStarted() {
+    bgmStarted = true;
+    document.removeEventListener('pointerdown', onFirstGesture, true);
+    document.removeEventListener('keydown', onFirstGesture, true);
+    document.removeEventListener('touchstart', onFirstGesture, true);
+  }
+  function onFirstGesture() {
+    if (bgmStarted) { markBgmStarted(); return; }
+    var bgm = bgmEl();
+    if (S.musicOn && S.music > 0 && bgm && bgm.paused) playBgm();
+  }
   function playBgm() {
     var bgm = bgmEl();
     if (!bgm || !S.musicOn || S.music <= 0) return;
+    if (!bgm.paused) { markBgmStarted(); return; }
+    bgm.volume = bgmVol();
     try {
+      if (bgm.preload !== 'auto') bgm.preload = 'auto';
+      if (bgm.readyState < 2 && bgm.networkState !== 2) bgm.load();
       var p = bgm.play();
-      if (p && p.then) p.then(function () { bgmStarted = true; }, function () {});
-      else bgmStarted = true;
+      if (p && p.then) p.then(markBgmStarted, function () {});
+      else markBgmStarted();
     } catch (e) {}
   }
 
@@ -396,7 +420,6 @@
   /* ---------------- 素材加载门（2026-11-15 · 2026-11-22 修订） ----------------
      全部素材结算（成功或重试用尽）前禁用「进入舱段」；底图/船壳失败才硬拦，
      非关键素材失败降级放行（见 SKAssets.progress().degraded）；?test 是门禁页，直接放行。 */
-  var TEST_PAGE = /[?&]test\b/.test(location.search);
   function bindLoader() {
     var go = $('home-go'), box = $('home-load'), bar = $('home-load-bar'),
       txt = $('home-load-txt'), retry = $('home-load-retry');
@@ -426,6 +449,7 @@
           : ('正在加载素材 ' + pct + '% · 图像 ' + p.img.done + '/' + p.img.total +
              ' · 音频 ' + p.aud.done + '/' + p.aud.total));
       if (retry) retry.hidden = !(bad || degraded);
+      if (ready) preloadCoreAudio();
     }
     SKAssets.onChange(render);
     if (retry) retry.onclick = function () {
@@ -637,13 +661,15 @@
     bindSettings();
     bindFeedback();
     apply();
+    if (window.SKAssets && SKAssets.progress().ready) preloadCoreAudio();
+    else if (window.SKAssets && SKAssets.onChange) {
+      SKAssets.onChange(function (p) { if (p && p.ready) preloadCoreAudio(); });
+    }
     // 浏览器要求用户手势后才能播放音频。
-    // 旧写法是「首次 pointerdown 试一次，不管成没成都摘掉监听」——
-    // 那一次如果因为自动播放策略被拒，音乐就永远起不来了（除非再点设置/进舱段）。
-    // 现在播成功才停监听，失败就继续等下一个手势。
-    document.addEventListener('pointerdown', function () {
-      if (!bgmStarted) playBgm();
-    });
+    // 播成功才摘监听，失败就继续等下一次 pointerdown / keydown / touchstart。
+    document.addEventListener('pointerdown', onFirstGesture, true);
+    document.addEventListener('keydown', onFirstGesture, true);
+    document.addEventListener('touchstart', onFirstGesture, true);
   }
 
   window.SKFeedback = {

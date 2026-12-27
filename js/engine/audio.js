@@ -58,10 +58,12 @@
       if (POOL[name]) return POOL[name];
       const pool = [];
       for (const src of FILE[name]) {
-        const a = new Audio(src);
-        a.preload = 'none';
-        a.__src = src;
-        pool.push(a);
+        for (let i = 0; i < 2; i++) {
+          const a = new Audio(src);
+          a.preload = 'auto';
+          a.__src = src;
+          pool.push(a);
+        }
       }
       return POOL[name] = pool;
     }
@@ -140,9 +142,20 @@
       src.connect(f); f.connect(g); g.connect(c.destination); src.start();
     }
 
-    /* 改为按需懒加载，避免开局瞬间并发 30+ 个 <audio preload="auto"> 连接打爆缓冲区 */
+    const CORE_SFX = ['knife', 'gun', 'flesh', 'metal', 'scream', 'ui', 'click', 'door', 'step', 'nadeBounce', 'explosion'];
+    let corePreloaded = false;
+    function preloadCore() {
+      if (corePreloaded || isSim()) return false;
+      if (global.location && /[?&]test\b/.test(global.location.search)) return false;
+      corePreloaded = true;
+      for (const name of CORE_SFX) {
+        if (FILE[name]) prep(name);
+      }
+      return true;
+    }
 
     return {
+      preloadCore: preloadCore,
       setOn: function (v) {
         on = !!v;
         if (!on) for (const k in POOL) for (const a of POOL[k]) { try { a.pause(); } catch (e) {} }
@@ -244,8 +257,41 @@
           beep(90, 28, 0.52, 'sine', 0.34 * v);
         }
       },
+      hit: function (vol, isArmor) {
+        if (!on || isSim() || (vol != null && vol <= 0)) return;
+        const v = Math.max(0.06, Math.min(1.0, vol == null ? 0.65 : vol));
+        note('hit');
+        if (isArmor) {
+          play('metal', Math.min(0.65, v * 0.72), 1.12 + Math.random() * 0.13);
+          beep(1400, 720, 0.05, 'triangle', 0.08 * v);
+        } else {
+          if (!play('flesh', Math.min(0.60, v * 0.85), 0.92 + Math.random() * 0.12)) {
+            noise(0.08, 0.10 * v, 800);
+          }
+          noiseLp(0.08, 0.18 * v, 420);
+        }
+      },
+      knockdown: function (vol) {
+        if (!on || isSim() || (vol != null && vol <= 0)) return;
+        const v = Math.max(0.08, Math.min(1.0, vol == null ? 0.8 : vol));
+        note('knockdown');
+        if (!play('flesh', Math.min(0.65, v * 0.9), 0.86 + Math.random() * 0.08)) {
+          noise(0.12, 0.12 * v, 600);
+        }
+        noiseLp(0.24, 0.36 * v, 240);
+        beep(125, 42, 0.24, 'sine', 0.24 * v);
+      },
     };
   }
 
-  global.SKAudio = { create: create };
+  let _lastInst = null;
+  global.SKAudio = {
+    create: function (opts) {
+      _lastInst = create(opts);
+      return _lastInst;
+    },
+    preloadCore: function () {
+      return (_lastInst && _lastInst.preloadCore) ? _lastInst.preloadCore() : false;
+    }
+  };
 })(window);

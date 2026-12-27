@@ -58,17 +58,20 @@
 
   function tierMeta(tier, cfg) {
     var vals = (cfg && cfg.values) || { high: 120, mid: 60, low: 30 };
-    if (tier === 'high') return { val: vals.high || 120, col: '#F0C674', label: '高价值' };
-    if (tier === 'mid') return { val: vals.mid || 60, col: '#7FD3F0', label: '中价值' };
-    return { val: vals.low || 30, col: '#E8EEF6', label: '普通' };
+    if (tier === 'high') return { val: vals.high || 120, col: '#E0B66E', label: '高价值' };
+    if (tier === 'mid') return { val: vals.mid || 60, col: '#9AA6B4', label: '中价值' };
+    return { val: vals.low || 30, col: '#E5E7EB', label: '普通' };
   }
 
   function drawRoundRect(c, x, y, w, h, r) {
-    if (typeof c.roundRect === 'function') {
-      c.roundRect(x, y, w, h, r);
-    } else {
-      c.rect(x, y, w, h);
-    }
+    var cut = Math.min(4, Math.abs(w) * 0.25, Math.abs(h) * 0.25);
+    c.moveTo(x + cut, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h - cut);
+    c.lineTo(x + w - cut, y + h);
+    c.lineTo(x, y + h);
+    c.lineTo(x, y + cut);
+    c.closePath();
   }
 
   function startExtractCountdown(ctx, st, actor, cfg) {
@@ -307,8 +310,8 @@
             (function (item) {
               var tm = tierMeta(item.tier, cfg);
               var accent = item.tier === 'high'
-                ? 'rgba(240,198,116,.88)'
-                : (item.tier === 'mid' ? 'rgba(127,211,240,.85)' : 'rgba(232,238,246,.75)');
+                ? 'rgba(212,168,98,.88)'
+                : (item.tier === 'mid' ? 'rgba(154,166,180,.85)' : 'rgba(229,231,235,.75)');
               out.push({
                 id: 'ext-loot-' + item.id,
                 x: item.x,
@@ -344,8 +347,8 @@
           y: st.extractPt.y,
           short: '启动撤离门',
           pill: '[' + k + '] 启动撤离门倒计时（坚守 ' + (cfg.extractHoldSec || 12) + 's）',
-          accent: 'rgba(99,224,168,.88)',
-          fg: '#B9F5DA',
+          accent: 'rgba(143,168,107,.88)',
+          fg: '#D4E0B8',
           run: function () {
             if (!me.alive || me.downed || me._extracted || st.extractActiveBy != null) return;
             startExtractCountdown(ctx, st, me, cfg);
@@ -573,7 +576,7 @@
       if (!a) return null;
       return {
         camp: a._extracted ? '已撤离' : '搜刮者',
-        campCol: a._extracted ? '#63E0A8' : '#F0C674',
+        campCol: a._extracted ? '#8FA86B' : '#D4A862',
         extra: '价值 $' + (a._bagVal || 0)
       };
     },
@@ -598,14 +601,14 @@
           var prog = active ? Math.max(0, Math.min(1, (st.extractT || 0) / hold)) : 0;
 
           c.save();
-          c.fillStyle = active ? 'rgba(99,224,168,.12)' : 'rgba(99,224,168,.05)';
+          c.fillStyle = active ? 'rgba(143,168,107,.14)' : 'rgba(143,168,107,.06)';
           c.beginPath();
           c.arc(ex, ey, rr, 0, Math.PI * 2);
           c.fill();
 
           c.setLineDash([7, 5]);
           c.lineDashOffset = -T * 16;
-          c.strokeStyle = active ? 'rgba(99,224,168,.9)' : 'rgba(99,224,168,.55)';
+          c.strokeStyle = active ? 'rgba(200,162,82,.9)' : 'rgba(143,168,107,.6)';
           c.lineWidth = active ? 2.2 : 1.6;
           c.beginPath();
           c.arc(ex, ey, rr, 0, Math.PI * 2);
@@ -613,9 +616,9 @@
           c.setLineDash([]);
 
           if (active && prog > 0) {
-            c.strokeStyle = '#63E0A8';
+            c.strokeStyle = '#C8A252';
             c.lineWidth = 4;
-            c.lineCap = 'round';
+            c.lineCap = 'butt';
             c.beginPath();
             c.arc(ex, ey, rr + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
             c.stroke();
@@ -628,7 +631,7 @@
           c.lineWidth = 3;
           c.strokeStyle = 'rgba(6,10,16,.88)';
           c.strokeText(lbl, ex, ey - rr - 10);
-          c.fillStyle = '#B9F5DA';
+          c.fillStyle = '#D4E0B8';
           c.fillText(lbl, ex, ey - rr - 10);
           c.restore();
         }
@@ -644,8 +647,8 @@
           var ly = rc.SY(l.y);
           var pulse = 0.45 + 0.35 * Math.sin((l.t || 0) * 4.5 + T * 2);
           var col = l.col || '#E8EEF6';
-          var bgCol = l.tier === 'high' ? '#382B14' : (l.tier === 'mid' ? '#142E3D' : '#1E2530');
-          var ringRgb = l.tier === 'high' ? '240,198,116' : (l.tier === 'mid' ? '127,211,240' : '232,238,246');
+          var bgCol = l.tier === 'high' ? '#2A2112' : (l.tier === 'mid' ? '#1B222C' : '#151A22');
+          var ringRgb = l.tier === 'high' ? '212,168,98' : (l.tier === 'mid' ? '154,166,180' : '229,231,235');
 
           c.save();
           if (l.tier === 'high' || l.dropped) {
@@ -691,14 +694,14 @@
           var tw = c.measureText(txt).width + 28;
           var px = W / 2;
           var py = 54;
-          c.fillStyle = 'rgba(10,24,20,.90)';
-          c.strokeStyle = 'rgba(99,224,168,.85)';
+          c.fillStyle = 'rgba(17,21,28,.92)';
+          c.strokeStyle = 'rgba(143,168,107,.88)';
           c.lineWidth = 1.4;
           c.beginPath();
-          drawRoundRect(c, px - tw / 2, py - 13, tw, 26, 13);
+          drawRoundRect(c, px - tw / 2, py - 13, tw, 26, 0);
           c.fill();
           c.stroke();
-          c.fillStyle = '#B9F5DA';
+          c.fillStyle = '#D4E0B8';
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           c.fillText(txt, px, py);
@@ -745,15 +748,15 @@
             var tagX = Math.max(tagW / 2 + 10, Math.min(W - tagW / 2 - 10, ex));
             var tagY = Math.max(22, ey - Math.max(26, 0.9 * s));
 
-            c.fillStyle = 'rgba(7,22,14,.92)';
-            c.strokeStyle = 'rgba(74,222,128,.92)';
+            c.fillStyle = 'rgba(17,21,28,.92)';
+            c.strokeStyle = 'rgba(143,168,107,.88)';
             c.lineWidth = 1.4;
             c.beginPath();
-            drawRoundRect(c, tagX - tagW / 2, tagY - tagH / 2, tagW, tagH, 11);
+            drawRoundRect(c, tagX - tagW / 2, tagY - tagH / 2, tagW, tagH, 0);
             c.fill();
             c.stroke();
 
-            c.fillStyle = '#4ADE80';
+            c.fillStyle = '#8FA86B';
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.fillText(tagTxt, tagX, tagY);
@@ -806,15 +809,15 @@
             pillX = Math.max(16 + pillW / 2, Math.min(W - 16 - pillW / 2, pillX));
             pillY = Math.max(16 + pillH / 2, Math.min(H - 16 - pillH / 2, pillY));
 
-            c.fillStyle = activeExt ? 'rgba(26,20,7,.92)' : 'rgba(7,22,14,.92)';
-            c.strokeStyle = activeExt ? 'rgba(250,204,21,.92)' : 'rgba(74,222,128,.92)';
+            c.fillStyle = activeExt ? 'rgba(28,22,12,.92)' : 'rgba(17,21,28,.92)';
+            c.strokeStyle = activeExt ? 'rgba(212,168,98,.92)' : 'rgba(143,168,107,.88)';
             c.lineWidth = 1.4;
             c.beginPath();
-            drawRoundRect(c, pillX - pillW / 2, pillY - pillH / 2, pillW, pillH, 12);
+            drawRoundRect(c, pillX - pillW / 2, pillY - pillH / 2, pillW, pillH, 0);
             c.fill();
             c.stroke();
 
-            c.fillStyle = activeExt ? '#FDE047' : '#86EFAC';
+            c.fillStyle = activeExt ? '#E0B66E' : '#D4E0B8';
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.fillText(pillTxt, pillX, pillY);

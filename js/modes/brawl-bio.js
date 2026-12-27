@@ -25,6 +25,8 @@
     const pathClear = D.pathClear, tickDoing = D.tickDoing;
     const dirAng = D.dirAng, fireShot = D.fireShot;
     const kAtk = D.kAtk, kSht = D.kSht;
+    const applyKnockback = D.applyKnockback, pushDmgPopup = D.pushDmgPopup;
+    const triggerHitFeedback = D.triggerHitFeedback, emitWallImpact = D.emitWallImpact;
 
     function getG() { return D.getG(); }
 
@@ -132,6 +134,12 @@
       v._brawlEvo = 0; v._brawlHp = bioBase; v._brawlHpMax = bioBase; v._brawlShield = 0; v._brawlSwingCD = 0; v._brawlThrowCD = 0;
       v._brawlDashCD = 0; v._brawlDashT = 0; v._brawlRespawnT = null; v._brawlRespawnPt = null;
       v._brawlUlt = false; v._brawlBurst = null; v._brawlBioSpeed = false; v._brawlRevivesLeft = 0;
+      v._hitFlashT = 0.18; v._hpHitT = 0.28;
+      if (applyKnockback) applyKnockback(v, vang || 0, 0.45, 0.18);
+      if (pushDmgPopup) pushDmgPopup(v, '感染!', { crit: true, color: '#A896FF' });
+      if (!G.simMode && playerAudibleAt(v.x, v.y, SKSanity.SOUND.knifeR, true) && SND.knockdown) {
+        SND.knockdown(SND.volAt(v.x, v.y, 0.85));
+      }
       if (killer && killer.alien) _bioZombieEvoGain(killer, 1);
       for (const ag of G.agents) {
         if (ag !== v && ag.mind && ag.mind.known) ag.mind.known[v.i] = -999;
@@ -175,6 +183,7 @@
             z._brawlShield = (z._brawlShield | 0) - 1;
             addStat(a, SC.dmg || 2, 'dmg', 100);
             G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.7, dur: 0.7 });
+            if (triggerHitFeedback) triggerHitFeedback(z, zAng, { shield: true, text: '护盾抵挡', knockDist: 0.25, knockDur: 0.14 });
           } else {
             const zMax = z._brawlHpMax || (B.hpBase || 100);
             const zRes = SKSanity.hpDamage(z._brawlHp == null ? zMax : z._brawlHp, dmg, zMax);
@@ -182,6 +191,7 @@
             const dPts = Math.max(1, Math.round(zRes.dealt / (SC.dmgUnit || 34)) * (SC.dmg || 2));
             if (!zRes.dead) {
               addStat(a, dPts, 'dmg', zRes.dealt);
+              if (triggerHitFeedback) triggerHitFeedback(z, zAng, { dmg: zRes.dealt, knockDist: 0.65, knockDur: 0.24 });
             } else {
               z.downed = true; z.downAt = G.t; z.woundCause = 'knife';
               addStat(a, dPts + (SC.killAlien || 6), 'dmg', zRes.dealt);
@@ -189,6 +199,8 @@
               addStat(z, 0, 'd', 1);
               _bioZombieEvoGain(z, 1);
               G.brawlKills = (G.brawlKills | 0) + 1;
+              if (triggerHitFeedback) triggerHitFeedback(z, zAng, { lethal: true, dmg: zRes.dealt });
+              if (applyKnockback) applyKnockback(z, zAng, 0.65, 0.24);
             }
           }
         }
@@ -540,8 +552,9 @@
           const tk = G.thrownKnives[i];
           tk.t -= dt;
           const nx = tk.x + tk.vx * dt, ny = tk.y + tk.vy * dt;
-          if (tk.t <= 0 || !free(nx, ny) || doorBlockedSegment(tk.x, tk.y, nx, ny)) {
-            G.fx.push({ type: 'spark', x: tk.x, y: tk.y, t: 0.35, dur: 0.35 });
+          const hitWall = !free(nx, ny) || doorBlockedSegment(tk.x, tk.y, nx, ny);
+          if (tk.t <= 0 || hitWall) {
+            if (hitWall && emitWallImpact) emitWallImpact(tk.x, tk.y, nx, ny, tk.ang);
             G.thrownKnives.splice(i, 1);
             continue;
           }

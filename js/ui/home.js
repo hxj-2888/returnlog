@@ -63,14 +63,14 @@
       };
     })(),
     spect: {
-      rooms: ['bridge'], what: 'none', acc: '#7FD3F0',
+      rooms: ['bridge'], what: 'none', acc: '#9AA6B4',
       note: '<h4>旁观者 · 第 16 人</h4>不占 15 席，全知无迷雾，9 格/秒的相机幽灵。' +
         '能看不能动：不发言、不投票、不做任何局内动作，只能快进讨论。'
     },
     design: {
       rooms: ['bridge', 'cam', 'ecosys', 'power', 'transit', 'fun', 'engine',
         'med', 'armory', 'warehouse', 'airlock'],
-      what: 'all', acc: '#63E0A8',
+      what: 'all', acc: '#E0B66E',
       note: '<h4>设计者 · 纯净视图</h4>给做地图和任务点的人用的静态沙盒：' +
         '<b>15 个席位不绘制</b>，画面只剩船体、掩体、门、管道口与 <b>26 个任务点</b>。' +
         '本人是幽灵，<b>直线穿墙</b>、全船无迷雾；夜钟不走、AI 不动、不开会、不结算。' +
@@ -93,7 +93,7 @@
         '（原人鬼大战整改）<b>人类守卫小队</b>死守飞船中央核心，抵御<b>无限复活波次内鬼</b>的围攻；击倒内鬼可进化强化火力与回血，撑过倒计时或守住核心即胜。'
     },
     bio: {
-      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#63E0A8',
+      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#D97724',
       note: '<h4>生化模式 · 感染爆发</h4>' +
         '开局 15 人全是人类，<b>10 秒后随机 3 人爆发为僵尸</b>。僵尸感染船员扩军；' +
         '人类拾取物资箱积累进化，进化解锁子弹上限、回血与终极人类（血量 5、横扫与长按扫射）。' +
@@ -123,7 +123,7 @@
     },
     escort: {
       rooms: ['bridge', 'transit', 'med'],
-      what: 'none', acc: '#63E0A8',
+      what: 'none', acc: '#D4A862',
       note: '<h4>护送 VIP · 舰桥至医疗间</h4>' +
         '护卫方贴身护送博士从<b>中央会议室</b>出发巡检全船 10 舱并安全返航；' +
         '博士自带护佑光环与自保扫射但生命有限，<b>伏击方</b>则会沿途伏击截杀，护卫可借医疗间为博士回血。'
@@ -382,11 +382,11 @@
     if (!row) {
       row = document.createElement('div');
       row.id = 'home-ctrl-loadout';
-      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 8px;background:rgba(12,18,28,.72);border:1px solid rgba(143,166,192,.28);border-radius:8px;font-size:12px;color:#CBD5E1';
-      row.innerHTML = '<span style="color:#94A3B8;font-size:11.5px">热点战术道具：</span>' +
-        '<button type="button" data-ctrl-pick="grenade" style="padding:3px 10px;border-radius:6px;border:1px solid #313B4B;background:#141C28;color:#CBD5E1;cursor:pointer">手雷</button>' +
-        '<button type="button" data-ctrl-pick="molotov" style="padding:3px 10px;border-radius:6px;border:1px solid #313B4B;background:#141C28;color:#CBD5E1;cursor:pointer">燃烧弹</button>' +
-        '<button type="button" data-ctrl-pick="smoke" style="padding:3px 10px;border-radius:6px;border:1px solid #313B4B;background:#141C28;color:#CBD5E1;cursor:pointer">烟雾弹</button>';
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 8px;background:rgba(14,18,24,.88);border:1px solid rgba(184,139,74,.40);border-radius:2px;font-size:12px;color:#E5E7EB';
+      row.innerHTML = '<span style="color:#9CA3AF;font-size:11.5px">热点战术道具：</span>' +
+        '<button type="button" data-ctrl-pick="grenade" style="padding:3px 10px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;cursor:pointer">手雷</button>' +
+        '<button type="button" data-ctrl-pick="molotov" style="padding:3px 10px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;cursor:pointer">燃烧弹</button>' +
+        '<button type="button" data-ctrl-pick="smoke" style="padding:3px 10px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;cursor:pointer">烟雾弹</button>';
       row.addEventListener('click', function (ev) {
         var b = ev.target && ev.target.closest ? ev.target.closest('[data-ctrl-pick]') : null;
         if (!b) return;
@@ -401,9 +401,9 @@
     var btns = row.querySelectorAll('[data-ctrl-pick]');
     for (var i = 0; i < btns.length; i++) {
       var on = btns[i].getAttribute('data-ctrl-pick') === cur;
-      btns[i].style.borderColor = on ? '#F0C674' : '#313B4B';
-      btns[i].style.background = on ? 'rgba(240,198,116,.20)' : '#141C28';
-      btns[i].style.color = on ? '#FDE68A' : '#CBD5E1';
+      btns[i].style.borderColor = on ? '#D4A862' : '#2B333E';
+      btns[i].style.background = on ? 'rgba(212,168,98,.18)' : '#151A22';
+      btns[i].style.color = on ? '#E0B66E' : '#E5E7EB';
     }
   }
 

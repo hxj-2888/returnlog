@@ -1,7 +1,7 @@
 /* =============================================================
  * SKModes · 护送博士模式（Escort VIP）
  * -------------------------------------------------------------
- * 职责：11 名护卫方（10 护卫 + 博士 50 HP，圈内伏击≥2 时触发 6.5 格全圆扫射）沿全船外环巡检 10 舱；
+ * 职责：11 名护卫方（10 护卫 + 博士 50 HP，圈内伏击≥2 时触发 6.5 格全圆扫射）沿全船环线巡检 9 舱（中央会议室→仓库→监控室→军械库→医疗间→气闸→生态舱→配电室→引擎→中央会议室，不经过食堂）；
  *       医疗间非满血停留 10s（前5s每秒+1，后5s每秒+2）；激活军械库保安机器人；4 名伏击方 25s 管道冷却 + 全局 1 次断电。
  * 数值真源：SKSanity.MODES_EXT.escort（js/ai/sanity.js）
  * 依赖：window.SKModes（js/modes/registry.js）、SKSanity、SKGeo
@@ -47,7 +47,7 @@
   function buildWaypoints(ctx, cfg) {
     const ids = (Array.isArray(cfg.waypoints) && cfg.waypoints.length)
       ? cfg.waypoints
-      : ['bridge', 'warehouse', 'cam', 'fun', 'armory', 'med', 'transit', 'power', 'ecosys', 'engine', 'bridge'];
+      : ['bridge', 'warehouse', 'cam', 'armory', 'med', 'airlock', 'ecosys', 'power', 'engine', 'bridge'];
     const wps = [];
     for (let i = 0; i < ids.length; i++) {
       const rid = ids[i];
@@ -712,7 +712,7 @@
         if (!G.spectMode && G.me && G.me.alien) {
           ctx.banner('护送博士 · 伏击方（4v11）：管道独立 25s 冷却、全局 1 次 [E] 断电；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 6.5 格全圆扫射！', 5.2);
         } else {
-          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + (cfg.vipHp != null ? cfg.vipHp : 50) + ' 血）：巡检全船 10 舱返航；' + medNm + ' ' + (cfg.medHealSec != null ? cfg.medHealSec : 10) + 's（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '/s，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '/s），机器人博士临近后激活！', 5.2);
+          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + (cfg.vipHp != null ? cfg.vipHp : 50) + ' 血）：巡检全船 ' + Math.max(1, wps.length - 1) + ' 舱返航；' + medNm + ' ' + (cfg.medHealSec != null ? cfg.medHealSec : 10) + 's（前' + (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5) + 's+' + (cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 1) + '/s，后' + ((cfg.medHealSec != null ? cfg.medHealSec : 10) - (cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5)) + 's+' + (cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 2) + '/s），机器人博士临近后激活！', 5.2);
         }
       }
     },
@@ -1605,7 +1605,8 @@
       const st = G && G.modeState;
       if (!st) return null;
       if (st.vipArrived) {
-        return { humanWin: true, reason: '博士已完成全船 10 舱巡检并安全返航！' };
+        const totalRooms = Math.max(1, (st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9);
+        return { humanWin: true, reason: '博士已完成全船 ' + totalRooms + ' 舱巡检并安全返航！' };
       }
       if (st.vipDead) {
         return { humanWin: false, reason: '博士已被伏击击倒！' };
@@ -1680,8 +1681,8 @@
         tip: !G.spectMode && G.me
           ? (G.me.alien
             ? '伏击方：沿途伏击博士 · 空格 开枪 · Q 出刀 · E 钻管道/拉闸断电 · 阻止博士完成全船巡检'
-            : '护卫方：贴身护送博士走完全船 10 舱 · 空格 开枪 · E 交互 · 别让博士倒下（医疗间可回血）')
-          : '护送博士走完全船 10 舱并安全返航 · 护卫方守人、伏击方截杀',
+            : '护卫方：贴身护送博士走完全船 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 舱 · 空格 开枪 · E 交互 · 别让博士倒下（医疗间可回血）')
+          : '护送博士走完全船 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 舱并安全返航 · 护卫方守人、伏击方截杀',
         downedTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生',
         deadTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生'
       };
@@ -1701,7 +1702,7 @@
       if (a.alien) {
         return { camp: '伏击方', campCol: '#FF8A7A' };
       }
-      return { camp: '护卫方', campCol: '#7FD3F0' };
+      return { camp: '护卫方', campCol: '#5AA9FF' };
     },
 
     drawMiniOverlay: function (mc, T) {
@@ -2026,11 +2027,11 @@
             const bx = vx - totalW / 2;
             const by = vy - 10;
 
-            ctx.fillStyle = 'rgba(10, 14, 22, 0.88)';
+            ctx.fillStyle = 'rgba(17, 21, 28, 0.92)';
             ctx.beginPath();
-            ctx.roundRect(vx - boxW / 2, by - 16, boxW, 38, 5);
+            ctx.rect(vx - boxW / 2, by - 16, boxW, 38);
             ctx.fill();
-            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.strokeStyle = 'rgba(212, 168, 98, 0.85)';
             ctx.lineWidth = 1.2;
             ctx.stroke();
 
@@ -2105,11 +2106,11 @@
               px = Math.max(tw / 2 + 10, Math.min(W - tw / 2 - 10, px));
               py = Math.max(44, Math.min(H - 22, py));
 
-              ctx.fillStyle = 'rgba(10, 14, 22, 0.90)';
+              ctx.fillStyle = 'rgba(17, 21, 28, 0.92)';
               ctx.beginPath();
-              ctx.roundRect(px - tw / 2, py - th / 2, tw, th, 11);
+              ctx.rect(px - tw / 2, py - th / 2, tw, th);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.65 + 0.30 * pulse).toFixed(2) + ')';
+              ctx.strokeStyle = 'rgba(212, 168, 98, ' + (0.65 + 0.30 * pulse).toFixed(2) + ')';
               ctx.lineWidth = 1.3;
               ctx.stroke();
 
@@ -2145,11 +2146,11 @@
           const tw = ctx.measureText(msg).width + 24;
           const cx = innerWidth / 2;
           const cy = 18;
-          ctx.fillStyle = 'rgba(8, 13, 22, 0.86)';
+          ctx.fillStyle = 'rgba(17, 21, 28, 0.92)';
           ctx.beginPath();
-          ctx.roundRect(cx - tw / 2, cy - 12, tw, 24, 12);
+          ctx.rect(cx - tw / 2, cy - 12, tw, 24);
           ctx.fill();
-          ctx.strokeStyle = (st.vipMoving || inspecting) ? 'rgba(250, 204, 21, 0.8)' : 'rgba(148, 163, 184, 0.5)';
+          ctx.strokeStyle = (st.vipMoving || inspecting) ? 'rgba(212, 168, 98, 0.85)' : 'rgba(90, 102, 117, 0.65)';
           ctx.lineWidth = 1.2;
           ctx.stroke();
           ctx.textAlign = 'center';

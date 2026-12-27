@@ -2,50 +2,61 @@
  * Returnlog Design Tokens · 《新返航录》视觉令牌真源
  * -------------------------------------------------------------
  * 规范红线：
- *   1. 三层低噪冷暗底色 + 单主色透明梯度（全息青）
+ *   1. 星舰工业拉丝钢 + 哑光暗铜金 + 深炭舱体（零蓝绿 AI 荧光）
  *   2. 全屏仅允许 1 处高饱和行动强调色（--cta-accent，留给底部唯一开局按钮）
  *   3. 严格 8px 网格间距（--sp-0..--sp-10）与 4 级字号阶梯（--fs-xs..lg）
- *   4. 严禁胶囊圆角（999px）与磨砂玻璃（backdrop-filter）；统一硬边工业切角
+ *   4. 严禁胶囊圆角（999px / 20px / 50%）与磨砂玻璃（backdrop-filter）；统一硬边工业切角
  *   5. 令牌层之下禁止出现裸色值、裸字号、裸间距
  * ============================================================= */
 :root {
-  /* 三层冷暗底色（工业钢板基底，不透明硬边） */
-  --bg-void: #05080D;
-  --bg-hull: #0B1018;
-  --bg-plate: #0D141F;
-  --bg-panel-solid: #0A1018;
-  --bg-panel: rgba(10, 16, 24, 0.94);
+  /* 三层深炭船体底色（工业钢板基底，不透明硬边） */
+  --bg-void: #07090C;
+  --bg-hull: #0E1217;
+  --bg-plate: #151A22;
+  --bg-panel-solid: #11151C;
+  --bg-panel: rgba(17, 21, 28, 0.96);
+
+  /* 拉丝钢与暗铜金属阶梯 */
+  --steel-light: #9AA6B4;
+  --steel-mid: #5A6675;
+  --steel-dark: #2B333E;
+  --bronze-bright: #E0B66E;
+  --bronze-mid: #B88B4A;
+  --bronze-dark: #5C4321;
 
   /* 边框与分割线 */
-  --border-subtle: rgba(127, 211, 240, 0.16);
-  --border-mid: rgba(127, 211, 240, 0.30);
-  --border-active: rgba(127, 211, 240, 0.56);
-  --border-bright: rgba(127, 211, 240, 0.88);
+  --border-subtle: rgba(154, 166, 180, 0.20);
+  --border-mid: rgba(184, 139, 74, 0.40);
+  --border-active: rgba(212, 168, 98, 0.72);
+  --border-bright: #D4A862;
 
   /* 文字层级 */
-  --text-primary: #E2E8F0;
-  --text-secondary: #8FA0B5;
-  --text-muted: #526275;
-  --text-tag: rgba(226, 232, 240, 0.64);
-  --text-tag-empty: rgba(143, 160, 181, 0.36);
+  --text-primary: #E5E7EB;
+  --text-secondary: #9CA3AF;
+  --text-muted: #646E7A;
+  --text-tag: rgba(229, 231, 235, 0.72);
+  --text-tag-empty: rgba(156, 163, 175, 0.40);
 
-  /* 单主色透明梯度（全息青） */
-  --holo-100: rgba(127, 211, 240, 0.96);
-  --holo-60: rgba(127, 211, 240, 0.56);
-  --holo-35: rgba(127, 211, 240, 0.32);
-  --holo-15: rgba(127, 211, 240, 0.14);
-  --holo-06: rgba(127, 211, 240, 0.06);
+  /* 主功能色调（哑光暗铜金梯度，取代原蓝绿） */
+  --holo-100: #D4A862;
+  --holo-60: rgba(212, 168, 98, 0.62);
+  --holo-35: rgba(184, 139, 74, 0.34);
+  --holo-15: rgba(184, 139, 74, 0.16);
+  --holo-06: rgba(154, 166, 180, 0.08);
 
-  /* 全屏唯一高饱和行动强调色（仅用于底部正中主开局键） */
-  --cta-accent: #F0C674;
-  --cta-ink: #090D14;
-  --cta-glow: rgba(240, 198, 116, 0.36);
-  --cta-sheen: rgba(255, 255, 255, 0.22);
+  /* 行动强调色与状态色 */
+  --cta-accent: #E2AE55;
+  --cta-ink: #0C0E12;
+  --cta-glow: rgba(226, 174, 85, 0.36);
+  --cta-sheen: rgba(255, 255, 255, 0.18);
+  --status-ok: #C8A252;
+  --status-warn: #D97724;
+  --status-danger: #C9443A;
 
   /* 阴影与字底压暗 */
-  --shadow-ink: rgba(5, 8, 13, 0.94);
-  --shadow-text: 0 2px 10px rgba(5, 8, 13, 0.94);
-  --shadow-panel: 0 8px 24px rgba(5, 8, 13, 0.72);
+  --shadow-ink: rgba(5, 7, 10, 0.94);
+  --shadow-text: 0 2px 10px rgba(5, 7, 10, 0.94);
+  --shadow-panel: 0 8px 24px rgba(5, 7, 10, 0.76);
 
   /* 8px 网格间距 */
   --sp-0: 4px;

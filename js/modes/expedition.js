@@ -83,10 +83,10 @@
     var choices = pickRelics(3);
     var ov = document.createElement('div');
     ov.id = 'exp-relic-modal';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:10015;display:flex;align-items:center;justify-content:center;background:rgba(5,8,13,.88);font-family:system-ui,"Microsoft YaHei",sans-serif;color:#E2E8F0';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10015;display:flex;align-items:center;justify-content:center;background:rgba(5,7,10,.88);font-family:system-ui,"Microsoft YaHei",sans-serif;color:#E5E7EB';
     var box = document.createElement('div');
-    box.style.cssText = 'width:min(760px,94vw);background:#0A1018;border:1px solid rgba(127,211,240,.45);padding:24px;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)';
-    box.innerHTML = '<div style="font-size:11px;letter-spacing:2.5px;color:#7FD3F0;margin-bottom:4px">EXPEDITION · 第 ' + st.act + ' 幕节点奖励</div>' +
+    box.style.cssText = 'width:min(760px,94vw);background:linear-gradient(rgba(14,18,24,.86),rgba(10,13,18,.94)),url(\'assets/ui/panel-steel-bg.webp\') repeat;background-size:auto,256px 256px;border:1px solid #B88B4A;border-top:4px solid #D4A862;padding:24px;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)';
+    box.innerHTML = '<div style="font-size:11px;letter-spacing:2.5px;color:#E0B66E;margin-bottom:4px">EXPEDITION · 第 ' + st.act + ' 幕节点奖励</div>' +
       '<div style="font-size:18px;font-weight:600;margin-bottom:16px">选择一件战术遗物（构筑叠加）</div>' +
       '<div id="exp-relic-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px"></div>';
     ov.appendChild(box);
@@ -94,10 +94,10 @@
     choices.forEach(function (rel) {
       var card = document.createElement('button');
       card.type = 'button';
-      card.style.cssText = 'text-align:left;padding:16px;background:#0F1724;border:1px solid rgba(127,211,240,.24);color:#E2E8F0;cursor:pointer;display:flex;flex-direction:column;gap:8px';
-      card.innerHTML = '<b style="font-size:15px;color:#F0C674">' + rel.name + '</b><span style="font-size:12px;color:#94A3B8;line-height:1.55">' + rel.desc + '</span>';
-      card.onmouseenter = function () { card.style.borderColor = '#F0C674'; };
-      card.onmouseleave = function () { card.style.borderColor = 'rgba(127,211,240,.24)'; };
+      card.style.cssText = 'text-align:left;padding:16px;background:#151A22;border:1px solid rgba(184,139,74,.38);color:#E5E7EB;cursor:pointer;display:flex;flex-direction:column;gap:8px';
+      card.innerHTML = '<b style="font-size:15px;color:#E0B66E">' + rel.name + '</b><span style="font-size:12px;color:#9CA3AF;line-height:1.55">' + rel.desc + '</span>';
+      card.onmouseenter = function () { card.style.borderColor = '#E2AE55'; };
+      card.onmouseleave = function () { card.style.borderColor = 'rgba(184,139,74,.38)'; };
       card.onclick = function () {
         if (actor) rel.apply(actor);
         st.relics.push(rel.id);

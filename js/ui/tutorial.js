@@ -106,40 +106,43 @@
     var st = document.createElement('style');
     st.id = 'tut-style';
     st.textContent =
-      '#tut-guide-modal{position:fixed;inset:0;z-index:10050;background:rgba(6,9,14,.78);' +
-      'display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)}' +
+      '#tut-guide-modal{position:fixed;inset:0;z-index:10050;background:rgba(5,7,10,.88);' +
+      'display:flex;align-items:center;justify-content:center;padding:16px}' +
       '#tut-guide-modal.hide{display:none}' +
-      '.tg-card{width:min(680px,95vw);background:#101722;border:1px solid #2A3648;border-radius:14px;' +
-      'padding:18px 20px;color:#E6ECF4;box-shadow:0 24px 60px rgba(0,0,0,.6);font-family:inherit}' +
-      '.tg-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid #222D3D}' +
-      '.tg-head h3{margin:0;font-size:15px;color:#F0C674;letter-spacing:1px}' +
+      '.tg-card{position:relative;width:min(680px,95vw);background:linear-gradient(rgba(14,18,24,.86),rgba(10,13,18,.94)),url(\'assets/ui/panel-steel-bg.webp\') repeat;' +
+      'background-size:auto,256px 256px;border:1px solid #5C4321;border-radius:2px;' +
+      'padding:18px 20px;color:#E5E7EB;box-shadow:0 24px 60px rgba(0,0,0,.75);font-family:inherit}' +
+      '.tg-card::before{content:"";display:block;height:8px;margin:-18px -20px 12px;' +
+      'background:url(\'assets/ui/frame-bronze-bar.webp\') center/cover no-repeat;border-bottom:1px solid #5C4321}' +
+      '.tg-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid #2B333E}' +
+      '.tg-head h3{margin:0;font-size:15px;color:#E0B66E;letter-spacing:1px}' +
       '.tg-tabs{display:flex;flex-wrap:wrap;gap:6px}' +
-      '.tg-tab{padding:5px 9px;border-radius:7px;border:1px solid #2A3648;background:#141E2B;color:#9BA8B8;font-size:11px;cursor:pointer}' +
-      '.tg-tab.on{background:#F0C674;color:#0B0F16;border-color:#F0C674;font-weight:600}' +
+      '.tg-tab{padding:5px 9px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#9CA3AF;font-size:11px;cursor:pointer}' +
+      '.tg-tab.on{background:#E2AE55;color:#0C0E12;border-color:#E2AE55;font-weight:600}' +
       '.tg-body{padding:14px 0;display:grid;grid-template-columns:1fr 190px;gap:14px;align-items:center}' +
       '@media(max-width:640px){.tg-body{grid-template-columns:1fr}}' +
-      '.tg-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#161E2B;border:1px solid #2A3648;color:#F0C674;font-size:11px;margin-bottom:6px}' +
-      '.tg-title{margin:0 0 8px;font-size:16px;color:#fff}' +
-      '.tg-list{margin:0;padding-left:18px;font-size:12.5px;line-height:1.75;color:#CBD6E4}' +
-      '.tg-badgebox{padding:14px 12px;border-radius:10px;border:1px solid #263244;background:#0B1018;text-align:center}' +
-      '.tg-badgebox small{display:block;font-size:10.5px;color:#7C8A9B;margin-bottom:6px}' +
-      '.tg-badgebox b{font-size:12px;color:#F0C674;line-height:1.5}' +
-      '.tg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #222D3D}' +
-      '.tg-btn{padding:7px 12px;border-radius:8px;border:1px solid #2A3648;background:#151F2D;color:#DDE3EC;font-size:12px;cursor:pointer}' +
-      '.tg-btn.pri{background:#F0C674;color:#0A0E14;border-color:#F0C674;font-weight:600}' +
+      '.tg-tag{display:inline-block;padding:2px 8px;border-radius:2px;clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px);background:#151A22;border:1px solid #5C4321;color:#E0B66E;font-size:11px;margin-bottom:6px}' +
+      '.tg-title{margin:0 0 8px;font-size:16px;color:#E5E7EB}' +
+      '.tg-list{margin:0;padding-left:18px;font-size:12.5px;line-height:1.75;color:#D1D5DB}' +
+      '.tg-badgebox{padding:14px 12px;border-radius:2px;border:1px solid #5C4321;background:#0E1217;text-align:center}' +
+      '.tg-badgebox small{display:block;font-size:10.5px;color:#9CA3AF;margin-bottom:6px}' +
+      '.tg-badgebox b{font-size:12px;color:#E0B66E;line-height:1.5}' +
+      '.tg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #2B333E}' +
+      '.tg-btn{padding:7px 12px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;font-size:12px;cursor:pointer}' +
+      '.tg-btn.pri{background:#E2AE55;color:#0C0E12;border-color:#E2AE55;font-weight:600}' +
       '#tut-hud{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:10020;width:min(500px,88vw);' +
       'pointer-events:none;font-family:inherit}' +
-      '#tut-hud .th-box{pointer-events:auto;background:rgba(13,18,26,.92);border:1px solid #2A3544;' +
-      'border-radius:11px;padding:9px 13px;color:#DDE3EC;box-shadow:0 12px 30px rgba(0,0,0,.5)}' +
+      '#tut-hud .th-box{pointer-events:auto;background:linear-gradient(rgba(14,18,24,.90),rgba(10,13,18,.95)),url(\'assets/ui/panel-steel-bg.webp\') repeat;background-size:auto,256px 256px;border:1px solid #5C4321;border-left:3px solid #D4A862;' +
+      'border-radius:2px;padding:9px 13px;color:#E5E7EB;box-shadow:0 12px 30px rgba(0,0,0,.6)}' +
       '#tut-hud .th-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}' +
-      '#tut-hud .th-step{padding:2px 7px;border-radius:6px;background:rgba(240,198,116,.16);border:1px solid rgba(240,198,116,.45);color:#F0C674;font-size:10.5px;font-weight:600}' +
-      '#tut-hud .th-title{font-size:13px;font-weight:600;color:#E6ECF4;margin-left:6px}' +
-      '#tut-hud .th-desc{font-size:12px;line-height:1.6;color:#9BA8B8;margin:0}' +
+      '#tut-hud .th-step{padding:2px 7px;border-radius:2px;background:rgba(212,168,98,.16);border:1px solid rgba(212,168,98,.48);color:#E0B66E;font-size:10.5px;font-weight:600}' +
+      '#tut-hud .th-title{font-size:13px;font-weight:600;color:#E5E7EB;margin-left:6px}' +
+      '#tut-hud .th-desc{font-size:12px;line-height:1.6;color:#9CA3AF;margin:0}' +
       '#tut-hud .th-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}' +
-      '#tut-hud .th-cond{font-size:11px;color:#D8B467}' +
+      '#tut-hud .th-cond{font-size:11px;color:#D4A862}' +
       '#tut-hud .th-btns{display:flex;gap:6px}' +
-      '#tut-hud .th-b{padding:4px 9px;border-radius:6px;border:1px solid #2E3B4E;background:#16202F;color:#DDE3EC;font-size:11px;cursor:pointer}' +
-      '#tut-hud .th-b.pri{background:#F0C674;color:#0B0F16;border-color:#F0C674;font-weight:600}';
+      '#tut-hud .th-b{padding:4px 9px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;font-size:11px;cursor:pointer}' +
+      '#tut-hud .th-b.pri{background:#E2AE55;color:#0C0E12;border-color:#E2AE55;font-weight:600}';
     document.head.appendChild(st);
   }
   function ensureGuideModal() {
@@ -580,7 +583,7 @@
     if (!m) {
       m = document.createElement('div');
       m.id = 'tut-done-modal';
-      m.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(6,9,14,.82);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)';
+      m.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(5,7,10,.88);display:flex;align-items:center;justify-content:center;padding:16px';
       document.body.appendChild(m);
     }
     var summaryMap = {
@@ -693,7 +696,7 @@
     if (!m) {
       m = document.createElement('div');
       m.id = 'tut-deduct-modal';
-      m.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(6,9,14,.84);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)';
+      m.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(5,7,10,.88);display:flex;align-items:center;justify-content:center;padding:16px';
       document.body.appendChild(m);
     }
     m.innerHTML =
@@ -706,7 +709,7 @@
       '      <li><b>线索 2（食堂证言）：</b>1 号船员一直在食堂修机械，有完整不在场证明。</li>' +
       '      <li><b>线索 3（监控回放）：</b>3 号目标曾在监控室与走廊交界徘徊且无任务记录。</li>' +
       '    </ul>' +
-      '    <p style="margin:10px 0 6px;color:#7FD3F0"><b>请结合线索投票放逐最可疑的目标：</b></p>' +
+      '    <p style="margin:10px 0 6px;color:#E0B66E"><b>请结合线索投票放逐最可疑的目标：</b></p>' +
       '  </div>' +
       '  <div class="tg-foot" style="justify-content:flex-end">' +
       '    <button type="button" class="tg-btn" id="td-v1">投 1 号（食堂船员）</button>' +
@@ -729,7 +732,7 @@
     if (!m) {
       m = document.createElement('div');
       m.id = 'tut-sub-modal';
-      m.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(6,9,14,.82);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)';
+      m.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(5,7,10,.88);display:flex;align-items:center;justify-content:center;padding:16px';
       document.body.appendChild(m);
       m.addEventListener('click', function (e) { if (e.target === m) closeSubModal(); });
     }
@@ -744,7 +747,7 @@
       '  <div class="tg-head"><h3>子教程栏目</h3><button type="button" class="tg-btn" id="tsub-close">关闭</button></div>' +
       '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 0">' +
       items.map(function (it) {
-        return '<button type="button" class="tg-btn" data-sub="' + it.track + '" style="text-align:left;padding:12px;display:flex;flex-direction:column;gap:5px;border-radius:10px">' +
+        return '<button type="button" class="tg-btn" data-sub="' + it.track + '" style="text-align:left;padding:12px;display:flex;flex-direction:column;gap:5px;border-radius:2px">' +
           '<span class="tg-tag" style="align-self:flex-start;margin:0">' + it.tag + '</span>' +
           '<b style="font-size:13px;color:#E6ECF4">' + it.title + '</b>' +
           '<span style="font-size:11.5px;color:#9BA8B8;line-height:1.5">' + it.desc + '</span>' +

@@ -142,8 +142,8 @@
     el.id = 'asset-retry';
     el.textContent = '地图贴图加载失败 · 点击重试';
     el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10006;' +
-      'padding:6px 14px;border-radius:6px;background:rgba(80,20,16,.92);border:1px solid #B4433A;' +
-      'color:#FFD9D2;font:600 12px system-ui,sans-serif;cursor:pointer;user-select:none';
+      'padding:6px 14px;border-radius:0px;background:rgba(24,18,14,.96);border:1px solid #C9443A;border-left:3px solid #D4A862;' +
+      'color:#F0D8B8;font:600 12px system-ui,sans-serif;cursor:pointer;user-select:none';
     el.onclick = function () {
       el.remove();
       if (ST.base && ST.base.failed) loadImg('base', SRC.base, 0);
@@ -163,7 +163,7 @@
 
   function onChange(fn) { if (typeof fn === 'function') LISTEN.push(fn); }
 
-  var _audioQueue = [], _audioActive = 0, _AUDIO_MAX_CONC = 3;
+  var _audioQueue = [], _audioActive = 0, _AUDIO_MAX_CONC = 6;
   function _pumpAudioQueue() {
     while (_audioActive < _AUDIO_MAX_CONC && _audioQueue.length > 0) {
       var src = _audioQueue.shift();
@@ -181,11 +181,10 @@
           _audioQueue.push(ALIST[i]);
         }
       }
+      AST[BGM] = AST[BGM] || { n: 0, ready: false, failed: false, loading: false };
       _pumpAudioQueue();
-      /* BGM 延后：等图片/音效闸门放行（或 15s 兜底）再取，避免与首屏素材抢带宽 */
-      AST[BGM] = { n: 0, ready: false, failed: false, loading: false };
-      onChange(function () { var p = progress(); if (p.ready && p.pending === 0) startBgmLoad(); });
-      setTimeout(startBgmLoad, 15000);
+      /* BGM（+faststart）立即与音效队列并行预缓冲，取消 15s 延后 */
+      startBgmLoad();
     }
     notify();
     return progress();
@@ -230,10 +229,14 @@
       _pumpAudioQueue();
     }
     function check() {
-      if (ASEQ[src] === my && el.readyState >= 4) settle(true);
+      var minState = (src === BGM) ? 3 : 3;
+      if (ASEQ[src] === my && el.readyState >= minState) settle(true);
     }
-    el.preload = 'metadata';
+    el.preload = 'auto';
     /* 使用属性赋值而非 addEventListener，杜绝重试时监听器重复叠加泄露 */
+    el.oncanplay = function () {
+      if (ASEQ[src] === my) settle(true);
+    };
     el.oncanplaythrough = function () {
       if (ASEQ[src] === my) settle(true);
     };
@@ -246,20 +249,20 @@
       setTimeout(function () { if (ASEQ[src] === my) _loadAudioNow(src, n + 1); }, wait);
     };
     /* canplaythrough 在少数移动浏览器上可能不触发：有可播数据（>=3）就放行；
-       连当前数据都没有才判失败，避免加载页永久卡死。 */
+       BGM 保持 120000ms 宽松兜底，连当前数据都没有才判失败，避免慢盘误判 failed。 */
     timer = setTimeout(function () {
       if (ASEQ[src] !== my || settled) return;
       if (el.readyState >= 2) settle(true);
       else settle(false);
     }, src === BGM ? 120000 : 12000);
     if (src === BGM && n === 0 && el.getAttribute('src') && !CDN) {
-      if (el.readyState >= 4) { settle(true); return; }
+      if (el.readyState >= 3) { settle(true); return; }
       if (el.networkState !== 2) { try { el.load(); } catch (e) {} }
     } else {
       el.src = cdnUrl(src, n) + (n ? '?r=' + n : '');
       try { el.load(); } catch (e) {}
     }
-    if (el.readyState >= 4) settle(true);
+    if (el.readyState >= (src === BGM ? 3 : 4)) settle(true);
   }
 
   function loadImg(k, src, n) {
@@ -340,5 +343,13 @@
   global.SKAssets = { IMG: IMG, SFX: SFX, BGM: BGM, url: function (u) { return cdnUrl(u, 0); }, loadImg: loadImg, loadOptional: loadOptional,
     rtImg: rtImg,
     mapReady: function (im) { return ok(im); }, stats: stats, retryFailed: retryFailed,
-    preload: preload, progress: progress, onChange: onChange };
+    preload: preload, progress: progress, onChange: onChange,
+    isBgmReady: function () {
+      var b = AUD[BGM] || document.getElementById('bgm');
+      return !!(AST[BGM] && AST[BGM].ready) || !!(b && b.readyState >= 3);
+    },
+    bgmReadyState: function () {
+      var b = AUD[BGM] || document.getElementById('bgm');
+      return b ? b.readyState : 0;
+    } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -31,6 +31,20 @@
     return e;
   }
 
+  /* 工业四角定位括弧（替代生硬整圈绿框/红框，保持硬朗直角机械感） */
+  function makeBrackets(x, y, w, h, color, len, sw) {
+    var l = Math.max(8, Math.min(len || 16, w * 0.28, h * 0.28));
+    var d =
+      'M' + x.toFixed(1) + ',' + (y + l).toFixed(1) + ' L' + x.toFixed(1) + ',' + y.toFixed(1) + ' L' + (x + l).toFixed(1) + ',' + y.toFixed(1) +
+      ' M' + (x + w - l).toFixed(1) + ',' + y.toFixed(1) + ' L' + (x + w).toFixed(1) + ',' + y.toFixed(1) + ' L' + (x + w).toFixed(1) + ',' + (y + l).toFixed(1) +
+      ' M' + x.toFixed(1) + ',' + (y + h - l).toFixed(1) + ' L' + x.toFixed(1) + ',' + (y + h).toFixed(1) + ' L' + (x + l).toFixed(1) + ',' + (y + h).toFixed(1) +
+      ' M' + (x + w - l).toFixed(1) + ',' + (y + h).toFixed(1) + ' L' + (x + w).toFixed(1) + ',' + (y + h).toFixed(1) + ' L' + (x + w).toFixed(1) + ',' + (y + h - l).toFixed(1);
+    return svgEl('path', {
+      d: d, fill: 'none', stroke: color || '#FF4B3E',
+      'stroke-width': sw || 2.4, 'stroke-linecap': 'square', 'pointer-events': 'none'
+    });
+  }
+
   /* 热点几何：坐标一律图片原始像素，支持矩形 / 圆 / 点；点按命中区按 28px 下限展开。 */
   function boxOf(p) {
     if (p.shape === 'circle') {
@@ -337,7 +351,8 @@
       /* 建一个可点热点；返回 state */
       spot: function (i, p, cls) {
         var b = boxOf(p);
-        var node = el('div', 'pspot' + (cls ? ' ' + cls : ''));
+        var cName = 'pspot' + (p.shape === 'circle' ? ' pcircle' : '') + (cls ? ' ' + cls : '');
+        var node = el('div', cName);
         node.dataset.i = String(i);
         node.dataset.order = String(p.order || i + 1);
         if (p.role) node.dataset.role = p.role;
@@ -488,10 +503,24 @@
       var st = S.spot(i, p);
       var fill = svgEl('rect', {
         x: st.box.x, y: st.box.y + st.box.h, width: st.box.w, height: 0,
-        fill: S.accent, opacity: 0.26, 'class': 'pfill'
+        fill: S.accent, opacity: 0.24, 'class': 'pfill'
       });
       S.fills.appendChild(fill);
-      st.fill = fill;
+      /* 底部高对比工业蓄力进度轨（解决纯透明填充在复杂贴图上不易读的问题） */
+      var barW = Math.max(36, st.box.w * 0.78);
+      var barX = st.box.x + (st.box.w - barW) / 2;
+      var barY = st.box.y + st.box.h - 10;
+      var barBg = svgEl('rect', {
+        x: barX, y: barY, width: barW, height: 5,
+        fill: 'rgba(8,14,22,0.86)', stroke: 'rgba(220,235,250,0.42)', 'stroke-width': 1, 'pointer-events': 'none'
+      });
+      var barFill = svgEl('rect', {
+        x: barX, y: barY, width: 0, height: 5,
+        fill: '#F0C674', 'pointer-events': 'none'
+      });
+      S.fx.appendChild(barBg);
+      S.fx.appendChild(barFill);
+      st.fill = fill; st.barBg = barBg; st.barFill = barFill; st.barW = barW;
       st.v = 0; st.v0 = 0; st.h0 = 0; st.dur = p.hold || dur;
       st.node.classList.add('phold');
       st.node.dataset.hold = String(Math.round(st.dur * 1000));
@@ -508,7 +537,13 @@
         st.v = Math.min(1, st.v0 + (now - st.h0) / (st.dur * 1000));
         st.h0 = 0; st.v0 = st.v;
         st.node.classList.remove('holding');
-        if (S.live() && st.v >= 1) S.mark(st, '已处理 ' + S.done + ' / ' + S.need);
+        if (S.live() && st.v >= 1) {
+          if (st.barBg && st.barBg.parentNode) st.barBg.parentNode.removeChild(st.barBg);
+          if (st.barFill && st.barFill.parentNode) st.barFill.parentNode.removeChild(st.barFill);
+          S.mark(st, '已处理 ' + (S.done + 1) + ' / ' + S.need);
+        } else if (S.live() && !st.done && st.v < 0.35) {
+          S.tip('需要按住不放，等进度条充满', true);
+        }
       };
       st.node.addEventListener('pointerup', up);
       st.node.addEventListener('pointercancel', up);
@@ -527,11 +562,16 @@
         var fh = st.box.h * st.v;
         st.fill.setAttribute('y', (st.box.y + st.box.h - fh).toFixed(1));
         st.fill.setAttribute('height', fh.toFixed(1));
-        if (st.v >= 1) S.mark(st, '已处理 ' + S.done + ' / ' + S.need);
+        if (st.barFill) st.barFill.setAttribute('width', (st.barW * st.v).toFixed(1));
+        if (st.v >= 1) {
+          if (st.barBg && st.barBg.parentNode) st.barBg.parentNode.removeChild(st.barBg);
+          if (st.barFill && st.barFill.parentNode) st.barFill.parentNode.removeChild(st.barFill);
+          S.mark(st, '已处理 ' + (S.done + 1) + ' / ' + S.need);
+        }
       });
       S.raf = global.requestAnimationFrame(loop);
     }
-    S.prog(spec.hint || '按住不放，圆环充满即完成；松手会慢慢退回');
+    S.prog(spec.hint || '按住不放，进度条充满即完成；松手会慢慢退回');
     S.raf = global.requestAnimationFrame(loop);
     return true;
   }
@@ -558,11 +598,12 @@
         transform: 'rotate(135 ' + cx + ' ' + cy + ')'
       });
       S.fills.appendChild(track);
-      /* 外圈虚线边界框 + 目标区间双径向虚线边界线 */
-      S.fills.appendChild(svgEl('circle', {
+      /* 外圈虚线边界环 + 目标区间双径向虚线边界线 */
+      var outerRing = svgEl('circle', {
         cx: cx, cy: cy, r: (r + 7).toFixed(1), fill: 'none',
-        stroke: 'rgba(255,75,62,0.58)', 'stroke-width': 1.4, 'stroke-dasharray': '5 4', 'pointer-events': 'none'
-      }));
+        stroke: 'rgba(255,75,62,0.72)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'pointer-events': 'none'
+      });
+      S.fills.appendChild(outerRing);
       var loRad = (-135 + 270 * lo / 100 - 90) * Math.PI / 180;
       var hiRad = (-135 + 270 * hi / 100 - 90) * Math.PI / 180;
       [loRad, hiRad].forEach(function (rad) {
@@ -609,10 +650,10 @@
         S.fills.appendChild(needle);
         S.fills.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 4.5, fill: '#DDE3EC', stroke: '#0D141D', 'stroke-width': 1.5 }));
       }
-      st.fill = fill; st.stripe = stripe; st.needle = needle; st.ptrRay = ptrRay; st.scrubber = hScrub; st.cx = cx; st.cy = cy; st.arcSpan = arcSpan; st.circ = circ;
+      st.fill = fill; st.stripe = stripe; st.needle = needle; st.ptrRay = ptrRay; st.outerRing = outerRing; st.scrubber = hScrub; st.cx = cx; st.cy = cy; st.arcSpan = arcSpan; st.circ = circ;
       st.v = 0; st.v0 = 0; st.h0 = 0;
       st.dur = p.dur || dur; st.lo = lo; st.hi = hi;
-      st.node.classList.add('phold');
+      st.node.classList.add('phold', 'phold-band');
       st.node.dataset.lo = String(lo);
       st.node.dataset.hi = String(hi);
       st.node.dataset.dur = String(st.dur);
@@ -632,7 +673,9 @@
         if (!S.live() || st.done) return;
         var val = st.v * 100;
         if (val >= st.lo && val <= st.hi) {
-          S.mark(st, '到位 ' + S.done + ' / ' + S.need);
+          if (st.outerRing && st.outerRing.parentNode) st.outerRing.parentNode.removeChild(st.outerRing);
+          if (st.ptrRay && st.ptrRay.parentNode) st.ptrRay.parentNode.removeChild(st.ptrRay);
+          S.mark(st, '到位 ' + (S.done + 1) + ' / ' + S.need);
         } else if (val > 0) {
           S.tip(val < st.lo ? '还没到亮带，再按住一会儿' : '过头了，等它退回来再松手', true);
         }
@@ -722,7 +765,7 @@
 
         var targetGlow = svgEl('circle', {
           cx: to[0], cy: to[1], r: 34, fill: 'none',
-          stroke: wColor, 'stroke-width': 2.5, 'stroke-dasharray': '5 4', opacity: '0', 'pointer-events': 'none'
+          stroke: wColor, 'stroke-width': 2.5, 'stroke-dasharray': '6 4', opacity: '0.42', 'pointer-events': 'none'
         });
         S.rings.appendChild(targetGlow);
 
@@ -753,7 +796,8 @@
           var cur = S.toImg(ev.clientX, ev.clientY);
           var near = nearSock(cur);
           drawCable(near ? to[0] : cur.x, near ? to[1] : cur.y);
-          targetGlow.setAttribute('opacity', near ? '0.95' : '0.42');
+          targetGlow.setAttribute('opacity', near ? '0.98' : '0.78');
+          targetGlow.setAttribute('stroke-dasharray', near ? '' : '6 4');
         }
         function onUp(ev) {
           if (!grabbing || (pid != null && ev.pointerId !== pid)) return;
@@ -772,17 +816,18 @@
             S.mark(st, '已接通 ' + (S.done + 1) + ' / ' + S.need);
           } else {
             cableG.setAttribute('opacity', '0');
-            targetGlow.setAttribute('opacity', '0');
+            targetGlow.setAttribute('opacity', '0.42');
+            targetGlow.setAttribute('stroke-dasharray', '6 4');
             S.tip('请将电缆拖入右侧对应颜色插座', true);
           }
         }
         st.node.addEventListener('pointerdown', function (ev) {
-          if (st.done) return;
+          if (!S.live() || st.done) return;
           ev.preventDefault();
           grabbing = true; pid = ev.pointerId;
           st.node.classList.add('dragging');
           cableG.setAttribute('opacity', '1');
-          targetGlow.setAttribute('opacity', '0.42');
+          targetGlow.setAttribute('opacity', '0.82');
           var cur = S.toImg(ev.clientX, ev.clientY);
           drawCable(cur.x, cur.y);
           global.addEventListener('pointermove', onMove);
@@ -790,7 +835,8 @@
           global.addEventListener('pointercancel', onUp);
         });
       });
-      return;
+      S.prog(spec.hint || '按住左侧端子拉出电缆，插入右侧对应颜色插座完成接线');
+      return true;
     }
     list.forEach(function (p, i) {
       var st = S.spot(i, p, 'pdrag');
@@ -822,24 +868,20 @@
         tg.style.top = pct(to[1] - bayH / 2, S.cy0, S.ch);
         tg.style.width = (bayW / S.cw * 100).toFixed(3) + '%';
         tg.style.height = (bayH / S.ch * 100).toFixed(3) + '%';
-        tg.style.borderRadius = '14px';
+        tg.style.borderRadius = '2px';
       }
       S.layer.appendChild(tg);
       var tRing = isRound
         ? svgEl('circle', {
             cx: to[0], cy: to[1], r: tr,
             fill: 'none', stroke: S.accent, 'stroke-width': 2.2,
-            'stroke-dasharray': '5 6', opacity: 0.78, 'class': 'ptarget-ring'
+            'stroke-dasharray': '5 6', opacity: 0.82, 'class': 'ptarget-ring'
           })
-        : svgEl('rect', {
-            x: to[0] - bayW / 2, y: to[1] - bayH / 2, width: bayW, height: bayH, rx: 14,
-            fill: 'none', stroke: S.accent, 'stroke-width': 2.2,
-            'stroke-dasharray': '7 5', opacity: 0.82, 'class': 'ptarget-rect'
-          });
+        : makeBrackets(to[0] - bayW / 2, to[1] - bayH / 2, bayW, bayH, S.accent, 22, 2.8);
       S.rings.appendChild(tRing);
       var guide = svgEl('line', {
         x1: origCx, y1: origCy, x2: to[0], y2: to[1],
-        stroke: S.accent, 'stroke-width': 2.4, opacity: '0', 'class': 'drag-guide'
+        stroke: S.accent, 'stroke-width': 2.0, opacity: '0.22', 'class': 'drag-guide'
       });
       S.rings.appendChild(guide);
 
@@ -878,7 +920,9 @@
         dragWrap.setAttribute('transform', 'translate(' + idx.toFixed(1) + ' ' + idy.toFixed(1) + ')');
         var near = isNearTarget(cur);
         tg.classList.toggle('snap', near);
-        dragRim.setAttribute('stroke', near ? '#5ADCA0' : S.accent);
+        tRing.setAttribute('stroke', near ? '#F0C674' : S.accent);
+        tRing.setAttribute('stroke-width', near ? '3.4' : '2.6');
+        dragRim.setAttribute('stroke', near ? '#F0C674' : S.accent);
       }
       function onUp(ev) {
         if (!grab || (pid != null && ev.pointerId !== pid)) return;
@@ -886,7 +930,9 @@
         grab = null;
         st.node.classList.remove('dragging');
         tg.classList.remove('snap');
-        guide.setAttribute('opacity', '0');
+        tRing.setAttribute('stroke', S.accent);
+        tRing.setAttribute('stroke-width', '2.6');
+        guide.setAttribute('opacity', '0.22');
         global.removeEventListener('pointermove', onMove);
         global.removeEventListener('pointerup', onUp);
         global.removeEventListener('pointercancel', onUp);
@@ -962,7 +1008,7 @@
                 finishLock();
               });
               S.layer.appendChild(lbtn);
-              S.tip('已就位，点击绿色卡爪锁紧固定');
+              S.tip('已就位，点击「锁紧卡爪」完成固定');
             } else {
               finishLock();
             }
@@ -971,7 +1017,7 @@
           dragWrap.setAttribute('opacity', '0');
           dragWrap.setAttribute('transform', '');
           originShade.setAttribute('opacity', '0');
-          if (Math.abs(dx) + Math.abs(dy) > 6) S.tip('请拖进闪烁的圆形槽位，变绿时松手', true);
+          if (Math.abs(dx) + Math.abs(dy) > 6) S.tip('请拖进右侧高亮定位槽，高亮吸附时松手', true);
         }
       }
       st.node.addEventListener('pointerdown', function (ev) {
@@ -1000,6 +1046,10 @@
     var tags = list.slice(0, S.need).map(function (p, i) {
       var st = S.spot(i, p, 'pscan-tag');
       st.node.style.pointerEvents = 'none';
+      var b = st.box;
+      var brk = makeBrackets(b.x, b.y, b.w, b.h, '#FF6B5E', 18, 2.4);
+      S.rings.appendChild(brk);
+      st.brackets = brk;
       var prog = S.el('div', 'pscan-prog');
       var stamp = S.el('div', 'pscan-stamp', spec.stamp || 'VERIFIED ✓');
       st.node.appendChild(prog);
@@ -1011,7 +1061,7 @@
     var barY = S.cy0 + S.ch * 0.12;
     var bar = S.el('div', 'pscan-bar');
     bar.appendChild(S.el('div', 'pscan-beam'));
-    bar.appendChild(S.el('div', 'pscan-grip', '▲▼ 拖住激光条上下扫描标签'));
+    bar.appendChild(S.el('div', 'pscan-grip', '▲▼ 上下拖动扫描'));
     S.layer.appendChild(bar);
     function syncBar() { bar.style.top = pct(barY, S.cy0, S.ch); }
     syncBar();
@@ -1056,11 +1106,13 @@
         if (st.done) return;
         var hit = barY >= st.box.y - 14 && barY <= st.box.y + st.box.h + 14;
         st.node.classList.toggle('scanning', hit);
+        if (st.brackets) st.brackets.setAttribute('stroke', hit ? '#9DF4FF' : '#FF6B5E');
         if (hit) {
           st.v = Math.min(1, st.v + dt / scanDur);
           st.progEl.style.width = (st.v * 100).toFixed(1) + '%';
           if (st.v >= 1) {
             st.node.classList.remove('scanning');
+            if (st.brackets && st.brackets.parentNode) st.brackets.parentNode.removeChild(st.brackets);
             S.mark(st, '已扫描 ' + (S.done + 1) + ' / ' + S.need);
           }
         }
@@ -1100,22 +1152,52 @@
       var hh = Math.max(26, Math.min(44, b.h * 0.14));
       var travelTop = b.y + b.h * 0.08, travelBot = b.y + b.h * 0.92 - hh;
 
-      /* 去掉突兀的绿色虚线提示方框，仅保留隐形的目标区间计算与极细底部蓄力刻度线 */
+      /* 工业双侧游标刻度标尺（无绿色方框，精确标示目标高度区间与推拉方向） */
       var targetTop = band ? (b.y + b.h * (1 - band[1] / 100)) : (dir === 'down' ? travelBot : travelTop);
       var targetH = Math.max(18, band ? (b.h * (band[1] - band[0]) / 100) : hh);
-      var targetX = b.x + b.w * 0.16, targetW = b.w * 0.68;
+      var targetX = b.x + b.w * 0.14, targetW = b.w * 0.72;
+      var targetMid = targetTop + targetH / 2;
+      var lx = b.x + b.w * 0.08, rx = b.x + b.w * 0.92;
+      var bandTicks = svgEl('g', { 'class': 'pslide-ticks', 'pointer-events': 'none' });
+      var tickPath =
+        'M' + (lx + 10).toFixed(1) + ',' + targetTop.toFixed(1) + ' L' + lx.toFixed(1) + ',' + targetTop.toFixed(1) +
+        ' L' + lx.toFixed(1) + ',' + (targetTop + targetH).toFixed(1) + ' L' + (lx + 10).toFixed(1) + ',' + (targetTop + targetH).toFixed(1) +
+        ' M' + (rx - 10).toFixed(1) + ',' + targetTop.toFixed(1) + ' L' + rx.toFixed(1) + ',' + targetTop.toFixed(1) +
+        ' L' + rx.toFixed(1) + ',' + (targetTop + targetH).toFixed(1) + ' L' + (rx - 10).toFixed(1) + ',' + (targetTop + targetH).toFixed(1);
+      var tickBracket = svgEl('path', {
+        d: tickPath, fill: 'none', stroke: '#F0C674', 'stroke-width': 2.2, 'stroke-linecap': 'square', opacity: '0.9'
+      });
+      var triL = svgEl('polygon', {
+        points: (lx - 7).toFixed(1) + ',' + (targetMid - 5).toFixed(1) + ' ' + (lx - 7).toFixed(1) + ',' + (targetMid + 5).toFixed(1) + ' ' + (lx + 1).toFixed(1) + ',' + targetMid.toFixed(1),
+        fill: '#F0C674', opacity: '0.92'
+      });
+      var triR = svgEl('polygon', {
+        points: (rx + 7).toFixed(1) + ',' + (targetMid - 5).toFixed(1) + ' ' + (rx + 7).toFixed(1) + ',' + (targetMid + 5).toFixed(1) + ' ' + (rx - 1).toFixed(1) + ',' + targetMid.toFixed(1),
+        fill: '#F0C674', opacity: '0.92'
+      });
+      bandTicks.appendChild(tickBracket);
+      bandTicks.appendChild(triL);
+      bandTicks.appendChild(triR);
+      S.fills.appendChild(bandTicks);
+
+      /* 极简方向双折线箭头（未拖动前直观指示上推/下拉，避免操作台5路方向混淆） */
+      var midX = b.x + b.w / 2;
+      var arrY = dir === 'down' ? (b.y + b.h * 0.56) : (b.y + b.h * 0.44);
+      var arrSign = dir === 'down' ? 1 : -1;
+      var dirArrow = svgEl('path', {
+        d: 'M' + (midX - 11).toFixed(1) + ',' + (arrY - 6 * arrSign).toFixed(1) + ' L' + midX.toFixed(1) + ',' + (arrY + 5 * arrSign).toFixed(1) + ' L' + (midX + 11).toFixed(1) + ',' + (arrY - 6 * arrSign).toFixed(1) +
+           ' M' + (midX - 11).toFixed(1) + ',' + (arrY + 6 * arrSign).toFixed(1) + ' L' + midX.toFixed(1) + ',' + (arrY + 17 * arrSign).toFixed(1) + ' L' + (midX + 11).toFixed(1) + ',' + (arrY + 6 * arrSign).toFixed(1),
+        fill: 'none', stroke: '#F0C674', 'stroke-width': 2.4, 'stroke-linecap': 'square', opacity: '0.78', 'pointer-events': 'none'
+      });
+      S.fx.appendChild(dirArrow);
+
       var dwellFill = svgEl('rect', {
         x: targetX, y: targetTop + targetH - 3, width: 0, height: 3,
         rx: 1, fill: '#D4A959', 'pointer-events': 'none'
       });
       S.fills.appendChild(dwellFill);
-      var targetBox = svgEl('rect', {
-        x: targetX, y: targetTop, width: targetW, height: targetH,
-        rx: 2, fill: 'none', stroke: 'none', 'pointer-events': 'none'
-      });
-      S.fills.appendChild(targetBox);
 
-      /* 视频逐帧驱动器（已配线性重采样雪碧图时，直接用真实手柄动画，隐藏突兀横线） */
+      /* 视频逐帧驱动器（已配线性重采样雪碧图时，仅在两侧边缘画极短游标刻点，不遮挡真实手柄） */
       var t0 = bubble ? (i % 2 === 0 ? 0.14 : 0.86) : (dir === 'down' ? 0.92 : 0.08);
       var tGoal = band ? (band[0] + band[1]) / 200 : (dir === 'down' ? 0.08 : 0.92);
       var scrubber = S.makeScrubber(b, false);
@@ -1123,10 +1205,20 @@
 
       var cursorLine = svgEl('line', {
         x1: b.x + b.w * 0.18, y1: travelBot + hh * 0.5, x2: b.x + b.w * 0.82, y2: travelBot + hh * 0.5,
-        stroke: S.accent, 'stroke-width': 2.5, 'stroke-linecap': 'round',
+        stroke: S.accent, 'stroke-width': 2.5, 'stroke-linecap': 'square',
         opacity: scrubber ? '0' : '0.88', 'pointer-events': 'none'
       });
       S.fx.appendChild(cursorLine);
+      var cursorEdgeL = svgEl('line', {
+        x1: (lx - 4).toFixed(1), y1: travelBot + hh * 0.5, x2: (lx + 6).toFixed(1), y2: travelBot + hh * 0.5,
+        stroke: '#FF6B5E', 'stroke-width': 2.6, 'stroke-linecap': 'square', 'pointer-events': 'none'
+      });
+      var cursorEdgeR = svgEl('line', {
+        x1: (rx - 6).toFixed(1), y1: travelBot + hh * 0.5, x2: (rx + 4).toFixed(1), y2: travelBot + hh * 0.5,
+        stroke: '#FF6B5E', 'stroke-width': 2.6, 'stroke-linecap': 'square', 'pointer-events': 'none'
+      });
+      S.fx.appendChild(cursorEdgeL);
+      S.fx.appendChild(cursorEdgeR);
 
       var bubDot = null;
       if (bubble) {
@@ -1153,6 +1245,10 @@
         var curMid = curTop + hh * 0.5;
         cursorLine.setAttribute('y1', curMid.toFixed(1));
         cursorLine.setAttribute('y2', curMid.toFixed(1));
+        cursorEdgeL.setAttribute('y1', curMid.toFixed(1));
+        cursorEdgeL.setAttribute('y2', curMid.toFixed(1));
+        cursorEdgeR.setAttribute('y1', curMid.toFixed(1));
+        cursorEdgeR.setAttribute('y2', curMid.toFixed(1));
         if (scrubber) {
           if (st.done) {
             scrubber.set(1);
@@ -1163,6 +1259,13 @@
             scrubber.set(Math.max(0, Math.min(0.95, rawP * 0.88)));
           }
         }
+        var inT = isInTarget();
+        var tickCol = (st.done || inT) ? '#7FB896' : '#F0C674';
+        tickBracket.setAttribute('stroke', tickCol);
+        triL.setAttribute('fill', tickCol);
+        triR.setAttribute('fill', tickCol);
+        cursorEdgeL.setAttribute('stroke', (st.done || inT) ? '#7FB896' : '#FF6B5E');
+        cursorEdgeR.setAttribute('stroke', (st.done || inT) ? '#7FB896' : '#FF6B5E');
         if (bubDot) {
           var offX = (t - 0.5) * 110;
           var ok = Math.abs(t - 0.5) <= 0.1;
@@ -1170,11 +1273,10 @@
           bubDot.setAttribute('fill', ok ? '#5ADCA0' : '#F0C674');
           cursorLine.setAttribute('stroke', ok ? '#5ADCA0' : S.accent);
         } else if (band) {
-          var inB = isInTarget();
-          cursorLine.setAttribute('stroke', inB ? '#7FB896' : S.accent);
+          cursorLine.setAttribute('stroke', inT ? '#7FB896' : S.accent);
         } else {
           var donePos = dir === 'down' ? t <= 0.18 : t >= 0.82;
-          cursorLine.setAttribute('stroke', donePos ? '#5ADCA0' : S.accent);
+          cursorLine.setAttribute('stroke', donePos ? '#7FB896' : S.accent);
         }
         if (dwellNeed > 0) {
           var frac = st.done ? 1 : Math.min(1, dwellAcc / dwellNeed);
@@ -1204,7 +1306,10 @@
         dwellAcc = dwellNeed;
         if (useSeq) nextOrd++;
         cursorLine.setAttribute('stroke', '#7FB896');
-        targetBox.removeAttribute('stroke-dasharray');
+        if (dirArrow && dirArrow.parentNode) dirArrow.parentNode.removeChild(dirArrow);
+        if (bandTicks && bandTicks.parentNode) bandTicks.parentNode.removeChild(bandTicks);
+        if (cursorEdgeL && cursorEdgeL.parentNode) cursorEdgeL.parentNode.removeChild(cursorEdgeL);
+        if (cursorEdgeR && cursorEdgeR.parentNode) cursorEdgeR.parentNode.removeChild(cursorEdgeR);
         dwellFill.setAttribute('width', targetW.toFixed(1));
         if (spec.airflow) {
           for (var a = 0; a < 3; a++) {
@@ -1237,7 +1342,7 @@
             finishLockSpot();
           });
           S.layer.appendChild(lbtn);
-          S.tip('已就位，点击绿色卡扣完成磁吸锁死');
+          S.tip('已就位，点击「扣锁」完成磁吸锁死');
         } else {
           finishLockSpot();
         }
@@ -1257,12 +1362,12 @@
           if (dwellNeed <= 0 || dwellAcc >= dwellNeed) {
             triggerLock();
           } else {
-            S.tip('请在绿色目标框内稳住约 ' + dwellNeed + ' 秒直至充能满格', true);
+            S.tip('请在目标刻度区内稳住约 ' + dwellNeed + ' 秒直至充能满格', true);
           }
         } else if (bubble) {
           S.tip('请拖动液压手柄，让上方水平仪气泡居中对齐绿线', true);
         } else if (band) {
-          S.tip('请将金属滑块推入绿色目标区间', true);
+          S.tip('请将手柄推入双侧目标刻度之间', true);
         } else {
           S.tip(dir === 'down' ? '按住真实手柄继续向下拉到底部' : '按住真实手柄继续向上推到顶部', true);
         }
@@ -1279,6 +1384,7 @@
         ev.preventDefault();
         dragging = true; pid = ev.pointerId;
         st.node.classList.add('dragging');
+        if (dirArrow) dirArrow.setAttribute('opacity', '0.18');
         updateFromEvent(ev);
         global.addEventListener('pointermove', onMove);
         global.addEventListener('pointerup', onUp);
@@ -1336,7 +1442,12 @@
     function syncTurnNext() {
       if (!useSeq) return;
       turnStates.forEach(function (st, idx) {
-        st.node.classList.toggle('next', !st.done && idx === nextOrd);
+        var isNext = !st.done && idx === nextOrd;
+        st.node.classList.toggle('next', isNext);
+        if (st.outerRing) {
+          st.outerRing.setAttribute('opacity', st.done ? '0' : (isNext ? '0.95' : '0.28'));
+          st.outerRing.setAttribute('stroke-width', isNext ? '2.2' : '1.2');
+        }
       });
     }
     list.slice(0, S.need).forEach(function (p, i) {
@@ -1350,11 +1461,13 @@
       S.fills.appendChild(svgEl('circle', {
         cx: cx, cy: cy, r: r, fill: 'none', stroke: 'rgba(220,235,250,0.22)', 'stroke-width': 4
       }));
-      /* 外圈信号红虚线边界环（类比飞船地图可交互提示框） */
-      S.fills.appendChild(svgEl('circle', {
+      /* 外圈信号红虚线边界环（替代重复方框，与圆形手轮严密贴合） */
+      var outerRing = svgEl('circle', {
         cx: cx, cy: cy, r: (r + 7).toFixed(1), fill: 'none',
-        stroke: 'rgba(255,75,62,0.56)', 'stroke-width': 1.4, 'stroke-dasharray': '5 4', 'pointer-events': 'none'
-      }));
+        stroke: 'rgba(255,75,62,0.74)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'pointer-events': 'none'
+      });
+      S.fills.appendChild(outerRing);
+      st.outerRing = outerRing;
       if (tb) {
         var span = (tb[1] - tb[0]) / 360 * circ;
         var off = -(tb[0] / 360 * circ);
@@ -1416,7 +1529,7 @@
         gWrap.appendChild(svgEl('circle', { cx: gx, cy: gy, r: Math.max(5, gr * 0.095).toFixed(1), fill: '#1A232E', stroke: '#DDE3EC', 'stroke-width': 1.8 }));
         S.fx.appendChild(gWrap);
       }
-      var degEl = S.el('div', 'pturn-deg', tb ? '↻ 对准绿区' : '↻ 0°');
+      var degEl = S.el('div', 'pturn-deg', '↻ 0°');
       st.node.appendChild(degEl);
       var turnScrubber = S.makeScrubber(p.animBox || st.box, !p.animBox);
       if (turnScrubber) turnScrubber.set(0);
@@ -1451,7 +1564,12 @@
         dot.setAttribute('fill', ok ? '#5ADCA0' : S.accent);
         ptrRay.setAttribute('transform', 'rotate(' + rot.toFixed(1) + ' ' + cx + ' ' + cy + ')');
         ptrRay.setAttribute('stroke', (st.done || ok) ? '#5ADCA0' : '#FF4B3E');
-        degEl.textContent = st.done ? '已锁定' : (tb ? (ok ? '松手锁定' : Math.round(curDeg) + '°') : Math.round(acc) + '°');
+        degEl.textContent = st.done ? '' : (tb ? (ok ? '松手锁定' : Math.round(curDeg) + '°') : Math.round(acc) + '°');
+        if (st.done) {
+          degEl.style.display = 'none';
+          if (st.outerRing && st.outerRing.parentNode) st.outerRing.parentNode.removeChild(st.outerRing);
+          if (ptrRay && ptrRay.parentNode) ptrRay.parentNode.removeChild(ptrRay);
+        }
         if (staticOverlay) {
           var clarity = tb ? (ok ? 1 : Math.max(0, 1 - Math.abs(curDeg - (tb[0] + tb[1]) / 2) / 140)) : frac;
           staticOverlay.setAttribute('opacity', (1 - clarity).toFixed(2));
@@ -1540,56 +1658,136 @@
     return true;
   }
 
-  /* ---------------- 动词 10：擦拭清洁（按住来回擦除污渍） ---------------- */
+  /* ---------------- 动词 10：擦拭清洁（工业跟随抹布 + 污渍定位括弧 + 起泡擦净） ---------------- */
   function vScrub(S, spec) {
     var list = S.pick(spec);
     S.need = Math.max(1, Math.min(spec.n || list.length, list.length));
     var blurId = 'ptStainBlur' + (clipSeq++);
     var bflt = svgEl('filter', { id: blurId, x: '-20%', y: '-20%', width: '140%', height: '140%' });
-    bflt.appendChild(svgEl('feGaussianBlur', { stdDeviation: '4.5' }));
+    bflt.appendChild(svgEl('feGaussianBlur', { stdDeviation: '4.2' }));
     S.defs.appendChild(bflt);
     var stainVars = [
-      { ox: -0.06, oy: 0.08, sx: 0.34, sy: 0.28, rot: -14 },
-      { ox: 0.05,  oy: -0.05, sx: 0.31, sy: 0.25, rot: 18 },
-      { ox: -0.04, oy: 0.04, sx: 0.36, sy: 0.26, rot: 8 },
-      { ox: 0.07,  oy: 0.06, sx: 0.30, sy: 0.29, rot: -22 },
-      { ox: -0.05, oy: -0.06, sx: 0.33, sy: 0.27, rot: 12 }
+      { ox: -0.06, oy: 0.08, sx: 0.35, sy: 0.29, rot: -14 },
+      { ox: 0.05,  oy: -0.05, sx: 0.32, sy: 0.26, rot: 18 },
+      { ox: -0.04, oy: 0.04, sx: 0.37, sy: 0.27, rot: 8 },
+      { ox: 0.07,  oy: 0.06, sx: 0.31, sy: 0.30, rot: -22 },
+      { ox: -0.05, oy: -0.06, sx: 0.34, sy: 0.28, rot: 12 }
     ];
     var stains = list.slice(0, S.need).map(function (p, i) {
       var st = S.spot(i, p, 'pscrub-spot');
       st.node.style.pointerEvents = 'none';
+      var b = st.box;
       var sv = stainVars[i % stainVars.length];
-      var cx = st.box.x + st.box.w * (0.5 + sv.ox), cy = st.box.y + st.box.h * (0.5 + sv.oy);
-      var rx = st.box.w * sv.sx, ry = st.box.h * sv.sy;
+      var cx = b.x + b.w * (0.5 + sv.ox), cy = b.y + b.h * (0.5 + sv.oy);
+      var rx = b.w * sv.sx, ry = b.h * sv.sy;
       var sg = svgEl('g', {
-        'class': 'spot-stain', opacity: '0.86', filter: 'url(#' + blurId + ')',
+        'class': 'spot-stain', opacity: '0.92', filter: 'url(#' + blurId + ')',
         transform: 'rotate(' + sv.rot + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')'
       });
-      sg.appendChild(svgEl('ellipse', { cx: cx, cy: cy, rx: rx, ry: ry, fill: '#3E2B19', opacity: '0.82' }));
-      sg.appendChild(svgEl('ellipse', { cx: cx - rx * 0.26, cy: cy + ry * 0.18, rx: rx * 0.62, ry: ry * 0.52, fill: '#281A0D', opacity: '0.74' }));
-      sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.24, cy: cy - ry * 0.16, rx: rx * 0.48, ry: ry * 0.42, fill: '#5E4226', opacity: '0.58' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx, cy: cy, rx: rx, ry: ry, fill: '#3B2614', opacity: '0.88' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx - rx * 0.26, cy: cy + ry * 0.18, rx: rx * 0.64, ry: ry * 0.54, fill: '#221409', opacity: '0.82' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.24, cy: cy - ry * 0.16, rx: rx * 0.50, ry: ry * 0.44, fill: '#6B4926', opacity: '0.68' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.12, cy: cy + ry * 0.28, rx: rx * 0.34, ry: ry * 0.26, fill: '#4A2F16', opacity: '0.72' }));
       S.fills.appendChild(sg);
+
+      /* 未擦净餐盘的工业定位括弧 + 底部清洁进度细条（一眼识别剩余脏污与擦净度） */
+      var pad = 8;
+      var brk = makeBrackets(b.x + pad, b.y + pad, b.w - pad * 2, b.h - pad * 2, '#FF6B5E', 18, 2.4);
+      S.rings.appendChild(brk);
+      var barW = Math.max(44, b.w * 0.54);
+      var barX = b.x + (b.w - barW) / 2;
+      var barY = b.y + b.h - 14;
+      var barBg = svgEl('rect', {
+        x: barX, y: barY, width: barW, height: 4,
+        fill: 'rgba(8,14,22,0.85)', stroke: 'rgba(220,235,250,0.38)', 'stroke-width': 1, 'pointer-events': 'none'
+      });
+      var barFill = svgEl('rect', {
+        x: barX, y: barY, width: 0, height: 4,
+        fill: '#F0C674', 'pointer-events': 'none'
+      });
+      S.fx.appendChild(barBg);
+      S.fx.appendChild(barFill);
+
       st.stainEl = sg;
+      st.brackets = brk;
+      st.barBg = barBg;
+      st.barFill = barFill;
+      st.barW = barW;
       st.dirt = 1;
       return st;
     });
+
     var scrubLayer = S.el('div', 'pscrub-layer');
     var cloth = S.el('div', 'pscrub-cloth');
+    /* 高辨识度工业清洁抹布（inline SVG，零外部依赖，100% file:// 兼容） */
+    cloth.innerHTML =
+      '<svg viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">' +
+      '<defs>' +
+      '<pattern id="ptRagWeave_' + clipSeq + '" width="6" height="6" patternUnits="userSpaceOnUse">' +
+      '<path d="M0 3 H6 M3 0 V6" stroke="rgba(90,78,56,0.22)" stroke-width="0.9"/>' +
+      '</pattern>' +
+      '</defs>' +
+      '<path d="M12 18 L50 11 L56 46 L16 54 Z" fill="rgba(4,8,14,0.48)" transform="translate(2,4)"/>' +
+      '<path d="M10 16 L49 9 L55 44 L15 52 Z" fill="#EAE2CE" stroke="#2B333E" stroke-width="2.2" stroke-linejoin="miter"/>' +
+      '<path d="M10 16 L49 9 L55 44 L15 52 Z" fill="url(#ptRagWeave_' + clipSeq + ')"/>' +
+      '<path d="M12 18 L47 12 L48 17 L13 23 Z" fill="#D4A959" opacity="0.92"/>' +
+      '<path d="M16 47 L52 40 L53 43 L17 50 Z" fill="#D4A959" opacity="0.85"/>' +
+      '<path d="M18 26 Q32 23 46 25" fill="none" stroke="#B7AC93" stroke-width="1.8"/>' +
+      '<path d="M19 36 Q34 39 48 34" fill="none" stroke="#C5BAA2" stroke-width="1.6"/>' +
+      '<path d="M39 10 L49 9 L51 20 L42 18 Z" fill="#CFC5AE" stroke="#2B333E" stroke-width="1.4"/>' +
+      '</svg>';
     scrubLayer.appendChild(cloth);
     S.layer.appendChild(scrubLayer);
 
-    var rubbing = false, lastPt = null, bubTick = 0;
+    var rubbing = false, lastPt = null, lastClientX = null, bubTick = 0, phase = 0;
+    var clothX = 0, clothY = 0, clothTilt = -8;
+    function renderCloth() {
+      var sc = rubbing ? ' scale(0.92)' : ' scale(1)';
+      cloth.style.transform = 'translate3d(' + clothX.toFixed(1) + 'px,' + clothY.toFixed(1) + 'px,0) rotate(' + clothTilt.toFixed(1) + 'deg)' + sc;
+    }
+    /* 初始就位在第一个脏污餐盘上方，打开即见抹布，不等鼠标移动 */
+    if (stains.length) {
+      var r0 = S.wrap.getBoundingClientRect();
+      var f0 = stains[0].box;
+      if (r0.width && r0.height) {
+        clothX = ((f0.x + f0.w * 0.5 - S.cx0) / S.cw) * r0.width;
+        clothY = ((f0.y + f0.h * 0.5 - S.cy0) / S.ch) * r0.height;
+        cloth.classList.add('visible');
+        renderCloth();
+      }
+    }
     function moveCloth(ev) {
       var r = S.wrap.getBoundingClientRect();
-      cloth.style.left = (ev.clientX - r.left).toFixed(1) + 'px';
-      cloth.style.top = (ev.clientY - r.top).toFixed(1) + 'px';
+      clothX = ev.clientX - r.left;
+      clothY = ev.clientY - r.top;
+      if (lastClientX != null) {
+        var vx = ev.clientX - lastClientX;
+        if (rubbing) {
+          phase += Math.min(0.8, Math.abs(vx) * 0.045 + 0.12);
+          clothTilt = Math.max(-24, Math.min(24, vx * 1.15 + Math.sin(phase) * 9));
+        } else {
+          clothTilt = Math.max(-14, Math.min(14, -6 + vx * 0.35));
+        }
+      }
+      lastClientX = ev.clientX;
+      cloth.classList.add('visible');
+      renderCloth();
     }
+    scrubLayer.addEventListener('pointerenter', function (ev) {
+      if (!S.live()) return;
+      moveCloth(ev);
+    });
+    scrubLayer.addEventListener('pointerleave', function () {
+      if (!rubbing) cloth.classList.remove('visible');
+      lastClientX = null;
+    });
     scrubLayer.addEventListener('pointerdown', function (ev) {
       if (!S.live()) return;
       ev.preventDefault();
       rubbing = true;
       lastPt = S.toImg(ev.clientX, ev.clientY);
-      cloth.classList.add('on');
+      lastClientX = ev.clientX;
+      cloth.classList.add('visible', 'rubbing');
       moveCloth(ev);
     });
     scrubLayer.addEventListener('pointermove', function (ev) {
@@ -1602,13 +1800,16 @@
       stains.forEach(function (st) {
         if (st.done) return;
         var b = st.box;
-        if (cur.x >= b.x - 24 && cur.x <= b.x + b.w + 24 && cur.y >= b.y - 24 && cur.y <= b.y + b.h + 24) {
+        var hit = cur.x >= b.x - 24 && cur.x <= b.x + b.w + 24 && cur.y >= b.y - 24 && cur.y <= b.y + b.h + 24;
+        if (st.brackets) st.brackets.setAttribute('stroke', hit ? '#F0C674' : '#FF6B5E');
+        if (hit) {
           st.dirt = Math.max(0, st.dirt - dist / 210);
           st.stainEl.setAttribute('opacity', (st.dirt * 0.92).toFixed(2));
-          if ((++bubTick) % 3 === 0) {
+          if (st.barFill) st.barFill.setAttribute('width', (st.barW * (1 - st.dirt)).toFixed(1));
+          if ((++bubTick) % 2 === 0) {
             var bub = svgEl('circle', {
-              cx: cur.x + (Math.random() - 0.5) * 18, cy: cur.y + (Math.random() - 0.5) * 18,
-              r: 4 + Math.random() * 4, fill: 'rgba(180,245,255,0.65)', stroke: '#fff', 'stroke-width': 1,
+              cx: cur.x + (Math.random() - 0.5) * 24, cy: cur.y + (Math.random() - 0.5) * 22,
+              r: 3.5 + Math.random() * 5.5, fill: 'rgba(205,248,255,0.72)', stroke: '#FFFFFF', 'stroke-width': 1.2,
               'class': 'scrub-bubble'
             });
             S.fx.appendChild(bub);
@@ -1616,6 +1817,9 @@
           }
           if (st.dirt <= 0.08) {
             if (st.stainEl.parentNode) st.stainEl.parentNode.removeChild(st.stainEl);
+            if (st.brackets && st.brackets.parentNode) st.brackets.parentNode.removeChild(st.brackets);
+            if (st.barBg && st.barBg.parentNode) st.barBg.parentNode.removeChild(st.barBg);
+            if (st.barFill && st.barFill.parentNode) st.barFill.parentNode.removeChild(st.barFill);
             S.mark(st, '已擦净 ' + (S.done + 1) + ' / ' + S.need);
           }
         }
@@ -1623,7 +1827,12 @@
     });
     var endRub = function () {
       if (!S.live()) { S.cleanup(); return; }
-      rubbing = false; lastPt = null; cloth.classList.remove('on');
+      rubbing = false; lastPt = null; clothTilt = -8;
+      cloth.classList.remove('rubbing');
+      stains.forEach(function (st) {
+        if (!st.done && st.brackets) st.brackets.setAttribute('stroke', '#FF6B5E');
+      });
+      renderCloth();
     };
     global.addEventListener('pointerup', endRub);
     global.addEventListener('pointercancel', endRub);
@@ -1631,7 +1840,7 @@
       global.removeEventListener('pointerup', endRub);
       global.removeEventListener('pointercancel', endRub);
     });
-    S.prog(spec.hint || '按住鼠标在污渍上来回擦拭，起泡擦净全部污渍');
+    S.prog(spec.hint || '按住抹布在五个餐盘油污上来回擦拭，起泡擦净全部污渍');
     return true;
   }
 
@@ -1667,7 +1876,9 @@
       if (pos >= 1) { pos = 1; dir = -1; }
       if (pos <= 0) { pos = 0; dir = 1; }
       mk.style.left = (pos * 100).toFixed(2) + '%';
-      st.node.dataset.inband = inBand() ? '1' : '0';
+      var inB = inBand();
+      st.node.dataset.inband = inB ? '1' : '0';
+      st.node.classList.toggle('inband', inB);
       S.raf = global.requestAnimationFrame(loop);
     }
     st.node.addEventListener('click', function (ev) {

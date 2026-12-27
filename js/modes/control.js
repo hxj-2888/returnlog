@@ -357,10 +357,10 @@
       var isHeld = (id === curHeld);
       var isWant = (id === wantNext);
       var active = isDead ? isWant : isHeld;
-      btns[b].style.borderColor = active ? '#F0C674' : (isWant ? '#38BDF8' : 'rgba(143,166,192,.32)');
+      btns[b].style.borderColor = active ? '#E2AE55' : (isWant ? '#D4A862' : 'rgba(154,166,180,.32)');
       btns[b].style.borderStyle = (!active && isWant) ? 'dashed' : 'solid';
-      btns[b].style.background = active ? 'rgba(240,198,116,.20)' : (isWant ? 'rgba(56,189,248,.16)' : 'rgba(20,28,40,.88)');
-      btns[b].style.color = active ? '#FDE68A' : (isWant ? '#7DD3FC' : '#CBD5E1');
+      btns[b].style.background = active ? 'rgba(212,168,98,.20)' : (isWant ? 'rgba(184,139,74,.16)' : 'rgba(21,26,34,.92)');
+      btns[b].style.color = active ? '#E0B66E' : (isWant ? '#D4A862' : '#CBD5E1');
     }
   }
 
@@ -2771,7 +2771,8 @@
     tg._extHp = dRes.hp;
     tg._regenDelay = (getCfg(ctx).regenDelaySec != null) ? getCfg(ctx).regenDelaySec : 5;
     tg._regenAcc = 0;
-    if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.5, dur: 0.5, ang: Math.atan2(tg.y - gy, tg.x - gx) });
+    var hitAng = Math.atan2(tg.y - gy, tg.x - gx);
+    if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.5, dur: 0.5, ang: hitAng });
     var dPts = ctx.scoreDmgFor ? ctx.scoreDmgFor(owner, tg, dRes.dealt) : 0;
     if (owner && ctx.addStat) ctx.addStat(owner, dPts, 'dmg', dRes.dealt);
     if (owner && ctx.recordAssistDmg) ctx.recordAssistDmg(owner, tg);
@@ -2787,6 +2788,7 @@
       tg.woundCause = cause || 'grenade';
       tg.downRoom = ctx.roomIdAt ? ctx.roomIdAt(tg.x, tg.y) : '';
       tg._ammoLooted = false;
+      if (ctx.triggerHitFeedback) ctx.triggerHitFeedback(tg, hitAng, { lethal: true, dmg: dRes.dealt });
       var kPts = ctx.scoreKillFor ? ctx.scoreKillFor(owner, tg) : ((global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.killHuman) || 10);
       if (owner && ctx.addStat) ctx.addStat(owner, kPts, 'k', 1);
       if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
@@ -2798,10 +2800,19 @@
         ctx.pushCombatFeedback('kill', _wName + '击倒 ' + tg.name + (_kGain > 0 ? (' · +' + _kGain + ' 分') : ''));
       }
       onKill(ctx, owner, tg, cause || 'grenade');
-    } else if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback && (cause === 'grenade' || (cause === 'molotov' && dPts > 0))) {
-      ctx.pushCombatFeedback('hit', (label || '手雷') + (cause === 'molotov' ? '灼烧 ' : '命中 ') + tg.name + (cause === 'grenade' ? (' -' + dRes.dealt) : '') + (dPts > 0 ? ('（+' + dPts + ' 分）') : ''), (cause === 'molotov' || dRes.dealt >= 50) ? '#FB923C' : '#FACC15');
-    } else if (!G.spectMode && tg === G.me && ctx.toast && cause === 'grenade') {
-      ctx.toast('被手雷炸中 -' + dRes.dealt + '！剩余生命 ' + tg._extHp + '/' + hpMax);
+    } else {
+      if (ctx.triggerHitFeedback) {
+        if (cause === 'molotov') {
+          ctx.triggerHitFeedback(tg, hitAng, { dmg: dRes.dealt, knockDist: 0, knockDur: 0, muteSnd: true, color: '#FB923C' });
+        } else {
+          ctx.triggerHitFeedback(tg, hitAng, { dmg: dRes.dealt, knockDist: 0.48, knockDur: 0.20 });
+        }
+      }
+      if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback && (cause === 'grenade' || (cause === 'molotov' && dPts > 0))) {
+        ctx.pushCombatFeedback('hit', (label || '手雷') + (cause === 'molotov' ? '灼烧 ' : '命中 ') + tg.name + (cause === 'grenade' ? (' -' + dRes.dealt) : '') + (dPts > 0 ? ('（+' + dPts + ' 分）') : ''), (cause === 'molotov' || dRes.dealt >= 50) ? '#FB923C' : '#FACC15');
+      } else if (!G.spectMode && tg === G.me && ctx.toast && cause === 'grenade') {
+        ctx.toast('被手雷炸中 -' + dRes.dealt + '！剩余生命 ' + tg._extHp + '/' + hpMax);
+      }
     }
   }
 
@@ -3248,7 +3259,7 @@
           c.lineWidth = 1.6;
           c.beginPath(); c.arc(txp0, typ0, NADE_INNER_R * S, 0, Math.PI * 2); c.fill(); c.stroke();
           if (isFuse) {
-            c.strokeStyle = '#7DD3FC';
+            c.strokeStyle = '#5AA9FF';
             c.lineWidth = 2.2;
             c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S * fRatio, 0, Math.PI * 2); c.stroke();
           }
@@ -3413,11 +3424,11 @@
     var n = pts.length;
 
     c.save();
-    c.fillStyle = 'rgba(8,12,18,.84)';
-    c.strokeStyle = 'rgba(143,166,192,.35)';
-    c.lineWidth = 1;
+    c.fillStyle = 'rgba(17,21,28,.92)';
+    c.strokeStyle = 'rgba(184,139,74,.45)';
+    c.lineWidth = 1.2;
     c.beginPath();
-    c.roundRect(x0, y0, w, h, 10);
+    c.rect(x0, y0, w, h);
     c.fill();
     c.stroke();
 
@@ -3468,7 +3479,7 @@
       c.strokeStyle = pc;
       c.lineWidth = isHot ? 1.5 : 1;
       c.beginPath();
-      c.roundRect(px, py, pw, ph, 4);
+      c.rect(px, py, pw, ph);
       c.fill();
       c.stroke();
 
@@ -3541,10 +3552,10 @@
     if (!G.spectMode && G.me && (G.me.downed || !G.me.alive) && (G.me._respawnT || 0) > 0) {
       var rx = cw / 2;
       var ry = ch - 122;   /* 让出底部 1–5 槽位栏（ch-100..ch-44），不再压在槽位上 */
-      c.fillStyle = 'rgba(8,12,18,.86)';
-      c.strokeStyle = 'rgba(240,198,116,.65)';
+      c.fillStyle = 'rgba(17,21,28,.92)';
+      c.strokeStyle = 'rgba(212,168,98,.65)';
       c.beginPath();
-      c.roundRect(rx - 90, ry - 14, 180, 28, 8);
+      c.rect(rx - 90, ry - 14, 180, 28);
       c.fill();
       c.stroke();
       c.font = '600 12px system-ui';
@@ -3633,12 +3644,12 @@
         var isAct = activeSlot === (si + 1);
         var isDim = (!sl.empty && si >= 2 && !sl.held && !(isDeadMe && wantType === SLOT_THROW_MAP[si + 1]));
         c.save();
-        c.fillStyle = isAct ? 'rgba(24,34,48,.94)' : (sl.held ? 'rgba(18,26,38,.88)' : 'rgba(8,12,18,.78)');
-        c.strokeStyle = isAct ? '#F0C674' : (sl.queued ? '#38BDF8' : (sl.held ? (sl.accent || '#F0C674') : (sl.empty ? 'rgba(100,116,139,.28)' : 'rgba(143,166,192,.34)')));
+        c.fillStyle = isAct ? 'rgba(26,31,39,.94)' : (sl.held ? 'rgba(21,26,34,.90)' : 'rgba(14,18,23,.86)');
+        c.strokeStyle = isAct ? '#E2AE55' : (sl.queued ? '#D4A862' : (sl.held ? (sl.accent || '#D4A862') : (sl.empty ? 'rgba(90,102,117,.30)' : 'rgba(154,166,180,.36)')));
         c.lineWidth = (isAct || sl.held) ? 1.8 : 1;
         if (sl.queued) c.setLineDash([4, 3]);
         c.beginPath();
-        c.roundRect(sx, sy0, sw, sh, 8);
+        c.rect(sx, sy0, sw, sh);
         c.fill();
         c.stroke();
         c.setLineDash([]);
@@ -3670,7 +3681,7 @@
           c.fillStyle = isDim ? '#94A3B8' : (sl.accent || '#E2E8F0');
           c.fillText(sl.name, sx + sw / 2, sy0 + 36);
           c.font = '600 9px system-ui';
-          c.fillStyle = sl.queued ? '#7DD3FC' : (sl.ready ? '#4ADE80' : (isDim ? '#64748B' : '#F87171'));
+          c.fillStyle = sl.queued ? '#E0B66E' : (sl.ready ? '#8FA86B' : (isDim ? '#64748B' : '#C9443A'));
           c.fillText(sl.sub, sx + sw / 2, sy0 + 48);
         } else {
           c.font = '600 10.5px system-ui';
@@ -3679,7 +3690,7 @@
           c.fillStyle = sl.empty ? '#64748B' : (sl.accent || '#E2E8F0');
           c.fillText(sl.name, sx + sw / 2, sy0 + 22);
           c.font = '600 9.5px system-ui';
-          c.fillStyle = sl.empty ? '#475569' : (sl.ready ? '#4ADE80' : '#F87171');
+          c.fillStyle = sl.empty ? '#475569' : (sl.ready ? '#8FA86B' : '#C9443A');
           c.fillText(sl.sub, sx + sw / 2, sy0 + 40);
         }
         c.restore();
