@@ -17,16 +17,16 @@
 
   var ROOM_INFO = {
     bridge:    { title: '中央会议室', desc: '' },
-    armory:    { title: '军械库',     desc: '按 E 切换战术与竞技模式' },
-    med:       { title: '医疗间',     desc: '按 E 打开新手教程与图鉴' },
-    cam:       { title: '监控室',     desc: '按 E 载入历史对局回放' },
+    armory:    { title: '军械库',     desc: '战术与竞技模式区' },
+    med:       { title: '医疗间',     desc: '新手教程与图鉴舱' },
+    cam:       { title: '监控室',     desc: '历史对局回放终端' },
     warehouse: { title: '仓库',       desc: '探险物资备战区 · 东接食堂' },
     engine:    { title: '引擎室',     desc: '动力核心舱段 · 重型涡轮区' },
-    airlock:   { title: '气闸',       desc: '按 E 直接登船开局 · 上通生态舱' },
+    airlock:   { title: '气闸',       desc: '登船出征舱 · 上通生态舱' },
     ecosys:    { title: '生态舱',     desc: '氧气循环生态区 · 下通气闸' },
     power:     { title: '配电室',     desc: '全船电网总闸 · 断电核心' },
     transit:   { title: '食堂',       desc: '补给与撤离枢纽 · 四通八达' },
-    fun:       { title: '娱乐室',     desc: '按 E 编辑本局 15 人名单' }
+    fun:       { title: '娱乐室',     desc: '本局 15 人名单终端' }
   };
 
   /* 圆桌 4 常驻剧情 NPC（全部位于圆桌与 6 把椅子外围的开阔过道，经 A* 寻路走动，彻底不踩不卡椅子） */
@@ -193,9 +193,16 @@
 
   function syncGuideUI() {
     var box = document.getElementById('lobby-guide');
+    var walkHint = pickEl.querySelector('.hud-walk-hint');
     if (!box) return;
-    if (state.guide.dismissed) { box.hidden = true; return; }
+    if (state.guide.dismissed) {
+      box.hidden = true;
+      if (walkHint) walkHint.hidden = false;
+      return;
+    }
     box.hidden = false;
+    /* 引导卡可见时隐藏正下方重复的按键提示条，关闭引导卡后自动恢复 */
+    if (walkHint) walkHint.hidden = true;
     var items = {
       move: state.guide.moved,
       talk: state.guide.talked,
@@ -261,9 +268,24 @@
     img.src = src;
   }
 
+  var spaceBgImg = new Image();
+  var spaceBgReady = false;
+  trackAsset(spaceBgImg, 'assets/scene/v4/space-bg.webp', '加载深空外船体背景…', function () { spaceBgReady = true; });
+
+  var hullImg = new Image();
+  var hullReady = false;
+  trackAsset(hullImg, 'assets/scene/v4/hull-deck.webp', '加载星舰外装甲船壳…', function () { hullReady = true; });
+
   var baseImg = new Image();
   var baseReady = false;
   trackAsset(baseImg, 'assets/scene/v4/base-lit.webp', '加载飞船实景甲板…', function () { baseReady = true; });
+
+  var pipeImgs = {};
+  (M.pipes || []).forEach(function (q) {
+    var pim = new Image();
+    pim.onload = function () { pipeImgs[q.room] = pim; };
+    pim.src = 'assets/scene/v4/facility/pipe-port-' + q.room + '.webp';
+  });
 
   var doorImg = new Image();
   var doorReady = false;
@@ -281,6 +303,44 @@
     var im = new Image();
     trackAsset(im, 'assets/scene/crew/' + s.crewFile, '加载舰桥值班船员…', function () { crewImgs[s.id] = im; });
   });
+
+  /* 同步追踪背景音轨预缓冲（#boot-loader + <audio id="bgm">，绝不绕过核心底图） */
+  (function trackBgmBoot() {
+    bootTotal++;
+    var bgmSettled = false;
+    function settleBgm() {
+      if (bgmSettled) return;
+      bgmSettled = true;
+      bootLoaded++;
+      updateBootProgress('预缓冲舰船背景音轨…');
+    }
+    var bgmEl = document.getElementById('bgm');
+    if (global.SKAssets && SKAssets.isBgmReady && SKAssets.isBgmReady()) {
+      settleBgm();
+      return;
+    }
+    if (bgmEl) {
+      if (bgmEl.readyState >= 3) {
+        settleBgm();
+        return;
+      }
+      var onBgmReady = function () {
+        if (bgmEl.readyState >= 3) settleBgm();
+      };
+      bgmEl.addEventListener('canplay', settleBgm, { once: true });
+      bgmEl.addEventListener('canplaythrough', settleBgm, { once: true });
+      bgmEl.addEventListener('loadeddata', onBgmReady);
+      bgmEl.addEventListener('error', settleBgm, { once: true });
+    }
+    if (global.SKAssets && SKAssets.onChange) {
+      SKAssets.onChange(function () {
+        if (!bgmSettled && SKAssets.isBgmReady && SKAssets.isBgmReady()) settleBgm();
+      });
+    }
+    var isTestMode = !!(global.location && /[?&]test\b/.test(global.location.search));
+    setTimeout(settleBgm, isTestMode ? 300 : 3500);
+  })();
+
   /* 安全超时兜底，绝不卡死启动画面 */
   setTimeout(finishBootLoader, 4200);
 
@@ -347,11 +407,11 @@
     var stride = moving ? Math.abs(Math.sin(walkT * 9)) : 0;
     var bob = moving ? (-stride * 0.04 * s) : 0;
     var LOBBY_LIGHTS = [
-      { x: HOLO.x, y: HOLO.y, z: 3.2, r: 185, g: 230, b: 255, intensity: 1.15, radius: 13.5 },
-      { x: 46.6, y: 28.4, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 },
-      { x: 59.4, y: 28.4, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 },
-      { x: 46.6, y: 35.2, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 },
-      { x: 59.4, y: 35.2, z: 2.6, r: 120, g: 220, b: 245, intensity: 0.42, radius: 5.5 }
+      { x: HOLO.x, y: HOLO.y, z: 3.2, r: 224, g: 182, b: 110, intensity: 1.15, radius: 13.5 },
+      { x: 46.6, y: 28.4, z: 2.6, r: 175, g: 185, b: 198, intensity: 0.42, radius: 5.5 },
+      { x: 59.4, y: 28.4, z: 2.6, r: 175, g: 185, b: 198, intensity: 0.42, radius: 5.5 },
+      { x: 46.6, y: 35.2, z: 2.6, r: 175, g: 185, b: 198, intensity: 0.42, radius: 5.5 },
+      { x: 59.4, y: 35.2, z: 2.6, r: 175, g: 185, b: 198, intensity: 0.42, radius: 5.5 }
     ];
     var useCol = col % cols;
     if (global.SKPbrLight && SKPbrLight.drawVolumetricCrew) {
@@ -766,7 +826,7 @@
         }
       }
       var tgtOpen = nearDoor ? 1 : 0;
-      ld.open += (tgtOpen - ld.open) * Math.min(1, dt * 8);
+      ld.open = tgtOpen;
     }
 
     updateRoomHUD();
@@ -783,7 +843,7 @@
       state.curRoomId = rid;
       var info = ROOM_INFO[rid] || { title: r.name, desc: '自由探索舱段' };
       if (nameEl) nameEl.textContent = info.title;
-      if (descEl) descEl.textContent = '· ' + info.desc;
+      if (descEl) descEl.textContent = info.desc ? ('· ' + info.desc) : '';
       if (backWrap) backWrap.hidden = (rid === 'bridge');
     } else {
       if (nameEl) nameEl.textContent = '舰船走廊';
@@ -1011,7 +1071,7 @@
   });
   global.addEventListener('sk:mode', function () { setTimeout(syncDockSummary, 0); });
 
-  /* ---------------- 光学透叠全息沙盘（融入圆桌金属光环，零黑饼贴图感） ---------------- */
+  /* ---------------- 光学透叠战术沙盘（融入圆桌暗铜金属光环，零黑饼贴图感） ---------------- */
   function drawHoloShip(T, cx, cy, radius) {
     if (radius < 12) return;
     var tf = getHoloTransform(cx, cy, radius);
@@ -1023,9 +1083,9 @@
     ctx.save();
     /* 1. 轻柔径向光学投射底晕（完全透出底图圆桌材质，绝不糊不透明黑圆饼） */
     var projGrad = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius);
-    projGrad.addColorStop(0, 'rgba(32, 130, 175, 0.22)');
-    projGrad.addColorStop(0.75, 'rgba(18, 72, 108, 0.16)');
-    projGrad.addColorStop(1, 'rgba(10, 42, 68, 0.02)');
+    projGrad.addColorStop(0, 'rgba(212, 168, 98, 0.22)');
+    projGrad.addColorStop(0.75, 'rgba(184, 139, 74, 0.14)');
+    projGrad.addColorStop(1, 'rgba(92, 67, 33, 0.02)');
     ctx.fillStyle = projGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -1043,8 +1103,8 @@
       ctx.drawImage(holoModelImg, cx - rxTable, cy - ryTable, rxTable * 2, ryTable * 2);
       /* 柔和边缘压暗使沙盘自然沉入金属圆桌凹槽 */
       var rimShade = ctx.createRadialGradient(cx, cy, ryTable * 0.62, cx, cy, rxTable);
-      rimShade.addColorStop(0, 'rgba(6, 12, 20, 0)');
-      rimShade.addColorStop(1, 'rgba(6, 12, 20, 0.58)');
+      rimShade.addColorStop(0, 'rgba(7, 9, 12, 0)');
+      rimShade.addColorStop(1, 'rgba(7, 9, 12, 0.58)');
       ctx.fillStyle = rimShade;
       ctx.fillRect(cx - rxTable, cy - ryTable, rxTable * 2, ryTable * 2);
     }
@@ -1060,7 +1120,7 @@
         var px = ox + p[0] * sc, py = oy + p[1] * sc;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = holoModelReady ? 'rgba(110, 210, 245, 0.14)' : 'rgba(110, 210, 245, 0.30)';
+      ctx.strokeStyle = holoModelReady ? 'rgba(184, 139, 74, 0.16)' : 'rgba(212, 168, 98, 0.30)';
       ctx.lineWidth = Math.max(1.0, M.scale.corridor_w * sc * 0.42);
       ctx.stroke();
     });
@@ -1078,8 +1138,8 @@
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
       ctx.closePath();
-      ctx.fillStyle = isHover ? 'rgba(130,225,255,0.36)' : isHl ? ('rgba(100,205,245,' + (0.10 + pulse * 0.05).toFixed(3) + ')') : (holoModelReady ? 'rgba(90,190,235,0.02)' : 'rgba(90,190,235,0.05)');
-      ctx.strokeStyle = isHover ? 'rgba(240,210,130,0.96)' : isHl ? 'rgba(130,225,255,0.68)' : (holoModelReady ? 'rgba(110,205,240,0.22)' : 'rgba(110,205,240,0.38)');
+      ctx.fillStyle = isHover ? 'rgba(226, 174, 85, 0.34)' : isHl ? ('rgba(212, 168, 98, ' + (0.10 + pulse * 0.05).toFixed(3) + ')') : (holoModelReady ? 'rgba(154, 166, 180, 0.03)' : 'rgba(154, 166, 180, 0.07)');
+      ctx.strokeStyle = isHover ? 'rgba(226, 174, 85, 0.96)' : isHl ? 'rgba(212, 168, 98, 0.72)' : (holoModelReady ? 'rgba(184, 139, 74, 0.24)' : 'rgba(184, 139, 74, 0.40)');
       ctx.lineWidth = isHover ? 1.8 : 0.85;
       ctx.fill();
       ctx.stroke();
@@ -1087,29 +1147,29 @@
 
     /* 主角在沙盘上的实时光点 */
     var mx = ox + state.px * sc, my = oy + state.py * sc;
-    ctx.fillStyle = '#F0C674';
+    ctx.fillStyle = '#E2AE55';
     ctx.beginPath();
     ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
     ctx.fill();
 
-    /* 全息水平光栅细纹 + 柔和扫描光带 */
-    ctx.fillStyle = 'rgba(120, 220, 255, 0.045)';
+    /* 战术水平光栅细纹 + 柔和扫描光带 */
+    ctx.fillStyle = 'rgba(212, 168, 98, 0.045)';
     for (var sy = cy - radius; sy < cy + radius; sy += 4) {
       ctx.fillRect(cx - radius, sy, radius * 2, 1);
     }
     var scanY = cy - radius + ((T * 22) % (radius * 2));
     var scanG = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 2);
-    scanG.addColorStop(0, 'rgba(127, 211, 240, 0)');
-    scanG.addColorStop(1, 'rgba(127, 211, 240, 0.24)');
+    scanG.addColorStop(0, 'rgba(212, 168, 98, 0)');
+    scanG.addColorStop(1, 'rgba(212, 168, 98, 0.24)');
     ctx.fillStyle = scanG;
     ctx.fillRect(cx - radius, scanY - 10, radius * 2, 12);
     ctx.restore();
 
-    /* 2. 缓慢旋转的 4 段全息断弧光环（不再画硬死蓝圆框） */
+    /* 2. 缓慢旋转的 4 段暗铜断弧光环 */
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(T * 0.14);
-    ctx.strokeStyle = 'rgba(127, 211, 240, 0.42)';
+    ctx.strokeStyle = 'rgba(212, 168, 98, 0.46)';
     ctx.lineWidth = 1.1;
     for (var a = 0; a < 4; a++) {
       var a0 = a * Math.PI * 0.5 + 0.18;
@@ -1121,22 +1181,59 @@
 
     if (hoveredRoom) {
       var info = ROOM_INFO[hoveredRoom.id] || { title: hoveredRoom.name, desc: '点击瞬移' };
-      var rx = ox + (hoveredRoom.rect[0] + hoveredRoom.rect[2] * 0.5) * sc;
-      var ry = oy + hoveredRoom.rect[1] * sc;
+      var rx = Math.round(ox + (hoveredRoom.rect[0] + hoveredRoom.rect[2] * 0.5) * sc);
+      var ry = Math.round(oy + hoveredRoom.rect[1] * sc);
       ctx.font = '600 12px system-ui,"Microsoft YaHei",sans-serif';
-      var tw = ctx.measureText(info.title + ' · 点击瞬移').width + 16;
-      var bx = Math.round(rx - tw * 0.5), by = Math.round(ry - 30);
-      ctx.fillStyle = '#0A1018';
+      var tw = Math.ceil(ctx.measureText(info.title + ' · 点击瞬移').width + 16);
+      var bx = Math.round(rx - tw * 0.5), by = ry - 30;
+      ctx.fillStyle = '#0E1217';
       ctx.fillRect(bx, by, tw, 24);
-      ctx.strokeStyle = 'rgba(127, 211, 240, 0.85)';
+      ctx.strokeStyle = 'rgba(212, 168, 98, 0.85)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(bx, by, tw, 24);
-      ctx.fillStyle = '#E2E8F0';
+      ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 23);
+      ctx.fillStyle = '#E5E7EB';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(info.title + ' · 点击瞬移', rx, by + 12);
     }
     ctx.restore();
+  }
+
+  /* 大厅全船 10 个实体通风管道口渲染（含气闸新管道，与局内 M.pipes 1:1 同步） */
+  function drawLobbyPipes(T, s) {
+    if (!M.pipes || !M.pipes.length) return;
+    var size = 1.9 * s;
+    for (var i = 0; i < M.pipes.length; i++) {
+      var q = M.pipes[i];
+      var sp = wxToScreen(q.x, q.y);
+      if (sp[0] < -100 || sp[0] > global.innerWidth + 100 || sp[1] < -100 || sp[1] > global.innerHeight + 100) continue;
+      var x = sp[0], y = sp[1];
+      var im = pipeImgs[q.room];
+      if (im && im.complete && im.naturalWidth) {
+        ctx.drawImage(im, x - size * 0.5, y - size * 0.5, size, size);
+      } else {
+        ctx.fillStyle = 'rgba(14, 18, 23, 0.94)';
+        ctx.strokeStyle = 'rgba(212, 168, 98, 0.72)';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(x - 0.72 * s, y - 0.54 * s, 1.44 * s, 1.08 * s);
+        ctx.strokeRect(x - 0.72 * s, y - 0.54 * s, 1.44 * s, 1.08 * s);
+      }
+      /* 管道口呼吸指示灯 */
+      var lx = x + 0.62 * s, ly = y - 0.46 * s;
+      var pulse = Math.pow(0.5 + 0.5 * Math.sin(T * 3.6 + (q.x + q.y) * 0.17), 2.2);
+      var glowA = 0.24 + 0.76 * pulse;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      var glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, 0.58 * s);
+      glow.addColorStop(0, 'rgba(255,242,196,' + (0.78 * glowA).toFixed(3) + ')');
+      glow.addColorStop(0.3, 'rgba(255,190,96,' + (0.34 * glowA).toFixed(3) + ')');
+      glow.addColorStop(1, 'rgba(255,146,40,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 0.58 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   /* 大厅实体双开机械舱门渲染（与局内 M.doors / door-panel.webp 100% 同步，靠近自动滑开） */
@@ -1287,8 +1384,8 @@
       }
       drawRedHighlightArrow(cx, cy, bw, bh, T, isNear || !!worker, s);
 
-      /* 靠近已弹出底部 [E] 提示时不再头顶重复写第二遍任务名 */
-      if (!isNear && distP < 5.2) {
+      /* 靠近已弹出底部 [E] 提示或已有巡检员头顶显示「检修 · 任务名」时不再重复写第二遍任务名 */
+      if (!isNear && !worker && distP < 5.2) {
         ctx.save();
         ctx.font = '600 10.5px system-ui,"Microsoft YaHei",sans-serif';
         ctx.textAlign = 'center';
@@ -1326,22 +1423,23 @@
         var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 2);
         var acol = amb.moving ? (Math.floor(amb.walkT * (ambCols * 1.45)) % ambCols) : (Math.floor(T * 2.5) % ambCols);
         drawGroundedSprite(amb.img, acol, arow, asp[0], asp[1], amb.x, amb.y, s, amb.moving, amb.walkT, 0.96, ambPal, amb.yaw);
-        /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条 */
+        /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条（整像素对齐防颤动） */
         if (amb.working && amb.targetPt) {
           var pct = Math.max(0, Math.min(1, 1 - amb.workLeft / Math.max(0.5, amb.workDur)));
-          var ly = asp[1] - BOX_H * s * 0.92;
+          var lx = Math.round(asp[0]);
+          var ly = Math.round(asp[1] - BOX_H * s * 0.92);
           ctx.font = '500 10px system-ui,"Microsoft YaHei",sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
           ctx.fillStyle = 'rgba(216, 234, 246, 0.86)';
           ctx.shadowColor = 'rgba(5,8,13,0.95)';
           ctx.shadowBlur = 3;
-          ctx.fillText('检修 · ' + amb.targetPt.label, asp[0], ly - 4);
+          ctx.fillText('检修 · ' + amb.targetPt.label, lx, ly - 4);
           ctx.shadowBlur = 0;
-          ctx.fillStyle = 'rgba(12, 18, 26, 0.82)';
-          ctx.fillRect(asp[0] - 22, ly - 2, 44, 3);
-          ctx.fillStyle = amb.targetPt.kind === 'hard' ? '#D4A959' : '#7FD3F0';
-          ctx.fillRect(asp[0] - 22, ly - 2, Math.round(44 * pct), 3);
+          ctx.fillStyle = 'rgba(14, 18, 23, 0.86)';
+          ctx.fillRect(lx - 22, ly - 2, 44, 3);
+          ctx.fillStyle = amb.targetPt.kind === 'hard' ? '#D4A862' : '#9AA6B4';
+          ctx.fillRect(lx - 22, ly - 2, Math.round(44 * pct), 3);
         }
         ctx.restore();
       } else if (a.kind === 'npc') {
@@ -1355,8 +1453,8 @@
         if (isSel || isHover || isNear) {
           var rad = (isSel || isNear ? 1.45 : 1.15) * s;
           var grad = ctx.createRadialGradient(sp[0], sp[1], 2, sp[0], sp[1], rad);
-          grad.addColorStop(0, isNear ? 'rgba(240,198,116,0.28)' : 'rgba(127,211,240,0.24)');
-          grad.addColorStop(1, 'rgba(127,211,240,0)');
+          grad.addColorStop(0, isNear ? 'rgba(226,174,85,0.28)' : 'rgba(212,168,98,0.22)');
+          grad.addColorStop(1, 'rgba(212,168,98,0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(sp[0], sp[1], rad, 0, Math.PI * 2);
@@ -1381,8 +1479,15 @@
           if (onScreen) {
             var side = seat.x >= HOLO.x ? 1 : -1;
             var tsp = wxToScreen(seat.x + side * 1.45, seat.y - 0.82);
-            tag.style.left = Math.round(tsp[0]) + 'px';
-            tag.style.top = Math.round(tsp[1]) + 'px';
+            var tw = tag.offsetWidth || 0;
+            var th = tag.offsetHeight || 0;
+            var tx = Math.round(tsp[0] - tw * 0.5);
+            var ty = Math.round(tsp[1] - th);
+            if (tag._tx !== tx || tag._ty !== ty) {
+              tag._tx = tx;
+              tag._ty = ty;
+              tag.style.transform = 'translate3d(' + tx + 'px, ' + ty + 'px, 0)';
+            }
           }
         }
       } else {
@@ -1401,7 +1506,7 @@
         var pcol = state.moving ? (Math.floor(state.walkT * (pCols * 1.6)) % pCols) : (Math.floor(T * 2.2) % pCols);
         drawGroundedSprite(playerImg, pcol, prow, psp[0], psp[1], state.px, state.py, s, state.moving, state.walkT, 1, 0, state.yaw);
 
-        /* 玩家自定义名称牌 */
+        /* 玩家自定义名称牌（整像素对齐杜绝移动颤动） */
         var meInput = document.getElementById('home-name-me');
         var meName = (meInput && meInput.value.trim()) || '船员 01';
         ctx.font = '600 11.5px system-ui,"Microsoft YaHei",sans-serif';
@@ -1410,7 +1515,7 @@
         ctx.fillStyle = '#F0C674';
         ctx.shadowColor = 'rgba(5,8,13,0.95)';
         ctx.shadowBlur = 4;
-        ctx.fillText(meName, psp[0], psp[1] - BOX_H * s * 0.88);
+        ctx.fillText(meName, Math.round(psp[0]), Math.round(psp[1] - BOX_H * s * 0.88));
         ctx.restore();
       }
     });
@@ -1615,7 +1720,7 @@
         }
       }
       var tgtOpen = nearDoor ? 1 : 0;
-      ld.open += (tgtOpen - ld.open) * Math.min(1, dt * 8);
+      ld.open = tgtOpen;
     }
 
     updateRoomHUD();
@@ -1652,10 +1757,75 @@
     ctx.clearRect(0, 0, global.innerWidth, global.innerHeight);
     var s = state.camScale;
 
-    /* 1. 绘制 2.5D 完整飞船实景底图 + 实体机械舱门 + 写实舱室顶光池 */
+    /* 1. 绘制统一星舰内部耦合船体结构背景 + 舱室耦合装甲套环（彻底消除孤岛悬浮感） */
+    if (global.SKHullBg && SKHullBg.drawBackground) {
+      SKHullBg.drawBackground(ctx, {
+        width: global.innerWidth, height: global.innerHeight,
+        camX: state.camX, camY: state.camY,
+        boundsW: M.bounds.w, boundsH: M.bounds.h,
+        blackout: false, alpha: 0.98, parallax: 1.05,
+        img: spaceBgReady ? spaceBgImg : null
+      });
+    } else if (spaceBgReady) {
+      var siw = spaceBgImg.naturalWidth, sih = spaceBgImg.naturalHeight;
+      var sScale = Math.max(global.innerWidth / siw, global.innerHeight / sih) * 1.10;
+      var sbw = siw * sScale, sbh = sih * sScale;
+      var spxOff = Math.max(-sbw * 0.05, Math.min(sbw * 0.05, -(state.camX - M.bounds.w * 0.5) * 1.1));
+      var spyOff = Math.max(-sbh * 0.05, Math.min(sbh * 0.05, -(state.camY - M.bounds.h * 0.5) * 1.1));
+      ctx.drawImage(spaceBgImg, (global.innerWidth - sbw) * 0.5 + spxOff, (global.innerHeight - sbh) * 0.5 + spyOff, sbw, sbh);
+    }
+    if (global.SKHullBg && SKHullBg.drawCouplingFrame) {
+      SKHullBg.drawCouplingFrame(ctx, {
+        mapData: M,
+        sx: function (wx) { return wxToScreen(wx, 0)[0]; },
+        sy: function (wy) { return wxToScreen(0, wy)[1]; },
+        scale: s,
+        blackout: false
+      });
+    }
+    var p0 = wxToScreen(0, 0);
+    if (hullReady) {
+      ctx.drawImage(hullImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
+    }
     if (baseReady) {
-      var p0 = wxToScreen(0, 0);
+      /* 精确裁剪飞船 11 舱室多边形 + 走廊（两端延伸插入舱室杜绝接缝），让船体外部黑区 100% 透出深空背景 */
+      ctx.save();
+      ctx.beginPath();
+      var pad = 0.58;
+      if (M.rooms) {
+        for (var ri = 0; ri < M.rooms.length; ri++) {
+          var rm = M.rooms[ri], rc = rm.rect;
+          var rcx = rc[0] + rc[2] * 0.5, rcy = rc[1] + rc[3] * 0.5;
+          var poly = rm.poly || [[rc[0],rc[1]],[rc[0]+rc[2],rc[1]],[rc[0]+rc[2],rc[1]+rc[3]],[rc[0],rc[1]+rc[3]]];
+          for (var vi = 0; vi < poly.length; vi++) {
+            var vx = poly[vi][0], vy = poly[vi][1];
+            var dx = vx - rcx, dy = vy - rcy, dlen = Math.hypot(dx, dy) || 1;
+            var spv = wxToScreen(vx + (dx / dlen) * pad, vy + (dy / dlen) * pad);
+            if (vi === 0) ctx.moveTo(spv[0], spv[1]); else ctx.lineTo(spv[0], spv[1]);
+          }
+          ctx.closePath();
+        }
+      }
+      if (M.corridors) {
+        var cwHalf = ((M.scale && M.scale.corridor_w) || 3.2) * 0.5 + 0.48;
+        for (var ci = 0; ci < M.corridors.length; ci++) {
+          var pts = M.corridors[ci].pts;
+          for (var pj = 0; pj < pts.length - 1; pj++) {
+            var a = pts[pj], b = pts[pj + 1];
+            var ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            var ex = Math.cos(ang) * 1.1, ey = Math.sin(ang) * 1.1;
+            var nx = -Math.sin(ang) * cwHalf, ny = Math.cos(ang) * cwHalf;
+            var pA = wxToScreen(a[0] - ex - nx, a[1] - ey - ny), pB = wxToScreen(b[0] + ex - nx, b[1] + ey - ny);
+            var pC = wxToScreen(b[0] + ex + nx, b[1] + ey + ny), pD = wxToScreen(a[0] - ex + nx, a[1] - ey + ny);
+            ctx.moveTo(pA[0], pA[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pC[0], pC[1]); ctx.lineTo(pD[0], pD[1]); ctx.closePath();
+          }
+        }
+      }
+      ctx.clip();
       ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
+      ctx.restore();
+
+      drawLobbyPipes(T, s);
       drawLobbyDoors(T, s);
       if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
         SKPbrLight.drawRoomAtmosphere(ctx, M, null, false, function (x) { return wxToScreen(x, 0)[0]; }, function (y) { return wxToScreen(0, y)[1]; }, s, T);
@@ -1672,7 +1842,7 @@
         var sp = wxToScreen(pt[0], pt[1]);
         ctx.lineTo(sp[0], sp[1]);
       });
-      ctx.strokeStyle = 'rgba(127, 211, 240, 0.72)';
+      ctx.strokeStyle = 'rgba(212, 168, 98, 0.72)';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([10, 8]);
       ctx.lineDashOffset = -T * 42;
@@ -1686,7 +1856,7 @@
       ctx.save();
       ctx.translate(gp[0], gp[1]);
       ctx.rotate(Math.PI * 0.25);
-      ctx.strokeStyle = 'rgba(127,211,240,0.75)';
+      ctx.strokeStyle = 'rgba(226, 174, 85, 0.78)';
       ctx.lineWidth = 1.4;
       ctx.strokeRect(-r * 0.5, -r * 0.5, r, r);
       ctx.restore();
@@ -1694,7 +1864,7 @@
     if (state.teleportPulse > 0) {
       var tp = wxToScreen(state.px, state.py);
       ctx.save();
-      ctx.strokeStyle = 'rgba(127,211,240,' + state.teleportPulse.toFixed(2) + ')';
+      ctx.strokeStyle = 'rgba(212, 168, 98, ' + state.teleportPulse.toFixed(2) + ')';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(tp[0], tp[1], (1.8 - state.teleportPulse * 1.2) * s, 0, Math.PI * 2);

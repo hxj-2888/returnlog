@@ -58,7 +58,41 @@
     fun:       { r: 210, g: 140, b: 245, a: 0.14 }
   };
 
-  /* 物理光源解析：根据角色世界坐标 (wx, wy) 与实际场景光源列表 / 房间顶灯 / 手电筒光幕计算真实投影向量与受光色 */
+  /* 走廊两侧真实壁灯缓存（按 M.corridors 几何每 4.2 格沿走廊两侧墙壁自动布灯） */
+  var _corrLightsCache = null;
+  var _corrLightsRef = null;
+  function getCorridorLights(mapData) {
+    if (!mapData || !mapData.corridors) return [];
+    if (_corrLightsRef === mapData && _corrLightsCache) return _corrLightsCache;
+    var out = [];
+    var halfW = ((mapData.scale && mapData.scale.corridor_w) || 3.2) * 0.44;
+    for (var i = 0; i < mapData.corridors.length; i++) {
+      var pts = mapData.corridors[i].pts;
+      if (!pts || pts.length < 2) continue;
+      for (var j = 0; j < pts.length - 1; j++) {
+        var x0 = pts[j][0], y0 = pts[j][1];
+        var x1 = pts[j + 1][0], y1 = pts[j + 1][1];
+        var segLen = Math.hypot(x1 - x0, y1 - y0);
+        if (segLen < 0.8) continue;
+        var ux = (x1 - x0) / segLen, uy = (y1 - y0) / segLen;
+        var nx = -uy, ny = ux; /* 走廊侧壁法向量 */
+        var count = Math.max(1, Math.floor(segLen / 4.2));
+        for (var k = 0; k < count; k++) {
+          var t = (k + 0.5) / count;
+          var mx = x0 + (x1 - x0) * t;
+          var my = y0 + (y1 - y0) * t;
+          /* 走廊两侧错位对称布设壁灯（z=2.4 低矮侧光，过灯时产生电影级动态扫地人影） */
+          out.push({ x: mx + nx * halfW, y: my + ny * halfW, z: 2.35, r: 168, g: 222, b: 255 });
+          out.push({ x: mx - nx * halfW, y: my - ny * halfW, z: 2.35, r: 168, g: 222, b: 255 });
+        }
+      }
+    }
+    _corrLightsRef = mapData;
+    _corrLightsCache = out;
+    return out;
+  }
+
+  /* 物理光源解析：根据角色世界坐标 (wx, wy) 与实际场景光源列表 / 房间顶灯 / 走廊壁灯 / 手电筒光幕计算真实投影向量与受光色 */
   function resolvePhysicalLight(opts) {
     var wx = opts.wx, wy = opts.wy;
     var best = null;
@@ -98,6 +132,13 @@
           var rad = Math.max(rc[2], rc[3]) * 0.85;
           /* 房间顶灯高度约 5.2 格，站在中心正下方影子极短，走到角落沿背离中心方向自然拉出 */
           consider(cx, cy, 5.2, cfg.r, cfg.g, cfg.b, 0.92, rad);
+        }
+        /* 2.5 走廊两侧实体壁灯（让在走廊里走动时也有真实的侧壁光晕与随脚步旋转的地面人影） */
+        var cLights = getCorridorLights(opts.mapData);
+        for (var cl = 0; cl < cLights.length; cl++) {
+          var clt = cLights[cl];
+          if (Math.abs(wx - clt.x) > 5.8 || Math.abs(wy - clt.y) > 5.8) continue;
+          consider(clt.x, clt.y, clt.z, clt.r, clt.g, clt.b, 0.88, 5.6);
         }
       }
       /* 3. 手电筒光幕点光源（在暗舱或近距离扫射时成为强方向光源！） */
@@ -190,6 +231,13 @@
       _litCtx.fillStyle = rimG;
       _litCtx.fillRect(0, 0, bufs.litW, bufs.litH);
     }
+    /* A3. 受击瞬间纯白闪光（source-atop 零 getImageData，100% file:// 安全） */
+    var hitFlash = Math.max(0, Math.min(1, opts.hitFlash || 0));
+    if (hitFlash > 0) {
+      _litCtx.globalCompositeOperation = 'source-atop';
+      _litCtx.fillStyle = 'rgba(255, 248, 232, ' + Math.min(0.9, hitFlash * 0.9).toFixed(3) + ')';
+      _litCtx.fillRect(0, 0, bufs.litW, bufs.litH);
+    }
     _litCtx.globalCompositeOperation = 'source-over';
 
     ctx.save();
@@ -253,6 +301,23 @@
     ctx.globalAlpha = alpha;
     ctx.drawImage(_litC, 0, 0, bufs.litW, bufs.litH, footX - w * 0.5, footY - h * 0.86 + bob, w, h);
 
+    if (hitFlash > 0.15) {
+      var burstR = 0.6 * s;
+      var burstCy = footY - h * 0.45 + bob;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha * Math.min(0.65, hitFlash * 0.65);
+      var bg = ctx.createRadialGradient(footX, burstCy, 0, footX, burstCy, burstR);
+      bg.addColorStop(0, 'rgba(255, 250, 232, 0.85)');
+      bg.addColorStop(0.45, 'rgba(255, 198, 120, 0.35)');
+      bg.addColorStop(1, 'rgba(255, 160, 80, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(footX, burstCy, burstR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -301,6 +366,29 @@
         ctx.arc(cx, cy, rad * 0.55, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+    /* 走廊两侧壁灯光池（让走廊两侧灯光真实亮起，断电时转为暗红应急闪烁） */
+    var cLights = getCorridorLights(mapData);
+    for (var ci = 0; ci < cLights.length; ci++) {
+      var cl = cLights[ci];
+      var lx = sxFn(cl.x), ly = syFn(cl.y);
+      var lrad = 2.4 * s;
+      if (lx + lrad < 0 || lx - lrad > W || ly + lrad < 0 || ly - lrad > H) continue;
+      ctx.globalCompositeOperation = 'screen';
+      var cg = ctx.createRadialGradient(lx, ly, 1, lx, ly, lrad);
+      if (isBlackout) {
+        var rp = 0.08 + 0.06 * Math.sin(T * 3.0 + ci);
+        cg.addColorStop(0, 'rgba(235, 56, 44,' + rp.toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        cg.addColorStop(0, 'rgba(155, 224, 255, 0.24)');
+        cg.addColorStop(0.45, 'rgba(115, 195, 240, 0.09)');
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+      }
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(lx, ly, lrad, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }

@@ -200,6 +200,29 @@
     armory_ammocrate:'crate',armory_issuedesk:'desk',
     warehouse_rack_west:'rack',warehouse_rack_east:'rack',warehouse_terminal:'console',
     warehouse_pallet:'crate',warehouse_packbench:'table',warehouse_receiving:'table'};
+  const COVER_MATERIAL={
+    /* steel (19) */
+    bridge_column:'steel',bridge_sideboard:'steel',power_switchgear:'steel',power_transformer:'steel',
+    power_breakerbank:'steel',engine_cylinder:'steel',engine_partscart:'steel',engine_compressor:'steel',
+    engine_toolbench:'steel',engine_fusepanel:'steel',med_surgery:'steel',med_sterilizer:'steel',
+    med_supplycart:'steel',med_bed:'steel',transit_servicecounter:'steel',transit_platecart:'steel',
+    transit_trayreturn:'steel',ecosys_oxygen:'steel',ecosys_irrigation:'steel',
+    /* glass (18) */
+    bridge_holoscreen:'glass',bridge_navconsole:'glass',bridge_recorddesk:'glass',cam_screenwall:'glass',
+    cam_opsdesk:'glass',cam_codecrack:'glass',cam_servercab:'glass',ecosys_tank:'glass',
+    ecosys_climate:'glass',power_gauge:'glass',transit_drinkbar:'glass',fun_arcade:'glass',
+    fun_racer:'glass',fun_jukebox:'glass',med_monitor:'glass',med_ventilator:'glass',
+    med_medcab:'glass',warehouse_terminal:'glass',
+    /* wood (14) */
+    warehouse_pallet:'wood',warehouse_packbench:'wood',warehouse_receiving:'wood',armory_ammocrate:'wood',
+    armory_issuedesk:'wood',cam_archivebox:'wood',transit_diningtable:'wood',fun_gametable:'wood',
+    fun_stool:'wood',bridge_table:'wood',bridge_chair:'wood',ecosys_tree:'wood',
+    ecosys_shrub:'wood',ecosys_growrack:'wood',
+    /* armor (9) */
+    engine_reactor:'armor',armory_gunrack:'armor',armory_workbench:'armor',armory_vise:'armor',
+    armory_targetlane:'armor',airlock_hatch:'armor',airlock_manifold:'armor',
+    warehouse_rack_west:'armor',warehouse_rack_east:'armor'
+  };
   const furnSprite=k=>FURN_V2[k]||FURN[k]||'crate';
   function preloadSceneAssets(){
     /* 大图先发：base/hull 是加载页的主要耗时，先占队列再补小图 */
@@ -231,9 +254,18 @@
     SKAssets.loadOptional('tool_breaker_lever','v4/facility/breaker-lever.webp');
     loadImg('fx_supply_ammo','v4/facility/supply-ammo.webp');
     loadImg('fx_supply_med','v4/facility/supply-med.webp');
+    /* R4 多材质受击动画与持久弹孔贴花（真 RGBA 透明 WebP） */
+    loadImg('fx_impact_steel','assets/fx/impact-steel-sheet.webp');
+    loadImg('fx_impact_glass','assets/fx/impact-glass-sheet.webp');
+    loadImg('fx_impact_wood','assets/fx/impact-wood-sheet.webp');
+    loadImg('fx_impact_armor','assets/fx/impact-armor-sheet.webp');
+    loadImg('fx_decal_steel','assets/fx/decal-steel.webp');
+    loadImg('fx_decal_glass','assets/fx/decal-glass.webp');
+    loadImg('fx_decal_wood','assets/fx/decal-wood.webp');
+    loadImg('fx_decal_armor','assets/fx/decal-armor.webp');
     /* 通风管道口（2026-11-10 写实版）：千问出百叶风口贴图 + Blender 渲染 8 舱精灵，
        边圈按 PIPE_TINT 舱室配色；不再矢量直接画。冷启动未加载完时回退暗色矩形不留白。 */
-    for(const q of MAP.pipes) loadImg('pipe_'+q.room,'v4/facility/pipe-port-'+(q.room==='airlock'?'engine':q.room)+'.webp');
+    for(const q of MAP.pipes) loadImg('pipe_'+q.room,'v4/facility/pipe-port-'+q.room+'.webp');
     /* 监控台 / 电闸的贴图不再进运行时：它们的本体由 Blender 底图烘出来，
        面板与屏幕材质走 assets/scene/v4/tex/facility-*.png（见 tools/blender-ship.py）。
        assets/scene/v4/facility/monitor.png / breaker.png 保留为素材库。 */
@@ -368,6 +400,7 @@
         _alienTaskTotal:0,_supportGoal:null,_lootMem:{},
         /* 表现层：动作 / 工作计时 / 夜间见闻（会议发言要用真实事实） */
         act:null,_rest:0,_delay:2+Math.random()*6,_fxT:0,
+        _hitFlashT:0,_hpHitT:0,_knockVx:0,_knockVy:0,_knockT:0,_knockDownT:0,_knockDownDur:0.36,_fallDir:1,_landFxDone:false,
         nRoom:null,nSeen:{},nTask:null,nTaskRoom:null,accuse:null,_lie:null,
         _taskPt:null,_reportT:0,_reportGo:null,_sawBody:null,
         /* 报告是有限资源（2026-11-02）：全局 2 次，玩家与 AI 同一额度。
@@ -507,7 +540,7 @@
          brawlSupplies:isBrawl?brawlSupplyTopUp([],BRW.supplyTotal||12,BRW.supplyEvoDefault||1):[], brawlSupplyT:BRW.supplyIntervalSec||15, brawlElapsed:0,
          /* 本局台词去重（pickLine 用）：键是模板，值是说过几次 */
          lineUsed:{},
-         lit:{},litBase:{},roomOut:{},blackout:false,vis:null,fogOn:isExt?(extVis>=1):(!isBrawl||BRAWL_FOG_WANT>=1),camMode:'follow',fx:[],waves:[],clickFx:null,lightState:(isExt&&(extCfg.forceBlackout||extVis===2))?2:((isBrawl&&BRAWL_FOG_WANT===2)?2:0),
+         lit:{},litBase:{},roomOut:{},blackout:false,vis:null,fogOn:isExt?(extVis>=1):(!isBrawl||BRAWL_FOG_WANT>=1),camMode:'follow',fx:[],decals:[],dmgPopups:[],_hitDirAlert:null,_wallHitSndAt:0,waves:[],clickFx:null,lightState:(isExt&&(extCfg.forceBlackout||extVis===2))?2:((isBrawl&&BRAWL_FOG_WANT===2)?2:0),
          corrLit:true,paused:false,pauseAt:0,pauseMeet:false,taskKey:'',camView:false,pipePick:null,powerFixed:false,
          secbotUsed:false,secbotUses:0,secbotDead:(isBrawl||isExt),medbotUsed:false,medbotDead:(isBrawl||isExt),medbotT:0,medbotCD:0,secbotT:0,
          medbotTarget:null,supplyCD:{ammo:0,med:0},
@@ -629,6 +662,189 @@
       if(G.prepT>0) return true;
       return !!(G.extMode==='control'&&G.modeState&&(G.modeState.openT||0)>0);
     }
+    const ECOSYS_GLASS_BOUNDS={x0:22.5,x1:45.5,y0:46.5,y1:62.5};
+    function isEcosysGlassPoint(x,y){
+      return x>=ECOSYS_GLASS_BOUNDS.x0&&x<=ECOSYS_GLASS_BOUNDS.x1&&
+             y>=ECOSYS_GLASS_BOUNDS.y0&&y<=ECOSYS_GLASS_BOUNDS.y1;
+    }
+    function raySegIntersect(ox,oy,dx,dy,x1,y1,x2,y2,maxT){
+      const sx=x2-x1, sy=y2-y1;
+      const den=dx*sy-dy*sx;
+      if(Math.abs(den)<1e-8)return null;
+      const t=((x1-ox)*sy-(y1-oy)*sx)/den;
+      const u=((x1-ox)*dy-(y1-oy)*dx)/den;
+      if(t>=-0.04&&t<=maxT&&u>=-1e-4&&u<=1+1e-4){
+        const slen=Math.hypot(sx,sy)||1;
+        let nx=-sy/slen, ny=sx/slen;
+        if(nx*dx+ny*dy>0){nx=-nx;ny=-ny;}
+        const tt=Math.max(0,t);
+        return {t:tt,x:ox+dx*tt,y:oy+dy*tt,nx,ny};
+      }
+      return null;
+    }
+    function resolveImpactMaterial(ox,oy,nx,ny,ang){
+      const a=Number.isFinite(ang)?ang:Math.atan2(ny-oy,nx-ox);
+      const dx=Math.cos(a), dy=Math.sin(a);
+      const segLen=Math.hypot(nx-ox,ny-oy);
+      const maxT=segLen+0.75;
+      let best=null;
+      const consider=(hit,mat)=>{
+        if(!hit)return;
+        if(!best||hit.t<best.t){
+          best={t:hit.t,hx:hit.x,hy:hit.y,nx:hit.nx,ny:hit.ny,mat:mat||'steel'};
+        }
+      };
+      if(G&&G.doors){
+        for(const d of G.doors){
+          const locked=!!(d.locked||(G.roomOut&&G.roomOut[d.room]>0));
+          if(!locked&&d.open>DOOR_PASS)continue;
+          consider(raySegIntersect(ox,oy,dx,dy,d.x1,d.y1,d.x2,d.y2,maxT),'steel');
+        }
+      }
+      if(M&&M.cover){
+        const pad=0.12;
+        for(const c of M.cover){
+          const mat=COVER_MATERIAL[c.kind]||'steel';
+          const x0=c.x-pad, y0=c.y-pad, x1=c.x+c.w+pad, y1=c.y+c.h+pad;
+          consider(raySegIntersect(ox,oy,dx,dy,x0,y0,x1,y0,maxT),mat);
+          consider(raySegIntersect(ox,oy,dx,dy,x1,y0,x1,y1,maxT),mat);
+          consider(raySegIntersect(ox,oy,dx,dy,x1,y1,x0,y1,maxT),mat);
+          consider(raySegIntersect(ox,oy,dx,dy,x0,y1,x0,y0,maxT),mat);
+        }
+      }
+      if(M&&M.walls){
+        for(const w of M.walls){
+          const hit=raySegIntersect(ox,oy,dx,dy,w[0][0],w[0][1],w[1][0],w[1][1],maxT);
+          if(hit){
+            consider(hit,isEcosysGlassPoint(hit.x,hit.y)?'glass':'steel');
+          }
+        }
+      }
+      if(best)return best;
+      /* 边界穿透兜底：子弹步进已落入（膨胀后的）掩体内部时，前投求交会漏掉“身后”的外沿；
+         此时直接按包含该点的掩体取材质，命中点取子弹最后一次在外部的位置。 */
+      if(M&&M.cover){
+        const pad2=0.28;
+        const pts=[[nx,ny],[ox,oy]];
+        for(const p of pts){
+          for(const c of M.cover){
+            if(p[0]>=c.x-pad2&&p[0]<=c.x+c.w+pad2&&p[1]>=c.y-pad2&&p[1]<=c.y+c.h+pad2){
+              return {t:segLen,hx:ox,hy:oy,nx:-dx,ny:-dy,mat:COVER_MATERIAL[c.kind]||'steel'};
+            }
+          }
+        }
+      }
+      return {t:segLen,hx:ox,hy:oy,nx:-dx,ny:-dy,mat:isEcosysGlassPoint(nx,ny)?'glass':'steel'};
+    }
+    function pushDecal(mat,x,y,ang){
+      if(!G||G.simMode||SIM_RUN)return;
+      G.decals=G.decals||[];
+      G.decals.push({mat:mat||'steel',x:x,y:y,ang:(ang||0)+(Math.random()-0.5)*0.4,t:25,dur:25});
+      if(G.decals.length>120)G.decals.shift();
+    }
+    function emitWallImpact(ox,oy,nx,ny,ang){
+      if(!G)return;
+      const a=Number.isFinite(ang)?ang:Math.atan2(ny-oy,nx-ox);
+      const res=resolveImpactMaterial(ox,oy,nx,ny,a);
+      G.fx.push({type:'wallImpact',mat:res.mat,x:res.hx,y:res.hy,ang:a,nx:res.nx,ny:res.ny,t:0.34,dur:0.34});
+      pushDecal(res.mat,res.hx,res.hy,a);
+      if(!G.simMode&&!SIM_RUN&&playerAudibleAt(res.hx,res.hy,12)){
+        const now=performance.now();
+        if(now-(G._wallHitSndAt||0)>=45){
+          G._wallHitSndAt=now;
+          if(SND.hit)SND.hit(SND.volAt(res.hx,res.hy,0.36,12),res.mat==='steel'||res.mat==='armor');
+        }
+      }
+    }
+    function applyKnockback(victim,ang,distTiles,durSec){
+      if(!victim||!Number.isFinite(ang)||!(distTiles>0)||!(durSec>0))return;
+      if(victim._px==null)victim._px=victim.x;
+      if(victim._py==null)victim._py=victim.y;
+      victim._knockVx=Math.cos(ang)*(distTiles/durSec);
+      victim._knockVy=Math.sin(ang)*(distTiles/durSec);
+      victim._knockT=durSec;
+    }
+    function pushDmgPopup(target,textOrDmg,opts){
+      if(!G||G.simMode||SIM_RUN||!target)return;
+      if(target!==G.me&&!visibleAt(target.x,target.y))return;
+      opts=opts||{};
+      const txt=(opts.text!=null)?String(opts.text):(typeof textOrDmg==='number'?('-'+Math.max(1,Math.round(textOrDmg))):String(textOrDmg||''));
+      if(!txt)return;
+      G.dmgPopups=G.dmgPopups||[];
+      const dur=opts.dur||0.78;
+      G.dmgPopups.push({
+        x:target.x+(Math.random()-0.5)*0.28,
+        y:target.y-0.75,
+        vx:(Math.random()-0.5)*0.55,
+        vy:-1.65,
+        text:txt,
+        color:opts.color||(opts.crit?'#FDE047':(opts.shield?'#D4A862':'#FF7B72')),
+        scale:opts.crit?1.22:1.0,
+        crit:!!opts.crit,
+        isMe:target===G.me,
+        t:dur,
+        dur:dur
+      });
+      if(G.dmgPopups.length>40)G.dmgPopups.shift();
+    }
+    function markDownedVisual(victim,ang){
+      if(!victim)return;
+      const a=Number.isFinite(ang)?ang:0;
+      victim._hitFlashT=0.18;
+      victim._hpHitT=0.32;
+      victim._knockDownT=0.36;
+      victim._knockDownDur=0.36;
+      victim._fallDir=Math.cos(a)>=0?1:-1;
+      victim._landFxDone=false;
+      applyKnockback(victim,a,0.55,0.22);
+    }
+    function triggerHitFeedback(victim,ang,opts){
+      if(!victim||!G)return;
+      opts=opts||{};
+      const a=Number.isFinite(ang)?ang:0;
+      const audR=(SKSanity&&SKSanity.SOUND&&SKSanity.SOUND.shotR)||18;
+      if(opts.shield){
+        victim._hitFlashT=Math.max(victim._hitFlashT||0,0.10);
+        applyKnockback(victim,a,opts.knockDist!=null?opts.knockDist:0.18,opts.knockDur||0.11);
+        pushDmgPopup(victim,opts.text||'护盾抵挡',{shield:true,color:'#D4A862'});
+        if(!G.simMode&&!SIM_RUN&&playerAudibleAt(victim.x,victim.y,audR)&&SND.hit){
+          SND.hit(SND.volAt(victim.x,victim.y,0.72),true);
+        }
+        return;
+      }
+      if(opts.lethal){
+        markDownedVisual(victim,a);
+        const popTxt=opts.text||(opts.dmg!=null?('-'+Math.round(opts.dmg)+' 击倒!'):'击倒!');
+        pushDmgPopup(victim,popTxt,{crit:true});
+        if(!G.simMode&&!SIM_RUN&&playerAudibleAt(victim.x,victim.y,audR)&&SND.knockdown){
+          SND.knockdown(SND.volAt(victim.x,victim.y,0.90));
+        }
+        if(!G.spectMode&&victim===G.me){
+          G._hitDirAlert={ang:a+Math.PI,t:0.62,dur:0.62};
+          G._shakeDur=Math.max(G._shakeDur||0,0.22);
+          G._shakeT=Math.max(G._shakeT||0,0.22);
+          G._shakeMag=Math.max(G._shakeMag||0,4.8);
+        }
+        return;
+      }
+      victim._hitFlashT=Math.max(victim._hitFlashT||0,0.14);
+      victim._hpHitT=Math.max(victim._hpHitT||0,0.28);
+      if((opts.knockDist==null||opts.knockDist>0)&&(opts.knockDur==null||opts.knockDur>0)){
+        applyKnockback(victim,a,opts.knockDist!=null?opts.knockDist:0.28,opts.knockDur||0.14);
+      }
+      if(opts.dmg!=null||opts.text!=null){
+        pushDmgPopup(victim,opts.text!=null?opts.text:opts.dmg,{crit:!!opts.crit,color:opts.color});
+      }
+      if(!G.simMode&&!SIM_RUN&&!opts.muteSnd&&playerAudibleAt(victim.x,victim.y,audR)&&SND.hit){
+        SND.hit(SND.volAt(victim.x,victim.y,0.75),false);
+      }
+      if(!G.spectMode&&victim===G.me){
+        G._hitDirAlert={ang:a+Math.PI,t:0.55,dur:0.55};
+        G._shakeDur=Math.max(G._shakeDur||0,0.14);
+        G._shakeT=Math.max(G._shakeT||0,0.14);
+        G._shakeMag=Math.max(G._shakeMag||0,3.2);
+      }
+    }
     function _extCtx(){
       const id=G&&G.extMode;
       const cfg=(id&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT[id])||{};
@@ -649,6 +865,7 @@
           return false;
         },
         findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, pushKillFeed, d2seg, SND, recordAssistDmg, grantAssists, scoreDmgFor, scoreKillFor, doorBlockedSegment,
+        applyKnockback, pushDmgPopup, markDownedVisual, triggerHitFeedback, resolveImpactMaterial, pushDecal, emitWallImpact,
         isHostile(a,b){
           if(!a||!b||a===b)return false;
           if(G&&G.ffaMode)return true;
@@ -1676,8 +1893,8 @@
          否则会被游戏根容器盖住、或者反过来盖住设置面板。 */
       const d=document.createElement('div'); d.id='fps-hud';
       d.style.cssText='position:fixed;right:14px;bottom:12px;z-index:10004;pointer-events:none;'+
-        'font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.2px;color:#BFE9FF;'+
-        'background:rgba(6,10,16,.76);border:1px solid #2A3B4E;border-radius:6px;padding:4px 10px;'+
+        'font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.2px;color:#E5E7EB;'+
+        'background:rgba(14,18,23,.88);border:1px solid #5A6675;border-radius:2px;padding:4px 10px;'+
         'white-space:nowrap;text-shadow:0 1px 2px #000';
       (document.body||document.documentElement).appendChild(d);
       return (FPS.el=d);
@@ -1882,7 +2099,7 @@
         if(!as||as===victim)continue;
         if(!G.ffaMode&&!!as.alien===!!victim.alien)continue;
         addStat(as,aPts,'a',1);
-        if(!G.spectMode&&as===G.me)pushCombatFeedback('hit','助攻 '+victim.name+fmtPts(aPts),'#7DD3FC');
+        if(!G.spectMode&&as===G.me)pushCombatFeedback('hit','助攻 '+victim.name+fmtPts(aPts),'#E0B66E');
         count++;
       }
       victim._assistLog=null;
@@ -1903,7 +2120,8 @@
         playerAudibleAt, losNow, free, doorBlockedSegment, applyBrawlKnifeHit,
         roomNameById, roomIdAt, endGame, aiCanSee, walkTo, stepMove, moveSpeed,
         knife, throwKnife, nearPipe, pipeOpts, hear, pathClear, tickDoing,
-        dirAng, fireShot, kAtk, kSht
+        dirAng, fireShot, kAtk, kSht,
+        applyKnockback, pushDmgPopup, markDownedVisual, triggerHitFeedback, emitWallImpact
       });
       return _brawlBio;
     }
@@ -2519,6 +2737,28 @@
         if(a.stunT>0)a.stunT=Math.max(0,a.stunT-dt);
         /* 钻管道冷却：玩家与 AI 同一个计时（以前只有 AI 那条路递减，玩家根本不进这里） */
         if(a._pipeCD>0)a._pipeCD=Math.max(0,a._pipeCD-dt);
+        /* 物理受击击退脉冲（玩家与 AI 完全同源，走 stepped collision 绝不穿墙） */
+        if((a._knockT||0)>0){
+          const kdt=Math.min(dt,a._knockT);
+          a._knockT=Math.max(0,a._knockT-dt);
+          if(a.alive){
+            const steps=3;
+            const sdx=(a._knockVx||0)*kdt/steps, sdy=(a._knockVy||0)*kdt/steps;
+            for(let ks=0;ks<steps;ks++){
+              const nx=a.x+sdx, ny=a.y+sdy;
+              if(free(nx,ny)&&free((a.x+nx)*0.5,(a.y+ny)*0.5)&&!doorBlockedSegment(a.x,a.y,nx,ny)){
+                a.x=nx; a.y=ny;
+              }else if(Math.abs(sdx)>1e-5&&free(nx,a.y)&&free((a.x+nx)*0.5,a.y)&&!doorBlockedSegment(a.x,a.y,nx,a.y)){
+                a.x=nx;
+              }else if(Math.abs(sdy)>1e-5&&free(a.x,ny)&&free(a.x,(a.y+ny)*0.5)&&!doorBlockedSegment(a.x,a.y,a.x,ny)){
+                a.y=ny;
+              }else{
+                a._knockT=0; break;
+              }
+            }
+            if(a.downed){a.downX=a.x;a.downY=a.y;}
+          }
+        }
         if(!a.act)continue;
         a.act.t+=dt;
         if(a.act.t>=a.act.dur)a.act=null;
@@ -2613,6 +2853,7 @@
             addStat(killer,scoreDmgFor(killer,v,brwRes.dealt),'dmg',brwRes.dealt);
             if(!G.spectMode&&killer===G.me)pushCombatFeedback('hit','刀击命中 '+v.name+' -'+brwRes.dealt+'（剩 '+v._brawlHp+' 血）');
             G.fx.push({type:'blood',x:v.x,y:v.y,t:0.7,dur:0.7,ang:vang});
+            triggerHitFeedback(v,vang,{dmg:brwRes.dealt,knockDist:0.42,knockDur:0.16,muteSnd:true});
             if(!G.spectMode&&v===G.me)toast('受到刀击 -'+brwRes.dealt+'！剩余血量 '+v._brawlHp+'/'+brwHpMax+'（1s 短暂无敌）');
             continue;
           }
@@ -2646,6 +2887,7 @@
           setAct(v,'hurt',0.45,{ang:vang});
           if(!kRes.dead){
             anyHit=true;
+            triggerHitFeedback(v,vang,{dmg:kRes.dealt,knockDist:0.42,knockDur:0.16,muteSnd:true});
             if(!G.spectMode&&killer===G.me){
               const _slowTag=v._isVip?(' · 减速50% '+v._vipSlowT.toFixed(1)+'s'):'';
               pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+fmtHitPts(_ptsK)+_slowTag,v._isVip?'#FB923C':'#FDE68A');
@@ -2678,6 +2920,7 @@
         v.downed=true; v.downAt=G.t;
         v.downSeq=(v.downSeq||0)+1;   /* 倒下事件编号：报告一次性按它绑定 */
         v.downX=v.x; v.downY=v.y; v.killedBy=killer.i;
+        triggerHitFeedback(v,vang,{lethal:true,dmg:_extKnifeDealt>0?_extKnifeDealt:null,text:_extKnifeDealt>0?null:(G.brawlMode?'-100 击倒!':'致命一击!')});
         /* 异形记下自己刚放倒谁：稍后可能绕一圈再回来"发现"尸体，用会议拖时间 */
         if(killer.alien){killer._killBody=v.i;killer._killAt=evNow();killer._killDecided=false;}
         v.woundCause='knife'; v.downRoom=roomIdAt(v.x,v.y);
@@ -3123,10 +3366,10 @@
               :(G.extMode==='boss'?'小队'
                 :(a.alien?'内鬼':'人类'))));
         let campCol=G.bioMode
-          ?(a._bioMother?'#FF5E57':(a._bioWasHero?'#F0C674':(a.alien?'#FF8A7A':'#7FD3F0')))
+          ?(a._bioMother?'#FF5E57':(a._bioWasHero?'#F0C674':(a.alien?'#FF8A7A':'#9AA6B4')))
           :(G.extMode==='control'?(a.alien?'#FF6B61':'#5AA9FF')
             :(G.extMode==='escort'?(a._isVip?'#FBBF24':(a.alien?'#FF6B61':'#5AA9FF'))
-              :(a.alien?'#FF8A7A':'#7FD3F0')));
+              :(a.alien?'#FF8A7A':'#9AA6B4')));
         const extras=[];
         if(G.extMode){
           const _mi=_extImpl();
@@ -3169,7 +3412,7 @@
           '<td style="padding:4px 6px;text-align:right">'+kd+'</td>'+
           '<td style="padding:4px 6px;text-align:right">'+(st.dmg||0)+'</td>'+
           '<td style="padding:4px 6px;color:#9BA8B8;font-size:10.5px;white-space:nowrap">'+(extras.join(' · ')||'—')+'</td>'+
-          '<td style="padding:4px 6px;color:#7FD3F0;font-size:10.5px;white-space:nowrap">'+(badges.join('/')||'')+'</td>';
+          '<td style="padding:4px 6px;color:#D4A862;font-size:10.5px;white-space:nowrap">'+(badges.join('/')||'')+'</td>';
         tb.appendChild(tr);
       });
       tbl.appendChild(tb);
@@ -3782,8 +4025,8 @@
           out.push({id:'supply-'+sp.item,x:sp.x,y:sp.y,
             short:sp.item==='ammo'?'领子弹':'领医疗包',
             pill:'['+kUse()+'] '+sp.label+(cd>0?' · 冷却中 '+Math.ceil(cd)+'s':(me.qual>0?' · 消耗 1 张申请单':' · 需要物资申请单')),
-            accent:sp.item==='ammo'?'rgba(224,169,75,.8)':'rgba(63,191,140,.75)',
-            fg:sp.item==='ammo'?'#FFE0A3':'#B9F5DA',run:()=>startSupply(me,sp)});
+            accent:sp.item==='ammo'?'rgba(212,168,98,.8)':'rgba(143,168,107,.78)',
+            fg:sp.item==='ammo'?'#FFE0A3':'#D4E0B8',run:()=>startSupply(me,sp)});
         }
         const br=HOT?null:M.facility.find(f=>f.kind==='breaker'&&Math.hypot(f.x-me.x,f.y-me.y)<BREAKER_USE_R);
         if(br){
@@ -3791,13 +4034,13 @@
           out.push({id:'breaker',x:br.x,y:br.y,
             short:G.lightState===2?'合闸':'拉闸',
             pill:'['+kUse()+'] '+(G.lightState===2?'合闸':'拉闸')+' '+bd+'s · '+(G.lightState===2?'当前断电':'当前照明'),
-            accent:'rgba(127,211,240,.75)',fg:'#BFE9F7',
+            accent:'rgba(212,168,98,.78)',fg:'#E0B66E',
             run:()=>{me.path=null;me.moving=false;me.doing=bd;me._dur=bd;me._doing='breaker';SND.interact();toast((G.lightState===2?'合闸 ':'拉闸 ')+bd+'s');}});
         }
         const mon=HOT?null:nearMonitor(me);
         if(mon)out.push({id:'cams',x:mon.x,y:mon.y,short:'全船监控',
           pill:'['+kUse()+'] 全船监控'+(G.lightState===2?'（信号中断）':''),
-          accent:'rgba(95,224,168,.75)',fg:'#B9F5DA',run:()=>openCams()});
+          accent:'rgba(184,139,74,.78)',fg:'#E5E7EB',run:()=>openCams()});
       }
       /* 尸体操作收口：查验 / 搜尸取物资 / 收尸 / 报告 / 施救都能从 E 轮盘做（热点模式不走这套，改由 ext 钩子给"搜刮弹药"） */
       const nb=(ghost||HOT)?null:bodyNear(2.2);
@@ -3808,10 +4051,10 @@
           const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
           if(nb.draggedBy==null&&!nb.alive&&!nb.searched&&Math.hypot(bp[0]-me.x,bp[1]-me.y)<=sr)out.push({id:'search',x:bp[0],y:bp[1],
             short:'搜尸（取证）',pill:'['+kSrc()+'] 搜尸 · 取得伤口与时间线',
-            accent:'rgba(127,211,240,.8)',fg:'#BFE9F7',run:()=>searchBody()});
+            accent:'rgba(212,168,98,.82)',fg:'#E5E7EB',run:()=>searchBody()});
           if(nb.draggedBy==null&&nb.alive&&!nb.searched&&Math.hypot(bp[0]-me.x,bp[1]-me.y)<=sr)out.push({id:'search',x:bp[0],y:bp[1],
             short:'查看伤情',pill:'['+kSrc()+'] 检查伤情 · 取得伤口与时间线',
-            accent:'rgba(127,211,240,.8)',fg:'#BFE9F7',run:()=>searchBody()});
+            accent:'rgba(212,168,98,.82)',fg:'#E5E7EB',run:()=>searchBody()});
           if(nb.searched)out.push({id:'inspect',x:bp[0],y:bp[1],short:'查看记录',
             pill:'['+kSrc()+'] 查看'+(nb.alive?'伤情':'尸检')+'记录',
             accent:'rgba(143,166,192,.7)',fg:'#C9D1DB',run:()=>openBodyCard(nb)});
@@ -3824,7 +4067,7 @@
             pill:'[R] 报告尸体 · 立即开会',accent:'rgba(255,107,97,.75)',fg:'#FFB3AC',
             run:()=>tryReport()});
           if(nb.alive&&nb.downed&&me.medkit>0)out.push({id:'revive',x:bp[0],y:bp[1],short:'施救',
-            pill:'[F] 施救 '+SKSanity.STAND.revive+'s · 消耗医疗包',accent:'rgba(63,191,140,.8)',fg:'#B9F5DA',
+            pill:'[F] 施救 '+SKSanity.STAND.revive+'s · 消耗医疗包',accent:'rgba(143,168,107,.82)',fg:'#D4E0B8',
             run:()=>rescue()});
         }
       }
@@ -4029,6 +4272,7 @@
         v._brawlInvulnT=1.0;
         addStat(killer,scoreDmgFor(killer,v,tRes.dealt),'dmg',tRes.dealt);
         G.fx.push({type:'blood',x:v.x,y:v.y,t:0.7,dur:0.7,ang:vang});
+        triggerHitFeedback(v,vang,{dmg:tRes.dealt,knockDist:0.42,knockDur:0.16});
         if(!G.spectMode&&v===G.me)toast('被飞刀击中 -'+tRes.dealt+'！剩余血量 '+v._brawlHp+'/'+brwHpMax+'（1s 短暂无敌）');
         return false;
       }
@@ -4047,6 +4291,7 @@
       v.path=null;v.doing=0;v._doing=null;v._fix=null;v._rv=null;v._sv=null;v._taskPt=null;
       v.downX=v.x;v.downY=v.y;v.killedBy=killer?killer.i:null;
       v.woundCause='knife';v.downRoom=roomIdAt(v.x,v.y);v.searched=false;
+      triggerHitFeedback(v,vang,{lethal:true,dmg:tRes.dealt});
       if(playerAudibleAt(v.x,v.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(v.x,v.y,0.9));
       if(!G.spectMode&&v===G.me)toast('你被飞刀击倒！');
       else if(!G.spectMode&&killer===G.me){
@@ -4159,8 +4404,9 @@
         const bl=G.bullets[i];
         bl.t-=dt;
         const nx=bl.x+bl.vx*dt, ny=bl.y+bl.vy*dt;
-        if(bl.t<=0||!free(nx,ny)||doorBlockedSegment(bl.x,bl.y,nx,ny)){
-          G.fx.push({type:'spark',x:bl.x,y:bl.y,t:0.22,dur:0.22});
+        const hitWall=!free(nx,ny)||doorBlockedSegment(bl.x,bl.y,nx,ny);
+        if(bl.t<=0||hitWall){
+          if(hitWall)emitWallImpact(bl.x,bl.y,nx,ny,bl.ang);
           G.bullets.splice(i,1);
           continue;
         }
@@ -4220,6 +4466,7 @@
         tg._brawlShield=(tg._brawlShield|0)-1;
         addStat(shooter,(SKSanity.SCORE&&SKSanity.SCORE.dmg)||2,'dmg',1);
         G.fx.push({type:'shield',x:tg.x,y:tg.y,t:0.7,dur:0.7});
+        triggerHitFeedback(tg,tang,{shield:true,text:'护盾抵挡',knockDist:0.18,knockDur:0.11});
         if(!G.spectMode&&tg===G.me)toast('护盾抵挡了一次枪击！（剩余护盾 '+tg._brawlShield+' 层）');
         else if(!G.spectMode&&shooter===G.me)toast(tg.name+' 的护盾抵挡了你的子弹！');
         return true;
@@ -4233,6 +4480,7 @@
         tg._extShield=(tg._extShield|0)-1;
         addStat(shooter,(SKSanity.SCORE&&SKSanity.SCORE.dmg)||2,'dmg',1);
         G.fx.push({type:'shield',x:tg.x,y:tg.y,t:0.7,dur:0.7});
+        triggerHitFeedback(tg,tang,{shield:true,text:'突袭护盾抵挡',knockDist:0.18,knockDur:0.11});
         if(!G.spectMode&&tg===G.me)toast('突袭护盾抵挡了一次枪击！');
         else if(!G.spectMode&&shooter===G.me)toast(tg.name+' 的突袭护盾抵挡了你的子弹！');
         return true;
@@ -4254,6 +4502,7 @@
         recordAssistDmg(shooter,tg);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
         if(!sRes.dead){
+          triggerHitFeedback(tg,tang,{dmg:sRes.dealt,knockDist:0.28,knockDur:0.14});
           if(!G.spectMode&&tg===G.me)toast('被击中 -'+sRes.dealt+'！剩余血量 '+tg._extHp+'/'+hpMaxS);
           else if(!G.spectMode&&shooter===G.me){
             pushCombatFeedback('hit','命中 '+(tg._isVip?'博士':tg.name)+' -'+sRes.dealt+fmtHitPts(_ptsS),tg._isVip?'#FB923C':'#FDE68A');
@@ -4274,6 +4523,7 @@
         recordAssistDmg(shooter,tg);
         G.fx.push({type:'blood',x:tg.x,y:tg.y,t:0.6,dur:0.6,ang:tang});
         if(!bRes.dead){
+          triggerHitFeedback(tg,tang,{dmg:bRes.dealt,knockDist:0.28,knockDur:0.14});
           if(!G.spectMode&&tg===G.me)toast('被击中 -'+bRes.dealt+'！剩余血量 '+tg._brawlHp+'/'+bHpMax);
           else if(!G.spectMode&&shooter===G.me){
             pushCombatFeedback('hit','命中 '+tg.name+' -'+bRes.dealt+'（剩 '+tg._brawlHp+' 血）');
@@ -4302,6 +4552,7 @@
       tg.downSeq=(tg.downSeq||0)+1;
       tg._doing=null;tg._fix=null;tg._rv=null;tg._sv=null;tg._taskPt=null;
       tg.downX=tg.x;tg.downY=tg.y;tg.killedBy=shooter.i;
+      triggerHitFeedback(tg,tang,{lethal:true,dmg:_shotDealt>0?_shotDealt:null,text:_shotDealt>0?null:'击倒!'});
       killRushStart(shooter);
       tg.woundCause='shot';tg.downRoom=roomIdAt(tg.x,tg.y);tg.searched=false;
       logEvent('shoot',{actor:shooter.i,victim:tg.i,room:tg.downRoom,x:+tg.x.toFixed(1),y:+tg.y.toFixed(1)});
