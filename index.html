@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#080A0F">
 <meta name="description" content="《新返航录》2.5D 正式版 V2.2——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
 <title>新返航录 · V2.2（2.5D）</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261226m">
-<link rel="stylesheet" href="css/lobby.css?v=20261226m">
+<link rel="stylesheet" href="css/tokens.css?v=20261227c">
+<link rel="stylesheet" href="css/lobby.css?v=20261227c">
 <link rel="stylesheet" href="css/mobile.css?v=20261226i">
 <style>
   html,body,#pick,#pick *,#settings,#settings *,#replay,#replay *{
@@ -154,6 +154,18 @@
 </style>
 </head>
 <body>
+<!-- 真实资产预加载幕（无胶囊、无磨砂玻璃，核心底图/船员/门板加载就绪后淡出） -->
+<div id="boot-loader" aria-live="polite">
+  <div class="boot-box">
+    <div class="boot-kicker">RETURN LOG · DECK INITIALIZATION</div>
+    <div class="boot-title">正在同步「返航号」船体与船员档案</div>
+    <div class="boot-track"><i id="boot-bar"></i></div>
+    <div class="boot-meta">
+      <span id="boot-stage">加载甲板结构与机械舱门…</span>
+      <b id="boot-pct">0%</b>
+    </div>
+  </div>
+</div>
 <div id="pick">
   <!-- 全屏 2.5D 可自由走动实景飞船舞台 -->
   <div id="stage-wrap">
@@ -170,7 +182,7 @@
     <div class="hud-loc">
       <i class="loc-diamond"></i>
       <span class="loc-name" id="lobby-loc-name">中央会议室</span>
-      <span class="loc-desc" id="lobby-loc-desc">· WASD 走动 · 圆桌选模式 · 沙盘全船瞬移</span>
+      <span class="loc-desc" id="lobby-loc-desc"></span>
       <span class="loc-back-frame" id="lobby-back-wrap" hidden>
         <button type="button" class="loc-back" id="lobby-back-bridge">回到会议室 [H]</button>
       </span>
@@ -571,7 +583,7 @@
 <script src="js/t2/minigame.js?v=20261226v"></script>
 <script src="js/engine/pbr-light.js?v=20261227b"></script>
 <script src="js/view/hud.js?v=20261130f"></script>
-<script src="js/view/render.js?v=20261227b"></script>
+<script src="js/view/render.js?v=20261227c"></script>
 <script src="js/ui/mobile.js?v=20261130f"></script>
 <script src="js/modes/registry.js"></script>
 <script src="js/modes/brawl-bio.js"></script>
@@ -587,7 +599,7 @@
 <script src="js/ui/home.js?v=20261129e"></script>
 <script src="js/ui/replay.js"></script>
 <script src="js/data/lobby-story.js?v=20261226m"></script>
-<script src="js/ui/lobby-walk.js?v=20261226u"></script>
+<script src="js/ui/lobby-walk.js?v=20261227c"></script>
 <script>
 (function(){
   /* 原生 1:1 device-width 渲染（不再改写 viewport），手机端由 css/mobile.css + js/ui/mobile.js 专调；

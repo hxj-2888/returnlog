@@ -1655,17 +1655,14 @@
     function drawTaskMarkers(T,myLeft){
       if(!myLeft||!myLeft.length)return;
       const s=VIEW.s;
+      const me=G.me;
       for(let k=0;k<myLeft.length;k++){
         const p=M.points[myLeft[k]]; if(!p)continue;
-        const x=SX(p.x),y=SY(p.y),cur=k===0&&!G.designMode;
-        const pulse=0.5+0.35*(0.5+0.5*Math.sin(T*(cur?5.5:3.5)+p.x));
-        const rad=ctx.createRadialGradient(x,y,0,x,y,(cur?1.15:0.85)*s);
-        rad.addColorStop(0,'rgba(255,75,62,'+(cur?0.16:0.08)+')');
-        rad.addColorStop(1,'rgba(255,75,62,0)');
-        ctx.fillStyle=rad;ctx.beginPath();ctx.arc(x,y,(cur?1.15:0.85)*s,0,7);ctx.fill();
-        /* 2026-11-06 掩体重构：新布局按 R4「任务点 2.5 格内有道具」排，
-           道具不再必然压住任务点 —— 找不到压住的掩体时退到**同舱 2.5 格内最近的一件**，
-           否则「掩体本体脉冲」会退化成虚线圆圈（玩家看到的提示方式不一致）。 */
+        const x=Math.round(SX(p.x)), y=Math.round(SY(p.y)), cur=k===0&&!G.designMode;
+        const pulse=0.5+0.5*Math.sin(T*(cur?4.6:3.0)+p.x);
+        const distMe=me?Math.hypot((me.x||0)-p.x,(me.y||0)-p.y):99;
+
+        /* 优先锁定所属真实设备掩体，用红色闪烁轮廓包裹整个设备外框 */
         let cov=M.cover.find(c=>p.x>=c.x-.25&&p.x<=c.x+c.w+.25&&p.y>=c.y-.25&&p.y<=c.y+c.h+.25);
         if(!cov){
           let best=1e9;
@@ -1679,26 +1676,49 @@
         }
         ctx.save();
         if(cov){
-          /* 红色包边：当前任务强呼吸（0.55~0.95），其余任务弱呼吸，避免全场都在闪 */
-          drawTaskCoverFlash(cov,cur?0.55+0.40*pulse:0.16+0.14*pulse);
+          drawTaskCoverFlash(cov,cur?0.48+0.48*pulse:0.20+0.18*pulse);
         }else{
-          G.gfx.dashedBorders++;
-          ctx.strokeStyle='rgba(255,75,62,'+(cur?0.92*pulse+0.08:0.42).toFixed(2)+')';
-          ctx.lineWidth=cur?2.4:1.6;ctx.setLineDash([5,4]);ctx.lineDashOffset=-T*14;
-          ctx.beginPath();ctx.arc(x,y,(cur?0.95:0.62)*s,0,7);ctx.stroke();
-          ctx.setLineDash([]);
+          /* 无贴合掩体时：用红色闪烁工业矩形轮廓框包裹任务设备区（不再画抖动虚线圆或菱形） */
+          const rw=Math.round((cur?1.35:1.05)*s), rh=Math.round((cur?1.05:0.85)*s);
+          const rx=Math.round(x-rw/2), ry=Math.round(y-rh/2);
+          ctx.fillStyle='rgba(235,54,44,'+(cur?(0.08+0.09*pulse):0.05).toFixed(3)+')';
+          ctx.fillRect(rx,ry,rw,rh);
+          ctx.strokeStyle='rgba(255,68,56,'+(cur?(0.55+0.42*pulse):0.38).toFixed(3)+')';
+          ctx.lineWidth=cur?2.0:1.3;
+          ctx.strokeRect(rx+0.5,ry+0.5,rw-1,rh-1);
         }
-        ctx.fillStyle='rgba(255,205,60,.95)';
-        ctx.beginPath();ctx.arc(x,y,cur?3.2:2.2,0,7);ctx.fill();
+
+        /* 红色平滑呼吸向下指引箭头（仅在当前主任务或近距任务上方显示，像素对齐零震动） */
+        const boxTopY=cov?Math.round(SY(cov.y)):Math.round(y-0.55*s);
+        const bobPx=Math.round(Math.sin(T*4.0+p.x)*(cur?3.5:2.0));
+        const ay=boxTopY-10+bobPx;
+        const aw=cur?8:6, ah=cur?10:7;
+        ctx.fillStyle='rgba(255,68,56,'+(cur?(0.82+0.18*pulse):0.62).toFixed(3)+')';
+        ctx.strokeStyle='rgba(12,16,24,0.9)';
+        ctx.lineWidth=1.4;
+        ctx.beginPath();
+        ctx.moveTo(x,ay);
+        ctx.lineTo(x-aw,ay-ah);
+        ctx.lineTo(x-aw*0.36,ay-ah);
+        ctx.lineTo(x-aw*0.36,ay-ah-(cur?7:5));
+        ctx.lineTo(x+aw*0.36,ay-ah-(cur?7:5));
+        ctx.lineTo(x+aw*0.36,ay-ah);
+        ctx.lineTo(x+aw,ay-ah);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
-        if(cur){
-          const label='任务 · '+p.label;
+
+        /* 仅在主任务且玩家尚未进入 [E] 底部交互提示范围时显示精简短名，杜绝重复标注 */
+        if(cur&&distMe>2.35){
+          const label=p.label;
           ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-          const w=ctx.measureText(label).width+16,ly=y-1.35*s;
-          ctx.fillStyle='rgba(30,22,6,.88)';
-          ctx.beginPath();ctx.roundRect(x-w/2,ly-9,w,18,5);ctx.fill();
-          ctx.strokeStyle='rgba(255,205,60,.7)';ctx.lineWidth=1;ctx.stroke();
-          ctx.fillStyle='#FFE8B0';ctx.fillText(label,x,ly+0.5);
+          const tw=Math.round(ctx.measureText(label).width+14), ly=ay-ah-18;
+          ctx.fillStyle='rgba(14,18,26,.88)';
+          ctx.fillRect(Math.round(x-tw/2),Math.round(ly-9),tw,18);
+          ctx.strokeStyle='rgba(255,86,74,.78)';ctx.lineWidth=1;
+          ctx.strokeRect(Math.round(x-tw/2)+0.5,Math.round(ly-9)+0.5,tw-1,17);
+          ctx.fillStyle='#F3F6FA';ctx.fillText(label,x,ly+0.5);
         }
       }
     }
