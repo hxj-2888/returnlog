@@ -3,7 +3,7 @@
  * -------------------------------------------------------------
  * 规则（2026-12-22 用户裁定：据点夺电 → 热点争夺）：
  *   · 7v7 + 1 替补；蓝队 vs 红队（双方同为人类，视野/数值/计分完全对称，双方无刀）。
- *   · 候选池 6 舱开局抽 4 间、排成一条固定路线（避开"复活舱紧跟"禁令），
+ *   · 候选池 7 舱开局抽 4 间、排成一条固定路线（避开"复活舱紧跟"禁令），
  *     整局按 1→2→3→4→1 循环；每个热点 60s；同一时刻只有 1 个激活。
  *   · 纯血计分：热点 = 热点舱内一片手工摆好的"带掩体区域"（多边形，主流做法同 CoD Hardpoint 的
  *     hill 边界：形状写死在 zones[id]，矩形/多边形都行，不限定圆形、不强制居中、也不是整舱）；
@@ -32,11 +32,11 @@
       teamSize: src.teamSize != null ? src.teamSize : 7,
       winScore: src.winScore != null ? src.winScore : 150,
       durSec: src.durSec != null ? src.durSec : 480,
-      hotspotPool: Array.isArray(src.hotspotPool) && src.hotspotPool.length ? src.hotspotPool : ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse'],
+      hotspotPool: Array.isArray(src.hotspotPool) && src.hotspotPool.length ? src.hotspotPool : ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
       hotspotPick: src.hotspotPick != null ? src.hotspotPick : 4,
       hotspotSec: src.hotspotSec != null ? src.hotspotSec : 60,
       hotspotWarnSec: src.hotspotWarnSec != null ? src.hotspotWarnSec : 10,
-      routeBans: Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory']],
+      routeBans: Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory'], ['airlock', 'ecosys'], ['airlock', 'med']],
       seCluster: Array.isArray(src.seCluster) ? src.seCluster : ['med', 'armory', 'fun'],
       zones: src.zones || {},
       scorePerSec: src.scorePerSec != null ? src.scorePerSec : 1,
@@ -85,7 +85,7 @@
     return arr;
   }
 
-  /* ---------------- 路线：6 抽 4 + 禁止相邻（复活舱 = 下一热点） ---------------- */
+  /* ---------------- 路线：7 抽 4 + 禁止相邻（复活舱 = 下一热点） ---------------- */
 
   function routeBanned(cfg, a, b) {
     var bans = cfg.routeBans || [];
@@ -2836,8 +2836,8 @@
       st.firePools.push({
         x: g.tx, y: g.ty,
         r: tc.radius || 2.35,
-        t: tc.durSec || 4.5,
-        dur: tc.durSec || 4.5,
+        t: tc.durSec || 5.5,
+        dur: tc.durSec || 5.5,
         tickSec: tc.tickSec || 0.25,
         dmgPerTick: tc.dmgPerTick || 8,
         tickAcc: 0,
@@ -2859,8 +2859,8 @@
       st.smokeClouds.push({
         x: g.tx, y: g.ty,
         r: sRadNew,
-        t: tc.durSec || 7.0,
-        dur: tc.durSec || 7.0,
+        t: tc.durSec || 8.0,
+        dur: tc.durSec || 8.0,
         fadeIn: tc.fadeInSec || 0.6,
         fadeOut: tc.fadeOutSec || 1.8,
         active: true,
@@ -3026,7 +3026,7 @@
       var sc = smokes[sm];
       sc.t -= dt;
       if (sc.t <= 0) { smokes.splice(sm, 1); continue; }
-      var elapsed = (sc.dur || 7.0) - sc.t;
+      var elapsed = (sc.dur || 8.0) - sc.t;
       var fIn = sc.fadeIn || 0.6;
       var fOut = sc.fadeOut || 1.8;
       /* 展开 0.25s 后开始遮蔽；最后 0.65s 烟雾稀薄消散时提前恢复视线 */
@@ -3050,7 +3050,7 @@
       var fp = fires[f];
       var fx = rc.SX(fp.x), fy = rc.SY(fp.y);
       var fr = (fp.r || 2.35) * S;
-      var fade = Math.max(0.15, Math.min(1, fp.t / Math.min(0.8, fp.dur || 4.5)));
+      var fade = Math.max(0.15, Math.min(1, fp.t / Math.min(0.8, fp.dur || 5.5)));
       var isAllyF = !!(G && G.me && !G.spectMode && (!!fp.alien === !!G.me.alien));
       var activeFireImg = (isAllyF && fireImg && fireImg.complete && fireImg.naturalWidth > 0)
         ? (getAllyFireImg(fireImg) || fireImg)
@@ -3058,7 +3058,7 @@
       c.save();
       if (activeFireImg && ((activeFireImg.complete && activeFireImg.naturalWidth > 0) || activeFireImg.width > 0)) {
         var fCols = 4, fRows = 4, fTot = fCols * fRows;
-        var fEl = (fp.dur || 4.5) - fp.t;
+        var fEl = (fp.dur || 5.5) - fp.t;
         var fInA = Math.min(1, fEl / 0.25);
         var fOutA = Math.min(1, fp.t / 0.8);
         var fAlpha = Math.max(0, Math.min(1, Math.min(fInA, fOutA)));
@@ -3109,7 +3109,7 @@
       var sc = smokes[sm];
       var sx = rc.SX(sc.x), sy = rc.SY(sc.y);
       var sr2 = (sc.r || 2.6) * S;
-      var el = (sc.dur || 7.0) - sc.t;
+      var el = (sc.dur || 8.0) - sc.t;
       var inK = Math.max(0.2, Math.min(1, el / Math.max(0.1, sc.fadeIn || 0.5)));
       var outK = Math.max(0, Math.min(1, sc.t / Math.max(0.1, sc.fadeOut || 0.9)));
       var alphaS = Math.min(inK, outK);

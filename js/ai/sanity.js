@@ -1644,12 +1644,13 @@
       teamSize: 7,
       winScore: 150,                 /* 先到 150 分直接胜 */
       durSec: 480,                   /* 保底 8 分钟；到点分高者胜，平分骤死（下一分获胜） */
-      hotspotPool: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse'],
-      hotspotPick: 4,                /* 开局 6 抽 4、排成一条固定路线，整局按 1→2→3→4→1 循环 */
+      hotspotPool: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
+      hotspotPick: 4,                /* 开局 7 抽 4、排成一条固定路线，整局按 1→2→3→4→1 循环 */
       hotspotSec: 60,                /* 单个热点持续 60s，同一时刻只有 1 个激活 */
       hotspotWarnSec: 10,            /* 最后 10s 预告下一个热点（HUD + 世界整舱虚线预览） */
-      /* 路线禁令：优活复活区所在舱不许紧跟在后面，且防止医疗间↔军械库、娱乐室↔军械库紧邻扎堆 */
-      routeBans: [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory']],
+      /* 路线禁令：优/劣活复活区所在舱不许紧跟在后面，且防止医疗间↔军械库、娱乐室↔军械库紧邻扎堆；
+         气闸（2026-12-27 加入候选池）：优活在生态舱、劣活在医疗间，两者均不许紧跟气闸之后 */
+      routeBans: [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory'], ['airlock', 'ecosys'], ['airlock', 'med']],
       /* 东南角三点组：建路线时优先避免三点连续扎堆 */
       seCluster: ['med', 'armory', 'fun'],
       /* 热点区域（2026-12-23 升级为贴合舱室轮廓与掩体群的多边形 poly，避免矩形拦腰割裂掩体或悬在空廊）。 */
@@ -1660,6 +1661,7 @@
         fun:       { poly: [[95.2, 50.2], [109.4, 50.2], [109.4, 52.4], [102.2, 55.2], [102.2, 57.6], [95.2, 57.6]] },                          /* 街机×3+高凳×3+点唱机+娱乐桌 */
         ecosys:    { poly: [[28.4, 49.2], [39.6, 49.2], [41.6, 55.4], [41.6, 61.8], [26.4, 61.8], [26.4, 55.4]] },                              /* 氧柱×2+巨树×2+培养罐×2 */
         warehouse: { poly: [[35.5, 4.7], [48.8, 4.7], [48.8, 12.2], [35.5, 12.2], [34.2, 9.6], [34.2, 7.4]] },                                  /* 货架①-④+托盘×3 */
+        airlock:   { poly: [[30.6, 80.2], [38.0, 80.2], [38.0, 78.4], [41.2, 78.4], [42.4, 80.2], [42.4, 85.2], [40.8, 85.9], [31.3, 85.9], [29.4, 84.0], [29.4, 80.6]] }, /* 气闸外门+气压罐组；顶部凹口让开生态舱门洞，下缘斜切避开门旁管道口（(31.5,86.5) 距区缘 0.6 格） */
       },
       scorePerSec: 1,                /* 纯血计分：独占热点区域内固定 1 分/秒，与人数无关；争夺/无人 0 */
       siteScorePerTeamPoint: 2,      /* 站点分权重抬高（2026-12-23）：队伍每 +1 分，在点存活队员个人总分 +2（站点分计数仍 +1） */
@@ -1681,6 +1683,7 @@
         fun:       { good: { room: 'armory',  x: 100.8, y: 67.6, r: 2.4 }, bad: { room: 'cam',       x: 99.0,  y: 34.4, r: 2.4 } },
         ecosys:    { good: { room: 'power',   x: 54.0,  y: 52.8, r: 2.4 }, bad: { room: 'engine',    x: 3.0,   y: 46.6, r: 2.4 } },
         warehouse: { good: { room: 'warehouse', x: 72.5, y: 12.0, r: 2.4 }, bad: { room: 'bridge',  x: 35.5,  y: 29.0, r: 2.4 } },
+        airlock:   { good: { room: 'ecosys', x: 35.0,  y: 60.0, r: 2.4 }, bad: { room: 'med',     x: 70.5,  y: 83.5, r: 2.4 } }, /* 优活生态舱南口 / 劣活医疗间西侧，距全管道≥6格 */
       },
       /* 开局双生点（2026-12-24 用户裁定：开局不再分优/劣）：
          每个热点一对到首点 A* 步行距离相等（|Δ| ≤ 1.5 格）、分处两个方向、互不可见的出生区；
@@ -1693,6 +1696,7 @@
         fun:       { A: { room: 'cam',       x: 102.9, y: 30.3, r: 2.6 }, B: { room: 'armory',  x: 98.7, y: 75.9, r: 2.6 } },
         ecosys:    { A: { room: 'engine',    x: 10.5,  y: 48.3, r: 2.6 }, B: { room: 'power',   x: 59.1, y: 52.5, r: 2.6 } },
         warehouse: { A: { room: 'warehouse', x: 66.9,  y: 12.9, r: 2.6 }, B: { room: 'bridge',  x: 34.5, y: 32.7, r: 2.6 } },
+        airlock:   { A: { room: 'med',       x: 68.5,  y: 83.0, r: 2.6 }, B: { room: 'ecosys', x: 34.0, y: 49.0, r: 2.6 } }, /* 医疗间西口 / 生态舱中上部，到气闸锚点步行差 <0.5 格、夹角约 94° */
       },
       openPrepSec: 3.0,              /* 开局准备期（秒）：双方停在出生区原地待命，热点不计时、不计分 */
       spawnSafeDist: 6,              /* 复活落点离任意存活敌人的直线距离下限（> 手电锥 5.5 / 异形近身圆 4.0） */
@@ -1770,7 +1774,7 @@
     },
     escort: {
       durSec: 240,
-      vipHp: 2500,               /* 博士连续血（标准船员 100 HP × 25，与旧 50/2 完全等比） */
+      vipHp: 2000,               /* 博士连续血（标准船员 100 HP × 20；2026-12-27 由 2500 下调） */
       vipKnifeDmg: 50,
       vipBulletDmg: 50,          /* 伏击手子弹对博士伤害（50 枪倒，与旧完全等比） */
       bulletDmg: 50,             /* 护卫/伏击枪伤 50（2 枪倒） */
@@ -1797,14 +1801,14 @@
       vipBurstCount: 8,
       vipBurstInterval: 0.22,
       vipBurstCD: 15,
-      vipBurstResetHp: 1500,     /* 60% 血量重置扫射（旧 30/50） */
+      vipBurstResetHp: 1000,     /* 血量首次跌破 1000 立刻刷新扫射冷却（旧 30/50；2026-12-27 由 1500 下调，总血 2000 时相当于 50%） */
       vipBurstRange: 6.5,
       vipBurstMinAmbush: 2,
       vipBurstFullCircle: true,
       medHealTickSec: 0.2,       /* 医疗间固定 0.2s 整数 tick 回血 */
       medHealPhase1Sec: 5,
       medHealPhase1Rate: 50,     /* 医疗间前 5s 每秒 +50 HP（+250） */
-      medHealPhase2Rate: 100,    /* 医疗间后 5s 每秒 +100 HP（+500，总计 +750 = 30%） */
+      medHealPhase2Rate: 100,    /* 医疗间后 5s 每秒 +100 HP（+500，总计 +750，总血 2000 时约 37.5%） */
       medHealSec: 10,
       medEnterInvulnSec: 2.0,
       medbotHp: 2,
@@ -2047,7 +2051,7 @@
       max: 1, regenSec: 16.0, chargeSec: 0.85,
       minDist: 1.4, maxDist: 8.5, fuseSec: 0.05,
       radius: 2.35,                    /* 地面火圈半径（贴近手雷 2.5 / 烟雾 2.6，视觉与伤害范围一致） */
-      durSec: 4.5,                     /* 持续 4.5 秒，短促封区 */
+      durSec: 5.5,                     /* 持续 5.5 秒，短促封区（2026-12-27 由 4.5 加强 +1s） */
       tickSec: 0.25,                   /* 固定 0.25s 整数 DoT 结算 */
       dmgPerTick: 8,                   /* 32 HP/s，走过吃 16-24 伤，死站 3.25s 烧倒 */
       assets: { sprite: 'assets/molotov-sprite.webp', effectSheet: 'assets/molotov-fire-sheet.webp' },
@@ -2057,7 +2061,7 @@
       max: 1, regenSec: 15.0, chargeSec: 0.85,
       minDist: 1.4, maxDist: 9.5, fuseSec: 0.35,
       radius: 2.6,                     /* 烟雾半径 */
-      durSec: 7.0,                     /* 展开+浓烟+逐渐消散总时长 */
+      durSec: 8.0,                     /* 展开+浓烟+逐渐消散总时长（2026-12-27 由 7.0 加强 +1s） */
       fadeInSec: 0.6,
       fadeOutSec: 1.8,                 /* 最后 1.8s 平滑逐渐消散 */
       closeSeeR: 1.35,                 /* 贴脸 ≤1.35 格仍可互见 */

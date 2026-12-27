@@ -10,6 +10,24 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 燃烧弹/烟雾弹时长 +1s 与博士扫射刷新阈值 1500→1000] — 2026-12-27
+
+- **本批改动**：
+  1. **投掷物加强**（`js/ai/sanity.js` `THROWABLES`、`js/modes/control.js` 兜底默认值与注释）：燃烧弹 `molotov.durSec` 4.5 → **5.5**（火圈持续 +1s）；烟雾弹 `smoke.durSec` 7.0 → **8.0**（展开+浓烟+消散总时长 +1s，`fadeOutSec` 1.8 不变）；控场内 `4.5 / 7.0` 的兜底回退值与渲染/伤害计时注释同步为 `5.5 / 8.0`。
+  2. **护送 VIP 博士扫射刷新阈值**（`js/ai/sanity.js` `MODES_EXT.escort.vipBurstResetHp`、`js/modes/escort.js` 注释）：**1500 → 1000**（总血 2000 的 50%）；总血 `vipHp: 2000`、单发 `vipBulletDmg` 等其余数值不变。
+  3. `index.html` 的 `sanity.js?v=` 缓存号更新为 `20261227b`。
+- **读数变化**（2026-12-27 · 实跑）：`node --check js/ai/sanity.js / js/modes/control.js / js/modes/escort.js` 通过；无头浏览器实跑：`THROWABLES.molotov.durSec=5.5`、`smoke.durSec=8.0`、`escort.vipBurstResetHp=1000`、`vipHp=2000`；控制模式仿真实抓生成物：火圈 `firePools[].dur=5.50`（1 个样本）、烟雾云 `smokeClouds[].dur=8.00`（2 个样本），0 pageerror；`node tests/smoke-modes.cjs` **PASS 48 / FAIL 0**；`npm run t3:check` **PASS 9 / WARN 3 / FAIL 0**（存量 C5 与地图导出 C7a/C7b 漂移）。
+- **下一批立项依据**：观察燃烧弹封区 5.5s 与烟雾弹遮蔽 8s 在热点争夺的封路/转点时长是否过强；如需回调优先调 `THROWABLES.molotov.durSec` / `THROWABLES.smoke.durSec`，并同步 `control.js` 回退值。
+
+## [未发布 · 护送博士血量 2500→2000 与热点加入气闸] — 2026-12-27
+
+- **本批改动**：
+  1. **护送 VIP 博士血量 2500 → 2000**（`js/ai/sanity.js` `MODES_EXT.escort.vipHp`；`js/modes/escort.js` 两处 2500 回退默认值同步 2000 并修正过期注释）：只下调总血上限；`vipBurstResetHp` 1500、医疗回血 +750 等派生阈值保持原值，注释按 2000 总血同步标注（75% / 约 37.5%）。
+  2. **热点争夺候选池加入气闸**（`js/ai/sanity.js` `MODES_EXT.control`、`js/modes/control.js` 兜底默认值、`js/ui/home.js` 模式说明与规则文案、`index.html` 的 `sanity.js` / `home.js` 缓存号）：`hotspotPool` 6 → 7 舱（新增 `airlock`），仍为开局 7 抽 4 固定路线；新增 `zones.airlock`（贴合气闸外门与气压罐组，顶部凹口让开生态舱门洞，下缘斜切避开门旁管道口，管道距区缘 0.6 格）、`spawns.airlock`（优活生态舱南口 35,60 / 劣活医疗间西侧 70.5,83.5，劣活距全管道 6.22 格、与优活夹角 95°）、`openSpawns.airlock`（医疗间西口 68.5,83 / 生态舱中上部 34,49，到气闸锚点步行差 ≤0.5 格、夹角 95°）；`routeBans` 补 `airlock→ecosys`、`airlock→med`。
+  3. **门禁补强**（`tests/smoke-modes.cjs`）：新增「热点候选池每舱均配对区域/优劣复活区/开局双生点」断言，防后续加池漏配。
+- **读数变化**（2026-12-27 · 实跑）：`node --check` 4 个改动 JS 通过；`node tests/smoke-modes.cjs` **PASS 48 / FAIL 0**（气闸优劣活夹角 95°、开局双生点步行差 0.2 格、候选池 7 舱配置齐全）；气闸首点实跑（seed 777002，路线 airlock→bridge→armory→fun）：准备期 7+7 人分居医疗间/生态舱双生圈，12s 时 2 人站入气闸热点区、5 人在气闸舱内、红队 9.3 分，65s 正常轮换至 bridge，0 pageerror；阵亡复活定向抓帧：蓝队落入优活生态舱圈（距圈心 2.04 / 1.84 格）、红队落入劣活医疗间圈（2.33 / 2.12 格）；300 seed 路线统计：含气闸 178/300、首位 41/300、4 舱无重复、禁令违例 0；`npm run e2e` **3/3 阶段通过**（plate:check 0 错误、ui-e2e **61 通过 / 0 失败**、smoke-modes PASS）；`npm run t3:check` **PASS 9 / WARN 3 / FAIL 0**（仅存量 C5 与地图导出 C7a/C7b 漂移）；`npm run ci:gate` 存量红未变：test-v3 36 FAIL 后于药柜维修处超时未产出汇总行（`tests/_gate-ci.log` 留档），失败项均属经典/展示层存量，与本次改动无关。
+- **下一批立项依据**：观察气闸热点实战进点路线与优/劣复活节奏；如需给医疗间西侧劣活区留更多净空，可微调 `spawns.airlock.bad` 与 `openSpawns.airlock.A`。
+
 ## [未发布 · 全模式 3 秒准备期与 1–5 槽位栏冷却计数] — 2026-12-24
 
 - **本批改动**：

@@ -881,7 +881,7 @@
       const burstFull = cfg.vipBurstFullCircle !== false;
       if ((vip._vipBurstCD || 0) > 0) vip._vipBurstCD = Math.max(0, vip._vipBurstCD - dt);
 
-      // 首次血量低于 30 时立刻刷新反击冷却
+      // 首次血量跌破配置阈值（vipBurstResetHp，现 1000）时立刻刷新反击冷却
       if (!st.vipBurstResetDone && (vip._extHp | 0) < burstResetHp) {
         st.vipBurstResetDone = true;
         vip._vipBurstCD = 0;
@@ -1049,7 +1049,7 @@
             const p1Rate = cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 50;
             const p2Rate = cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 100;
             const tickSec = cfg.medHealTickSec != null ? cfg.medHealTickSec : 0.2;
-            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 2500);
+            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 2000);
 
             const prevEl = st.medHealElapsed || 0;
             const nextEl = Math.min(totalHealSec, prevEl + dt);
@@ -2002,7 +2002,7 @@
           if (canShow) {
             const vx = SX(vrx);
             const vy = SY(vry) - 1.75 * VIEW.s;
-            const hpMax = Math.max(1, Math.round(vip._extHpMax || cfg.vipHp || 2500));
+            const hpMax = Math.max(1, Math.round(vip._extHpMax || cfg.vipHp || 2000));
             const hpCur = (global.SKSanity && global.SKSanity.hpClamp)
               ? global.SKSanity.hpClamp(vip._extHp == null ? hpMax : vip._extHp, hpMax)
               : Math.max(0, Math.min(hpMax, Math.round(vip._extHp || 0)));
