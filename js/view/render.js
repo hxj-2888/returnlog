@@ -56,7 +56,8 @@
        贴图没加载完时退回老 cozy 平铺，保证首帧不空。 */
     function drawLegacyMap(){
       for(const c of M.corridors){
-        ctx.strokeStyle='#1A2029';ctx.lineWidth=CW*VIEW.s;ctx.lineCap='butt';ctx.lineJoin='round';
+        const cw=(c.w||CW);
+        ctx.strokeStyle='#1A2029';ctx.lineWidth=cw*VIEW.s;ctx.lineCap='butt';ctx.lineJoin='round';
         ctx.beginPath();c.pts.forEach((p,i)=>i?ctx.lineTo(SX(p[0]),SY(p[1])):ctx.moveTo(SX(p[0]),SY(p[1])));ctx.stroke();
         ctx.strokeStyle='#2A323E';ctx.lineWidth=1;
         ctx.beginPath();c.pts.forEach((p,i)=>i?ctx.lineTo(SX(p[0]),SY(p[1])):ctx.moveTo(SX(p[0]),SY(p[1])));ctx.stroke();
@@ -1791,6 +1792,87 @@
       im.src='assets/scene/v4/space-bg.webp';
       return im;
     })();
+    /* 走廊随机掩体墙贴图预加载（优先同源阻断墙 corr-bulkhead.webp，兼容旧 4 向 h/v/d1/d2 + 1/2/3 回退） */
+    const CORR_WALL_IMGS=(function(){
+      if(typeof Image==='undefined')return {};
+      const out={};
+      const bh=new Image();
+      bh.src='assets/scene/v4/facility/corr-bulkhead.webp';
+      out.bulkhead=bh;
+      for(const k of ['h','v','d1','d2',1,2,3]){
+        const im=new Image();
+        im.src='assets/scene/v4/facility/corr-wall-'+k+'.webp';
+        out[k]=im;
+      }
+      return out;
+    })();
+    /* 掩体与走廊墙的快速射线检测 + 烟雾/火圈可见多边形裁剪（与 @combat-physics 遮挡规则一致） */
+    const _WALKABLE_COVER={rug:1,carpet:1,pond:1,floor:1,mat:1,grate:1};
+    function _rayHitsAABB(x0,y0,x1,y1,rx,ry,rw,rh){
+      const dx=x1-x0, dy=y1-y0;
+      let tmin=0, tmax=1;
+      if(Math.abs(dx)<1e-8){
+        if(x0<rx||x0>rx+rw)return false;
+      }else{
+        let t1=(rx-x0)/dx, t2=(rx+rw-x0)/dx;
+        if(t1>t2){const tmp=t1;t1=t2;t2=tmp;}
+        if(t1>tmin)tmin=t1;
+        if(t2<tmax)tmax=t2;
+        if(tmin>tmax)return false;
+      }
+      if(Math.abs(dy)<1e-8){
+        if(y0<ry||y0>ry+rh)return false;
+      }else{
+        let t1=(ry-y0)/dy, t2=(ry+rh-y0)/dy;
+        if(t1>t2){const tmp=t1;t1=t2;t2=tmp;}
+        if(t1>tmin)tmin=t1;
+        if(t2<tmax)tmax=t2;
+        if(tmin>tmax)return false;
+      }
+      return tmin<=tmax&&tmax>=0&&tmin<=1;
+    }
+    function _coverBlocksRay(x0,y0,x1,y1){
+      if(G&&typeof G.coverBlocksRay==='function')return !!G.coverBlocksRay(x0,y0,x1,y1);
+      if(M&&M.cover){
+        for(let i=0;i<M.cover.length;i++){
+          const c=M.cover[i];
+          if(!c||_WALKABLE_COVER[c.kind]||c.walkable)continue;
+          if(_rayHitsAABB(x0,y0,x1,y1,c.x,c.y,c.w,c.h))return true;
+        }
+      }
+      const cw=(global.SKCorridorCover&&SKCorridorCover.getWalls)?SKCorridorCover.getWalls():null;
+      if(cw&&cw.length){
+        for(let i=0;i<cw.length;i++){
+          const w=cw[i];
+          if(_rayHitsAABB(x0,y0,x1,y1,w.x,w.y,w.w,w.h))return true;
+        }
+      }
+      return false;
+    }
+    function clipZoneByCover(targetCtx,wx,wy,wr){
+      const c=targetCtx||ctx;
+      const rad=Math.max(0.2,Number(wr)||2.4);
+      const N=64;
+      const step=Math.max(0.14,rad/18);
+      c.beginPath();
+      for(let i=0;i<N;i++){
+        const ang=(i/N)*Math.PI*2;
+        const ca=Math.cos(ang), sa=Math.sin(ang);
+        let hitT=rad;
+        for(let t=step;t<=rad+1e-4;t+=step){
+          const tt=Math.min(rad,t);
+          const px=wx+ca*tt, py=wy+sa*tt;
+          if((losWalls&&!losWalls(wx,wy,px,py))||_coverBlocksRay(wx,wy,px,py)){
+            hitT=Math.max(0.08,tt-step*0.45);
+            break;
+          }
+        }
+        const sx=SX(wx+ca*hitT), sy=SY(wy+sa*hitT);
+        if(i===0)c.moveTo(sx,sy); else c.lineTo(sx,sy);
+      }
+      c.closePath();
+      c.clip();
+    }
     function tintedSheet(im){
       if(!im||!im.src)return null;
       const hit=TINT_SHEETS[im.src];
@@ -1847,16 +1929,8 @@
       }
       const me=G.me;
       const base=rtImg('base');
-      const hull=rtImg('hull');
-      if(global.SKHullBg&&SKHullBg.drawCouplingFrame){
-        SKHullBg.drawCouplingFrame(ctx,{mapData:M,sx:SX,sy:SY,scale:VIEW.s,blackout:G.lightState===2});
-      }
-      if(mapReady(hull)){
-        ctx.drawImage(hull,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
-        if(G.lightState===2){ctx.fillStyle='rgba(4,7,11,.45)';ctx.fillRect(SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);}
-      }
       if(mapReady(base)){
-        /* 精确裁剪 11 舱室多边形与走廊（两端延伸杜绝接缝），使船体外部纯黑区透出深空与外装甲背景 */
+        /* 精确裁剪 11 舱室多边形 + 原装 Blender 12° 真 3D 走廊（两端延伸 1.1 格与顺时针绕序防裁空），外部直接透出 space-bg.webp */
         ctx.save();
         ctx.beginPath();
         const pad=0.58;
@@ -1870,8 +1944,9 @@
           }
           ctx.closePath();
         }
-        const cwHalf=((M.scale&&M.scale.corridor_w)||3.2)*0.5+0.48;
+        const defCW=(M.scale&&M.scale.corridor_w)||3.2;
         for(const c of M.corridors){
+          const cwHalf=(c.w||defCW)*0.5+0.48;
           const pts=c.pts;
           for(let pj=0;pj<pts.length-1;pj++){
             const a=pts[pj], b=pts[pj+1];
@@ -1920,30 +1995,12 @@
       drawPipes(T);
       drawReqTable(T);
       drawDoors(T);
-      /* R4 弹孔贴花层：绘制在地板/门之后、角色之前，按可见性裁剪；5 秒寿命内随时间线性淡出，到时移除 */
-      if(G.decals&&G.decals.length){
-        for(let di=G.decals.length-1;di>=0;di--){
-          const dc=G.decals[di];
-          dc.t-=d;
-          if(dc.t<=0){G.decals.splice(di,1);continue;}
-          if(!visibleAt(dc.x,dc.y))continue;
-          const imD=IMG['fx_decal_'+dc.mat]||IMG['fx_decal_steel'];
-          const al=Math.max(0,Math.min(1,dc.t/(dc.dur||5)));
-          const sz=0.56*VIEW.s;
-          ctx.save();
-          ctx.globalCompositeOperation='source-over';
-          ctx.globalAlpha=al*0.92;
-          ctx.translate(SX(dc.x),SY(dc.y));
-          ctx.rotate(dc.ang||0);
-          if(ready(imD)){
-            ctx.drawImage(imD,-sz/2,-sz/2,sz,sz);
-          }else{
-            ctx.fillStyle=dc.mat==='glass'?'rgba(210,224,234,.75)':(dc.mat==='wood'?'rgba(90,62,36,.85)':'rgba(20,24,30,.85)');
-            ctx.beginPath();ctx.arc(0,0,sz*0.22,0,7);ctx.fill();
-          }
-          ctx.restore();
-        }
+      /* 走廊每局随机掩体墙（绘制在地板/门之后、角色之前；无 getImageData） */
+      if(global.SKCorridorCover&&SKCorridorCover.draw){
+        SKCorridorCover.draw(ctx,SX,SY,VIEW.s,CORR_WALL_IMGS);
       }
+      /* 不再绘制持久弹孔贴花（瞬态 wallImpact 命中特效仍由 drawFx 完整渲染） */
+      if(G.decals&&G.decals.length)G.decals.length=0;
       /* R3 角色纯表现计时统一步进（受击闪白 / 倒地动画） */
       if(G.agents){
         for(let ai=0;ai<G.agents.length;ai++){
@@ -2170,17 +2227,18 @@
         const im=IMG['cr_'+((a.i%15)+1)];
         const off=actOffset(a);
         const acting=a.act&&(a.act.kind==='stab'||a.act.kind==='shoot');
-        /* 阵营/敌我脚底光环（底影由物理光照引擎 SKPbrLight 统一负责，避免叠双层硬黑圆） */
+        /* 阵营/敌我脚底光环（严格对齐物理碰撞半径 R = 0.30 格，脚底中心与物理坐标 (ax, ay) 精准重合） */
+        const _agentR=(global.SKGeo&&global.SKGeo.AGENT_R)||0.30;
         ctx.save();
         if(!(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew)){
           ctx.fillStyle='rgba(0,0,0,.34)';
-          ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),0.42*VIEW.s,0.15*VIEW.s,0,0,7);ctx.fill();
+          ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),_agentR*VIEW.s,_agentR*0.44*VIEW.s,0,0,7);ctx.fill();
         }
         {
           const iff=iffOf(a);
           if(iff&&iff.ring&&(G.brawlMode||G.extMode||iff.kind==='me'||iff.kind==='mate')){
             const pulse=(iff.kind==='foe'||iff.kind==='vip')?(1+0.07*Math.sin(T*6+a.i)):1;
-            const rx=0.52*VIEW.s*pulse, ry=0.21*VIEW.s*pulse;
+            const rx=(_agentR+0.06)*VIEW.s*pulse, ry=(_agentR*0.48+0.02)*VIEW.s*pulse;
             ctx.strokeStyle=iff.ring;
             ctx.lineWidth=(iff.kind==='vip'||iff.kind==='me')?2.2:1.9;
             ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),rx,ry,0,0,7);ctx.stroke();
@@ -2203,7 +2261,7 @@
           const bob=(a.doing>0?Math.sin(T*11)*0.018*VIEW.s:0)-(a.moving?walkStride*0.03*VIEW.s:0);
           const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0);
           const dx=footX-w/2;
-          const dy=footY-h*0.86+bob;
+          const dy=footY-h*0.90+bob;
           if(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew){
             const isBo=!!(G.sab&&G.sab.kind==='blackout');
             const aRoom=M.rooms&&M.rooms.find(r=>ax>=r.rect[0]&&ax<=r.rect[0]+r.rect[2]&&ay>=r.rect[1]&&ay<=r.rect[1]+r.rect[3]);
@@ -2212,7 +2270,7 @@
             SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
               scale:VIEW.s, cols:cols, wx:ax, wy:ay,
               mapData:M, litMap:G.lit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
-              bob:bob, stride:walkStride, aoRadius:0.34*VIEW.s, shadowAlpha:0.52,
+              bob:bob, stride:walkStride, aoRadius:_agentR*VIEW.s, shadowAlpha:0.52,
               hitFlash:(a._hitFlashT>0?Math.min(1,a._hitFlashT/0.14):0)
             });
           }else{
@@ -2490,8 +2548,11 @@
           ctx.lineWidth=1.6;
           ctx.beginPath();ctx.arc(SX(ax),SY(ay),23,0,7);ctx.stroke();
         }
-        if(a===me&&!G.spectMode){ctx.strokeStyle='rgba(240,198,116,.7)';ctx.lineWidth=1.4;
-          ctx.beginPath();ctx.arc(SX(ax),SY(ay),11,0,7);ctx.stroke();}
+        if(a===me&&!G.spectMode){
+          const _meR=(global.SKGeo&&global.SKGeo.AGENT_R)||0.30;
+          ctx.strokeStyle='rgba(240,198,116,.7)';ctx.lineWidth=1.4;
+          ctx.beginPath();ctx.ellipse(SX(ax),SY(ay),_meR*VIEW.s,_meR*0.46*VIEW.s,0,0,7);ctx.stroke();
+        }
         if(G.brawlMode&&a.alien&&a._knifeCharge&&!a._knifeCharge.fired&&a._knifeCharge.charging!==false){
           const pct=Math.min(1,(a._knifeCharge.t||0)/1.5);
           const bx=SX(ax)-17, by=SY(ay)-46;
@@ -2648,6 +2709,7 @@
           }
         }
       }
+      if (global.SKPlayerCdRings && G.me && !G.spectMode && !G.designMode) global.SKPlayerCdRings.draw(ctx, G, G.me, SX(ixOf(G.me)), SY(iyOf(G.me)), VIEW.s, T);
       /* 内鬼复活预计位置（2026-12-19 用户裁定）：倒地等待复活的期间，在预定复活点画红圈 + 倒计时 */
       if(G.brawlMode&&!G.spectMode&&G.agents){
         for(const a of G.agents){
@@ -2813,11 +2875,11 @@
         ctx.lineWidth=1.4;
         ctx.beginPath();ctx.moveTo(SX(a.x),SY(a.y));ctx.lineTo(SX(bp[0]),SY(bp[1]));ctx.stroke();ctx.restore();
       }
-      // 扩展模式世界层叠加（迷雾之下：热点圈、撤离区、护送路径、物资箱等）
+      // 扩展模式世界层叠加（迷雾之下：热点圈、撤离区、护送路径、物资箱、掩体裁剪烟雾/火圈等）
       if (G.extMode && global.SKModes) {
         const _mImpl = global.SKModes.get(G.extMode);
         if (_mImpl && _mImpl.drawOverlay) {
-          try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById, free: (typeof free==='function'?free:R.free), doorBlockedSegment: (typeof doorBlockedSegment==='function'?doorBlockedSegment:R.doorBlockedSegment) }, 'world', T); } catch (_) {}
+          try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById, free: (typeof free==='function'?free:R.free), doorBlockedSegment: (typeof doorBlockedSegment==='function'?doorBlockedSegment:R.doorBlockedSegment), coverBlocksRay: _coverBlocksRay, clipZoneByCover: clipZoneByCover }, 'world', T); } catch (_) {}
         }
       }
       drawFog();
@@ -3136,7 +3198,7 @@
           ctx.textAlign='center';
           if(_mToast) ctx.fillText(G.msg,innerWidth/2,52,Math.max(220,innerWidth-360));
           else if(G.extMode==='control') ctx.fillText(G.msg,innerWidth/2,Math.max(120,innerHeight-114)); /* 让出底部 1–5 槽位栏，且低于热点区名标签 */
-          else ctx.fillText(G.msg,innerWidth/2,innerHeight-56);
+          else ctx.fillText(G.msg,innerWidth/2,innerHeight-92);
         }}
       /* 所有模式通用开局准备期倒计时（热点模式有自己的面板提示行，prepT=0 不重复绘制） */
       if(G.prepT>0){
@@ -3411,10 +3473,11 @@
       for(let gy=10;gy<M.bounds.h;gy+=10){
         c.beginPath();c.moveTo(x,my+gy*k);c.lineTo(x+w,my+gy*k);c.stroke();
       }
-      /* 通道：先粗后细，像参考图里的浅灰走廊 */
+      /* 通道：先粗后细，按每条走廊实际宽度 c.w 绘制 */
       for(const cor of M.corridors){
+        const cw=cor.w||CW;
         c.strokeStyle=G.corrLit?'rgba(176,192,208,.42)':'rgba(92,104,118,.30)';
-        c.lineWidth=Math.max(3,CW*k*.92);c.lineCap='butt';c.lineJoin='round';
+        c.lineWidth=Math.max(3,cw*k*.92);c.lineCap='butt';c.lineJoin='round';
         c.beginPath();cor.pts.forEach((p,i)=>i?c.lineTo(x+p[0]*k,my+p[1]*k):c.moveTo(x+p[0]*k,my+p[1]*k));c.stroke();
         c.strokeStyle=G.corrLit?'rgba(220,234,246,.55)':'rgba(130,142,156,.22)';
         c.lineWidth=1;
@@ -3669,7 +3732,7 @@
         o.beginPath();r.poly.forEach((p,i)=>i?o.lineTo(SX(p[0]),SY(p[1])):o.moveTo(SX(p[0]),SY(p[1])));o.closePath();o.fill();
         for(const c of M.corridors){
           if((c.a===r.id||c.b===r.id)&&G.corrLit){
-            o.strokeStyle='#000';o.lineWidth=CW*VIEW.s;o.lineCap='butt';
+            o.strokeStyle='#000';o.lineWidth=(c.w||CW)*VIEW.s;o.lineCap='butt';
             o.beginPath();c.pts.forEach((p,i)=>i?o.lineTo(SX(p[0]),SY(p[1])):o.moveTo(SX(p[0]),SY(p[1])));o.stroke();
           }
         }
@@ -3678,7 +3741,7 @@
          不再只给自己脚下点一盏 4.6 格的小灯。 */
       const meCorr=!r&&G.corrLit?inCorr(me.x,me.y):null;
       if(meCorr){
-        o.strokeStyle='#000';o.lineWidth=CW*VIEW.s;o.lineCap='butt';
+        o.strokeStyle='#000';o.lineWidth=(meCorr.w||CW)*VIEW.s;o.lineCap='butt';
         o.beginPath();meCorr.pts.forEach((p,i)=>i?o.lineTo(SX(p[0]),SY(p[1])):o.moveTo(SX(p[0]),SY(p[1])));o.stroke();
       }
       /* 视野孔：手电锥（人与异形同款 7 格 / 60°）+ 近身感知圈
@@ -3740,8 +3803,8 @@
         }
       }
       _BO_CORR_STRIPS=[];
-      const halfOff=CW/2-0.45;
       for(const c of (M.corridors||[])){
+        const halfOff=(c.w||CW)/2-0.45;
         const pts=c.pts||[];
         for(let j=0;j<pts.length-1;j++){
           const x0=pts[j][0], y0=pts[j][1], x1=pts[j+1][0], y1=pts[j+1][1];

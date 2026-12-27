@@ -32,14 +32,78 @@
   #hud b{color:#E0B66E;font-weight:500}
   #bar{height:6px;background:#2B333E;border-radius:0;margin:5px 0 7px;overflow:hidden}
   #bar i{display:block;height:100%;background:linear-gradient(90deg,#B88B4A,#E2AE55);width:0}
-  #tip{position:fixed;left:14px;bottom:12px;font-size:12px;color:#F3DFB8;line-height:1.7;
-    background:linear-gradient(90deg,rgba(42,30,16,.95),rgba(17,21,28,.92));
-    border:1px solid #B88B4A;border-left:4px solid #E2AE55;border-radius:2px;
-    padding:7px 12px 7px 10px;box-shadow:0 4px 18px rgba(0,0,0,.55);
-    max-width:calc(100vw - 420px);text-shadow:0 1px 2px rgba(0,0,0,.7)}
-  #tip::before{content:"操作";display:inline-block;margin-right:8px;padding:0 6px;
-    background:#E2AE55;color:#0C0E12;border-radius:0;font-weight:700;font-size:11px;
-    letter-spacing:1px;vertical-align:1px}
+  #tip{display:none !important}
+  /* 底部居中工业战术技能与状态栏（挂载 status-hud-plate.webp 美术底板 + cd-ring-frame.webp 槽位环框） */
+  #tac-hud{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;
+    display:flex;align-items:stretch;gap:10px;padding:7px 12px;
+    background:url('assets/ui/status-hud-plate.webp') center/100% 100% no-repeat,linear-gradient(180deg,rgba(17,21,28,.95),rgba(10,13,18,.97));
+    background-size:100% 100%,100% 100%;
+    border:1px solid #5C4321;border-top:2px solid #B88B4A;border-radius:2px;
+    box-shadow:0 8px 24px rgba(5,7,10,.78);pointer-events:none;user-select:none}
+  #tac-hud.hide{display:none}
+  html[data-mobile="1"] #tac-hud{display:none !important}
+  .tac-vitals{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:118px;padding-right:2px}
+  .tac-hp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;line-height:1}
+  .tac-hp-lbl{color:#9AA6B4;letter-spacing:1px;font-weight:600;font-size:10px}
+  .tac-hp-val{color:#E0B66E;font:700 11.5px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .tac-hp-val.danger{color:#E06055}
+  .tac-hp-pips{display:flex;gap:3px;height:6px}
+  .tac-hp-pip{flex:1;min-width:10px;background:#2B333E;border:1px solid #3C4654}
+  .tac-hp-pip.on{background:#C8A252;border-color:#E0B66E}
+  .tac-hp-pip.low{background:#C9443A;border-color:#E06055}
+  .tac-res-row{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#9CA3AF;line-height:1}
+  .tac-res-item{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+  .tac-res-item b{color:#E5E7EB;font:700 11px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .tac-res-item.ammo b{color:#E0B66E}
+  .tac-res-item.med b{color:#C8D8A8}
+  .tac-res-item.qual b{color:#CBD5E1}
+  .tac-sep{width:1px;background:#2B333E;align-self:stretch;margin:2px 0}
+  .tac-slots{display:flex;align-items:center;gap:6px}
+  .tac-slot{position:relative;width:54px;height:54px;box-sizing:border-box;
+    background:url('assets/ui/cd-ring-frame.webp') center/100% 100% no-repeat,#151A22;
+    background-size:100% 100%;
+    border:1px solid #2B333E;border-radius:2px;overflow:hidden;
+    display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .tac-slot.ready{border-color:#D4A862;box-shadow:inset 0 0 0 1px rgba(212,168,98,.22)}
+  .tac-slot.active{border-color:#F0C674;box-shadow:inset 0 0 0 1px rgba(240,198,116,.52),0 0 8px rgba(212,168,98,.28)}
+  .tac-slot.cooling{border-color:#5A6675}
+  .tac-slot.empty{border-color:#2B333E;opacity:.52}
+  .tac-key{position:absolute;left:2px;top:2px;z-index:4;padding:1px 3px;
+    background:rgba(7,9,12,.88);border:1px solid #2B333E;border-radius:0;
+    color:#9AA6B4;font:700 8.5px/1 ui-monospace,Consolas,monospace;letter-spacing:0}
+  .tac-slot.ready .tac-key,.tac-slot.active .tac-key{color:#E0B66E;border-color:#5C4321}
+  .tac-cnt{position:absolute;right:2px;top:2px;z-index:4;padding:1px 3px;
+    background:rgba(7,9,12,.88);color:#F3DFB8;
+    font:700 8.5px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .tac-cnt.hide{display:none}
+  .tac-ico{width:22px;height:22px;margin-top:5px;color:#CBD5E1;display:flex;align-items:center;justify-content:center}
+  .tac-slot.ready .tac-ico,.tac-slot.active .tac-ico{color:#F3DFB8}
+  .tac-ico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:square;stroke-linejoin:miter}
+  .tac-ico img{width:22px;height:22px;object-fit:contain;display:block;pointer-events:none}
+  .tac-lbl{margin-top:2px;font-size:9.5px;line-height:1;color:#9CA3AF;letter-spacing:.5px;white-space:nowrap}
+  .tac-slot.ready .tac-lbl,.tac-slot.active .tac-lbl{color:#E0B66E}
+  /* 试点模式：右侧紧凑工业积分余额与一键快捷兑换微按钮 */
+  .tac-econ{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:168px;pointer-events:auto}
+  .tac-econ.hide,.tac-sep.hide{display:none}
+  .tac-econ-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:10.5px;line-height:1}
+  .tac-econ-lbl{color:#9AA6B4;letter-spacing:.8px;font-weight:600}
+  .tac-econ-val{color:#E0B66E;font:700 12.5px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .tac-econ-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  .tac-buy-btn{padding:3px 5px;font:600 9.5px/1.15 ui-monospace,Consolas,system-ui,sans-serif;
+    background:#12161D;color:#6E7887;border:1px solid #262D38;border-radius:1px;
+    cursor:not-allowed;white-space:nowrap;text-align:center;transition:border-color .12s,background .12s,color .12s}
+  .tac-buy-btn.can-buy{background:#231B11;color:#E6C27A;border-color:#7A5B2E;cursor:pointer}
+  .tac-buy-btn.can-buy:hover{background:#322616;border-color:#D4A862;color:#FFF1CE}
+  .tac-buy-btn:disabled{opacity:.58;cursor:not-allowed}
+  /* 单顺时针扇形冷却圈（conic-gradient + 居中剩余秒数，绝不叠加第二进度条） */
+  .tac-cd-sweep{position:absolute;inset:0;z-index:2;pointer-events:none;display:none;
+    background:conic-gradient(from 0deg,rgba(7,9,12,.82) 0deg var(--cd-deg,0deg),rgba(7,9,12,0) var(--cd-deg,0deg) 360deg)}
+  .tac-cd-num{position:absolute;inset:0;z-index:3;pointer-events:none;display:none;
+    align-items:center;justify-content:center;
+    font:700 13.5px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;
+    color:#F3DFB8;text-shadow:0 1px 3px #07090C,0 0 6px rgba(7,9,12,.95)}
+  .tac-slot.cooling .tac-cd-sweep{display:block}
+  .tac-slot.cooling .tac-cd-num{display:flex}
   #tasks{margin-top:8px;border-top:1px solid #2B333E;padding-top:7px;font-size:11.5px}
   #qual-hint{color:#E0B66E;font-weight:600}
   #tasks .th{color:#9CA3AF;letter-spacing:1.5px;font-size:10.5px;margin-bottom:3px}
@@ -252,8 +316,11 @@
       font-size:11px;line-height:1.55;min-width:0;max-width:calc(100vw - 16px)}
     #tasks{margin-top:5px;padding-top:5px;font-size:10.5px;max-height:20vh;overflow-y:auto}
     #dmgline{max-width:calc(100vw - 36px);font-size:10.5px}
-    #tip{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);
-      max-width:none;font-size:11px;line-height:1.5;padding:6px 9px}
+    #tip{left:8px;right:8px;transform:none;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);
+      max-width:none;font-size:11px;line-height:1.45;padding:5px 9px}
+    #tac-hud{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);padding:5px 7px;gap:6px;max-width:calc(100vw - 16px)}
+    .tac-vitals{min-width:92px}
+    .tac-slot{width:44px;height:44px}
     .card{min-width:0;width:min(460px,92vw);max-width:94vw;padding:16px 16px}
     .card::before{margin:-16px -16px 10px}
     .mtg{grid-template-columns:1fr;gap:10px;width:94vw;height:auto;max-height:90dvh;
@@ -283,7 +350,30 @@
   <div id="dmgline" class="hide"></div>
   <div id="devline" class="hide">DEV <b>无敌 · 全知</b> · 断言 <b id="inv">0</b> 失败</div>
 </div>
-<div id="tip">移动=点击地面/WASD · 瞄准=鼠标 · E 交互（多目标按 1-9 选择） · R 报告 · C 搜尸 · X 拖/放 · F 施救/自救 · 空格 开枪 · Q 出刀 · Z 破坏 · ESC 暂停</div>
+<div id="tip" class="hide"></div>
+<div id="tac-hud" class="hide" aria-label="战术状态与技能栏">
+  <div class="tac-vitals">
+    <div class="tac-hp-row"><span class="tac-hp-lbl" id="tac-hp-lbl">生命</span><span class="tac-hp-val" id="tac-hp-val">存活</span></div>
+    <div class="tac-hp-pips" id="tac-hp-pips"></div>
+    <div class="tac-res-row">
+      <span class="tac-res-item ammo">弹 <b id="tac-ammo">0</b></span>
+      <span class="tac-res-item med">包 <b id="tac-med">0</b></span>
+      <span class="tac-res-item qual" id="tac-qual-wrap">单 <b id="tac-qual">0</b></span>
+    </div>
+  </div>
+  <div class="tac-sep"></div>
+  <div class="tac-slots" id="tac-slots"></div>
+  <div class="tac-sep hide" id="tac-econ-sep"></div>
+  <div class="tac-econ hide" id="tac-econ" aria-label="积分与快捷兑换">
+    <div class="tac-econ-head"><span class="tac-econ-lbl">战局积分</span><b class="tac-econ-val" id="tac-credits">0</b></div>
+    <div class="tac-econ-btns" id="tac-econ-btns">
+      <button type="button" class="tac-buy-btn" data-buy="ammo" title="按 Z 兑换 +10 发步枪备弹">[Z]+10弹 50</button>
+      <button type="button" class="tac-buy-btn" data-buy="grenade" title="按 X 兑换手雷">[X]雷 50</button>
+      <button type="button" class="tac-buy-btn" data-buy="molotov" title="按 C 兑换燃烧弹">[C]火 50</button>
+      <button type="button" class="tac-buy-btn" data-buy="smoke" title="按 V 兑换烟雾弹">[V]烟 50</button>
+    </div>
+  </div>
+</div>
 <div id="dragtag" class="hide" title="点击或按 X 放下">拖拽中 · 按 X 或点这里放下</div>
 <div id="invfail" class="hide"></div>
 <div id="dev" class="hide">

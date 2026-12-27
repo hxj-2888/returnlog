@@ -272,10 +272,6 @@
   var spaceBgReady = false;
   trackAsset(spaceBgImg, 'assets/scene/v4/space-bg.webp', '加载深空外船体背景…', function () { spaceBgReady = true; });
 
-  var hullImg = new Image();
-  var hullReady = false;
-  trackAsset(hullImg, 'assets/scene/v4/hull-deck.webp', '加载星舰外装甲船壳…', function () { hullReady = true; });
-
   var baseImg = new Image();
   var baseReady = false;
   trackAsset(baseImg, 'assets/scene/v4/base-lit.webp', '加载飞船实景甲板…', function () { baseReady = true; });
@@ -1757,7 +1753,7 @@
     ctx.clearRect(0, 0, global.innerWidth, global.innerHeight);
     var s = state.camScale;
 
-    /* 1. 绘制统一星舰内部耦合船体结构背景 + 舱室耦合装甲套环（彻底消除孤岛悬浮感） */
+    /* 1. 绘制统一星舰整船纵深结构底图（space-bg.webp 托在 11 舱室与走廊下方） */
     if (global.SKHullBg && SKHullBg.drawBackground) {
       SKHullBg.drawBackground(ctx, {
         width: global.innerWidth, height: global.innerHeight,
@@ -1774,21 +1770,9 @@
       var spyOff = Math.max(-sbh * 0.05, Math.min(sbh * 0.05, -(state.camY - M.bounds.h * 0.5) * 1.1));
       ctx.drawImage(spaceBgImg, (global.innerWidth - sbw) * 0.5 + spxOff, (global.innerHeight - sbh) * 0.5 + spyOff, sbw, sbh);
     }
-    if (global.SKHullBg && SKHullBg.drawCouplingFrame) {
-      SKHullBg.drawCouplingFrame(ctx, {
-        mapData: M,
-        sx: function (wx) { return wxToScreen(wx, 0)[0]; },
-        sy: function (wy) { return wxToScreen(0, wy)[1]; },
-        scale: s,
-        blackout: false
-      });
-    }
     var p0 = wxToScreen(0, 0);
-    if (hullReady) {
-      ctx.drawImage(hullImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
-    }
     if (baseReady) {
-      /* 精确裁剪飞船 11 舱室多边形 + 走廊（两端延伸插入舱室杜绝接缝），让船体外部黑区 100% 透出深空背景 */
+      /* 精确裁剪飞船 11 舱室多边形 + 原装 Blender 12° 真 3D 走廊（两端延伸 1.1 格与顺时针绕序防裁空），船体外部直接透出深空背景 */
       ctx.save();
       ctx.beginPath();
       var pad = 0.58;
@@ -1807,9 +1791,11 @@
         }
       }
       if (M.corridors) {
-        var cwHalf = ((M.scale && M.scale.corridor_w) || 3.2) * 0.5 + 0.48;
+        var defCW = (M.scale && M.scale.corridor_w) || 3.2;
         for (var ci = 0; ci < M.corridors.length; ci++) {
-          var pts = M.corridors[ci].pts;
+          var cor = M.corridors[ci];
+          var cwHalf = (cor.w || defCW) * 0.5 + 0.48;
+          var pts = cor.pts;
           for (var pj = 0; pj < pts.length - 1; pj++) {
             var a = pts[pj], b = pts[pj + 1];
             var ang = Math.atan2(b[1] - a[1], b[0] - a[0]);

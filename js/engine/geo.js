@@ -41,9 +41,13 @@
       let t=L2?((x-ax)*dx+(y-ay)*dy)/L2:0; t=Math.max(0,Math.min(1,t));
       const px=ax+t*dx,py=ay+t*dy; return Math.hypot(x-px,y-py);}
     function inCorr(x,y){
-      for(const c of M.corridors) for(let i=0;i<c.pts.length-1;i++){
-        const a=c.pts[i],b=c.pts[i+1];
-        if(d2seg(x,y,a[0],a[1],b[0],b[1])<=CW/2) return c;}
+      for(const c of M.corridors){
+        const hw=(c.w||CW)/2;
+        for(let i=0;i<c.pts.length-1;i++){
+          const a=c.pts[i],b=c.pts[i+1];
+          if(d2seg(x,y,a[0],a[1],b[0],b[1])<=hw) return c;
+        }
+      }
       return null;}
     function roomAt(x,y){for(const r of M.rooms) if(inPoly(x,y,r.poly)) return r; return null;}
     
@@ -62,8 +66,89 @@
         walk[gy*GW+gx]=ok?1:0;
       }
     })();
-    function free(x,y){const gx=Math.floor(x/GS),gy=Math.floor(y/GS);
+    const CORR_PAD = 0.12;
+    /* 角色物理碰撞半径（对齐视觉脚底占地半径 0.30 格）与子弹命中躯干半径（0.34 格） */
+    const AGENT_R = 0.30;
+    const HIT_R = 0.34;
+    function _corrWalls(){
+      const cc=global.SKCorridorCover;
+      if(!cc||typeof cc.getWalls!=='function')return null;
+      const w=cc.getWalls();
+      return (Array.isArray(w)&&w.length)?w:null;
+    }
+    function _corrPointBlocked(x,y,pad){
+      const cw=_corrWalls();
+      if(!cw)return false;
+      const cc=global.SKCorridorCover;
+      const p=pad==null?CORR_PAD:pad;
+      if(cc&&typeof cc.pointInWall==='function'){
+        for(let i=0;i<cw.length;i++) if(cc.pointInWall(cw[i],x,y,p))return true;
+        return false;
+      }
+      for(let i=0;i<cw.length;i++){
+        const c=cw[i];
+        if(c&&x>=c.x-p&&x<=c.x+c.w+p&&y>=c.y-p&&y<=c.y+c.h+p)return true;
+      }
+      return false;
+    }
+    function _corrSegBlocked(x0,y0,x1,y1,pad){
+      const cc=global.SKCorridorCover;
+      if(!cc)return false;
+      const p=pad==null?0:pad;
+      if(typeof cc.anySegHits==='function')return cc.anySegHits(x0,y0,x1,y1,p);
+      const cw=_corrWalls();
+      if(!cw)return false;
+      if(typeof cc.segHitsWall==='function'){
+        for(let i=0;i<cw.length;i++) if(cc.segHitsWall(cw[i],x0,y0,x1,y1,p))return true;
+      }
+      return false;
+    }
+    function _staticFree(x,y){const gx=Math.floor(x/GS),gy=Math.floor(y/GS);
       return gx>=0&&gy>=0&&gx<GW&&gy<GH&&walk[gy*GW+gx]===1;}
+    function free(x,y){
+      if(!_staticFree(x,y))return false;
+      return !_corrPointBlocked(x,y,CORR_PAD);
+    }
+    function canStand(x,y,r){
+      if(!_staticFree(x,y))return false;
+      const rad=(r!=null&&r>0)?r:AGENT_R;
+      return !_corrPointBlocked(x,y,rad);
+    }
+    function pushOutCorridor(px,py,r){
+      const cw=_corrWalls();
+      if(!cw)return {hit:false,x:px,y:py};
+      const cc=global.SKCorridorCover;
+      if(!cc||typeof cc.pushOutCircle!=='function')return {hit:false,x:px,y:py};
+      const rad=(r!=null&&r>0)?r:AGENT_R;
+      let x=px,y=py,hitAny=false;
+      for(let i=0;i<cw.length;i++){
+        const res=cc.pushOutCircle(cw[i],x,y,rad);
+        if(res&&res.hit){x=res.x;y=res.y;hitAny=true;}
+      }
+      return {hit:hitAny,x:x,y:y};
+    }
+    function resolveMove(ox,oy,nx,ny,r){
+      const rad=(r!=null&&r>0)?r:AGENT_R;
+      const po=pushOutCorridor(nx,ny,rad);
+      if(po.hit&&canStand(po.x,po.y,rad))return {hit:true,x:po.x,y:po.y};
+      if(canStand(nx,ny,rad))return {hit:false,x:nx,y:ny};
+      if(Math.abs(nx-ox)>1e-4&&canStand(nx,oy,rad))return {hit:true,x:nx,y:oy};
+      if(Math.abs(ny-oy)>1e-4&&canStand(ox,ny,rad))return {hit:true,x:ox,y:ny};
+      return {hit:true,x:ox,y:oy};
+    }
+    function inCover(x,y,maxDist){
+      const d=(maxDist!=null&&maxDist>0)?maxDist:0.75;
+      const cc=global.SKCorridorCover;
+      if(cc&&typeof cc.nearestWall==='function'){
+        const nw=cc.nearestWall(x,y,d);
+        if(nw)return true;
+      }
+      for(let i=0;i<M.cover.length;i++){
+        const c=M.cover[i];
+        if(x>=c.x-d&&x<=c.x+c.w+d&&y>=c.y-d&&y<=c.y+c.h+d)return true;
+      }
+      return false;
+    }
     function nearestFree(x,y){
       if(free(x,y))return[x,y];
       for(let r=1;r<=8;r++)for(let a=0;a<16;a++){
@@ -72,6 +157,7 @@
       return[x,y];}
     
     function pathClear(x1,y1,x2,y2){
+      if(_corrSegBlocked(x1,y1,x2,y2,CORR_PAD))return false;
       const d=Math.hypot(x2-x1,y2-y1), n=Math.max(2,Math.ceil(d/0.12));
       /* 平滑时留 0.16 格贴墙余量：只在采样点判 free() 会从墙角擦过去，
          AI 贴着墙角走时容易被 next-cell 判成不可走而卡死。 */
@@ -112,7 +198,14 @@
          t0x<0||t0y<0||t0x>=GW||t0y>=GH)return null;
       if(s0x===t0x&&s0y===t0y)return[[t[0],t[1]]];
       const gS=s0y*GW+s0x,gT=t0y*GW+t0x;
-      if(gS<0||gT<0||gS>=_AN||gT>=_AN||!walk[gS]||!walk[gT])return null;
+      const hasCorr=!!_corrWalls();
+      const cellOk=(gx,gy)=>{
+        const ni=gy*GW+gx;
+        if(!walk[ni])return false;
+        if(!hasCorr)return true;
+        return !_corrPointBlocked((gx+.5)*GS,(gy+.5)*GS,CORR_PAD);
+      };
+      if(gS<0||gT<0||gS>=_AN||gT>=_AN||!cellOk(s0x,s0y)||!cellOk(t0x,t0y))return null;
       _aStamp=(_aStamp+1)|0;
       if(_aStamp===0){_aSeen.fill(0);_aClosed.fill(0);_aStamp=1;}
       const st=_aStamp;
@@ -164,8 +257,8 @@
             const nx=cx+dx;
             if(nx<0||nx>=GW)continue;
             const ni=row+nx;
-            if(!walk[ni]||closed[ni]===st)continue;
-            if(dx&&dy&&(!walk[crow+nx]||!walk[row+cx]))continue;
+            if(closed[ni]===st||!cellOk(nx,ny))continue;
+            if(dx&&dy&&(!cellOk(nx,cy)||!cellOk(cx,ny)))continue;
             const ng=gc+(dx&&dy?1.414:1);
             if(seen[ni]!==st||ng<g[ni]-1e-6){
               seen[ni]=st;g[ni]=ng;
@@ -203,6 +296,7 @@
       for(const c of M.cover){
         const p=[[c.x,c.y],[c.x+c.w,c.y],[c.x+c.w,c.y+c.h],[c.x,c.y+c.h]];
         for(let i=0;i<4;i++) if(segX(a,b,p[i],p[(i+1)%4]))return false;}
+      if(_corrSegBlocked(x1,y1,x2,y2,0))return false;
       return true;
     }
     /* 只算墙体：保安机器人坐在安保位家具里，用 los() 会被自己的机位挡住 */
@@ -215,8 +309,11 @@
     
   global.SKGeo = Object.freeze({
     CW: CW, GS: GS, GW: GW, GH: GH,
+    AGENT_R: AGENT_R, HIT_R: HIT_R,
     inPoly: inPoly, d2seg: d2seg, inCorr: inCorr, roomAt: roomAt,
-    free: free, nearestFree: nearestFree, pathClear: pathClear,
+    free: free, canStand: canStand, inCover: inCover,
+    pushOutCorridor: pushOutCorridor, resolveMove: resolveMove,
+    nearestFree: nearestFree, pathClear: pathClear,
     smoothPath: smoothPath, astar: astar, idx: idx, segX: segX,
     astarCalls: function () { return ASTAR_N; }, astarReset: function () { ASTAR_N = 0; },
     los: los, losWalls: losWalls,

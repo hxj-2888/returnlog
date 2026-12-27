@@ -644,6 +644,11 @@
       }
       /* 行走不设人为冻结：追击途中、换靶超时都不再站住（2026-11-19 用户裁定） */
       if(a._pathCD>0)a._pathCD-=dt;
+      const rifleMode=!!(peer.isRifleMode&&peer.isRifleMode());
+      if(rifleMode){
+        if((a._aiFireCD||0)>0)a._aiFireCD=Math.max(0,a._aiFireCD-dt);
+        if(peer.tickEconDecision)peer.tickEconDecision(a,dt);
+      }
       peer.dropStaleFix(a);
       if(a.doing>0){
         /* ---- 假动作的反侦察 / 防备（2026-11-19 用户裁定）----
@@ -727,7 +732,7 @@
         if(a.doing>0)return;
       }
       peer.updatePursuitPanic(a,dt);
-      if(a.bullet>0&&peer.pursuitPanicShot(a,dt))return;
+      if((rifleMode?(peer.canShootWeapon&&peer.canShootWeapon(a)):(a.bullet>0))&&peer.pursuitPanicShot(a,dt))return;
       if(a._fleeT>0){
         a._fleeT-=dt;
         if(peer.gunDodgeStep(a,dt))return;
@@ -969,10 +974,44 @@
       const hunt=tgt?null:huntSpotFor(a);
       const pipeTgt=tgt?{x:tx,y:ty}:hunt;
       const pipeD=hunt&&!tgt?Math.hypot(hunt.x-a.x,hunt.y-a.y):td;
-      /* 异形有子弹也会开枪：远距离/没刀时优先用枪，仅真正开枪时才清路径与扭头，避免未命中概率时每帧抽搐 */
-      if(a.bullet>0&&tgt&&(!isMate(a,tgt.i)||mateBetrayKillAllowed(a,tgt))&&(td>SKSanity.REACH.knife||a.knife<=0)&&
+      /* 异形有子弹也会开枪：试点步枪模式按 0.125s 连射控枪 + 切副手枪补刀 + 换弹缩掩体；经典/护送保持原逻辑 */
+      if(rifleMode&&peer.prepareRifleEngage){
+        const wsA=peer.prepareRifleEngage(a,0,tgt,td);
+        if(wsA.needsCover){
+          const thR=tgt||peer.gunThreatFrom(a);
+          if(thR&&peer.seekCoverForReload&&peer.seekCoverForReload(a,dt,thR))return;
+        }else if(wsA.canFire&&tgt&&(!isMate(a,tgt.i)||mateBetrayKillAllowed(a,tgt))&&(td>SKSanity.REACH.knife||a.knife<=0)&&
+          td<=SKSanity.SHOT.range&&losNow(a.x,a.y,tgt.x,tgt.y)){
+          if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,tgt.x,tgt.y)){
+            if(a.knife<=0){
+              const pk=peer.computePeekSpot?peer.computePeekSpot(a,tgt.x,tgt.y):null;
+              if(pk){
+                peer.repathToTarget(a,dt,pk.x,pk.y,'apeek:'+tgt.i,0.35);
+                peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);return;
+              }
+            }
+          }else{
+            a.path=null;a._aimAng=Math.atan2(tgt.y-a.y,tgt.x-a.x);
+            if((a._aiFireCD||0)<=0){
+              if(fireShot(a,tgt))a._aiFireCD=wsA.fireInterval;
+            }
+            return;
+          }
+        }else if(wsA.outOfAmmo&&a.knife<=0&&peer.seekAmmoOrMeleeFallback){
+          const fbA=peer.seekAmmoOrMeleeFallback(a,dt,tgt);
+          if(fbA==='seek_ammo'||fbA==='melee_hit')return;
+        }
+      }else if(a.bullet>0&&tgt&&(!isMate(a,tgt.i)||mateBetrayKillAllowed(a,tgt))&&(td>SKSanity.REACH.knife||a.knife<=0)&&
         td<=SKSanity.SHOT.range&&losNow(a.x,a.y,tgt.x,tgt.y)){
-        if((a._shotCheckCD=(a._shotCheckCD||0)-dt)<=0){
+        if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,tgt.x,tgt.y)){
+          if(a.knife<=0){
+            const pk=peer.computePeekSpot?peer.computePeekSpot(a,tgt.x,tgt.y):null;
+            if(pk){
+              peer.repathToTarget(a,dt,pk.x,pk.y,'apeek:'+tgt.i,0.35);
+              peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);return;
+            }
+          }
+        }else if((a._shotCheckCD=(a._shotCheckCD||0)-dt)<=0){
           a._shotCheckCD=0.35;
           if(Math.random()<SKSanity.SHOT.alienFireP){
             a.path=null;a._aimAng=Math.atan2(tgt.y-a.y,tgt.x-a.x);
@@ -981,7 +1020,7 @@
         }
       }
       if(a.bullet>0&&(!tgt||td>SKSanity.SHOT.range)&&(a._botShotCD=(a._botShotCD||0)-dt)<=0){a._botShotCD=SKSanity.SHOT.botShotCheck;
-        for(const k of ['medbot','secbot']){const bp=botDead(k)?null:botPos(k),pr=k==='medbot'?SKSanity.SHOT.alienMedbotP:SKSanity.SHOT.alienSecbotP;if(bp&&Math.hypot(bp.x-a.x,bp.y-a.y)<=SKSanity.SHOT.range&&losNow(a.x,a.y,bp.x,bp.y)){if(Math.random()<pr){a.path=null;a._aimAng=Math.atan2(bp.y-a.y,bp.x-a.x);fireShotBot(a,k);return;}}}}
+        for(const k of ['medbot','secbot']){const bp=botDead(k)?null:botPos(k),pr=k==='medbot'?SKSanity.SHOT.alienMedbotP:SKSanity.SHOT.alienSecbotP;if(bp&&Math.hypot(bp.x-a.x,bp.y-a.y)<=SKSanity.SHOT.range&&losNow(a.x,a.y,bp.x,bp.y)&&(!peer.shotLineBlocked||!peer.shotLineBlocked(a.x,a.y,bp.x,bp.y))){if(Math.random()<pr){a.path=null;a._aimAng=Math.atan2(bp.y-a.y,bp.x-a.x);fireShotBot(a,k);return;}}}}
       /* 保安扇形内动手会被拘留：先退开，过几秒再找机会 */
       if(a._secAvoidT>0){
         a._secAvoidT-=dt;
@@ -1270,25 +1309,35 @@
         return;
       }
       if(seenNow&&td<=SKTrait.C.knifeReach(a)){
-        a._aimAng=Math.atan2(tgt.y-a.y,tgt.x-a.x);
-        if(secbotWouldSee(a.x,a.y)){
-          a._secAvoidT=2.5;a.target=null;a.path=null;a._pathCD=0;
-          const r=G.terminator?(roomAt(a.x,a.y)||M.rooms[0]):M.rooms[Math.floor(Math.random()*M.rooms.length)];
-          const p=randIn(r);walkTo(a,p[0],p[1]);stepMove(a,dt,moveSpeed(a));
-          return;
+        /* 扑击/近战线若被走廊 OBB 掩体挡住，禁止隔墙空挥，改为沿掩体开口绕切 */
+        if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,tgt.x,tgt.y)){
+          const pk=peer.computePeekSpot?peer.computePeekSpot(a,tgt.x,tgt.y):null;
+          if(pk){
+            peer.repathToTarget(a,dt,pk.x,pk.y,'cut:'+tgt.i,0.35);
+            peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);
+            return;
+          }
+        }else{
+          a._aimAng=Math.atan2(tgt.y-a.y,tgt.x-a.x);
+          if(secbotWouldSee(a.x,a.y)){
+            a._secAvoidT=2.5;a.target=null;a.path=null;a._pathCD=0;
+            const r=G.terminator?(roomAt(a.x,a.y)||M.rooms[0]):M.rooms[Math.floor(Math.random()*M.rooms.length)];
+            const p=randIn(r);walkTo(a,p[0],p[1]);peer.stepMoveSafe(a,dt,moveSpeed(a));
+            return;
+          }
+          /* 理智兜底：两条与性格无关的硬线先过——① 目击者≥witnessCap(3)放弃；
+             ② 隐蔽度 1-exposure<minConceal 换时机（抓"亮房 10 格外有人"）。
+             过后性格才在 0.34~0.66 浮动；与回头刀共用 knifeBlocked（2026-11-19）。 */
+          if(peer.knifeBlocked(a,tgt)){
+            if(!a._avoid)a._avoid={};
+            a._avoid[tgt.i]=evNow()+12;
+            a.target=null;a.path=null;
+            const q=SKT2Space.idleSpot(SKT2Space.idleRoom(roomAt(a.x,a.y)));
+            walkTo(a,q[0],q[1]);peer.stepMoveSafe(a,dt,moveSpeed(a));
+            return;
+          }
+          knife(a,tgt); return;
         }
-        /* 理智兜底：两条与性格无关的硬线先过——① 目击者≥witnessCap(3)放弃；
-           ② 隐蔽度 1-exposure<minConceal 换时机（抓"亮房 10 格外有人"）。
-           过后性格才在 0.34~0.66 浮动；与回头刀共用 knifeBlocked（2026-11-19）。 */
-        if(peer.knifeBlocked(a,tgt)){
-          if(!a._avoid)a._avoid={};
-          a._avoid[tgt.i]=evNow()+12;
-          a.target=null;a.path=null;
-          const q=SKT2Space.idleSpot(SKT2Space.idleRoom(roomAt(a.x,a.y)));
-          walkTo(a,q[0],q[1]);stepMove(a,dt,moveSpeed(a));
-          return;
-        }
-        knife(a,tgt); return;
       }
       /* 追击途中若正对敌方枪口锥（非贴脸出刀距离），先侧向走位躲避 */
       if(td>(SKTrait.C.knifeReach(a)+0.8)&&peer.gunDodgeStep(a,dt))return;
@@ -1296,7 +1345,7 @@
          判定点(tx/ty)移动 ≥0.8 格就每 0.2 秒重排一次 —— 只认实时可见点或最后目击快照，不读全图坐标 */
       if(tgt)peer.repathToTarget(a,dt,tx,ty,tgt.i,0.8);
       else if(!a.path||!a.path.length)walkTo(a,tx,ty);
-      stepMove(a,dt,moveSpeed(a));
+      peer.stepMoveSafe(a,dt,moveSpeed(a),tx,ty);
     }
     
     /* ---- 动作表现（纯视觉，不改变判定）：出手/受击短动作 ---- */

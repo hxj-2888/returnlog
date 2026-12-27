@@ -16,6 +16,13 @@
     const toast = D.toast, banner = D.banner, shotAimAng = D.shotAimAng;
     const playerAudibleAt = D.playerAudibleAt, losNow = D.losNow;
     const free = D.free, doorBlockedSegment = D.doorBlockedSegment;
+    const _baseCoverBlocksRay = D.coverBlocksRay || global.SKCoverBlocksRay || null;
+    const coverBlocksRay = (x0, y0, x1, y1) => {
+      if (_baseCoverBlocksRay && _baseCoverBlocksRay(x0, y0, x1, y1)) return true;
+      const cc = global.SKCorridorCover;
+      if (cc && typeof cc.anySegHits === 'function' && cc.anySegHits(x0, y0, x1, y1, 0)) return true;
+      return false;
+    };
     const applyBrawlKnifeHit = D.applyBrawlKnifeHit;
     const roomNameById = D.roomNameById, roomIdAt = D.roomIdAt;
     const endGame = D.endGame, aiCanSee = D.aiCanSee;
@@ -130,6 +137,7 @@
       v.alien = true; v.downed = false; v.alive = true; v.downAt = 0; v.exiled = false; v.bodyGone = false;
       v.path = null; v.doing = 0; v._doing = null; v._fix = null; v._rv = null; v._sv = null; v._taskPt = null; v.stunT = 0;
       v.knife = 1; v.knifeCD = 0; v.bullet = 0; v.medkit = 0;
+      v._rifleMag = 0; v._rifleReserve = 0; v._rifleReloadT = 0; v._pistolAmmo = 0;
       const bioBase = (SKSanity.BIO && SKSanity.BIO.hpBase) || 100;
       v._brawlEvo = 0; v._brawlHp = bioBase; v._brawlHpMax = bioBase; v._brawlShield = 0; v._brawlSwingCD = 0; v._brawlThrowCD = 0;
       v._brawlDashCD = 0; v._brawlDashT = 0; v._brawlRespawnT = null; v._brawlRespawnPt = null;
@@ -357,28 +365,33 @@
           G.fx.push({ type: 'heal', x: sc.x, y: sc.y, t: 0.7, dur: 0.7 });
           const gain = Math.max(1, (sc.evo == null ? 1 : (sc.evo | 0)));
           if (!picker.alien) {
+            const _econP = global.SKWeaponEcon;
+            const _ammoGain = (_econP && typeof _econP.pickupAmmoPack === 'function')
+              ? (_econP.pickupAmmoPack(G, picker) | 0)
+              : 0;
+            const _ammoTag = _econP
+              ? (' · 步枪备弹 +' + _ammoGain + '（' + (picker._rifleMag | 0) + '/' + (picker._rifleReserve | 0) + '）· 手枪已满')
+              : (' · 子弹已回满（' + picker.bullet + '/' + _brawlHumanBulletMax(picker) + '）');
+            if (!_econP) picker.bullet = _brawlHumanBulletMax(picker);
             if (G.bioMode) {
               brawlHumanEvoGain(picker, gain);
-              picker.bullet = _brawlHumanBulletMax(picker);
               if (picker === G.me && !G.spectMode) {
                 const B = SKSanity.BIO || {};
                 const n3 = B.evoNeed3 || 9;
-                toast('拾取物资 · 全部技能冷却已刷新' + eHealTag + ' · 子弹已回满（' + picker.bullet + '/' + _brawlHumanBulletMax(picker) + '） · 生化进化进度 ' + Math.min(n3, picker._brawlEvo | 0) + '/' + n3 + (gain > 1 ? ('（+' + gain + '）') : ''));
+                toast('拾取物资 · 全部技能冷却已刷新' + eHealTag + _ammoTag + ' · 生化进化进度 ' + Math.min(n3, picker._brawlEvo | 0) + '/' + n3 + (gain > 1 ? ('（+' + gain + '）') : ''));
               }
             } else if (!picker._brawlEvoDone) {
               const crossed = brawlHumanEvoGain(picker, gain);
-              picker.bullet = _brawlHumanBulletMax(picker);
               if (picker === G.me && !G.spectMode) {
                 const bits = [];
-                if (crossed.t1) bits.push('人类进化一档（' + humanEvoT1 + '/' + humanEvoT1 + '）！子弹回复冷却缩短至 ' + humanT1Regen + ' 秒');
-                if (crossed.t2) bits.push('人类进化二档（' + humanEvoT2 + '/' + humanEvoT2 + '）！血量上限提升至 2 · 子弹回复冷却缩短至 ' + humanT2Regen + ' 秒');
+                if (crossed.t1) bits.push('人类进化一档（' + humanEvoT1 + '/' + humanEvoT1 + '）！');
+                if (crossed.t2) bits.push('人类进化二档（' + humanEvoT2 + '/' + humanEvoT2 + '）！血量上限提升');
                 if (!bits.length) bits.push('人类进化进度 ' + picker._brawlEvo + '/' + humanEvoT2 + (gain > 1 ? ('（+' + gain + '）') : ''));
                 else if (!picker._brawlEvoDone) bits.push('进度 ' + picker._brawlEvo + '/' + humanEvoT2);
-                toast('拾取物资' + eHealTag + ' · ' + bits.join(' · '));
+                toast('拾取物资' + eHealTag + _ammoTag + ' · ' + bits.join(' · '));
               }
             } else {
-              picker.bullet = _brawlHumanBulletMax(picker);
-              if (picker === G.me && !G.spectMode) toast('拾取物资' + eHealTag + '（人类进化已达上限）');
+              if (picker === G.me && !G.spectMode) toast('拾取物资' + eHealTag + _ammoTag + '（人类进化已达上限）');
             }
           } else {
             if (G.bioMode) {
@@ -467,17 +480,13 @@
           }
           if (a.alive && !a.downed) {
             aliveHumans++;
-            const curBMax = _brawlHumanBulletMax(a);
-            const effRegen = _brawlHumanBulletRegenSec(a);
-            if ((a.bullet | 0) < curBMax) {
-              a._brawlBulletT = (a._brawlBulletT == null ? effRegen : a._brawlBulletT - dt);
-              if (a._brawlBulletT <= 0) {
-                a._brawlBulletT = effRegen;
-                a.bullet = Math.min(curBMax, (a.bullet | 0) + 1);
-                if (a === G.me && !G.spectMode) toast('子弹恢复 +1（' + a.bullet + '/' + curBMax + '）');
+            const _econB = global.SKWeaponEcon;
+            if (_econB && typeof _econB.isRifleMode === 'function' && _econB.isRifleMode(G)) {
+              if (a._rifleMag == null && typeof _econB.initAgent === 'function') {
+                _econB.initAgent(G, a, { resetCredits: true });
               }
-            } else {
-              a._brawlBulletT = effRegen;
+              a._brawlBulletT = 0;
+              if (typeof _econB.tickReload === 'function') _econB.tickReload(G, a, dt);
             }
             if (!G.bioMode && (a.medkit | 0) < medMax) {
               a._brawlMedT = (a._brawlMedT == null ? medRegen : a._brawlMedT - dt);
@@ -499,8 +508,12 @@
               a.alive = true; a.downed = false; a.downAt = 0; a.exiled = false; a.bodyGone = false;
               a.draggedBy = null; a.drag = null; a.stunT = 0; a.path = null; a.moving = false;
               a.x = sp[0]; a.y = sp[1];
-              const effRegen = _brawlHumanBulletRegenSec(a);
-              a.bullet = Math.min(_brawlHumanBulletMax(a), BRW.bulletStart || 2); a._brawlBulletT = effRegen;
+              if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
+                global.SKWeaponEcon.initAgent(G, a);
+              } else {
+                a.bullet = Math.min(_brawlHumanBulletMax(a), BRW.bulletStart || 2);
+              }
+              a._brawlBulletT = 0;
               a._brawlMedT = medRegen;
               a._brawlHp = a._brawlHpMax || (BRW.hpBase || 100);
               a._brawlInvulnT = (BRW.respawnInvulnSec != null) ? BRW.respawnInvulnSec : 3;
@@ -552,7 +565,7 @@
           const tk = G.thrownKnives[i];
           tk.t -= dt;
           const nx = tk.x + tk.vx * dt, ny = tk.y + tk.vy * dt;
-          const hitWall = !free(nx, ny) || doorBlockedSegment(tk.x, tk.y, nx, ny);
+          const hitWall = !free(nx, ny) || doorBlockedSegment(tk.x, tk.y, nx, ny) || (coverBlocksRay && coverBlocksRay(tk.x, tk.y, nx, ny));
           if (tk.t <= 0 || hitWall) {
             if (hitWall && emitWallImpact) emitWallImpact(tk.x, tk.y, nx, ny, tk.ang);
             G.thrownKnives.splice(i, 1);

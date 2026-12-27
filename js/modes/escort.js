@@ -26,6 +26,22 @@
     return arr;
   }
 
+  /* 仿真遥测（蒙特卡洛数据采集，不参与任何胜负/伤害判定）：只增不改玩法 */
+  function makeTel() {
+    return {
+      bullet: { hits: { human: 0, alien: 0 }, dmg: { human: 0, alien: 0 }, kills: { human: 0, alien: 0 },
+        blocked: { human: 0, alien: 0 }, blockedOn: { human: 0, alien: 0, vip: 0 },
+        hitsOn: { human: 0, alien: 0, vip: 0 }, dmgOn: { human: 0, alien: 0, vip: 0 }, killsOn: { human: 0, alien: 0, vip: 0 } },
+      knife: { hits: { human: 0, alien: 0 }, dmg: { human: 0, alien: 0 }, kills: { human: 0, alien: 0 },
+        hitsOn: { human: 0, alien: 0, vip: 0 }, dmgOn: { human: 0, alien: 0, vip: 0 }, killsOn: { human: 0, alien: 0, vip: 0 }, slowVip: 0 },
+      vip: { bursts: 0, burstShots: 0, burstHits: 0, burstDmg: 0, burstKills: 0, burstResets: 0 },
+      heal: { starts: 0, completed: 0, interruptedBot: 0, interruptedHit: 0, gained: 0 },
+      respawn: { total: 0, byTeam: { human: 0, alien: 0 }, ambGuardDSum: 0, ambGuardDCount: 0, ambGuardDMin: null },
+      pipe: { byTeam: { human: 0, alien: 0 } },
+      sab: { uses: 0 }
+    };
+  }
+
   function calcPath(ctx, sx, sy, tx, ty) {
     if (ctx && typeof ctx.findPath === 'function') return ctx.findPath(sx, sy, tx, ty);
     if (global.SKGeo && typeof global.SKGeo.astar === 'function') return global.SKGeo.astar(sx, sy, tx, ty);
@@ -53,8 +69,9 @@
       const rid = ids[i];
       const rm = ctx.roomById ? ctx.roomById(rid) : null;
       if (!rm || !rm.rect) continue;
-      const cx = rm.rect[0] + rm.rect[2] / 2;
-      const cy = rm.rect[1] + rm.rect[3] / 2;
+      const sp = cfg.startPoint;
+      const cx = (i === 0 && sp && sp.x != null && sp.y != null) ? sp.x : (rm.rect[0] + rm.rect[2] / 2);
+      const cy = (i === 0 && sp && sp.x != null && sp.y != null) ? sp.y : (rm.rect[1] + rm.rect[3] / 2);
       const p = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
       wps.push({
         rid: rid,
@@ -133,21 +150,88 @@
     return Math.max(0, Math.min(1, (done + curPart) / total));
   }
 
-  function spawnNearPipe(ctx, rid, idx) {
-    const M = ctx.M;
-    const pipe = (M && M.pipes) ? M.pipes.find(function (p) { return p.room === rid; }) : null;
-    const rm = ctx.roomById ? ctx.roomById(rid) : null;
-    if (pipe) {
-      const ang = (idx * 1.7) % (Math.PI * 2);
-      const tx = pipe.x + Math.cos(ang) * 1.3;
-      const ty = pipe.y + Math.sin(ang) * 1.3;
-      const pt = ctx.nearestFree ? ctx.nearestFree(tx, ty) : [tx, ty];
-      if (!ctx.free || ctx.free(pt[0], pt[1])) return pt;
-      const pt0 = ctx.nearestFree ? ctx.nearestFree(pipe.x, pipe.y) : [pipe.x, pipe.y];
-      return pt0;
+  function roomFreePoints(ctx, rm, pad, step) {
+    const out = [];
+    if (!rm || !rm.rect) return out;
+    const p = pad != null ? pad : 0.9, s = step || 0.6;
+    const x0 = rm.rect[0] + p, y0 = rm.rect[1] + p;
+    const x1 = rm.rect[0] + rm.rect[2] - p, y1 = rm.rect[1] + rm.rect[3] - p;
+    for (let y = y0; y <= y1 + 1e-6; y += s) {
+      for (let x = x0; x <= x1 + 1e-6; x += s) {
+        const rx = Math.round(x * 100) / 100, ry = Math.round(y * 100) / 100;
+        if (!pointInRoom(rm, rx, ry)) continue;
+        if (ctx.free && !ctx.free(rx, ry)) continue;
+        out.push([rx, ry]);
+      }
     }
-    if (rm && ctx.randIn) return ctx.randIn(rm);
-    return [50, 33];
+    return out;
+  }
+
+  function pickSpreadPoint(ctx, rm, cx, cy, radius, used, minGap) {
+    const all = roomFreePoints(ctx, rm, 0.8, 0.5).filter(function (p) {
+      return Math.hypot(p[0] - cx, p[1] - cy) <= radius;
+    });
+    const usedArr = used || [];
+    let pool = [];
+    const gaps = [minGap || 1.5, (minGap || 1.5) * 0.65, 0.8];
+    for (let gi = 0; gi < gaps.length && !pool.length; gi++) {
+      pool = all.filter(function (p) {
+        for (const u of usedArr) if (Math.hypot(p[0] - u[0], p[1] - u[1]) < gaps[gi]) return false;
+        return true;
+      });
+    }
+    if (!pool.length) {
+      if (all.length) pool = all;
+      else {
+        const nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+        return [nf[0], nf[1]];
+      }
+    }
+    /* 优先外环分布，避免所有人挤在同一个中心点 */
+    const ring = pool.filter(function (p) { return Math.hypot(p[0] - cx, p[1] - cy) >= radius * 0.4; });
+    const choose = ring.length ? ring : pool;
+    return choose[Math.floor(Math.random() * choose.length)];
+  }
+
+  /* 伏击后续复活点：同一复活舱内寻找离存活守卫/博士最远的落点（再在同档内随机，避免机械贴角） */
+  function pickFarSpawnInRoom(ctx, a, rm, cfg) {
+    const G = ctx.G;
+    const agents = (G && G.agents) || [];
+    const refs = [];
+    const allies = [];
+    for (const g of agents) {
+      if (!g || g === a || !g.alive || g.downed || g.detained) continue;
+      if (!g.alien) refs.push(g);       /* 守卫 + 博士（博士 !alien）都作为拉开距离的对象 */
+      else allies.push(g);
+    }
+    let pts = roomFreePoints(ctx, rm, 0.9, 0.65);
+    if (!pts.length) {
+      const rm0 = rm || (ctx.roomById ? ctx.roomById('bridge') : null);
+      const cx = rm0 ? rm0.rect[0] + rm0.rect[2] / 2 : 50, cy = rm0 ? rm0.rect[1] + rm0.rect[3] / 2 : 33;
+      const nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+      return { x: nf[0], y: nf[1], guardD: 0 };
+    }
+    const spreadGap = (cfg && cfg.ambushSpawnSpreadGap != null) ? cfg.ambushSpawnSpreadGap : 1.8;
+    const minGuard = (cfg && cfg.ambushSpawnMinGuardDist != null) ? cfg.ambushSpawnMinGuardDist : 7.0;
+    function dists(p) {
+      let dG = 999, dA = 999;
+      for (const g of refs) { const d = Math.hypot(p[0] - g.x, p[1] - g.y); if (d < dG) dG = d; }
+      for (const g of allies) { const d = Math.hypot(p[0] - g.x, p[1] - g.y); if (d < dA) dA = d; }
+      return { dG, dA, score: dG + Math.min(dA, 6) * 0.2 };
+    }
+    let far = pts.filter(function (p) { const d = dists(p); return d.dG >= minGuard && d.dA >= spreadGap; });
+    if (!far.length) {
+      let best = -1e9;
+      for (const p of pts) { const d = dists(p); if (d.dA >= spreadGap && d.score > best) best = d.score; }
+      if (best > -1e8) far = pts.filter(function (p) { const d = dists(p); return d.dA >= spreadGap * 0.6 && d.score >= best - 1.0; });
+    }
+    if (!far.length) {
+      let best = -1e9;
+      for (const p of pts) { const d = dists(p); if (d.score > best) best = d.score; }
+      far = pts.filter(function (p) { return dists(p).score >= best - 1.0; });
+    }
+    const pick = far[Math.floor(Math.random() * far.length)];
+    return { x: pick[0], y: pick[1], guardD: dists(pick).dG };
   }
 
   function pathAgentTo(ctx, a, tx, ty, cdSec) {
@@ -286,29 +370,6 @@
     return '走廊';
   }
 
-  function getRoomAnchor(ctx, rid) {
-    const M = ctx.M;
-    const pipe = (M && M.pipes) ? M.pipes.find(function (p) { return p.room === rid; }) : null;
-    if (pipe) return [pipe.x, pipe.y];
-    const rm = ctx.roomById ? ctx.roomById(rid) : null;
-    if (rm && rm.rect) return [rm.rect[0] + rm.rect[2] / 2, rm.rect[1] + rm.rect[3] / 2];
-    return null;
-  }
-
-  function evalAmbushRoomSafety(ctx, rid, vip, guards) {
-    const pt = getRoomAnchor(ctx, rid);
-    if (!pt) return { ok: false, dVip: 0, minGuardD: 0 };
-    const dVip = vip ? Math.hypot(pt[0] - vip.x, pt[1] - vip.y) : 999;
-    let minGuardD = 999;
-    for (let i = 0; i < guards.length; i++) {
-      const g = guards[i];
-      if (!g || g.alien || g._isVip || !g.alive || g.downed || g.detained) continue;
-      const d = Math.hypot(pt[0] - g.x, pt[1] - g.y);
-      if (d < minGuardD) minGuardD = d;
-    }
-    return { ok: dVip >= 12 && minGuardD >= 8, dVip: dVip, minGuardD: minGuardD };
-  }
-
   function collectAliveGuards(G) {
     const out = [];
     const agents = (G && G.agents) ? G.agents : [];
@@ -317,78 +378,6 @@
       if (g && !g.alien && !g._isVip && g.alive && !g.downed && !g.detained) out.push(g);
     }
     return out;
-  }
-
-  function pickAmbushSpawnRoom(ctx, st, vip) {
-    const G = ctx.G;
-    const guards = collectAliveGuards(G);
-    const wps = (st && Array.isArray(st.wps) && st.wps.length) ? st.wps : [];
-    if (!wps.length) return 'warehouse';
-
-    const curIdx = Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0));
-    const isClosedRing = wps.length > 2 && wps[0].rid === wps[wps.length - 1].rid;
-    const ringLen = isClosedRing ? (wps.length - 1) : wps.length;
-
-    function resolveAheadIdx(offset) {
-      const raw = curIdx + offset;
-      if (raw < wps.length) return raw;
-      if (isClosedRing && ringLen > 1) return 1 + ((raw - 1) % ringLen);
-      return raw % wps.length;
-    }
-
-    const nearAhead = [];
-    const seen = Object.create(null);
-    for (let off = 1; off <= 3; off++) {
-      const idx = resolveAheadIdx(off);
-      const rid = wps[idx] && wps[idx].rid;
-      if (rid && !seen[rid]) {
-        seen[rid] = true;
-        nearAhead.push(rid);
-      }
-    }
-
-    const farAhead = [];
-    for (let off = 4; off <= wps.length + 1; off++) {
-      const idx = resolveAheadIdx(off);
-      const rid = wps[idx] && wps[idx].rid;
-      if (rid && !seen[rid]) {
-        seen[rid] = true;
-        farAhead.push(rid);
-      }
-    }
-
-    const validNear = [];
-    for (let i = 0; i < nearAhead.length; i++) {
-      const ev = evalAmbushRoomSafety(ctx, nearAhead[i], vip, guards);
-      if (ev.ok) validNear.push(nearAhead[i]);
-    }
-    if (validNear.length) {
-      return validNear[Math.floor(Math.random() * validNear.length)];
-    }
-
-    const validFar = [];
-    for (let i = 0; i < farAhead.length; i++) {
-      const ev = evalAmbushRoomSafety(ctx, farAhead[i], vip, guards);
-      if (ev.ok) validFar.push(farAhead[i]);
-    }
-    if (validFar.length) {
-      return validFar[Math.floor(Math.random() * validFar.length)];
-    }
-
-    // 若 1~3 舱与扩展航点均有护卫布防，优先选距博士 >= 12 格且离护卫最远的航点
-    let bestRid = nearAhead[0] || wps[curIdx].rid || 'warehouse';
-    let bestScore = -1;
-    const allCand = nearAhead.concat(farAhead);
-    for (let i = 0; i < allCand.length; i++) {
-      const rid = allCand[i];
-      const ev = evalAmbushRoomSafety(ctx, rid, vip, guards);
-      const score = (ev.dVip >= 12 ? 1000 : 0) + Math.min(ev.dVip, ev.minGuardD);
-      if (score > bestScore) {
-        bestScore = score;
-        bestRid = rid;
-      }
-    }
-    return bestRid;
   }
 
   function pickGuardSpawnRoom(ctx, st, vip, fallbackRid) {
@@ -430,10 +419,12 @@
     if (a.alien) {
       const st = G && G.modeState;
       const vip = getVip(G);
-      const rid = pickAmbushSpawnRoom(ctx, st, vip);
-      const sp = spawnNearPipe(ctx, rid, a.i | 0);
-      a.x = sp[0];
-      a.y = sp[1];
+      /* 2026-12-27：后续复活舱与护卫方一致（同走 pickGuardSpawnRoom），点与守卫/博士远距离错开 */
+      const rid = pickGuardSpawnRoom(ctx, st, vip, cfg.startRoom || 'bridge');
+      const rm = rid && ctx.roomById ? ctx.roomById(rid) : null;
+      const spInfo = pickFarSpawnInRoom(ctx, a, rm, cfg);
+      a.x = spInfo.x;
+      a.y = spInfo.y;
       a.alive = true;
       a.downed = false;
       a.exiled = false;
@@ -443,6 +434,16 @@
       a._doing = null;
       a.stunT = 0;
       a.drag = null;
+      a._lastSpawnRoom = rid;
+      a._lastSpawnGuardD = spInfo.guardD;
+      if (st && st.tel && st.tel.respawn) {
+        const _rtA = st.tel.respawn;
+        if (spInfo.guardD > 0) {
+          _rtA.ambGuardDSum = (_rtA.ambGuardDSum || 0) + spInfo.guardD;
+          _rtA.ambGuardDCount = (_rtA.ambGuardDCount || 0) + 1;
+          _rtA.ambGuardDMin = Math.min(_rtA.ambGuardDMin != null ? _rtA.ambGuardDMin : 1e9, spInfo.guardD);
+        }
+      }
     } else {
       const st = G && G.modeState;
       const vip = getVip(G);
@@ -467,6 +468,10 @@
     }
     a.ghost = false;
     a._respawnT = null;
+    if (G && G.modeState && G.modeState.tel && G.modeState.tel.respawn) {
+      const _rt = G.modeState.tel.respawn;
+      _rt.total++; _rt.byTeam[a.alien ? 'alien' : 'human']++;
+    }
     a._pathCD = 0;
     const gHp = cfg.guardHp != null ? cfg.guardHp : 2;
     const aHp = cfg.ambushHp != null ? cfg.ambushHp : 2;
@@ -582,6 +587,7 @@
       const aBMax = cfg.ambushBulletMax != null ? cfg.ambushBulletMax : 2;
       const aBRegen = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
 
+      const guardInitUsed = vip ? [[vip.x, vip.y]] : [];
       for (let i = 0; i < escortPool.length; i++) {
         const g = escortPool[i];
         if (g === vip) continue;
@@ -594,20 +600,26 @@
         g._extHpMax = gHp;
         g._extShield = 0;
         g._bulletRegenT = bRegen;
-        if (startRm && ctx.randIn) {
-          const sp = ctx.randIn(startRm);
+        if (startRm) {
+          const gcx = vip ? vip.x : startRm.rect[0] + startRm.rect[2] / 2;
+          const gcy = vip ? vip.y : startRm.rect[1] + startRm.rect[3] / 2;
+          const sp = pickSpreadPoint(ctx, startRm, gcx, gcy, 6.0, guardInitUsed, 1.5);
+          guardInitUsed.push(sp);
           g.x = sp[0];
           g.y = sp[1];
         }
       }
 
-      const initAmbushCandidates = ['warehouse', 'cam', 'fun', 'armory'];
-      const safeInitRooms = [];
-      for (let i = 0; i < initAmbushCandidates.length; i++) {
-        const ev = evalAmbushRoomSafety(ctx, initAmbushCandidates[i], vip, escortPool);
-        if (ev.ok) safeInitRooms.push(initAmbushCandidates[i]);
+      /* 2026-12-27：伏击方初始复活点固定在仓库左侧（ambushStartPoint），博士起始点在中央会议室左侧 */
+      const ambPt0 = (cfg.ambushStartPoint && cfg.ambushStartPoint.x != null)
+        ? cfg.ambushStartPoint : { x: 33.8, y: 11.5 };
+      let ambStartRid = startRid;
+      if (ctx.roomIdAt && ctx.roomById) {
+        const candRid = ctx.roomIdAt(ambPt0.x, ambPt0.y);
+        if (candRid && ctx.roomById(candRid)) ambStartRid = candRid;
       }
-      const ambushRooms = safeInitRooms.length ? safeInitRooms : initAmbushCandidates;
+      const ambStartRm = ctx.roomById ? ctx.roomById(ambStartRid) : startRm;
+      const ambInitUsed = [];
       const roomSabUses = cfg.roomSabUsesPerAmbush != null ? cfg.roomSabUsesPerAmbush : 1;
       for (let i = 0; i < ambushList.length; i++) {
         const al = ambushList[i];
@@ -622,8 +634,10 @@
         al._pipeCD = 0;
         al._roomSabLeft = roomSabUses;
         al._bulletRegenT = aBRegen;
-        const rid = ambushRooms[i % ambushRooms.length];
-        const sp = spawnNearPipe(ctx, rid, i);
+        const sp = ambStartRm
+          ? pickSpreadPoint(ctx, ambStartRm, ambPt0.x, ambPt0.y, 3.2, ambInitUsed, 1.7)
+          : (ctx.nearestFree ? ctx.nearestFree(ambPt0.x, ambPt0.y) : [ambPt0.x, ambPt0.y]);
+        ambInitUsed.push(sp);
         al.x = sp[0];
         al.y = sp[1];
         for (let j = 0; j < ambushList.length; j++) {
@@ -701,8 +715,10 @@
         medFxT: 0,
         medInvulnDone: false,
         vipBurstResetDone: false,
+        botHoldT: { secbot: 0, medbot: 0 },
         guardsNear: 0,
-        ambushNear: 0
+        ambushNear: 0,
+        tel: makeTel()
       };
       G.t = durSec;
 
@@ -885,6 +901,7 @@
       if (!st.vipBurstResetDone && (vip._extHp | 0) < burstResetHp) {
         st.vipBurstResetDone = true;
         vip._vipBurstCD = 0;
+        if (st.tel && st.tel.vip) st.tel.vip.burstResets++;
         if (G.fx) G.fx.push({ type: 'shield', x: vip.x, y: vip.y, t: 0.85, dur: 0.85 });
         if (!G.simMode && ctx.banner) {
           ctx.banner('博士血量首次低于 ' + burstResetHp + '！反击扫射冷却已立刻刷新！', 3.5);
@@ -913,6 +930,7 @@
             ang: initAng,
             fullCircle: burstFull
           };
+          if (st.tel && st.tel.vip) st.tel.vip.bursts++;
           if (G.fx) G.fx.push({ type: 'shield', x: vip.x, y: vip.y, t: 0.65, dur: 0.65 });
           if (!G.simMode && ctx.toast) {
             const dMe = (!G.spectMode && G.me) ? Math.hypot(G.me.x - vip.x, G.me.y - vip.y) : 0;
@@ -968,6 +986,7 @@
             t: bDist / bSpd,
             isBurst: true
           });
+          if (st.tel && st.tel.vip) st.tel.vip.burstShots++;
           if (G.fx) {
             G.fx.push({
               type: 'muzzle',
@@ -996,12 +1015,25 @@
         const wpIdx = Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0));
         const wp = wps[wpIdx];
 
-        if (wp && wp.rid && G.botProtected) {
-          if (G.botProtected.secbot && wp.rid === botRoomId(ctx, 'secbot')) {
-            activateBot(ctx, G, 'secbot');
-          }
-          if (G.botProtected.medbot && wp.rid === botRoomId(ctx, 'medbot')) {
-            activateBot(ctx, G, 'medbot');
+        if (G.botProtected) {
+          const vipNowRid = ctx.roomIdAt ? ctx.roomIdAt(vip.x, vip.y) : null;
+          const actMode = cfg.botActivateMode || 'inRoom';
+          const actDelay = Math.max(0, cfg.botActivateDelaySec != null ? cfg.botActivateDelaySec : 0);
+          if (!st.botHoldT) st.botHoldT = { secbot: 0, medbot: 0 };
+          const kinds = ['secbot', 'medbot'];
+          for (let ki = 0; ki < kinds.length; ki++) {
+            const kind = kinds[ki];
+            if (!G.botProtected[kind]) continue;
+            const bRid = botRoomId(ctx, kind);
+            const cond = actMode === 'waypoint'
+              ? (wp && wp.rid === bRid)
+              : (vipNowRid === bRid || (wp && wp.rid === bRid && Math.hypot(vip.x - wp.x, vip.y - wp.y) <= 3.6));
+            if (cond) {
+              st.botHoldT[kind] = (st.botHoldT[kind] || 0) + dt;
+              if (st.botHoldT[kind] + 1e-6 >= actDelay) activateBot(ctx, G, kind);
+            } else {
+              st.botHoldT[kind] = 0;
+            }
           }
         }
         // 提前量窗口退出条件：机器人被击毁、博士已入该舱室、或个体阵亡/倒地
@@ -1031,6 +1063,7 @@
             st.medHealing = false;
             st.medHealT = 0;
             st.medHealDone = true;
+            if (st.tel && st.tel.heal) { st.tel.heal.interruptedBot++; st.tel.heal.gained += (st.medHealGained | 0); }
             st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
             vip._wpTargetIdx = -1;
             vip._pathCD = 0;
@@ -1039,6 +1072,7 @@
             st.medHealing = false;
             st.medHealT = 0;
             st.medHealDone = true;
+            if (st.tel && st.tel.heal) { st.tel.heal.interruptedHit++; st.tel.heal.gained += (st.medHealGained | 0); }
             st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
             vip._wpTargetIdx = -1;
             vip._pathCD = 0;
@@ -1049,7 +1083,7 @@
             const p1Rate = cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 50;
             const p2Rate = cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 100;
             const tickSec = cfg.medHealTickSec != null ? cfg.medHealTickSec : 0.2;
-            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 2000);
+            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 3000);
 
             const prevEl = st.medHealElapsed || 0;
             const nextEl = Math.min(totalHealSec, prevEl + dt);
@@ -1081,6 +1115,7 @@
               st.medHealing = false;
               st.medHealT = 0;
               st.medHealDone = true;
+              if (st.tel && st.tel.heal) { st.tel.heal.completed++; st.tel.heal.gained += gained; }
               st.wpIdx = Math.min(wps.length - 1, wpIdx + 1);
               vip._wpTargetIdx = -1;
               vip._pathCD = 0;
@@ -1111,7 +1146,7 @@
                 vip.path = (p && p.length) ? p : [[cur[0], cur[1]]];
               }
               st.vipMoving = true;
-              const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.85) * 0.72;
+              const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.925) * 0.72;
               ctx.stepMove(vip, dt, spd);
             } else {
               st.vipMoving = false;
@@ -1140,7 +1175,7 @@
               const p = calcPath(ctx, vip.x, vip.y, wp.x, wp.y);
               vip.path = (p && p.length) ? p : [[wp.x, wp.y]];
             }
-            const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.85);
+            const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.925);
             if (ctx.stepMove) ctx.stepMove(vip, dt, spd);
           } else {
             st.vipMoving = false;
@@ -1163,6 +1198,7 @@
               const medHealSec = cfg.medHealSec != null ? cfg.medHealSec : 10;
               if (wp.rid === 'med' && !st.medHealDone && !G.medbotDead && (vip._extHp | 0) < fullHp) {
                 st.medHealing = true;
+                if (st.tel && st.tel.heal) st.tel.heal.starts++;
                 st.medHealT = medHealSec;
                 st.medHealElapsed = 0;
                 st.medHealAcc = 0;
@@ -1481,6 +1517,7 @@
               a.path = null;
               a.moving = false;
               a._pipeCD = cfg.ambushPipeCD != null ? cfg.ambushPipeCD : 25;
+              if (G.modeState && G.modeState.tel && G.modeState.tel.pipe) G.modeState.tel.pipe.byTeam[a.alien ? 'alien' : 'human']++;
               a.pipeRushT = 0;
               if (G.fx) G.fx.push({ type: 'pipefx', x: bPipe.x, y: bPipe.y, t: 0.8, dur: 0.8 });
               return true;
@@ -1502,6 +1539,7 @@
         if (myRid && myRid !== 'corridor' && myRid !== 'bridge' && G.lit && G.lit[myRid] && (a._roomSabLeft | 0) > 0 && dVip <= (ap.sabMaxVipDist || 12)) {
           const sabDur = cfg.roomSabDurSec != null ? cfg.roomSabDurSec : 20;
           a._roomSabLeft = Math.max(0, (a._roomSabLeft | 0) - 1);
+          if (G.modeState && G.modeState.tel && G.modeState.tel.sab) G.modeState.tel.sab.uses++;
           G.roomOut = G.roomOut || {};
           G.roomOut[myRid] = Math.max(G.roomOut[myRid] || 0, sabDur);
           if (ctx.setRoomLit) ctx.setRoomLit(myRid, false);
@@ -1514,10 +1552,11 @@
             a.y = bestPipe.y;
             a.path = null;
             a.moving = false;
-            a._pipeCD = cfg.ambushPipeCD != null ? cfg.ambushPipeCD : 25;
-            a.pipeRushT = 0;
-            if (G.fx) G.fx.push({ type: 'pipefx', x: bestPipe.x, y: bestPipe.y, t: 0.8, dur: 0.8 });
-            return true;
+              a._pipeCD = cfg.ambushPipeCD != null ? cfg.ambushPipeCD : 25;
+              if (G.modeState && G.modeState.tel && G.modeState.tel.pipe) G.modeState.tel.pipe.byTeam[a.alien ? 'alien' : 'human']++;
+              a.pipeRushT = 0;
+              if (G.fx) G.fx.push({ type: 'pipefx', x: bestPipe.x, y: bestPipe.y, t: 0.8, dur: 0.8 });
+              return true;
           }
         }
       }
@@ -2002,7 +2041,7 @@
           if (canShow) {
             const vx = SX(vrx);
             const vy = SY(vry) - 1.75 * VIEW.s;
-            const hpMax = Math.max(1, Math.round(vip._extHpMax || cfg.vipHp || 2000));
+            const hpMax = Math.max(1, Math.round(vip._extHpMax || cfg.vipHp || 3000));
             const hpCur = (global.SKSanity && global.SKSanity.hpClamp)
               ? global.SKSanity.hpClamp(vip._extHp == null ? hpMax : vip._extHp, hpMax)
               : Math.max(0, Math.min(hpMax, Math.round(vip._extHp || 0)));

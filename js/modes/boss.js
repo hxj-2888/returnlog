@@ -409,6 +409,9 @@
       a._hpPrev = crewHp;
       a._hpTrail = crewHp;
       a._hpHitT = 0;
+      if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
+        global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
+      }
     }
 
     const mobs = buildMobs(ctx);
@@ -523,21 +526,16 @@
       }
     }
 
-    // 船员子弹回复 & 阵亡复活
-    const bMax = cfg.bulletMax != null ? cfg.bulletMax : 3;
-    const regenSec = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 3.8;
+    // 船员换弹驱动 & 阵亡复活（试点武器经济已取消自动回弹）
     const respawnSec = cfg.crewRespawnSec != null ? cfg.crewRespawnSec : 5.0;
     for (let i = 0; i < G.agents.length; i++) {
       const a = G.agents[i];
       if (!a) continue;
       if ((a._extInvulnT || 0) > 0) a._extInvulnT = Math.max(0, a._extInvulnT - dt);
       if (a.alive && !a.downed) {
-        if ((a.bullet | 0) < bMax) {
-          a._bulletRegenT = (a._bulletRegenT || regenSec) - dt;
-          if (a._bulletRegenT <= 0) {
-            a.bullet = (a.bullet | 0) + 1;
-            a._bulletRegenT = (a.bullet < bMax) ? regenSec : 0;
-          }
+        a._bulletRegenT = 0;
+        if (global.SKWeaponEcon && typeof global.SKWeaponEcon.tickReload === 'function') {
+          global.SKWeaponEcon.tickReload(G, a, dt);
         }
       } else {
         a._respawnT = (a._respawnT || 0) + dt;
@@ -549,7 +547,11 @@
           a.downed = false;
           a._respawnT = 0;
           a._extHp = a._extHpMax || cfg.crewHp || 100;
-          a.bullet = bMax;
+          if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
+            global.SKWeaponEcon.initAgent(G, a);
+          } else {
+            a.bullet = cfg.bulletMax != null ? cfg.bulletMax : 3;
+          }
           a._extInvulnT = 1.6;
         }
       }
@@ -587,10 +589,13 @@
       return false;
     }
 
-    // 2) 船员子弹命中样本怪
+    // 2) 船员子弹命中样本怪（步枪按 15 点单发伤害结算）
     if (owner && !owner.alien) {
       const mobs = st.mobs || [];
-      const bDmg = (getCfg(ctx).bulletDmg != null) ? getCfg(ctx).bulletDmg : 25;
+      const rifleDmg = (global.SKSanity && global.SKSanity.WEAPON_ECON && global.SKSanity.WEAPON_ECON.rifle && global.SKSanity.WEAPON_ECON.rifle.dmg) || 15;
+      const bDmg = (bl && bl.isRifle)
+        ? ((bl.dmg != null) ? bl.dmg : rifleDmg)
+        : ((bl && bl.dmg != null) ? bl.dmg : ((getCfg(ctx).bulletDmg != null) ? getCfg(ctx).bulletDmg : 25));
       for (let i = 0; i < mobs.length; i++) {
         const m = mobs[i];
         if (!m || !m.alive) continue;
@@ -635,9 +640,26 @@
     const m = found.mob;
     const d = found.dist;
 
-    // 射击
+    // 射击（适配 SKWeaponEcon 步枪 8 发/秒连射 + 副手枪切枪 + 换弹）
     const see = !ctx.losNow || ctx.losNow(a.x, a.y, m.x, m.y);
-    if (see && d <= 8.2 && (a.bullet | 0) > 0 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet) {
+    const econ = global.SKWeaponEcon;
+    if (econ && typeof econ.isRifleMode === 'function' && econ.isRifleMode(G)) {
+      if ((a._rifleMag | 0) <= 0) {
+        if (d < 5.5 && (a._pistolAmmo | 0) > 0 && a._weaponSlot !== 2 && econ.switchSlot) {
+          econ.switchSlot(G, a, 2);
+        } else if ((a._rifleReserve | 0) > 0 && !(a._rifleReloadT > 0)) {
+          if (a._weaponSlot !== 1 && econ.switchSlot) econ.switchSlot(G, a, 1);
+          if (econ.startReload) econ.startReload(G, a);
+        }
+      } else if (a._weaponSlot === 2 && (a._rifleMag | 0) > 0 && d >= 5.5 && econ.switchSlot) {
+        econ.switchSlot(G, a, 1);
+      }
+      if (see && d <= 8.2 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet && econ.canFire && econ.canFire(G, a)) {
+        const ang = Math.atan2(m.y - a.y, m.x - a.x) + (Math.random() - 0.5) * 0.08;
+        ctx.spawnBullet(a, ang, false);
+        a._aiFireCD = (a._weaponSlot === 2 ? 0.34 : 0.125);
+      }
+    } else if (see && d <= 8.2 && (a.bullet | 0) > 0 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet) {
       a.bullet--;
       const ang = Math.atan2(m.y - a.y, m.x - a.x) + (Math.random() - 0.5) * 0.08;
       ctx.spawnBullet(a, ang, false);

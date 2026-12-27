@@ -13,6 +13,96 @@
       inPoly, inCorr, roomAt, free, nearestFree, pathClear, randIn, roomIdAt, doorBlockedSegment, losNow, outBlocksDoing, breakerOnTime, breakerOffTime, moveSpeed, walkTo, stepMove, nearPipe, roundTableClaimSpot, supplyPoints, nearSupply, supplyCoolLeft, supplyTargetFor, hear, sabRoomOk, sabSpot, damageRoom, startFix, logEvent, credAdd, topCred, obeyTrustMul, warmMate, credBroadcast, attention, observerVisionAt, agentAimAng, aiCanSee, aiHear, noticeTaskAbandon, noticeAction, witnessAlienAction, isMate, humanishOf, aiWantsLoot, observeBody, setAct, knifeLockLeft, knife, finishDoing, secbotWouldSee, botPos, openMeeting, targetDistMul, lastAlienEvo, startTask, inKnifeArc, fireShot, knifeBot, sabotageBot, secbotRaidOk, fireShotBot, toast, litZoneAt, topSus, bodyReported, markBodyReported, nightMeetLeft, ghostTaskAllowed, GHOST_TASK_CAP, botDead, evNow, mindReset, evPush, bestSusTarget, almostFoeOf, almostFriendOf, bestAlmostTarget, bestKnownTarget, affordableAlmostShot, audSusEstimate, publicHeat, publicInfluence, identityAxis, hostileProb, beliefOf, susAdd, bodyPos, bodyHasLoot, NIGHT, DOOR_SCAN_TIME, FIX_TIME, SUPPLY_AMMO_TIME, SUPPLY_MED_TIME, SUPPLY_QUAL_TIME, BREAKER_USE_R, EV_W, SGT, HUMAN_LIGHT_R, HUMAN_DARK_R, M, SKSanity, SKTrait, SKT2Space
     } = R;
 
+    /* ---- OBB 走廊掩体 + 静态掩体弹道遮挡与探头感知工具（判空安全回退） ---- */
+    function _corrApi() { return global.SKCorridorCover || null; }
+
+    function _segHitsAABB(x0, y0, x1, y1, minX, minY, maxX, maxY) {
+      const dx = x1 - x0, dy = y1 - y0;
+      let tmin = 0, tmax = 1;
+      if (Math.abs(dx) < 1e-9) {
+        if (x0 < minX || x0 > maxX) return false;
+      } else {
+        let tx1 = (minX - x0) / dx, tx2 = (maxX - x0) / dx;
+        if (tx1 > tx2) { const t = tx1; tx1 = tx2; tx2 = t; }
+        if (tx1 > tmin) tmin = tx1;
+        if (tx2 < tmax) tmax = tx2;
+        if (tmin > tmax) return false;
+      }
+      if (Math.abs(dy) < 1e-9) {
+        if (y0 < minY || y0 > maxY) return false;
+      } else {
+        let ty1 = (minY - y0) / dy, ty2 = (maxY - y0) / dy;
+        if (ty1 > ty2) { const t = ty1; ty1 = ty2; ty2 = t; }
+        if (ty1 > tmin) tmin = ty1;
+        if (ty2 < tmax) tmax = ty2;
+        if (tmin > tmax) return false;
+      }
+      return tmin <= tmax && tmax > 0.001 && tmin < 0.999;
+    }
+
+    function shotLineBlocked(x0, y0, x1, y1, padOpt) {
+      const pad = padOpt != null ? padOpt : ((SKSanity.COVER_AI && SKSanity.COVER_AI.rayPad) || 0.08);
+      if (global.SKBotBase && typeof global.SKBotBase.coverBlocksSeg === 'function') {
+        return global.SKBotBase.coverBlocksSeg(x0, y0, x1, y1, pad, M);
+      }
+      const api = _corrApi();
+      if (api && typeof api.anySegHits === 'function' && api.anySegHits(x0, y0, x1, y1, pad)) return true;
+      if (typeof global.SKCoverBlocksRay === 'function' && global.SKCoverBlocksRay(x0, y0, x1, y1)) return true;
+      if (M && M.cover) {
+        for (let i = 0; i < M.cover.length; i++) {
+          const c = M.cover[i];
+          if (!c || !(c.w > 0) || !(c.h > 0) || c.passable || c.low || c.mat === 'glass') continue;
+          if (_segHitsAABB(x0, y0, x1, y1, c.x - pad, c.y - pad, c.x + c.w + pad, c.y + c.h + pad)) return true;
+        }
+      }
+      return false;
+    }
+
+    function canFireClear(a, tx, ty) {
+      if (!a) return false;
+      return losNow(a.x, a.y, tx, ty) && !shotLineBlocked(a.x, a.y, tx, ty);
+    }
+
+    function computePeekSpot(a, tx, ty) {
+      if (!a) return null;
+      if (global.SKBotBase && typeof global.SKBotBase.computePeekSpot === 'function') {
+        return global.SKBotBase.computePeekSpot({ free, losNow, M }, a, tx, ty);
+      }
+      const ang = Math.atan2(ty - a.y, tx - a.x);
+      const px = -Math.sin(ang), py = Math.cos(ang);
+      const dists = (SKSanity.COVER_AI && SKSanity.COVER_AI.peekDists) || [0.85, 1.15, 1.4];
+      for (const sd of [1, -1]) {
+        for (const step of dists) {
+          const nx = a.x + px * sd * step, ny = a.y + py * sd * step;
+          if (!free(nx, ny)) continue;
+          if (!shotLineBlocked(nx, ny, tx, ty) && losNow(nx, ny, tx, ty)) return { x: nx, y: ny };
+        }
+      }
+      return null;
+    }
+
+    /* 检测附近正在倒计时的手雷/燃烧弹等爆炸威胁源，供掩体避险吃 70% 爆炸减伤 */
+    function nearbyBlastThreat(a, maxDist) {
+      const G = getG();
+      if (!G || !a) return null;
+      const list = (G.modeState && Array.isArray(G.modeState.grenades)) ? G.modeState.grenades
+        : (Array.isArray(G.grenades) ? G.grenades : null);
+      if (!list || !list.length) return null;
+      const lim = maxDist != null ? maxDist : ((SKSanity.COVER_AI && SKSanity.COVER_AI.blastWarnRange) || 6.2);
+      let best = null, bd = lim;
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i];
+        if (!g || g.detonated) continue;
+        if (g.type === 'smoke') continue;
+        const gx = g.tx != null ? g.tx : g.x;
+        const gy = g.ty != null ? g.ty : g.y;
+        if (gx == null || gy == null) continue;
+        const d = Math.hypot(gx - a.x, gy - a.y);
+        if (d < bd) { bd = d; best = { x: gx, y: gy, dist: d, type: g.type || 'grenade' }; }
+      }
+      return best;
+    }
+
     function taskThreat(a,remain){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!a||a.alien||!a.alive||a.downed)return null;
       const kn=bestKnownTarget(a);
@@ -91,7 +181,7 @@
         if(!o||o===a||!o.alive||o.downed||o.detained)continue;
         if(a.alien&&isMate(a,o.i))continue;
         const d=Math.hypot(o.x-a.x,o.y-a.y);
-        if(d>maxR||d<1.2||!losNow(o.x,o.y,a.x,a.y))continue;
+        if(d>maxR||d<1.2||!losNow(o.x,o.y,a.x,a.y)||shotLineBlocked(o.x,o.y,a.x,a.y))continue;
         if(!G.terminator&&!lastAlienEvo(a)&&!aiCanSee(a,o.x,o.y))continue;
         let armedCue=false;
         if(lastAlienEvo(a)){
@@ -288,6 +378,10 @@
     /* 报告前的"不在场"落点：先去 6~24 格外的房间晃一圈，再回现场 */
 
     return {
+      shotLineBlocked,
+      canFireClear,
+      computePeekSpot,
+      nearbyBlastThreat,
       taskThreat,
       knifeDiscoveryRisk,
       knifeWouldHitMate,

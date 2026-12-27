@@ -253,97 +253,437 @@
                 })()
                 : (function () {
                   const evo = G.me._brawlEvo | 0;
-                  const bMax = evo >= 3 ? 2 : 1;
-                  const bCur = G.me.bullet | 0;
-                  const bTxt = bCur + '/' + bMax + (bCur < bMax ? ('(' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's+1)') : '(满)');
-                  const next = evo >= 9 ? '（已满：3s/发·移速+20%·血2）' : (evo >= 6 ? '（下档9：3s/发·移速+20%·血2）' : (evo >= 3 ? '（下档6：6s/发·回血）' : '（下档3：弹上限2）'));
-                  return '人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 子弹 ' + bTxt + ' · 进化 ' + Math.min(9, evo) + '/9' + next;
+                  const econ0 = global.SKWeaponEcon;
+                  const isR0 = !!(econ0 && econ0.isRifleMode && econ0.isRifleMode(G));
+                  const bTxt = isR0
+                    ? ((G.me._rifleMag | 0) + '/' + (G.me._rifleReserve | 0) + ' · 副' + (G.me._pistolAmmo | 0) + ' · 积分 ' + (G.me._credits | 0))
+                    : ((G.me.bullet | 0) + '/' + (evo >= 3 ? 2 : 1));
+                  const next = evo >= 9 ? '（已满：移速+20%·血2）' : (evo >= 6 ? '（下档9：移速+20%·血2）' : (evo >= 3 ? '（下档6：回血）' : '（下档3：强化）'));
+                  return '人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹药 ' + bTxt + ' · 进化 ' + Math.min(9, evo) + '/9' + next;
                 })())))
-          : (G.brawlMode ? ('人鬼大战 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+20%·管道无冷却' : '内鬼 · 无限复活·出刀冷却1.5s') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：血量上限+1·飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：血量上限+1）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 子弹 ' + (G.me.bullet | 0) + '/2' + ((G.me.bullet | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlBulletT || 0)) + 's+1)') : '(满)') + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? ('已满(回充' + humanT2Regen + 's)') : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+40%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+20%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
+          : (G.brawlMode ? ('人鬼大战 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+20%·管道无冷却' : '内鬼 · 无限复活·出刀冷却1.5s') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：血量上限+1·飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：血量上限+1）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 步枪 ' + (G.me._rifleMag | 0) + '/' + (G.me._rifleReserve | 0) + ' · 副枪 ' + (G.me._pistolAmmo | 0) + ' · 积分 ' + (G.me._credits | 0) + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? '已满' : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+40%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+20%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
         (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.me.alien ? '内鬼' : '人类') +
           (!G.me.alive ? ' · 幽灵' : (G.me.downed ? ' · 濒死' :
           (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : ''))))))));
       if (roleEl.textContent !== txt) roleEl.textContent = txt;
     }
+    /* #tip 彻底隐藏，不在画面堆积冗余按键注释 */
     const tip = document.getElementById('tip');
     if (tip) {
-      let t = G.designMode
-        ? (G.sabPick
-          ? '破坏选择：点击舱室按钮或按 1–9 直达 · ESC 取消 · 设计者模式不限次数'
-          : (G.pipePick
-            ? '地道选择：点击出口按钮或按 1–8 直达 · ESC 取消 · 设计者模式无冷却'
-            : (G.camView
-              ? '监控台：ESC 退出 · 配电室拉闸会切断全部 ' + M.rooms.length + ' 路信号'
-              : '设计者纯净：点击穿墙飞行（6.5 格/秒） · E 交互（' + M.points.length + ' 任务点 / ' + M.pipes.length + ' 管道口 / 电闸 / 监控 / 领单 / 补给全开） · Z 破坏 · ESC 暂停')))
-        : spectator
-        ? '旁观者：点击地面飞行（9 格/秒 · 穿墙 · 全知） · ESC 暂停/设置'
-        : (G.sabPick
-        ? '破坏选择：点击舱室按钮或按 1–9 直达 · ESC 取消 · 每夜一次'
-        : (G.pipePick
-          ? '地道选择：点击出口按钮或按 1–8 直达 · ESC 取消 · 内鬼专用'
-          : (G.camView
-            ? '监控台：ESC 退出 · 配电室拉闸会切断全部 ' + M.rooms.length + ' 路信号'
-            : (G.sabTarget && G.me.alien && !G.me.sabUsed
-              ? '破坏目标：' + ctx.roomNameById(G.sabTarget.room) + '「' + G.sabTarget.label + '」· 进入舱室自动下手 · 40 秒内可被修复'
-              : (!G.me.alive
-                ? (function () {
-                  const isW = !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
-                  const mv = isW ? 'WASD 穿墙移动' : '点击穿墙移动';
-                  return G.me.alien
-                    ? '内鬼幽灵：' + mv + ' · ' + (G.alienGhostSabUsed ? '幽灵破坏已用尽' : 'Z 发动幽灵破坏（全局仅一次）') + ' · 不能出刀/报告/投票'
-                    : '幽灵态：' + mv + ' · E 维修任务（1.6×，额度 ' + (GHOST_TASK_CAP - (G.me.ghostPts || 0)) + ' 分）· 不能修故障/报告/投票/搜尸';
-                })()
-                : (G.me.downed
-                  ? (G.me.draggedBy != null
-                    ? '你已濒死：正在被拖拽（无法自救）'
-                    : (G.me.medkit > 0
-                      ? (G.me._doing === 'selfRevive'
-                        ? '自救中 ' + Math.max(0, G.me.doing || 0).toFixed(1) + 's · 被拖拽会中断'
-                        : '你已濒死：按 F 使用医疗包自救（' + ((global.SKSanity && global.SKSanity.STAND && global.SKSanity.STAND.selfRevive) || 12) + 's），或等队友施救/被拖进医疗间')
-                      : '你已濒死：等队友 F 施救，或被拖进医疗间'))
-                  : (G.me.detained
-                    ? '被保安机器人锁住：' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + ' 秒后自动释放 · 不能移动'
-                    : (function () {
-                      const isWasd = !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
-                      const mv = isWasd ? 'WASD · 瞄准=鼠标' : '点击地面 · 瞄准=鼠标';
-                      const kAtk = isWasd ? '右键/Q' : 'Q';
-                      const kSht = isWasd ? '左键/空格' : '空格';
-                      return G.me.alien
-                        ? '移动=' + mv + ' · ' + (G.brawlMode ? 'E短按=加速 / E长按=钻道' : 'E 交互/钻道') + ' · ' + kAtk + ' 出刀(' + (knifeTag || '就绪') + ') · ' + kSht + ' 开枪 · Z 破坏 · R 报告 · C 搜尸 · X 拖/放 · ESC 暂停'
-                        : '移动=' + mv + ' · E 交互（多目标按 1-9） · R 报告 · C 搜尸 · X 拖/放 · F 施救 · ' + kSht + ' 开枪' + (G.bioMode && G.me._brawlUlt ? '（长按扫射）/ ' + kAtk + ' 横扫' : '') + ' · ESC 暂停';
-                    })())))))));
-      const extTipTxt = extMeta && (extMeta.tip || extMeta.objective || extMeta.obj);
-      if (!G.designMode && !spectator && !G.sabPick && !G.pipePick && !G.camView && !(G.sabTarget && G.me.alien && !G.me.sabUsed) && extMeta) {
-        if (!G.me.alive && extMeta.deadTip) t = String(extMeta.deadTip);
-        else if (G.me.downed && extMeta.downedTip) t = String(extMeta.downedTip);
-        else if (extTipTxt && (G.me.alive ? (!G.me.downed && !G.me.detained) : !G.me.ghost)) t = String(extTipTxt);
-      }
-      /* 娱乐模式（人鬼大战 / 生化）自带独立操作说明，不再沿用经典模式的报告/搜尸/拖放提示 */
-      if (!G.designMode && !spectator && (G.brawlMode || G.bioMode) && !extMeta) {
-        if (!G.me.alive) {
-          t = G.bioMode ? '你已被感染 · 观战本局剩余对局' : (G.me.alien ? '等待复活中…' : '你已阵亡 · 等待本局结束');
-        } else if (G.me.downed) {
-          t = G.bioMode ? '你已倒地 · 等待救援（被僵尸碰到会感染）' : (G.me.alien ? '等待复活中…' : '你已倒地 · 等待队友施救/复活');
-        } else if (G.bioMode) {
-          t = G.me.alien
-            ? '生化模式：感染船员、扩大尸群 · Q 出刀 · 长按出刀键蓄力飞刀 · E 交互 · 拾取物资箱进化'
-            : '生化模式：空格 开枪 · 右键/Q 横扫/长按扫射（终极人类） · E 交互 · 拾取物资箱进化 · 撑到倒计时结束';
-        } else {
-          t = G.me.alien
-            ? '人鬼大战：Q 出刀 · 空格 开枪 · 长按出刀键蓄力飞刀 · E 短按冲刺 / 长按钻地道 · 无限复活，击倒全部人类'
-            : '人鬼大战：空格 开枪 · E 交互 · 躲开内鬼追杀，活到倒计时结束';
-        }
-      }
-      if (!spectator && !G.designMode && (G.me.stunT || 0) > 0)
-        t = '僵直中：' + Math.max(0, Math.ceil(G.me.stunT)) + ' 秒内不能移动 · 仍可交互';
-      if (tip.textContent !== t) tip.textContent = t;
-      /* 热点模式已移除左下角操作提示条（hideTip）；切回其他模式自动恢复 */
-      tip.classList.toggle('hide', !!(extMeta && extMeta.hideTip));
+      if (tip.textContent !== '') tip.textContent = '';
+      tip.classList.add('hide');
     }
+    syncTacticalHud(ctx, G, extMeta);
     const dtEl = document.getElementById('dragtag');
     if (dtEl) {
       const want = '拖拽中 · 按 X 或点这里放下';
       if (dtEl.textContent !== want) dtEl.textContent = want;
+    }
+  }
+
+  /* 工业风格技能图标 SVG（硬边线条，无荧光） */
+  const TAC_ICONS = {
+    shoot: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="2" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="22" y2="12"/></svg>',
+    knife: '<svg viewBox="0 0 24 24"><polygon points="19 3 21 5 11 15 7 15 7 11 19 3"/><line x1="7" y1="15" x2="4" y2="18"/><line x1="3" y1="17" x2="7" y2="21"/></svg>',
+    med: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+    interact: '<svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/><rect x="9.5" y="9.5" width="5" height="5"/></svg>',
+    pipe: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>',
+    dash: '<svg viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10"/></svg>',
+    sabotage: '<svg viewBox="0 0 24 24"><polygon points="12 3 22 20 2 20"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    burst: '<svg viewBox="0 0 24 24"><line x1="3" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="19" y2="17"/></svg>',
+    throwable: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M12 8V5l3-2"/><line x1="9" y1="14" x2="15" y2="14"/></svg>',
+    rifle: '<svg viewBox="0 0 24 24"><line x1="2" y1="11" x2="22" y2="11"/><polyline points="6 11 4 16 7 16 9 11"/><polyline points="12 11 13 17 15 17 14 11"/><line x1="16" y1="9" x2="19" y2="9"/></svg>',
+    pistol: '<svg viewBox="0 0 24 24"><polyline points="4 9 19 9 19 12 11 12 9 18 6 18 8 12 4 12 4 9"/></svg>',
+    molotov: '<svg viewBox="0 0 24 24"><path d="M10 3h4v4l3 4v9H7v-9l3-4V3z"/><path d="M12 13c1.5 1.5 1.5 3.5 0 4.5-1.5-1-1.5-3 0-4.5z"/></svg>',
+    smoke: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="12"/><line x1="10" y1="5" x2="14" y2="5"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
+  };
+
+  function _slotIconHtml(s) {
+    const fb = TAC_ICONS[s.icon] || TAC_ICONS.interact;
+    if (s.img) {
+      return '<img src="' + s.img + '" alt="' + s.label + '" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'block\';">' +
+        '<span style="display:none;line-height:0">' + fb + '</span>';
+    }
+    return fb;
+  }
+
+  function _bindEconShopButtons(ctx) {
+    const btns = hudEl('tac-econ-btns');
+    if (!btns || btns.__boundEcon) return;
+    btns.__boundEcon = true;
+    btns.__ctxRef = ctx;
+    btns.addEventListener('click', function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-buy]') : null;
+      if (!btn || btn.disabled) return;
+      ev.stopPropagation();
+      const cRef = btns.__ctxRef;
+      const G = cRef && typeof cRef.getG === 'function' ? cRef.getG() : null;
+      const econ = global.SKWeaponEcon;
+      if (!G || !G.me || G.spectMode || G.over || !econ) return;
+      const me = G.me;
+      const buy = btn.getAttribute('data-buy');
+      if (global.SKV3 && typeof global.SKV3.quickBuy === 'function') {
+        const qRes = global.SKV3.quickBuy(buy);
+        if (qRes && qRes.ok && (buy === 'grenade' || buy === 'molotov' || buy === 'smoke')) {
+          me._ctrlNades = me._nadeAmmo != null ? (me._nadeAmmo | 0) : ((me._ctrlNades | 0) + 1);
+          me._throwType = buy;
+          me._wantThrowType = buy;
+        }
+        return;
+      }
+      let res = null;
+      if (buy === 'ammo' && typeof econ.buyAmmo === 'function') {
+        res = econ.buyAmmo(G, me);
+      } else if ((buy === 'grenade' || buy === 'molotov' || buy === 'smoke') && typeof econ.buyThrowable === 'function') {
+        res = econ.buyThrowable(G, me, buy);
+        if (res && res.ok) {
+          me._ctrlNades = me._nadeAmmo != null ? (me._nadeAmmo | 0) : ((me._ctrlNades | 0) + 1);
+          me._throwType = buy;
+          me._wantThrowType = buy;
+        }
+      }
+      if (res && res.ok) {
+        if (typeof global.SKHudToast === 'function') {
+          global.SKHudToast(buy === 'ammo' ? ('兑换 +10 步枪备弹（剩余积分 ' + (res.credits | 0) + '）') : ('兑换 ' + (res.name || '战术道具') + ' +1（剩余积分 ' + (res.credits | 0) + '）'));
+        }
+      }
+    });
+  }
+
+  function _fmtCd(sec) {
+    if (sec >= 10) return Math.ceil(sec) + 's';
+    if (sec >= 1) return Math.ceil(sec) + 's';
+    return sec.toFixed(1) + 's';
+  }
+
+  function syncTacticalHud(ctx, G, extMeta) {
+    const root = hudEl('tac-hud');
+    if (!root) return;
+    const isMob = typeof document !== 'undefined' && document.documentElement.dataset.mobile === '1';
+    /* 所有对局模式（经典、控制/热点、护送、乱斗、生化、探险）均稳定显示主状态栏 */
+    const hide = !G || !G.me || !!G.spectMode || !!G.designMode || !!G.camView || isMob;
+    root.classList.toggle('hide', hide);
+    if (hide) return;
+
+    const me = G.me;
+    const S = global.SKSanity || {};
+    const BRW = S.BRAWL || {};
+    const EXT = S.MODES_EXT || {};
+    const extCfg = (G.extMode && EXT[G.extMode]) || {};
+    const isControl = G.extMode === 'control';
+    const isEscort = G.extMode === 'escort';
+    const econ = global.SKWeaponEcon;
+    const isRifleMode = !!(econ && typeof econ.isRifleMode === 'function' && econ.isRifleMode(G));
+    const useRifleHud = isRifleMode && (isControl || (!me.alien && !(G.bioMode && me._brawlUlt)));
+    const isWasd = !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
+    const kShot = isWasd ? 'LMB' : 'Space';
+    const kAtk = isWasd ? 'RMB' : 'Q';
+
+    /* 1. 左侧生命与资源读数（兼容 _brawlHp / _extHp / hp 全模式实时刷新） */
+    const hpLbl = hudEl('tac-hp-lbl');
+    const hpVal = hudEl('tac-hp-val');
+    const hpPips = hudEl('tac-hp-pips');
+    const hpMaxRaw = me._brawlHpMax > 0
+      ? me._brawlHpMax
+      : (me._extHpMax > 0 ? me._extHpMax : (me.hpMax > 0 ? me.hpMax : 0));
+    const hasHp = (G.brawlMode || G.bioMode || hpMaxRaw > 0);
+    if (hasHp) {
+      const hpMax = Math.max(1, (hpMaxRaw || 1) | 0);
+      const hpRaw = me._brawlHp != null ? me._brawlHp : (me._extHp != null ? me._extHp : (me.hp != null ? me.hp : hpMax));
+      const hpCur = Math.max(0, Math.min(hpMax, Math.round(hpRaw)));
+      const lowHp = hpMax > 10 ? (hpCur / hpMax <= 0.3) : (hpCur <= 1);
+      if (hpLbl && hpLbl.textContent !== '生命') hpLbl.textContent = '生命';
+      const hvTxt = hpCur + '/' + hpMax;
+      if (hpVal) {
+        if (hpVal.textContent !== hvTxt) hpVal.textContent = hvTxt;
+        hpVal.classList.toggle('danger', lowHp);
+      }
+      if (hpPips) {
+        const pipCap = Math.min(8, hpMax);
+        const pipOn = hpMax > 8 ? Math.ceil((hpCur / hpMax) * pipCap) : hpCur;
+        const pKey = pipCap + '|' + pipOn + '|' + (lowHp ? '1' : '0');
+        if (hpPips.__pk !== pKey || hpPips.children.length !== pipCap) {
+          hpPips.__pk = pKey;
+          let ph = '';
+          for (let i = 0; i < pipCap; i++) {
+            ph += '<i class="tac-hp-pip' + (i < pipOn ? (lowHp ? ' low' : ' on') : '') + '"></i>';
+          }
+          hpPips.innerHTML = ph;
+        }
+        hpPips.style.display = '';
+      }
+    } else {
+      const stLbl = me.alien ? '内鬼' : '人类';
+      const stVal = !me.alive ? '幽灵' : (me.downed ? '濒死' : (me.detained ? '被擒' : '存活'));
+      if (hpLbl && hpLbl.textContent !== stLbl) hpLbl.textContent = stLbl;
+      if (hpVal) {
+        if (hpVal.textContent !== stVal) hpVal.textContent = stVal;
+        hpVal.classList.toggle('danger', !me.alive || !!me.downed || !!me.detained);
+      }
+      if (hpPips && hpPips.style.display !== 'none') hpPips.style.display = 'none';
+    }
+
+    const bCur = me.bullet | 0;
+    const mCur = me.medkit | 0;
+    const qCur = me.qual | 0;
+    const bMax = isControl
+      ? (extCfg.bulletMax != null ? extCfg.bulletMax : 4)
+      : (isEscort
+        ? (me.alien ? (extCfg.ambushBulletMax != null ? extCfg.ambushBulletMax : 2) : (extCfg.bulletMax != null ? extCfg.bulletMax : 2))
+        : (G.bioMode ? ((me._brawlEvo | 0) >= 3 ? 2 : 1) : (G.brawlMode ? 2 : 0)));
+    const mMax = G.brawlMode && !G.bioMode ? 2 : 0;
+    if (useRifleHud) {
+      hudText('tac-ammo', (me._rifleMag | 0) + '/' + (me._rifleReserve | 0));
+    } else {
+      hudText('tac-ammo', bMax > 0 ? (bCur + '/' + bMax) : bCur);
+    }
+    hudText('tac-med', mMax > 0 ? (mCur + '/' + mMax) : mCur);
+    const qWrap = hudEl('tac-qual-wrap');
+    const showQual = !(G.brawlMode || G.bioMode || G.extMode);
+    if (qWrap) qWrap.style.display = showQual ? '' : 'none';
+    if (showQual) hudText('tac-qual', qCur);
+
+    /* 2. 右侧工业技能槽（每个槽位挂载 cd-ring-frame.webp 底框 + 单顺时针扇形冷却） */
+    const slots = [];
+    const aliveReady = !!(me.alive && !me.downed && !me.detained);
+
+    if (useRifleHud) {
+      /* 试点模式统一 5 槽位：[1]步枪 · [2]手枪 · [3]手雷 · [4]燃烧弹 · [5]烟雾弹 */
+      const wCfg = (S.WEAPON_ECON) || {};
+      const rCfg = wCfg.rifle || {};
+      const rMag = me._rifleMag | 0;
+      const rRes = me._rifleReserve | 0;
+      const rRelT = Math.max(0, me._rifleReloadT || 0);
+      const rRelDur = Math.max(0.1, me._rifleReloadDur || rCfg.reloadSec || 1.6);
+      const pAmmo = me._pistolAmmo | 0;
+      const activeW = (me._activeSlot && me._activeSlot >= 3 && me._activeSlot <= 5)
+        ? me._activeSlot
+        : (me._weaponSlot === 2 ? 2 : 1);
+      const bag = me._throwBag || {};
+      const heldT = me._throwType || 'grenade';
+      const fallbackNade = me._nadeAmmo != null ? (me._nadeAmmo | 0) : (me._ctrlNades | 0);
+      const cntOf = function (tid) {
+        if (bag[tid] != null) return Math.max(0, bag[tid] | 0);
+        return heldT === tid ? Math.max(0, fallbackNade) : 0;
+      };
+      const cG = cntOf('grenade');
+      const cM = cntOf('molotov');
+      const cS = cntOf('smoke');
+
+      slots.push({
+        id: 'rifle', key: '1', label: '步枪', icon: 'rifle', img: 'assets/ui/rifle-icon.webp',
+        cd: rRelT, cdMax: Math.max(rRelT, rRelDur),
+        state: !aliveReady ? 'empty' : (rRelT > 0 ? 'cooling' : ((rMag > 0 || rRes > 0) ? 'ready' : 'empty')),
+        active: activeW === 1,
+        count: rMag + '/' + rRes
+      });
+      slots.push({
+        id: 'pistol', key: '2', label: '手枪', icon: 'pistol', img: 'assets/ui/pistol-icon.webp',
+        cd: 0, cdMax: 1,
+        state: !aliveReady ? 'empty' : (pAmmo > 0 ? 'ready' : 'empty'),
+        active: activeW === 2,
+        count: String(pAmmo)
+      });
+      slots.push({
+        id: 'throw_grenade', key: '3', label: '手雷', icon: 'throwable', img: 'assets/grenade-sprite.webp',
+        cd: 0, cdMax: 1,
+        state: !aliveReady ? 'empty' : (cG > 0 ? 'ready' : 'empty'),
+        active: activeW === 3,
+        count: cG > 0 ? String(cG) : '0'
+      });
+      slots.push({
+        id: 'throw_molotov', key: '4', label: '燃烧弹', icon: 'molotov', img: 'assets/molotov-sprite-blue.webp',
+        cd: 0, cdMax: 1,
+        state: !aliveReady ? 'empty' : (cM > 0 ? 'ready' : 'empty'),
+        active: activeW === 4,
+        count: cM > 0 ? String(cM) : '0'
+      });
+      slots.push({
+        id: 'throw_smoke', key: '5', label: '烟雾弹', icon: 'smoke', img: 'assets/smoke-sprite.webp',
+        cd: 0, cdMax: 1,
+        state: !aliveReady ? 'empty' : (cS > 0 ? 'ready' : 'empty'),
+        active: activeW === 5,
+        count: cS > 0 ? String(cS) : '0'
+      });
+    } else {
+      /* 经典推理 / 护送 / 僵尸 / 终极人类：保持原有简洁槽位 */
+      if (G.bioMode && me._brawlUlt) {
+        const slCD = Math.max(0, me._brawlUltSlashCD || 0);
+        const slMax = BRW.ultSlashCD || 6;
+        slots.push({ id: 'ult_slash', key: kAtk, label: '横扫', icon: 'knife', cd: slCD, cdMax: slMax, state: !aliveReady ? 'empty' : (slCD > 0 ? 'cooling' : 'ready'), count: '' });
+        const bsCD = Math.max(0, me._brawlBurstCD || 0);
+        const bsMax = BRW.ultBurstCD || 10;
+        const bsLeft = (me._brawlBurst && me._brawlBurst.left > 0) ? me._brawlBurst.left : 0;
+        slots.push({ id: 'ult_burst', key: kShot, label: '扫射', icon: 'burst', cd: bsCD, cdMax: bsMax, state: !aliveReady ? 'empty' : (bsCD > 0 ? 'cooling' : 'ready'), count: bsLeft > 0 ? ('×' + bsLeft) : '' });
+      } else {
+        let shCD = Math.max(0, me._shotCD || me.shotCD || 0);
+        let shMax = (S.SHOT && S.SHOT.cooldown) || 1.2;
+        if (isEscort && bMax > 0 && bCur < bMax && (me._bulletRegenT || 0) > 0) {
+          shCD = Math.max(0, me._bulletRegenT || 0);
+          shMax = me.alien
+            ? (extCfg.ambushBulletRegenSec != null ? extCfg.ambushBulletRegenSec : 5)
+            : (extCfg.bulletRegenSec != null ? extCfg.bulletRegenSec : 5);
+        }
+        slots.push({
+          id: 'shoot', key: kShot, label: '开枪', icon: 'shoot',
+          cd: shCD, cdMax: Math.max(0.1, shMax),
+          state: !aliveReady ? 'empty' : (shCD > 0 ? 'cooling' : (bCur > 0 ? 'ready' : 'empty')),
+          count: bCur > 0 ? String(bCur) : ''
+        });
+      }
+
+      if (me.alien) {
+        if (G.brawlMode || G.bioMode) {
+          const thCD = Math.max(0, me._brawlThrowCD || 0);
+          const thMax = BRW.alienThrowCD || 8;
+          slots.push({
+            id: 'throw', key: kAtk, label: '飞刀', icon: 'knife',
+            cd: thCD, cdMax: Math.max(0.1, thMax),
+            state: !aliveReady ? 'empty' : (thCD > 0 ? 'cooling' : 'ready'),
+            count: (me._brawlShield | 0) > 0 ? ('盾' + me._brawlShield) : ''
+          });
+        } else {
+          const lock = ctx.knifeLockLeft ? Math.max(0, ctx.knifeLockLeft()) : 0;
+          const kCount = me.knife | 0;
+          const kMaxCD = (isEscort && extCfg.knifeCooldownSec != null)
+            ? extCfg.knifeCooldownSec
+            : ((S.KNIFE && S.KNIFE.cooldown) || 60);
+          const kLockMax = (S.KNIFE && S.KNIFE.startLock) || 15;
+          let kCD = 0, kCDMax = kMaxCD;
+          if (kCount >= 1 && lock > 0) { kCD = lock; kCDMax = Math.max(lock, kLockMax); }
+          else if (kCount < 1) { kCD = Math.max(0, me.knifeCD || 0); kCDMax = Math.max(kCD, kMaxCD); }
+          slots.push({
+            id: 'knife', key: kAtk, label: lock > 0 ? '禁刀' : '出刀', icon: 'knife',
+            cd: kCD, cdMax: Math.max(0.1, kCDMax),
+            state: !aliveReady ? 'empty' : (kCD > 0 ? 'cooling' : (kCount >= 1 ? 'ready' : 'empty')),
+            count: kCount > 1 ? ('×' + kCount) : ''
+          });
+        }
+      }
+
+      if (!me.alien || mCur > 0) {
+        let mCD = 0, mCDMax = 1;
+        if (G.brawlMode && !G.bioMode && !me.alien && mCur <= 0 && (me._brawlMedT || 0) > 0) {
+          mCD = Math.max(0, me._brawlMedT || 0);
+          mCDMax = Math.max(mCD, BRW.medRegenSec || 12);
+        }
+        slots.push({
+          id: 'medkit', key: 'F', label: me.downed ? '自救' : '治疗', icon: 'med',
+          cd: mCD, cdMax: Math.max(0.1, mCDMax),
+          state: !me.alive ? 'empty' : (mCD > 0 ? 'cooling' : (mCur > 0 ? 'ready' : 'empty')),
+          count: mCur > 0 ? String(mCur) : ''
+        });
+      }
+
+      if (me.alien && G.brawlMode && !G.bioMode) {
+        const dCD = Math.max(0, me._brawlDashCD || 0);
+        const dMax = BRW.alienDashCD || 12;
+        slots.push({
+          id: 'dash', key: 'E', label: (me._brawlDashT || 0) > 0 ? '加速' : '冲刺', icon: 'dash',
+          cd: dCD, cdMax: Math.max(0.1, dMax),
+          state: !aliveReady ? 'empty' : (dCD > 0 ? 'cooling' : 'ready'),
+          count: ''
+        });
+      } else if (me.alien) {
+        const pCD = Math.max(0, me._pipeCD || 0);
+        const pMax = (S.PIPE && S.PIPE.cooldown) || 20;
+        slots.push({
+          id: 'pipe', key: 'E', label: '钻道', icon: 'pipe',
+          cd: pCD, cdMax: Math.max(0.1, Math.max(pCD, pMax)),
+          state: !aliveReady ? 'empty' : (pCD > 0 ? 'cooling' : 'ready'),
+          count: ''
+        });
+      } else {
+        slots.push({
+          id: 'interact', key: 'E', label: '交互', icon: 'interact',
+          cd: 0, cdMax: 1,
+          state: aliveReady ? 'ready' : 'empty',
+          count: ''
+        });
+      }
+
+      if (me.alien && !G.brawlMode && !G.bioMode && !G.extMode) {
+        const used = me.alive ? !!me.sabUsed : !!G.alienGhostSabUsed;
+        slots.push({
+          id: 'sabotage', key: 'Z', label: used ? '已破坏' : '破坏', icon: 'sabotage',
+          cd: 0, cdMax: 1,
+          state: used ? 'empty' : 'ready',
+          count: ''
+        });
+      }
+    }
+
+    /* 3. 试点模式右侧：积分余额与一键快捷兑换微按钮 */
+    const econSep = hudEl('tac-econ-sep');
+    const econBox = hudEl('tac-econ');
+    if (econSep) econSep.classList.toggle('hide', !useRifleHud);
+    if (econBox) econBox.classList.toggle('hide', !useRifleHud);
+    if (useRifleHud) {
+      _bindEconShopButtons(ctx);
+      const credits = Math.max(0, Math.floor(me._credits || 0));
+      hudText('tac-credits', credits);
+      const shopCfg = (S.WEAPON_ECON && S.WEAPON_ECON.shop) || {};
+      const ammoCost = shopCfg.ammoCost != null ? shopCfg.ammoCost : 50;
+      const throwCost = shopCfg.throwCost != null ? shopCfg.throwCost : 50;
+      const rResMax = (S.WEAPON_ECON && S.WEAPON_ECON.rifle && S.WEAPON_ECON.rifle.reserveMax) || 80;
+      const btnsWrap = hudEl('tac-econ-btns');
+      if (btnsWrap) {
+        const btnList = btnsWrap.children;
+        for (let bi = 0; bi < btnList.length; bi++) {
+          const bEl = btnList[bi];
+          const bType = bEl.getAttribute('data-buy');
+          const cost = bType === 'ammo' ? ammoCost : throwCost;
+          const fullAmmo = (bType === 'ammo') && ((me._rifleReserve | 0) >= rResMax);
+          const canBuy = aliveReady && credits >= cost && !fullAmmo;
+          bEl.disabled = !canBuy;
+          bEl.classList.toggle('can-buy', canBuy);
+        }
+      }
+    }
+
+    const wrap = hudEl('tac-slots');
+    if (!wrap) return;
+    const sk = slots.map(s => s.id + ':' + s.key + ':' + s.icon + ':' + (s.img || '')).join('|');
+    if (wrap.__sk !== sk || wrap.children.length !== slots.length) {
+      wrap.__sk = sk;
+      wrap.innerHTML = slots.map(s =>
+        '<div class="tac-slot" data-slot="' + s.id + '">' +
+          '<span class="tac-key">' + s.key + '</span>' +
+          '<span class="tac-cnt hide"></span>' +
+          '<span class="tac-ico">' + _slotIconHtml(s) + '</span>' +
+          '<span class="tac-lbl">' + s.label + '</span>' +
+          '<i class="tac-cd-sweep"></i>' +
+          '<span class="tac-cd-num"></span>' +
+        '</div>'
+      ).join('');
+    }
+
+    const nodes = wrap.children;
+    for (let i = 0; i < slots.length && i < nodes.length; i++) {
+      const s = slots[i];
+      const el = nodes[i];
+      const wantCls = 'tac-slot ' + s.state + (s.active ? ' active' : '');
+      if (el.className !== wantCls) el.className = wantCls;
+      const cntEl = el.children[1];
+      if (cntEl) {
+        const hideCnt = !s.count;
+        cntEl.classList.toggle('hide', hideCnt);
+        if (!hideCnt && cntEl.textContent !== s.count) cntEl.textContent = s.count;
+      }
+      const lblEl = el.children[3];
+      if (lblEl && lblEl.textContent !== s.label) lblEl.textContent = s.label;
+      const swEl = el.children[4];
+      const numEl = el.children[5];
+      if (s.state === 'cooling' && s.cd > 0) {
+        const ratio = Math.max(0, Math.min(1, s.cd / Math.max(0.1, s.cdMax)));
+        const deg = (ratio * 360).toFixed(1) + 'deg';
+        if (swEl) swEl.style.setProperty('--cd-deg', deg);
+        const txt = _fmtCd(s.cd);
+        if (numEl && numEl.textContent !== txt) numEl.textContent = txt;
+      } else {
+        if (swEl) swEl.style.setProperty('--cd-deg', '0deg');
+        if (numEl && numEl.textContent !== '') numEl.textContent = '';
+      }
     }
   }
 

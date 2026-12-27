@@ -156,6 +156,11 @@
       if(G.meet||G.over)return;
       if(a.detained)return;
       if(a._pathCD>0)a._pathCD-=dt;
+      const rifleMode=!!(peer.isRifleMode&&peer.isRifleMode());
+      if(rifleMode){
+        if((a._aiFireCD||0)>0)a._aiFireCD=Math.max(0,a._aiFireCD-dt);
+        if(peer.tickEconDecision)peer.tickEconDecision(a,dt);
+      }
       dropStaleFix(a);
       if(a.doing>0&&(a._doing==='task'||a._doing==='fix'||a._doing==='revive')){
         const th=(a._doing==='task'?(peer.taskThreat(a,a.doing)||peer.gunThreatFrom(a)):peer.gunThreatFrom(a));
@@ -177,7 +182,37 @@
         }
       }
       peer.updatePursuitPanic(a,dt);
-      if(a.bullet>0&&peer.pursuitPanicShot(a,dt))return;
+      /* 手雷/爆炸预警优先：附近 6.2 格内有手雷或爆炸物时，优先缩到 4.5 格内走廊掩体背离侧吃 70% 爆炸减伤 */
+      const blastTh=peer.nearbyBlastThreat?peer.nearbyBlastThreat(a):null;
+      if(blastTh){
+        const cov=peer.findTacticalCoverSpot?peer.findTacticalCoverSpot(a,blastTh,4.5):null;
+        if(cov&&Math.hypot(cov[0]-a.x,cov[1]-a.y)>0.45){
+          peer.repathToTarget(a,dt,cov[0],cov[1],'blastcov',0.5);
+          peer.stepMoveSafe(a,dt,moveSpeed(a),cov[0],cov[1]);
+          return;
+        }
+      }
+      /* 残血、换弹或无弹被追击时，优先缩到 4.5 格内走廊掩体后方卡住对方弹道 */
+      const lowHp=(a.hp!=null&&a.maxHp&&a.hp/a.maxHp<0.45);
+      const isReloading=rifleMode&&(a._rifleReloadT||0)>0;
+      const noAmmoNow=rifleMode?!(peer.canShootWeapon&&peer.canShootWeapon(a)):(a.bullet<=0);
+      if((lowHp||isReloading||noAmmoNow)&&!a._fleeT){
+        const thCov=peer.gunThreatFrom(a)||((peer.chaseThreat(a)||{}).t);
+        if(thCov){
+          if(isReloading&&peer.prepareRifleEngage){
+            const wsCov=peer.prepareRifleEngage(a,0,thCov,Math.hypot(thCov.x-a.x,thCov.y-a.y));
+            if(wsCov.needsCover&&peer.seekCoverForReload&&peer.seekCoverForReload(a,dt,thCov))return;
+          }else{
+            const cov=peer.findTacticalCoverSpot?peer.findTacticalCoverSpot(a,thCov,4.5):null;
+            if(cov&&Math.hypot(cov[0]-a.x,cov[1]-a.y)>0.5){
+              peer.repathToTarget(a,dt,cov[0],cov[1],'tactcov:'+thCov.i,0.6);
+              peer.stepMoveSafe(a,dt,moveSpeed(a),cov[0],cov[1]);
+              return;
+            }
+          }
+        }
+      }
+      if((rifleMode?(peer.canShootWeapon&&peer.canShootWeapon(a)):(a.bullet>0))&&peer.pursuitPanicShot(a,dt))return;
       if(a._fleeT>0){
         a._fleeT-=dt;
         if(peer.gunDodgeStep(a,dt))return;
@@ -185,7 +220,7 @@
           const q=SKT2Space.idleSpot(SKT2Space.idleRoom(roomAt(a.x,a.y)));
           walkTo(a,q[0],q[1]);
         }
-        if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+        if(a.path&&a.path.length)peer.stepMoveSafe(a,dt,moveSpeed(a));
         return;
       }
       if(a.doing>0){
@@ -283,8 +318,9 @@
          旧写法只从 suspect / bestSusTarget 选靶，明牌写了 known 却没人读 ——
          人类明明知道谁是异形，仍然不对他开枪。现在 known 直接排第一。 */
       peer.updatePursuitPanic(a,dt);
-      if(a.bullet>0&&peer.pursuitPanicShot(a,dt))return;
-      if(a.bullet>0){
+      const canUseGun=rifleMode?((peer.canShootWeapon&&peer.canShootWeapon(a))||((a._rifleReserve|0)>0)||((a._rifleReloadT||0)>0)):(a.bullet>0);
+      if((rifleMode?(peer.canShootWeapon&&peer.canShootWeapon(a)):(a.bullet>0))&&peer.pursuitPanicShot(a,dt))return;
+      if(canUseGun){
         let si=a.suspect;
         /* 明牌后才把 known 直接排第一（2026-11-20）：平时人类即使"确证"过，
            也仍走原来的 suspect / 门槛链 —— 全局无条件追 known 会把人类胜率
@@ -318,19 +354,62 @@
           const SH=SKSanity.SHOT;
           const shootR=SH.range, chaseR=(G.terminator&&sure)?1e9:(sure?SH.chaseKnown:SH.chaseSus);
           const d=Math.hypot(s.x-a.x,s.y-a.y);
-          if(d<=shootR&&losNow(a.x,a.y,s.x,s.y)){
-            a.path=null;a._aimAng=Math.atan2(s.y-a.y,s.x-a.x);
-            if(fireShot(a,s))a._rest=0.2;
-            return;
+          if(rifleMode&&peer.prepareRifleEngage){
+            const ws=peer.prepareRifleEngage(a,0,s,d);
+            if(ws.needsCover){
+              if(peer.seekCoverForReload&&peer.seekCoverForReload(a,dt,s))return;
+            }
+            if(ws.canFire&&d<=shootR&&losNow(a.x,a.y,s.x,s.y)){
+              if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,s.x,s.y)){
+                /* 弹道被走廊 OBB 掩体或实体掩体挡住：立即停火侧移探头，绝不对墙打空 20 发弹匣 */
+                const pk=peer.computePeekSpot?peer.computePeekSpot(a,s.x,s.y):null;
+                if(pk){
+                  peer.repathToTarget(a,dt,pk.x,pk.y,'peek:'+si,0.35);
+                  peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);
+                  return;
+                }
+              }else{
+                a.path=null;a._aimAng=Math.atan2(s.y-a.y,s.x-a.x);
+                if((a._aiFireCD||0)<=0){
+                  if(fireShot(a,s))a._aiFireCD=ws.fireInterval;
+                }
+                return;
+              }
+            }
+          }else if(d<=shootR&&losNow(a.x,a.y,s.x,s.y)){
+            if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,s.x,s.y)){
+              /* 弹道被走廊 OBB 掩体或实体掩体挡住：禁止对墙空射，先向掩体开放通道侧探头 0.85~1.4 格 */
+              const pk=peer.computePeekSpot?peer.computePeekSpot(a,s.x,s.y):null;
+              if(pk){
+                peer.repathToTarget(a,dt,pk.x,pk.y,'peek:'+si,0.35);
+                peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);
+                return;
+              }
+            }else{
+              a.path=null;a._aimAng=Math.atan2(s.y-a.y,s.x-a.x);
+              if(fireShot(a,s))a._rest=0.2;
+              return;
+            }
           }
           if(peer.gunDodgeStep(a,dt))return;
           if(d<chaseR){
             if(a._shootFor!==si){a.path=null;a._pathCD=0;a._shootFor=si;}
             peer.repathToTarget(a,dt,s.x,s.y,'shoot:'+si,0.8);
-            stepMove(a,dt,moveSpeed(a));return;
+            peer.stepMoveSafe(a,dt,moveSpeed(a),s.x,s.y);return;
           }
-        }else a._shootFor=null;
-      }else a._shootFor=null;
+        }else{
+          a._shootFor=null;
+          /* 脱战整理武器：步枪有弹自动切回主步枪，空弹匣且有备弹则自动换弹 */
+          if(rifleMode&&peer.prepareRifleEngage)peer.prepareRifleEngage(a,0,null,1e9);
+        }
+      }else{
+        a._shootFor=null;
+        /* 步枪与手枪全空且积分 < 50：优先去拾取地上掉落的子弹包，或安全贴近近战周旋 */
+        if(rifleMode&&peer.seekAmmoOrMeleeFallback){
+          const fbRes=peer.seekAmmoOrMeleeFallback(a,dt,null);
+          if(fbRes)return;
+        }
+      }
       if(peer.gunDodgeStep(a,dt))return;
       /* 发现高敌对/高嫌疑/确证敌对单位正在自救 → 主动走近拖拽打断 */
       if(interruptHostileSelfRevive(a,dt))return;
@@ -481,7 +560,7 @@
           stepMove(a,dt,moveSpeed(a));return;
         }
       }
-      if(a.path&&a.path.length){ stepMove(a,dt,moveSpeed(a)); return; }
+      if(a.path&&a.path.length){ peer.stepMoveSafe(a,dt,moveSpeed(a)); return; }
       /* 物资申请单必须回中央会议室圆桌领取（站桩 SUPPLY_QUAL_TIME 秒，满 2 张上限时先用再领） */
       if(a.qualPending>0&&(a.qual||0)<2){
         const qd=roundTableClaimSpot();

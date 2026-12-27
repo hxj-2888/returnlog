@@ -29,6 +29,306 @@
     return !!(rid && G.lit[rid] === false);
   }
 
+  function coverCfg() {
+    return (global.SKSanity && global.SKSanity.COVER_AI) || {
+      agentRadius: 0.28,
+      probeDist: 1.05,
+      rayPad: 0.08,
+      peekDists: [0.85, 1.15, 1.4],
+      tacticalRange: 4.5,
+      coverBackPad: 0.65,
+      blastWarnRange: 6.2,
+      stuckSec: 0.35,
+      stuckMinMove: 0.09,
+      unstuckPush: 1.05
+    };
+  }
+
+  function getCorrCoverApi() {
+    return global.SKCorridorCover || null;
+  }
+
+  function getCorrWalls() {
+    var api = getCorrCoverApi();
+    if (!api || typeof api.getWalls !== 'function') return [];
+    var ws = api.getWalls();
+    return Array.isArray(ws) ? ws : [];
+  }
+
+  function segHitsAABBLocal(x0, y0, x1, y1, minX, minY, maxX, maxY) {
+    var dx = x1 - x0, dy = y1 - y0;
+    var tmin = 0, tmax = 1;
+    if (Math.abs(dx) < 1e-9) {
+      if (x0 < minX || x0 > maxX) return false;
+    } else {
+      var tx1 = (minX - x0) / dx, tx2 = (maxX - x0) / dx;
+      if (tx1 > tx2) { var tmp = tx1; tx1 = tx2; tx2 = tmp; }
+      if (tx1 > tmin) tmin = tx1;
+      if (tx2 < tmax) tmax = tx2;
+      if (tmin > tmax) return false;
+    }
+    if (Math.abs(dy) < 1e-9) {
+      if (y0 < minY || y0 > maxY) return false;
+    } else {
+      var ty1 = (minY - y0) / dy, ty2 = (maxY - y0) / dy;
+      if (ty1 > ty2) { var tmp2 = ty1; ty1 = ty2; ty2 = tmp2; }
+      if (ty1 > tmin) tmin = ty1;
+      if (ty2 < tmax) tmax = ty2;
+      if (tmin > tmax) return false;
+    }
+    return tmin <= tmax && tmax > 0.001 && tmin < 0.999;
+  }
+
+  function isSolidStaticCover(c) {
+    if (!c || !(c.w > 0) || !(c.h > 0)) return false;
+    if (c.passable || c.low || c.mat === 'glass') return false;
+    return true;
+  }
+
+  function pointInCorrWall(px, py, pad) {
+    var api = getCorrCoverApi();
+    var ws = getCorrWalls();
+    if (!ws.length) return false;
+    var p = pad != null ? pad : 0.22;
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i];
+      if (!w) continue;
+      if (api && typeof api.pointInWall === 'function') {
+        if (api.pointInWall(w, px, py, p)) return true;
+      } else if (w.w > 0 && w.h > 0) {
+        if (px >= w.x - p && px <= w.x + w.w + p && py >= w.y - p && py <= w.y + w.h + p) return true;
+      }
+    }
+    return false;
+  }
+
+  function corrSegHits(x0, y0, x1, y1, pad) {
+    var api = getCorrCoverApi();
+    var p = pad != null ? pad : coverCfg().rayPad;
+    if (api && typeof api.anySegHits === 'function') {
+      return !!api.anySegHits(x0, y0, x1, y1, p);
+    }
+    var ws = getCorrWalls();
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i];
+      if (!w) continue;
+      if (api && typeof api.segHitsWall === 'function') {
+        if (api.segHitsWall(w, x0, y0, x1, y1, p)) return true;
+      } else if (w.w > 0 && w.h > 0) {
+        if (segHitsAABBLocal(x0, y0, x1, y1, w.x - p, w.y - p, w.x + w.w + p, w.y + w.h + p)) return true;
+      }
+    }
+    return false;
+  }
+
+  function coverBlocksSeg(x0, y0, x1, y1, pad, M) {
+    var p = pad != null ? pad : coverCfg().rayPad;
+    if (corrSegHits(x0, y0, x1, y1, p)) return true;
+    if (typeof global.SKCoverBlocksRay === 'function' && global.SKCoverBlocksRay(x0, y0, x1, y1)) return true;
+    if (M && M.cover) {
+      for (var i = 0; i < M.cover.length; i++) {
+        var c = M.cover[i];
+        if (!isSolidStaticCover(c)) continue;
+        if (segHitsAABBLocal(x0, y0, x1, y1, c.x - p, c.y - p, c.x + c.w + p, c.y + c.h + p)) return true;
+      }
+    }
+    return false;
+  }
+
+  function nearestCorrWall(px, py, maxDist) {
+    var api = getCorrCoverApi();
+    var lim = maxDist != null ? maxDist : coverCfg().tacticalRange;
+    if (api && typeof api.nearestWall === 'function') {
+      var res = api.nearestWall(px, py, lim);
+      if (!res) return null;
+      if (res.wall) return { wall: res.wall, dist: res.dist != null ? res.dist : Math.hypot((res.wall.cx != null ? res.wall.cx : res.wall.x + res.wall.w * 0.5) - px, (res.wall.cy != null ? res.wall.cy : res.wall.y + res.wall.h * 0.5) - py) };
+      var rcx = res.cx != null ? res.cx : (res.x + res.w * 0.5);
+      var rcy = res.cy != null ? res.cy : (res.y + res.h * 0.5);
+      return { wall: res, dist: Math.hypot(rcx - px, rcy - py) };
+    }
+    var ws = getCorrWalls();
+    var best = null, bestD = lim;
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i];
+      if (!w) continue;
+      var cx = w.cx != null ? w.cx : (w.x + w.w * 0.5);
+      var cy = w.cy != null ? w.cy : (w.y + w.h * 0.5);
+      var d = Math.hypot(cx - px, cy - py);
+      if (d <= bestD) { bestD = d; best = w; }
+    }
+    return best ? { wall: best, dist: bestD } : null;
+  }
+
+  /* 计算走廊掩体的开放通道方向（优先沿 -wallSide 侧，并以 free() 校验兜底） */
+  function wallOpenDir(w, freeFn) {
+    if (!w) return [1, 0];
+    var nx = w.cos != null ? w.cos : Math.cos(w.normalAng || 0);
+    var ny = w.sin != null ? w.sin : Math.sin(w.normalAng || 0);
+    var nl = Math.hypot(nx, ny);
+    if (nl < 1e-6) { nx = 1; ny = 0; } else { nx /= nl; ny /= nl; }
+    var side = (w.wallSide === 1 || w.wallSide === -1) ? -w.wallSide : 1;
+    var dx = nx * side, dy = ny * side;
+    if (typeof freeFn === 'function') {
+      var cx = w.cx != null ? w.cx : (w.x + w.w * 0.5);
+      var cy = w.cy != null ? w.cy : (w.y + w.h * 0.5);
+      var span = (w.hx != null ? w.hx : Math.max(w.w || 0.8, w.h || 0.8) * 0.5) + 0.75;
+      var okA = freeFn(cx + dx * span, cy + dy * span);
+      var okB = freeFn(cx - dx * span, cy - dy * span);
+      if (!okA && okB) return [-dx, -dy];
+    }
+    return [dx, dy];
+  }
+
+  /* 当弹道被走廊掩体阻挡时，计算沿开放通道侧 0.85~1.4 格探头点 */
+  function computePeekSpot(ctx, a, tx, ty) {
+    if (!a) return null;
+    var api = getCorrCoverApi();
+    var ws = getCorrWalls();
+    var cfg = coverCfg();
+    var pad = cfg.rayPad;
+    var hitW = null, bestD = 1e9;
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i];
+      if (!w) continue;
+      var hit = (api && typeof api.segHitsWall === 'function')
+        ? api.segHitsWall(w, a.x, a.y, tx, ty, pad)
+        : (w.w > 0 && w.h > 0 && segHitsAABBLocal(a.x, a.y, tx, ty, w.x - pad, w.y - pad, w.x + w.w + pad, w.y + w.h + pad));
+      if (!hit) continue;
+      var cx = w.cx != null ? w.cx : (w.x + w.w * 0.5);
+      var cy = w.cy != null ? w.cy : (w.y + w.h * 0.5);
+      var d = Math.hypot(cx - a.x, cy - a.y);
+      if (d < bestD) { bestD = d; hitW = w; }
+    }
+    var freeFn = ctx && ctx.free;
+    var M = ctx && ctx.M;
+    var dirs = [];
+    if (hitW) {
+      var od = wallOpenDir(hitW, freeFn);
+      dirs.push(od, [-od[0], -od[1]]);
+    } else {
+      var ang = Math.atan2(ty - a.y, tx - a.x);
+      var px = -Math.sin(ang), py = Math.cos(ang);
+      dirs.push([px, py], [-px, -py]);
+    }
+    var dists = cfg.peekDists || [0.85, 1.15, 1.4];
+    var fallbackOpen = null;
+    for (var di = 0; di < dirs.length; di++) {
+      var vx = dirs[di][0], vy = dirs[di][1];
+      for (var k = 0; k < dists.length; k++) {
+        var step = dists[k];
+        var nx = a.x + vx * step, ny = a.y + vy * step;
+        if (freeFn && !freeFn(nx, ny)) continue;
+        if (pointInCorrWall(nx, ny, cfg.agentRadius)) continue;
+        if (corrSegHits(a.x, a.y, nx, ny, cfg.agentRadius * 0.85)) continue;
+        if (!fallbackOpen && di === 0) fallbackOpen = { x: nx, y: ny, wall: hitW, partial: true };
+        if (!coverBlocksSeg(nx, ny, tx, ty, pad, M) && (!ctx || !ctx.losNow || ctx.losNow(nx, ny, tx, ty))) {
+          return { x: nx, y: ny, wall: hitW };
+        }
+      }
+    }
+    return fallbackOpen;
+  }
+
+  /* 移动避障：直奔目标前探测短射线是否命中 OBB 走廊掩体，命中则重算 A* 或沿开口侧平滑侧滑 */
+  function avoidCorridorCover(ctx, a, dt, tx, ty, opts) {
+    if (!a || tx == null || ty == null) return false;
+    var cfg = coverCfg();
+    var dx = tx - a.x, dy = ty - a.y;
+    var d = Math.hypot(dx, dy);
+    if (d < 0.15) return false;
+    var probe = Math.min(d, (opts && opts.probeDist) || cfg.probeDist);
+    var nx = a.x + (dx / d) * probe, ny = a.y + (dy / d) * probe;
+    var r = (opts && opts.agentRadius) || cfg.agentRadius;
+    if (!corrSegHits(a.x, a.y, nx, ny, r)) return false;
+
+    var finder = (ctx && typeof ctx.findPath === 'function')
+      ? ctx.findPath
+      : (global.SKGeo && typeof global.SKGeo.astar === 'function' ? global.SKGeo.astar : null);
+    if (finder && (a._covRepathCD || 0) <= 0) {
+      a._covRepathCD = 0.25;
+      var p = finder(a.x, a.y, tx, ty);
+      if (p && p.length > 1) {
+        a.path = p;
+        a._pathCD = 0.35;
+        return true;
+      }
+    }
+    var near = nearestCorrWall(a.x, a.y, 2.6);
+    if (near && near.wall) {
+      var od = wallOpenDir(near.wall, ctx && ctx.free);
+      var sp = (ctx && ctx.moveSpeed) ? ctx.moveSpeed(a) : 3.6;
+      var slide = Math.min(0.95, Math.max(0.35, sp * (dt || 0.05) * 4));
+      var sx = a.x + od[0] * slide, sy = a.y + od[1] * slide;
+      if ((!ctx || !ctx.free || ctx.free(sx, sy)) && !pointInCorrWall(sx, sy, r)) {
+        a.path = [[sx, sy], [tx, ty]];
+        a._pathCD = 0.25;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* 停滞脱困：检测卡在走廊掩体角点时，按最近掩体开口方向微调脱困点并重建路径 */
+  function unstuckFromCover(ctx, a, dt, tx, ty) {
+    if (!a) return false;
+    var cfg = coverCfg();
+    if ((a._covRepathCD || 0) > 0) a._covRepathCD = Math.max(0, a._covRepathCD - (dt || 0.05));
+    var movingIntent = !!(a.moving || (a.path && a.path.length));
+    if (!movingIntent) {
+      a._covStuckT = 0;
+      a._covLastX = a.x;
+      a._covLastY = a.y;
+      return false;
+    }
+    if (a._covLastX == null || a._covLastY == null) {
+      a._covLastX = a.x;
+      a._covLastY = a.y;
+      a._covStuckT = 0;
+      return false;
+    }
+    var moved = Math.hypot(a.x - a._covLastX, a.y - a._covLastY);
+    var dSec = dt > 0 ? dt : 0.05;
+    if (moved < cfg.stuckMinMove * (dSec / 0.35)) {
+      a._covStuckT = (a._covStuckT || 0) + dSec;
+    } else {
+      a._covStuckT = 0;
+      a._covLastX = a.x;
+      a._covLastY = a.y;
+      return false;
+    }
+    if (a._covStuckT < cfg.stuckSec) return false;
+
+    a._covStuckT = 0;
+    a._covLastX = a.x;
+    a._covLastY = a.y;
+    var near = nearestCorrWall(a.x, a.y, 2.4);
+    if (!near || !near.wall) return false;
+
+    var od = wallOpenDir(near.wall, ctx && ctx.free);
+    var push = cfg.unstuckPush || 1.05;
+    var ux = a.x + od[0] * push, uy = a.y + od[1] * push;
+    if (ctx && ctx.free && !ctx.free(ux, uy)) {
+      ux = a.x + od[0] * 0.65;
+      uy = a.y + od[1] * 0.65;
+    }
+    if (!ctx || !ctx.free || ctx.free(ux, uy)) {
+      var finder = (ctx && typeof ctx.findPath === 'function')
+        ? ctx.findPath
+        : (global.SKGeo && typeof global.SKGeo.astar === 'function' ? global.SKGeo.astar : null);
+      var tail = (tx != null && ty != null && finder) ? finder(ux, uy, tx, ty) : null;
+      if (tail && tail.length) {
+        a.path = [[ux, uy]].concat(tail);
+      } else if (tx != null && ty != null) {
+        a.path = [[ux, uy], [tx, ty]];
+      } else {
+        a.path = [[ux, uy]];
+      }
+      a._pathCD = 0.35;
+      return true;
+    }
+    return false;
+  }
+
   function findNearestEnemy(ctx, a, maxRange, filterFn) {
     var G = ctx && ctx.G;
     if (!G || !G.agents) return { tgt: null, dist: 1e9 };
@@ -66,21 +366,300 @@
     return ang;
   }
 
+  function isRifleMode(G) {
+    var econ = global.SKWeaponEcon;
+    return !!(econ && typeof econ.isRifleMode === 'function' && G && econ.isRifleMode(G));
+  }
+
+  function weaponEconCfg() {
+    var econ = global.SKWeaponEcon;
+    var cfg = (econ && typeof econ.getConfig === 'function' ? econ.getConfig() : null) ||
+              (global.SKSanity && global.SKSanity.WEAPON_ECON) || {};
+    var rf = cfg.rifle || {};
+    var pi = cfg.pistol || {};
+    var sh = cfg.shop || {};
+    return {
+      rifleInterval: rf.fireInterval != null ? rf.fireInterval : 0.125,
+      pistolInterval: pi.fireInterval != null ? pi.fireInterval : 0.34,
+      pistolCloseDist: 5.5,
+      ammoCost: sh.ammoCost != null ? sh.ammoCost : 50,
+      throwCost: sh.throwCost != null ? sh.throwCost : 50,
+      lowAmmoThreshold: 16
+    };
+  }
+
+  function switchAgentSlot(G, a, slot) {
+    var econ = global.SKWeaponEcon;
+    if (econ && typeof econ.switchSlot === 'function') {
+      econ.switchSlot(G, a, slot);
+    } else if (a) {
+      a._weaponSlot = slot;
+      a._activeSlot = slot;
+    }
+  }
+
+  function hasEnemyFirePool(G, a) {
+    var pools = G && G.modeState && G.modeState.firePools;
+    if (!Array.isArray(pools) || !pools.length || !a) return false;
+    for (var i = 0; i < pools.length; i++) {
+      var fp = pools[i];
+      if (!fp) continue;
+      if (fp.t != null && fp.t <= 0) continue;
+      if (fp.owner != null && fp.owner === a.i) continue;
+      if (fp.alien != null && a.alien != null && fp.alien === a.alien) continue;
+      return true;
+    }
+    return false;
+  }
+
+  function pickEconThrowableType(G, a) {
+    var role = a && a._ctrlRole;
+    if (role === 'rotate' || hasEnemyFirePool(G, a)) return 'smoke';
+    if (role === 'anchor') return 'molotov';
+    if (role === 'push') return 'grenade';
+    return (a && a.alien) ? 'molotov' : 'grenade';
+  }
+
+  /* AI 积分自动消费决策（节流 0.7~1.0s，玩家与 AI 公平共用 50 积分汇率） */
+  function tickWeaponEconAI(ctx, a, dt) {
+    var G = ctx && ctx.G;
+    if (!a || !a.alive || a.downed || a.detained || !isRifleMode(G)) return null;
+    var econ = global.SKWeaponEcon;
+    if (!econ) return null;
+    var dSec = dt > 0 ? dt : 0.05;
+    a._aiEconCD = (a._aiEconCD || 0) - dSec;
+    if (a._aiEconCD > 0) return null;
+    a._aiEconCD = 0.7 + Math.random() * 0.3;
+
+    var cfg = weaponEconCfg();
+    var credits = a._credits | 0;
+    if (credits < Math.min(cfg.ammoCost, cfg.throwCost)) return null;
+
+    var totalRifle = (a._rifleMag | 0) + (a._rifleReserve | 0);
+    if (totalRifle < cfg.lowAmmoThreshold && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
+      var resAmmo = econ.buyAmmo(G, a);
+      if (resAmmo && resAmmo.ok) return { action: 'ammo', res: resAmmo };
+    }
+    if ((a._nadeAmmo | 0) <= 0 && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
+      var tType = pickEconThrowableType(G, a);
+      var resThrow = econ.buyThrowable(G, a, tType);
+      if (resThrow && resThrow.ok) return { action: 'throwable', type: tType, res: resThrow };
+    }
+    return null;
+  }
+
+  /* 智能切副手枪 vs 缩掩体换弹 + 换弹完成/脱离危急后自动切回主步枪 */
+  function manageWeaponState(ctx, a, tgt, dist) {
+    var G = ctx && ctx.G;
+    if (!a || !isRifleMode(G)) {
+      return {
+        rifleMode: false,
+        slot: a ? (a._weaponSlot || 1) : 1,
+        reloading: false,
+        needsCover: false,
+        canFire: !!(a && (a.bullet | 0) > 0),
+        fireInterval: 0.85,
+        outOfAmmo: !!(a && (a.bullet | 0) <= 0)
+      };
+    }
+    var econ = global.SKWeaponEcon;
+    var cfg = weaponEconCfg();
+    var mag = a._rifleMag | 0;
+    var res = a._rifleReserve | 0;
+    var pistol = a._pistolAmmo | 0;
+    var reloading = (a._rifleReloadT || 0) > 0;
+    var d = dist != null ? dist : (tgt ? Math.hypot(tgt.x - a.x, tgt.y - a.y) : 1e9);
+    var closeEnemy = !!(tgt && d < cfg.pistolCloseDist);
+
+    /* 1. 正在换弹中：近身危急且副手枪有弹立刻切手枪补刀，否则缩掩体等换弹 */
+    if (reloading) {
+      if (closeEnemy && pistol > 0) {
+        if (a._weaponSlot !== 2) switchAgentSlot(G, a, 2);
+        return { rifleMode: true, slot: 2, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.pistolInterval, outOfAmmo: false };
+      }
+      if (a._weaponSlot !== 1) switchAgentSlot(G, a, 1);
+      return { rifleMode: true, slot: 1, reloading: true, needsCover: true, canFire: false, fireInterval: cfg.rifleInterval, outOfAmmo: false };
+    }
+
+    /* 2. 步枪弹匣有弹：换弹完成或脱离近身危急后自动切回主步枪 */
+    if (mag > 0) {
+      if (a._weaponSlot !== 1) switchAgentSlot(G, a, 1);
+      return { rifleMode: true, slot: 1, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.rifleInterval, outOfAmmo: false };
+    }
+
+    /* 3. 步枪弹匣打空（mag <= 0） */
+    if (closeEnemy && pistol > 0) {
+      if (a._weaponSlot !== 2) switchAgentSlot(G, a, 2);
+      return { rifleMode: true, slot: 2, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.pistolInterval, outOfAmmo: false };
+    }
+    if (res > 0) {
+      if (a._weaponSlot !== 1) switchAgentSlot(G, a, 1);
+      if (econ && typeof econ.startReload === 'function') econ.startReload(G, a);
+      return { rifleMode: true, slot: 1, reloading: true, needsCover: true, canFire: false, fireInterval: cfg.rifleInterval, outOfAmmo: false };
+    }
+    if (pistol > 0) {
+      if (a._weaponSlot !== 2) switchAgentSlot(G, a, 2);
+      return { rifleMode: true, slot: 2, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.pistolInterval, outOfAmmo: false };
+    }
+
+    /* 4. 步枪与副手枪全空 */
+    return { rifleMode: true, slot: a._weaponSlot || 1, reloading: false, needsCover: false, canFire: false, fireInterval: cfg.pistolInterval, outOfAmmo: true };
+  }
+
+  /* 查找地上掉落的子弹包/弹药箱/可搜弹药尸体 */
+  function findNearestAmmoPack(ctx, a, maxRange) {
+    var G = ctx && ctx.G;
+    if (!G || !a) return null;
+    var lim = maxRange != null ? maxRange : 14;
+    var best = null;
+    var bestD = lim;
+    var i, item, d;
+
+    /* 1. 通用掉落数组（G.ammoPacks / G.drops / G.pickups） */
+    var lists = [G.ammoPacks, G.drops, G.pickups];
+    for (var li = 0; li < lists.length; li++) {
+      var arr = lists[li];
+      if (!Array.isArray(arr)) continue;
+      for (i = 0; i < arr.length; i++) {
+        item = arr[i];
+        if (!item || item.taken || item.collected) continue;
+        if (item.kind && item.kind !== 'ammo' && item.kind !== 'supply' && item.kind !== 'bullet') continue;
+        if (item.type && item.type !== 'ammo' && item.type !== 'supply' && item.type !== 'bullet') continue;
+        if (item.x == null || item.y == null) continue;
+        d = Math.hypot(item.x - a.x, item.y - a.y);
+        if (d < bestD) { bestD = d; best = { x: item.x, y: item.y, dist: d, target: item, kind: 'drop' }; }
+      }
+    }
+
+    /* 2. 模式补给箱（如 BR 模式 G.modeState.crates） */
+    var crates = G.modeState && G.modeState.crates;
+    if (Array.isArray(crates)) {
+      for (i = 0; i < crates.length; i++) {
+        item = crates[i];
+        if (!item || item.x == null || item.y == null) continue;
+        if (item.kind && item.kind !== 'ammo' && item.kind !== 'supply') continue;
+        d = Math.hypot(item.x - a.x, item.y - a.y);
+        if (d < bestD) { bestD = d; best = { x: item.x, y: item.y, dist: d, target: item, kind: 'crate' }; }
+      }
+    }
+
+    /* 3. 倒地或阵亡单位掉落子弹包（如 control 模式 !_ammoLooted） */
+    if (Array.isArray(G.agents)) {
+      for (i = 0; i < G.agents.length; i++) {
+        var b = G.agents[i];
+        if (!b || b === a || b._ctrlBench) continue;
+        var hasCtrlPack = !!(b.downed && b.alive && !b._ammoLooted);
+        var hasDeadPack = !!(!b.alive && !b._ammoLooted && ((b.bullet | 0) > 0 || (b._rifleReserve | 0) > 0));
+        if (!hasCtrlPack && !hasDeadPack) continue;
+        var bx = b.bx != null ? b.bx : b.x;
+        var by = b.by != null ? b.by : b.y;
+        if (bx == null || by == null) continue;
+        d = Math.hypot(bx - a.x, by - a.y);
+        if (d < bestD) { bestD = d; best = { x: bx, y: by, dist: d, target: b, kind: 'body' }; }
+      }
+    }
+    return best;
+  }
+
+  /* 换弹缩掩体 + 弹药告急降级（步枪与手枪全空且积分 < 50 时优先拾取子弹包，否则近战周旋） */
+  function handleReloadOrLowAmmo(ctx, a, dt, threat, dist) {
+    var G = ctx && ctx.G;
+    if (!a || !isRifleMode(G)) return null;
+    var ws = manageWeaponState(ctx, a, threat, dist);
+    if (ws.needsCover) {
+      if (threat) {
+        var cov = pickCoverPeekSpot(ctx, a, threat, null, 5.5);
+        if (cov && Math.hypot(cov.x - a.x, cov.y - a.y) > 0.45) {
+          pathTo(ctx, a, cov.x, cov.y, 0.35);
+          if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt || 0.05, ctx.moveSpeed(a));
+        }
+      }
+      return 'reload_cover';
+    }
+    var cfg = weaponEconCfg();
+    if (ws.outOfAmmo && (a._credits | 0) < cfg.ammoCost) {
+      var pack = findNearestAmmoPack(ctx, a, 14);
+      if (pack) {
+        pathTo(ctx, a, pack.x, pack.y, 0.4);
+        if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt || 0.05, ctx.moveSpeed(a));
+        return 'seek_ammo';
+      }
+      var hpOk = !(a.hp != null && a.maxHp && a.hp / a.maxHp < 0.35);
+      if (threat && hpOk) {
+        pathTo(ctx, a, threat.x, threat.y, 0.35);
+        if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt || 0.05, ctx.moveSpeed(a));
+        return 'melee_fallback';
+      }
+    }
+    return null;
+  }
+
   function engage(ctx, a, tgt, dist, opts) {
     if (!a || !tgt) return 'none';
     opts = opts || {};
     updateFacing(a, tgt.x, tgt.y);
+    var G = ctx && ctx.G;
     var knifeRange = opts.knifeRange != null ? opts.knifeRange : ((global.SKSanity && global.SKSanity.REACH && global.SKSanity.REACH.knife) || 1.5);
     var fireRange = opts.fireRange != null ? opts.fireRange : 7.5;
     var fireCD = opts.fireCD != null ? opts.fireCD : 0.85;
     var knifeCD = opts.knifeCD != null ? opts.knifeCD : 1.0;
 
+    var M = ctx && ctx.M;
+    var rayPad = coverCfg().rayPad;
+    var blockedByCover = coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, rayPad, M);
+
+    if (isRifleMode(G)) {
+      var ws = manageWeaponState(ctx, a, tgt, dist);
+      var allowMelee = opts.allowKnife || ws.outOfAmmo;
+      if (allowMelee && ((a.knife | 0) > 0 || ws.outOfAmmo) && dist <= knifeRange && (a._aiKnifeCD || 0) <= 0 && ctx.knife) {
+        if (!blockedByCover) {
+          a._aiKnifeCD = knifeCD;
+          ctx.knife(a, tgt);
+          return 'knife';
+        }
+      }
+      if (ws.needsCover) {
+        var cov = pickCoverPeekSpot(ctx, a, tgt, null, 5.5);
+        if (cov && Math.hypot(cov.x - a.x, cov.y - a.y) > 0.45) {
+          a.path = [[cov.x, cov.y]];
+          a._pathCD = 0.3;
+        }
+        return 'reload';
+      }
+      if (ws.canFire && dist <= fireRange && (a._aiFireCD || 0) <= 0 && ctx.fireShot) {
+        if (blockedByCover) {
+          /* 弹道被走廊 OBB 掩体或实体掩体遮挡：禁止对墙空射打空 20 发弹匣，先向开放侧探头 */
+          var peekR = computePeekSpot(ctx, a, tgt.x, tgt.y);
+          if (peekR) {
+            a.path = [[peekR.x, peekR.y]];
+            a._pathCD = 0.25;
+          }
+          return 'none';
+        }
+        a._aiFireCD = ws.fireInterval;
+        ctx.fireShot(a, tgt);
+        return 'shot';
+      }
+      return 'none';
+    }
+
     if (opts.allowKnife && (a.knife | 0) > 0 && dist <= knifeRange && (a._aiKnifeCD || 0) <= 0 && ctx.knife) {
-      a._aiKnifeCD = knifeCD;
-      ctx.knife(a, tgt);
-      return 'knife';
+      if (!blockedByCover) {
+        a._aiKnifeCD = knifeCD;
+        ctx.knife(a, tgt);
+        return 'knife';
+      }
     }
     if ((a.bullet | 0) > 0 && dist <= fireRange && (a._aiFireCD || 0) <= 0 && ctx.fireShot) {
+      if (blockedByCover) {
+        /* 弹道被走廊 OBB 掩体或实体掩体遮挡：禁止对墙空射，先向掩体开放通道侧探头 0.85~1.4 格 */
+        var peek = computePeekSpot(ctx, a, tgt.x, tgt.y);
+        if (peek) {
+          a.path = [[peek.x, peek.y]];
+          a._pathCD = 0.25;
+        }
+        return 'none';
+      }
       a._aiFireCD = fireCD;
       ctx.fireShot(a, tgt);
       return 'shot';
@@ -116,6 +695,7 @@
 
   function scoreSpot(ctx, a, px, py, opts) {
     if (ctx.free && !ctx.free(px, py)) return -1e9;
+    if (pointInCorrWall(px, py, coverCfg().agentRadius)) return -1e9;
     opts = opts || {};
     var doors = (ctx.G && ctx.G.doors) ? ctx.G.doors : [];
     var doorPad = opts.doorPad != null ? opts.doorPad : 1.9;
@@ -154,13 +734,39 @@
 
   function pathTo(ctx, a, tx, ty, cdSec) {
     if (!a) return;
-    if ((a._pathCD || 0) <= 0 || !a.path || !a.path.length) {
+    /* 监测掩体角点卡死：连续停滞时先插入沿掩体开口侧的脱困中继点并重算 A* */
+    if (unstuckFromCover(ctx, a, 0.05, tx, ty)) return;
+    /* 直奔单点路径若前方短射线命中走廊 OBB 掩体，立即打破冷却强制重算 A* 绕行 */
+    var cfg = coverCfg();
+    var forceRepath = false;
+    if (a.path && a.path.length) {
+      var wp = a.path[0];
+      if (wp && corrSegHits(a.x, a.y, wp[0], wp[1], cfg.agentRadius)) {
+        forceRepath = true;
+      }
+    }
+    if (forceRepath || (a._pathCD || 0) <= 0 || !a.path || !a.path.length) {
       a._pathCD = cdSec != null ? cdSec : 0.55;
       var finder = (ctx && typeof ctx.findPath === 'function')
         ? ctx.findPath
         : (global.SKGeo && typeof global.SKGeo.astar === 'function' ? global.SKGeo.astar : null);
       var p = finder ? finder(a.x, a.y, tx, ty) : null;
-      a.path = (p && p.length) ? p : [[tx, ty]];
+      if (p && p.length) {
+        a.path = p;
+      } else if (corrSegHits(a.x, a.y, tx, ty, cfg.agentRadius)) {
+        var near = nearestCorrWall(a.x, a.y, 2.8);
+        if (near && near.wall) {
+          var od = wallOpenDir(near.wall, ctx && ctx.free);
+          var sx = a.x + od[0] * 1.1, sy = a.y + od[1] * 1.1;
+          if (!ctx || !ctx.free || ctx.free(sx, sy)) {
+            a.path = [[sx, sy], [tx, ty]];
+            return;
+          }
+        }
+        a.path = [[tx, ty]];
+      } else {
+        a.path = [[tx, ty]];
+      }
     }
   }
 
@@ -218,13 +824,16 @@
     var step = 1.6;
     var tx1 = a.x + px * step, ty1 = a.y + py * step;
     var tx2 = a.x - px * step, ty2 = a.y - py * step;
-    var ok1 = (!ctx.free || ctx.free(tx1, ty1)) && (!stayFn || stayFn(tx1, ty1));
-    var ok2 = (!ctx.free || ctx.free(tx2, ty2)) && (!stayFn || stayFn(tx2, ty2));
+    var rPad = coverCfg().agentRadius;
+    var clear1 = !corrSegHits(a.x, a.y, tx1, ty1, rPad) && !pointInCorrWall(tx1, ty1, rPad);
+    var clear2 = !corrSegHits(a.x, a.y, tx2, ty2, rPad) && !pointInCorrWall(tx2, ty2, rPad);
+    var ok1 = clear1 && (!ctx.free || ctx.free(tx1, ty1)) && (!stayFn || stayFn(tx1, ty1));
+    var ok2 = clear2 && (!ctx.free || ctx.free(tx2, ty2)) && (!stayFn || stayFn(tx2, ty2));
     var tx, ty;
     if (ok1) { tx = tx1; ty = ty1; }
     else if (ok2) { tx = tx2; ty = ty2; }
-    else if (!ctx.free || ctx.free(tx1, ty1)) { tx = tx1; ty = ty1; }
-    else if (!ctx.free || ctx.free(tx2, ty2)) { tx = tx2; ty = ty2; }
+    else if (clear1 && (!ctx.free || ctx.free(tx1, ty1))) { tx = tx1; ty = ty1; }
+    else if (clear2 && (!ctx.free || ctx.free(tx2, ty2))) { tx = tx2; ty = ty2; }
     else return false;
     a.path = [[tx, ty]];
     a._pathCD = 0.25;
@@ -232,32 +841,59 @@
     return true;
   }
 
-  /* 通用掩体背面选点：找 threat 与掩体连线外侧、合法可站立的掩护位 */
+  /* 通用掩体背面选点：同时涵盖静态 M.cover 与动态全方向 OBB 走廊掩体，找背离威胁一侧的掩护位 */
   function pickCoverPeekSpot(ctx, a, threat, stayFn, maxR) {
     var M = ctx && ctx.M;
     var covers = (M && M.cover) ? M.cover : [];
-    if (!a || !threat || !covers.length) return null;
+    var corrWalls = getCorrWalls();
+    if (!a || !threat || (!covers.length && !corrWalls.length)) return null;
+    var cfg = coverCfg();
     var rCap = maxR != null ? maxR : 5.5;
     var best = null;
     var bestD = 1e9;
-    for (var i = 0; i < covers.length; i++) {
-      var cv = covers[i];
+    var i, cv, cx, cy, dMe, vx, vy, vl, push, sx, sy, blocks, sc;
+
+    for (i = 0; i < covers.length; i++) {
+      cv = covers[i];
       if (!cv || cv.w == null || cv.h == null) continue;
-      var cx = cv.x + cv.w * 0.5;
-      var cy = cv.y + cv.h * 0.5;
-      var dMe = Math.hypot(cx - a.x, cy - a.y);
+      cx = cv.x + cv.w * 0.5;
+      cy = cv.y + cv.h * 0.5;
+      dMe = Math.hypot(cx - a.x, cy - a.y);
       if (dMe > rCap) continue;
-      var vx = cx - threat.x, vy = cy - threat.y;
-      var vl = Math.hypot(vx, vy);
+      vx = cx - threat.x; vy = cy - threat.y;
+      vl = Math.hypot(vx, vy);
       if (vl < 0.5) continue;
-      var push = Math.max(cv.w, cv.h) * 0.5 + 0.85;
-      var sx = cx + (vx / vl) * push;
-      var sy = cy + (vy / vl) * push;
+      push = Math.max(cv.w, cv.h) * 0.5 + 0.85;
+      sx = cx + (vx / vl) * push;
+      sy = cy + (vy / vl) * push;
       if (ctx.free && !ctx.free(sx, sy)) continue;
+      if (pointInCorrWall(sx, sy, cfg.agentRadius)) continue;
       if (stayFn && !stayFn(sx, sy)) continue;
-      var blocks = !!(ctx.losNow && !ctx.losNow(threat.x, threat.y, sx, sy));
-      var sc = dMe - (blocks ? 3.5 : 0);
+      blocks = coverBlocksSeg(threat.x, threat.y, sx, sy, cfg.rayPad, M) || !!(ctx.losNow && !ctx.losNow(threat.x, threat.y, sx, sy));
+      sc = dMe - (blocks ? 3.5 : 0);
       if (sc < bestD) { bestD = sc; best = { x: sx, y: sy, blocks: blocks }; }
+    }
+
+    for (i = 0; i < corrWalls.length; i++) {
+      cv = corrWalls[i];
+      if (!cv) continue;
+      cx = cv.cx != null ? cv.cx : (cv.x + cv.w * 0.5);
+      cy = cv.cy != null ? cv.cy : (cv.y + cv.h * 0.5);
+      dMe = Math.hypot(cx - a.x, cy - a.y);
+      if (dMe > rCap) continue;
+      vx = cx - threat.x; vy = cy - threat.y;
+      vl = Math.hypot(vx, vy);
+      if (vl < 0.4) continue;
+      var hy = cv.hy != null ? cv.hy : Math.min(cv.w || 0.6, cv.h || 0.6) * 0.5;
+      push = hy + (cfg.coverBackPad != null ? cfg.coverBackPad : 0.65);
+      sx = cx + (vx / vl) * push;
+      sy = cy + (vy / vl) * push;
+      if (ctx.free && !ctx.free(sx, sy)) continue;
+      if (pointInCorrWall(sx, sy, cfg.agentRadius)) continue;
+      if (stayFn && !stayFn(sx, sy)) continue;
+      blocks = coverBlocksSeg(threat.x, threat.y, sx, sy, cfg.rayPad, M) || !!(ctx.losNow && !ctx.losNow(threat.x, threat.y, sx, sy));
+      sc = dMe - (blocks ? 4.0 : 0);
+      if (sc < bestD) { bestD = sc; best = { x: sx, y: sy, blocks: blocks, isCorridorCover: true }; }
     }
     return best;
   }
@@ -274,6 +910,22 @@
     pathTo: pathTo,
     pickBestPipe: pickBestPipe,
     dodgeBullet: dodgeBullet,
-    pickCoverPeekSpot: pickCoverPeekSpot
+    pickCoverPeekSpot: pickCoverPeekSpot,
+    pointInCorrWall: pointInCorrWall,
+    corrSegHits: corrSegHits,
+    coverBlocksSeg: coverBlocksSeg,
+    nearestCorrWall: nearestCorrWall,
+    wallOpenDir: wallOpenDir,
+    computePeekSpot: computePeekSpot,
+    avoidCorridorCover: avoidCorridorCover,
+    unstuckFromCover: unstuckFromCover,
+    isRifleMode: isRifleMode,
+    weaponEconCfg: weaponEconCfg,
+    hasEnemyFirePool: hasEnemyFirePool,
+    pickEconThrowableType: pickEconThrowableType,
+    tickWeaponEconAI: tickWeaponEconAI,
+    manageWeaponState: manageWeaponState,
+    findNearestAmmoPack: findNearestAmmoPack,
+    handleReloadOrLowAmmo: handleReloadOrLowAmmo
   };
 })(typeof window !== 'undefined' ? window : globalThis);

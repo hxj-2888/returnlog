@@ -183,10 +183,15 @@
     var cratePts = (global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.crate) || 3;
     if (ctx.addStat) ctx.addStat(a, cratePts, 'crate', 1);
 
-    var bMax = cfg.bulletMax || 4;
-    var bBefore = a.bullet | 0;
-    a.bullet = Math.min(bMax, bBefore + 2);
-    var bGain = a.bullet - bBefore;
+    var bGain = 0;
+    if (global.SKWeaponEcon && typeof global.SKWeaponEcon.pickupAmmoPack === 'function') {
+      bGain = global.SKWeaponEcon.pickupAmmoPack(G, a) | 0;
+    } else {
+      var bMax = cfg.bulletMax || 4;
+      var bBefore = a.bullet | 0;
+      a.bullet = Math.min(bMax, bBefore + 2);
+      bGain = a.bullet - bBefore;
+    }
 
     var hpMax = a._extHpMax || cfg.hpStart || 100;
     var healAmt = cfg.crateHealAmt != null ? cfg.crateHealAmt : 34;
@@ -207,7 +212,7 @@
     }
     if (G && a === G.me && !G.spectMode && ctx.toast) {
       var parts = [];
-      if (bGain > 0) parts.push('子弹 +' + bGain);
+      if (bGain > 0) parts.push('步枪备弹 +' + bGain);
       if (hpGain > 0) parts.push('生命 +' + hpGain + '（' + a._extHp + '/' + hpMax + '）');
       if (mGain > 0) parts.push('医疗包 +1');
       if (!parts.length) parts.push('物资已满（积分 +' + cratePts + '）');
@@ -281,13 +286,16 @@
         a._brHpFloat = cfg.hpStart;
         a.bullet = cfg.bulletStart;
         a.medkit = cfg.medStart;
-        a._bRegenT = cfg.bulletRegenSec;
+        a._bRegenT = 0;
         a._brRank = 0;
         a._brGoalKind = null;
         a._brPathT = 0;
         a._brShotCD = 0;
         a._brAimT = 0;
         a._brAimTgt = null;
+        if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
+          global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
+        }
       }
 
       var center = _ringCenter(ctx, M, cfg);
@@ -450,17 +458,9 @@
           a._brDotAcc = 0;
         }
 
-        if ((a.bullet | 0) < bMax) {
-          a._bRegenT = (a._bRegenT == null ? bRegen : a._bRegenT) - dt;
-          if (a._bRegenT <= 0) {
-            a._bRegenT = bRegen;
-            a.bullet = Math.min(bMax, (a.bullet | 0) + 1);
-            if (a === G.me && !G.spectMode && ctx.toast) {
-              ctx.toast('子弹恢复 +1（' + a.bullet + '/' + bMax + '）');
-            }
-          }
-        } else {
-          a._bRegenT = bRegen;
+        a._bRegenT = 0;
+        if (global.SKWeaponEcon && typeof global.SKWeaponEcon.tickReload === 'function') {
+          global.SKWeaponEcon.tickReload(G, a, dt);
         }
       }
 

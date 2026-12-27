@@ -434,6 +434,9 @@
           var sSpot = ctx.randIn(rm);
           a.x = sSpot[0];
           a.y = sSpot[1];
+          if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
+            global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
+          }
         }
       }
 
@@ -519,7 +522,13 @@
       var hunterCD = cfg.hunterKnifeCD != null ? cfg.hunterKnifeCD : 2.0;
       for (var i = 0; i < G.agents.length; i++) {
         var a = G.agents[i];
-        if (!a.alien || !a.alive) continue;
+        if (!a.alive) continue;
+        if (!a.alien) {
+          if (!a.downed && !a._escaped && global.SKWeaponEcon && typeof global.SKWeaponEcon.tickReload === 'function') {
+            global.SKWeaponEcon.tickReload(G, a, dt);
+          }
+          continue;
+        }
         if ((a.knife | 0) < 1) {
           if (!(a.knifeCD > 0)) a.knifeCD = hunterCD;
           else if (a.knifeCD > hunterCD) a.knifeCD = hunterCD;

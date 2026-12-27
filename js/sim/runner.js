@@ -133,7 +133,28 @@
             secbotDead: !!G.secbotDead,
             guardsAlive: (G.agents || []).filter(function (a) { return a && a.alive && !a._isVip && !a.alien; }).length,
             ambushAlive: (G.agents || []).filter(function (a) { return a && a.alive && a.alien; }).length,
+            tel: stx.tel || null,
+            teamStats: (function () {
+              const ts = { human: { n: 0, score: 0, k: 0, d: 0, a: 0, dmg: 0 }, alien: { n: 0, score: 0, k: 0, d: 0, a: 0, dmg: 0 } };
+              for (const ag of (G.agents || [])) {
+                if (!ag || ag._ctrlBench) continue;
+                const side = ag.alien ? 'alien' : 'human';
+                ts[side].n++;
+                const s = ag._stat || {};
+                for (const k of ['score', 'k', 'd', 'a', 'dmg']) ts[side][k] += (+s[k] || 0);
+              }
+              return ts;
+            })()
           };
+          if (G.extMode === 'control') {
+            extSnap.humScore = +(+stx.humScore || 0).toFixed(2);
+            extSnap.aliScore = +(+stx.aliScore || 0).toFixed(2);
+            extSnap.winScore = stx.winScore;
+            extSnap.rotCount = stx.rotCount | 0;
+            extSnap.hotIdx = stx.hotIdx | 0;
+            extSnap.hotOrder = (stx.points || []).map(function (p) { return p.id; });
+            extSnap.goodTeam = stx.goodTeam || null;
+          }
         }
         result = {
           seed, winner: G.over ? (G.overWin ? 'human' : 'alien') : 'timeout',

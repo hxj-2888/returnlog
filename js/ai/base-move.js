@@ -13,6 +13,173 @@
       inPoly, inCorr, roomAt, free, nearestFree, pathClear, randIn, roomIdAt, doorBlockedSegment, losNow, outBlocksDoing, breakerOnTime, breakerOffTime, moveSpeed, walkTo, stepMove, nearPipe, roundTableClaimSpot, supplyPoints, nearSupply, supplyCoolLeft, supplyTargetFor, hear, sabRoomOk, sabSpot, damageRoom, startFix, logEvent, credAdd, topCred, obeyTrustMul, warmMate, credBroadcast, attention, observerVisionAt, agentAimAng, aiCanSee, aiHear, noticeTaskAbandon, noticeAction, witnessAlienAction, isMate, humanishOf, aiWantsLoot, observeBody, setAct, knifeLockLeft, knife, finishDoing, secbotWouldSee, botPos, openMeeting, targetDistMul, lastAlienEvo, startTask, inKnifeArc, fireShot, knifeBot, sabotageBot, secbotRaidOk, fireShotBot, toast, litZoneAt, topSus, bodyReported, markBodyReported, nightMeetLeft, ghostTaskAllowed, GHOST_TASK_CAP, botDead, evNow, mindReset, evPush, bestSusTarget, almostFoeOf, almostFriendOf, bestAlmostTarget, bestKnownTarget, affordableAlmostShot, audSusEstimate, publicHeat, publicInfluence, identityAxis, hostileProb, beliefOf, susAdd, bodyPos, bodyHasLoot, NIGHT, DOOR_SCAN_TIME, FIX_TIME, SUPPLY_AMMO_TIME, SUPPLY_MED_TIME, SUPPLY_QUAL_TIME, BREAKER_USE_R, EV_W, SGT, HUMAN_LIGHT_R, HUMAN_DARK_R, M, SKSanity, SKTrait, SKT2Space
     } = R;
 
+    /* ---- OBB 走廊掩体移动避障、停滞脱困与战术掩护点 ---- */
+    function _covCfg() {
+      return (SKSanity && SKSanity.COVER_AI) || {
+        agentRadius: 0.28, probeDist: 1.05, rayPad: 0.08,
+        tacticalRange: 4.5, coverBackPad: 0.65,
+        stuckSec: 0.35, stuckMinMove: 0.09, unstuckPush: 1.05
+      };
+    }
+
+    function _corrSegHits(x0, y0, x1, y1, pad) {
+      if (global.SKBotBase && typeof global.SKBotBase.corrSegHits === 'function') {
+        return global.SKBotBase.corrSegHits(x0, y0, x1, y1, pad);
+      }
+      const api = global.SKCorridorCover;
+      if (api && typeof api.anySegHits === 'function') {
+        return !!api.anySegHits(x0, y0, x1, y1, pad != null ? pad : _covCfg().agentRadius);
+      }
+      return false;
+    }
+
+    function _pointInCorrWall(px, py, pad) {
+      if (global.SKBotBase && typeof global.SKBotBase.pointInCorrWall === 'function') {
+        return global.SKBotBase.pointInCorrWall(px, py, pad);
+      }
+      const api = global.SKCorridorCover;
+      if (!api || typeof api.getWalls !== 'function') return false;
+      const ws = api.getWalls() || [];
+      const p = pad != null ? pad : _covCfg().agentRadius;
+      for (let i = 0; i < ws.length; i++) {
+        if (typeof api.pointInWall === 'function' && api.pointInWall(ws[i], px, py, p)) return true;
+      }
+      return false;
+    }
+
+    function _nearestCorrWall(px, py, maxDist) {
+      if (global.SKBotBase && typeof global.SKBotBase.nearestCorrWall === 'function') {
+        return global.SKBotBase.nearestCorrWall(px, py, maxDist);
+      }
+      const api = global.SKCorridorCover;
+      if (!api || typeof api.nearestWall !== 'function') return null;
+      const res = api.nearestWall(px, py, maxDist != null ? maxDist : _covCfg().tacticalRange);
+      if (!res) return null;
+      return res.wall ? res : { wall: res, dist: Math.hypot((res.cx || res.x) - px, (res.cy || res.y) - py) };
+    }
+
+    function _wallOpenDir(w) {
+      if (global.SKBotBase && typeof global.SKBotBase.wallOpenDir === 'function') {
+        return global.SKBotBase.wallOpenDir(w, free);
+      }
+      const nx = w && w.cos != null ? w.cos : Math.cos((w && w.normalAng) || 0);
+      const ny = w && w.sin != null ? w.sin : Math.sin((w && w.normalAng) || 0);
+      const side = (w && (w.wallSide === 1 || w.wallSide === -1)) ? -w.wallSide : 1;
+      return [nx * side, ny * side];
+    }
+
+    /* 战术掩体背离威胁点：在 maxDist(默认4.5格)内找最近走廊掩体背离威胁一侧的掩护位（吃 70% 爆炸减伤 / 卡弹道） */
+    function findTacticalCoverSpot(a, threat, maxDist) {
+      if (!a || !threat) return null;
+      const cfg = _covCfg();
+      const lim = maxDist != null ? maxDist : cfg.tacticalRange;
+      const near = _nearestCorrWall(a.x, a.y, lim);
+      if (!near || !near.wall) return null;
+      const w = near.wall;
+      const cx = w.cx != null ? w.cx : (w.x + w.w * 0.5);
+      const cy = w.cy != null ? w.cy : (w.y + w.h * 0.5);
+      const dx = threat.x - cx, dy = threat.y - cy;
+      const dl = Math.hypot(dx, dy);
+      if (dl < 0.35) return null;
+      const dirX = dx / dl, dirY = dy / dl;
+      const hy = w.hy != null ? w.hy : Math.min(w.w || 0.6, w.h || 0.6) * 0.5;
+      const pad = hy + (cfg.coverBackPad != null ? cfg.coverBackPad : 0.65);
+      /* 主候选：严格按 cx - dirToThreat * (hy + 0.65)，再补充微偏移备选 */
+      const cands = [
+        [cx - dirX * pad, cy - dirY * pad],
+        [cx - dirX * (pad + 0.35), cy - dirY * (pad + 0.35)],
+        [cx - dirX * pad - dirY * 0.45, cy - dirY * pad + dirX * 0.45],
+        [cx - dirX * pad + dirY * 0.45, cy - dirY * pad - dirX * 0.45]
+      ];
+      for (let i = 0; i < cands.length; i++) {
+        const sx = cands[i][0], sy = cands[i][1];
+        if (!free(sx, sy) || _pointInCorrWall(sx, sy, cfg.agentRadius)) continue;
+        if (peer.shotLineBlocked && !peer.shotLineBlocked(threat.x, threat.y, sx, sy)) continue;
+        return [sx, sy];
+      }
+      return null;
+    }
+
+    /* 包装 stepMove：直奔下一航点前做短射线 OBB 探测（触发 A* 重算或沿开口侧侧滑）+ 角点停滞自动脱困 */
+    function stepMoveSafe(a, dt, spd, goalX, goalY) {
+      if (!a) return;
+      const cfg = _covCfg();
+      if ((a._covRepathCD || 0) > 0) a._covRepathCD = Math.max(0, a._covRepathCD - dt);
+      const ox = a.x, oy = a.y;
+      const hasPath = !!(a.path && a.path.length);
+      const endPt = hasPath ? a.path[a.path.length - 1] : null;
+      const tx = goalX != null ? goalX : (endPt ? endPt[0] : null);
+      const ty = goalY != null ? goalY : (endPt ? endPt[1] : null);
+
+      /* 1. 前向短射线检测：若前方直连段命中走廊 OBB 掩体，优先重算 A*，否则沿开口侧 (-wallSide) 平滑侧滑 */
+      if (hasPath) {
+        const wp = a.path[0];
+        const dx = wp[0] - a.x, dy = wp[1] - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.12) {
+          const probe = Math.min(d, cfg.probeDist);
+          const nx = a.x + (dx / d) * probe, ny = a.y + (dy / d) * probe;
+          if (_corrSegHits(a.x, a.y, nx, ny, cfg.agentRadius)) {
+            if ((a._covRepathCD || 0) <= 0 && tx != null && ty != null) {
+              a._covRepathCD = 0.25;
+              a._pathCD = 0;
+              a.path = null;
+              walkTo(a, tx, ty);
+            }
+            if (!a.path || !a.path.length || _corrSegHits(a.x, a.y, a.path[0][0], a.path[0][1], cfg.agentRadius)) {
+              const near = _nearestCorrWall(a.x, a.y, 2.5);
+              if (near && near.wall) {
+                const od = _wallOpenDir(near.wall);
+                const slide = Math.max(0.25, spd * dt * 1.15);
+                const sx = a.x + od[0] * slide, sy = a.y + od[1] * slide;
+                if (free(sx, sy) && !doorBlockedSegment(a.x, a.y, sx, sy) && !_pointInCorrWall(sx, sy, cfg.agentRadius * 0.85)) {
+                  a.x = sx; a.y = sy; a.moving = true;
+                  a._vx = sx - ox; a._vy = sy - oy;
+                  a._stepAcc = (a._stepAcc || 0) + Math.hypot(sx - ox, sy - oy);
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      stepMove(a, dt, spd);
+
+      /* 2. 速度停滞检测：卡在掩体角点时，按最近掩体开口方向微调脱困点并重建路径 */
+      if (a.path && a.path.length) {
+        const moved = Math.hypot(a.x - ox, a.y - oy);
+        if (moved < cfg.stuckMinMove * (dt / 0.35)) {
+          a._covStuckT = (a._covStuckT || 0) + dt;
+          if (a._covStuckT >= cfg.stuckSec) {
+            a._covStuckT = 0;
+            const near = _nearestCorrWall(a.x, a.y, 2.3);
+            if (near && near.wall) {
+              const od = _wallOpenDir(near.wall);
+              const ux = a.x + od[0] * cfg.unstuckPush, uy = a.y + od[1] * cfg.unstuckPush;
+              const fx = free(ux, uy) ? ux : (a.x + od[0] * 0.6);
+              const fy = free(ux, uy) ? uy : (a.y + od[1] * 0.6);
+              if (free(fx, fy)) {
+                a._pathCD = 0;
+                a.path = null;
+                if (tx != null && ty != null) {
+                  walkTo(a, tx, ty);
+                  if (a.path && a.path.length) a.path.unshift([fx, fy]);
+                  else a.path = [[fx, fy], [tx, ty]];
+                } else {
+                  a.path = [[fx, fy]];
+                }
+              }
+            }
+          }
+        } else {
+          a._covStuckT = 0;
+        }
+      } else {
+        a._covStuckT = 0;
+      }
+    }
+
     function aiIdleRoam(a,dt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!a)return;
       /* 2026-11-19 裁定：走路不留人为停顿，游荡到点即重抽（原 A12 站 4~9 秒已删） */
@@ -70,7 +237,7 @@
           a._pathCD=0; walkTo(a,q[0],q[1]);
         }
       }
-      if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+      if(a.path&&a.path.length)stepMoveSafe(a,dt,moveSpeed(a));
       else a.moving=false;
     }
     /* 人类 AI 幽灵（2026-11-01 改）：**不再修故障**，全力做剩余任务；
@@ -78,10 +245,15 @@
 
     function repathToTarget(a,dt,tx,ty,key,thr){
       const dMove=thr||0.8;
+      const cfg=_covCfg();
       if(a.path&&a.path.length){
         const e=a.path[a.path.length-1];
+        const wp0=a.path[0];
         a._repathT=(a._repathT||0)+dt;
         if(a._pathFor!==key)a.path=null;
+        else if(wp0&&_corrSegHits(a.x,a.y,wp0[0],wp0[1],cfg.agentRadius)){
+          a.path=null; a._pathCD=0;
+        }
         else if(a._repathT>=0.2){
           a._repathT=0;
           if(Math.hypot(tx-e[0],ty-e[1])>=dMove)a.path=null;
@@ -90,12 +262,17 @@
       if(!a.path||!a.path.length){
         walkTo(a,tx,ty);
         a._pathFor=key;
-        if(a.path&&a.path.length>1&&pathClear(a.x,a.y,a.path[1][0],a.path[1][1]))a.path.shift();
+        if(a.path&&a.path.length>1&&pathClear(a.x,a.y,a.path[1][0],a.path[1][1])&&
+           !_corrSegHits(a.x,a.y,a.path[1][0],a.path[1][1],cfg.agentRadius))a.path.shift();
       }
     }
 
     function safeEscapeSpot(a,from){
       const G=getG(), curR=roomAt(a.x,a.y);
+      if(from&&(!G||!G.terminator)){
+        const cov=findTacticalCoverSpot(a,from,_covCfg().tacticalRange);
+        if(cov&&Math.hypot(cov[0]-a.x,cov[1]-a.y)>0.45)return cov;
+      }
       const baseAng=from?Math.atan2(a.y-from.y,a.x-from.x):Math.random()*6.283;
       const curD=from?Math.hypot(a.x-from.x,a.y-from.y):0;
       const offs=[0,0.45,-0.45,0.9,-0.9,1.35,-1.35,Math.PI];
@@ -105,7 +282,7 @@
         for(const dist of [8,6,4]){
           const tx=Math.max(1,Math.min(M.bounds.w-1,a.x+Math.cos(ang)*dist));
           const ty=Math.max(1,Math.min(M.bounds.h-1,a.y+Math.sin(ang)*dist));
-          if(!free(tx,ty))continue;
+          if(!free(tx,ty)||_pointInCorrWall(tx,ty,_covCfg().agentRadius))continue;
           if(G&&G.terminator&&roomAt(tx,ty)!==curR)continue;
           const df=from?Math.hypot(tx-from.x,ty-from.y):dist;
           const sc=df-curD-Math.abs(off)*1.2;
@@ -119,10 +296,17 @@
 
     function dodgeOrFlee(a,dt,threat){
       fleeTask(a,threat,true);
+      if(threat){
+        const cov=findTacticalCoverSpot(a,threat,_covCfg().tacticalRange);
+        if(cov&&Math.hypot(cov[0]-a.x,cov[1]-a.y)>0.5){
+          walkTo(a,cov[0],cov[1]);
+          if(a.path&&a.path.length){stepMoveSafe(a,dt,moveSpeed(a),cov[0],cov[1]);return;}
+        }
+      }
       if(!gunDodgeStep(a,dt)){
         const q=safeEscapeSpot(a,threat);
         walkTo(a,q[0],q[1]);
-        if(a.path&&a.path.length)stepMove(a,dt,moveSpeed(a));
+        if(a.path&&a.path.length)stepMoveSafe(a,dt,moveSpeed(a),q[0],q[1]);
       }
     }
 
@@ -147,6 +331,166 @@
        blocked = risk × (1 − mateShare) > 0 —— 纯函数，无 if 分支：
        「1.5 秒内不会被发现」或「目击者确定是自己队友」才出刀。 */
 
+    /* ---- 步枪连射 / 切副手枪 / 换弹躲掩体 / 积分自动消费（仅在 SKWeaponEcon.isRifleMode(G) 激活） ---- */
+    function isRifleMode() {
+      const G = getG();
+      const econ = global.SKWeaponEcon;
+      return !!(econ && typeof econ.isRifleMode === 'function' && G && econ.isRifleMode(G));
+    }
+
+    function _econCfg() {
+      if (global.SKBotBase && typeof global.SKBotBase.weaponEconCfg === 'function') {
+        return global.SKBotBase.weaponEconCfg();
+      }
+      const econ = global.SKWeaponEcon;
+      const cfg = (econ && typeof econ.getConfig === 'function' ? econ.getConfig() : null) ||
+                  (SKSanity && SKSanity.WEAPON_ECON) || {};
+      return {
+        rifleInterval: (cfg.rifle && cfg.rifle.fireInterval != null) ? cfg.rifle.fireInterval : 0.125,
+        pistolInterval: (cfg.pistol && cfg.pistol.fireInterval != null) ? cfg.pistol.fireInterval : 0.34,
+        pistolCloseDist: 5.5,
+        ammoCost: (cfg.shop && cfg.shop.ammoCost != null) ? cfg.shop.ammoCost : 50,
+        throwCost: (cfg.shop && cfg.shop.throwCost != null) ? cfg.shop.throwCost : 50,
+        lowAmmoThreshold: 16
+      };
+    }
+
+    function _switchSlot(G, a, slot) {
+      const econ = global.SKWeaponEcon;
+      if (econ && typeof econ.switchSlot === 'function') econ.switchSlot(G, a, slot);
+      else if (a) { a._weaponSlot = slot; a._activeSlot = slot; }
+    }
+
+    function canShootWeapon(a) {
+      if (!a) return false;
+      if (!isRifleMode()) return (a.bullet | 0) > 0;
+      const magOk = (a._rifleMag | 0) > 0 && (a._rifleReloadT || 0) <= 0;
+      const pistolOk = (a._pistolAmmo | 0) > 0;
+      return magOk || pistolOk;
+    }
+
+    function tickEconDecision(a, dt) {
+      const G = getG();
+      if (!a || !a.alive || a.downed || a.detained || !isRifleMode()) return null;
+      if (global.SKBotBase && typeof global.SKBotBase.tickWeaponEconAI === 'function') {
+        return global.SKBotBase.tickWeaponEconAI({ G, M, free, losNow }, a, dt);
+      }
+      const econ = global.SKWeaponEcon;
+      if (!econ) return null;
+      a._aiEconCD = (a._aiEconCD || 0) - (dt || 0.05);
+      if (a._aiEconCD > 0) return null;
+      a._aiEconCD = 0.7 + Math.random() * 0.3;
+      const cfg = _econCfg();
+      const credits = a._credits | 0;
+      if (credits < Math.min(cfg.ammoCost, cfg.throwCost)) return null;
+      if (((a._rifleMag | 0) + (a._rifleReserve | 0)) < cfg.lowAmmoThreshold && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
+        const r1 = econ.buyAmmo(G, a);
+        if (r1 && r1.ok) return { action: 'ammo', res: r1 };
+      }
+      if ((a._nadeAmmo | 0) <= 0 && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
+        const pools = G && G.modeState && G.modeState.firePools;
+        let enemyFire = false;
+        if (Array.isArray(pools)) {
+          for (let i = 0; i < pools.length; i++) {
+            const fp = pools[i];
+            if (fp && (fp.t == null || fp.t > 0) && fp.owner !== a.i && fp.alien !== a.alien) { enemyFire = true; break; }
+          }
+        }
+        const role = a._ctrlRole;
+        const tType = (role === 'rotate' || enemyFire) ? 'smoke' : (role === 'anchor' ? 'molotov' : (role === 'push' ? 'grenade' : (a.alien ? 'molotov' : 'grenade')));
+        const r2 = econ.buyThrowable(G, a, tType);
+        if (r2 && r2.ok) return { action: 'throwable', type: tType, res: r2 };
+      }
+      return null;
+    }
+
+    function prepareRifleEngage(a, dt, tgt, dist) {
+      const G = getG();
+      if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - (dt || 0));
+      if (global.SKBotBase && typeof global.SKBotBase.manageWeaponState === 'function') {
+        return global.SKBotBase.manageWeaponState({ G, M, free, losNow }, a, tgt, dist);
+      }
+      if (!isRifleMode()) {
+        return { rifleMode: false, slot: 1, reloading: false, needsCover: false, canFire: (a.bullet | 0) > 0, fireInterval: 0.85, outOfAmmo: (a.bullet | 0) <= 0 };
+      }
+      const econ = global.SKWeaponEcon;
+      const cfg = _econCfg();
+      const mag = a._rifleMag | 0, res = a._rifleReserve | 0, pistol = a._pistolAmmo | 0;
+      const reloading = (a._rifleReloadT || 0) > 0;
+      const d = dist != null ? dist : (tgt ? Math.hypot(tgt.x - a.x, tgt.y - a.y) : 1e9);
+      const closeEnemy = !!(tgt && d < cfg.pistolCloseDist);
+      if (reloading) {
+        if (closeEnemy && pistol > 0) {
+          if (a._weaponSlot !== 2) _switchSlot(G, a, 2);
+          return { rifleMode: true, slot: 2, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.pistolInterval, outOfAmmo: false };
+        }
+        if (a._weaponSlot !== 1) _switchSlot(G, a, 1);
+        return { rifleMode: true, slot: 1, reloading: true, needsCover: true, canFire: false, fireInterval: cfg.rifleInterval, outOfAmmo: false };
+      }
+      if (mag > 0) {
+        if (a._weaponSlot !== 1) _switchSlot(G, a, 1);
+        return { rifleMode: true, slot: 1, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.rifleInterval, outOfAmmo: false };
+      }
+      if (closeEnemy && pistol > 0) {
+        if (a._weaponSlot !== 2) _switchSlot(G, a, 2);
+        return { rifleMode: true, slot: 2, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.pistolInterval, outOfAmmo: false };
+      }
+      if (res > 0) {
+        if (a._weaponSlot !== 1) _switchSlot(G, a, 1);
+        if (econ && typeof econ.startReload === 'function') econ.startReload(G, a);
+        return { rifleMode: true, slot: 1, reloading: true, needsCover: true, canFire: false, fireInterval: cfg.rifleInterval, outOfAmmo: false };
+      }
+      if (pistol > 0) {
+        if (a._weaponSlot !== 2) _switchSlot(G, a, 2);
+        return { rifleMode: true, slot: 2, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.pistolInterval, outOfAmmo: false };
+      }
+      return { rifleMode: true, slot: a._weaponSlot || 1, reloading: false, needsCover: false, canFire: false, fireInterval: cfg.pistolInterval, outOfAmmo: true };
+    }
+
+    function seekCoverForReload(a, dt, threat) {
+      if (!a || !threat) return false;
+      let cov = findTacticalCoverSpot(a, threat, 5.0);
+      if (!cov && global.SKBotBase && typeof global.SKBotBase.pickCoverPeekSpot === 'function') {
+        const pk = global.SKBotBase.pickCoverPeekSpot({ G: getG(), M, free, losNow }, a, threat, null, 5.5);
+        if (pk) cov = [pk.x, pk.y];
+      }
+      if (cov && Math.hypot(cov[0] - a.x, cov[1] - a.y) > 0.45) {
+        repathToTarget(a, dt, cov[0], cov[1], 'reloadcov:' + (threat.i != null ? threat.i : 'x'), 0.45);
+        stepMoveSafe(a, dt, moveSpeed(a), cov[0], cov[1]);
+        return true;
+      }
+      return false;
+    }
+
+    function seekAmmoOrMeleeFallback(a, dt, threat) {
+      const G = getG();
+      if (!a || !isRifleMode()) return null;
+      const cfg = _econCfg();
+      const totalAmmo = (a._rifleMag | 0) + (a._rifleReserve | 0) + (a._pistolAmmo | 0);
+      if (totalAmmo > 0 || (a._credits | 0) >= cfg.ammoCost) return null;
+      const pack = (global.SKBotBase && typeof global.SKBotBase.findNearestAmmoPack === 'function')
+        ? global.SKBotBase.findNearestAmmoPack({ G, M, free, losNow }, a, 14)
+        : null;
+      if (pack) {
+        repathToTarget(a, dt, pack.x, pack.y, 'ammopack', 0.5);
+        stepMoveSafe(a, dt, moveSpeed(a), pack.x, pack.y);
+        return 'seek_ammo';
+      }
+      const lowHp = (a.hp != null && a.maxHp && a.hp / a.maxHp < 0.35);
+      if (threat && !lowHp) {
+        const d = Math.hypot(threat.x - a.x, threat.y - a.y);
+        if (d <= (SKSanity.REACH && SKSanity.REACH.knife ? SKSanity.REACH.knife : 1.5) && (!peer.shotLineBlocked || !peer.shotLineBlocked(a.x, a.y, threat.x, threat.y))) {
+          a._aimAng = Math.atan2(threat.y - a.y, threat.x - a.x);
+          knife(a, threat);
+          return 'melee_hit';
+        }
+        repathToTarget(a, dt, threat.x, threat.y, 'meleefallback:' + threat.i, 0.5);
+        stepMoveSafe(a, dt, moveSpeed(a), threat.x, threat.y);
+        return 'melee_chase';
+      }
+      return null;
+    }
+
     function turnBack(a,dt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(G.meet||G.over||a.doing>0||a.drag!=null||!a.moving)return false;
       if((a.stunT||0)>0)return false;   /* 被医疗无人机拉起的僵直期不能回头出手 */
@@ -170,19 +514,28 @@
         if(isMate(a,v.i)&&!peer.mateBetrayKillAllowed(a,v))return false;
         /* 保安扇形正对时宁可废刀也不进拘留区（与 aiAlien 同一条判据） */
         if(secbotWouldSee(a.x,a.y))return false;
-        if(a.knife>0&&best<=SKTrait.C.knifeReach(a)&&losNow(a.x,a.y,v.x,v.y)&&Math.random()<T.rate*dt&&!peer.knifeBlocked(a,v)){
+        if(a.knife>0&&best<=SKTrait.C.knifeReach(a)&&losNow(a.x,a.y,v.x,v.y)&&(!peer.shotLineBlocked||!peer.shotLineBlocked(a.x,a.y,v.x,v.y))&&Math.random()<T.rate*dt&&!peer.knifeBlocked(a,v)){
           a._aimAng=Math.atan2(v.y-a.y,v.x-a.x);
           face();knife(a,v);a._tbCD=T.cd;
           if(G.simMode&&G.simStats)G.simStats.turnKnife=(G.simStats.turnKnife||0)+1;
           return true;
         }
       }
-      if(a.bullet>0&&best<=SKSanity.SHOT.range&&Math.random()<T.rate*dt){
+      const canGunTB = isRifleMode() ? canShootWeapon(a) : (a.bullet > 0);
+      if(canGunTB&&best<=SKSanity.SHOT.range&&(!peer.shotLineBlocked||!peer.shotLineBlocked(a.x,a.y,v.x,v.y))&&Math.random()<T.rate*dt){
         /* 人类只打"已经怀疑到敢开枪"的人；异形打任何非队友 */
         const kn=bestKnownTarget(a);
         const ok=a.alien?true:(a.suspect===v.i||(kn&&kn.i===v.i)||
           (beliefOf(a,v.i)>=SKTrait.C.shootSus(a)*SHOOT_K));
         if(ok){
+          if(isRifleMode()){
+            const wsTB=prepareRifleEngage(a,0,v,best);
+            if(!wsTB.canFire||(a._aiFireCD||0)>0)return false;
+            face();a._aimAng=Math.atan2(v.y-a.y,v.x-a.x);
+            fireShot(a,v);a._aiFireCD=wsTB.fireInterval;a._tbCD=T.cd;
+            if(G.simMode&&G.simStats)G.simStats.turnShot=(G.simStats.turnShot||0)+1;
+            return true;
+          }
           face();fireShot(a,v);a._tbCD=T.cd;
           if(G.simMode&&G.simStats)G.simStats.turnShot=(G.simStats.turnShot||0)+1;
           return true;
@@ -236,7 +589,8 @@
     /* AI 走位躲避枪击范围（不透视子弹资源：只读终结者明牌 / 敌对度 / 目击开枪或拿弹药记忆 + 对方朝向） */
 
     function pursuitPanicShot(a,dt){ const G=getG();
-      if(!G||!a||!a.alive||a.downed||a.detained||(a.stunT||0)>0||a.bullet<=0)return false;
+      const canGunPS = isRifleMode() ? canShootWeapon(a) : (a.bullet > 0);
+      if(!G||!a||!a.alive||a.downed||a.detained||(a.stunT||0)>0||!canGunPS)return false;
       const ps=a._pursuit;
       if(!ps)return false;
       const SH=SKSanity.SHOT||{};
@@ -247,12 +601,24 @@
       if(!p||!p.alive||p.downed||p.detained)return false;
       if(a.alien&&isMate(a,p.i))return false;
       const d=Math.hypot(p.x-a.x,p.y-a.y);
-      if(d>(SH.range||8)||!losNow(a.x,a.y,p.x,p.y))return false;
+      if(d>(SH.range||8)||!losNow(a.x,a.y,p.x,p.y)||(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,p.x,p.y)))return false;
       const ratio=Math.max(0,Math.min(1,(ps.t-minS)/Math.max(0.5,fullS-minS)));
       if(ps.t<fullS){
         if((a._panicShotCD=(a._panicShotCD||0)-dt)>0)return false;
         a._panicShotCD=SH.panicCheckCD!=null?SH.panicCheckCD:0.4;
         if(Math.random()>=Math.pow(ratio,1.6))return false;
+      }
+      if(isRifleMode()){
+        const wsPS=prepareRifleEngage(a,0,p,d);
+        if(!wsPS.canFire||(a._aiFireCD||0)>0)return false;
+        a.path=null;a._aimAng=Math.atan2(p.y-a.y,p.x-a.x);
+        if(fireShot(a,p)){
+          a._aiFireCD=wsPS.fireInterval;
+          a._pursuit=null;
+          if(G.simMode&&G.simStats)G.simStats.panicShots=(G.simStats.panicShots||0)+1;
+          return true;
+        }
+        return false;
       }
       a.path=null;a._aimAng=Math.atan2(p.y-a.y,p.x-a.x);
       if(fireShot(a,p)){
@@ -270,7 +636,7 @@
       const sp=moveSpeed(a), step=sp*dt;
       const stepDodge=(vx,vy)=>{
         const ox=a.x, oy=a.y, nx=ox+vx*step, ny=oy+vy*step;
-        if(!free(nx,ny)||doorBlockedSegment(ox,oy,nx,ny))return false;
+        if(!free(nx,ny)||doorBlockedSegment(ox,oy,nx,ny)||_corrSegHits(ox,oy,nx,ny,0.24))return false;
         a.x=nx; a.y=ny; a.moving=true; a.path=null;
         a._vx=nx-ox; a._vy=ny-oy;
         a._aimAng=Math.atan2(vy,vx);
@@ -304,11 +670,11 @@
       let bestDir=null, bestScore=-1e9, bestClear=0;
       for(const [vx,vy,sd] of dirs){
         const nx=a.x+vx*step, ny=a.y+vy*step;
-        if(!free(nx,ny)||doorBlockedSegment(a.x,a.y,nx,ny))continue;
+        if(!free(nx,ny)||doorBlockedSegment(a.x,a.y,nx,ny)||_corrSegHits(a.x,a.y,nx,ny,0.24))continue;
         let clear=0;
         for(const dist of [0.35,0.75,1.2,1.8,2.5]){
           const lx=a.x+vx*dist, ly=a.y+vy*dist;
-          if(free(lx,ly)&&!doorBlockedSegment(a.x,a.y,lx,ly))clear++;
+          if(free(lx,ly)&&!doorBlockedSegment(a.x,a.y,lx,ly)&&!_corrSegHits(a.x,a.y,lx,ly,0.24))clear++;
           else break;
         }
         const revPen=(prevVec&&(vx*prevVec[0]+vy*prevVec[1])<-0.4)?-2.2:0;
@@ -405,13 +771,21 @@
       aiIdleRoam,
       repathToTarget,
       safeEscapeSpot,
+      findTacticalCoverSpot,
+      stepMoveSafe,
       dodgeOrFlee,
       fleeTask,
       turnBack,
       stalkRun,
       pursuitPanicShot,
       gunDodgeStep,
-      alienPipeMove
+      alienPipeMove,
+      isRifleMode,
+      canShootWeapon,
+      tickEconDecision,
+      prepareRifleEngage,
+      seekCoverForReload,
+      seekAmmoOrMeleeFallback
     };
   }
 

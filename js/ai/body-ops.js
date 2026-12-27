@@ -437,6 +437,14 @@
         for(let x=x0+0.7;x<=x0+w-0.7;x+=0.6){
           if(!free(x,y)||!inPoly(x,y,r.poly))continue;
           if(M.cover.some(c=>x>=c.x-0.3&&x<=c.x+c.w+0.3&&y>=c.y-0.3&&y<=c.y+c.h+0.3))continue;
+          if(global.SKCorridorCover&&typeof global.SKCorridorCover.getWalls==='function'){
+            const cw=global.SKCorridorCover.getWalls()||[];
+            let inCw=false;
+            for(let ci=0;ci<cw.length;ci++){
+              if(typeof global.SKCorridorCover.pointInWall==='function'&&global.SKCorridorCover.pointInWall(cw[ci],x,y,0.3)){inCw=true;break;}
+            }
+            if(inCw)continue;
+          }
           let score=0,doorD=1e9,pointD=1e9;
           for(const d of (G.doors||[])){
             if(d.x<x0-1||d.x>x0+w+1||d.y<y0-1||d.y>y0+h+1)continue;

@@ -470,7 +470,7 @@
   <div class="sr"><span>音乐音量</span><input id="set-music" type="range" min="0" max="100" step="1" value="35"><b id="set-music-v">35</b></div>
   <div class="sr"><span>音效开关</span><input id="set-sfx-on" type="checkbox" checked><b id="set-sfx-on-v">开</b></div>
   <div class="sr"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
-  <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox" checked><b id="set-fps-v">开</b></div>
+  <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox"><b id="set-fps-v">关</b></div>
   <div class="sr"><span>帧率上限</span><select id="set-fps-cap" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
   <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
   <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="click">鼠标点击式</option><option value="wasd">WASD 移动 + 鼠标瞄准</option></select><b id="set-control-mode-v">点击</b></div>
@@ -558,10 +558,11 @@
 <!-- 加载顺序即依赖顺序：版本 → 数据 → 模板 → 引擎 → 对局 → 入口 → 主页 → 复盘 -->
 <script src="js/config/version.js?v=20261130d"></script>
 <script src="js/data/map.js?v=20261226a"></script>
+<script src="js/engine/corridor-cover.js?v=20261227a"></script>
 <script src="js/data/plates.js?v=20261226a"></script>
 <script src="js/data/names.js"></script>
 <script src="js/data/lines.js?v=20261130a"></script>
-<script src="js/ui/templates.js?v=20261129e"></script>
+<script src="js/ui/templates.js?v=20261227h"></script>
 <script src="js/engine/clock.js"></script>
 <script src="js/engine/invariants.js"></script>
 <script src="js/engine/geo.js"></script>
@@ -576,7 +577,8 @@
 <!-- 尸体/物资公共查询：纯函数，须在 game.js 之前（game 顶部用薄委托绑定 SKBody） -->
 <script src="js/engine/body.js"></script>
 <!-- 性格轴声明层：必须在 game.js 之前（game 里读 SKTrait.C 决定激进/谨慎的行为偏移） -->
-<script src="js/ai/sanity.js?v=20261227b"></script>
+<script src="js/ai/sanity.js?v=20261227i"></script>
+<script src="js/engine/weapon-economy.js?v=20261227i"></script>
 <script src="js/ai/traits.js"></script>
 <script src="js/ai/cognition.js"></script>
 <script src="js/ai/base-sense.js"></script>
@@ -594,8 +596,9 @@
 <script src="js/t2/minigame.js?v=20261226v"></script>
 <script src="js/engine/hull-bg.js?v=20261227e"></script>
 <script src="js/engine/pbr-light.js?v=20261227d"></script>
-<script src="js/view/hud.js?v=20261130f"></script>
-<script src="js/view/render.js?v=20261227d"></script>
+<script src="js/view/hud.js?v=20261227h"></script>
+<script src="js/view/player-cd-rings.js?v=20261227h"></script>
+<script src="js/view/render.js?v=20261227g"></script>
 <script src="js/ui/mobile.js?v=20261130f"></script>
 <script src="js/modes/registry.js"></script>
 <script src="js/modes/brawl-bio.js"></script>
@@ -605,7 +608,7 @@
 <script src="js/modes/escort.js"></script>
 <script src="js/modes/boss.js"></script>
 <script src="js/modes/expedition.js?v=20261226a"></script>
-<script src="js/game.js?v=20261130f"></script>
+<script src="js/game.js?v=20261227i"></script>
 <script src="js/ui/tutorial.js"></script>
 <script src="js/main.js"></script>
 <script src="js/ui/home.js?v=20261227a"></script>

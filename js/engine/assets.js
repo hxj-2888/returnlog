@@ -76,11 +76,27 @@
     }
   }
 
+  /* 4 向走廊 OBB 掩体独立视角贴图注册表（可选预加载，缺图优雅回退冷钢装甲） */
+  var CORR_WALL_ASSETS = {
+    corr_wall_h: 'assets/scene/v4/facility/corr-wall-h.webp',
+    corr_wall_v: 'assets/scene/v4/facility/corr-wall-v.webp',
+    corr_wall_d1: 'assets/scene/v4/facility/corr-wall-d1.webp',
+    corr_wall_d2: 'assets/scene/v4/facility/corr-wall-d2.webp'
+  };
+  var CORR_WALL_STARTED = false;
+  function registerCorridorWallAssets() {
+    if (CORR_WALL_STARTED) return;
+    CORR_WALL_STARTED = true;
+    for (var k in CORR_WALL_ASSETS) {
+      if (!ST[k]) loadOptional(k, CORR_WALL_ASSETS[k]);
+    }
+  }
+
   /* 可选贴图（2026-11-22 · 修复「进入舱段」永久禁用）：
      素材尚未出图、但绘制处已有矢量回退的贴图登记为可选 —— 只取一次（+1 次重试），
      不计入加载门的总数/失败数，到了就用、没到就回退，绝不卡住进场。 */
   var OPT = {};
-  function isCore(k) { return k === 'base' || k === 'hull'; }
+  function isCore(k) { return k === 'base'; }
   function imgCount() {
     var total = 0, done = 0, failed = 0, optTotal = 0, optDone = 0, coreBad = false;
     for (var k in ST) {
@@ -113,7 +129,7 @@
        在绘制/播放处都有回退，全部「已结算」（成功或重试用尽）即放行，
        失败项以 degraded 标出并保留重试入口 —— 单张非关键图缺失不能把整局锁死。 */
     var ready = i.total > 0 && !i.coreFailed &&
-      ok(IMG.base) && ok(IMG.hull);
+      ok(IMG.base);
     return { pct: total ? Math.floor((done + failed) * 100 / total) : 0,
       ready: ready, failed: failed, degraded: ready && failed > 0,
       coreFailed: i.coreFailed, pending: pending, img: i, aud: a };
@@ -129,7 +145,7 @@
   }
 
   function coreFailed() {
-    return !!((ST.base && ST.base.failed) || (ST.hull && ST.hull.failed));
+    return !!(ST.base && ST.base.failed);
   }
 
   function banner() {
@@ -147,7 +163,6 @@
     el.onclick = function () {
       el.remove();
       if (ST.base && ST.base.failed) loadImg('base', SRC.base, 0);
-      if (ST.hull && ST.hull.failed) loadImg('hull', SRC.hull, 0);
     };
     document.body.appendChild(el);
   }
@@ -173,6 +188,7 @@
     }
   }
   function preload() {
+    registerCorridorWallAssets();
     if (!AUDIO_START) {
       AUDIO_START = true;
       for (var i = 0; i < ALIST.length; i++) {
@@ -280,7 +296,7 @@
     if (LISTEN.length) notify();
     im.addEventListener('load', function () {
       if (SEQ[k] !== my) return;
-      if (k === 'base' || k === 'hull') { rtImg(k); banner(); }
+      if (k === 'base') { rtImg(k); banner(); }
       notify();
     });
     im.addEventListener('error', function () {
@@ -340,7 +356,8 @@
     setTimeout(function () { preload(); }, 0);
   }
 
-  global.SKAssets = { IMG: IMG, SFX: SFX, BGM: BGM, url: function (u) { return cdnUrl(u, 0); }, loadImg: loadImg, loadOptional: loadOptional,
+  global.SKAssets = { IMG: IMG, SFX: SFX, BGM: BGM, CORR_WALL_ASSETS: CORR_WALL_ASSETS,
+    url: function (u) { return cdnUrl(u, 0); }, loadImg: loadImg, loadOptional: loadOptional,
     rtImg: rtImg,
     mapReady: function (im) { return ok(im); }, stats: stats, retryFailed: retryFailed,
     preload: preload, progress: progress, onChange: onChange,

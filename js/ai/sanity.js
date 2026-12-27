@@ -1774,16 +1774,22 @@
     },
     escort: {
       durSec: 240,
-      vipHp: 2000,               /* 博士连续血（标准船员 100 HP × 20；2026-12-27 由 2500 下调） */
+      vipHp: 3000,               /* 博士连续血（标准船员 100 HP × 30；2026-12-27 由 2400 上调至 3000） */
       vipKnifeDmg: 50,
       vipBulletDmg: 50,          /* 伏击手子弹对博士伤害（50 枪倒，与旧完全等比） */
       bulletDmg: 50,             /* 护卫/伏击枪伤 50（2 枪倒） */
       knifeDmg: 50,              /* 伏击近战刀伤 50（2 刀倒） */
-      vipSpeedMul: 0.85,
+      vipSpeedMul: 0.925,        /* 博士移速倍率：基础 4.0 格/秒 × 0.925 = 3.7 格/秒（2026-12-27 由 0.85 上调 0.3 格/秒） */
       vipAuraRadius: 4.2,
+      botActivateMode: 'inRoom',  /* 机器人激活时机后置：'inRoom' = 博士实际进入机器人所在舱才解除保护激活；'waypoint' = 旧逻辑（航点目标切到该舱即提前激活） */
+      botActivateDelaySec: 0,    /* 满足机器人激活条件后再额外延迟的秒数（>=0） */
       inspectSec: 3.5,
       inspectLoopPts: 2,
       startRoom: 'bridge',
+      startPoint: { x: 33.6, y: 32.0 }, /* 2026-12-27：博士开局起始点调整到中央会议室左侧（与右侧 (72.4,32) 对调） */
+      ambushStartPoint: { x: 33.8, y: 11.5 }, /* 2026-12-27：伏击方初始复活点调整到仓库左侧（货架①西侧通道与南侧通道交汇处） */
+      ambushSpawnMinGuardDist: 7.0, /* 后续复活：伏击复活舱与护卫方一致，落点尽量与守卫/博士拉开 ≥7 格 */
+      ambushSpawnSpreadGap: 1.8,    /* 落点间距软下限（格），防止同队/全场叠点 */
       goalRoom: 'bridge',
       goalRadius: 3.6,
       waypoints: ['bridge', 'warehouse', 'cam', 'armory', 'med', 'airlock', 'ecosys', 'power', 'engine', 'bridge'], /* 中央会议室→仓库→监控室→军械库(直穿娱乐室)→医疗间→气闸→生态舱→配电室→引擎→中央会议室（不经过食堂） */
@@ -1801,14 +1807,14 @@
       vipBurstCount: 8,
       vipBurstInterval: 0.22,
       vipBurstCD: 15,
-      vipBurstResetHp: 1000,     /* 血量首次跌破 1000 立刻刷新扫射冷却（旧 30/50；2026-12-27 由 1500 下调，总血 2000 时相当于 50%） */
+      vipBurstResetHp: 1000,     /* 血量首次跌破 1000 立刻刷新扫射冷却（旧 30/50；2026-12-27 由 1500 下调，总血 3000 时为 33.3%） */
       vipBurstRange: 6.5,
       vipBurstMinAmbush: 2,
       vipBurstFullCircle: true,
       medHealTickSec: 0.2,       /* 医疗间固定 0.2s 整数 tick 回血 */
       medHealPhase1Sec: 5,
       medHealPhase1Rate: 50,     /* 医疗间前 5s 每秒 +50 HP（+250） */
-      medHealPhase2Rate: 100,    /* 医疗间后 5s 每秒 +100 HP（+500，总计 +750，总血 2000 时约 37.5%） */
+      medHealPhase2Rate: 100,    /* 医疗间后 5s 每秒 +100 HP（+500，总计 +750，总血 3000 时为 25%） */
       medHealSec: 10,
       medEnterInvulnSec: 2.0,
       medbotHp: 2,
@@ -2054,7 +2060,12 @@
       durSec: 5.5,                     /* 持续 5.5 秒，短促封区（2026-12-27 由 4.5 加强 +1s） */
       tickSec: 0.25,                   /* 固定 0.25s 整数 DoT 结算 */
       dmgPerTick: 8,                   /* 32 HP/s，走过吃 16-24 伤，死站 3.25s 烧倒 */
-      assets: { sprite: 'assets/molotov-sprite.webp', effectSheet: 'assets/molotov-fire-sheet.webp' },
+      assets: {
+        sprite: 'assets/molotov-sprite.webp',
+        effectSheet: 'assets/molotov-fire-sheet.webp',
+        allySprite: 'assets/molotov-sprite-blue.webp',
+        allyEffectSheet: 'assets/molotov-fire-blue-sheet.webp',
+      },
     },
     smoke: {
       id: 'smoke', name: '烟雾弹', shortName: '烟雾弹',
@@ -2104,13 +2115,54 @@
      热点模式（control）另用自己的 openPrepSec + 双生点，不叠加这里；设计者/训练/旁观不演准备期。 */
   const GAME_PREP = { sec: 3.0 };
 
+  /* 走廊 OBB 掩体 AI 战术与防卡死参数真源（供 SKBotBase / SKBaseMove / SKBaseSense 复用） */
+  const COVER_AI = {
+    agentRadius: 0.28,       /* 移动短射线探测碰撞半径 */
+    probeDist: 1.05,         /* 前方短射线探测距离（格） */
+    rayPad: 0.08,            /* 射击/技能直线遮挡检测膨胀半径 */
+    peekDists: [0.85, 1.15, 1.4], /* 探头侧移采样距离（格） */
+    tacticalRange: 4.5,      /* 交火/残血/手雷寻掩体最大搜索半径（格） */
+    coverBackPad: 0.65,      /* 掩体背面掩护位外推余量（hy + 0.65） */
+    blastWarnRange: 6.2,     /* 手雷/爆炸物预警触发找掩体半径（格） */
+    stuckSec: 0.35,          /* 速度停滞判定时间阈值（秒） */
+    stuckMinMove: 0.09,      /* 停滞期内最小位移阈值（格） */
+    unstuckPush: 1.05,       /* 掩体角点脱困沿开口侧推离距离（格） */
+  };
+
+  /* 主武器突击步枪 + 副武器 4 发手枪 + 积分×3 战局快捷兑换真源（供 SKWeaponEcon / game.js / modes / AI 复用） */
+  const WEAPON_ECON = {
+    rifle: {
+      magMax: 20,
+      reserveStart: 20,
+      reserveMax: 80,
+      fireRate: 8,
+      fireInterval: 0.125,
+      dmg: 15,
+      reloadSec: 1.6,
+      ammoPackGain: 20,
+      spreadRad: 0.045,
+    },
+    pistol: {
+      magMax: 4,
+      startAmmo: 4,
+      fireInterval: 0.34,
+      dmg: 35,
+    },
+    shop: {
+      scoreMul: 3,
+      ammoCost: 50,
+      ammoGain: 10,
+      throwCost: 50,
+    },
+  };
+
   global.SKSanity = {
     TRAIT_GAIN,
     clamp, witnessWeight, escapeCost, exposure,
     HP, hpClamp, hpDamage, hpHeal, hpDisplay,
-    LOADOUT, THROWABLES,
+    LOADOUT, THROWABLES, WEAPON_ECON,
     KNIFE, RED_BODY, RUSH, SIGHT, HUNT, TURN, TASK_ABORT, TASK_FOCUS, SABOTAGE, BREAKER, DISGUISE, AXIS, IDENTITY, ACCOUNT, FRAME, WARM, GRATITUDE, TESTIFY, LEADER, WITNESS, EMOTE, HEARD, MAPPING, MODE,
-    GAME_PREP,
+    GAME_PREP, COVER_AI,
     LENS, trustEndorseAt, trustObeyGate, rollCharisma,
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,

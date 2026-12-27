@@ -150,11 +150,14 @@
         a._bagVal = 0;
         a._bagN = 0;
         a._extracted = false;
-        a._bRegenT = bRegen;
+        a._bRegenT = 0;
         a._extPathCD = 0;
         a._extShootCD = 0;
         a._roamPt = null;
         a._aimAng = Math.random() * Math.PI * 2;
+        if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
+          global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
+        }
       }
 
       if (G.me) {
@@ -223,20 +226,13 @@
         if (!st.loots[li].picked) st.loots[li].t = (st.loots[li].t || 0) + dt;
       }
 
-      // 存活未倒地未撤离角色缓慢恢复子弹至上限
-      var bMax = cfg.bulletMax != null ? cfg.bulletMax : 4;
-      var bRegen = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 6;
+      // 试点武器经济：取消自动回弹，仅驱动步枪换弹倒计时
       for (var i = 0; i < G.agents.length; i++) {
         var a = G.agents[i];
         if (!a.alive || a.downed || a._extracted) continue;
-        if ((a.bullet | 0) < bMax) {
-          a._bRegenT = (a._bRegenT != null ? a._bRegenT : bRegen) - dt;
-          if (a._bRegenT <= 0) {
-            a.bullet = (a.bullet | 0) + 1;
-            a._bRegenT = bRegen;
-          }
-        } else {
-          a._bRegenT = bRegen;
+        a._bRegenT = 0;
+        if (global.SKWeaponEcon && typeof global.SKWeaponEcon.tickReload === 'function') {
+          global.SKWeaponEcon.tickReload(G, a, dt);
         }
       }
 
@@ -329,7 +325,17 @@
                   item.picked = true;
                   me._bagVal = (me._bagVal || 0) + item.val;
                   me._bagN = (me._bagN | 0) + 1;
-                  ctx.toast('拾取物资 +$' + item.val + ' · 背包 ' + me._bagN + '/' + bagCap + '（总值 $' + me._bagVal + '）');
+                  var ammoMsg = '';
+                  if (global.SKWeaponEcon) {
+                    if (typeof global.SKWeaponEcon.pickupAmmoPack === 'function') {
+                      var gA = global.SKWeaponEcon.pickupAmmoPack(G, me) | 0;
+                      if (gA > 0) ammoMsg = ' · 步枪备弹 +' + gA;
+                    }
+                    if (typeof global.SKWeaponEcon.awardScore === 'function') {
+                      global.SKWeaponEcon.awardScore(G, me, Math.max(2, Math.round(item.val / 20)), 'loot');
+                    }
+                  }
+                  ctx.toast('拾取物资 +$' + item.val + ammoMsg + ' · 背包 ' + me._bagN + '/' + bagCap + '（总值 $' + me._bagVal + '）');
                 }
               });
             })(l);
@@ -478,6 +484,10 @@
             bestLoot.picked = true;
             a._bagVal = (a._bagVal || 0) + bestLoot.val;
             a._bagN = (a._bagN | 0) + 1;
+            if (global.SKWeaponEcon) {
+              if (typeof global.SKWeaponEcon.pickupAmmoPack === 'function') global.SKWeaponEcon.pickupAmmoPack(G, a);
+              if (typeof global.SKWeaponEcon.awardScore === 'function') global.SKWeaponEcon.awardScore(G, a, Math.max(2, Math.round(bestLoot.val / 20)), 'loot');
+            }
             a.path = null;
             a.moving = false;
           } else {
