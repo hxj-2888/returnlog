@@ -2244,11 +2244,12 @@
        间隔明显大于「绘」→ 瓶颈在合成/GPU/浏览器，不在 JS；两者接近 → 主线程真忙。
        主线程 % = 绘 / 间隔，约等于这个页面吃掉单核的比例（与任务管理器同口径）。 */
     const PERF_URL=/[?&]perf\b/.test(location.search);
-    const FPS_KEY='rl_show_fps_v2';
+    const FPS_KEY='rl_show_fps_v3';
     let _perfExplicit=false;
     try{
       if(localStorage.getItem(FPS_KEY)===null){
         localStorage.removeItem('sk_fps');
+        localStorage.removeItem('rl_show_fps_v2');
         const _rawPerf=JSON.parse(localStorage.getItem('sk.settings.v1')||'{}');
         if(_rawPerf&&_rawPerf.fps===true){
           _rawPerf.fps=false;
@@ -2299,10 +2300,9 @@
       else if(ts-FPS.hz0>=1000){ FPS.hz=Math.round(FPS.hzN*1000/(ts-FPS.hz0)); FPS.hzN=0; FPS.hz0=ts; }
     }
     function fpsTick(ts,paintMs){
+      if(!FPS.on){ if(FPS.el)FPS.el.style.display='none'; return; }
       const e=fpsHud();
       if(global.SKMiniGame&&SKMiniGame.isOpen()){e.style.display='none';return;}
-      if(FPS.on&&e.style.display==='none')e.style.display='block';
-      if(!FPS.on){ e.style.display='none'; return; }
       e.style.display='block';
       const gap=FPS.lastTs?ts-FPS.lastTs:0; FPS.lastTs=ts;
       FPS.n++; FPS.paint+=paintMs;
@@ -2504,9 +2504,16 @@
       const st=ensureStat(a);
       if(!st)return;
       if(pts){
-        st.score=(st.score||0)+pts;
-        if(pts>0&&G&&global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
-          SKWeaponEcon.awardScore(G,a,pts,field||'score');
+        if(G&&global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
+          if(pts>0){
+            const gained=SKWeaponEcon.awardScore(G,a,pts,field||'score');
+            st.score=(st.score||0)+(gained>0?gained:Math.round(pts*3));
+          }else{
+            const mul=(SKWeaponEcon.getConfig&&SKWeaponEcon.getConfig().shop&&SKWeaponEcon.getConfig().shop.scoreMul)||3;
+            st.score=(st.score||0)+Math.round(pts*mul);
+          }
+        }else{
+          st.score=(st.score||0)+pts;
         }
       }
       if(field)st[field]=(st[field]||0)+(n==null?1:n);
@@ -5530,7 +5537,15 @@
     }
     /* 左上角实时竞技击杀播报（仅非推理模式：人鬼/生化/全部扩展对抗模式） */
     /* 得分文案工具：只在真正有分时追加「+N 分」，避免出现「+0 分」「（+0 分）」 */
-    function fmtPts(pts){ const n=Math.round(Number(pts)||0); return n>0?(' · +'+n+' 分'):''; }
+    function fmtPts(pts){
+      let raw=Number(pts)||0;
+      if(raw>0&&G&&global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
+        const mul=(SKWeaponEcon.getConfig&&SKWeaponEcon.getConfig().shop&&SKWeaponEcon.getConfig().shop.scoreMul)||3;
+        raw=raw*mul;
+      }
+      const n=Math.round(raw);
+      return n>0?(' · +'+n+' 分'):'';
+    }
     function fmtHitPts(pts){ const n=Math.round(Number(pts)||0); return n>0?('（+'+n+' 分）'):''; }
     function pushKillFeed(killer,victim,weapon,scoreGain){
       if(!G||G.simMode)return;

@@ -3264,11 +3264,16 @@
                 :(ag.alien?'#FF8A7A':'#9AA6B4')));
           const kd=st.d>0?(st.k/st.d).toFixed(1):(st.k>0?st.k.toFixed(1):'0.0');
           const aliveTxt=(!ag.alive)?'淘汰':(ag.downed?'倒地':'存活');
+          const isEcon=!!(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode&&SKWeaponEcon.isRifleMode(G));
+          const dispScore=isEcon
+            ? Math.floor(Math.max(st.score||0, ag._creditsEarned||0))
+            : Math.floor(st.score||0);
           rows.push({
             ag, isMe,
             name:(tagName?tagName(ag):(ag.name||('#'+(i+1)))),
             camp, campCol,
-            score:Math.floor(st.score||0),
+            score:dispScore,
+            credits:isEcon?Math.max(0,Math.round(ag._credits||0)):null,
             k:st.k|0, d:st.d|0, a:st.a|0, kd,
             dmg:Math.floor(st.dmg||0),
             alive:!!(ag.alive&&!ag.downed),
@@ -3321,7 +3326,7 @@
           ctx.textAlign='right';ctx.font='600 12px system-ui';
           ctx.fillStyle='#F8FAFC';
           ctx.fillText(
-            '总分 '+meRow.score+'   |   K/D/A '+meRow.k+'/'+meRow.d+'/'+meRow.a+'   |   KD '+meRow.kd+'   |   伤害 '+meRow.dmg,
+            '总分 '+meRow.score+(meRow.credits!=null?(' (可用 '+meRow.credits+')'):'')+'   |   K/D/A '+meRow.k+'/'+meRow.d+'/'+meRow.a+'   |   KD '+meRow.kd+'   |   伤害 '+meRow.dmg,
             px+pw-28,curY+19
           );
           curY+=48;

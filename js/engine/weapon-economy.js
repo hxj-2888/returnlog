@@ -72,6 +72,7 @@
     a._pistolAmmo = cfg.pistol.startAmmo;
     a._fireCD = 0;
     a._credits = resetCredits ? 0 : Math.max(0, Math.round(a._credits || 0));
+    a._creditsEarned = resetCredits ? 0 : Math.max(0, Math.round(a._creditsEarned || 0));
     if (!a._throwBag || typeof a._throwBag !== 'object') {
       a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
     }
@@ -246,6 +247,7 @@
     var delta = Math.round(pts * (cfg.shop.scoreMul || 3));
     if (delta <= 0) return 0;
     a._credits = Math.max(0, Math.round(a._credits || 0)) + delta;
+    a._creditsEarned = Math.max(0, Math.round(a._creditsEarned || 0)) + delta;
     a._lastCreditReason = reason || '';
     return delta;
   }
