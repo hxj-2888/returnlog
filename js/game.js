@@ -199,20 +199,29 @@
     armory_workbench:'table',armory_vise:'rack',armory_targetlane:'rack',armory_gunrack:'rack',
     armory_ammocrate:'crate',armory_issuedesk:'desk',
     warehouse_rack_west:'rack',warehouse_rack_east:'rack',warehouse_terminal:'console',
-    warehouse_pallet:'crate',warehouse_packbench:'table',warehouse_receiving:'table'};
+    warehouse_pallet:'crate',warehouse_packbench:'table',warehouse_receiving:'table',
+    airlock_hatch:'locker',airlock_manifold:'cooler',airlock_cylrack:'rack',
+    airlock_cabinets:'locker',airlock_console:'console',airlock_console_e:'terminal',
+    airlock_gauges:'console',airlock_panel:'terminal',airlock_cabinets_se:'locker',
+    airlock_pump:'rack',airlock_pipebox:'crate',airlock_tank:'cooler',
+    airlock_tankbox:'console',airlock_cabinets_sw:'locker',airlock_vent:'console'};
   const COVER_MATERIAL={
-    /* steel (19) */
+    /* steel (28) */
     bridge_column:'steel',bridge_sideboard:'steel',power_switchgear:'steel',power_transformer:'steel',
     power_breakerbank:'steel',engine_cylinder:'steel',engine_partscart:'steel',engine_compressor:'steel',
     engine_toolbench:'steel',engine_fusepanel:'steel',med_surgery:'steel',med_sterilizer:'steel',
     med_supplycart:'steel',med_bed:'steel',transit_servicecounter:'steel',transit_platecart:'steel',
     transit_trayreturn:'steel',ecosys_oxygen:'steel',ecosys_irrigation:'steel',
-    /* glass (18) */
+    airlock_cylrack:'steel',airlock_cabinets:'steel',airlock_cabinets_se:'steel',
+    airlock_cabinets_sw:'steel',airlock_pump:'steel',airlock_pipebox:'steel',
+    airlock_tank:'steel',airlock_tankbox:'steel',airlock_vent:'steel',
+    /* glass (22) */
     bridge_holoscreen:'glass',bridge_navconsole:'glass',bridge_recorddesk:'glass',cam_screenwall:'glass',
     cam_opsdesk:'glass',cam_codecrack:'glass',cam_servercab:'glass',ecosys_tank:'glass',
     ecosys_climate:'glass',power_gauge:'glass',transit_drinkbar:'glass',fun_arcade:'glass',
     fun_racer:'glass',fun_jukebox:'glass',med_monitor:'glass',med_ventilator:'glass',
     med_medcab:'glass',warehouse_terminal:'glass',
+    airlock_console:'glass',airlock_console_e:'glass',airlock_gauges:'glass',airlock_panel:'glass',
     /* wood (14) */
     warehouse_pallet:'wood',warehouse_packbench:'wood',warehouse_receiving:'wood',armory_ammocrate:'wood',
     armory_issuedesk:'wood',cam_archivebox:'wood',transit_diningtable:'wood',fun_gametable:'wood',
@@ -1101,11 +1110,25 @@
     }
     function applyKnockback(victim,ang,distTiles,durSec){
       if(!victim||!Number.isFinite(ang)||!(distTiles>0)||!(durSec>0))return;
+      /* 生化三档僵尸：免疫一切控制（含击退；英雄手雷/受击击退一律无效） */
+      if(G&&G.bioMode&&victim.alien&&(victim._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||8))return;
       if(victim._px==null)victim._px=victim.x;
       if(victim._py==null)victim._py=victim.y;
       victim._knockVx=Math.cos(ang)*(distTiles/durSec);
       victim._knockVy=Math.sin(ang)*(distTiles/durSec);
       victim._knockT=durSec;
+    }
+    /* 生化三档僵尸：近战刀/飞刀每次命中回复 100 血（满血不生效、不溢出；一刀扫中多人按人数各回一次） */
+    function bioZombieHitHeal(killer){
+      if(!G||!G.bioMode||!killer||!killer.alien)return;
+      const B=SKSanity.BIO||{};
+      if((killer._brawlEvo|0)<(B.zombieEvoNeed3||8))return;
+      const mx=killer._brawlHpMax||(B.hpBase||100);
+      const cur=killer._brawlHp==null?mx:killer._brawlHp;
+      if(cur>=mx)return;
+      const heal=B.zombieEvo3HealOnHit!=null?B.zombieEvo3HealOnHit:100;
+      killer._brawlHp=Math.min(mx,cur+heal);
+      if(!G.simMode&&killer===G.me)toast('三档嗜血：命中回复 +'+Math.min(heal,mx-cur)+'（'+Math.round(killer._brawlHp)+'/'+mx+'）');
     }
     function pushDmgPopup(target,textOrDmg,opts){
       if(!G||G.simMode||SIM_RUN||!target)return;
@@ -1511,7 +1534,7 @@
         const line=st+' · '+where+(a.detained?' · 被锁':(a.draggedBy!=null?' · 被拖':(a.drag!=null?' · 拖尸':'')));
         const cls='dr'+(a.alien?' al':'')+((a===G.me&&!G.spectMode)?' me':'')+(!a.alive?' dead':'');
         if(r.b.textContent!==name)r.b.textContent=name;
-        const role=a.alien?'内鬼':'人类';
+        const role=a.alien?(G.bioMode?'僵尸':'内鬼'):'人类';
         if(r.sp.textContent!==role)r.sp.textContent=role;
         if(r.line!==line){r.line=line;r.i.textContent=line;}
         if(r.res!==res){r.res=res;r.u.textContent=res;}
@@ -1628,7 +1651,8 @@
         if(!a.alien){
           const lost=G.brawlLostHumans|0;
           if(G.bioMode){
-            if(a._brawlBioSpeed)sp*=((SKSanity.BIO&&SKSanity.BIO.evoSpeedMul)||1.2);
+            /* 生化人类成长改由积分商店三项升级提供（+10% 移速/次，上限 2 次）；旧进化移速加成已移除；英雄不继承人类升级 */
+            if(!a._brawlUlt&&a._bioUpg&&(a._bioUpg.spd|0)>0)sp*=(1+0.10*Math.min(2,a._bioUpg.spd|0));
             if(a._brawlUlt)sp*=((SKSanity.BIO&&SKSanity.BIO.ultSpeedMul)||1.2);
             if(a._brawlBurst&&a._brawlBurst.left>0)sp*=((SKSanity.BIO&&SKSanity.BIO.ultBurstSlow)||0.8);
           }else{
@@ -1637,11 +1661,13 @@
           }
         }else{
           if(G.bioMode){
-            if((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed1)||3))sp*=((SKSanity.BIO&&SKSanity.BIO.zombieEvo3SpeedMul)||1.1);
+            if((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed1)||2))sp*=((SKSanity.BIO&&SKSanity.BIO.zombieEvo3SpeedMul)||1.1);
+            /* 英雄手雷 50% 减速：三档僵尸免疫一切控制，不生效 */
+            if((a._bioSlowT||0)>0&&(a._brawlEvo|0)<((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||8))sp*=(1-(a._bioSlowPct!=null?a._bioSlowPct:0.5));
           }
           if(G.brawlFrenzy)sp*=1.2;
         }
-        const noSlow=G.bioMode?((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||9)):_brawlAlienEvolved(a);
+        const noSlow=G.bioMode?((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed2)||5)):_brawlAlienEvolved(a);
         if(a.alien&&a._knifeCharge&&!a._knifeCharge.fired&&a._knifeCharge.charging!==false&&!noSlow){
           sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowSlow)||0.8);
         }
@@ -1831,7 +1857,7 @@
         return false;
       }
       if(!me.alien&&!G.designMode&&G.extMode!=='control'){
-        toast(G.extMode==='escort' ? '只有伏击手能使用管道' : (G.extMode ? '该模式不能使用管道' : '只有内鬼能使用管道'));
+        toast(G.bioMode ? '只有僵尸能使用管道' : (G.extMode==='escort' ? '只有伏击手能使用管道' : (G.extMode ? '该模式不能使用管道' : '只有内鬼能使用管道')));
         return false;
       }
       if(!from)from=nearPipe(me);
@@ -2562,6 +2588,7 @@
     function brawlAlienDash(a){ return _ensureBrawlBio().brawlAlienDash(a); }
     function brawlTick(dt){ return _ensureBrawlBio().brawlTick(dt); }
     function brawlAiTick(a,dt){ return _ensureBrawlBio().brawlAiTick(a,dt); }
+    function bioPlayerThrowGrenade(me){ return _ensureBrawlBio().playerThrow(me); }
     function tutTick(dt){
       if(!G||!G.tutorialMode||!G.me)return;
       const me=G.me,st=G.tutStage|0;
@@ -3331,11 +3358,13 @@
             G.fx.push({type:'blood',x:v.x,y:v.y,t:0.7,dur:0.7,ang:vang});
             triggerHitFeedback(v,vang,{dmg:brwRes.dealt,knockDist:0.42,knockDur:0.16,muteSnd:true});
             if(!G.spectMode&&v===G.me)toast('受到刀击 -'+brwRes.dealt+'！剩余血量 '+v._brawlHp+'/'+brwHpMax+'（1s 短暂无敌）');
+            bioZombieHitHeal(killer);
             continue;
           }
           if(G.bioMode){
             anyHit=true;hitList.push(v);
             bioInfectVictim(killer,v,vang);
+            bioZombieHitHeal(killer);
             continue;
           }
         }
@@ -4299,6 +4328,46 @@
       if(G.paused||G.over||G.meet||G.inspect||(_ctrlPrepActive()&&G.extMode!=='demolition'))return {ok:false,reason:'busy'};
       const me=G.me;
       if(!me.alive||me.downed||me.detained){toast('当前状态无法兑换补给');return {ok:false,reason:'incapacitated'};}
+      /* ---------- 生化模式商城（2026-12-28，玩家与 AI 同规则） ----------
+         Z = 补给包 50 分（备弹 +20 并补满三栏投掷物）；X = 伤害 +5；C = 血量 +60；V = 移速 +10%（各 100 分/次，上限 2 次）。
+         僵尸彻底屏蔽商城。扣费/发货全部走 SKWeaponEcon.buyBioBundle / buyUpgrade 唯一入口。 */
+      if(G.bioMode&&SKWeaponEcon.isAgentShopAllowed&&!SKWeaponEcon.isAgentShopAllowed(G,me)){
+        toast('僵尸无法使用补给商城');
+        return {ok:false,reason:'shop_disabled'};
+      }
+      if(G.bioMode){
+        if(kind==='ammo'){
+          const res=SKWeaponEcon.buyBioBundle(G,me);
+          if(res.ok){
+            SND.ammo();
+            const bits=[];
+            if(res.gained>0)bits.push('备弹 +'+res.gained);
+            if(res.throws>0)bits.push('投掷物补齐 '+res.throws+' 格');
+            toast('补给包已到账：'+(bits.length?bits.join(' · '):'备弹与投掷物已满')+'（余 '+res.credits+' 积分）');
+          }else if(res.reason==='no_credits'){
+            SND.click();toast('积分不足：补给包需 50 积分（当前 '+res.credits+'）');
+          }else if(res.reason==='full'){
+            SND.click();toast('备弹与三栏投掷物都已满，无需购买');
+          }
+          return res;
+        }
+        const _upgMap={upgDmg:'dmg',upgHp:'hp',upgSpd:'spd'};
+        const _upgName={dmg:'伤害强化 +5',hp:'血量强化 +60',spd:'移速强化 +10%'};
+        const _uk=_upgMap[kind];
+        if(_uk){
+          const res=SKWeaponEcon.buyUpgrade(G,me,_uk);
+          if(res.ok){
+            SND.interact();
+            toast('强化成功：'+_upgName[_uk]+'（'+res.level+'/2 · 余 '+res.credits+' 积分）');
+          }else if(res.reason==='no_credits'){
+            SND.click();toast('积分不足：'+_upgName[_uk]+'需 100 积分（当前 '+res.credits+'）');
+          }else if(res.reason==='maxed'){
+            SND.click();toast(_upgName[_uk]+'已达上限（2/2）');
+          }
+          return res;
+        }
+        return {ok:false,reason:'unknown'};
+      }
       if(kind==='ammo'){
         const res=SKWeaponEcon.buyAmmo(G,me);
         if(res.ok){
@@ -4537,6 +4606,24 @@
           }
           return;
         }
+        /* 生化普通人类：3/4/5 选三栏投掷物（手雷/燃烧弹/烟雾弹），G 投出；1/2 仍切步枪/手枪 */
+        if(G.bioMode&&G.me&&!G.me.alien){
+          const _bioThrowMap={3:'grenade',4:'molotov',5:'smoke'};
+          if(_bioThrowMap[slotNum]){
+            G.me._throwType=_bioThrowMap[slotNum];
+            G.me._activeSlot=slotNum;
+            G.me._nadeCharge=null;
+            SND.click();
+            return;
+          }
+          if(slotNum===1||slotNum===2){
+            SKWeaponEcon.switchSlot(G,G.me,slotNum);
+            G.me._activeSlot=slotNum;
+            G.me._nadeCharge=null;
+            SND.click();
+            return;
+          }
+        }
         if(_isRifle&&G.me&&(slotNum===1||slotNum===2)){
           SKWeaponEcon.switchSlot(G,G.me,slotNum);
           SND.click();
@@ -4550,10 +4637,13 @@
       }
       /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=手雷 / C=燃烧弹 / V=烟雾弹（各 50 积分）；人类英雄与护送模式禁用商店 */
       if(_isRifle&&SKWeaponEcon.isShopEnabled(G)&&!e.repeat&&!(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt)){
+        if(G.bioMode&&G.me&&G.me.alien){
+          if(k==='z'||k==='x'||k==='c'||k==='v'){e.preventDefault();toast('僵尸无法使用补给商城');return;}
+        }
         if(k==='z'){e.preventDefault();quickBuyWeaponEcon('ammo');return;}
-        if(k==='x'){e.preventDefault();quickBuyWeaponEcon('grenade');return;}
-        if(k==='c'){e.preventDefault();quickBuyWeaponEcon('molotov');return;}
-        if(k==='v'){e.preventDefault();quickBuyWeaponEcon('smoke');return;}
+        if(k==='x'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgDmg':'grenade');return;}
+        if(k==='c'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgHp':'molotov');return;}
+        if(k==='v'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgSpd':'smoke');return;}
       }
       /* 2026-12-20 方案 A：双模式统一操作键，区别仅在移动方式（WASD 还是鼠标点击）。
          E 交互 / Q 出刀 / C 搜尸 / X 拖放 / Z 破坏 / 空格 开枪 / F 施救 / R 报告。 */
@@ -4572,6 +4662,22 @@
         if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt){
           e.preventDefault();
           throwBioHeroGrenade(G.me,G.aimX,G.aimY);
+          return;
+        }
+        /* 生化普通人类：按 G 开始蓄力（松开键投出当前栏位投掷物；3/4/5 对应 手雷/燃烧弹/烟雾弹） */
+        if(G.bioMode&&G.me&&!G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained){
+          e.preventDefault();
+          const _slot=(G.me._activeSlot>=3&&G.me._activeSlot<=5)?G.me._activeSlot:0;
+          const _tm={3:'grenade',4:'molotov',5:'smoke'};
+          const _tt=(_slot&&_tm[_slot])||G.me._throwType||'grenade';
+          const _bag=G.me._throwBag||{};
+          if((_bag[_tt]|0)<=0){
+            toast('该投掷物已用完 · 按 Z 花 50 积分补给（补 20 发子弹并补满三栏）');
+            return;
+          }
+          G.me._throwType=_tt;
+          G.me._activeSlot=(_tt==='molotov')?4:((_tt==='smoke')?5:3);
+          G.me._nadeCharge={t:0,tType:_tt};
           return;
         }
         if(G.extMode){
@@ -4606,9 +4712,13 @@
       }
       if(k===' '||e.code==='Space'){_wasdShootUp();return;}
       if(k==='q'){_wasdAttackUp();return;}
-      if(k==='g'&&G.extMode){
-        const _miG=_extImpl();
-        if(_miG&&_miG.onAltUp){_miG.onAltUp(_extCtx(),G.me);return;}
+      if(k==='g'){
+        if(G.extMode){
+          const _miG=_extImpl();
+          if(_miG&&_miG.onAltUp){_miG.onAltUp(_extCtx(),G.me);return;}
+        } else if(G.bioMode&&G.me&&!G.me.alien&&!G.me._brawlUlt&&G.me._nadeCharge){
+          bioPlayerThrowGrenade(G.me);
+        }
       }
     });
     
@@ -4647,7 +4757,7 @@
         return false;
       }
       me.path=null;me.moving=false;
-      if(me.ghost&&me.alien){if(me===G.me&&!G.spectMode)toast('内鬼幽灵不能执行维修');return false;}
+      if(me.ghost&&me.alien){if(me===G.me&&!G.spectMode)toast(G.bioMode?'僵尸不能执行维修':'内鬼幽灵不能执行维修');return false;}
       if(me.ghost&&!ghostTaskAllowed(me,p)){
         if(me===G.me&&!G.spectMode)toast('幽灵最多维修 '+GHOST_TASK_CAP+' 分的剩余任务');return false;
       }
@@ -4943,9 +5053,10 @@
         G.fx.push({type:'blood',x:v.x,y:v.y,t:0.7,dur:0.7,ang:vang});
         triggerHitFeedback(v,vang,{dmg:tRes.dealt,knockDist:0.42,knockDur:0.16});
         if(!G.spectMode&&v===G.me)toast('被飞刀击中 -'+tRes.dealt+'！剩余血量 '+v._brawlHp+'/'+brwHpMax+'（1s 短暂无敌）');
+        bioZombieHitHeal(killer);
         return false;
       }
-      if(G.bioMode){ bioInfectVictim(killer,v,vang); return true; }
+      if(G.bioMode){ bioInfectVictim(killer,v,vang); bioZombieHitHeal(killer); return true; }
       {
         const SC=SKSanity.SCORE||{};
         const dPts=scoreDmgFor(killer,v,tRes.dealt);
@@ -4975,16 +5086,20 @@
       if((thrower._brawlThrowCD||0)>0)return false;
       const spd=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowSpeed)||12;
       const evolved=_brawlAlienEvolved(thrower);
+      const BIOB=G.bioMode?(SKSanity.BIO||{}):null;
+      const bioBaseSpd=(BIOB&&BIOB.zombieKnifeBaseSpeed)||16;
+      const bioSpd=(BIOB&&(thrower._brawlEvo|0)>=((BIOB.zombieEvoNeed1)||2))?((BIOB.zombieEvo1KnifeSpeed)||20):bioBaseSpd;
+      const finalSpd=G.bioMode?bioSpd:spd;
       const cd=G.bioMode
-        ?(((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowCD)||10)*((thrower._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed2)||6)?((SKSanity.BIO&&SKSanity.BIO.zombieEvo6CDMul)||0.8):1))
+        ?(((thrower._brawlEvo|0)>=((BIOB.zombieEvoNeed2)||5))?((BIOB.zombieEvo2KnifeThrowCD)!=null?(BIOB.zombieEvo2KnifeThrowCD):5):(((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowCD)||10)))
         :(evolved?0:((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowCD)||10));
       thrower._brawlThrowCD=cd;
       G.thrownKnives=G.thrownKnives||[];
-      G.thrownKnives.push({sx:thrower.x,sy:thrower.y,x:thrower.x,y:thrower.y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,ang,owner:thrower.i,t:4.5});
+      G.thrownKnives.push({sx:thrower.x,sy:thrower.y,x:thrower.x,y:thrower.y,vx:Math.cos(ang)*finalSpd,vy:Math.sin(ang)*finalSpd,ang,owner:thrower.i,t:4.5});
       G.fx.push({type:'slash',x:thrower.x,y:thrower.y,t:0.35,dur:0.35,ang,by:thrower.i});
       setAct(thrower,'stab',0.34,{ang,lunge:0.35});
       if(playerAudibleAt(thrower.x,thrower.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(thrower.x,thrower.y,0.9));
-      if(!G.spectMode&&thrower===G.me)toast('掷出飞刀！（'+spd+' 格/秒 · '+(cd>0?('冷却 '+cd+'s'):'已进化·无冷却')+'）');
+      if(!G.spectMode&&thrower===G.me)toast('掷出飞刀！（'+finalSpd+' 格/秒 · '+(cd>0?('冷却 '+cd+'s'):'已进化·无冷却')+'）');
       return true;
     }
     function attack(){
@@ -5349,11 +5464,11 @@
       if(G.brawlMode&&!shooter.alien&&tg.alien){
         G.brawlKills=(G.brawlKills|0)+1;
         const crossed=brawlHumanEvoGain(shooter);
-        const healKills=BRW.killHealKills||4;
+        const healKills=G.bioMode?((SKSanity.BIO&&SKSanity.BIO.killHealKills)||3):(BRW.killHealKills||4);
         shooter._brawlKillProg=(shooter._brawlKillProg|0)+1;
         if(shooter._brawlKillProg>=healKills){
           const hpMax=shooter._brawlHpMax||(BRW.hpBase||100);
-          const healAmt=BRW.killHealAmt||100;
+          const healAmt=G.bioMode?((SKSanity.BIO&&SKSanity.BIO.killHealAmt)||100):(BRW.killHealAmt||100);
           const hRes=SKSanity.hpHeal(shooter._brawlHp==null?hpMax:shooter._brawlHp,healAmt,hpMax);
           if(hRes.gained>0){
             shooter._brawlKillProg-=healKills;
@@ -5882,7 +5997,8 @@
       /* 3 倍积分换算仅对开启积分商店的模式生效；护送模式按原始分显示 */
       if(raw>0&&G&&global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled(G)){
         const mul=(SKWeaponEcon.getConfig&&SKWeaponEcon.getConfig().shop&&SKWeaponEcon.getConfig().shop.scoreMul)||3;
-        raw=raw*mul;
+        const cmul=(G.bioMode&&typeof SKWeaponEcon.getCreditMul==='function')?SKWeaponEcon.getCreditMul(G,G.me):1;
+        raw=raw*mul*cmul;
       }
       const n=Math.round(raw);
       return n>0?(' · +'+n+' 分'):'';

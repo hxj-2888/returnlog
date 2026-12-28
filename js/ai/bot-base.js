@@ -503,6 +503,76 @@
     if (a._aiEconCD > 0) return null;
     a._aiEconCD = 0.7 + Math.random() * 0.3;
 
+    /* 生化人类商城（2026-12-28，玩家与 AI 同规则，价格/发货全部来自 SKWeaponEcon）：
+       补给包 50 分 = 备弹 +20 并补满三栏投掷物；升级 100 分/次 = 伤害+5 / 血量+60 / 移速+10%，各上限 2 次。
+       僵尸彻底屏蔽商城；人类 AI 各自持有偏好权重（每次 ±25% 抖动），同类局面下会分化出
+       补子弹 / 强化血量 / 强化伤害 / 强化移速 的不同选择。 */
+    if (G && G.bioMode) {
+      if (a.alien) return null;
+      if (a._brawlUlt) return null; /* 英雄不继承人类升级，也不消耗补给包 */
+      if (typeof econ.isAgentShopAllowed === 'function' && !econ.isAgentShopAllowed(G, a)) return null;
+      var bioCfg = (econ.getConfig ? (econ.getConfig() || {}) : {}).bio || {};
+      var bCost = bioCfg.bundleCost != null ? bioCfg.bundleCost : 50;
+      var uCost = bioCfg.upgCost != null ? bioCfg.upgCost : 100;
+      var uMax = bioCfg.upgMax != null ? bioCfg.upgMax : 2;
+      var bCredits = a._credits | 0;
+      if (bCredits < Math.min(bCost, uCost)) return null;
+      var bResMax = bioCfg.reserveMax != null ? bioCfg.reserveMax : 60;
+      var bMagMax = bioCfg.magMax != null ? bioCfg.magMax : 20;
+      var bagB = a._throwBag || {};
+      var bagShort = ((bagB.grenade | 0) < 1) || ((bagB.molotov | 0) < 1) || ((bagB.smoke | 0) < 1);
+      var totalAmmoB = (a._rifleMag | 0) + (a._rifleReserve | 0);
+      /* 补给包触发：三栏有空格 / 备弹见底(≤30) / 总弹 ≤40；满弹附近不抢着补，留出积分竞争三项升级 */
+      var needBundle = bagShort || (a._rifleReserve | 0) <= 30 || totalAmmoB <= 40;
+      var upgB = a._bioUpg || {};
+      var cList = [];
+      if (needBundle && bCredits >= bCost) cList.push('bundle');
+      if ((upgB.dmg | 0) < uMax && bCredits >= uCost) cList.push('dmg');
+      if ((upgB.hp | 0) < uMax && bCredits >= uCost) cList.push('hp');
+      if ((upgB.spd | 0) < uMax && bCredits >= uCost) cList.push('spd');
+      if (!cList.length) return null;
+      var pickB = null;
+      if ((totalAmmoB <= 20 || bagShort) && cList.indexOf('bundle') >= 0) {
+        /* 弹药/投掷物见底的硬保底：优先补给包，避免拿小刀硬拼 */
+        pickB = 'bundle';
+      } else {
+        if (!a._bioShopW) {
+          a._bioShopW = {
+            bundle: 0.5 + Math.random() * 1.3,
+            dmg: 0.5 + Math.random() * 1.3,
+            hp: 0.5 + Math.random() * 1.2,
+            spd: 0.35 + Math.random() * 1.0
+          };
+        }
+        var wSum = 0, wList = [];
+        for (var ci = 0; ci < cList.length; ci++) {
+          var k = cList[ci];
+          var wv = a._bioShopW[k] != null ? a._bioShopW[k] : 0.6;
+          wv *= (0.75 + Math.random() * 0.5);
+          if (k === 'bundle') {
+            if ((a._rifleReserve | 0) <= 20) wv *= 1.8;
+            wv *= 0.7;
+          } else if (k === 'hp') {
+            var hpM = a._brawlHpMax || 100, hpN = a._brawlHp == null ? hpM : a._brawlHp;
+            if (hpN / hpM < 0.55) wv *= 1.5;
+          }
+          wList.push({ k: k, w: wv });
+          wSum += wv;
+        }
+        var roll = Math.random() * wSum;
+        for (var wi = 0; wi < wList.length; wi++) {
+          roll -= wList[wi].w;
+          if (roll <= 0) { pickB = wList[wi].k; break; }
+        }
+        if (!pickB) pickB = wList[0].k;
+      }
+      var resB = (pickB === 'bundle')
+        ? ((typeof econ.buyBioBundle === 'function') ? econ.buyBioBundle(G, a) : null)
+        : ((typeof econ.buyUpgrade === 'function') ? econ.buyUpgrade(G, a, pickB) : null);
+      if (resB && resB.ok) return { action: pickB, res: resB };
+      return null;
+    }
+
     var cfg = weaponEconCfg();
     var ecRead = (global.SKWeaponEcon && typeof econ.getConfig === 'function') ? (econ.getConfig() || {}) : {};
     var rifleResMax = (ecRead.rifle && ecRead.rifle.reserveMax) || 80;

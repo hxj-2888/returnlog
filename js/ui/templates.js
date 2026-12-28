@@ -33,6 +33,18 @@
   #bar{height:6px;background:#2B333E;border-radius:0;margin:5px 0 7px;overflow:hidden}
   #bar i{display:block;height:100%;background:linear-gradient(90deg,#B88B4A,#E2AE55);width:0}
   #tip{display:none !important}
+  /* 生化模式顶部居中人类 VS 僵尸人数对比（替代左上角信息面板） */
+  #bio-vs{display:none;position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:4;
+    flex-direction:column;align-items:center;justify-content:center;min-width:240px;padding:7px 22px 6px;
+    background:linear-gradient(rgba(14,18,24,.9),rgba(10,13,18,.94)),url('assets/ui/hud-dock-plate.webp') center/cover no-repeat;
+    border:1px solid #5C4321;border-top:2px solid #D4A862;border-radius:2px;
+    box-shadow:0 6px 20px rgba(0,0,0,.45);pointer-events:none;user-select:none;font-variant-numeric:tabular-nums}
+  #bio-vs .bv-main{display:flex;align-items:baseline;gap:14px;font-size:14px;font-weight:600;letter-spacing:1px}
+  #bio-vs .bv-main b{font-size:24px;font-weight:800;margin:0 4px;font-family:ui-monospace,Consolas,monospace}
+  #bio-vs .bv-hum{color:#CBD5E1}
+  #bio-vs .bv-zom{color:#FF7B72}
+  #bio-vs .bv-vs{color:#F0C674;font-size:16px;font-weight:800;letter-spacing:1px}
+  #bio-vs .bv-sub{margin-top:2px;font-size:11px;color:#A9B4C2;letter-spacing:.5px}
   /* 底部居中工业战术技能与状态栏（挂载 status-hud-plate.webp 美术底板 + cd-ring-frame.webp 槽位环框） */
   #tac-hud{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;
     display:flex;align-items:stretch;gap:10px;padding:7px 12px;
@@ -352,6 +364,14 @@
   <div id="aidiff-line" title="当前 AI 难度组合（设置面板可实时调整）">AI <b id="aidiff-val">敌中/友中</b></div>
 </div>
 <div id="tip" class="hide"></div>
+<div id="bio-vs" aria-label="存活人类与僵尸人数对比">
+  <div class="bv-main">
+    <span class="bv-hum">人类<b id="bio-vs-hum">15</b></span>
+    <span class="bv-vs">VS</span>
+    <span class="bv-zom"><b id="bio-vs-zom">0</b>僵尸</span>
+  </div>
+  <div class="bv-sub" id="bio-vs-sub">爆发倒计时 10s</div>
+</div>
 <div id="tac-hud" class="hide" aria-label="战术状态与技能栏">
   <div class="tac-vitals">
     <div class="tac-hp-row"><span class="tac-hp-lbl" id="tac-hp-lbl">生命</span><span class="tac-hp-val" id="tac-hp-val">存活</span></div>

@@ -10,6 +10,60 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 左上角信息面板为推理模式留显示后门] — 2026-12-28
+
+- **本批改动**：修正上一批「全模式隐藏 `#hud`」的口径 —— 左上角信息说明面板改为**仅推理模式显示**：判据 `(G.mode === 'trio' || G.mode === 'classic') && !G.brawlMode && !G.bioMode && !G.extMode && !G.tutorialMode && !G.designMode`（覆盖经典局 `trio` 与盲鬼局 `classic`；排除新手教程与设计者沙盒），其余所有模式（生化、人鬼大战、热点争夺、爆破、护送、撤离等）继续隐藏。`templates.js` 中 `#hud` 基础 CSS 恢复不带强制 `display:none`，改由 `hud.js` `sync()` 按 `isDeductHud` 动态切换内联 `display`（`''` / `'none'`）。**右下角状态框仍保持全模式移除**，未做任何恢复。
+- **读数变化**（2026-12-28 · 实跑）：`node --check` 3 个改动文件 **0 错误**；`npm run smoke:modes` **PASS 56 / FAIL 0**（新增 `经典局 trio` 实时非模拟断言：`#hud` 计算样式 `display !== 'none'`、高度 311.6px 正常占位、`#bio-vs` 不显示；人鬼大战与三种生化角色仍断言 `#hud` 隐藏；全程 0 pageerror / 0 console.error）；`npm run plate:check` **0 错误**。截图实测经典局左上角信息面板（维修进度、剩余时间、存活人数、身份、任务清单、AI 难度）完整恢复显示，画面右下角无状态说明框。未做 git 提交与推送。
+- **下一批立项依据**：无；若后续新增推理玩法变体，需将新模式 id 同步加入 `hud.js` 的 `isDeductHud` 白名单（或在 `G` 上声明 `isDeduction` 标记统一驱动）。
+
+## [未发布 · 左上角信息面板与右下角状态框移除扩展至全模式] — 2026-12-28
+
+- **本批改动**：
+  1. **左上角 `#hud` 信息面板全模式彻底隐藏**（`js/ui/templates.js`、`js/view/hud.js`）：上一批只在生化模式隐藏 `#hud`、切回人鬼大战等非生化模式会恢复；按用户「这个优化是所有模式都要有的」裁定，`#hud` CSS 规则直接带 `display: none`，`hud.js` `sync()` 统一置 `hudRoot.style.display = 'none'`，所有模式（生化、人鬼大战、热点争夺、爆破、护送、经典/盲鬼等）均不再显示左上角信息说明面板（DOM 与 `textContent` 仍照常刷新，兼容读取 `#hud` 子元素的旧接口与测试）。顶部居中 `#bio-vs`（人类 N VS M 僵尸）仍为生化专属。
+  2. **右下角状态/冷却说明框全模式移除**（`js/view/render.js`）：删除原先绘制在屏幕右下、小地图下方的角色状态/冷却说明面板整块逻辑（原覆盖 `brawl`/`bio`/`escort`/`control`/`demolition` 下的 `子弹 / 弹药回充 / 出刀 / 飞刀 / 冲刺 / 地道 / 手雷 / C4` 等 `rows` 文本框与圆点列表）。保留角色周身小圆环冷却提示（`SKPlayerCdRings`）、底部居中的 `#tac-hud` 生命与技能槽位栏、顶部模式专属比分/站点栏与右上角小地图。
+  3. **测试断言同步**（`tests/smoke-modes.cjs`、`tests/test-v3.cjs`）：`smoke-modes.cjs` 非生化分支断言改为 `#hud` 同样隐藏且 `#bio-vs` 不串台；`test-v3.cjs` 中 DEV 横栏不压左上角 `#hud` 的旧几何断言更新为断言 `#hud` 计算样式为 `display: none`。
+- **读数变化**（2026-12-28 · 实跑）：5 个改动 JS 文件 `node --check` **0 错误**；`npm run smoke:modes` **PASS 55 / FAIL 0**（0 pageerror / 0 console.error）；`npm run plate:check` **0 错误**；生化 43 项专项单测复跑 **PASS 43 / FAIL 0**。无头截图人工复核：生化模式左上角与右下角均无信息框、仅保留顶部居中 VS 栏与底部战术栏；热点争夺模式左上角 `#hud` 与右下角状态框均消失、顶部自带蓝红比分站点栏正常显示；经典推理模式左上角与右下角信息框均消失。注：全量旧脚本 `tests/test-v3.cjs` 在修前即含大量历史陈旧断言（42×12 仓库尺寸、26 任务点旧坐标、旧按键提示等）并在第 916 行超时中止，本批未对其进行旧地图/旧按键修复，仅同步了其中 `#hud` 的样式断言。未做 git 提交与推送。
+- **下一批立项依据**：全模式统一隐藏信息框后，若经典推理玩家反馈需要局内任务清单入口，可将任务清单独立为可开关的小型悬浮组件（默认收起，按快捷键展开），不要直接恢复整块 `#hud`。
+
+## [未发布 · 生化 HUD 精简：去左上角信息栏、顶部居中人类 VS 僵尸人数对比与僵尸术语统一] — 2026-12-28
+
+- **本批改动**：
+  1. **左上角信息面板在生化模式完全移除**（`js/view/hud.js`）：`G.bioMode` 下 `#hud` 根容器直接 `display: none`（不再显示维修/存活行/长串角色说明/AI 难度行等左上信息块），切回非生化模式自动恢复 `display`；底部战术生命与槽位栏（`#tac-hud`）保持正常显示。
+  2. **顶部居中「人类 N VS M 僵尸」对比栏**（`js/ui/templates.js`、`js/view/hud.js`）：新增固定居中 `#bio-vs` 组件，大号数字 `人类 N  VS  M 僵尸`（人类白字、VS 金色、僵尸红字），下方小字显示 `爆发倒计时 Xs` / `剩余 Xs`（无尽模式显示 `无尽 · 已坚持 Xs`）。位置在屏幕顶部正中（top:12px），与大横幅（30% 屏高）无重叠；仅生化模式且非设计者模式显示。人数口径：人类 = 当前 `!alien && alive` 的存活人类数，僵尸 = 当前阵营内全部僵尸数（含短暂倒地待复活者，避免 4 秒复活期数字来回跳变）。
+  3. **生化模式「内鬼」表述统一改为「僵尸」**：修正生化可达的 `js/view/hud.js` 底部生命栏阵营标签（`stLbl`）、`js/view/render.js` 地图上倒地待复活点文字（`僵尸复活 Xs`，原为 `内鬼复活 Xs`）、DEV/旁观头顶身份标签与 `revealAll` 小地图标题、DEV 调试卡阵营名，以及 `js/game.js` 生化人类尝试钻管道的提示（`只有僵尸能使用管道`）与僵尸幽灵维修提示。顺带修正顶部大横幅标题在生化/人鬼大战下误显示 `TERMINATOR` 的旧标签（改为 `生化模式` / `人鬼大战`）。经典局、盲鬼局、人鬼大战等其他模式的「内鬼」称呼保持不变；大厅生化身份卡、NPC 对话身份词与结算阵营表此前已是「僵尸」。
+  4. **生化大厅模式说明同步当前数值**（`js/ui/home.js`）：更新人类/僵尸卡片与 rules 中过时的「拾箱进化 / 英雄 25 伤 2s 换弹 / 50~200 手雷」旧文案，对齐现行 20+60 步枪、三栏投掷（3/4/5+G）、积分商城 Z/X/C/V、每 3 杀回 100、英雄 1000 血/40 伤/1.5s 换弹/100~205 伤手雷与僵尸 1 母体+2 一档初始爆发、2/5/8 进化收益。
+- **读数变化**（2026-12-28 · 实跑）：6 个改动 JS 文件 `node --check` **0 错误**；`npm run smoke:modes` **PASS 55 / FAIL 0**（在上批 51 项基础上扩展实时 HUD 断言：3 种生化角色下 `#hud` 隐藏、`#bio-vs` 可见且含 `VS`、两侧数字与当前 `G.agents` 实时人数一致、角色栏/VS栏/槽位栏均无 `内鬼` 字样，外加非生化人鬼大战 `#hud` 恢复与 `#bio-vs` 隐藏不串台用例；全程 0 pageerror / 0 console.error）；`npm run plate:check` **0 错误**；生化 43 项专项单测复跑 **PASS 43 / FAIL 0**。无头浏览器截图人工复核（生化人类与感染后僵尸各一张）：左上角面板完全消失，顶部居中 VS 栏样式与工业金属面板统一、数字醒目，与下方横幅不重叠。未做 git 提交与推送。
+- **下一批立项依据**：无；后续若调整 `#bio-vs` 数字统计口径（例如是否计入濒死人类或剔除复活期僵尸），只需改 `hud.js` 中 `hN` / `zN` 两行过滤条件并同步 `smoke-modes.cjs` 断言。
+
+## [未发布 · 修复玩家被感染/变英雄瞬间严重卡顿（HUD 异常中断主循环）] — 2026-12-28
+
+- **本批改动**：
+  1. **根因修复：`hud.js` `sync` 作用域引用未定义的 `S`（`js/view/hud.js`）**：上一批新增生化角色栏时写了 `const _BIO = S.BIO || {}`（僵尸分支 L248 附近、英雄分支 L266 附近），但 `S` 原先只在 `syncTacticalHud` 内声明（L395），`sync` 内并不存在。后果：玩家一旦被僵尸感染（`G.me.alien = true`）或变身英雄，每一帧 `syncHud()` 都抛出 `Uncaught ReferenceError: S is not defined`。主循环 `loop`（`js/game.js`）中 `update(FIXED_DT)` 抛异常直接跳过后续 `separateAgents`、`acc -= FIXED_DT` 与整段 `draw()`：`acc` 只增不减导致每帧最多连跑 4 次报错 `update`（约 240 次未捕获异常/秒），同时**画面彻底停止绘制**。现已在 `sync` 顶部统一声明 `const S = global.SKSanity || {};`，两类分支均正常生成文案。
+  2. **生化快捷商店栏 UI 对齐新规则（`js/view/hud.js`）**：原状态栏右侧兑换按钮仍是旧的「[Z]+10弹 50 / [X]雷 / [C]火 / [V]烟」，禁用判断也按通用备弹上限 80 与投掷物逻辑，与键盘 Z/X/C/V 行为不一致。现生化人类显示 `[Z]补给 50 / [X]伤害 100 / [C]血量 100 / [V]移速 100`（满级标「满」），`data-buy` 对齐 `quickBuyWeaponEcon`（`ammo`/`upgDmg`/`upgHp`/`upgSpd`），点击复用 `SKV3.quickBuy`；禁用条件与 `buyBioBundle`（备弹/弹匣/三栏全满判定）及 `buyUpgrade`（积分与 2 次上限）一致；僵尸严格隐藏商店栏；切回非生化模式自动恢复通用 4 按钮文案。
+  3. **消除首个生化槽位图 404 与战斗音效冷启动卡顿**：手枪槽 `img` 原指向不存在的 `assets/ui/pistol-icon.webp`（每次渲染触发 `ERR_FILE_NOT_FOUND` 控制台报错并切 SVG 兜底），改为实际存在的 `assets/icon-gun.webp`（`js/view/hud.js`）；`audio.js` 的 `preloadCore()` 增加 `AudioContext` 预热（`C()` + `resume`），避免首次击倒/命中合成音在战斗帧内同步创建声卡上下文（CPU profile 单次 `C()` 耗时 68.9ms）；`noise()` / `noiseLp()` 增加按时长复用的 `AudioBuffer` 缓存，密集命中/击倒不再每次分配并逐样本填充上万浮点。
+  4. **补门禁盲区（`tests/smoke-modes.cjs`）**：原 `smoke:modes` 全部走 `simGame`（`G.simMode=true` 直接跳过 `SKHud.sync`），完全覆盖不到上述崩溃。新增生化人类 / 英雄 / 僵尸三态的非模拟实时 `requestAnimationFrame` HUD 同步用例（3 项断言），配合既有 `pageerror` / `console.error` 零计数门禁一起拦截。
+- **读数变化**（2026-12-28 · 实跑）：`node --check js/view/hud.js js/engine/audio.js tests/smoke-modes.cjs` **0 错误**；`npm run smoke:modes` **PASS 51 / FAIL 0**（较上批 +3 项实时 HUD 用例，零 pageerror / 零 console.error）；`npm run plate:check` **0 错误**；`npm run t3:check` **PASS 9 / WARN 3 / FAIL 0**（WARN 均为既有项）。生化 43 项专项单测复跑 **PASS 43 / FAIL 0**。真实非暂停近战感染端到端测试（僵尸贴身出刀 → `bioInfectVictim` 转化玩家 → 继续跑 178 帧）：0 pageerror，感染后角色栏实时显示「僵尸 · 生命…」，帧间隔 avg **6.5ms** / p95 **12.0ms** / max **24.2ms**（修前感染后 `draw()` 不再执行、每帧 1~4 次 ReferenceError，12 秒样本内异常刷屏 2000+ 次）。商店栏实测点击 `[X]伤害` 扣 100 分使升级 0→1、点击 `[Z]补给` 扣 50 分备弹 10→30 且三栏补满、三项满级后对应按钮自动置灰。未做 git 提交与推送。
+- **下一批立项依据**：无（纯缺陷修复与性能加固）；如后续新增角色状态文案或槽位图标，统一读 `global.SKSanity` 并引用 `assets/` 内已存在文件，避免再次落入 `simGame` 跳过的非模拟 HUD 盲区。
+
+## [未发布 · 生化模式全面重做：人类积分商城/三栏投掷、英雄强化与僵尸三档进化] — 2026-12-28
+
+- **本批改动**（玩家与人类 AI 完全同规则，全部改动仅作用于 `bio` 生化模式，人鬼大战 `brawl` 不受影响）：
+  1. **人类基础装备与移除人类进化**（`js/engine/weapon-economy.js`、`js/ai/sanity.js`、`js/modes/brawl-bio.js`、`js/game.js`）：生化步枪 20 弹匣 + 60 备弹 = 80（备弹上限 60）、单发伤害 15；三栏投掷物手雷/燃烧弹/烟雾弹每栏 1 颗开局满装（数值唯一读 `SKSanity.THROWABLES`），玩家 `3/4/5` 选栏、`G` 蓄力松开投出；人类弹药箱改为回满步枪（20+60）与三栏投掷物，彻底移除生化人类进化（移速/血上限/进化 HUD 与提示同步清理）。
+  2. **人类积分经济与商店**（`js/engine/weapon-economy.js`、`js/ai/bot-base.js`、`js/game.js`）：基准人数 `bioHumanBase=12`（爆发后仍为人类的数量），每死/感染 1 名人类积分获取效率 +20%，10 人封顶 ×3（仅人类享有）；商城 Z 补给包 50 分（备弹 +20 并补满三栏，满弹满栏拒卖）、X 伤害 +5（100 分×2，15→20→25）、C 血量 +60（100 分×2，上限 100→160→220 并即时回 60）、V 移速 +10%（100 分×2，加法叠加）；升级购买与补给扣费唯一走 `SKWeaponEcon.buyBioBundle / buyUpgrade`。僵尸（玩家与 AI）完全屏蔽商城；普通人类与英雄统一每 3 杀回 100 血。AI 购买经母体 `SKBotBase.tickWeaponEconAI` 生化特化分支：弹药/投掷物充足时三项升级按个体权重 + 随机抖动分化抽取，弹药告急时倾向补给包。
+  3. **人类英雄强化与 AI 射速归一**：存活人类 ≤2 触发，1000 血、30 发超级步枪（40 伤、1.5s 换弹、∞备弹）、不继承三项人类升级；英雄手雷 CD 3s，中心 205 / 外围 100 伤害、半径 3.0 格、命中附加 50% 减速 2.0s。修复 AI 英雄每次开火清零 `_brawlAimT` 导致锁死在 4 发/秒的问题，生化 AI 统一按武器原生 8 发/秒开火；`tickReload` 增加 `_fireCD` 浮点残差（<1e-6）归零，避免浮点尾数卡掉下一发节拍。
+  4. **僵尸三档进化、复活与初始爆发**（`js/modes/brawl-bio.js`、`js/game.js`）：复活 5→4s（生化读 `BIO.zombieRespawnSec`）；进化阈值 3/6/9 → 2/5/8；飞刀速度基础 16（新增 `BIO.zombieKnifeBaseSpeed`，`BRAWL.knifeThrowSpeed=12` 保持不变）→ 一档 20，一档移速 +10% 保留；二档 200 血、飞刀 CD 5s、冲刺 CD 10s、移除蓄力飞刀移速惩罚；三档 300 血、免疫一切控制（减速与击退，含英雄手雷减速）、近战刀与飞刀命中按实际命中人数各回 100 血（满血不回、不溢出）、飞刀小幅追踪（8 格内、转向 ≤2.0 rad/s、仅追视线内目标）。初始爆发严格为 1 个三档母体（evo=8）+ 2 个一档僵尸（evo=2）与 12 名人类（移除旧版爆发瞬间 `infectStartR` 邻近自动感染，避免母体开局白捡进化跳档）；其他进化来源与 30s 狂暴保持不变。烟雾云遮挡僵尸 AI 索敌；HUD 与渲染同步支持生化状态、三栏剩余、升级档位与火圈/烟云绘制。
+  5. **测试修复**（`tests/monte-carlo.cjs`）：修复入场方式过时问题（大厅已改为 NPC 对话交互、无可见 `[data-role="spect"]`），改为 `SKV3.start('human', null, ...)` 直接开局。
+- **读数变化**（2026-12-28 · 实跑）：8 个修改 JS 文件 `node --check` **0 错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（48 通过 / 0 失败）；`npm run t3:check` **PASS 9 / WARN 3 / FAIL 0**（C7a/C7b 为 3D 导出既有漂移、C5 为既有 WARN，本批未新增 WARN）。生化专项无头 Playwright 实测 **PASS 43 / FAIL 0**（覆盖初始 20/60 与满装、三项升级数值与 2 次上限、补给包 50 分与拒卖、僵尸禁买、积分倍率 ×1/×2/×3 与基准 12 人、1 母体 evo8/300 + 2 一档 evo2/100、箱子回满、三档免控免击退/满血不回血/多目标回血、追踪转角上限、非生化飞刀速度仍 12、英雄 40 伤与 AI 2s 15 发射速、AI 购买分化与僵尸 0 购买、0 pageerror / 0 console.error）。项目自带蒙特卡洛 `node tests/monte-carlo.cjs --mode bio --brawl-dur 120 --games 40 --seed 20261030`：**人类胜 18 / 僵尸胜 22 / 平局 0（人类胜率 45%，改前同 seed 40 局为 0%）**，平均对局时长 113.1s，人类胜局全部守满 120s，僵尸胜局平均 107.3s。未做 git 提交与推送。
+- **下一批立项依据**：当前同 seed 人类胜率 45% 处于可玩区间，但 AI 购买以补给包为主（90s 仿真样本升级占比受积分积累速度限制），且历史 v253 报告的 52.7% 属旧规则口径不可直接横比；建议实机体验玩家操作手感后，按同口径跑 100 局蒙特卡洛（`--games 100 --brawl-dur 120`）确认人类胜率稳定在 40%~60% 区间。
+
+## [未发布 · 气闸舱边缘物体补齐真实掩体建模] — 2026-12-28
+
+- **本批改动**：
+  1. **气闸（`airlock`）掩体由 2 件补齐为 15 件，逐件对齐 `assets/scene/v4/base-lit.png` 实际渲染物**（`js/data/map.js`，沿用既有 `room/x/y/w/h/kind/label/zone/tier` 字段，不新增字段）。校准既有两件：`airlock_hatch` 气闸外门原 (29.3,82.5,1.3×3.0) 整体偏右约 0.9 格压在门右侧空地上，改为 (29.02,82.2,0.65×3.2) 贴住门轮盘；`airlock_manifold` 气压罐组扩为 (37.65,78.3,3.6×1.7) 覆盖左右弯管。新增 13 件：西北气瓶架 `airlock_cylrack`、储物柜 `airlock_cabinets`、值班台 `airlock_console`、东北控制终端 `airlock_console_e`、仪表柜 `airlock_gauges`、右墙控制面板 `airlock_panel`、东南备件柜 `airlock_cabinets_se`、循环泵组 `airlock_pump`、管线控制箱 `airlock_pipebox`、缓冲罐 `airlock_tank`、阀控箱 `airlock_tankbox`、西南备件柜 `airlock_cabinets_sw`、配电盒 `airlock_vent`。分区 Z1 西墙（外门+配电盒）/ Z2 北东（罐组+终端+仪表柜）/ Z3 北西（气瓶架+储物柜+值班台）/ Z4 南侧（缓冲罐+阀控箱+管箱+泵组+东南备件柜+面板+西南备件柜），同区成组、贴墙贴物，无重叠、无越界。
+  2. **补齐新 kind 的材质与兜底 sprite 映射**（`js/game.js`）：`FURN_V2` 增加气闸 15 个 kind → `locker / cooler / rack / console / terminal / crate`（底图未就绪的 legacy 兜底路径不再静默落到 `crate`）；`COVER_MATERIAL` 增加 9 件 steel + 4 件 glass（外门 / 罐组沿用 armor；表注释 steel 19→28、glass 18→22）。
+- **读数变化**（2026-12-28 · 实跑）：`node --check js/data/map.js js/game.js` **0 错误**；`node tests/map-check.cjs`：cover 138（气闸 15 件），`unreachable []` / `patrolBad 0` / `pointBad []` / `facBad []`，0 重叠、0 越界，气闸管道口 (31.5,86.5) 与 2 个任务点可站立、`coverAudit` 气闸 nb=0 孤立死格 0；无头 Playwright 实测 **PASS 12 / FAIL 0**（12 通过 / 0 失败：15 件掩体中心全部不可站立、房间中央 4 采样点可通行、4 条穿缓冲罐/循环泵组/仪表柜/配电盒的弹道射线全被挡而空地射线不挡、3 个 seed 热点 30s 仿真 NaN=0 / 卡死=0 / 气闸路线正常交火）；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（48 通过 / 0 失败）；`npm run t3:check` **PASS 9 / WARN 3 / FAIL 0**（C7a/C7b 为 3D 导出既有漂移、C5 为既有 WARN，本批未增 WARN 项）。未做 git 提交与推送。
+- **下一批立项依据**：3D 导出（`3d/preview/data/map.json` / `map_v2.json`）自 2026-12-27 加入气闸起就未再同步（缺 `tools/blender-ship.py`，`3d/tools/export-map.cjs` 现跑不起来），C7a/C7b 的 cover 差值因此扩大为 138→123；如需 3D 预览，先补回烘焙脚本再整体重导，不要手改 3D 导出覆盖单一真源。
+
 ## [未发布 · 爆破 AI 原地卡死修复与积分消费特化] — 2026-12-28
 
 - **本批改动**：

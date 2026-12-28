@@ -2694,172 +2694,7 @@
           ctx.lineTo(SX(ax+Math.cos(cAng)*9),SY(ay+Math.sin(cAng)*9));
           ctx.stroke();ctx.restore();
         }
-        /* 人物旁冷却条（2026-12-19 用户裁定）：玩家角色的全部可用动作与冷却直接写在角色右侧，
-           不用来回看顶部 HUD；冷却中显示倒计时，就绪为绿色，蓄力/等待为红色。 */
-        if((G.brawlMode||G.extMode==='escort'||G.extMode==='control'||G.extMode==='demolition')&&a===me&&!G.spectMode&&!G.designMode){
-          const BRW=(typeof SKSanity!=='undefined'&&SKSanity.BRAWL)||{};
-          const BIO=(typeof SKSanity!=='undefined'&&SKSanity.BIO)||{};
-          const sLeft=v=>Math.max(0,Math.ceil(v||0));
-          const _isW=!!(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd');
-          const _kUse='E', _kAtk='Q', _kSht=_isW?'左键/空格':'空格';
-          const rows=[];
-          if(G.extMode==='control'){
-            const CTRL=(typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.control)||{};
-            const TH=(typeof SKSanity!=='undefined'&&SKSanity.THROWABLES)||{};
-            const hpMax=Math.max(1,Math.round(a._extHpMax||(CTRL.hpMax||100)));
-            const hpCur=(typeof SKSanity!=='undefined'&&SKSanity.hpClamp)?SKSanity.hpClamp(a._extHp==null?hpMax:a._extHp,hpMax):Math.max(0,Math.min(hpMax,Math.round(a._extHp||0)));
-            const bMax=CTRL.bulletMax!=null?CTRL.bulletMax:4;
-            const bRegen=CTRL.bulletRegenSec!=null?CTRL.bulletRegenSec:4;
-            const regenPerSec=Math.round((CTRL.regenPerTick||3)/Math.max(0.05,CTRL.regenTickSec||0.25));
-            const bCur=a.bullet|0;
-            if(a.downed||!a.alive){
-              rows.push({k:'复活',v:a._respawnT!=null?('等待 '+sLeft(a._respawnT)+'s'):'等待复活',ready:false,cd:true});
-            }else{
-              if(hpCur>=hpMax){
-                rows.push({k:'呼吸回血',v:'已满',ready:true,cd:false});
-              }else if((a._regenDelay||0)>0){
-                rows.push({k:'呼吸回血',v:'脱战 '+sLeft(a._regenDelay)+'s 后回血',ready:false,cd:true});
-              }else{
-                rows.push({k:'呼吸回血',v:'回血中（+'+regenPerSec+'/s）',ready:true,cd:false});
-              }
-              rows.push({k:'子弹[1]',v:bCur>0?(bCur+'/'+bMax+(bCur<bMax?('（'+sLeft(a._bRegenT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._bRegenT)+'s'),ready:bCur>0,cd:bCur<=0});
-              rows.push({k:'弹药回充',v:'每 '+bRegen+'s 1发',ready:true,cd:false});
-              const tType=a._throwType||'grenade';
-              const tCfg=TH[tType]||TH.grenade||{shortName:'手雷',regenSec:15};
-              const nCur=a._ctrlNades!=null?(a._ctrlNades|0):1;
-              const nReg=a._nadeRegenT>0?('回复中 '+sLeft(a._nadeRegenT)+'s'):('回复中 '+Math.round(tCfg.regenSec||15)+'s');
-              rows.push({k:(tCfg.shortName||'手雷')+'[3/右]',v:a._nadeCharge?'蓄力中…':(nCur>0?(nCur+'/1（按住蓄力）'):nReg),ready:nCur>0,cd:nCur<=0});
-              const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
-              const pcd=a._pipeCD||0;
-              rows.push({k:'管道['+_kUse+']',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
-            }
-          }else if(G.extMode==='demolition'){
-            const st=G.modeState||{};
-            const bomb=st.bomb||{};
-            const hpMax=Math.max(1,Math.round(a._extHpMax||100));
-            const hpCur=Math.max(0,Math.min(hpMax,Math.round(a._extHp==null?hpMax:a._extHp)));
-            const isAtk=(a.alien?'red':'blue')===st.atkSide;
-            if(!a.alive||a.downed){
-              rows.push({k:'状态',v:'本回合淘汰（等待下局）',ready:false,cd:true});
-            }else{
-              const mag=a._rifleMag!=null?(a._rifleMag|0):(a.bullet|0);
-              const resv=a._rifleReserve!=null?(a._rifleReserve|0):0;
-              rows.push({k:'步枪[1]',v:(a._rifleReloadT>0)?('换弹 '+sLeft(a._rifleReloadT)+'s'):(mag+'/'+resv),ready:mag>0,cd:mag<=0});
-              rows.push({k:'手枪[2]',v:(a._pistolAmmo!=null?(a._pistolAmmo|0):4)+'/4',ready:true,cd:false});
-              if(isAtk){
-                const c4Txt=bomb.state==='planted'?('已安放 '+bomb.siteKey+' ('+sLeft(bomb.fuseT)+'s)'):(bomb.carrier===a.i?'你持有 C4（A/B点[E]安放）':(bomb.state==='dropped'?'C4 已掉落（去拾回）':'队友持包'));
-                rows.push({k:'C4 炸弹',v:c4Txt,ready:bomb.carrier===a.i||bomb.state==='planted',cd:bomb.state==='dropped'});
-              }else{
-                const defTxt=bomb.state==='planted'?('A/B点拆包['+_kUse+'] ('+sLeft(bomb.fuseT)+'s)'):'守卫 A(生态舱) / B(监控室)';
-                rows.push({k:'防守目标',v:defTxt,ready:bomb.state!=='planted',cd:bomb.state==='planted'});
-              }
-            }
-          }else if(G.extMode==='escort'){
-            const ESC=(typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
-            const hpMax=Math.max(1,Math.round(a._extHpMax||100));
-            const hpCur=(typeof SKSanity!=='undefined'&&SKSanity.hpClamp)?SKSanity.hpClamp(a._extHp==null?hpMax:a._extHp,hpMax):Math.max(0,Math.min(hpMax,Math.round(a._extHp||0)));
-            if(a.downed||!a.alive){
-              rows.push({k:'复活',v:a._respawnT!=null?('等待 '+sLeft(a._respawnT)+'s'):'等待复活',ready:false,cd:true});
-            }else{
-              const rMag=a._rifleMag|0, rRes=a._rifleReserve|0, pAmmo=a._pistolAmmo|0, rRel=Math.max(0,a._rifleReloadT||0);
-              rows.push({k:'步枪[1]',v:rRel>0?('换弹 '+sLeft(rRel)+'s'):(rMag+'/'+rRes),ready:rMag>0&&rRel<=0,cd:rMag<=0||rRel>0});
-              rows.push({k:'手枪[2]',v:pAmmo+'/4',ready:pAmmo>0,cd:pAmmo<=0});
-              if(a.alien){
-                const bag=a._throwBag||{};
-                const gCur=bag.grenade|0;
-                const gMax=ESC.ambushNadeMax!=null?ESC.ambushNadeMax:2;
-                rows.push({k:'手雷[3/G]',v:gCur>0?(gCur+'/'+gMax+(gCur<gMax?('（'+sLeft(a._nadeRegenT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._nadeRegenT)+'s'),ready:gCur>0,cd:gCur<=0});
-                const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
-                const pcd=a._pipeCD||0;
-                rows.push({k:'管道['+_kUse+']',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
-                const sabLeft=a._roomSabLeft|0;
-                rows.push({k:'舱室断电',v:sabLeft>0?('剩 '+sabLeft+' 次'):'已用尽',ready:sabLeft>0,cd:false});
-              }else{
-                rows.push({k:'医疗包[F]',v:(a.medkit|0)>0?((a.medkit|0)+'/1'):'已用尽',ready:(a.medkit|0)>0,cd:false});
-              }
-            }
-          }else if(!a.alien){
-            const hpMax=Math.max(1,Math.round(a._brawlHpMax||100));
-            const hpCur=Math.max(0,Math.min(hpMax,Math.round(a._brawlHp==null?hpMax:a._brawlHp)));
-            if(G.bioMode&&a._brawlUlt){
-              const rMag=a._rifleMag|0;
-              const rMax=(BIO.ultRifleMagMax||30);
-              const rRel=Math.max(0,a._rifleReloadT||0);
-              const nCD=Math.max(0,a._bioHeroNadeCD||0);
-              rows.push({k:'超级步枪[1]',v:rRel>0?('换弹中 '+sLeft(rRel)+'s'):(rMag+'/'+rMax+'（∞备弹·'+(BIO.ultRifleDmg||25)+'伤）'),ready:rRel<=0&&rMag>0,cd:rRel>0});
-              rows.push({k:'手雷[G/2]',v:nCD>0?('冷却 '+sLeft(nCD)+'s'):('就绪（'+(BIO.ultGrenadeMinDmg||50)+'~'+(BIO.ultGrenadeMaxDmg||200)+'伤·'+(BIO.ultGrenadeCD||3)+'s冷却）'),ready:nCD<=0,cd:nCD>0});
-              if((a._brawlInvulnT||0)>0)rows.push({k:'无敌',v:'剩余 '+sLeft(a._brawlInvulnT)+'s',ready:true,cd:false});
-            }else{
-              const bMax=G.bioMode?((a._brawlEvo|0)>=(BIO.evoNeed1||3)?(BIO.bulletMaxEvo3||2):(BIO.bulletMaxBase||1)):(BRW.bulletMax||2);
-              const medMax=BRW.medMax||2;
-              if(a.downed){
-                rows.push({k:'复活',v:(a._brawlRevivesLeft|0)>0?('等待 '+sLeft(a._brawlRespawnT==null?(BRW.humanRespawnSec||4):a._brawlRespawnT)+'s'):'已用尽',ready:false,cd:(a._brawlRevivesLeft|0)>0});
-              }else{
-                rows.push({k:'子弹',v:(a.bullet|0)>0?((a.bullet|0)+'/'+bMax+((a.bullet|0)<bMax?('（'+sLeft(a._brawlBulletT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._brawlBulletT)+'s'),ready:(a.bullet|0)>0,cd:(a.bullet|0)<=0});
-                if(!G.bioMode)rows.push({k:'医疗包',v:(a.medkit|0)>0?((a.medkit|0)+'/'+medMax+((a.medkit|0)<medMax?('（'+sLeft(a._brawlMedT)+'s+1）'):'（已满）')):('恢复中 '+sLeft(a._brawlMedT)+'s'),ready:(a.medkit|0)>0,cd:(a.medkit|0)<=0});
-              }
-              if((a._brawlInvulnT||0)>0)rows.push({k:'无敌',v:'剩余 '+sLeft(a._brawlInvulnT)+'s',ready:true,cd:false});
-              const regenNow=G.bioMode
-                ?((a._brawlEvo|0)>=(BIO.evoNeed3||9)?(BIO.bulletRegenEvo9Sec||3):((a._brawlEvo|0)>=(BIO.evoNeed2||6)?(BIO.bulletRegenEvo6Sec||6):(BIO.bulletRegenBaseSec||10)))
-                :(a._brawlEvoDone?((BRW.humanT2BulletRegenSec!=null)?BRW.humanT2BulletRegenSec:1.5):(a._brawlEvoT1?((BRW.humanT1BulletRegenSec!=null)?BRW.humanT1BulletRegenSec:2):(BRW.bulletRegenSec||3)));
-              rows.push({k:'弹药回充',v:'每 '+regenNow+'s 1发',ready:true,cd:false});
-            }
-          }else{
-            const hpMax=Math.max(1,Math.round(a._brawlHpMax||100));
-            const hpCur=Math.max(0,Math.min(hpMax,Math.round(a._brawlHp==null?hpMax:a._brawlHp)));
-            if((a._brawlDashT||0)>0)rows.push({k:'冲刺['+_kUse+'短]',v:'加速中 '+sLeft(a._brawlDashT)+'s',ready:true,cd:false});
-            else if((a._brawlDashCD||0)>0)rows.push({k:'冲刺['+_kUse+'短]',v:'冷却 '+sLeft(a._brawlDashCD)+'s',ready:false,cd:true});
-            else {
-              const dashCD=G.bioMode
-                ?Math.round(((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15)*((a._brawlEvo|0)>=(BIO.zombieEvoNeed2||6)?((BIO.zombieEvo6CDMul)||0.8):1))
-                :(((a._brawlEvo|0)>=((BRW.alienEvoNeedT2!=null)?BRW.alienEvoNeedT2:6))?((BRW.alienDashEvolvedCDSec!=null)?BRW.alienDashEvolvedCDSec:10):((BRW.alienDashCDSec!=null)?BRW.alienDashCDSec:15));
-              rows.push({k:'冲刺['+_kUse+'短]',v:'就绪（冷却'+dashCD+'s）',ready:true,cd:false});
-            }
-            {
-              const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
-              const pcd=a._pipeCD||0;
-              rows.push({k:'地道['+_kUse+'长]',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
-            }
-            if((a._brawlSwingCD||0)>0)rows.push({k:'出刀['+_kAtk+']',v:'冷却 '+Math.max(0.1,a._brawlSwingCD).toFixed(1)+'s',ready:false,cd:true});
-            else rows.push({k:'出刀['+_kAtk+']',v:'就绪（1.5s）',ready:true,cd:false});
-            if(a._knifeCharge&&!a._knifeCharge.fired&&a._knifeCharge.charging!==false){
-              const holdNeed=(BRW.knifeThrowHoldSec||1.5);
-              rows.push({k:'飞刀[长按'+_kAtk+']',v:'蓄力 '+sLeft(holdNeed-(a._knifeCharge.t||0))+'s',ready:false,cd:true});
-            }else if((a._brawlThrowCD||0)>0)rows.push({k:'飞刀[长按'+_kAtk+']',v:'冷却 '+sLeft(a._brawlThrowCD)+'s',ready:false,cd:true});
-            else rows.push({k:'飞刀[长按'+_kAtk+']',v:'就绪',ready:true,cd:false});
-            if((a._brawlShield|0)>0)rows.push({k:'护盾',v:'×'+(a._brawlShield|0),ready:true,cd:false});
-            if(a.downed)rows.push({k:'复活',v:(a._brawlRespawnT!=null?('等待 '+sLeft(a._brawlRespawnT)+'s'):'等待复活'),ready:false,cd:true});
-          }
-          if(rows.length){
-            /* 2026-12-23 用户裁定：状态面板从角色身旁挪到右侧独立信息栏，
-               与角色名牌/瞄准线/抛投轨迹/底部槽位栏/小地图/帧率条彻底分开，不再遮挡。
-               右侧固定列：贴右边缘、位于小地图下方底部帧率条上方。 */
-            const _cwv=(ctx.canvas&&ctx.canvas.clientWidth)||innerWidth;
-            const _chv=(ctx.canvas&&ctx.canvas.clientHeight)||innerHeight;
-            ctx.save();
-            ctx.font='600 10px system-ui';
-            ctx.textAlign='left';ctx.textBaseline='middle';
-            const padX=8, rowH=15, dotW=8;
-            let maxTW=0;
-            for(let ri=0;ri<rows.length;ri++) maxTW=Math.max(maxTW,ctx.measureText(rows[ri].k+' '+rows[ri].v).width);
-            const panelW=Math.ceil(maxTW)+padX*2+dotW;
-            const panelH=rows.length*rowH+8;
-            const panelX=Math.max(8,_cwv-panelW-14);
-            const panelY=Math.max(264,_chv-46-panelH);
-            ctx.fillStyle='rgba(17,21,28,.92)';
-            ctx.strokeStyle='rgba(184,139,74,.48)';
-            ctx.lineWidth=1.2;
-            ctx.beginPath();drawCutRect(ctx,panelX,panelY,panelW,panelH,5);ctx.fill();ctx.stroke();
-            for(let ri=0;ri<rows.length;ri++){
-              const r=rows[ri], y=panelY+4+ri*rowH+rowH/2;
-              ctx.fillStyle=r.cd?'#C9443A':(r.ready?'#8FA86B':'#9AA6B4');
-              ctx.beginPath();ctx.arc(panelX+padX+2.5,y,2.4,0,Math.PI*2);ctx.fill();
-              ctx.fillStyle=r.cd?'#FFB3AC':(r.ready?'#D4E0B8':'#CBD5E1');
-              ctx.fillText(r.k+' '+r.v,panelX+padX+dotW+2,y+0.5);
-            }
-            ctx.restore();
-          }
-        }
+        /* 右下角状态/技能冷却说明框已按用户 2026-12-28 裁定在全模式移除（角色周身小圆环 SKPlayerCdRings 与底部 #tac-hud 保留） */
       }
       if (global.SKPlayerCdRings && G.me && !G.spectMode && !G.designMode) global.SKPlayerCdRings.draw(ctx, G, G.me, SX(ixOf(G.me)), SY(iyOf(G.me)), VIEW.s, T);
       /* 内鬼复活预计位置（2026-12-19 用户裁定）：倒地等待复活的期间，在预定复活点画红圈 + 倒计时 */
@@ -2876,7 +2711,7 @@
           ctx.beginPath();ctx.arc(rx,ry,4,0,7);ctx.stroke();
           ctx.beginPath();ctx.moveTo(rx-22,ry);ctx.lineTo(rx+22,ry);ctx.moveTo(rx,ry-22);ctx.lineTo(rx,ry+22);ctx.stroke();
           ctx.fillStyle='rgba(255,120,110,.95)';ctx.font='600 10px system-ui';ctx.textAlign='center';
-          ctx.fillText('内鬼复活 '+Math.max(0,Math.ceil(a._brawlRespawnT||0))+'s',rx,ry-24);
+          ctx.fillText((G.bioMode?'僵尸复活 ':'内鬼复活 ')+Math.max(0,Math.ceil(a._brawlRespawnT||0))+'s',rx,ry-24);
           ctx.restore();
         }
       }
@@ -3049,13 +2884,13 @@
         }
       }
       /* 生化模式人类英雄手雷与原生爆炸序列帧特效 */
-      if (G.bioMode && global.SKModes && ((G.bioGrenades && G.bioGrenades.length) || (G.bioNadeBlasts && G.bioNadeBlasts.length))) {
+      if (G.bioMode && global.SKModes && ((G.bioGrenades && G.bioGrenades.length) || (G.bioNadeBlasts && G.bioNadeBlasts.length) || (G.bioFirePools && G.bioFirePools.length) || (G.bioSmokeClouds && G.bioSmokeClouds.length))) {
         const _ctrlDraw = global.SKModes.get('control');
         if (_ctrlDraw && typeof _ctrlDraw.drawThrowables === 'function') {
           try {
             _ctrlDraw.drawThrowables(
               { G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById },
-              { grenades: G.bioGrenades || [], nadeBlasts: G.bioNadeBlasts || [], firePools: [], smokeClouds: [] },
+              { grenades: G.bioGrenades || [], nadeBlasts: G.bioNadeBlasts || [], firePools: G.bioFirePools || [], smokeClouds: G.bioSmokeClouds || [] },
               T
             );
           } catch (_) {}
@@ -3299,7 +3134,7 @@
           const y=SY(ayL)-(a.alive&&!a.downed?1.55:0.9)*VIEW.s;
           const _roleLabel=(G.extMode==='control'||G.extMode==='demolition')?(a.alien?'红队':'蓝队')
             :(G.extMode==='escort'?(a._isVip?'博士':(a.alien?'伏击':'护卫'))
-              :(G.extMode==='boss'?'小队':(isHero?'人类英雄':(a.alien?'内鬼':'人类'))));
+              :(G.extMode==='boss'?'小队':(isHero?'人类英雄':(a.alien?(G.bioMode?'僵尸':'内鬼'):'人类'))));
           let txt=tagName(a)+' · '+_roleLabel;
           if(!a.alive)txt+=' · 幽灵';
           else if(a.downed)txt+=' · 濒死';
@@ -3528,7 +3363,7 @@
           ctx.strokeStyle='rgba(212,168,98,.65)';ctx.lineWidth=1.2;
           ctx.beginPath();drawCutRect(ctx,cx-w/2,cy-h/2,w,h,8);ctx.fill();ctx.stroke();
           ctx.fillStyle='#F0C674';ctx.font='600 13px system-ui';
-          ctx.fillText(G.extMode==='control'?'热点争夺':(G.extMode==='demolition'?'爆破模式':(G.tutorialMode?'新手训练':'TERMINATOR')),cx,cy-h/2+24);
+          ctx.fillText(G.bioMode?'生化模式':(G.brawlMode?'人鬼大战':(G.extMode==='control'?'热点争夺':(G.extMode==='demolition'?'爆破模式':(G.tutorialMode?'新手训练':'TERMINATOR')))),cx,cy-h/2+24);
           ctx.fillStyle='#FFF3D0';ctx.font=(b.text&&b.text.length>14?'600 19px system-ui':'600 26px system-ui');
           ctx.fillText(b.text,cx,cy+8);
           ctx.restore();
@@ -3760,7 +3595,7 @@
          （这里只标自己的阵营，**不透视别人的位置**：亮身份 ≠ 开全图）。 */
       const _myCamp=(G.extMode==='control'||G.extMode==='demolition')?(G.me.alien?'红队':'蓝队')
         :(G.extMode==='escort'?(G.me._isVip?'博士':(G.me.alien?'伏击':'护卫'))
-          :(G.extMode==='boss'?'小队':(G.me.alien?'内鬼':'人类')));
+          :(G.extMode==='boss'?'小队':(G.me.alien?(G.bioMode?'僵尸':'内鬼'):'人类')));
       c.fillText('船体蓝图'+(G.spectMode?' · 旁观视角':(G.revealAll?(' · 你是'+_myCamp):'')),x,y+3);
       c.textAlign='right';c.fillStyle='rgba(120,138,158,.7)';
       c.fillText(M.bounds.w+' × '+M.bounds.h,x+w,y+3);

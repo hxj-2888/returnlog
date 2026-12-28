@@ -294,7 +294,7 @@
     alienDashSpeedMul: 1.4,    /* 加速期间移速 +40%（2026-12-20 向上按 5% 取整，原 +37.5%） */
     aiDashUseRange: 14,        /* 内鬼 AI：目标距离 ≤ 此值时开启短期加速 */
     knifeThrowHoldSec: 1.5,
-    knifeThrowSpeed: 12,       /* 内鬼飞刀速度 8 → 12 格/秒（2026-12-19 调整） */
+    knifeThrowSpeed: 12,       /* 内鬼飞刀速度 8 → 12 格/秒（2026-12-19 调整；人鬼大战沿用，生化基础飞刀速度见 BIO.zombieKnifeBaseSpeed） */
     knifeThrowCD: 10,
     knifeThrowSlow: 0.8,
     knifeSwingCD: 1.5,
@@ -325,22 +325,40 @@
     evoNeed2: 6,
     evoNeed3: 9,
     evoSpeedMul: 1.2,          /* +20%（原 +18.75%） */
+    /* 2026-12-28 用户裁定：人类进化机制在生化模式整体移除（玩家与 AI 同规则），
+       成长改由积分商店三项升级提供；以下 evo* 字段仅作旧存档/旧调用兼容保留，不再生效。 */
+    humanEvoRemoved: true,
     ultHumanCount: 2,
-    ultHpMax: 500,
+    ultHpMax: 1000,            /* 英雄血量 500 → 1000 */
     ultSpeedMul: 1.2,          /* +20%（原 +18.75%） */
     ultRifleMagMax: 30,        /* 超级步枪弹匣上限 30 发，无限备弹（回复子弹无冷却） */
-    ultRifleDmg: 25,           /* 超级步枪每发子弹 25 点伤害 */
-    ultRifleReloadSec: 2.0,    /* 超级步枪换弹时间 2 秒 */
+    ultRifleDmg: 40,           /* 超级步枪每发子弹 40 点伤害（25 → 50 → 40） */
+    ultRifleReloadSec: 1.5,    /* 超级步枪换弹时间 2.0 → 1.5 秒 */
     ultGrenadeCD: 3.0,         /* 人类英雄手雷冷却 3 秒 */
-    ultGrenadeMaxDmg: 200,     /* 手雷中心最高 200 点伤害 */
-    ultGrenadeMinDmg: 50,      /* 手雷最外围 50 点伤害 */
+    ultGrenadeMaxDmg: 205,     /* 手雷中心最高 205 点伤害（200 → 205） */
+    ultGrenadeMinDmg: 100,     /* 手雷最外围 100 点伤害（50 → 100） */
     ultGrenadeRadius: 3.0,     /* 手雷爆炸半径（格） */
-    zombieEvoNeed1: 3,
-    zombieEvoNeed2: 6,
-    zombieEvoNeed3: 9,
-    zombieEvo3SpeedMul: 1.1,   /* +10%（原 +7.5%） */
-    zombieEvo6CDMul: 0.80,
-    zombieRespawnSec: 5,
+    ultGrenadeSlowPct: 0.5,    /* 手雷命中减速 50% */
+    ultGrenadeSlowSec: 2.0,    /* 减速持续 2.0s */
+    /* 击杀回血：普通人类与英雄统一每 3 杀回复 100 血（生化专用；人鬼大战仍用 BRAWL.killHealKills=4） */
+    killHealKills: 3,
+    killHealAmt: 100,
+    /* 僵尸进化（2026-12-28）：阈值 3/6/9 → 2/5/8；一档移速+10%+飞刀提速 20；二档 200 血 + 飞刀 5s/冲刺 10s/免蓄力减速；
+       三档 300 血 + 免疫一切控制(含击退) + 命中回 100 血 + 飞刀小幅追踪 */
+    zombieEvoNeed1: 2,
+    zombieEvoNeed2: 5,
+    zombieEvoNeed3: 8,
+    zombieEvo3SpeedMul: 1.1,   /* 一档：+10% 移速 */
+    zombieEvo6CDMul: 0.80,     /* 旧字段兼容保留（二档 CD 改为下面两个绝对值） */
+    zombieKnifeBaseSpeed: 16,  /* 基础僵尸飞刀速度 16 格/秒（仅生化；人鬼大战仍为 BRAWL.knifeThrowSpeed=12） */
+    zombieEvo1KnifeSpeed: 20,  /* 一档：投掷飞刀速度 20 格/秒 */
+    zombieEvo2KnifeThrowCD: 5, /* 二档：飞刀冷却 5 秒 */
+    zombieEvo2DashCD: 10,      /* 二档：冲刺冷却 10 秒 */
+    zombieEvo3HealOnHit: 100,  /* 三档：近战刀/飞刀每次命中回复 100 血（满血不生效、不溢出） */
+    zombieEvo3CCImmune: true,  /* 三档：免疫一切控制（减速、击退，含英雄手雷减速） */
+    zombieEvo3HomingRange: 8,  /* 三档：飞刀追踪索敌半径（格） */
+    zombieEvo3HomingTurn: 2.0, /* 三档：飞刀追踪最大转向角速度（rad/s） */
+    zombieRespawnSec: 4,       /* 僵尸复活 5 → 4 秒（生化读本字段，不再读 BRAWL.alienRespawnSec） */
     knifeSwingCD: 1.5,
     aiHumanTurnRateDeg: 180,   /* 人类 AI 转身角速度（生化模式）：180°/s */
   };
@@ -2295,6 +2313,24 @@
       ammoGain: 10,
       throwCost: 50,
       lowAmmoThreshold: 30, /* AI 购买决策触发线（仅决策时机，不改商城价格/数量真源） */
+    },
+    /* 生化模式专属经济与人类成长（2026-12-28 用户裁定；玩家与人类 AI 同规则）：
+       初始 20 弹匣 + 60 备弹 = 80；备弹上限 60；三栏投掷物各 1 颗开局满装；
+       补给包 50 分 = 备弹 +20 并补满三栏；三项升级 100 分/次，各上限 2 次。 */
+    bio: {
+      magMax: 20,
+      reserveStart: 60,
+      reserveMax: 60,
+      bundleCost: 50,
+      bundleAmmo: 20,
+      upgCost: 100,
+      upgMax: 2,
+      upgDmg: 5,
+      upgHp: 60,
+      upgSpd: 0.10,
+      baselineHumans: 12,        /* 积分效率基准人数：生化爆发瞬间的正常人类数 */
+      creditPerDeath: 0.20,      /* 每死亡 1 名人类，积分获取 +20% */
+      creditMaxDeaths: 10,       /* 最多按 10 人死亡计：+200%（×3） */
     },
   };
 

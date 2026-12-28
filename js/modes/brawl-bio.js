@@ -98,11 +98,18 @@
       return base;
     }
 
+    function _bioCCImmune(a) {
+      const B = SKSanity.BIO || {};
+      if (!a || !a.alien) return false;
+      if (B.zombieEvo3CCImmune === false) return false;
+      return (a._brawlEvo | 0) >= (B.zombieEvoNeed3 || 8);
+    }
+
     function _bioZombieEvoGain(a, amount) {
       const G = getG();
       if (!G || !G.bioMode || !a || !a.alien) return;
       const B = SKSanity.BIO || {};
-      const n1 = B.zombieEvoNeed1 || 3, n2 = B.zombieEvoNeed2 || 6, n3 = B.zombieEvoNeed3 || 9;
+      const n1 = B.zombieEvoNeed1 || 2, n2 = B.zombieEvoNeed2 || 5, n3 = B.zombieEvoNeed3 || 8;
       const prev = a._brawlEvo | 0;
       a._brawlEvo = prev + Math.max(1, (amount == null ? 1 : (amount | 0)));
       const nm = _bioZombieHpMax(a);
@@ -113,9 +120,274 @@
         a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? curMax : a._brawlHp, diff, nm).hp;
       }
       if (!G.spectMode && a === G.me) {
-        if (prev < n1 && a._brawlEvo >= n1) toast('僵尸进化 ' + n1 + ' 档：移速 +10%！');
-        if (prev < n2 && a._brawlEvo >= n2) toast('僵尸进化 ' + n2 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 飞刀与加速冷却 -20%！');
-        if (prev < n3 && a._brawlEvo >= n3) toast('僵尸进化 ' + n3 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 蓄力飞刀不再减速！');
+        if (prev < n1 && a._brawlEvo >= n1) toast('僵尸进化 ' + n1 + ' 档：移速 +10% · 飞刀提速至 ' + (B.zombieEvo1KnifeSpeed || 20) + ' 格/秒！');
+        if (prev < n2 && a._brawlEvo >= n2) toast('僵尸进化 ' + n2 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 飞刀冷却 ' + (B.zombieEvo2KnifeThrowCD || 5) + 's · 冲刺 ' + (B.zombieEvo2DashCD || 10) + 's · 蓄力不减速！');
+        if (prev < n3 && a._brawlEvo >= n3) toast('僵尸进化 ' + n3 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 免疫控制 · 命中回血 · 飞刀追踪！');
+      }
+    }
+
+    /* 烟雾遮挡：仅拦截僵尸 AI 的索敌视线（人类阵营烟雾，贴近 ≤1.35 格仍可见） */
+    function bioSmokeBlocks(x1, y1, x2, y2) {
+      const G = getG();
+      const clouds = (G && G.bioSmokeClouds) || [];
+      if (!clouds.length) return false;
+      const S = (SKSanity.THROWABLES && SKSanity.THROWABLES.smoke) || {};
+      const closeR = S.closeSeeR != null ? S.closeSeeR : 1.35;
+      const dx = x2 - x1, dy = y2 - y1;
+      const len2 = dx * dx + dy * dy || 1e-6;
+      for (const sc of clouds) {
+        if (!sc || !sc.active) continue;
+        const r = sc.r || 2.6;
+        if (Math.hypot(x2 - sc.x, y2 - sc.y) <= closeR) continue;
+        let t = ((sc.x - x1) * dx + (sc.y - y1) * dy) / len2;
+        t = Math.max(0, Math.min(1, t));
+        const px = x1 + dx * t, py = y1 + dy * t;
+        if (Math.hypot(px - sc.x, py - sc.y) <= r) return true;
+        if (Math.hypot(x1 - sc.x, y1 - sc.y) <= r) return true;
+      }
+      return false;
+    }
+
+    /* 生化投掷物（复用 SKSanity.THROWABLES 数值真源）：飞行 → 引信 → 爆炸/火圈/烟云 */
+    function bioLaunchThrow(a, tType, tx, ty) {
+      const G = getG();
+      if (!G || !a || a.alien || !a.alive || a.downed || a.detained) return false;
+      const bag = a._throwBag || {};
+      if ((bag[tType] | 0) <= 0) return false;
+      const S = SKSanity.THROWABLES || {};
+      const tc = S[tType] || {};
+      if (tType !== 'grenade' && tType !== 'molotov' && tType !== 'smoke') return false;
+      const minD = tc.minDist != null ? tc.minDist : 1.4;
+      const maxD = tc.maxDist != null ? tc.maxDist : 9.0;
+      let dx = tx - a.x, dy = ty - a.y;
+      let d = Math.hypot(dx, dy);
+      if (!(d > 0.001)) { dx = 1; dy = 0; d = 1; }
+      const cd = Math.max(minD, Math.min(maxD, d));
+      const ex = a.x + (dx / d) * cd, ey = a.y + (dy / d) * cd;
+      bag[tType] = Math.max(0, (bag[tType] | 0) - 1);
+      a._nadeAmmo = Math.max(0, (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0));
+      const flightDur = 0.42;
+      const fuseSec = tc.fuseSec != null ? tc.fuseSec : 0.5;
+      G.bioGrenades = G.bioGrenades || [];
+      G.bioGrenades.push({
+        owner: a.i, alien: false, tType: tType, bagThrow: true,
+        sx: a.x, sy: a.y, tx: ex, ty: ey, x: a.x, y: a.y,
+        phase: 'flight',
+        t: 0, dur: flightDur, arcH: 1.45,
+        flightT: 0, flightDur: flightDur,
+        fuseT: fuseSec, fuseMax: fuseSec,
+        radius: tc.radius != null ? tc.radius : (tType === 'grenade' ? 2.5 : (tType === 'molotov' ? 2.35 : 2.6)),
+        innerR: tc.innerR != null ? tc.innerR : 1.0,
+        innerDmg: tc.innerDmg != null ? tc.innerDmg : 68,
+        outerDmg: tc.outerDmg != null ? tc.outerDmg : 34,
+        maxDmg: tc.innerDmg != null ? tc.innerDmg : 68,
+        minDmg: tc.outerDmg != null ? tc.outerDmg : 34,
+        slowT: 0, slowPct: 0
+      });
+      setAct(a, 'shoot', 0.22, { ang: Math.atan2(ey - a.y, ex - a.x) });
+      if (!G.spectMode && a === G.me) {
+        const nm = tc.shortName || tc.name || tType;
+        toast('投出' + nm + '！（剩余 ' + (bag[tType] | 0) + '）');
+      }
+      return true;
+    }
+
+    /* 玩家按 G 松开投出（生化普通人类） */
+    function bioPlayerThrow(me) {
+      const G = getG();
+      if (!G || !G.bioMode || !me || me.alien || me._brawlUlt) return false;
+      const ch = me._nadeCharge;
+      me._nadeCharge = null;
+      if (!ch || !me.alive || me.downed || me.detained) return false;
+      const tType = ch.tType || me._throwType || 'grenade';
+      const bag = me._throwBag || {};
+      if ((bag[tType] | 0) <= 0) {
+        if (!G.spectMode) toast((SKSanity.THROWABLES && SKSanity.THROWABLES[tType] && SKSanity.THROWABLES[tType].name || '投掷物') + '已用完 · 按 Z 用 50 积分补给（同时补 20 发子弹）');
+        return false;
+      }
+      let tx = (G.aimX != null) ? G.aimX : (me.x + Math.cos(me._aimAng || 0) * 5.5);
+      let ty = (G.aimY != null) ? G.aimY : (me.y + Math.sin(me._aimAng || 0) * 5.5);
+      const ok = bioLaunchThrow(me, tType, tx, ty);
+      if (G.me && G.me._activeSlot >= 3 && G.me._activeSlot <= 5) { /* 保持当前栏位，便于连续观察剩余数量 */ }
+      return ok;
+    }
+
+    /* 对僵尸结算一次范围/持续伤害（手雷爆炸、燃烧弹火圈共用；与英雄手雷旧逻辑同口径） */
+    function bioDamageZombie(ownerA, z, dmg, src, fromX, fromY) {
+      const G = getG();
+      const B = SKSanity.BIO || {};
+      const SC = SKSanity.SCORE || {};
+      if (!G || !z || !z.alien || !z.alive || z.downed) return 0;
+      if (!G.spectMode && z === G.me && G.dev) {
+        G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.5, dur: 0.5 });
+        return 0;
+      }
+      const zAng = Math.atan2(z.y - fromY, z.x - fromX);
+      G.fx.push({ type: 'blood', x: z.x, y: z.y, t: 0.75, dur: 0.75, ang: zAng });
+      if ((z._brawlShield | 0) > 0) {
+        z._brawlShield = (z._brawlShield | 0) - 1;
+        if (ownerA) addStat(ownerA, SC.dmg || 2, 'dmg', 100);
+        G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.7, dur: 0.7 });
+        if (triggerHitFeedback) triggerHitFeedback(z, zAng, { shield: true, text: '护盾抵挡', knockDist: 0.35, knockDur: 0.16 });
+        return 0;
+      }
+      const zMax = z._brawlHpMax || (B.hpBase || 100);
+      const zRes = SKSanity.hpDamage(z._brawlHp == null ? zMax : z._brawlHp, dmg, zMax);
+      z._brawlHp = zRes.hp;
+      const dPts = Math.max(1, Math.round(zRes.dealt / (SC.dmgUnit || 34)) * (SC.dmg || 2));
+      if (!zRes.dead) {
+        if (ownerA) addStat(ownerA, dPts, 'dmg', zRes.dealt);
+        if (triggerHitFeedback) triggerHitFeedback(z, zAng, { dmg: zRes.dealt, knockDist: src === 'molotov' ? 0.12 : 0.55, knockDur: src === 'molotov' ? 0.1 : 0.22 });
+        return zRes.dealt;
+      }
+      z.downed = true; z.downAt = G.t; z.woundCause = src || 'grenade'; z.killedBy = ownerA ? ownerA.i : null;
+      if (ownerA) {
+        addStat(ownerA, dPts + (SC.killAlien || 6), 'dmg', zRes.dealt);
+        addStat(ownerA, 0, 'k', 1);
+        if (pushKillFeed) pushKillFeed(ownerA, z, src || 'grenade', dPts + (SC.killAlien || 6));
+      }
+      addStat(z, 0, 'd', 1);
+      _bioZombieEvoGain(z, 1);
+      G.brawlKills = (G.brawlKills | 0) + 1;
+      if (triggerHitFeedback) triggerHitFeedback(z, zAng, { lethal: true, dmg: zRes.dealt });
+      if (applyKnockback) applyKnockback(z, zAng, 0.55, 0.22);
+      return zRes.dealt;
+    }
+
+    function explodeBioGrenade(gr) {
+      const G = getG();
+      const B = SKSanity.BIO || {};
+      const rad = gr.radius || 3.0;
+      const ownerA = G.agents[gr.owner];
+      G.bioNadeBlasts = G.bioNadeBlasts || [];
+      const innerR = gr.innerR != null ? gr.innerR : rad * 0.52;
+      G.bioNadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: innerR, t: 0.65, dur: 0.65, alien: false });
+      if (!G.simMode && playerAudibleAt(gr.tx, gr.ty, SKSanity.SOUND.shotR, true)) {
+        if (SND.explode) SND.explode(SND.volAt(gr.tx, gr.ty, 0.9));
+        else if (SND.shot) SND.shot(SND.volAt(gr.tx, gr.ty, 0.9));
+      }
+      if (!G.spectMode && G.me) {
+        const dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
+        if (dMe <= 10) {
+          const sAtt = Math.max(0.25, 1 - dMe / 10);
+          G._shakeDur = Math.max(G._shakeDur || 0.22, 0.24 * sAtt);
+          G._shakeT = Math.max(G._shakeT || 0, 0.24 * sAtt);
+          G._shakeMag = Math.max(G._shakeMag || 0, 5.2 * sAtt);
+        }
+      }
+      const slowT = gr.slowT || 0, slowPct = gr.slowPct || 0;
+      for (const z of G.agents) {
+        if (!z.alien || !z.alive || z.downed) continue;
+        const dist = Math.hypot(z.x - gr.tx, z.y - gr.ty);
+        if (dist > rad) continue;
+        let dmg;
+        if (gr.innerDmg != null && gr.outerDmg != null) {
+          /* THROWABLES 口径：中心 ≤ innerR 满伤，innerR → radius 线性衰减到 outerDmg */
+          if (dist <= innerR) dmg = gr.innerDmg;
+          else {
+            const k = Math.min(1, (dist - innerR) / Math.max(0.01, rad - innerR));
+            dmg = Math.round(gr.innerDmg - (gr.innerDmg - gr.outerDmg) * k);
+          }
+        } else {
+          const maxDmg = gr.maxDmg != null ? gr.maxDmg : (B.ultGrenadeMaxDmg != null ? B.ultGrenadeMaxDmg : 205);
+          const minDmg = gr.minDmg != null ? gr.minDmg : (B.ultGrenadeMinDmg != null ? B.ultGrenadeMinDmg : 100);
+          const tRatio = Math.min(1, Math.max(0, dist / Math.max(0.01, rad)));
+          dmg = Math.round(maxDmg - (maxDmg - minDmg) * tRatio);
+        }
+        bioDamageZombie(ownerA, z, dmg, 'grenade', gr.tx, gr.ty);
+        if (slowT > 0 && slowPct > 0 && z.alive && !z.downed && !_bioCCImmune(z)) {
+          z._bioSlowT = Math.max(z._bioSlowT || 0, slowT);
+          z._bioSlowPct = slowPct;
+        }
+      }
+    }
+
+    function tickBioThrowables(dt) {
+      const G = getG();
+      if (!G || !G.bioMode) return;
+      const B = SKSanity.BIO || {};
+      const S = SKSanity.THROWABLES || {};
+      G.bioNadeBlasts = G.bioNadeBlasts || [];
+      for (let bi = G.bioNadeBlasts.length - 1; bi >= 0; bi--) {
+        G.bioNadeBlasts[bi].t -= dt;
+        if (G.bioNadeBlasts[bi].t <= 0) G.bioNadeBlasts.splice(bi, 1);
+      }
+      G.bioGrenades = G.bioGrenades || [];
+      for (let gi = G.bioGrenades.length - 1; gi >= 0; gi--) {
+        const gr = G.bioGrenades[gi];
+        if (gr.phase === 'flight') {
+          gr.flightT = (gr.flightT || 0) + dt;
+          gr.t = gr.flightT;
+          const p = Math.min(1, gr.flightT / Math.max(0.05, gr.flightDur || 0.42));
+          gr.x = gr.sx + (gr.tx - gr.sx) * p;
+          gr.y = gr.sy + (gr.ty - gr.sy) * p;
+          if (p >= 1) { gr.phase = 'fuse'; gr.fuseT = gr.fuseMax != null ? gr.fuseMax : (gr.fuseT || 0.5); }
+          continue;
+        }
+        gr.fuseT = (gr.fuseT || 0) - dt;
+        if (gr.fuseT > 0) continue;
+        if (gr.tType === 'molotov') {
+          const tc = S.molotov || {};
+          G.bioFirePools = G.bioFirePools || [];
+          const dur = tc.durSec != null ? tc.durSec : 5.5;
+          G.bioFirePools.push({
+            x: gr.tx, y: gr.ty, r: gr.radius || (tc.radius != null ? tc.radius : 2.35),
+            t: dur, dur: dur, tickSec: tc.tickSec || 0.25, tickAcc: 0,
+            dmgPerTick: tc.dmgPerTick != null ? tc.dmgPerTick : 8, owner: gr.owner, alien: false
+          });
+          if (!G.simMode && SND.interact) SND.interact();
+          G.bioGrenades.splice(gi, 1);
+          continue;
+        }
+        if (gr.tType === 'smoke') {
+          const tc = S.smoke || {};
+          G.bioSmokeClouds = G.bioSmokeClouds || [];
+          const dur = tc.durSec != null ? tc.durSec : 8.0;
+          G.bioSmokeClouds.push({
+            x: gr.tx, y: gr.ty, r: gr.radius || (tc.radius != null ? tc.radius : 2.6),
+            t: dur, dur: dur, fadeIn: tc.fadeInSec != null ? tc.fadeInSec : 0.6, fadeOut: tc.fadeOutSec != null ? tc.fadeOutSec : 1.8,
+            active: false, owner: gr.owner
+          });
+          if (!G.simMode && SND.interact) SND.interact();
+          G.bioGrenades.splice(gi, 1);
+          continue;
+        }
+        /* 手雷爆炸（英雄手雷或人类投掷手雷） */
+        explodeBioGrenade(gr);
+        G.bioGrenades.splice(gi, 1);
+      }
+      /* 燃烧弹火圈：0.25s 整数 DoT 结算，只烧僵尸 */
+      G.bioFirePools = G.bioFirePools || [];
+      for (let fi = G.bioFirePools.length - 1; fi >= 0; fi--) {
+        const fp = G.bioFirePools[fi];
+        fp.t -= dt;
+        if (fp.t <= 0) { G.bioFirePools.splice(fi, 1); continue; }
+        const tickSec = fp.tickSec || 0.25;
+        fp.tickAcc = (fp.tickAcc || 0) + dt;
+        while (fp.tickAcc >= tickSec - 1e-6) {
+          fp.tickAcc = Math.max(0, fp.tickAcc - tickSec);
+          const ownerA = (fp.owner != null && fp.owner >= 0) ? G.agents[fp.owner] : null;
+          for (const z of G.agents) {
+            if (!z.alien || !z.alive || z.downed) continue;
+            if (Math.hypot(z.x - fp.x, z.y - fp.y) > (fp.r || 2.35)) continue;
+            if (coverBlocksRay && coverBlocksRay(fp.x, fp.y, z.x, z.y)) continue;
+            bioDamageZombie(ownerA, z, fp.dmgPerTick || 8, 'molotov', fp.x, fp.y);
+          }
+        }
+      }
+      /* 烟雾云生命周期 + 遮蔽激活窗口 */
+      G.bioSmokeClouds = G.bioSmokeClouds || [];
+      for (let si = G.bioSmokeClouds.length - 1; si >= 0; si--) {
+        const sc = G.bioSmokeClouds[si];
+        sc.t -= dt;
+        if (sc.t <= 0) { G.bioSmokeClouds.splice(si, 1); continue; }
+        const elapsed = (sc.dur || 8.0) - sc.t;
+        sc.active = (elapsed >= (sc.fadeIn || 0.6) * 0.4) && (sc.t >= 0.65);
+      }
+      if (G.me && G.me._nadeCharge) {
+        const ch = G.me._nadeCharge;
+        if (!G.me.alive || G.me.downed || G.me.detained) G.me._nadeCharge = null;
+        else ch.t = (ch.t || 0) + dt;
       }
     }
 
@@ -146,6 +418,8 @@
       v._brawlEvo = 0; v._brawlHp = bioBase; v._brawlHpMax = bioBase; v._brawlShield = 0; v._brawlSwingCD = 0; v._brawlThrowCD = 0;
       v._brawlDashCD = 0; v._brawlDashT = 0; v._brawlRespawnT = null; v._brawlRespawnPt = null;
       v._brawlUlt = false; v._brawlBurst = null; v._brawlBioSpeed = false; v._brawlRevivesLeft = 0;
+      v._bioSlowT = 0; v._bioSlowPct = 0; v._bioUpg = null; v._nadeCharge = null;
+      v._throwBag = { grenade: 0, molotov: 0, smoke: 0 }; v._nadeAmmo = 0;
       v._hitFlashT = 0.18; v._hpHitT = 0.28;
       if (applyKnockback) applyKnockback(v, vang || 0, 0.45, 0.18);
       if (pushDmgPopup) pushDmgPopup(v, '感染!', { crit: true, color: '#A896FF' });
@@ -199,15 +473,21 @@
         owner: a.i,
         alien: false,
         tType: 'grenade',
+        isHeroNade: true,
         sx: a.x, sy: a.y,
         tx: tx, ty: ty,
         x: a.x, y: a.y,
         phase: 'flight',
+        t: 0, dur: flightDur, arcH: 1.45,
         flightT: 0,
         flightDur: flightDur,
-        t: 0,
-        fuseT: 0.45,
-        radius: B.ultGrenadeRadius || 3.0
+        fuseT: 0.45, fuseMax: 0.45,
+        radius: B.ultGrenadeRadius || 3.0,
+        innerR: (B.ultGrenadeRadius || 3.0) * 0.52,
+        maxDmg: B.ultGrenadeMaxDmg != null ? B.ultGrenadeMaxDmg : 205,
+        minDmg: B.ultGrenadeMinDmg != null ? B.ultGrenadeMinDmg : 100,
+        slowT: B.ultGrenadeSlowSec != null ? B.ultGrenadeSlowSec : 2.0,
+        slowPct: B.ultGrenadeSlowPct != null ? B.ultGrenadeSlowPct : 0.5
       });
       setAct(a, 'shoot', 0.22, { ang: rawAng });
       if (!G.simMode && playerAudibleAt(a.x, a.y, SKSanity.SOUND.knifeR, true) && SND.interact) {
@@ -220,29 +500,9 @@
       const G = getG();
       const out = { t1: false, t2: false, t3: false };
       if (!a || a.alien) return out;
-      if (G && G.bioMode) {
-        const B = SKSanity.BIO || {};
-        const n1 = B.evoNeed1 || 3, n2 = B.evoNeed2 || 6, n3 = B.evoNeed3 || 9;
-        const prev = a._brawlEvo | 0;
-        const gain = Math.max(1, (amount == null ? 1 : (amount | 0)));
-        a._brawlEvo = prev + gain;
-        if (prev < n1 && a._brawlEvo >= n1) { out.t1 = true; if (!G.spectMode && a === G.me) toast('生化进化 ' + n1 + ' 点：子弹上限提升至 2！'); }
-        if (prev < n2 && a._brawlEvo >= n2) {
-          out.t2 = true;
-          const m2 = a._brawlHpMax || (B.hpBase || 100);
-          a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? m2 : a._brawlHp, B.hpEvoStep || 100, m2).hp;
-          if (!G.spectMode && a === G.me) toast('生化进化 ' + n2 + ' 点：子弹冷却缩短至 6s · 恢复 ' + (B.hpEvoStep || 100) + ' 点生命！');
-        }
-        if (prev < n3 && a._brawlEvo >= n3) {
-          out.t3 = true; a._brawlBioSpeed = true;
-          const stepH = B.hpEvoStep || 100;
-          const baseH = B.hpBase || 100;
-          a._brawlHpMax = Math.max(a._brawlHpMax || baseH, baseH + stepH);
-          a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? baseH : a._brawlHp, stepH, a._brawlHpMax).hp;
-          if (!G.spectMode && a === G.me) toast('生化进化 ' + n3 + ' 点：冷却 3s · 移速 +20% · 血量上限 +' + stepH + '！');
-        }
-        return out;
-      }
+      /* 2026-12-28：生化模式移除人类进化机制（玩家与 AI 同规则）；成长改走积分商店三项升级 + 英雄档。
+         人鬼大战（非生化）的人类进化保持原逻辑不变。 */
+      if (G && G.bioMode) return out;
       if (a._brawlEvoDone) return out;
       const BRW = SKSanity.BRAWL || {};
       const t1 = BRW.humanEvoNeedT1 || 5, t2 = BRW.humanEvoNeedT2 || 8;
@@ -273,8 +533,11 @@
       if (!G || !G.brawlMode || !a || !a.alien || !a.alive || a.downed || a.detained) return false;
       if ((a._brawlDashCD || 0) > 0) return false;
       const BRW = SKSanity.BRAWL || {};
+      const BIOB = SKSanity.BIO || {};
       const cd = G.bioMode
-        ? (((BRW.alienDashCDSec != null) ? BRW.alienDashCDSec : 15) * ((a._brawlEvo | 0) >= ((SKSanity.BIO && SKSanity.BIO.zombieEvoNeed2) || 6) ? ((SKSanity.BIO && SKSanity.BIO.zombieEvo6CDMul) || 0.8) : 1))
+        ? ((a._brawlEvo | 0) >= (BIOB.zombieEvoNeed2 || 5)
+            ? (BIOB.zombieEvo2DashCD != null ? BIOB.zombieEvo2DashCD : 10)
+            : ((BRW.alienDashCDSec != null) ? BRW.alienDashCDSec : 15))
         : (_brawlAlienEvolved(a) ? ((BRW.alienDashEvolvedCDSec != null) ? BRW.alienDashEvolvedCDSec : 10) : ((BRW.alienDashCDSec != null) ? BRW.alienDashCDSec : 15));
       const dur = (BRW.alienDashDurSec != null) ? BRW.alienDashDurSec : 4;
       const mul = (BRW.alienDashSpeedMul != null) ? BRW.alienDashSpeedMul : 1.4;
@@ -288,7 +551,9 @@
       const G = getG();
       if (!G || !G.brawlMode || G.over) return;
       const BRW = SKSanity.BRAWL || { dur: 90, bulletStart: 2, bulletMax: 2, bulletRegenSec: 3, medStart: 1, medMax: 2, medRegenSec: 20, reviveSec: 1.6, humanRespawnSec: 4, alienRespawnSec: 5 };
-      const respSec = BRW.alienRespawnSec || 5;
+      const respSec = G.bioMode
+        ? (((SKSanity.BIO && SKSanity.BIO.zombieRespawnSec) != null) ? SKSanity.BIO.zombieRespawnSec : 4)
+        : (BRW.alienRespawnSec || 5);
       const medRegen = BRW.medRegenSec || 20, medMax = BRW.medMax || 2;
       const supInt = BRW.supplyIntervalSec || 15, supTotal = BRW.supplyTotal || 12, supCD = BRW.supplyPickupCD || 10;
       const humanEvoT1 = BRW.humanEvoNeedT1 || 5, humanEvoT2 = BRW.humanEvoNeedT2 || 8;
@@ -310,13 +575,15 @@
         if ((ag._brawlDashCD || 0) > 0) ag._brawlDashCD = Math.max(0, ag._brawlDashCD - dt);
         if ((ag._brawlDashT || 0) > 0) ag._brawlDashT = Math.max(0, ag._brawlDashT - dt);
         if ((ag._brawlInvulnT || 0) > 0) ag._brawlInvulnT = Math.max(0, ag._brawlInvulnT - dt);
+        if ((ag._bioSlowT || 0) > 0) ag._bioSlowT = Math.max(0, ag._bioSlowT - dt);
+        if ((ag._bioThrowT || 0) > 0) ag._bioThrowT = Math.max(0, ag._bioThrowT - dt);
       }
       G.brawlSupplyT = (G.brawlSupplyT == null ? supInt : G.brawlSupplyT - dt);
       if (G.brawlSupplyT <= 0) {
         G.brawlSupplyT = supInt;
         const supEvo = (G.brawlElapsed >= supEvoHighAt - 1e-6) ? supEvoHigh : supEvoDef;
         brawlSupplyTopUp(G.brawlSupplies, supTotal, supEvo);
-        if (!G.simMode) toast('全图物资刷新：场上共 ' + G.brawlSupplies.length + ' 个补给箱（每个舱室至少 1 个 · 本批每箱 +' + supEvo + ' 进化进度）');
+        if (!G.simMode) toast('全图物资刷新：场上共 ' + G.brawlSupplies.length + ' 个补给箱（每个舱室至少 1 个 · ' + (G.bioMode ? ('本批每箱僵尸进化 +' + supEvo) : ('本批每箱 +' + supEvo + ' 进化进度')) + '）');
       }
       for (let si = G.brawlSupplies.length - 1; si >= 0; si--) {
         const sc = G.brawlSupplies[si];
@@ -343,7 +610,20 @@
           G.brawlSupplies.splice(si, 1);
           G.fx.push({ type: 'heal', x: sc.x, y: sc.y, t: 0.7, dur: 0.7 });
           const gain = Math.max(1, (sc.evo == null ? 1 : (sc.evo | 0)));
-          if (!picker.alien) {
+          if (!picker.alien && G.bioMode) {
+            /* 生化人类（玩家/AI 同规则）：弹药箱 = 步枪弹匣+备弹回满（20/60）、手枪回满、三栏投掷物补满各 1；
+               不再提供人类进化进度，全部技能冷却照常刷新。 */
+            const _econB = global.SKWeaponEcon;
+            let _refill = { ammo: 0, throws: 0 };
+            if (_econB && typeof _econB.refillBioHuman === 'function') _refill = _econB.refillBioHuman(G, picker);
+            else {
+              picker._rifleMag = 20; picker._rifleReserve = 60; picker._pistolAmmo = 4;
+              picker._throwBag = { grenade: 1, molotov: 1, smoke: 1 }; picker._nadeAmmo = 3;
+            }
+            if (picker === G.me && !G.spectMode) {
+              toast('拾取物资 · 全部技能冷却已刷新' + eHealTag + ' · 步枪与三栏投掷物已回满（' + (picker._rifleMag | 0) + '/' + (picker._rifleReserve | 0) + '）');
+            }
+          } else if (!picker.alien) {
             const _econP = global.SKWeaponEcon;
             const _ammoGain = (_econP && typeof _econP.pickupAmmoPack === 'function')
               ? (_econP.pickupAmmoPack(G, picker) | 0)
@@ -352,14 +632,7 @@
               ? (' · 步枪备弹 +' + _ammoGain + '（' + (picker._rifleMag | 0) + '/' + (picker._rifleReserve | 0) + '）· 手枪已满')
               : (' · 子弹已回满（' + picker.bullet + '/' + _brawlHumanBulletMax(picker) + '）');
             if (!_econP) picker.bullet = _brawlHumanBulletMax(picker);
-            if (G.bioMode) {
-              brawlHumanEvoGain(picker, gain);
-              if (picker === G.me && !G.spectMode) {
-                const B = SKSanity.BIO || {};
-                const n3 = B.evoNeed3 || 9;
-                toast('拾取物资 · 全部技能冷却已刷新' + eHealTag + _ammoTag + ' · 生化进化进度 ' + Math.min(n3, picker._brawlEvo | 0) + '/' + n3 + (gain > 1 ? ('（+' + gain + '）') : ''));
-              }
-            } else if (!picker._brawlEvoDone) {
+            if (!picker._brawlEvoDone) {
               const crossed = brawlHumanEvoGain(picker, gain);
               if (picker === G.me && !G.spectMode) {
                 const bits = [];
@@ -406,21 +679,37 @@
         if (G.bioInfectT <= 0) {
           G.bioInfected = true;
           const zeroSet = new Set(G.bioZeroSet || []);
-          const infR = (SKSanity.BIO && SKSanity.BIO.infectStartR) || 2.2;
+          const _BIOB = SKSanity.BIO || {};
           for (const ag of G.agents) {
             if (zeroSet.has(ag.i)) {
-              ag._bioMother = true;
               bioInfectVictim(null, ag, 0);
             }
           }
-          const zeros = G.agents.filter(ag => ag.alien);
-          for (const z of zeros) {
-            for (const h of G.agents) {
-              if (h.alien || !h.alive) continue;
-              if (Math.hypot(h.x - z.x, h.y - z.y) <= infR) bioInfectVictim(z, h, Math.atan2(h.y - z.y, h.x - z.x));
-            }
+          /* 2026-12-28：初始 3 僵尸 = 1 个三档母体 + 2 个一档（直接按进化阈值赋予初始档位）。
+             移除旧版爆发瞬间 infectStartR 邻近自动感染，保证开局严格为 12 人类 + 3 僵尸，
+             母体档位精确停在 evo=8（不会因开局白捡感染跳到 9）。 */
+          const zeros = [];
+          for (const ag of G.agents) {
+            if (zeroSet.has(ag.i)) zeros.push(ag);
           }
-          if (!G.simMode) banner('生化爆发！初始僵尸已感染周围人员，活下去！', 4.5);
+          if (!zeros.length) {
+            for (const ag of G.agents) if (ag.alien && zeros.length < 3) zeros.push(ag);
+          }
+          const n3 = _BIOB.zombieEvoNeed3 || 8, n1 = _BIOB.zombieEvoNeed1 || 2;
+          zeros.forEach((ag, zi) => {
+            ag._brawlEvo = (zi === 0) ? n3 : n1;
+            ag._bioMother = (zi === 0);
+            ag._brawlHpMax = _bioZombieHpMax(ag);
+            ag._brawlHp = ag._brawlHpMax;
+            ag._brawlThrowCD = 0; ag._brawlDashCD = 0; ag._brawlDashT = 0;
+            ag._bioSlowT = 0; ag._bioSlowPct = 0;
+          });
+          /* 积分效率基准：爆发后仍为人类的人数（正常 12；之后每死亡/感染 1 人 +20%，10 人封顶 ×3）。
+             放在初始 3 僵尸转化之后统计，保证开局不白给加成。 */
+          let _humanBase = 0;
+          for (const ag of G.agents) if (!ag.alien) _humanBase++;
+          G.bioHumanBase = _humanBase;
+          if (!G.simMode) banner('生化爆发！三档母体携两员一档僵尸来袭，活下去！', 4.5);
         }
       }
       for (const a of G.agents) {
@@ -513,6 +802,38 @@
         for (let i = G.thrownKnives.length - 1; i >= 0; i--) {
           const tk = G.thrownKnives[i];
           tk.t -= dt;
+          /* 三档僵尸：飞刀小幅追踪（仅追有视线、未被烟雾遮挡的近处人类，限速转向） */
+          if (G.bioMode) {
+            const B = SKSanity.BIO || {};
+            const ow = G.agents[tk.owner];
+            if (ow && ow.alien && (ow._brawlEvo | 0) >= (B.zombieEvoNeed3 || 8)) {
+              const range = B.zombieEvo3HomingRange != null ? B.zombieEvo3HomingRange : 8;
+              const turn = (B.zombieEvo3HomingTurn != null ? B.zombieEvo3HomingTurn : 2.0) * dt;
+              let bestH = null, bestD = range;
+              for (const h of G.agents) {
+                if (h.alien || !h.alive || h.downed) continue;
+                const dd = Math.hypot(h.x - tk.x, h.y - tk.y);
+                if (dd > bestD) continue;
+                if (coverBlocksRay && coverBlocksRay(tk.x, tk.y, h.x, h.y)) continue;
+                if (bioSmokeBlocks(tk.x, tk.y, h.x, h.y)) continue;
+                if (!losNow(tk.x, tk.y, h.x, h.y)) continue;
+                bestD = dd; bestH = h;
+              }
+              if (bestH) {
+                const want = Math.atan2(bestH.y - tk.y, bestH.x - tk.x);
+                let dA = want - tk.ang;
+                while (dA > Math.PI) dA -= Math.PI * 2;
+                while (dA < -Math.PI) dA += Math.PI * 2;
+                const step = Math.max(-turn, Math.min(turn, dA));
+                if (Math.abs(step) > 1e-5) {
+                  tk.ang += step;
+                  const spd = Math.hypot(tk.vx, tk.vy) || ((SKSanity.BRAWL && SKSanity.BRAWL.knifeThrowSpeed) || 16);
+                  tk.vx = Math.cos(tk.ang) * spd;
+                  tk.vy = Math.sin(tk.ang) * spd;
+                }
+              }
+            }
+          }
           const nx = tk.x + tk.vx * dt, ny = tk.y + tk.vy * dt;
           const hitWall = !free(nx, ny) || doorBlockedSegment(tk.x, tk.y, nx, ny) || (coverBlocksRay && coverBlocksRay(tk.x, tk.y, nx, ny));
           if (tk.t <= 0 || hitWall) {
@@ -537,104 +858,20 @@
         G.bullets = (G.bullets || []).concat(G.brawlBullets);
         G.brawlBullets = [];
       }
-      if (G.bioMode) {
-        G.bioNadeBlasts = G.bioNadeBlasts || [];
-        for (let bi = G.bioNadeBlasts.length - 1; bi >= 0; bi--) {
-          G.bioNadeBlasts[bi].t -= dt;
-          if (G.bioNadeBlasts[bi].t <= 0) G.bioNadeBlasts.splice(bi, 1);
-        }
-        G.bioGrenades = G.bioGrenades || [];
-        for (let gi = G.bioGrenades.length - 1; gi >= 0; gi--) {
-          const gr = G.bioGrenades[gi];
-          if (gr.phase === 'flight') {
-            gr.flightT += dt;
-            gr.t = gr.flightT;
-            const p = Math.min(1, gr.flightT / Math.max(0.05, gr.flightDur));
-            gr.x = gr.sx + (gr.tx - gr.sx) * p;
-            gr.y = gr.sy + (gr.ty - gr.sy) * p;
-            if (p >= 1) gr.phase = 'fuse';
-            continue;
-          }
-          gr.fuseT -= dt;
-          if (gr.fuseT <= 0) {
-            const B = SKSanity.BIO || {};
-            const rad = gr.radius || B.ultGrenadeRadius || 3.0;
-            const maxDmg = (B.ultGrenadeMaxDmg != null) ? B.ultGrenadeMaxDmg : 200;
-            const minDmg = (B.ultGrenadeMinDmg != null) ? B.ultGrenadeMinDmg : 50;
-            const ownerA = G.agents[gr.owner];
-            G.bioNadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: rad * 0.52, t: 0.65, dur: 0.65, alien: false });
-            if (!G.simMode && playerAudibleAt(gr.tx, gr.ty, SKSanity.SOUND.shotR, true)) {
-              if (SND.explode) SND.explode(SND.volAt(gr.tx, gr.ty, 0.9));
-              else if (SND.shot) SND.shot(SND.volAt(gr.tx, gr.ty, 0.9));
-            }
-            if (!G.spectMode && G.me) {
-              const dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
-              if (dMe <= 10) {
-                const sAtt = Math.max(0.25, 1 - dMe / 10);
-                G._shakeDur = Math.max(G._shakeDur || 0.22, 0.24 * sAtt);
-                G._shakeT = Math.max(G._shakeT || 0, 0.24 * sAtt);
-                G._shakeMag = Math.max(G._shakeMag || 0, 5.2 * sAtt);
-              }
-            }
-            const SC = SKSanity.SCORE || {};
-            for (const z of G.agents) {
-              if (!z.alien || !z.alive || z.downed) continue;
-              const dist = Math.hypot(z.x - gr.tx, z.y - gr.ty);
-              if (dist > rad) continue;
-              if (!G.spectMode && z === G.me && G.dev) {
-                G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.5, dur: 0.5 });
-                toast('DEV 无敌：免疫手雷伤害');
-                continue;
-              }
-              const tRatio = Math.min(1, Math.max(0, dist / Math.max(0.01, rad)));
-              const dmg = Math.round(maxDmg - (maxDmg - minDmg) * tRatio);
-              const zAng = Math.atan2(z.y - gr.ty, z.x - gr.tx);
-              G.fx.push({ type: 'blood', x: z.x, y: z.y, t: 0.75, dur: 0.75, ang: zAng });
-              if ((z._brawlShield | 0) > 0) {
-                z._brawlShield = (z._brawlShield | 0) - 1;
-                if (ownerA) addStat(ownerA, SC.dmg || 2, 'dmg', 100);
-                G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.7, dur: 0.7 });
-                if (triggerHitFeedback) triggerHitFeedback(z, zAng, { shield: true, text: '护盾抵挡', knockDist: 0.35, knockDur: 0.16 });
-              } else {
-                const zMax = z._brawlHpMax || (B.hpBase || 100);
-                const zRes = SKSanity.hpDamage(z._brawlHp == null ? zMax : z._brawlHp, dmg, zMax);
-                z._brawlHp = zRes.hp;
-                const dPts = Math.max(1, Math.round(zRes.dealt / (SC.dmgUnit || 34)) * (SC.dmg || 2));
-                if (!zRes.dead) {
-                  if (ownerA) addStat(ownerA, dPts, 'dmg', zRes.dealt);
-                  if (triggerHitFeedback) triggerHitFeedback(z, zAng, { dmg: zRes.dealt, knockDist: 0.55, knockDur: 0.22 });
-                } else {
-                  z.downed = true; z.downAt = G.t; z.woundCause = 'grenade'; z.killedBy = ownerA ? ownerA.i : null;
-                  if (ownerA) {
-                    addStat(ownerA, dPts + (SC.killAlien || 6), 'dmg', zRes.dealt);
-                    addStat(ownerA, 0, 'k', 1);
-                    if (pushKillFeed) pushKillFeed(ownerA, z, 'grenade', dPts + (SC.killAlien || 6));
-                  }
-                  addStat(z, 0, 'd', 1);
-                  _bioZombieEvoGain(z, 1);
-                  G.brawlKills = (G.brawlKills | 0) + 1;
-                  if (triggerHitFeedback) triggerHitFeedback(z, zAng, { lethal: true, dmg: zRes.dealt });
-                  if (applyKnockback) applyKnockback(z, zAng, 0.55, 0.22);
-                }
-              }
-            }
-            G.bioGrenades.splice(gi, 1);
-          }
-        }
-      }
+      if (G.bioMode) tickBioThrowables(dt);
       if (G.bioMode && G.bioInfected) {
         const ultN = (SKSanity.BIO && SKSanity.BIO.ultHumanCount) || 2;
         if (aliveHumans > 0 && aliveHumans <= ultN) {
           let anyNew = false;
           const B = SKSanity.BIO || {};
           const heroMag = B.ultRifleMagMax || 30;
-          const heroRel = B.ultRifleReloadSec || 2.0;
+          const heroRel = B.ultRifleReloadSec || 1.5;
           for (const h of G.agents) {
             if (h.alien || !h.alive || h.downed || h._brawlUlt) continue;
             h._brawlUlt = true;
             h._bioWasHero = true;
             addStat(h, (SKSanity.SCORE && SKSanity.SCORE.ult) || 5, 'ult', 1);
-            h._brawlHpMax = B.ultHpMax || 500;
+            h._brawlHpMax = B.ultHpMax || 1000;
             h._brawlHp = h._brawlHpMax;
             h._brawlUltSlashCD = 0; h._brawlBurstCD = 0; h._brawlBurst = null;
             h._bioHeroNadeCD = 0;
@@ -647,7 +884,7 @@
           }
           if (anyNew && !G.bioUltShown) {
             G.bioUltShown = true;
-            if (!G.simMode) banner('人类英雄降临！装备超级步枪（' + heroMag + '发/' + (B.ultRifleDmg || 25) + '伤/' + heroRel + 's换弹/无限备弹）· [G/2] 手雷（' + (B.ultGrenadeCD || 3) + 's冷却/' + (B.ultGrenadeMinDmg || 50) + '~' + (B.ultGrenadeMaxDmg || 200) + '伤）！', 5.0);
+            if (!G.simMode) banner('人类英雄降临！超级步枪（' + heroMag + '发/' + (B.ultRifleDmg || 40) + '伤/' + heroRel + 's换弹/无限备弹）· 生命 ' + (B.ultHpMax || 1000) + ' · [G/2] 手雷（' + (B.ultGrenadeCD || 3) + 's冷却/' + (B.ultGrenadeMinDmg || 100) + '~' + (B.ultGrenadeMaxDmg || 205) + '伤/减速' + Math.round((B.ultGrenadeSlowPct != null ? B.ultGrenadeSlowPct : 0.5) * 100) + '%·' + (B.ultGrenadeSlowSec || 2) + 's）！', 5.0);
           }
         }
       }
@@ -727,6 +964,34 @@
       }
     }
 
+    function bioAiTryThrow(a, tgt, bd) {
+      const G = getG();
+      if (!G || !G.bioMode || !a || !tgt) return false;
+      if ((a._bioThrowT || 0) > 0) return false;
+      const bag = a._throwBag;
+      if (!bag) return false;
+      const hasG = (bag.grenade | 0) > 0, hasM = (bag.molotov | 0) > 0, hasS = (bag.smoke | 0) > 0;
+      if (!hasG && !hasM && !hasS) return false;
+      const hpMax = a._brawlHpMax || 100, hpNow = a._brawlHp == null ? hpMax : a._brawlHp;
+      let tType = null, tx = tgt.x, ty = tgt.y;
+      if (hasS && bd <= 6.5 && hpNow < hpMax * 0.65 && Math.random() < 0.45) {
+        tType = 'smoke';
+        tx = a.x + (tgt.x - a.x) * 0.35;
+        ty = a.y + (tgt.y - a.y) * 0.35;
+      } else if (hasG && bd >= 2.4 && bd <= 8.4 && (bd <= 5.2 || !hasM)) tType = 'grenade';
+      else if (hasM && bd >= 3.0 && bd <= 8.4) tType = 'molotov';
+      else if (hasG && bd >= 2.4 && bd <= 8.4) tType = 'grenade';
+      if (!tType && hasS && bd <= 6.5 && hpNow < hpMax) {
+        tType = 'smoke';
+        tx = a.x + (tgt.x - a.x) * 0.35;
+        ty = a.y + (tgt.y - a.y) * 0.35;
+      }
+      if (!tType) return false;
+      const ok = bioLaunchThrow(a, tType, tx, ty);
+      if (ok) a._bioThrowT = 1.4 + Math.random() * 1.0;
+      return ok;
+    }
+
     function brawlAiTick(a, dt) {
       const G = getG();
       if (!a || !a.alive || a.downed || a.detained || (a.stunT || 0) > 0) return;
@@ -747,6 +1012,7 @@
         for (const h of G.agents) {
           if (h.alien || !h.alive || h.downed) continue;
           if (G.brawlFog && !h._brawlUlt && !aiCanSee(a, h.x, h.y)) continue;
+          if (G.bioMode && bioSmokeBlocks(a.x, a.y, h.x, h.y)) continue;
           const d = Math.hypot(h.x - a.x, h.y - a.y);
           if (d < bd) { bd = d; tgt = h; }
         }
@@ -938,13 +1204,18 @@
               throwBioHeroGrenade(a, nearest.x, nearest.y);
             }
           }
+          if (G.bioMode && !a._brawlUlt && hasLosToNearest) bioAiTryThrow(a, nearest, bd);
+          /* 生化归一化：AI 与玩家同为武器原生射速（8 发/秒）。瞄准延迟只在换目标时累计一次，
+             不再每发清零（旧逻辑把人​类 AI 锁在 4 发/秒；人鬼大战保留旧手感，仅在生化启用新节拍）。 */
           if ((a.bullet | 0) > 0 && aligned) {
             if (a._brawlAimTgt !== nearest.i) { a._brawlAimTgt = nearest.i; a._brawlAimT = 0; }
             a._brawlAimT = justBackTurned ? Math.max(aimDelay, (a._brawlAimT || 0) + dt) : ((a._brawlAimT || 0) + dt);
             if (a._brawlAimT >= aimDelay) {
-              a._brawlAimT = 0;
+              a._brawlAimT = G.bioMode ? aimDelay : 0;
               fireShot(a, nearest);
             }
+          } else if (G.bioMode && hasLosToNearest && a._brawlAimTgt === nearest.i) {
+            a._brawlAimT = Math.min(aimDelay, (a._brawlAimT || 0) + dt);
           } else {
             a._brawlAimT = 0; a._brawlAimTgt = null;
           }
@@ -1042,7 +1313,10 @@
       _brawlAlienEvolved,
       brawlAlienDash,
       brawlTick,
-      brawlAiTick
+      brawlAiTick,
+      playerThrow: bioPlayerThrow,
+      bioLaunchThrow,
+      bioSmokeBlocks
     };
   }
 
@@ -1055,7 +1329,17 @@
       ready: function () { return !!_activeBrawlAiTick; },
       think: function (ctx, a, dt) { return _activeBrawlAiTick ? _activeBrawlAiTick(a, dt) : false; }
     };
+    var _bioAdapter = {
+      ready: function () { return !!_activeBrawlAiTick; },
+      think: function (ctx, a, dt) { return _activeBrawlAiTick ? _activeBrawlAiTick(a, dt) : false; },
+      /* 母体 tickWeaponEconAI 读取：声明生化人类走「补给包 + 三项升级」加权随机抽取（购买执行仍由母体/武器经济统一完成） */
+      econPolicy: function (ctx, a) {
+        var G = ctx && ctx.G;
+        if (!G || !G.bioMode) return null;
+        return { bioHumanShop: true };
+      }
+    };
     global.SKBotBase.registerModeAdapter('brawl', _brawlAdapter);
-    global.SKBotBase.registerModeAdapter('bio', _brawlAdapter);
+    global.SKBotBase.registerModeAdapter('bio', _bioAdapter);
   }
 })(window);

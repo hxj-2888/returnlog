@@ -74,6 +74,7 @@
     if (ctx.isSim()) return;
     const G = ctx.getG();
     if (!G) return;
+    const S = global.SKSanity || {};
     const M = ctx.M;
     const WIN_PTS = ctx.winPts;
     const GHOST_TASK_CAP = ctx.ghostTaskCap;
@@ -97,6 +98,30 @@
     /* 2026-12-22 热点争夺（control）：隐藏"维修 x/45"进度行与进度条（由模式自己的顶部 HUD 接管） */
     const hideProg = !!(extMeta && extMeta.hideProgress) || isBrawlLike;
     const hudRoot = document.getElementById('hud');
+    if (hudRoot) {
+      /* 左上角信息说明面板：仅推理模式（经典局 trio / 盲鬼局 classic，非教程/非沙盒）保留显示（用户裁定留后门），
+         其余所有模式（生化、人鬼大战、热点、爆破、护送等）一律隐藏；右下角状态框则全模式移除。 */
+      const isDeductHud = (G.mode === 'trio' || G.mode === 'classic')
+        && !G.brawlMode && !G.bioMode && !G.extMode && !G.tutorialMode && !G.designMode;
+      hudRoot.style.display = isDeductHud ? '' : 'none';
+    }
+    const bioVsEl = hudEl('bio-vs');
+    if (bioVsEl) {
+      const showBv = !!(G.bioMode && !G.designMode);
+      const disp = showBv ? 'flex' : 'none';
+      if (bioVsEl.style.display !== disp) bioVsEl.style.display = disp;
+      if (showBv) {
+        const hN = G.agents.filter(a => a && !a.alien && a.alive).length;
+        const zN = G.agents.filter(a => a && a.alien).length;
+        hudText('bio-vs-hum', hN);
+        hudText('bio-vs-zom', zN);
+        let subTxt = '';
+        if (!G.bioInfected) subTxt = '爆发倒计时 ' + Math.max(0, Math.ceil(G.bioInfectT || 0)) + 's';
+        else if (G.brawlEndless) subTxt = '无尽 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's';
+        else subTxt = '剩余 ' + Math.max(0, Math.ceil(G.brawlT != null ? G.brawlT : (G.brawlDur || 90))) + 's';
+        hudText('bio-vs-sub', subTxt);
+      }
+    }
     if (hudRoot) {
       const firstRow = hudRoot.firstElementChild;
       if (firstRow && firstRow.tagName === 'DIV' && !firstRow.id) firstRow.style.display = hideProg ? 'none' : '';
@@ -244,29 +269,46 @@
             + (!G.bioInfected ? ('感染倒计时 ' + Math.max(0, Math.ceil(G.bioInfectT || 0)) + 's') : (G.brawlEndless ? ('无尽 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's') : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')))
             + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/15 | '
             + (G.me.alien
-              ? ('僵尸 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1)
-                + (G.brawlFrenzy ? ' · 狂暴+20%' : '')
-                + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪')
-                + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '')
-                + ' · 进化 ' + Math.min(9, G.me._brawlEvo | 0) + '/9'
-                + ((G.me._brawlEvo | 0) >= 9 ? '（已满：血3·蓄力不减速）' : ((G.me._brawlEvo | 0) >= 6 ? '（下档9：血3·蓄力不减速）' : ((G.me._brawlEvo | 0) >= 3 ? '（下档6：血2·冷却-20%）' : '（下档3：移速+10%）'))))
+              ? (function () {
+                  const _BIO = S.BIO || {};
+                  const zn1 = _BIO.zombieEvoNeed1 || 2, zn2 = _BIO.zombieEvoNeed2 || 5, zn3 = _BIO.zombieEvoNeed3 || 8;
+                  const evo = G.me._brawlEvo | 0;
+                  const evoTxt = evo >= zn3 ? '（已满：300血·免控·命中回血·飞刀追踪）'
+                    : (evo >= zn2 ? ('（下档' + zn3 + '：300血·免控·命中回血·追踪）')
+                    : (evo >= zn1 ? ('（下档' + zn2 + '：200血·飞刀5s·冲刺10s·蓄力不减速）')
+                    : ('（下档' + zn1 + '：移速+10%·飞刀' + (_BIO.zombieEvo1KnifeSpeed || 20) + '格/秒）')));
+                  return '僵尸 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1)
+                    + (G.brawlFrenzy ? ' · 狂暴+20%' : '')
+                    + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪')
+                    + (((G.me._bioSlowT || 0) > 0) ? (' · 减速' + Math.ceil(G.me._bioSlowT) + 's') : '')
+                    + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '')
+                    + ' · 进化 ' + Math.min(zn3, evo) + '/' + zn3 + evoTxt;
+                })()
               : (G.me._brawlUlt
                 ? (function () {
                   const rRel = Math.max(0, G.me._rifleReloadT || 0);
                   const nCD = Math.max(0, G.me._bioHeroNadeCD || 0);
-                  return '人类英雄 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 500)
+                  const _BIO = S.BIO || {};
+                  return '人类英雄 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1000)
                     + ' · 超级步枪 ' + (rRel > 0 ? ('换弹 ' + rRel.toFixed(1) + 's') : ((G.me._rifleMag | 0) + '/∞'))
-                    + ' · 手雷[G/2] ' + (nCD > 0 ? (Math.ceil(nCD) + 's') : '就绪(50~200伤)');
+                    + ' · 手雷[G/2] ' + (nCD > 0 ? (Math.ceil(nCD) + 's') : ('就绪(' + (_BIO.ultGrenadeMinDmg || 100) + '~' + (_BIO.ultGrenadeMaxDmg || 205) + '伤·减速)'))
+                    + ' · 击杀回血 ' + Math.min(3, G.me._brawlKillProg | 0) + '/3';
                 })()
                 : (function () {
-                  const evo = G.me._brawlEvo | 0;
                   const econ0 = global.SKWeaponEcon;
                   const isR0 = !!(econ0 && econ0.isRifleMode && econ0.isRifleMode(G));
+                  const _bag = G.me._throwBag || {};
+                  const _upg = G.me._bioUpg || { dmg: 0, hp: 0, spd: 0 };
                   const bTxt = isR0
                     ? ((G.me._rifleMag | 0) + '/' + (G.me._rifleReserve | 0) + ' · 副' + (G.me._pistolAmmo | 0) + ' · 积分 ' + (G.me._credits | 0))
-                    : ((G.me.bullet | 0) + '/' + (evo >= 3 ? 2 : 1));
-                  const next = evo >= 9 ? '（已满：移速+20%·血2）' : (evo >= 6 ? '（下档9：移速+20%·血2）' : (evo >= 3 ? '（下档6：回血）' : '（下档3：强化）'));
-                  return '人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹药 ' + bTxt + ' · 进化 ' + Math.min(9, evo) + '/9' + next;
+                    : ((G.me.bullet | 0) + '/1');
+                  const cmul = (isR0 && econ0.getCreditMul) ? econ0.getCreditMul(G, G.me) : 1;
+                  return '人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹药 ' + bTxt
+                    + (cmul > 1.001 ? ('（积分×' + cmul.toFixed(1) + '）') : '')
+                    + ' · 投掷 雷' + (_bag.grenade | 0) + '/火' + (_bag.molotov | 0) + '/烟' + (_bag.smoke | 0)
+                    + ' · 升级 伤' + (_upg.dmg | 0) + '/2 血' + (_upg.hp | 0) + '/2 速' + (_upg.spd | 0) + '/2'
+                    + ' · 击杀回血 ' + Math.min(3, G.me._brawlKillProg | 0) + '/3'
+                    + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '');
                 })())))
           : (G.brawlMode ? ('人鬼大战 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+20%·管道无冷却' : '内鬼 · 无限复活·出刀冷却1.5s') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：血量上限+1·飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：血量上限+1）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 步枪 ' + (G.me._rifleMag | 0) + '/' + (G.me._rifleReserve | 0) + ' · 副枪 ' + (G.me._pistolAmmo | 0) + ' · 积分 ' + (G.me._credits | 0) + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? '已满' : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+40%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+20%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
         (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.extMode === 'demolition'
@@ -425,7 +467,7 @@
         hpPips.style.display = '';
       }
     } else {
-      const stLbl = me.alien ? '内鬼' : '人类';
+      const stLbl = me.alien ? (G.bioMode ? '僵尸' : '内鬼') : '人类';
       const stVal = !me.alive ? '幽灵' : (me.downed ? '濒死' : (me.detained ? '被擒' : '存活'));
       if (hpLbl && hpLbl.textContent !== stLbl) hpLbl.textContent = stLbl;
       if (hpVal) {
@@ -493,7 +535,7 @@
         count: rMag + '/' + rRes
       });
       slots.push({
-        id: 'pistol', key: '2', label: '手枪', icon: 'pistol', img: 'assets/ui/pistol-icon.webp',
+        id: 'pistol', key: '2', label: '手枪', icon: 'pistol', img: 'assets/icon-gun.webp',
         cd: 0, cdMax: 1,
         state: !aliveReady ? 'empty' : (pAmmo > 0 ? 'ready' : 'empty'),
         active: activeW === 2,
@@ -564,7 +606,7 @@
       const BIO = S.BIO || {};
       const rMag = me._rifleMag | 0;
       const rRelT = Math.max(0, me._rifleReloadT || 0);
-      const rRelDur = Math.max(0.1, me._rifleReloadDur || BIO.ultRifleReloadSec || 2.0);
+      const rRelDur = Math.max(0.1, me._rifleReloadDur || BIO.ultRifleReloadSec || 1.5);
       const nadeCD = Math.max(0, me._bioHeroNadeCD || 0);
       const nadeMax = Math.max(0.1, BIO.ultGrenadeCD || 3.0);
       const activeW = (me._activeSlot === 2) ? 2 : 1;
@@ -685,7 +727,8 @@
     /* 3. 试点模式右侧：积分余额与一键快捷兑换微按钮（仅 isShopEnabled 模式显示；护送模式彻底隐藏） */
     const econSep = hudEl('tac-econ-sep');
     const econBox = hudEl('tac-econ');
-    const showShopUi = !!(useRifleHud && isShopOn);
+    const allowShopAgent = !(econ && typeof econ.isAgentShopAllowed === 'function') || econ.isAgentShopAllowed(G, me);
+    const showShopUi = !!(useRifleHud && isShopOn && allowShopAgent);
     if (econSep) econSep.classList.toggle('hide', !showShopUi);
     if (econBox) econBox.classList.toggle('hide', !showShopUi);
     if (showShopUi) {
@@ -699,14 +742,52 @@
       const btnsWrap = hudEl('tac-econ-btns');
       if (btnsWrap) {
         const btnList = btnsWrap.children;
-        for (let bi = 0; bi < btnList.length; bi++) {
-          const bEl = btnList[bi];
-          const bType = bEl.getAttribute('data-buy');
-          const cost = bType === 'ammo' ? ammoCost : throwCost;
-          const fullAmmo = (bType === 'ammo') && ((me._rifleReserve | 0) >= rResMax);
-          const canBuy = aliveReady && credits >= cost && !fullAmmo;
-          bEl.disabled = !canBuy;
-          bEl.classList.toggle('can-buy', canBuy);
+        if (G.bioMode && econ && typeof econ.buyBioBundle === 'function') {
+          /* 生化商城：Z 补给包 50 / X 伤害 100 / C 血量 100 / V 移速 100（点击复用 SKV3.quickBuy） */
+          const bCfg = (S.WEAPON_ECON && S.WEAPON_ECON.bio) || {};
+          const upgCost = bCfg.upgCost != null ? bCfg.upgCost : 100;
+          const bundleCost = bCfg.bundleCost != null ? bCfg.bundleCost : 50;
+          const upgMax = bCfg.upgMax != null ? bCfg.upgMax : 2;
+          const bMax = bCfg.reserveMax || 60, mMax = bCfg.magMax || 20;
+          const upg = me._bioUpg || {};
+          const bag = me._throwBag || {};
+          const bagMiss = ['grenade', 'molotov', 'smoke'].some(k => (bag[k] | 0) < 1);
+          const bundleFull = (me._rifleReserve | 0) >= bMax && (me._rifleMag | 0) >= mMax && !bagMiss;
+          const defs = [
+            { buy: 'ammo', label: '[Z]补给 ' + bundleCost, title: '按 Z 购买补给包：备弹 +20 并补满三栏投掷物（' + bundleCost + ' 积分）', cost: bundleCost, maxed: bundleFull },
+            { buy: 'upgDmg', label: '[X]伤害 ' + upgCost + ((upg.dmg | 0) >= upgMax ? ' 满' : ''), title: '按 X 强化伤害：单发 +' + (bCfg.upgDmg || 5) + '（' + upgCost + ' 积分，上限 ' + upgMax + ' 次）', cost: upgCost, maxed: (upg.dmg | 0) >= upgMax },
+            { buy: 'upgHp', label: '[C]血量 ' + upgCost + ((upg.hp | 0) >= upgMax ? ' 满' : ''), title: '按 C 强化血量：上限 +' + (bCfg.upgHp || 60) + '（' + upgCost + ' 积分，上限 ' + upgMax + ' 次）', cost: upgCost, maxed: (upg.hp | 0) >= upgMax },
+            { buy: 'upgSpd', label: '[V]移速 ' + upgCost + ((upg.spd | 0) >= upgMax ? ' 满' : ''), title: '按 V 强化移速：移速 +10%（' + upgCost + ' 积分，上限 ' + upgMax + ' 次）', cost: upgCost, maxed: (upg.spd | 0) >= upgMax }
+          ];
+          for (let bi = 0; bi < btnList.length && bi < defs.length; bi++) {
+            const bEl = btnList[bi], d = defs[bi];
+            if (bEl.getAttribute('data-buy') !== d.buy) bEl.setAttribute('data-buy', d.buy);
+            if (bEl.textContent !== d.label) bEl.textContent = d.label;
+            if (bEl.title !== d.title) bEl.title = d.title;
+            const canBuy = aliveReady && credits >= d.cost && !d.maxed;
+            bEl.disabled = !canBuy;
+            bEl.classList.toggle('can-buy', canBuy);
+          }
+        } else {
+          const defs = [
+            { buy: 'ammo', label: '[Z]+10弹 ' + ammoCost, title: '按 Z 兑换 +10 发步枪备弹' },
+            { buy: 'grenade', label: '[X]雷 ' + throwCost, title: '按 X 兑换手雷' },
+            { buy: 'molotov', label: '[C]火 ' + throwCost, title: '按 C 兑换燃烧弹' },
+            { buy: 'smoke', label: '[V]烟 ' + throwCost, title: '按 V 兑换烟雾弹' }
+          ];
+          for (let bi = 0; bi < btnList.length; bi++) {
+            const bEl = btnList[bi];
+            const d = defs[bi] || { buy: bEl.getAttribute('data-buy'), label: bEl.textContent, title: bEl.title };
+            if (bEl.getAttribute('data-buy') !== d.buy) bEl.setAttribute('data-buy', d.buy);
+            if (bEl.textContent !== d.label) bEl.textContent = d.label;
+            if (bEl.title !== d.title) bEl.title = d.title;
+            const bType = d.buy;
+            const cost = bType === 'ammo' ? ammoCost : throwCost;
+            const fullAmmo = (bType === 'ammo') && ((me._rifleReserve | 0) >= rResMax);
+            const canBuy = aliveReady && credits >= cost && !fullAmmo;
+            bEl.disabled = !canBuy;
+            bEl.classList.toggle('can-buy', canBuy);
+          }
         }
       }
     }

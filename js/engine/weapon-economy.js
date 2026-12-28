@@ -50,6 +50,21 @@
       ammoGain: 10,
       throwCost: 50,
     },
+    bio: {
+      magMax: 20,
+      reserveStart: 60,
+      reserveMax: 60,
+      bundleCost: 50,
+      bundleAmmo: 20,
+      upgCost: 100,
+      upgMax: 2,
+      upgDmg: 5,
+      upgHp: 60,
+      upgSpd: 0.10,
+      baselineHumans: 12,
+      creditPerDeath: 0.20,
+      creditMaxDeaths: 10,
+    },
   };
 
   var VALID_THROWS = { grenade: true, molotov: true, smoke: true };
@@ -62,6 +77,7 @@
       rifle: Object.assign({}, DEFAULT_CFG.rifle, src.rifle || {}),
       pistol: Object.assign({}, DEFAULT_CFG.pistol, src.pistol || {}),
       shop: Object.assign({}, DEFAULT_CFG.shop, src.shop || {}),
+      bio: Object.assign({}, DEFAULT_CFG.bio, src.bio || {}),
     };
   }
 
@@ -75,19 +91,59 @@
       var B = (global.SKSanity && global.SKSanity.BIO) || {};
       return {
         magMax: B.ultRifleMagMax || 30,
-        dmg: B.ultRifleDmg || 25,
-        reloadSec: B.ultRifleReloadSec || 2.0,
+        dmg: B.ultRifleDmg || 40,
+        reloadSec: B.ultRifleReloadSec || 1.5,
         fireInterval: cfg.rifle.fireInterval,
         infiniteReserve: true,
       };
     }
+    var bioDmgBonus = 0;
+    if (G && G.bioMode && a && !a.alien && a._bioUpg) {
+      bioDmgBonus = (a._bioUpg.dmg | 0) * cfg.bio.upgDmg;
+    }
     return {
       magMax: cfg.rifle.magMax,
-      dmg: cfg.rifle.dmg,
+      dmg: cfg.rifle.dmg + bioDmgBonus,
       reloadSec: cfg.rifle.reloadSec,
       fireInterval: cfg.rifle.fireInterval,
       infiniteReserve: false,
     };
+  }
+
+  /* 生化备弹上限 60（总弹 80 = 20 弹匣 + 60 备弹）；其余模式仍用 80 */
+  function getReserveMax(G) {
+    var cfg = getConfig();
+    if (G && G.bioMode) return cfg.bio.reserveMax;
+    return cfg.rifle.reserveMax;
+  }
+
+  /* 生化僵尸屏蔽商城（玩家与 AI 同判据）；其余模式不按角色拦截 */
+  function isAgentShopAllowed(G, a) {
+    if (G && G.bioMode && a && a.alien) return false;
+    return true;
+  }
+
+  function getBioUpg(a) {
+    if (!a) return { dmg: 0, hp: 0, spd: 0 };
+    if (!a._bioUpg || typeof a._bioUpg !== 'object') a._bioUpg = { dmg: 0, hp: 0, spd: 0 };
+    return a._bioUpg;
+  }
+
+  /* 生化积分效率：基准 12 名人类，每死亡 1 人 +20%，最多 10 人计 = +200%（×3） */
+  function getCreditMul(G, a) {
+    if (!G || !G.bioMode || !a || a.alien) return 1;
+    var cfg = getConfig();
+    var base = cfg.bio.baselineHumans || 12;
+    if (G.bioHumanBase != null) base = G.bioHumanBase;
+    var alive = 0;
+    if (Array.isArray(G.agents)) {
+      for (var i = 0; i < G.agents.length; i++) {
+        var ag = G.agents[i];
+        if (ag && !ag.alien && ag.alive && !ag.downed) alive++;
+      }
+    }
+    var dead = Math.max(0, Math.min(cfg.bio.creditMaxDeaths || 10, base - alive));
+    return 1 + (cfg.bio.creditPerDeath || 0.2) * dead;
   }
 
   function isRifleMode(G) {
@@ -113,10 +169,16 @@
     if (!a || !isRifleMode(G)) return false;
     var cfg = getConfig();
     var resetCredits = !!(opts && opts.resetCredits);
+    var isBioHuman = !!(G.bioMode && !a.alien);
     a._weaponSlot = 1;
     a._activeSlot = 1;
-    a._rifleMag = cfg.rifle.magMax;
-    a._rifleReserve = cfg.rifle.reserveStart;
+    if (isBioHuman) {
+      a._rifleMag = cfg.bio.magMax;
+      a._rifleReserve = cfg.bio.reserveStart;
+    } else {
+      a._rifleMag = cfg.rifle.magMax;
+      a._rifleReserve = cfg.rifle.reserveStart;
+    }
     a._rifleReloadT = 0;
     a._rifleReloadDur = cfg.rifle.reloadSec;
     a._pistolAmmo = cfg.pistol.startAmmo;
@@ -125,8 +187,16 @@
     a._scatterPunch = 0;
     a._credits = resetCredits ? 0 : Math.max(0, Math.round(a._credits || 0));
     a._creditsEarned = resetCredits ? 0 : Math.max(0, Math.round(a._creditsEarned || 0));
-    if (!a._throwBag || typeof a._throwBag !== 'object') {
+    if (isBioHuman) {
+      /* 生化人类：开局三栏投掷物各 1 颗满装（玩家与 AI 同规则） */
+      a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
+      a._nadeAmmo = 3;
+      a._throwType = a._throwType || 'grenade';
+    } else if (!a._throwBag || typeof a._throwBag !== 'object') {
       a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
+    }
+    if (G.bioMode && !a.alien && (!a._bioUpg || typeof a._bioUpg !== 'object')) {
+      a._bioUpg = { dmg: 0, hp: 0, spd: 0 };
     }
     a.bullet = a._rifleMag;
     return true;
@@ -231,6 +301,8 @@
     }
     if ((a._fireCD || 0) > 0) {
       a._fireCD = Math.max(0, a._fireCD - d);
+      /* 浮点残差（如 0.125-10×0.0125 ≈ 1.7e-17）归零，避免卡掉下一发节拍 */
+      if (a._fireCD < 1e-6) a._fireCD = 0;
     }
     /* 动态散布随时间回缩至 defaultScatter（借鉴 Duckov ItemAgent_Gun.ScatterRecover） */
     var profS = getBallisticProfile(G, a);
@@ -372,8 +444,9 @@
       return 0;
     }
     var cfg = getConfig();
+    var rMax = getReserveMax(G);
     var rBefore = Math.max(0, a._rifleReserve | 0);
-    var rAfter = Math.min(cfg.rifle.reserveMax, rBefore + cfg.rifle.ammoPackGain);
+    var rAfter = Math.min(rMax, rBefore + cfg.rifle.ammoPackGain);
     a._rifleReserve = rAfter;
     var gained = rAfter - rBefore;
 
@@ -396,7 +469,7 @@
     var pts = Number(basePts) || 0;
     if (pts <= 0) return 0;
     var cfg = getConfig();
-    var delta = Math.round(pts * (cfg.shop.scoreMul || 3));
+    var delta = Math.round(pts * (cfg.shop.scoreMul || 3) * getCreditMul(G, a));
     if (delta <= 0) return 0;
     a._credits = Math.max(0, Math.round(a._credits || 0)) + delta;
     a._creditsEarned = Math.max(0, Math.round(a._creditsEarned || 0)) + delta;
@@ -409,21 +482,22 @@
     if (a && isRifleMode(G) && !isShopEnabled(G)) {
       return { ok: false, reason: 'shop_disabled', gained: 0, credits: curCredits };
     }
-    if (!a || !isShopEnabled(G) || !a.alive || a.downed || a.detained) {
+    if (!a || !isShopEnabled(G) || !isAgentShopAllowed(G, a) || !a.alive || a.downed || a.detained) {
       return { ok: false, reason: 'invalid', gained: 0, credits: curCredits };
     }
     var cfg = getConfig();
+    var rMax = getReserveMax(G);
     var cost = cfg.shop.ammoCost;
     if (curCredits < cost) {
       return { ok: false, reason: 'no_credits', gained: 0, credits: curCredits };
     }
     var rBefore = Math.max(0, a._rifleReserve | 0);
     var mBefore = Math.max(0, a._rifleMag | 0);
-    if (rBefore >= cfg.rifle.reserveMax && mBefore >= cfg.rifle.magMax) {
+    if (rBefore >= rMax && mBefore >= cfg.rifle.magMax) {
       return { ok: false, reason: 'full', gained: 0, credits: curCredits };
     }
     var gainWant = cfg.shop.ammoGain;
-    var rAfter = Math.min(cfg.rifle.reserveMax, rBefore + gainWant);
+    var rAfter = Math.min(rMax, rBefore + gainWant);
     var gained = rAfter - rBefore;
     a._rifleReserve = rAfter;
     if (gained < gainWant && mBefore < cfg.rifle.magMax) {
@@ -447,7 +521,7 @@
     if (a && isRifleMode(G) && !isShopEnabled(G)) {
       return { ok: false, reason: 'shop_disabled', type: type, credits: curCredits };
     }
-    if (!a || !isShopEnabled(G) || !a.alive || a.downed || a.detained) {
+    if (!a || !isShopEnabled(G) || !isAgentShopAllowed(G, a) || !a.alive || a.downed || a.detained) {
       return { ok: false, reason: 'invalid', type: type, credits: curCredits };
     }
     var cfg = getConfig();
@@ -475,6 +549,93 @@
     };
   }
 
+  /* 生化人类：弹药箱拾取回满（步枪 20+60、手枪 4、三栏投掷物各 1） */
+  function refillBioHuman(G, a) {
+    if (!a || !isRifleMode(G) || !G.bioMode || a.alien) return { ammo: 0, throws: 0 };
+    var cfg = getConfig();
+    if (isBioHero(G, a)) {
+      /* 英雄：超级步枪保持无限备弹、弹匣回满 */
+      var heroB = (global.SKSanity && global.SKSanity.BIO) || {};
+      a._rifleMag = heroB.ultRifleMagMax || 30;
+      a._rifleReserve = 9999;
+      a._rifleReloadT = 0;
+      syncLegacyAmmo(G, a);
+      return { ammo: 0, throws: 0 };
+    }
+    var mBefore = a._rifleMag | 0, rBefore = a._rifleReserve | 0, pBefore = a._pistolAmmo | 0;
+    a._rifleMag = cfg.bio.magMax;
+    a._rifleReserve = cfg.bio.reserveMax;
+    a._pistolAmmo = cfg.pistol.magMax;
+    a._rifleReloadT = 0;
+    var bag = a._throwBag || (a._throwBag = { grenade: 0, molotov: 0, smoke: 0 });
+    var throwsGained = 0;
+    ['grenade', 'molotov', 'smoke'].forEach(function (k) {
+      var had = bag[k] | 0;
+      bag[k] = 1;
+      if (had < 1) throwsGained += (1 - had);
+    });
+    a._nadeAmmo = 3;
+    a._throwType = a._throwType || 'grenade';
+    syncLegacyAmmo(G, a);
+    return { ammo: (cfg.bio.magMax - mBefore) + (cfg.bio.reserveMax - rBefore) + (cfg.pistol.magMax - pBefore), throws: throwsGained };
+  }
+
+  /* 生化补给包（Z）：50 分 = 备弹 +20（不足 20 溢出到弹匣）+ 三栏投掷物补满各 1 颗 */
+  function buyBioBundle(G, a) {
+    var curCredits = a ? Math.max(0, Math.round(a._credits || 0)) : 0;
+    if (!a || !isShopEnabled(G) || !isAgentShopAllowed(G, a) || !G.bioMode || !a.alive || a.downed || a.detained) {
+      return { ok: false, reason: 'invalid', gained: 0, credits: curCredits };
+    }
+    var cfg = getConfig();
+    var cost = cfg.bio.bundleCost;
+    if (curCredits < cost) return { ok: false, reason: 'no_credits', gained: 0, credits: curCredits };
+    var mBefore = a._rifleMag | 0, rBefore = a._rifleReserve | 0;
+    var bag = a._throwBag || (a._throwBag = { grenade: 0, molotov: 0, smoke: 0 });
+    var throwMissing = 0;
+    ['grenade', 'molotov', 'smoke'].forEach(function (k) { if ((bag[k] | 0) < 1) throwMissing += (1 - (bag[k] | 0)); });
+    if (rBefore >= cfg.bio.reserveMax && mBefore >= cfg.bio.magMax && throwMissing <= 0) {
+      return { ok: false, reason: 'full', gained: 0, credits: curCredits };
+    }
+    var want = cfg.bio.bundleAmmo;
+    var rAfter = Math.min(cfg.bio.reserveMax, rBefore + want);
+    var gained = rAfter - rBefore;
+    a._rifleReserve = rAfter;
+    if (gained < want && mBefore < cfg.bio.magMax) {
+      var mAfter = Math.min(cfg.bio.magMax, mBefore + (want - gained));
+      gained += (mAfter - mBefore);
+      a._rifleMag = mAfter;
+    }
+    ['grenade', 'molotov', 'smoke'].forEach(function (k) { bag[k] = 1; });
+    a._nadeAmmo = 3;
+    a._credits = curCredits - cost;
+    if ((a._rifleMag | 0) <= 0 && !(a._rifleReloadT > 0) && (a._rifleReserve | 0) > 0) startReload(G, a);
+    syncLegacyAmmo(G, a);
+    return { ok: true, gained: gained, throws: throwMissing, credits: a._credits };
+  }
+
+  /* 生化升级（X 伤害 / C 血量 / V 移速）：100 分/次，各上限 2 次 */
+  function buyUpgrade(G, a, key) {
+    var curCredits = a ? Math.max(0, Math.round(a._credits || 0)) : 0;
+    if (!a || !isShopEnabled(G) || !isAgentShopAllowed(G, a) || !G.bioMode || !a.alive || a.downed || a.detained) {
+      return { ok: false, reason: 'invalid', key: key, credits: curCredits };
+    }
+    if (key !== 'dmg' && key !== 'hp' && key !== 'spd') return { ok: false, reason: 'bad_key', key: key, credits: curCredits };
+    var cfg = getConfig();
+    var upg = getBioUpg(a);
+    var cost = cfg.bio.upgCost;
+    if ((upg[key] | 0) >= cfg.bio.upgMax) return { ok: false, reason: 'maxed', key: key, credits: curCredits };
+    if (curCredits < cost) return { ok: false, reason: 'no_credits', key: key, credits: curCredits };
+    upg[key] = (upg[key] | 0) + 1;
+    a._credits = curCredits - cost;
+    if (key === 'hp') {
+      var add = cfg.bio.upgHp;
+      a._brawlHpMax = (a._brawlHpMax || (global.SKSanity && global.SKSanity.BIO && global.SKSanity.BIO.hpBase) || 100) + add;
+      var cur = a._brawlHp == null ? a._brawlHpMax : a._brawlHp;
+      a._brawlHp = Math.min(a._brawlHpMax, cur + add);
+    }
+    return { ok: true, key: key, level: upg[key], credits: a._credits };
+  }
+
   function totalAmmo(a) {
     if (!a) return 0;
     return Math.max(0, a._rifleMag | 0) + Math.max(0, a._rifleReserve | 0) + Math.max(0, a._pistolAmmo | 0);
@@ -486,6 +647,13 @@
     getConfig: getConfig,
     isBioHero: isBioHero,
     getRifleSpec: getRifleSpec,
+    getReserveMax: getReserveMax,
+    isAgentShopAllowed: isAgentShopAllowed,
+    getBioUpg: getBioUpg,
+    getCreditMul: getCreditMul,
+    refillBioHuman: refillBioHuman,
+    buyBioBundle: buyBioBundle,
+    buyUpgrade: buyUpgrade,
     getBallisticProfile: getBallisticProfile,
     getCurrentScatter: getCurrentScatter,
     evalDamageFalloff: evalDamageFalloff,

@@ -111,12 +111,20 @@
       o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + dur + 0.02);
     }
 
+    /* 噪声底缓存：同一时长只生成一次 AudioBuffer，避免近战/命中/击倒密集时每次分配并逐样本填充上万浮点 */
+    const _noiseCache = {};
     function noise(dur, vol, hp) {
       if (!on || isSim() || (vol != null && vol <= 0)) return;
       const c = C();
       if (!c) return;
-      const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const n = Math.max(1, Math.floor(c.sampleRate * dur));
+      let b = _noiseCache['w' + n];
+      if (!b) {
+        b = c.createBuffer(1, n, c.sampleRate);
+        const d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        _noiseCache['w' + n] = b;
+      }
       const src = c.createBufferSource(); src.buffer = b;
       const g = c.createGain(); g.gain.setValueAtTime((vol || 0.2) * master, c.currentTime);
       g.gain.exponentialRampToValueAtTime(0.0008, c.currentTime + dur);
@@ -129,11 +137,17 @@
       if (!on || isSim() || (vol != null && vol <= 0)) return;
       const c = C();
       if (!c) return;
-      const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-      let last = 0;
-      for (let i = 0; i < n; i++) {
-        last = last * 0.82 + (Math.random() * 2 - 1) * 0.18;
-        d[i] = last * (1 - i / n);
+      const n = Math.max(1, Math.floor(c.sampleRate * dur));
+      let b = _noiseCache['l' + n];
+      if (!b) {
+        b = c.createBuffer(1, n, c.sampleRate);
+        const d = b.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < n; i++) {
+          last = last * 0.82 + (Math.random() * 2 - 1) * 0.18;
+          d[i] = last * (1 - i / n);
+        }
+        _noiseCache['l' + n] = b;
       }
       const src = c.createBufferSource(); src.buffer = b;
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut || 260;
@@ -148,6 +162,13 @@
       if (corePreloaded || isSim()) return false;
       if (global.location && /[?&]test\b/.test(global.location.search)) return false;
       corePreloaded = true;
+      /* 预热 WebAudio AudioContext：避免第一次击倒/命中的合成兜底音效在战斗帧内同步初始化声卡驱动（实测单次 ~70ms） */
+      try {
+        const c0 = C();
+        if (c0 && c0.state === 'suspended' && typeof c0.resume === 'function') {
+          const pr = c0.resume(); if (pr && pr.catch) pr.catch(function () {});
+        }
+      } catch (e) {}
       for (const name of CORE_SFX) {
         if (FILE[name]) prep(name);
       }
