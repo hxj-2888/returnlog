@@ -244,12 +244,11 @@
                 + ((G.me._brawlEvo | 0) >= 9 ? '（已满：血3·蓄力不减速）' : ((G.me._brawlEvo | 0) >= 6 ? '（下档9：血3·蓄力不减速）' : ((G.me._brawlEvo | 0) >= 3 ? '（下档6：血2·冷却-20%）' : '（下档3：移速+10%）'))))
               : (G.me._brawlUlt
                 ? (function () {
-                  const isW = !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
-                  const ak = isW ? 'Q' : 'A', sk = isW ? '左键/空格' : 'B';
-                  return '终极人类 · 生命 ' + (G.me._brawlHp | 0) + '/5 · 横扫[' + ak + '] '
-                    + ((G.me._brawlUltSlashCD || 0) > 0 ? (Math.ceil(G.me._brawlUltSlashCD) + 's') : '就绪(3格/伤3/眩晕2s)')
-                    + ' · 扫射[长按' + sk + '] '
-                    + ((G.me._brawlBurst && G.me._brawlBurst.left > 0) ? ('扫射中(剩' + G.me._brawlBurst.left + '发)') : ((G.me._brawlBurstCD || 0) > 0 ? (Math.ceil(G.me._brawlBurstCD) + 's') : '就绪(0.5s蓄力·8发/8格)'));
+                  const rRel = Math.max(0, G.me._rifleReloadT || 0);
+                  const nCD = Math.max(0, G.me._bioHeroNadeCD || 0);
+                  return '人类英雄 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 500)
+                    + ' · 超级步枪 ' + (rRel > 0 ? ('换弹 ' + rRel.toFixed(1) + 's') : ((G.me._rifleMag | 0) + '/∞'))
+                    + ' · 手雷[G/2] ' + (nCD > 0 ? (Math.ceil(nCD) + 's') : '就绪(50~200伤)');
                 })()
                 : (function () {
                   const evo = G.me._brawlEvo | 0;
@@ -434,7 +433,9 @@
         ? (me.alien ? (extCfg.ambushBulletMax != null ? extCfg.ambushBulletMax : 2) : (extCfg.bulletMax != null ? extCfg.bulletMax : 2))
         : (G.bioMode ? ((me._brawlEvo | 0) >= 3 ? 2 : 1) : (G.brawlMode ? 2 : 0)));
     const mMax = G.brawlMode && !G.bioMode ? 2 : 0;
-    if (useRifleHud) {
+    if (G.bioMode && me._brawlUlt) {
+      hudText('tac-ammo', (me._rifleMag | 0) + '/∞');
+    } else if (useRifleHud) {
       hudText('tac-ammo', (me._rifleMag | 0) + '/' + (me._rifleReserve | 0));
     } else {
       hudText('tac-ammo', bMax > 0 ? (bCur + '/' + bMax) : bCur);
@@ -507,17 +508,32 @@
         active: activeW === 5,
         count: cS > 0 ? String(cS) : '0'
       });
+    } else if (G.bioMode && me._brawlUlt) {
+      /* 生化模式人类英雄：仅保留 [1] 超级步枪 + [G/2] 手雷，其余技能全部削出 */
+      const BIO = S.BIO || {};
+      const rMag = me._rifleMag | 0;
+      const rRelT = Math.max(0, me._rifleReloadT || 0);
+      const rRelDur = Math.max(0.1, me._rifleReloadDur || BIO.ultRifleReloadSec || 2.0);
+      const nadeCD = Math.max(0, me._bioHeroNadeCD || 0);
+      const nadeMax = Math.max(0.1, BIO.ultGrenadeCD || 3.0);
+      const activeW = (me._activeSlot === 2) ? 2 : 1;
+      slots.push({
+        id: 'super_rifle', key: '1', label: '超级步枪', icon: 'rifle', img: 'assets/ui/rifle-icon.webp',
+        cd: rRelT, cdMax: Math.max(rRelT, rRelDur),
+        state: !aliveReady ? 'empty' : (rRelT > 0 ? 'cooling' : 'ready'),
+        active: activeW === 1,
+        count: rMag + '/∞'
+      });
+      slots.push({
+        id: 'bio_grenade', key: '2/G', label: '手雷', icon: 'throwable', img: 'assets/grenade-sprite.webp',
+        cd: nadeCD, cdMax: nadeMax,
+        state: !aliveReady ? 'empty' : (nadeCD > 0 ? 'cooling' : 'ready'),
+        active: activeW === 2,
+        count: nadeCD > 0 ? '' : '∞'
+      });
     } else {
-      /* 经典推理 / 护送 / 僵尸 / 终极人类：保持原有简洁槽位 */
-      if (G.bioMode && me._brawlUlt) {
-        const slCD = Math.max(0, me._brawlUltSlashCD || 0);
-        const slMax = BRW.ultSlashCD || 6;
-        slots.push({ id: 'ult_slash', key: kAtk, label: '横扫', icon: 'knife', cd: slCD, cdMax: slMax, state: !aliveReady ? 'empty' : (slCD > 0 ? 'cooling' : 'ready'), count: '' });
-        const bsCD = Math.max(0, me._brawlBurstCD || 0);
-        const bsMax = BRW.ultBurstCD || 10;
-        const bsLeft = (me._brawlBurst && me._brawlBurst.left > 0) ? me._brawlBurst.left : 0;
-        slots.push({ id: 'ult_burst', key: kShot, label: '扫射', icon: 'burst', cd: bsCD, cdMax: bsMax, state: !aliveReady ? 'empty' : (bsCD > 0 ? 'cooling' : 'ready'), count: bsLeft > 0 ? ('×' + bsLeft) : '' });
-      } else {
+      /* 经典推理 / 护送 / 僵尸：保持原有简洁槽位 */
+      {
         let shCD = Math.max(0, me._shotCD || me.shotCD || 0);
         let shMax = (S.SHOT && S.SHOT.cooldown) || 1.2;
         if (isEscort && bMax > 0 && bCur < bMax && (me._bulletRegenT || 0) > 0) {

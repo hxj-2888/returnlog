@@ -2521,7 +2521,7 @@
         playerAudibleAt, losNow, free, doorBlockedSegment, coverBlocksRay, applyBrawlKnifeHit,
         roomNameById, roomIdAt, endGame, aiCanSee, walkTo, stepMove, moveSpeed,
         knife, throwKnife, nearPipe, pipeOpts, hear, pathClear, tickDoing,
-        dirAng, fireShot, kAtk, kSht,
+        dirAng, fireShot, kAtk, kSht, pushKillFeed,
         applyKnockback, pushDmgPopup, markDownedVisual, triggerHitFeedback, emitWallImpact
       });
       return _brawlBio;
@@ -2534,6 +2534,7 @@
     function bioInfectVictim(killer,v,vang){ return _ensureBrawlBio().bioInfectVictim(killer,v,vang); }
     function ultHumanSlash(a){ return _ensureBrawlBio().ultHumanSlash(a); }
     function startUltBurst(a,ang){ return _ensureBrawlBio().startUltBurst(a,ang); }
+    function throwBioHeroGrenade(a,tx,ty){ return _ensureBrawlBio().throwBioHeroGrenade(a,tx,ty); }
     function brawlHumanEvoGain(a,amount){ return _ensureBrawlBio().brawlHumanEvoGain(a,amount); }
     function _brawlAlienTier1(a){ return _ensureBrawlBio()._brawlAlienTier1(a); }
     function _brawlAlienEvolved(a){ return _ensureBrawlBio()._brawlAlienEvolved(a); }
@@ -2991,7 +2992,11 @@
           const reloaded=SKWeaponEcon.tickReload(G,ag,dt);
           if(reloaded&&!G.spectMode&&ag===me){
             SND.ammo();
-            toast('步枪换弹完成（'+(ag._rifleMag|0)+'/'+(ag._rifleReserve|0)+'）');
+            if(SKWeaponEcon.isBioHero&&SKWeaponEcon.isBioHero(G,ag)){
+              toast('超级步枪换弹完成（'+(ag._rifleMag|0)+'/∞）');
+            }else{
+              toast('步枪换弹完成（'+(ag._rifleMag|0)+'/'+(ag._rifleReserve|0)+'）');
+            }
           }
         }
         if(G._fireHeld&&me&&me.alive&&!me.downed&&!me.detained&&!G.paused&&!G.meet&&!G.over&&!G.inspect&&!G.camView&&!G.pipePick&&!G.sabPick&&!G.wheel&&!_ctrlPrepActive()&&!me._nadeCharge){
@@ -3005,13 +3010,6 @@
         if(performance.now()-G._wPress.t>=holdMs){
           G._wPress.held=true;
           if(!G.pipePick&&!G.paused&&!G.meet&&!G.over&&!G.inspect&&!G.camView&&!G.sabPick&&!G.wheel&&!(me.stunT>0))openPipePick();
-        }
-      }
-      if(G.bioMode&&G._bPress&&!G._bPress.held&&me&&!me.alien&&me._brawlUlt&&me.alive&&!me.downed&&!me.detained){
-        const holdMs=Math.max(150,(((SKSanity.BIO&&SKSanity.BIO.ultBurstHoldSec)||0.5)*1000));
-        if(performance.now()-G._bPress.t>=holdMs){
-          G._bPress.held=true;
-          if(!G.paused&&!G.meet&&!G.over&&!G.inspect&&!(me.stunT>0))startUltBurst(me,shotAimAng(me));
         }
       }
       if(G.brawlMode&&me&&me._knifeCharge&&!me._knifeCharge.fired){
@@ -4214,8 +4212,11 @@
       return (a.bullet|0)>0;
     }
     const _wasdShootDown=(isRepeat)=>{
-      if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained){
-        if(!isRepeat&&!G._bPress)G._bPress={t:performance.now(),held:false};
+      if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained&&G.me._activeSlot===2){
+        if(!isRepeat){
+          throwBioHeroGrenade(G.me,G.aimX,G.aimY);
+          G.me._activeSlot=1;
+        }
         return;
       }
       if(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
@@ -4227,10 +4228,6 @@
     };
     const _wasdShootUp=()=>{
       if(G)G._fireHeld=false;
-      const bp=G._bPress;if(!bp)return;
-      G._bPress=null;
-      if(!G.bioMode||!G.me||G.me.alien||!G.me._brawlUlt||!G.me.alive||G.me.downed||G.me.detained)return;
-      if(!bp.held)shoot(false);
     };
     function quickBuyWeaponEcon(kind){
       if(!G||!G.me||!global.SKWeaponEcon||!SKWeaponEcon.isRifleMode(G))return {ok:false,reason:'not_rifle_mode'};
@@ -4269,7 +4266,10 @@
       return {ok:false,reason:'unknown'};
     }
     const _wasdAttackDown=(isRepeat)=>{
-      if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed){ultHumanSlash(G.me);return;}
+      if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed){
+        if(!isRepeat)throwBioHeroGrenade(G.me,G.aimX,G.aimY);
+        return;
+      }
       if(G.brawlMode&&G.me&&G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained){
         if((G.me._brawlThrowCD||0)>0){if(!isRepeat)attack();return;}
         /* 仅在按住满 0.2s 后才真正进入蓄力（减速+蓄力条），快速点按松手直接出刀 */
@@ -4448,9 +4448,10 @@
             SND.interact();
             toast('正在更换步枪弹匣…');
           }else if((G.me._rifleReloadT||0)<=0){
-            if((G.me._rifleMag|0)>=((SKWeaponEcon.getConfig().rifle&&SKWeaponEcon.getConfig().rifle.magMax)||20)){
-              toast('步枪弹匣已满');
-            }else if((G.me._rifleReserve|0)<=0){
+            const _rSpec=(SKWeaponEcon.getRifleSpec&&SKWeaponEcon.getRifleSpec(G,G.me))||{magMax:20,infiniteReserve:false};
+            if((G.me._rifleMag|0)>=_rSpec.magMax){
+              toast(_rSpec.infiniteReserve?'超级步枪弹匣已满':'步枪弹匣已满');
+            }else if(!_rSpec.infiniteReserve&&(G.me._rifleReserve|0)<=0){
               toast('没有步枪备弹 · 按 Z 消耗 50 积分兑换');
             }
           }
@@ -4462,6 +4463,14 @@
       /* PC 端 1-5 战术武器/道具槽位切换框架 */
       if(/^[1-5]$/.test(k)){
         const slotNum=+k;
+        if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt){
+          if(slotNum===1){
+            G.me._weaponSlot=1;G.me._activeSlot=1;SND.click();
+          }else if(slotNum===2||slotNum===3){
+            G.me._activeSlot=2;SND.click();
+          }
+          return;
+        }
         if(_isRifle&&G.me&&(slotNum===1||slotNum===2)){
           SKWeaponEcon.switchSlot(G,G.me,slotNum);
           SND.click();
@@ -4473,8 +4482,8 @@
         if(G.me){G.me._activeSlot=slotNum;}
         return;
       }
-      /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=手雷 / C=燃烧弹 / V=烟雾弹（各 50 积分） */
-      if(_isRifle&&!e.repeat){
+      /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=手雷 / C=燃烧弹 / V=烟雾弹（各 50 积分）；人类英雄禁用商店 */
+      if(_isRifle&&!e.repeat&&!(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt)){
         if(k==='z'){e.preventDefault();quickBuyWeaponEcon('ammo');return;}
         if(k==='x'){e.preventDefault();quickBuyWeaponEcon('grenade');return;}
         if(k==='c'){e.preventDefault();quickBuyWeaponEcon('molotov');return;}
@@ -4493,13 +4502,20 @@
         if(G.inspect)closeBodyCard();else interact();return;
       }
       if(k==='q'){_wasdAttackDown(e.repeat);return;}
-      if(k==='g'&&!e.repeat&&G.extMode){
-        const _miG=_extImpl();
-        if(_miG&&_miG.onAltDown){
+      if(k==='g'&&!e.repeat){
+        if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt){
           e.preventDefault();
-          G._adsHeld=false;if(G.me)G.me._ads=false;
-          _miG.onAltDown(_extCtx(),G.me);
+          throwBioHeroGrenade(G.me,G.aimX,G.aimY);
           return;
+        }
+        if(G.extMode){
+          const _miG=_extImpl();
+          if(_miG&&_miG.onAltDown){
+            e.preventDefault();
+            G._adsHeld=false;if(G.me)G.me._ads=false;
+            _miG.onAltDown(_extCtx(),G.me);
+            return;
+          }
         }
       }
       if(k===' '||e.code==='Space'){e.preventDefault();_wasdShootDown(e.repeat);return;}

@@ -64,6 +64,31 @@
     };
   }
 
+  function isBioHero(G, a) {
+    return !!(G && G.bioMode && a && !a.alien && a._brawlUlt);
+  }
+
+  function getRifleSpec(G, a) {
+    var cfg = getConfig();
+    if (isBioHero(G, a)) {
+      var B = (global.SKSanity && global.SKSanity.BIO) || {};
+      return {
+        magMax: B.ultRifleMagMax || 30,
+        dmg: B.ultRifleDmg || 25,
+        reloadSec: B.ultRifleReloadSec || 2.0,
+        fireInterval: cfg.rifle.fireInterval,
+        infiniteReserve: true,
+      };
+    }
+    return {
+      magMax: cfg.rifle.magMax,
+      dmg: cfg.rifle.dmg,
+      reloadSec: cfg.rifle.reloadSec,
+      fireInterval: cfg.rifle.fireInterval,
+      infiniteReserve: false,
+    };
+  }
+
   function isRifleMode(G) {
     if (!G) return false;
     if (G.extMode === 'escort') return false;
@@ -156,7 +181,7 @@
 
   function switchSlot(G, a, slot) {
     if (!a || !isRifleMode(G)) return false;
-    var next = (slot === 2) ? 2 : 1;
+    var next = (slot === 2 && !isBioHero(G, a)) ? 2 : 1;
     if (a._weaponSlot !== next) {
       a._weaponSlot = next;
       if (next === 2 && (a._rifleReloadT || 0) > 0) {
@@ -174,16 +199,16 @@
   function startReload(G, a) {
     if (!a || !isRifleMode(G)) return false;
     if (!a.alive || a.downed || a.detained) return false;
-    var cfg = getConfig();
+    var spec = getRifleSpec(G, a);
     var mag = a._rifleMag | 0;
     var reserve = a._rifleReserve | 0;
-    if (mag >= cfg.rifle.magMax || reserve <= 0 || (a._rifleReloadT || 0) > 0) {
+    if (mag >= spec.magMax || (!spec.infiniteReserve && reserve <= 0) || (a._rifleReloadT || 0) > 0) {
       return false;
     }
     a._weaponSlot = 1;
     a._activeSlot = 1;
-    a._rifleReloadT = cfg.rifle.reloadSec;
-    a._rifleReloadDur = cfg.rifle.reloadSec;
+    a._rifleReloadT = spec.reloadSec;
+    a._rifleReloadDur = spec.reloadSec;
     syncLegacyAmmo(G, a);
     return true;
   }
@@ -219,13 +244,18 @@
     if ((a._rifleReloadT || 0) > 0) {
       a._rifleReloadT = Math.max(0, a._rifleReloadT - d);
       if (a._rifleReloadT <= 0) {
-        var cfg = getConfig();
-        var mag = a._rifleMag | 0;
-        var reserve = a._rifleReserve | 0;
-        var need = Math.max(0, cfg.rifle.magMax - mag);
-        var take = Math.min(need, reserve);
-        a._rifleMag = mag + take;
-        a._rifleReserve = reserve - take;
+        var specR = getRifleSpec(G, a);
+        if (specR.infiniteReserve) {
+          a._rifleMag = specR.magMax;
+          a._rifleReserve = 9999;
+        } else {
+          var mag = a._rifleMag | 0;
+          var reserve = a._rifleReserve | 0;
+          var need = Math.max(0, specR.magMax - mag);
+          var take = Math.min(need, reserve);
+          a._rifleMag = mag + take;
+          a._rifleReserve = reserve - take;
+        }
         syncLegacyAmmo(G, a);
         return true;
       }
@@ -255,37 +285,40 @@
       return { ok: false, reason: 'cooldown', cdLeft: a._fireCD };
     }
     var cfg = getConfig();
-    var slot = (a._weaponSlot === 2) ? 2 : 1;
+    var heroSpec = getRifleSpec(G, a);
+    var slot = (a._weaponSlot === 2 && !heroSpec.infiniteReserve) ? 2 : 1;
     if (slot === 1) {
       if ((a._rifleReloadT || 0) > 0) {
         return { ok: false, reason: 'reloading', isRifle: true, reloadLeft: a._rifleReloadT };
       }
       var mag = a._rifleMag | 0;
       if (mag <= 0) {
-        if ((a._rifleReserve | 0) > 0) {
+        if (heroSpec.infiniteReserve || (a._rifleReserve | 0) > 0) {
           startReload(G, a);
           return { ok: false, reason: 'reloading', isRifle: true, autoReload: true, reloadLeft: a._rifleReloadT };
         }
         return { ok: false, reason: 'empty', isRifle: true };
       }
       a._rifleMag = mag - 1;
-      a._fireCD = cfg.rifle.fireInterval;
+      a._fireCD = heroSpec.fireInterval;
       var rProf = getBallisticProfile(G, a);
       var rSpread = getCurrentScatter(G, a);
       var rGrowMul = a._ads ? 0.55 : 1.0;
       a._scatter = Math.min(rProf.maxScatter, Math.max(rProf.defaultScatter, (a._scatter != null ? a._scatter : rProf.defaultScatter)) + rProf.scatterGrow * rGrowMul);
       a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (a._ads ? 0.33 : 0.55));
       var autoReload = false;
-      if (a._rifleMag <= 0 && (a._rifleReserve | 0) > 0) {
+      if (a._rifleMag <= 0 && (heroSpec.infiniteReserve || (a._rifleReserve | 0) > 0)) {
         autoReload = startReload(G, a);
       }
+      if (heroSpec.infiniteReserve) a._rifleReserve = 9999;
       syncLegacyAmmo(G, a);
       return {
         ok: true,
         slot: 1,
         isRifle: true,
-        dmg: cfg.rifle.dmg,
-        interval: cfg.rifle.fireInterval,
+        isSuperRifle: heroSpec.infiniteReserve,
+        dmg: heroSpec.dmg,
+        interval: heroSpec.fireInterval,
         spreadRad: rSpread,
         bulletSpeed: rProf.bulletSpeed,
         halfDmgDist: rProf.halfDmgDist,
@@ -326,6 +359,11 @@
 
   function pickupAmmoPack(G, a) {
     if (!a || !isRifleMode(G)) return 0;
+    if (isBioHero(G, a)) {
+      a._rifleReserve = 9999;
+      syncLegacyAmmo(G, a);
+      return 0;
+    }
     var cfg = getConfig();
     var rBefore = Math.max(0, a._rifleReserve | 0);
     var rAfter = Math.min(cfg.rifle.reserveMax, rBefore + cfg.rifle.ammoPackGain);
@@ -433,6 +471,8 @@
     CFG: DEFAULT_CFG,
     THROW_NAMES: THROW_NAMES,
     getConfig: getConfig,
+    isBioHero: isBioHero,
+    getRifleSpec: getRifleSpec,
     getBallisticProfile: getBallisticProfile,
     getCurrentScatter: getCurrentScatter,
     evalDamageFalloff: evalDamageFalloff,

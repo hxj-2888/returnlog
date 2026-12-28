@@ -62,7 +62,7 @@
     /* 0. 步枪换弹扇形倒计时圆环（优先级最高，角色身旁直接掌握换弹节奏） */
     if (isRifleMode && (me._rifleReloadT || 0) > 0) {
       var rCfg = (S.WEAPON_ECON && S.WEAPON_ECON.rifle) || {};
-      var rMax = (rCfg.reloadSec != null && rCfg.reloadSec > 0) ? rCfg.reloadSec : 1.6;
+      var rMax = (me._rifleReloadDur > 0) ? me._rifleReloadDur : ((rCfg.reloadSec != null && rCfg.reloadSec > 0) ? rCfg.reloadSec : 1.6);
       items.push({
         id: 'rifle_reload',
         tag: '换',
@@ -74,28 +74,31 @@
       });
     }
 
-    /* 1. 开枪 / 扫射 / 步枪回充 */
+    /* 1. 开枪 / 超级步枪 / 手雷 */
     if (G.bioMode && me._brawlUlt) {
-      var slCD = Math.max(0, me._brawlUltSlashCD || 0);
-      var slMax = BRW.ultSlashCD || 6;
+      var BIO = S.BIO || {};
+      var curMag = me._rifleMag | 0;
+      if (!((me._rifleReloadT || 0) > 0)) {
+        items.push({
+          id: 'super_rifle',
+          tag: '枪',
+          cd: 0,
+          cdMax: 0.125,
+          ready: aliveReady && curMag > 0,
+          count: String(curMag),
+          accent: '#E0B66E',
+          prio: 10
+        });
+      }
+      var gnCD = Math.max(0, me._bioHeroNadeCD || 0);
+      var gnMax = BIO.ultGrenadeCD || 3.0;
       items.push({
-        id: 'ult_slash',
-        tag: '刀',
-        cd: slCD,
-        cdMax: Math.max(0.1, slMax),
-        ready: aliveReady && slCD <= 0,
-        accent: '#E0B66E',
-        prio: 10
-      });
-      var bsCD = Math.max(0, me._brawlBurstCD || 0);
-      var bsMax = BRW.ultBurstCD || 10;
-      items.push({
-        id: 'ult_burst',
-        tag: '枪',
-        cd: bsCD,
-        cdMax: Math.max(0.1, bsMax),
-        ready: aliveReady && bsCD <= 0,
-        accent: '#D4A862',
+        id: 'bio_grenade',
+        tag: '雷',
+        cd: gnCD,
+        cdMax: Math.max(0.1, gnMax),
+        ready: aliveReady && gnCD <= 0,
+        accent: '#F59E0B',
         prio: 11
       });
     } else if (isRifleMode && (G.extMode === 'control' || G.extMode === 'demolition' || !me.alien)) {

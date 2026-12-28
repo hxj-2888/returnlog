@@ -34,6 +34,7 @@
     const kAtk = D.kAtk, kSht = D.kSht;
     const applyKnockback = D.applyKnockback, pushDmgPopup = D.pushDmgPopup;
     const triggerHitFeedback = D.triggerHitFeedback, emitWallImpact = D.emitWallImpact;
+    const pushKillFeed = D.pushKillFeed;
 
     function getG() { return D.getG(); }
 
@@ -156,84 +157,59 @@
       else if (!G.spectMode && killer === G.me) toast('成功感染 ' + v.name + '！（进化进度 ' + (killer._brawlEvo | 0) + '）');
     }
 
-    function ultHumanSlash(a) {
-      const G = getG();
-      if (!G || !G.bioMode || !a || a.alien || !a._brawlUlt || !a.alive || a.downed) return false;
-      if ((a._brawlUltSlashCD || 0) > 0) return false;
-      const B = SKSanity.BIO || {};
-      const R = B.ultSlashRange || 3.0, dmg = Math.max(1, (B.ultSlashDmg != null ? B.ultSlashDmg : 300) | 0), cd = B.ultSlashCD || 8, stunSec = (B.ultSlashStunSec != null) ? B.ultSlashStunSec : 2;
-      a._brawlUltSlashCD = cd;
-      G.fx.push({ type: 'alarm', x: a.x, y: a.y, t: 0.5, dur: 0.5 });
-      G.fx.push({ type: 'slash', x: a.x, y: a.y, t: 0.4, dur: 0.4, ang: shotAimAng(a), by: a.i });
-      for (let bi = 0; bi < 8; bi++) {
-        const bang = (bi / 8) * Math.PI * 2 + Math.random() * 0.25;
-        const br = R * (0.35 + Math.random() * 0.55);
-        G.fx.push({ type: 'blood', x: a.x + Math.cos(bang) * br, y: a.y + Math.sin(bang) * br, t: 0.65 + Math.random() * 0.25, dur: 0.9, ang: bang });
-      }
-      if (playerAudibleAt(a.x, a.y, SKSanity.SOUND.knifeR, true)) SND.knife(SND.volAt(a.x, a.y, 0.95));
-      let hits = 0;
-      for (const z of G.agents) {
-        if (!z.alien || !z.alive || z.downed) continue;
-        if (Math.hypot(z.x - a.x, z.y - a.y) <= R) {
-          hits++;
-          if (!G.spectMode && z === G.me && G.dev) {
-            G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.5, dur: 0.5 });
-            toast('DEV 无敌：免疫终极横扫');
-            continue;
-          }
-          z.stunT = Math.max(z.stunT || 0, stunSec);
-          z.path = null; z.moving = false;
-          const zAng = Math.atan2(z.y - a.y, z.x - a.x);
-          G.fx.push({ type: 'blood', x: z.x, y: z.y, t: 0.95, dur: 0.95, ang: zAng });
-          G.fx.push({ type: 'blood', x: z.x + Math.cos(zAng) * 0.55, y: z.y + Math.sin(zAng) * 0.55, t: 0.8, dur: 0.8, ang: zAng + 0.35 });
-          const SC = SKSanity.SCORE || {};
-          if ((z._brawlShield | 0) > 0) {
-            z._brawlShield = (z._brawlShield | 0) - 1;
-            addStat(a, SC.dmg || 2, 'dmg', 100);
-            G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.7, dur: 0.7 });
-            if (triggerHitFeedback) triggerHitFeedback(z, zAng, { shield: true, text: '护盾抵挡', knockDist: 0.25, knockDur: 0.14 });
-          } else {
-            const zMax = z._brawlHpMax || (B.hpBase || 100);
-            const zRes = SKSanity.hpDamage(z._brawlHp == null ? zMax : z._brawlHp, dmg, zMax);
-            z._brawlHp = zRes.hp;
-            const dPts = Math.max(1, Math.round(zRes.dealt / (SC.dmgUnit || 34)) * (SC.dmg || 2));
-            if (!zRes.dead) {
-              addStat(a, dPts, 'dmg', zRes.dealt);
-              if (triggerHitFeedback) triggerHitFeedback(z, zAng, { dmg: zRes.dealt, knockDist: 0.65, knockDur: 0.24 });
-            } else {
-              z.downed = true; z.downAt = G.t; z.woundCause = 'knife';
-              addStat(a, dPts + (SC.killAlien || 6), 'dmg', zRes.dealt);
-              addStat(a, 0, 'k', 1);
-              addStat(z, 0, 'd', 1);
-              _bioZombieEvoGain(z, 1);
-              G.brawlKills = (G.brawlKills | 0) + 1;
-              if (triggerHitFeedback) triggerHitFeedback(z, zAng, { lethal: true, dmg: zRes.dealt });
-              if (applyKnockback) applyKnockback(z, zAng, 0.65, 0.24);
-            }
-          }
-        }
-      }
-      if (!G.spectMode && G.me && (a === G.me || Math.hypot(a.x - G.me.x, a.y - G.me.y) <= R + 6)) {
-        G._shakeDur = hits ? 0.24 : 0.16;
-        G._shakeT = G._shakeDur;
-        G._shakeMag = hits ? 6.5 : 3.5;
-      }
-      if (!G.spectMode && a === G.me) toast(hits ? ('终极横扫命中 ' + hits + ' 名僵尸！（伤' + dmg + ' · 眩晕 ' + stunSec + 's · 冷却 ' + cd + 's）') : ('终极横扫未命中（冷却 ' + cd + 's）'));
-      return true;
-    }
+    /* 生化模式人类英雄旧技能（横扫/扫射）已削出，保留空壳兼容外部调用 */
+    function ultHumanSlash() { return false; }
+    function startUltBurst() { return false; }
 
-    function startUltBurst(a, ang) {
+    function throwBioHeroGrenade(a, targetX, targetY) {
       const G = getG();
-      if (!G || !G.bioMode || !a || a.alien || !a._brawlUlt || !a.alive || a.downed) return false;
-      if (a._brawlBurst && a._brawlBurst.left > 0) return false;
-      if ((a._brawlBurstCD || 0) > 0) {
-        if (!G.spectMode && a === G.me) toast('扫射冷却中：还需 ' + Math.ceil(a._brawlBurstCD) + ' 秒');
+      if (!G || !G.bioMode || !a || a.alien || !a._brawlUlt || !a.alive || a.downed || a.detained) return false;
+      if ((a._bioHeroNadeCD || 0) > 0) {
+        if (!G.spectMode && a === G.me) toast('手雷冷却中：还需 ' + Math.max(0.1, a._bioHeroNadeCD).toFixed(1) + ' 秒');
         return false;
       }
       const B = SKSanity.BIO || {};
-      a._brawlBurst = { left: B.ultBurstCount || 8, t: 0, ang: ang };
-      a._brawlBurstCD = B.ultBurstCD || 8;
-      if (!G.spectMode && a === G.me) toast('开始 8 发扫射！（期间移速 -20% · 冷却 ' + (B.ultBurstCD || 8) + 's）');
+      const cd = (B.ultGrenadeCD != null) ? B.ultGrenadeCD : 3.0;
+      const maxRange = 8.5;
+      const rawAng = (targetX != null && targetY != null)
+        ? Math.atan2(targetY - a.y, targetX - a.x)
+        : shotAimAng(a);
+      const rawDist = (targetX != null && targetY != null)
+        ? Math.min(maxRange, Math.max(1.2, Math.hypot(targetX - a.x, targetY - a.y)))
+        : 5.5;
+      /* 沿投掷方向做墙体/门/掩体射线截断，避免穿墙落入不可达区 */
+      const steps = Math.max(4, Math.ceil(rawDist / 0.35));
+      let tx = a.x, ty = a.y;
+      for (let i = 1; i <= steps; i++) {
+        const nx = a.x + Math.cos(rawAng) * (rawDist * (i / steps));
+        const ny = a.y + Math.sin(rawAng) * (rawDist * (i / steps));
+        if (!free(nx, ny) || doorBlockedSegment(tx, ty, nx, ny) || (coverBlocksRay && coverBlocksRay(tx, ty, nx, ny))) {
+          break;
+        }
+        tx = nx; ty = ny;
+      }
+      const dist = Math.hypot(tx - a.x, ty - a.y);
+      const flightDur = Math.max(0.22, Math.min(0.58, dist / 14));
+      a._bioHeroNadeCD = cd;
+      G.bioGrenades = G.bioGrenades || [];
+      G.bioGrenades.push({
+        owner: a.i,
+        alien: false,
+        tType: 'grenade',
+        sx: a.x, sy: a.y,
+        tx: tx, ty: ty,
+        x: a.x, y: a.y,
+        phase: 'flight',
+        flightT: 0,
+        flightDur: flightDur,
+        t: 0,
+        fuseT: 0.45,
+        radius: B.ultGrenadeRadius || 3.0
+      });
+      setAct(a, 'shoot', 0.22, { ang: rawAng });
+      if (!G.simMode && playerAudibleAt(a.x, a.y, SKSanity.SOUND.knifeR, true) && SND.interact) {
+        SND.interact(SND.volAt(a.x, a.y, 0.7));
+      }
       return true;
     }
 
@@ -351,7 +327,7 @@
           addStat(picker, (SKSanity.SCORE && SKSanity.SCORE.crate) || 3, 'crate', 1);
           picker._brawlSupplyCD = supCD;
           picker._brawlBoostT = boostSec;
-          picker._brawlUltSlashCD = 0; picker._brawlBurstCD = 0;
+          picker._brawlUltSlashCD = 0; picker._brawlBurstCD = 0; picker._bioHeroNadeCD = 0;
           if (picker.alien) { picker._brawlThrowCD = 0; picker._brawlDashCD = 0; picker._brawlSwingCD = 0; picker._pipeCD = 0; }
           let endlessHeal = 0;
           if (G.brawlEndless) {
@@ -446,38 +422,8 @@
       }
       for (const a of G.agents) {
         if (!a.alien) {
-          if ((a._brawlUltSlashCD || 0) > 0) a._brawlUltSlashCD = Math.max(0, a._brawlUltSlashCD - dt);
-          if ((a._brawlBurstCD || 0) > 0) a._brawlBurstCD = Math.max(0, a._brawlBurstCD - dt);
-          if (a._brawlBurst && a._brawlBurst.left > 0 && a.alive && !a.downed) {
-            a._brawlBurst.t -= dt;
-            if (a._brawlBurst.t <= 0) {
-              const B = SKSanity.BIO || {};
-              a._brawlBurst.t = B.ultBurstInterval || 0.25;
-              a._brawlBurst.left--;
-              const range = (SKSanity.SHOT && SKSanity.SHOT.range) || 8;
-              const baseAng = (a === G.me && !G.spectMode) ? shotAimAng(a) : ((a._brawlBurst.ang != null) ? a._brawlBurst.ang : shotAimAng(a));
-              a._brawlBurst.ang = baseAng;
-              const halfArc = Math.PI / 2;
-              let bestZ = null, bestD = range;
-              for (const z of G.agents) {
-                if (!z.alien || !z.alive || z.downed) continue;
-                const d = Math.hypot(z.x - a.x, z.y - a.y);
-                if (d > bestD || !losNow(a.x, a.y, z.x, z.y)) continue;
-                let diff = Math.abs(Math.atan2(z.y - a.y, z.x - a.x) - baseAng);
-                if (diff > Math.PI) diff = 2 * Math.PI - diff;
-                if (diff <= halfArc) { bestD = d; bestZ = z; }
-              }
-              const sweepOff = Math.sin(a._brawlBurst.left * 1.05) * halfArc * 0.82;
-              const ang = bestZ ? Math.atan2(bestZ.y - a.y, bestZ.x - a.x) : (baseAng + sweepOff);
-              const bSpd = (SKSanity.BRAWL && SKSanity.BRAWL.bulletSpeed) || 30;
-              const bDist = (SKSanity.BRAWL && SKSanity.BRAWL.bulletMaxDist) || ((SKSanity.BRAWL && SKSanity.BRAWL.knifeThrowSpeed) || 12) * 4.5;
-              G.bullets = G.bullets || [];
-              G.bullets.push({ owner: a.i, x: a.x, y: a.y, vx: Math.cos(ang) * bSpd, vy: Math.sin(ang) * bSpd, ang, t: bDist / bSpd, isBurst: true });
-              G.fx.push({ type: 'muzzle', x: a.x + Math.cos(ang) * 0.55, y: a.y + Math.sin(ang) * 0.55, t: 0.16, dur: 0.16, ang });
-              if (playerAudibleAt(a.x, a.y, SKSanity.SOUND.shotR)) SND.shot(SND.volAt(a.x, a.y, 0.65));
-              if (a._brawlBurst.left <= 0) { a._brawlBurst = null; a._brawlBurstCD = B.ultBurstCD || 8; }
-            }
-          }
+          if ((a._bioHeroNadeCD || 0) > 0) a._bioHeroNadeCD = Math.max(0, a._bioHeroNadeCD - dt);
+          a._brawlUltSlashCD = 0; a._brawlBurstCD = 0; a._brawlBurst = null;
           if (a.alive && !a.downed) {
             aliveHumans++;
             const _econB = global.SKWeaponEcon;
@@ -588,24 +534,117 @@
         G.bullets = (G.bullets || []).concat(G.brawlBullets);
         G.brawlBullets = [];
       }
+      if (G.bioMode) {
+        G.bioNadeBlasts = G.bioNadeBlasts || [];
+        for (let bi = G.bioNadeBlasts.length - 1; bi >= 0; bi--) {
+          G.bioNadeBlasts[bi].t -= dt;
+          if (G.bioNadeBlasts[bi].t <= 0) G.bioNadeBlasts.splice(bi, 1);
+        }
+        G.bioGrenades = G.bioGrenades || [];
+        for (let gi = G.bioGrenades.length - 1; gi >= 0; gi--) {
+          const gr = G.bioGrenades[gi];
+          if (gr.phase === 'flight') {
+            gr.flightT += dt;
+            gr.t = gr.flightT;
+            const p = Math.min(1, gr.flightT / Math.max(0.05, gr.flightDur));
+            gr.x = gr.sx + (gr.tx - gr.sx) * p;
+            gr.y = gr.sy + (gr.ty - gr.sy) * p;
+            if (p >= 1) gr.phase = 'fuse';
+            continue;
+          }
+          gr.fuseT -= dt;
+          if (gr.fuseT <= 0) {
+            const B = SKSanity.BIO || {};
+            const rad = gr.radius || B.ultGrenadeRadius || 3.0;
+            const maxDmg = (B.ultGrenadeMaxDmg != null) ? B.ultGrenadeMaxDmg : 200;
+            const minDmg = (B.ultGrenadeMinDmg != null) ? B.ultGrenadeMinDmg : 50;
+            const ownerA = G.agents[gr.owner];
+            G.bioNadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: rad * 0.52, t: 0.65, dur: 0.65, alien: false });
+            if (!G.simMode && playerAudibleAt(gr.tx, gr.ty, SKSanity.SOUND.shotR, true)) {
+              if (SND.explode) SND.explode(SND.volAt(gr.tx, gr.ty, 0.9));
+              else if (SND.shot) SND.shot(SND.volAt(gr.tx, gr.ty, 0.9));
+            }
+            if (!G.spectMode && G.me) {
+              const dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
+              if (dMe <= 10) {
+                const sAtt = Math.max(0.25, 1 - dMe / 10);
+                G._shakeDur = Math.max(G._shakeDur || 0.22, 0.24 * sAtt);
+                G._shakeT = Math.max(G._shakeT || 0, 0.24 * sAtt);
+                G._shakeMag = Math.max(G._shakeMag || 0, 5.2 * sAtt);
+              }
+            }
+            const SC = SKSanity.SCORE || {};
+            for (const z of G.agents) {
+              if (!z.alien || !z.alive || z.downed) continue;
+              const dist = Math.hypot(z.x - gr.tx, z.y - gr.ty);
+              if (dist > rad) continue;
+              if (!G.spectMode && z === G.me && G.dev) {
+                G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.5, dur: 0.5 });
+                toast('DEV 无敌：免疫手雷伤害');
+                continue;
+              }
+              const tRatio = Math.min(1, Math.max(0, dist / Math.max(0.01, rad)));
+              const dmg = Math.round(maxDmg - (maxDmg - minDmg) * tRatio);
+              const zAng = Math.atan2(z.y - gr.ty, z.x - gr.tx);
+              G.fx.push({ type: 'blood', x: z.x, y: z.y, t: 0.75, dur: 0.75, ang: zAng });
+              if ((z._brawlShield | 0) > 0) {
+                z._brawlShield = (z._brawlShield | 0) - 1;
+                if (ownerA) addStat(ownerA, SC.dmg || 2, 'dmg', 100);
+                G.fx.push({ type: 'shield', x: z.x, y: z.y, t: 0.7, dur: 0.7 });
+                if (triggerHitFeedback) triggerHitFeedback(z, zAng, { shield: true, text: '护盾抵挡', knockDist: 0.35, knockDur: 0.16 });
+              } else {
+                const zMax = z._brawlHpMax || (B.hpBase || 100);
+                const zRes = SKSanity.hpDamage(z._brawlHp == null ? zMax : z._brawlHp, dmg, zMax);
+                z._brawlHp = zRes.hp;
+                const dPts = Math.max(1, Math.round(zRes.dealt / (SC.dmgUnit || 34)) * (SC.dmg || 2));
+                if (!zRes.dead) {
+                  if (ownerA) addStat(ownerA, dPts, 'dmg', zRes.dealt);
+                  if (triggerHitFeedback) triggerHitFeedback(z, zAng, { dmg: zRes.dealt, knockDist: 0.55, knockDur: 0.22 });
+                } else {
+                  z.downed = true; z.downAt = G.t; z.woundCause = 'grenade'; z.killedBy = ownerA ? ownerA.i : null;
+                  if (ownerA) {
+                    addStat(ownerA, dPts + (SC.killAlien || 6), 'dmg', zRes.dealt);
+                    addStat(ownerA, 0, 'k', 1);
+                    if (pushKillFeed) pushKillFeed(ownerA, z, 'grenade', dPts + (SC.killAlien || 6));
+                  }
+                  addStat(z, 0, 'd', 1);
+                  _bioZombieEvoGain(z, 1);
+                  G.brawlKills = (G.brawlKills | 0) + 1;
+                  if (triggerHitFeedback) triggerHitFeedback(z, zAng, { lethal: true, dmg: zRes.dealt });
+                  if (applyKnockback) applyKnockback(z, zAng, 0.55, 0.22);
+                }
+              }
+            }
+            G.bioGrenades.splice(gi, 1);
+          }
+        }
+      }
       if (G.bioMode && G.bioInfected) {
         const ultN = (SKSanity.BIO && SKSanity.BIO.ultHumanCount) || 2;
         if (aliveHumans > 0 && aliveHumans <= ultN) {
           let anyNew = false;
+          const B = SKSanity.BIO || {};
+          const heroMag = B.ultRifleMagMax || 30;
+          const heroRel = B.ultRifleReloadSec || 2.0;
           for (const h of G.agents) {
             if (h.alien || !h.alive || h.downed || h._brawlUlt) continue;
             h._brawlUlt = true;
             h._bioWasHero = true;
             addStat(h, (SKSanity.SCORE && SKSanity.SCORE.ult) || 5, 'ult', 1);
-            h._brawlHpMax = (SKSanity.BIO && SKSanity.BIO.ultHpMax) || 500;
+            h._brawlHpMax = B.ultHpMax || 500;
             h._brawlHp = h._brawlHpMax;
             h._brawlUltSlashCD = 0; h._brawlBurstCD = 0; h._brawlBurst = null;
+            h._bioHeroNadeCD = 0;
+            h._weaponSlot = 1; h._activeSlot = 1;
+            h._rifleMag = heroMag; h._rifleReserve = 9999;
+            h._rifleReloadT = 0; h._rifleReloadDur = heroRel;
+            h._pistolAmmo = 0; h.bullet = heroMag;
             G.fx.push({ type: 'shield', x: h.x, y: h.y, t: 1.2, dur: 1.2 });
             anyNew = true;
           }
           if (anyNew && !G.bioUltShown) {
             G.bioUltShown = true;
-            if (!G.simMode) banner('终极人类降临！血量 5 · 额外移速+20% · [' + kAtk() + '] 3格横扫（伤3·8s冷却）· 长按 [' + kSht() + '] 0.5s 8发扫射！', 5.0);
+            if (!G.simMode) banner('人类英雄降临！装备超级步枪（' + heroMag + '发/' + (B.ultRifleDmg || 25) + '伤/' + heroRel + 's换弹/无限备弹）· [G/2] 手雷（' + (B.ultGrenadeCD || 3) + 's冷却/' + (B.ultGrenadeMinDmg || 50) + '~' + (B.ultGrenadeMaxDmg || 200) + '伤）！', 5.0);
           }
         }
       }
@@ -879,17 +918,8 @@
         while (aimErr < -Math.PI) aimErr += Math.PI * 2;
         const aligned = hasLosToNearest && Math.abs(aimErr) <= 0.14;
         if (G.bioMode && a._brawlUlt) {
-          if ((a._brawlUltSlashCD || 0) <= 0 && bd <= ((SKSanity.BIO && SKSanity.BIO.ultSlashRange) || 3.0)) {
-            ultHumanSlash(a);
-          } else if ((a._brawlBurstCD || 0) <= 0 && !(a._brawlBurst && a._brawlBurst.left > 0) && aligned) {
-            const bHold = (SKSanity.BIO && SKSanity.BIO.ultBurstHoldSec) || 0.5;
-            a._brawlBurstChargeT = (a._brawlBurstChargeT || 0) + dt;
-            if (a._brawlBurstChargeT >= bHold) {
-              a._brawlBurstChargeT = 0;
-              startUltBurst(a, a._brawlFaceAng);
-            }
-          } else {
-            a._brawlBurstChargeT = 0;
+          if ((a._bioHeroNadeCD || 0) <= 0 && bd >= 1.8 && bd <= 8.5 && hasLosToNearest) {
+            throwBioHeroGrenade(a, nearest.x, nearest.y);
           }
         }
         if ((a.bullet | 0) > 0 && aligned) {
@@ -984,6 +1014,7 @@
       bioInfectVictim,
       ultHumanSlash,
       startUltBurst,
+      throwBioHeroGrenade,
       brawlHumanEvoGain,
       _brawlAlienTier1,
       _brawlAlienEvolved,

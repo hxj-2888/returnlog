@@ -328,15 +328,13 @@
     ultHumanCount: 2,
     ultHpMax: 500,
     ultSpeedMul: 1.2,          /* +20%（原 +18.75%） */
-    ultSlashRange: 3.0,
-    ultSlashDmg: 300,
-    ultSlashCD: 8,
-    ultSlashStunSec: 2,
-    ultBurstCount: 8,
-    ultBurstInterval: 0.25,
-    ultBurstSlow: 0.8,
-    ultBurstHoldSec: 0.5,
-    ultBurstCD: 8,
+    ultRifleMagMax: 30,        /* 超级步枪弹匣上限 30 发，无限备弹（回复子弹无冷却） */
+    ultRifleDmg: 25,           /* 超级步枪每发子弹 25 点伤害 */
+    ultRifleReloadSec: 2.0,    /* 超级步枪换弹时间 2 秒 */
+    ultGrenadeCD: 3.0,         /* 人类英雄手雷冷却 3 秒 */
+    ultGrenadeMaxDmg: 200,     /* 手雷中心最高 200 点伤害 */
+    ultGrenadeMinDmg: 50,      /* 手雷最外围 50 点伤害 */
+    ultGrenadeRadius: 3.0,     /* 手雷爆炸半径（格） */
     zombieEvoNeed1: 3,
     zombieEvoNeed2: 6,
     zombieEvoNeed3: 9,
