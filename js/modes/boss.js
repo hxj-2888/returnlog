@@ -654,6 +654,10 @@
       } else if (a._weaponSlot === 2 && (a._rifleMag | 0) > 0 && d >= 5.5 && econ.switchSlot) {
         econ.switchSlot(G, a, 1);
       }
+      const B0 = global.SKBotBase;
+      if (B0 && B0.tickBackTurn && B0.tickBackTurn({ G: G, dt: dt, losNow: ctx.losNow }, a, m, B0.getDiffProfile(G, a), dt, 'bossTarget')) {
+        return true;
+      }
       if (see && d <= 8.2 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet && econ.canFire && econ.canFire(G, a)) {
         const ang = Math.atan2(m.y - a.y, m.x - a.x) + (Math.random() - 0.5) * 0.08;
         ctx.spawnBullet(a, ang, false);

@@ -2836,6 +2836,13 @@
       }
       if(!DZ){
         G.playT=(G.playT||0)+dt;
+        /* AI 瞄准滞后真源：记录每个单位近 0.5s 的位置轨迹（仅采样，不改动任何移动/碰撞判定） */
+        for(let _pi=0;_pi<G.agents.length;_pi++){
+          const _pa=G.agents[_pi]; if(!_pa)continue;
+          const _ph=_pa._posHist||(_pa._posHist=[]);
+          _ph.push({t:G.playT,x:_pa.x,y:_pa.y});
+          while(_ph.length>24||(_ph.length>2&&_ph[0].t<G.playT-0.5))_ph.shift();
+        }
         G._frameAcc=(G._frameAcc||0)+dt;
         if(G._frameAcc>=FRAME_DT){G._frameAcc=0;recordFrame();}
       }
@@ -5366,6 +5373,7 @@
         flyByPlayed:false,
         isBurst:!!isBurst,isRifle,dmg:bDmg,weaponSlot:wSlot,
         isAds:!!(opts&&opts.isAds),
+        noHead:opts&&opts.noHead!=null?!!opts.noHead:((shooter!==G.me&&global.SKBotBase&&SKBotBase.getDiffProfile)?!SKBotBase.getDiffProfile(G,shooter).allowHeadshot:false),
         rawAng:(opts&&opts.rawAng!=null)?opts.rawAng:null,
         fromX:(opts&&opts.fromX!=null)?opts.fromX:shooter.x,
         fromY:(opts&&opts.fromY!=null)?opts.fromY:shooter.y
@@ -5396,6 +5404,39 @@
     function fireShot(shooter,target){
       if(!shooter||!target||!target.alive||target.downed)return false;
       if((G.brawlMode||(G.extMode&&!G.ffaMode))&&shooter.alien===target.alien)return false;
+      /* AI 灵敏度（非玩家开火才读取）：瞄准滞后 + 额外散布 + 爆头开关；血量/伤害/弹匣一律不动 */
+      let diff=null;
+      if(shooter!==G.me&&global.SKBotBase&&typeof SKBotBase.getDiffProfile==='function'){
+        diff=SKBotBase.getDiffProfile(G,shooter);
+      }
+      let aimX=target.x,aimY=target.y;
+      if(diff&&diff.aimLagSec>0){
+        const nowP=(G.playT!=null)?G.playT:0;
+        const lagSec=Math.min(0.5,diff.aimLagSec);
+        const hist=target._posHist;
+        let lx=aimX,ly=aimY;
+        if(Array.isArray(hist)&&hist.length){
+          const cut=nowP-lagSec;
+          let prev=null,next=null;
+          for(let hi=hist.length-1;hi>=0;hi--){
+            if(hist[hi].t<=cut+1e-6){prev=hist[hi];next=hist[hi+1]||prev;break;}
+          }
+          if(prev){
+            if(next&&next.t>prev.t){
+              const u=Math.max(0,Math.min(1,(cut-prev.t)/(next.t-prev.t)));
+              lx=prev.x+(next.x-prev.x)*u;ly=prev.y+(next.y-prev.y)*u;
+            }else{lx=prev.x;ly=prev.y;}
+          }else{lx=hist[0].x;ly=hist[0].y;}
+        }else{
+          /* 无位置历史时按最近单帧移动向量回退（_vx/_vy 为单步位移，常规步长 0.05s） */
+          const k=Math.min(4,lagSec/0.05);
+          lx=target.x-(target._vx||0)*k;ly=target.y-(target._vy||0)*k;
+        }
+        const lagD=Math.hypot(lx-aimX,ly-aimY);
+        if(lagD>0.001&&lagD<=2.5){aimX=lx;aimY=ly;}
+      }
+      const extraSpread=diff&&diff.extraSpreadRad>0?diff.extraSpreadRad:0;
+      const noHeadFlag=!!(diff&&!diff.allowHeadshot);
       if(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
         const res=SKWeaponEcon.consumeShot(G,shooter);
         if(!res.ok)return false;
@@ -5404,12 +5445,15 @@
           if(shooter.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
         }
         G.pendingCrime=shooter.i;
-        let ang=Math.atan2(target.y-shooter.y,target.x-shooter.x);
+        let ang=Math.atan2(aimY-shooter.y,aimX-shooter.x);
         if(res.spreadRad>0){
           ang+=(Math.random()*2-1)*res.spreadRad;
         }
+        if(extraSpread>0){
+          ang+=(Math.random()*2-1)*extraSpread;
+        }
         return spawnBullet(shooter,ang,false,{
-          isRifle:res.isRifle,dmg:res.dmg,weaponSlot:res.slot,
+          isRifle:res.isRifle,dmg:res.dmg,weaponSlot:res.slot,noHead:noHeadFlag,
           bulletSpeed:res.bulletSpeed,halfDmgDist:res.halfDmgDist,maxDist:res.maxDist,minDmgRatio:res.minDmgRatio
         });
       }
@@ -5420,8 +5464,9 @@
         if(shooter.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
       }
       G.pendingCrime=shooter.i;
-      const ang=Math.atan2(target.y-shooter.y,target.x-shooter.x);
-      return spawnBullet(shooter,ang,false);
+      let ang=Math.atan2(aimY-shooter.y,aimX-shooter.x);
+      if(extraSpread>0)ang+=(Math.random()*2-1)*extraSpread;
+      return spawnBullet(shooter,ang,false,{noHead:noHeadFlag,isRifle:false});
     }
     function knifeBot(a,kind){
       if(!a||a.knife<1)return false;
@@ -6147,6 +6192,7 @@
       /* 门禁用：临时解除「开夜 5 秒禁刀」（只影响这一局） */
       noKnifeLock:(v)=>{G._noKnifeLock=v!==false;return !!G._noKnifeLock;},
       shoot:()=>shoot(),
+      fireShot:(i,j)=>fireShot(typeof i==='number'?G.agents[i]:i,typeof j==='number'?G.agents[j]:j),
       fireBot:kind=>fireShotBot(G.me,kind),
       tp:(i,x,y)=>{const a=G.agents[i];if(!a)return null;a.path=null;a.moving=false;a.x=x;a.y=y;
         if(!a.alive){a.bodyX=x;a.bodyY=y;a.bodyGone=false;a.deathX=x;a.deathY=y;}

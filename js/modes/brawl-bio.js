@@ -902,35 +902,51 @@
           : ((SKSanity.BRAWL && SKSanity.BRAWL.aiHumanTurnRateDeg) || 360)) * Math.PI / 180;
         const hasLosToNearest = bd <= range && losNow(a.x, a.y, nearest.x, nearest.y);
         if (a._brawlFaceAng == null) a._brawlFaceAng = dirAng(a.dir || 'right');
-        const wantAng = hasLosToNearest
-          ? Math.atan2(nearest.y - a.y, nearest.x - a.x)
-          : ((a.path && a.path.length) ? Math.atan2(a.path[0][1] - a.y, a.path[0][0] - a.x) : a._brawlFaceAng);
-        let dAng = wantAng - a._brawlFaceAng;
-        while (dAng > Math.PI) dAng -= Math.PI * 2;
-        while (dAng < -Math.PI) dAng += Math.PI * 2;
-        const maxStep = turnRate * dt;
-        if (Math.abs(dAng) <= maxStep) a._brawlFaceAng = wantAng;
-        else a._brawlFaceAng += Math.sign(dAng) * maxStep;
-        if (Math.abs(Math.cos(a._brawlFaceAng)) >= Math.abs(Math.sin(a._brawlFaceAng))) a.dir = Math.cos(a._brawlFaceAng) >= 0 ? 'right' : 'left';
-        else a.dir = Math.sin(a._brawlFaceAng) >= 0 ? 'down' : 'up';
-        let aimErr = Math.atan2(nearest.y - a.y, nearest.x - a.x) - a._brawlFaceAng;
-        while (aimErr > Math.PI) aimErr -= Math.PI * 2;
-        while (aimErr < -Math.PI) aimErr += Math.PI * 2;
-        const aligned = hasLosToNearest && Math.abs(aimErr) <= 0.14;
-        if (G.bioMode && a._brawlUlt) {
-          if ((a._bioHeroNadeCD || 0) <= 0 && bd >= 1.8 && bd <= 8.5 && hasLosToNearest) {
-            throwBioHeroGrenade(a, nearest.x, nearest.y);
-          }
+        /* 背身转身延迟（复用 SKBotBase.tickBackTurn，仅非经典模式生效；期间保持 _brawlFaceAng/dir 不变且不开枪） */
+        const BB = global.SKBotBase;
+        let inBackTurn = false, justBackTurned = false;
+        if (BB && typeof BB.tickBackTurn === 'function') {
+          const diffBt = typeof BB.getDiffProfile === 'function' ? BB.getDiffProfile(G, a) : null;
+          const btCtx = {
+            G: G, dt: dt,
+            losNow: function () { return hasLosToNearest && (!G.brawlFog || aiCanSee(a, nearest.x, nearest.y)); }
+          };
+          inBackTurn = BB.tickBackTurn(btCtx, a, nearest, diffBt, dt);
+          justBackTurned = !!a._aiBackJustTurned;
         }
-        if ((a.bullet | 0) > 0 && aligned) {
-          if (a._brawlAimTgt !== nearest.i) { a._brawlAimTgt = nearest.i; a._brawlAimT = 0; }
-          a._brawlAimT = (a._brawlAimT || 0) + dt;
-          if (a._brawlAimT >= aimDelay) {
-            a._brawlAimT = 0;
-            fireShot(a, nearest);
+        if (!inBackTurn) {
+          const wantAng = hasLosToNearest
+            ? Math.atan2(nearest.y - a.y, nearest.x - a.x)
+            : ((a.path && a.path.length) ? Math.atan2(a.path[0][1] - a.y, a.path[0][0] - a.x) : a._brawlFaceAng);
+          let dAng = wantAng - a._brawlFaceAng;
+          while (dAng > Math.PI) dAng -= Math.PI * 2;
+          while (dAng < -Math.PI) dAng += Math.PI * 2;
+          const maxStep = turnRate * dt;
+          if (Math.abs(dAng) <= maxStep) a._brawlFaceAng = wantAng;
+          else a._brawlFaceAng += Math.sign(dAng) * maxStep;
+          if (Math.abs(Math.cos(a._brawlFaceAng)) >= Math.abs(Math.sin(a._brawlFaceAng))) a.dir = Math.cos(a._brawlFaceAng) >= 0 ? 'right' : 'left';
+          else a.dir = Math.sin(a._brawlFaceAng) >= 0 ? 'down' : 'up';
+          let aimErr = Math.atan2(nearest.y - a.y, nearest.x - a.x) - a._brawlFaceAng;
+          while (aimErr > Math.PI) aimErr -= Math.PI * 2;
+          while (aimErr < -Math.PI) aimErr += Math.PI * 2;
+          const aligned = hasLosToNearest && Math.abs(aimErr) <= 0.14;
+          if (G.bioMode && a._brawlUlt) {
+            if ((a._bioHeroNadeCD || 0) <= 0 && bd >= 1.8 && bd <= 8.5 && hasLosToNearest) {
+              throwBioHeroGrenade(a, nearest.x, nearest.y);
+            }
+          }
+          if ((a.bullet | 0) > 0 && aligned) {
+            if (a._brawlAimTgt !== nearest.i) { a._brawlAimTgt = nearest.i; a._brawlAimT = 0; }
+            a._brawlAimT = justBackTurned ? Math.max(aimDelay, (a._brawlAimT || 0) + dt) : ((a._brawlAimT || 0) + dt);
+            if (a._brawlAimT >= aimDelay) {
+              a._brawlAimT = 0;
+              fireShot(a, nearest);
+            }
+          } else {
+            a._brawlAimT = 0; a._brawlAimTgt = null;
           }
         } else {
-          a._brawlAimT = 0; a._brawlAimTgt = null;
+          a._brawlAimT = 0;
         }
         if (!G.bioMode && (a.medkit | 0) > 0 && bd > 3.5) {
           let mate = null, md = 10.5;

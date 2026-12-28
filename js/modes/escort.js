@@ -801,7 +801,9 @@
         if (gr.alien && G.bots && G.bots.medbot && !G.medbotDead && !(G.botProtected && G.botProtected.medbot)) {
           const mb = G.bots.medbot;
           const dMb = Math.hypot(mb.x - txB, mb.y - tyB);
-          if (dMb <= rad) {
+          /* 本轮爆炸若已通过博士结算过共享护盾（vipShieldAbs > 0），跳过对医疗无人机的二次吸盾与同帧扣耐久，
+             确保一颗手雷对博士+无人机共享的 200 护盾只造成一次伤害 */
+          if (dMb <= rad && !(vipShieldAbs > 0)) {
             const dmgB = nadeDmgAt(dMb);
             let absorbedB = 0;
             if (st.medHealing && (st.medShieldHp || 0) > 0) {
@@ -820,14 +822,13 @@
           }
         }
 
-        /* 玩家投出的手雷命中反馈：准星 X 叉标 + 顶部播报胶囊 + 底部 toast 汇总 */
+        /* 玩家投出的手雷命中反馈：仅在真实命中或护盾吸伤时亮准星 X 叉标（扔空雷不闪标）+ 顶部播报 + 底部 toast 汇总 */
         if (isMeOwner && !G.simMode) {
-          G._hitMarkerT = Math.max(G._hitMarkerT || 0, 0.25);
-          G._hitMarkerFalloff = false;
-          G._hitMarkerHead = false;
-          if (myKillN > 0) G._killMarkerT = Math.max(G._killMarkerT || 0, 0.45);
-
           if (myHitN > 0 || myShieldSum > 0) {
+            G._hitMarkerT = Math.max(G._hitMarkerT || 0, 0.25);
+            G._hitMarkerFalloff = false;
+            G._hitMarkerHead = false;
+            if (myKillN > 0) G._killMarkerT = Math.max(G._killMarkerT || 0, 0.45);
             const ptsTag = myPtsSum > 0 ? ('（+' + myPtsSum + ' 分）') : '';
             if (vipDmg > 0) {
               const hpTxt = vipKilled ? '（已击倒博士！）' : ('（博士剩 ' + (vipHpAfter != null ? vipHpAfter : 0) + '）');
@@ -978,13 +979,31 @@
     if (!tgt || !tgt.alive || tgt.downed || !ctx.fireShot) return false;
     const G = ctx.G;
     const econ = global.SKWeaponEcon;
+    const B = global.SKBotBase;
     if (!econ || typeof econ.canFire !== 'function') return false;
-    if ((a._aiBurstPauseT || 0) > 0) return false;
+    const diff = B && typeof B.getDiffProfile === 'function' ? B.getDiffProfile(G, a) : null;
     const fRange = fireRange != null ? fireRange : (prof.fireRangeLit != null ? prof.fireRangeLit : 10.5);
     if (dist > fRange) return false;
     if (ctx.losNow && !ctx.losNow(a.x, a.y, tgt.x, tgt.y)) return false;
     if (ctx.smokeBlocks && ctx.smokeBlocks(a.x, a.y, tgt.x, tgt.y)) return false;
-    if ((a._aiBurstLeft | 0) <= 0) {
+    /* 背身转身延迟：期间保持原朝向（不调 updateFacing / 不改 _aimAng / dir），归零转身后放行 */
+    if (diff && B.tickBackTurn && B.tickBackTurn(ctx, a, tgt, diff)) return false;
+    /* 首次发现 / 重获视线反应延迟：期间转向目标但不开火（与 SKBotBase.engage 同一判据） */
+    if (diff && B.tickAiReaction && B.tickAiReaction(ctx, a, tgt, diff)) {
+      if (B.updateFacing) B.updateFacing(a, tgt.x, tgt.y);
+      return false;
+    }
+    if ((a._aiBurstPauseT || 0) > 0) return false;
+    if (diff && (a._aiFireCD || 0) > 0) return false;
+    if (diff && diff.burstCount > 0) {
+      if ((a._aiBurstLeft | 0) <= 0 || a._aiBurstDiffCap !== diff.burstCount) {
+        a._aiBurstLeft = diff.burstCount;
+        a._aiBurstDiffCap = diff.burstCount;
+      }
+    } else if (diff && diff.burstCount === 0) {
+      a._aiBurstLeft = 9999;
+      a._aiBurstDiffCap = 0;
+    } else if ((a._aiBurstLeft | 0) <= 0) {
       const bMin = prof.burstMin != null ? prof.burstMin : 3;
       const bMax = prof.burstMax != null ? prof.burstMax : 4;
       a._aiBurstLeft = bMin + Math.floor(Math.random() * Math.max(1, bMax - bMin + 1));
@@ -993,6 +1012,26 @@
     a._aimAng = Math.atan2(tgt.y - a.y, tgt.x - a.x);
     const ok = ctx.fireShot(a, tgt);
     if (!ok) return false;
+    if (diff) {
+      const ecCfg = econ.getConfig ? econ.getConfig() : {};
+      const baseIntv = (a._weaponSlot === 2
+        ? ((ecCfg.pistol && ecCfg.pistol.fireInterval) || 0.34)
+        : ((ecCfg.rifle && ecCfg.rifle.fireInterval) || 0.125));
+      if (diff.burstCount > 0) {
+        a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
+        if (a._aiBurstLeft > 0) {
+          a._aiFireCD = baseIntv * diff.fireIntervalMul;
+        } else {
+          a._aiBurstLeft = diff.burstCount;
+          a._aiFireCD = diff.burstPauseSec;
+          a._aiBurstPauseT = diff.burstPauseSec;
+        }
+      } else {
+        /* 高档（burstCount=0）：无点射停顿，满射速持续连射 */
+        a._aiFireCD = baseIntv * diff.fireIntervalMul;
+      }
+      return true;
+    }
     a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
     if (a._aiBurstLeft <= 0) {
       const pMin = prof.burstPauseMin != null ? prof.burstPauseMin : 0.65;
@@ -1009,14 +1048,29 @@
     const G = ctx.G;
     const econ = global.SKWeaponEcon;
     if (!econ || typeof econ.canFire !== 'function') return false;
-    if ((a._aiBurstPauseT || 0) > 0) return false;
+    const B = global.SKBotBase;
+    const diff = B && typeof B.getDiffProfile === 'function' ? B.getDiffProfile(G, a) : null;
     const fRange = fireRange != null ? fireRange : (prof.botRangeMax != null ? prof.botRangeMax : 11.0);
     if (dist > fRange) return false;
     if (ctx.losNow && !ctx.losNow(a.x, a.y, bp.x, bp.y)) return false;
-    if ((a._aiBurstLeft | 0) <= 0) {
-      const bMin = prof.burstMin != null ? prof.burstMin : 3;
-      const bMax = prof.burstMax != null ? prof.burstMax : 5;
-      a._aiBurstLeft = bMin + Math.floor(Math.random() * Math.max(1, bMax - bMin + 1));
+    if (diff && B.tickBackTurn && B.tickBackTurn(ctx, a, bp, diff, undefined, 'bot:' + kind)) return false;
+    if (diff && B.tickAiReaction && B.tickAiReaction(ctx, a, bp, diff, undefined, 'bot:' + kind)) {
+      a._aimAng = Math.atan2(bp.y - a.y, bp.x - a.x);
+      return false;
+    }
+    if ((a._aiBurstPauseT || 0) > 0) return false;
+    if (diff && (a._aiFireCD || 0) > 0) return false;
+    if (diff && diff.burstCount === 0) {
+      a._aiBurstLeft = 9999;
+    } else if ((a._aiBurstLeft | 0) <= 0 || (diff && a._aiBurstDiffCap !== diff.burstCount)) {
+      if (diff && diff.burstCount > 0) {
+        a._aiBurstLeft = diff.burstCount;
+        a._aiBurstDiffCap = diff.burstCount;
+      } else {
+        const bMin = prof.burstMin != null ? prof.burstMin : 3;
+        const bMax = prof.burstMax != null ? prof.burstMax : 5;
+        a._aiBurstLeft = bMin + Math.floor(Math.random() * Math.max(1, bMax - bMin + 1));
+      }
     }
     if (!econ.canFire(G, a)) return false;
     const res = econ.consumeShot(G, a);
@@ -1034,6 +1088,22 @@
       if (vol > 0.02) global.SKSound.shot(vol);
     }
     ctx.damageBot(kind, a, 'shot');
+    if (diff) {
+      const ecCfg = econ.getConfig ? econ.getConfig() : {};
+      const baseIntv = (res.interval || (ecCfg.rifle && ecCfg.rifle.fireInterval) || 0.125);
+      if (diff.burstCount > 0) {
+        a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
+        if (a._aiBurstLeft > 0) a._aiFireCD = baseIntv * diff.fireIntervalMul;
+        else {
+          a._aiBurstLeft = diff.burstCount;
+          a._aiFireCD = diff.burstPauseSec;
+          a._aiBurstPauseT = diff.burstPauseSec;
+        }
+      } else {
+        a._aiFireCD = baseIntv * diff.fireIntervalMul;
+      }
+      return true;
+    }
     a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
     if (a._aiBurstLeft <= 0) {
       const pMin = prof.burstPauseMin != null ? prof.burstPauseMin : 0.55;
@@ -1867,7 +1937,7 @@
           }
           /* 200 等效治疗护盾：治疗开始即挂盾；治疗期间伏击方对博士/医疗无人机的伤害全部由 st.medShieldHp
              优先吸收，只要护盾 > 0 博士本体不扣血、无人机不掉耐久、治疗不中断；破盾由 absorbMedShield 立刻停治并推进航点 */
-          if (!(st.medShieldHp > 0)) {
+          if (!(st.medShieldHp > 0) && !st.medShieldBroken) {
             const shMax = cfg.medHealShieldHp != null ? cfg.medHealShieldHp : 200;
             st.medShieldMax = shMax;
             st.medShieldHp = shMax;

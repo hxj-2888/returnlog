@@ -2217,6 +2217,36 @@
     unstuckPush: 1.05,       /* 掩体角点脱困沿开口侧推离距离（格） */
   };
 
+  /* 敌我 AI 难度三档真源（低 / 中 / 高自由组合）：
+     仅调反应延迟、点射节奏、额外瞄准误差/滞后、非步枪 CD 与爆头开关；
+     严禁任何档位修改血量、单发伤害、弹匣上限、换弹速度、移速或手雷伤害。 */
+  const AI_DIFFICULTY = {
+    low: {
+      label: '低',
+      reactMin: 0.22, reactMax: 0.32,
+      burstCount: 3, fireIntervalMul: 1.35, burstPauseSec: 0.42,
+      extraSpreadRad: 0.08, aimLagSec: 0.08,
+      allowHeadshot: false, nonRifleFireCdMul: 1.20,
+      backTurnMin: 0.45, backTurnMax: 0.55,
+    },
+    medium: {
+      label: '中',
+      reactMin: 0.10, reactMax: 0.16,
+      burstCount: 5, fireIntervalMul: 1.15, burstPauseSec: 0.22,
+      extraSpreadRad: 0.045, aimLagSec: 0.04,
+      allowHeadshot: true, nonRifleFireCdMul: 1.08,
+      backTurnMin: 0.22, backTurnMax: 0.28,
+    },
+    high: {
+      label: '高',
+      reactMin: 0.0, reactMax: 0.0,
+      burstCount: 0, fireIntervalMul: 1.0, burstPauseSec: 0.0,
+      extraSpreadRad: 0.0, aimLagSec: 0.0,
+      allowHeadshot: true, nonRifleFireCdMul: 1.0,
+      backTurnMin: 0.08, backTurnMax: 0.12,
+    },
+  };
+
   /* 主武器突击步枪 + 副武器 4 发手枪 + 积分×3 战局快捷兑换真源（供 SKWeaponEcon / game.js / modes / AI 复用） */
   const WEAPON_ECON = {
     rifle: {
@@ -2274,7 +2304,7 @@
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
-    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, MODES_EXT, AI_PROFILES, SCORE,
+    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, MODES_EXT, AI_PROFILES, AI_DIFFICULTY, SCORE,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };
 })(window);

@@ -1033,10 +1033,76 @@
   background: var(--holo-15);
 }
 
+/* 大厅配置抽屉内：敌我 AI 难度紧凑两行工业分段按钮（哑光暗铜金，零胶囊零磨砂） */
+#pick .ai-diff-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+#pick .ai-diff-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#pick .ai-diff-lbl {
+  width: 62px;
+  flex: 0 0 62px;
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-tight);
+  color: var(--text-secondary);
+}
+
+#pick .ai-diff-seg {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+#pick .ai-diff-seg button {
+  margin: 0;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+  text-align: center;
+  background: var(--bg-plate);
+  color: var(--text-secondary);
+  border: 1px solid var(--steel-dark);
+  border-radius: var(--radius-sharp);
+  cursor: pointer;
+  transition: border-color var(--ease-fast), background var(--ease-fast), color var(--ease-fast);
+}
+
+#pick .ai-diff-seg button:hover {
+  border-color: var(--border-active);
+  color: var(--text-primary);
+  background: var(--holo-06);
+}
+
+#pick .ai-diff-seg button.sel {
+  background: var(--holo-15);
+  border-color: var(--holo-100);
+  color: var(--holo-100);
+  font-weight: 600;
+}
+
+#pick .ai-diff-note {
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0.3px;
+  color: var(--text-muted);
+}
+
 @media (max-width: 720px) {
   #pick .hud-walk-hint { display: none; }
   #pick .mode-trigger { min-width: 150px; padding: 0 10px; font-size: 12px; }
   #pick .cta-go { padding: 0 16px; }
+  #pick .ai-diff-lbl { width: 54px; flex-basis: 54px; }
   #pick .modebar { grid-template-columns: repeat(2, 1fr); }
   #pick .modebar.modebar-4 { grid-template-columns: repeat(2, 1fr); }
   #pick .dlg-inner { grid-template-columns: 68px 1fr; gap: 10px; }

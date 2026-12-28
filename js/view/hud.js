@@ -103,6 +103,14 @@
     }
     const barRow = document.getElementById('bar');
     if (barRow) barRow.style.display = hideProg ? 'none' : '';
+    /* 局内左上角 #hud 内一行轻提示 + 暂停菜单同步显示当前 AI 难度组合，不新增遮挡块 */
+    const sAi = (global.SKSettings && global.SKSettings.get) ? global.SKSettings.get() : null;
+    if (sAi) {
+      const lblAi = (v) => (v === 'low' ? '低' : (v === 'high' ? '高' : '中'));
+      const enL = lblAi(sAi.enemyAiDiff), alL = lblAi(sAi.allyAiDiff);
+      hudText('aidiff-val', '敌' + enL + '/友' + alL);
+      hudText('p-aidiff', '敌' + enL + ' / 友' + alL);
+    }
     const pers = hudEl('personal');
     if (pers) pers.classList.toggle('hide', spectator || isEscort || isBrawlLike || !!(extMeta && extMeta.hidePersonal));
     const tmRow = hudEl('tm-row');

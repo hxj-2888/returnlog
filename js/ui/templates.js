@@ -349,6 +349,7 @@
   <div id="tasks"></div>
   <div id="dmgline" class="hide"></div>
   <div id="devline" class="hide">DEV <b>无敌 · 全知</b> · 断言 <b id="inv">0</b> 失败</div>
+  <div id="aidiff-line" title="当前 AI 难度组合（设置面板可实时调整）">AI <b id="aidiff-val">敌中/友中</b></div>
 </div>
 <div id="tip" class="hide"></div>
 <div id="tac-hud" class="hide" aria-label="战术状态与技能栏">
@@ -486,6 +487,7 @@
   <h2>已暂停</h2><div class="sub">单机模式 · 夜里的倒计时和 AI 都已冻结</div>
   <div class="row"><span>继续游戏</span><b>ESC / P</b></div>
   <div class="row"><span>当前进度</span><b id="p-info">—</b></div>
+  <div class="row"><span>AI 难度</span><b id="p-aidiff">敌中 / 友中</b></div>
   <div class="row"><span>版本</span><b data-version>返航录V1.0</b></div>
   <div class="btns">
     <button class="p" id="p-resume">继续</button>

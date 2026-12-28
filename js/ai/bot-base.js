@@ -577,11 +577,176 @@
     return null;
   }
 
+  /* ---------------- AI 难度归属与拟人反应延迟（真源 SKSanity.AI_DIFFICULTY） ---------------- */
+  var DEFAULT_MEDIUM_PROFILE = {
+    label: '中', reactMin: 0.10, reactMax: 0.16, burstCount: 5, fireIntervalMul: 1.15,
+    burstPauseSec: 0.22, extraSpreadRad: 0.045, aimLagSec: 0.04, allowHeadshot: true, nonRifleFireCdMul: 1.08,
+    backTurnMin: 0.22, backTurnMax: 0.28
+  };
+
+  function normAiDiffKey(v) {
+    return (v === 'low' || v === 'medium' || v === 'high') ? v : 'medium';
+  }
+
+  function readAiDiffSetting(kind) {
+    var key = kind === 'ally' ? 'allyAiDiff' : 'enemyAiDiff';
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage.getItem) {
+        var raw = JSON.parse(localStorage.getItem('sk.settings.v1') || '{}');
+        if (raw && raw[key]) return normAiDiffKey(raw[key]);
+      }
+    } catch (_) {}
+    try {
+      if (global.SKSettings && typeof global.SKSettings.get === 'function') {
+        var s = global.SKSettings.get();
+        if (s && s[key]) return normAiDiffKey(s[key]);
+      }
+    } catch (_) {}
+    return 'medium';
+  }
+
+  /* 敌我档位归属：旁观/混战/无玩家视角统一用 enemyAiDiff；否则同阵营（a.alien === G.me.alien）用 allyAiDiff，敌方用 enemyAiDiff */
+  function getDiffProfile(G, a) {
+    var key;
+    if (!G || G.spectMode || !G.me || G.ffaMode || !a) {
+      key = readAiDiffSetting('enemy');
+    } else {
+      key = (!!a.alien === !!G.me.alien) ? readAiDiffSetting('ally') : readAiDiffSetting('enemy');
+    }
+    var table = global.SKSanity && global.SKSanity.AI_DIFFICULTY;
+    return (table && (table[key] || table.medium)) || DEFAULT_MEDIUM_PROFILE;
+  }
+
+  /* 目标首次发现 / 视线重获反应延迟：返回 true 表示仍在反应窗口内（可转身但暂不开火）。
+     dtHint 不传时优先按对局单调时钟 G.playT 差值扣减；同一帧重复调用 dt 取 0，避免重复扣减。 */
+  function tickAiReaction(ctx, a, tgt, diff, dtHint, keyOverride) {
+    if (!a || !tgt || !diff) return false;
+    var G = ctx && ctx.G;
+    var nowP = (G && typeof G.playT === 'number') ? G.playT : null;
+    var dt;
+    if (dtHint != null) {
+      dt = Math.max(0, Math.min(0.25, Number(dtHint) || 0));
+    } else if (nowP != null && a._aiReactPlayT != null) {
+      dt = (nowP === a._aiReactPlayT) ? 0 : Math.max(0, Math.min(0.25, nowP - a._aiReactPlayT));
+    } else {
+      dt = Math.max(0, Math.min(0.25, (ctx && ctx.dt) || 0.05));
+    }
+    if (nowP != null) a._aiReactPlayT = nowP;
+
+    var tid = keyOverride != null ? keyOverride : (tgt.i != null ? tgt.i : '_anon');
+    var hasLos = true;
+    if (ctx && typeof ctx.losNow === 'function') {
+      hasLos = !!ctx.losNow(a.x, a.y, tgt.x, tgt.y);
+    }
+    var changed = (a._aiLastTgtId !== tid) || (hasLos && a._aiLosOk === false) || (a._aiLosOk === undefined);
+    a._aiLastTgtId = tid;
+    a._aiLosOk = hasLos;
+    if (changed) {
+      var rMin = Math.max(0, Number(diff.reactMin) || 0);
+      var rMax = Math.max(rMin, Number(diff.reactMax) || 0);
+      a._aiReactT = (rMax > rMin) ? (rMin + Math.random() * (rMax - rMin)) : rMin;
+    } else if ((a._aiReactT || 0) > 0) {
+      a._aiReactT = Math.max(0, a._aiReactT - dt);
+    }
+    return a._aiReactT > 1e-6;
+  }
+
+  /* 背身转身延迟（仅非经典推理模式 G.extMode / G.brawlMode / G.bioMode 生效）：
+     - 仅首次发现 / 失视后重获 / 超过 0.6s 未交战且目标处于背身扇区（夹角 > 90°）时触发一次；
+     - 窗口内按 dt 递减、保持原朝向（不调用 updateFacing、不改 dir），并同步并行扣减首次反应计时；
+     - 倒计时归零瞬间调用 updateFacing 转身并放行（返回 false）；
+     - 持续交战（同目标且在有效交战时间窗内）即使玩家绕到身后也不重复重置，防近身绕圈锁死。 */
+  function tickBackTurn(ctx, a, tgt, diff, dtHint, keyOverride) {
+    if (!a || !tgt) return false;
+    var G = ctx && ctx.G;
+    a._aiBackJustTurned = false;
+    if (!G || !(G.extMode || G.brawlMode || G.bioMode)) {
+      a._aiBackTurnT = 0;
+      return false;
+    }
+    if (!diff) diff = getDiffProfile(G, a);
+
+    var nowP = (typeof G.playT === 'number') ? G.playT : (G.t != null ? G.t : 0);
+    var dt;
+    if (dtHint != null) {
+      dt = Math.max(0, Math.min(0.25, Number(dtHint) || 0));
+    } else if (a._aiBackLastDtP != null) {
+      dt = (nowP === a._aiBackLastDtP) ? 0 : Math.max(0, Math.min(0.25, nowP - a._aiBackLastDtP));
+    } else {
+      dt = Math.max(0, Math.min(0.25, (ctx && ctx.dt) || 0.05));
+    }
+    a._aiBackLastDtP = nowP;
+
+    var tid = keyOverride != null ? keyOverride : (tgt.i != null ? tgt.i : '_anon');
+
+    /* 1. 窗口外：判新索敌与背身夹角（[0, π] 归一化），决定是否起新一轮背身延迟 */
+    if ((a._aiBackTurnT || 0) <= 0) {
+      var hasLos = true;
+      if (ctx && typeof ctx.losNow === 'function') hasLos = !!ctx.losNow(a.x, a.y, tgt.x, tgt.y);
+      var lastEngP = (a._aiBackLastEngP != null) ? a._aiBackLastEngP : -99;
+      var isNewAcquire = (a._aiBackTgtId !== tid)
+        || (hasLos && a._aiBackLosOk === false)
+        || ((nowP - lastEngP) > 0.6);
+
+      var toTgtAng = Math.atan2(tgt.y - a.y, tgt.x - a.x);
+      var curAng = (a._brawlFaceAng != null ? a._brawlFaceAng : (a._aimAng != null ? a._aimAng : 0));
+      var dAng = toTgtAng - curAng;
+      while (dAng > Math.PI) dAng -= Math.PI * 2;
+      while (dAng < -Math.PI) dAng += Math.PI * 2;
+      var angDiff = Math.abs(dAng);
+
+      a._aiBackLosOk = hasLos;
+      a._aiBackTgtId = tid;
+
+      if (isNewAcquire && angDiff > (Math.PI / 2)) {
+        var bMin = Math.max(0, Number(diff.backTurnMin) || 0);
+        var bMax = Math.max(bMin, Number(diff.backTurnMax) || 0);
+        var delay = (bMax > bMin) ? (bMin + Math.random() * (bMax - bMin)) : bMin;
+        a._aiBackInitDur = delay;
+        a._aiLastEngageT = nowP;
+        if (delay > 1e-6) a._aiBackTurnT = delay;
+      } else if (hasLos) {
+        /* 非背身新索敌或持续交战中：刷新交战时间窗（防近身绕圈重复触发） */
+        a._aiBackLastEngP = nowP;
+        a._aiLastEngageT = nowP;
+        return false;
+      } else {
+        return false;
+      }
+    }
+
+    /* 2. 背身窗口统一递减（含触发帧当次 dt，不白送一整帧）：期间保持原朝向 */
+    if ((a._aiBackTurnT || 0) > 0) {
+      a._aiBackTurnT = Math.max(0, a._aiBackTurnT - dt);
+      a._aiBackTgtId = tid;
+      if (a._aiBackTurnT > 1e-6) {
+        a._aiLastEngageT = nowP;
+        tickAiReaction(ctx, a, tgt, diff, dt, keyOverride);
+        return true;
+      }
+      a._aiBackTurnT = 0;
+      updateFacing(a, tgt.x, tgt.y);
+      if (a._brawlFaceAng != null) a._brawlFaceAng = a._aimAng;
+      if (typeof a.face === 'number') a.face = Math.cos(a._aimAng) >= 0 ? 1 : -1;
+      a._aiBackJustTurned = true;
+      a._aiBackLosOk = true;
+      a._aiBackLastEngP = nowP;
+      a._aiLastEngageT = nowP;
+    }
+    return false;
+  }
+
   function engage(ctx, a, tgt, dist, opts) {
     if (!a || !tgt) return 'none';
     opts = opts || {};
-    updateFacing(a, tgt.x, tgt.y);
     var G = ctx && ctx.G;
+    var diff = getDiffProfile(G, a);
+    var backDt = opts.dt != null ? opts.dt : undefined;
+    /* 背身延迟期间保持原朝向（先判背身、后 updateFacing），倒计时归零由 tickBackTurn 转身 */
+    if (tickBackTurn(ctx, a, tgt, diff, backDt)) {
+      return 'backturn';
+    }
+    updateFacing(a, tgt.x, tgt.y);
     var knifeRange = opts.knifeRange != null ? opts.knifeRange : ((global.SKSanity && global.SKSanity.REACH && global.SKSanity.REACH.knife) || 1.5);
     var fireRange = opts.fireRange != null ? opts.fireRange : 7.5;
     var fireCD = opts.fireCD != null ? opts.fireCD : 0.85;
@@ -590,6 +755,11 @@
     var M = ctx && ctx.M;
     var rayPad = coverCfg().rayPad;
     var blockedByCover = coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, rayPad, M);
+
+    /* 首次发现/重获视线反应延迟：期间允许 updateFacing 转向目标，但暂不开火/出刀 */
+    if (tickAiReaction(ctx, a, tgt, diff, opts.dt != null ? opts.dt : undefined)) {
+      return 'react';
+    }
 
     if (isRifleMode(G)) {
       var ws = manageWeaponState(ctx, a, tgt, dist);
@@ -622,8 +792,23 @@
           }
           return 'none';
         }
-        /* 超出常规射程的远程目标：采用可控点射节奏压制（避免连发散布浪费弹药） */
-        a._aiFireCD = dist > fireRange ? (ws.fireInterval * 1.55) : ws.fireInterval;
+        if (diff.burstCount > 0) {
+          /* 低/中档：轻度点射上限 + 射击间隔倍率 + 一轮点射后的收枪停顿 */
+          if (a._aiBurstOwnerId !== tgt.i || (a._aiBurstLeft | 0) <= 0) {
+            a._aiBurstLeft = diff.burstCount;
+            a._aiBurstOwnerId = tgt.i;
+          }
+          a._aiBurstLeft -= 1;
+          if (a._aiBurstLeft > 0) {
+            a._aiFireCD = ws.fireInterval * diff.fireIntervalMul;
+          } else {
+            a._aiBurstLeft = diff.burstCount;
+            a._aiFireCD = diff.burstPauseSec;
+          }
+        } else {
+          /* 高档（burstCount=0）：完全保持原版逻辑（0.125s 满射速，远程压制间隔不变，不加停顿） */
+          a._aiFireCD = dist > fireRange ? (ws.fireInterval * 1.55) : ws.fireInterval;
+        }
         ctx.fireShot(a, tgt);
         return 'shot';
       }
@@ -647,7 +832,7 @@
         }
         return 'none';
       }
-      a._aiFireCD = fireCD;
+      a._aiFireCD = fireCD * diff.nonRifleFireCdMul;
       ctx.fireShot(a, tgt);
       return 'shot';
     }
@@ -906,6 +1091,9 @@
 
   global.SKBotBase = {
     profile: profile,
+    getDiffProfile: getDiffProfile,
+    tickAiReaction: tickAiReaction,
+    tickBackTurn: tickBackTurn,
     inDarkRoom: inDarkRoom,
     findNearestEnemy: findNearestEnemy,
     updateFacing: updateFacing,

@@ -26,7 +26,16 @@
     var n = Number(v) | 0;
     return VALID_FPS_CAPS.indexOf(n) >= 0 ? n : 0;
   }
-  var DEFAULTS = { music: 0.35, sfx: 0.8, musicOn: true, sfxOn: true, fps: true, fpsCap: 0, spectDev: true, controlMode: 'click' };
+  function normAiDiff(v) {
+    return (v === 'low' || v === 'medium' || v === 'high') ? v : 'medium';
+  }
+  function aiDiffLabel(v) {
+    return v === 'low' ? '低' : (v === 'high' ? '高' : '中');
+  }
+  var DEFAULTS = {
+    music: 0.35, sfx: 0.8, musicOn: true, sfxOn: true, fps: true, fpsCap: 0,
+    spectDev: true, controlMode: 'click', enemyAiDiff: 'medium', allyAiDiff: 'medium'
+  };
   var S = load();
   var bgmStarted = false;
   var TEST_PAGE = /[?&]test\b/.test(location.search);
@@ -51,7 +60,9 @@
         fps: typeof raw.fps === 'boolean' ? raw.fps : (fpsRaw === '0' ? false : DEFAULTS.fps),
         fpsCap: normFpsCap(raw.fpsCap),
         spectDev: typeof raw.spectDev === 'boolean' ? raw.spectDev : DEFAULTS.spectDev,
-        controlMode: raw.controlMode === 'wasd' ? 'wasd' : 'click'
+        controlMode: raw.controlMode === 'wasd' ? 'wasd' : 'click',
+        enemyAiDiff: normAiDiff(raw.enemyAiDiff),
+        allyAiDiff: normAiDiff(raw.allyAiDiff)
       };
     } catch (e) {
       return Object.assign({}, DEFAULTS);
@@ -136,12 +147,39 @@
     if ($('set-spect-dev-v')) $('set-spect-dev-v').textContent = S.spectDev ? '开' : '关';
     if ($('set-control-mode')) $('set-control-mode').value = S.controlMode === 'wasd' ? 'wasd' : 'click';
     if ($('set-control-mode-v')) $('set-control-mode-v').textContent = S.controlMode === 'wasd' ? 'WASD' : '点击';
+    document.querySelectorAll('[data-ai-diff-group]').forEach(function (grp) {
+      var kind = grp.getAttribute('data-ai-diff-group');
+      var cur = (kind === 'ally') ? S.allyAiDiff : S.enemyAiDiff;
+      grp.querySelectorAll('[data-ai-diff]').forEach(function (b) {
+        var on = b.getAttribute('data-ai-diff') === cur;
+        b.classList.toggle('sel', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+    if ($('set-ai-enemy-v')) $('set-ai-enemy-v').textContent = aiDiffLabel(S.enemyAiDiff);
+    if ($('set-ai-ally-v')) $('set-ai-ally-v').textContent = aiDiffLabel(S.allyAiDiff);
+    var enL = aiDiffLabel(S.enemyAiDiff), alL = aiDiffLabel(S.allyAiDiff);
+    if ($('aidiff-val')) $('aidiff-val').textContent = '敌' + enL + '/友' + alL;
+    if ($('p-aidiff')) $('p-aidiff').textContent = '敌' + enL + ' / 友' + alL;
     var pb = $('set-pause');
     if (pb) {
       var live = !!(window.SKV3 && SKV3.isOpen && SKV3.isOpen());
       pb.style.display = live ? '' : 'none';   /* 只藏「暂停游戏」，别把整排按钮藏掉 */
       pb.textContent = (window.SKV3 && SKV3.isPaused && SKV3.isPaused()) ? '继续游戏' : '暂停游戏';
     }
+  }
+
+  /* 敌我 AI 难度独立切换：立即写入 sk.settings.v1 并同步全部入口与局内轻提示（对当前对局即刻生效） */
+  function setAiDiff(kind, val) {
+    var v = normAiDiff(val);
+    if (kind === 'ally') S.allyAiDiff = v;
+    else { kind = 'enemy'; S.enemyAiDiff = v; }
+    save();
+    syncSettings();
+    try {
+      var ev = typeof CustomEvent === 'function' ? new CustomEvent('sk:aidiff', { detail: { kind: kind, value: v } }) : null;
+      if (ev) window.dispatchEvent(ev);
+    } catch (_) {}
   }
 
   function openSettings() {
@@ -159,6 +197,16 @@
   }
 
   function bindSettings() {
+    /* 分段按钮事件委托：同时覆盖大厅配置抽屉与设置面板内的 [data-ai-diff-group] */
+    document.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('[data-ai-diff-group] [data-ai-diff]') : null;
+      if (!t) return;
+      var grp = t.closest('[data-ai-diff-group]');
+      if (!grp) return;
+      ev.preventDefault();
+      setAiDiff(grp.getAttribute('data-ai-diff-group'), t.getAttribute('data-ai-diff'));
+      if (window.SKV3 && SKV3.playSfx) SKV3.playSfx('click');
+    });
     var btn = $('btn-settings');
     if (btn) btn.addEventListener('click', function () { playBgm(); openSettings(); });
     var close = $('set-close');
@@ -664,6 +712,7 @@
     bindMode();
     bindRoles();
     bindSettings();
+    syncSettings();
     bindFeedback();
     apply();
     if (window.SKAssets && SKAssets.progress().ready && SKAssets.progress().tier2 && SKAssets.progress().tier2.started) preloadCoreAudio();
@@ -688,7 +737,14 @@
     close: closeSettings,
     isOpen: settingsOpen,
     apply: apply,
-    get: function () { return { music: S.music, sfx: S.sfx, controlMode: S.controlMode }; }
+    setAiDiff: setAiDiff,
+    refresh: syncSettings,
+    get: function () {
+      return {
+        music: S.music, sfx: S.sfx, controlMode: S.controlMode,
+        enemyAiDiff: normAiDiff(S.enemyAiDiff), allyAiDiff: normAiDiff(S.allyAiDiff)
+      };
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

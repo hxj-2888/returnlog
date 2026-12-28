@@ -10,6 +10,25 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 非推理模式 AI 背身转身延迟精修] — 2026-12-28
+
+- **本批改动**：
+  1. **配置表扩展**（`js/ai/sanity.js` `SKSanity.AI_DIFFICULTY`）：三档新增 `backTurnMin` / `backTurnMax` —— `high` `0.08/0.12`（均值 ~0.10s）、`medium` `0.22/0.28`（均值 ~0.25s）、`low` `0.45/0.55`（均值 ~0.50s）。
+  2. **统一背身检查 `SKBotBase.tickBackTurn`**（`js/ai/bot-base.js`）并接入 `engage`：仅当 `!!(G && (G.extMode || G.brawlMode || G.bioMode))` 生效，经典推理（无以上标记）完全跳过且清零残留计时、保持原逻辑。仅在「新索敌」（`tgt` 不同 / 刚重获视线 / 距上次交战 >0.6s）且目标方向与当前朝向夹角 `angDiff > π/2` 时采样 `[backTurnMin, backTurnMax]`（触发帧也正常按 `dt` 递减，不白送一整帧）。延迟期间**不调用 `updateFacing`**、不改 `dir`/`face`，保持原朝向且不开火/不出刀（返回 `'backturn'`），同时并行递减 `_aiReactT`（与原有首次反应取合并）；倒计时归零瞬间调用 `updateFacing` 转身并放行开火。持续交战（同目标且时间窗内持续刷新 `_aiBackLastEngP` / `_aiLastEngageT`）即使目标绕到正后方也不重复触发，防近身绕圈锁死。不新增任何头顶图标或 UI 噪音。
+  3. **旁路开火点复用同一检查**：`js/modes/escort.js`（`aiBurstFire` 与 `aiBurstFireBot`）、`js/modes/brawl-bio.js`（乱斗/生化独立 `_brawlFaceAng` 平滑转身开火分支，归零时同步 `_brawlFaceAng` 并当帧放行射击）、`js/modes/boss.js`（直调 `spawnBullet` 分支）均已接入；`control` / `demolition` / `escape` / `extract` 走 `B.engage` 自动继承；`base-move` 与经典人鬼大脑属推理专用，保持不变。
+- **读数变化**（2026-12-28 · 实跑）：5 个修改 JS 文件 `node --check` **0 语法错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（0 `pageerror` / 0 `console.error`）；上一轮「AI 难度组合 + 手雷修复」专项回归 **PASS 30 / FAIL 0** 无退化。背身专项无头实测 **PASS 15 / FAIL 0**：经典模式 `tickBackTurn=false` 且 `engage` 不进 `'backturn'`；背身 180° 下低（实测采样 0.45~0.52s）/ 中（0.25s）/ 高（0.089~0.118s）均全程保持 `dir=right`、`_aimAng=0` 不开火，累计 dt 首次覆盖采样延迟即转身（`dir=left`）还击；5 名背身 AI 各自采样值互不相同，首发分散在多个帧时刻（如低首发 0.46~0.52s、跨度 0.06s，非同帧齐射）；正面 0°/45°/89° 不触发且高档正面首帧 `shot` 0 延迟，91°/180° 触发；持续交战连续 80 帧目标在正后方也 0 次 `backturn` 且 4s 开火 15 次不锁死；失视 0.8s 后再次背身可重新触发；`control`/`escort`/`brawl` 各 12s `simGame` 零 NaN、0 `pageerror`。未做 git 提交。
+- **下一批立项依据**：可在实机护送管道口或热点拐角人工观察玩家侧后突袭时的转身窗口手感，再决定是否微调三档 `backTurn` 抖动区间宽度。
+
+## [未发布 · 敌我 AI 难度三档自由组合与护送手雷微修] — 2026-12-28
+
+- **本批改动**：
+  1. **AI 难度真源与归属**（`js/ai/sanity.js` 新增 `SKSanity.AI_DIFFICULTY` `low/medium/high` 三档表；`js/ai/bot-base.js` 新增 `SKBotBase.getDiffProfile(G, a)` 与 `tickAiReaction(...)`）：`enemyAiDiff` / `allyAiDiff` 默认均为 `'medium'`；旁观、`!G.me`、`ffaMode` 统一读 `enemyAiDiff`，否则与玩家同阵营（`!!a.alien === !!G.me.alien`）读 `allyAiDiff`、异阵营读 `enemyAiDiff`。仅调反应延迟（低 0.22~0.32s / 中 0.10~0.16s / 高 0s）、步枪点射与停顿（低 3 发×1.35 间隔停 0.42s / 中 5 发×1.15 间隔停 0.22s / 高 `burstCount=0` 完全走原版 `0.125s` 连射与远程 `×1.55` 逻辑）、非步枪 CD 倍率（1.20 / 1.08 / 1.0）、额外散布（0.08 / 0.045 / 0 rad）与瞄准滞后（0.08 / 0.04 / 0 s），仅低档 `allowHeadshot=false`。血量、单发伤害、弹匣上限、换弹速度、移速、手雷伤害一律未改。
+  2. **开火底层接入**（`js/game.js` `fireShot` / `spawnBullet` / `update`，`js/ai/bot-base.js` `engage`，`js/modes/escort.js` `aiBurstFire` / `aiBurstFireBot`）：AI 开火叠加 `aimLagSec` 位置轨迹回退、`(Math.random()*2-1)*extraSpreadRad` 额外散布与 `noHead: !diff.allowHeadshot` 写入子弹对象（`spawnBullet` 补传 `noHead` 并对非 `G.me` 直调 `spawnBullet` 兜底）；`engage` 与护送自定义点射共用 `tickAiReaction` 首次发现/重获视线延迟、`a._aiFireCD` 点射节奏与高档满射速；`control`/`demolition` 等走 `B.engage` 的模式自动继承。`SKV3._t` 仅新增只读测试方法 `fireShot(i,j)`，未改任何既有方法语义。
+  3. **持久化与双入口 UI**（`js/main.js`、`index.html`、`css/lobby.css`、`js/ui/templates.js`、`js/view/hud.js`）：`localStorage['sk.settings.v1']` 新增 `enemyAiDiff` / `allyAiDiff`，非法值回退 `'medium'`，`SKSettings.get()` 同步返回两字段并新增 `SKSettings.setAiDiff`；大厅开局面板（`#lobby-pop-config` 阵营选择下方）与设置面板各加紧凑两行 `[低][中][高]` 工业风分段按钮（硬边、暗铜金、零胶囊零磨砂），双向实时同步；局内在左上角既有 `#hud` 内加一行 `AI 敌X/友Y` 并在暂停菜单加 `AI 难度` 行，不新增漂浮遮挡块。
+  4. **护送模式手雷 3 处微修**（`js/modes/escort.js`）：空雷不再点亮准星 X 标（`_hitMarkerT` / `_hitMarkerFalloff` / `_hitMarkerHead` / `_killMarkerT` 移入 `if (myHitN > 0 || myShieldSum > 0)` 内部）；本轮爆炸已通过博士结算共享护盾（`vipShieldAbs > 0`）时跳过对医疗无人机的二次 `absorbMedShield` 与同帧 `damageBot`，避免一颗雷双扣 200 共享护盾；治疗中兜底挂盾条件补全为 `if (!(st.medShieldHp > 0) && !st.medShieldBroken)`。
+- **读数变化**（2026-12-28 · 实跑）：7 个修改/涉及 JS 文件 `node --check` **0 语法错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（0 `pageerror`、0 `console.error`）。专项无头 `file://` 实测 **PASS 30 / FAIL 0**：大厅与设置面板双向切换/持久化/刷新恢复/非法回退全过，1920×1080、1366×768、手机竖屏 390×844 下新增行均在面板内且大厅抽屉不压底部控制台/标题/引导卡、设置行互不重叠；三档下单发伤害恒 15、弹匣上限恒 20、血量与手雷参数不变；子弹 `noHead` 低=true/中=false/高=false；点射间隔序列低 `[0.16875,0.16875,0.42]`、中 `[0.14375×4,0.22]`、高档 10s 67 发且无 >0.15s 停顿；非步枪 CD 倍率 1.2/1.08/1.0；空雷 4 项准星状态全不变、共享护盾单次扣 68（非 136）且博士本体 4000 血不掉、`medShieldBroken=true` 保持 0 盾而对照组恢复 200 盾。`audit-r1-r4.cjs` 大厅/设置面板/局内 HUD 样式红线均 **blur=0 / pill=0 / color=0**（该审计其余失败项为既有基线漂移：代码 `pushDecal()` 已主动禁用持久弹孔故 decal=0，及旧 Brawl 击倒断言；`test-v3.cjs` 同为 HANDOFF §五.4 已记录的旧仓库尺寸/旧按键断言漂移）。
+- **下一批立项依据**：可用蒙特卡洛按「敌中/友中」基准对比「敌高/友中」「敌低/友高」两臂观察护送与热点胜率曲线，判断三档 AI 在满血数值下是否达到预期威胁梯度。
+
 ## [未发布 · 燃烧弹/烟雾弹时长 +1s 与博士扫射刷新阈值 1500→1000] — 2026-12-27
 
 - **本批改动**：

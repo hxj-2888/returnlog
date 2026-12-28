@@ -8,7 +8,7 @@
 <meta name="description" content="《新返航录》2.5D 正式版 V3.1——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
 <title>新返航录 · V3.1（2.5D）</title>
 <link rel="stylesheet" href="css/tokens.css?v=20261227c">
-<link rel="stylesheet" href="css/lobby.css?v=20261228a">
+<link rel="stylesheet" href="css/lobby.css?v=20261228b">
 <link rel="stylesheet" href="css/mobile.css?v=20261226i">
 <style>
   html,body,#pick,#pick *,#settings,#settings *,#replay,#replay *{
@@ -94,7 +94,8 @@
   #settings.hide{display:none}
   #settings .sc{position:relative;background:linear-gradient(rgba(14,18,24,.86),rgba(10,13,18,.94)),url('assets/ui/panel-steel-bg.webp') repeat;
     background-size:auto,256px 256px;border:1px solid #5C4321;border-radius:2px;padding:22px 26px;
-    min-width:min(420px,90vw);color:#E5E7EB;font-family:system-ui,"Microsoft YaHei",sans-serif;
+    min-width:min(420px,90vw);max-height:92dvh;overflow-y:auto;box-sizing:border-box;
+    color:#E5E7EB;font-family:system-ui,"Microsoft YaHei",sans-serif;
     box-shadow:0 16px 48px rgba(0,0,0,.78)}
   #settings .sc::before{content:"";display:block;height:10px;margin:-22px -26px 14px;
     background:url('assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid #5C4321}
@@ -137,7 +138,9 @@
   #settings button{background:#151A22;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;
     padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
   #settings button:hover{background:#1E2530;border-color:#B88B4A}
-  #settings button.p{background:#3A2C18;border-color:#D4A862;color:#F3DFB8}
+  #settings button.p,#settings button.sel{background:#3A2C18;border-color:#D4A862;color:#F3DFB8}
+  #settings .set-ai-seg{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  #settings .set-ai-seg button{padding:5px 4px;font-size:12px;line-height:1.2;text-align:center;white-space:nowrap}
   /* 推荐横屏轻量浮条（硬边工业风格，无胶囊与磨砂玻璃） */
   #orient-hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);
     z-index:10020;display:none;align-items:center;gap:10px;padding:6px 12px;border-radius:0;
@@ -374,6 +377,27 @@
               <span class="where">10 个管道口</span>
             </button>
           </div>
+
+          <!-- AI 难度自由组合（紧凑两行工业风分段按钮，与设置面板共用同一存储键） -->
+          <div class="ai-diff-panel" id="home-ai-diff">
+            <div class="ai-diff-row">
+              <span class="ai-diff-lbl">敌方 AI</span>
+              <div class="ai-diff-seg" data-ai-diff-group="enemy" role="group" aria-label="敌方 AI 难度">
+                <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
+                <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
+                <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
+              </div>
+            </div>
+            <div class="ai-diff-row">
+              <span class="ai-diff-lbl">友方 AI</span>
+              <div class="ai-diff-seg" data-ai-diff-group="ally" role="group" aria-label="友方 AI 难度">
+                <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
+                <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
+                <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
+              </div>
+            </div>
+            <div class="ai-diff-note">仅调 AI 反应、射速与准度，不改血量伤害；高档为满血不阉割</div>
+          </div>
         </div>
       </div>
 
@@ -480,6 +504,8 @@
   <div class="sr"><span>帧率上限</span><select id="set-fps-cap" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
   <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
   <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="click">鼠标点击式</option><option value="wasd">WASD 移动 + 鼠标瞄准</option></select><b id="set-control-mode-v">点击</b></div>
+  <div class="sr sr-ai"><span>敌方 AI</span><div class="set-ai-seg" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-enemy-v">中</b></div>
+  <div class="sr sr-ai"><span>友方 AI</span><div class="set-ai-seg" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-ally-v">中</b></div>
   <div class="sbtns">
     <button class="p" id="set-close">关闭</button>
     <button id="set-pause">暂停游戏</button>
