@@ -5179,6 +5179,7 @@
             const _abs=_escSh.absorbMedShield(G,bDmg,{source:'bullet',attacker:shooter,headshot:_isHead,x:tg.x,y:tg.y});
             if(_abs&&_abs.absorbed>0){
               const _shMax=exEscCfg.medHealShieldHp!=null?exEscCfg.medHealShieldHp:200;
+              triggerHitFeedback(tg,tang,{shield:true,text:'护盾 -'+_abs.absorbed,knockDist:0.08,knockDur:0.08});
               if(!G.spectMode&&shooter===G.me){
                 G._hitMarkerT=0.20;
                 G._hitMarkerFalloff=(_falloffBand!=='full');
@@ -5487,6 +5488,7 @@
           const _absB=_escB.absorbMedShield(G,_mbDmg,{source:cause||'shot',attacker:attacker,onBot:true});
           if(_absB&&_absB.absorbed>0){
             const _bpM=botPos(kind);
+            if(_bpM)pushDmgPopup({x:_bpM.x,y:_bpM.y},'护盾 -'+_absB.absorbed,{color:'#6FE3F2',dur:0.8});
             if(_bpM)G.fx.push({type:'shield',x:_bpM.x,y:_bpM.y,t:0.55,dur:0.55});
             if(!G.spectMode&&attacker===G.me)toast('医疗无人机护盾吸收 -'+_absB.absorbed+'（护盾剩余 '+Math.max(0,_absB.hp|0)+'）');
             return true;

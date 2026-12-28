@@ -689,9 +689,19 @@
       gr.fuseT -= dt;
       if (gr.fuseT <= 0) {
         const ownerA = G.agents[gr.owner];
-        st.nadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: innerR, t: 0.65, dur: 0.65, alien: !!gr.alien });
+        const isMeOwner = !!(ownerA && !G.spectMode && ownerA === G.me);
+        const txB = gr.tx, tyB = gr.ty;
+        st.nadeBlasts.push({ x: txB, y: tyB, r: rad, innerR: innerR, t: 0.65, dur: 0.65, alien: !!gr.alien });
+        if (G.fx) G.fx.push({ type: 'impact', x: txB, y: tyB, t: 0.5, dur: 0.5 });
+        /* 爆炸音效（按距玩家距离衰减，避免全图乱响） */
+        if (!G.simMode && ctx.SND) {
+          if (ctx.SND.explosion) {
+            const ev = ctx.SND.volAt ? ctx.SND.volAt(txB, tyB, 1.0, 22) : 0.85;
+            if (ev > 0.03) ctx.SND.explosion(ev);
+          }
+        }
         if (!G.simMode && G.me && !G.spectMode) {
-          const dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
+          const dMe = Math.hypot(G.me.x - txB, G.me.y - tyB);
           if (dMe <= 10) {
             const sAtt = Math.max(0.25, 1 - dMe / 10);
             G._shakeT = Math.max(G._shakeT || 0, 0.22 * sAtt);
@@ -699,60 +709,144 @@
             G._shakeMag = Math.max(G._shakeMag || 0, 4.5 * sAtt);
           }
         }
+
+        /* 本轮爆炸的玩家伤害/护盾反馈汇总（用于浮动数字之外的命中提示、准星反馈、toast） */
+        let myHitN = 0, myKillN = 0, myDealtSum = 0, myShieldSum = 0, myPtsSum = 0;
+        let vipDmg = 0, vipShieldAbs = 0, vipHpAfter = null, vipShieldAfter = null, vipKilled = false;
+        const otherNames = [];
+
         for (let vi = 0; vi < G.agents.length; vi++) {
           const tg = G.agents[vi];
           if (!tg || !tg.alive || tg.downed || tg.detained) continue;
           if (!!tg.alien === !!gr.alien) continue;
           if ((!G.spectMode && tg === G.me && G.dev) || (tg._extInvulnT || 0) > 0) continue;
-          const dist = Math.hypot(tg.x - gr.tx, tg.y - gr.ty);
-          if (dist <= rad) {
-            const dmg = nadeDmgAt(dist);
-            /* 200 等效治疗护盾：治疗期间对博士的手雷爆炸伤害优先由 st.medShieldHp 吸收（破盾即停治） */
-            if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
-              const shRes = absorbMedShield(G, dmg, { source: 'grenade', attacker: ownerA, x: gr.tx, y: gr.ty });
-              if (shRes && shRes.absorbed > 0) {
-                if (ownerA && ctx.addStat) ctx.addStat(ownerA, 0, 'dmg', shRes.absorbed);
-                if (!G.simMode && ctx.toast) {
-                  ctx.toast('博士治疗护盾吸收手雷 -' + shRes.absorbed + '（护盾剩余 ' + Math.max(0, shRes.hp | 0) + '）');
-                }
-                continue;
+          const dist = Math.hypot(tg.x - txB, tg.y - tyB);
+          if (dist > rad) continue;
+
+          const dmg = nadeDmgAt(dist);
+          const hitAng = Math.atan2(tg.y - tyB, tg.x - txB);
+
+          /* 治疗 200 护盾吸收：青色护盾伤害浮动数字 + 护盾受击反馈（不再静默吸收） */
+          if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
+            const shRes = absorbMedShield(G, dmg, { source: 'grenade', attacker: ownerA, x: txB, y: tyB });
+            if (shRes && shRes.absorbed > 0) {
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, shRes.absorbed, { color: '#6FE3F2', dur: 0.85 });
+              if (!G.simMode && ctx.SND && ctx.SND.hit && ctx.SND.volAt) {
+                const hv = ctx.SND.volAt(tg.x, tg.y, 0.8, 20);
+                if (hv > 0.03) ctx.SND.hit(hv, true);
               }
-            }
-            const hRes = global.SKSanity.hpDamage(tg._extHp == null ? (tg._extHpMax || 100) : tg._extHp, dmg, tg._extHpMax || 100);
-            tg._extHp = hRes.hp;
-            /* 受击叠加减速：博士本体实际扣血才触发（护盾完全吸收不触发） */
-            if (tg._isVip && hRes.dealt > 0) noteVipHitSlow(G, tg);
-            if (ownerA && ctx.addStat) ctx.addStat(ownerA, Math.max(1, Math.round(hRes.dealt / 25)), 'dmg', hRes.dealt);
-            if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.55, dur: 0.55 });
-            if (hRes.dead) {
-              tg.downed = true;
-              tg.downAt = G.t;
-              tg.deathCause = 'grenade';
-              tg.killedBy = ownerA ? ownerA.i : null;
-              if (ownerA && ctx.addStat) ctx.addStat(ownerA, 10, 'k', 1);
-              if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
-              if (ownerA && ctx.pushKillFeed) ctx.pushKillFeed(ownerA, tg, 'grenade', 10);
-              if (tg._isVip) st.vipDead = true;
-              else tg._respawnT = tg.alien ? 5.5 : 5.5;
+              if (ownerA && ctx.addStat) ctx.addStat(ownerA, 0, 'dmg', shRes.absorbed);
+              myShieldSum += shRes.absorbed;
+              vipShieldAbs += shRes.absorbed;
+              vipShieldAfter = Math.max(0, shRes.hp | 0);
+              continue;
             }
           }
+
+          const hpMaxT = tg._extHpMax || 100;
+          const hRes = global.SKSanity.hpDamage(tg._extHp == null ? hpMaxT : tg._extHp, dmg, hpMaxT);
+          tg._extHp = hRes.hp;
+          /* 受击减速：博士本体实际扣血才触发（护盾完全吸收不触发） */
+          if (tg._isVip && hRes.dealt > 0) noteVipHitSlow(G, tg);
+
+          /* 计分与子弹统一：走 scoreDmgFor 分段计分，不再硬编码 /25 */
+          const pts = (ownerA && ctx.scoreDmgFor) ? ctx.scoreDmgFor(ownerA, tg, hRes.dealt) : Math.max(1, Math.round(hRes.dealt / 25));
+          if (ownerA && ctx.addStat) ctx.addStat(ownerA, pts, 'dmg', hRes.dealt);
+          if (ownerA && ctx.recordAssistDmg) ctx.recordAssistDmg(ownerA, tg);
+
+          /* 浮动伤害数字 + 受击闪白/血量跳动/轻微击退/玩家被炸方向指示 */
+          if (ctx.triggerHitFeedback) {
+            if (hRes.dead) ctx.triggerHitFeedback(tg, hitAng, { lethal: true, dmg: Math.max(1, hRes.dealt) });
+            else ctx.triggerHitFeedback(tg, hitAng, { dmg: hRes.dealt, knockDist: 0.16, knockDur: 0.12, muteSnd: true });
+          } else if (ctx.pushDmgPopup) {
+            ctx.pushDmgPopup(tg, hRes.dealt, { color: '#FF7B72' });
+          }
+          if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.55, dur: 0.55 });
+
+          /* 受害者本人（玩家被敌方手雷炸中）的即时提示 */
+          if (!G.simMode && !G.spectMode && tg === G.me && ctx.toast && !hRes.dead) {
+            ctx.toast('被手雷炸伤 -' + hRes.dealt + '！剩余血量 ' + tg._extHp + '/' + hpMaxT);
+          }
+
+          myHitN++;
+          myDealtSum += hRes.dealt;
+          myPtsSum += (pts || 0);
+          if (tg._isVip) {
+            vipDmg += hRes.dealt;
+            vipHpAfter = tg._extHp;
+            if (hRes.dead) vipKilled = true;
+          } else {
+            otherNames.push((tg._isVip ? '博士' : (tg.name || '目标')));
+          }
+
+          if (hRes.dead) {
+            tg.downed = true;
+            tg.downAt = G.t;
+            tg.deathCause = 'grenade';
+            tg.woundCause = 'grenade';
+            tg.killedBy = ownerA ? ownerA.i : null;
+            const kPts = (ownerA && ctx.scoreKillFor) ? ctx.scoreKillFor(ownerA, tg) : 10;
+            if (ownerA && ctx.addStat) ctx.addStat(ownerA, kPts, 'k', 1);
+            if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
+            if (ownerA && ctx.pushKillFeed) ctx.pushKillFeed(ownerA, tg, 'grenade', pts + kPts);
+            if (ctx.grantAssists) ctx.grantAssists(tg, ownerA);
+            myKillN++;
+            myPtsSum += (kPts || 0);
+            if (tg._isVip) st.vipDead = true;
+            else tg._respawnT = 5.5;
+          }
         }
-        /* 手雷爆炸波及医疗无人机：治疗护盾期间优先由护盾吸收（不掉耐久），无护盾时正常扣耐久 */
+
+        /* 手雷爆炸波及医疗无人机：治疗护盾期间优先由护盾吸收（不掉耐久，也弹护盾数字），无护盾时正常扣耐久 */
         if (gr.alien && G.bots && G.bots.medbot && !G.medbotDead && !(G.botProtected && G.botProtected.medbot)) {
           const mb = G.bots.medbot;
-          const dMb = Math.hypot(mb.x - gr.tx, mb.y - gr.ty);
+          const dMb = Math.hypot(mb.x - txB, mb.y - tyB);
           if (dMb <= rad) {
             const dmgB = nadeDmgAt(dMb);
             let absorbedB = 0;
             if (st.medHealing && (st.medShieldHp || 0) > 0) {
               const shB = absorbMedShield(G, dmgB, { source: 'grenade', attacker: ownerA, onBot: true, x: mb.x, y: mb.y });
               absorbedB = (shB && shB.absorbed) || 0;
-              if (absorbedB > 0 && !G.simMode && ctx.toast) {
-                ctx.toast('医疗无人机护盾吸收手雷 -' + absorbedB + '（护盾剩余 ' + Math.max(0, (shB.hp | 0)) + '）');
+              if (absorbedB > 0) {
+                if (ctx.pushDmgPopup) ctx.pushDmgPopup({ x: mb.x, y: mb.y }, absorbedB, { color: '#6FE3F2', dur: 0.8 });
+                myShieldSum += absorbedB;
               }
             }
             if (absorbedB <= 0 && ownerA && ctx.damageBot) {
               ctx.damageBot('medbot', ownerA, 'grenade');
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup({ x: mb.x, y: mb.y }, '命中', { color: '#FDE68A', dur: 0.6 });
+              myHitN++;
+            }
+          }
+        }
+
+        /* 玩家投出的手雷命中反馈：准星 X 叉标 + 顶部播报胶囊 + 底部 toast 汇总 */
+        if (isMeOwner && !G.simMode) {
+          G._hitMarkerT = Math.max(G._hitMarkerT || 0, 0.25);
+          G._hitMarkerFalloff = false;
+          G._hitMarkerHead = false;
+          if (myKillN > 0) G._killMarkerT = Math.max(G._killMarkerT || 0, 0.45);
+
+          if (myHitN > 0 || myShieldSum > 0) {
+            const ptsTag = myPtsSum > 0 ? ('（+' + myPtsSum + ' 分）') : '';
+            if (vipDmg > 0) {
+              const hpTxt = vipKilled ? '（已击倒博士！）' : ('（博士剩 ' + (vipHpAfter != null ? vipHpAfter : 0) + '）');
+              const extraTxt = otherNames.length ? (' · 波及 ' + otherNames.length + ' 名护卫') : '';
+              if (ctx.pushCombatFeedback) {
+                ctx.pushCombatFeedback(vipKilled ? 'kill' : 'hit',
+                  (vipKilled ? '手雷击倒博士 -' : '手雷命中博士 -') + vipDmg + ptsTag + (vipKilled ? '' : hpTxt) + extraTxt, vipKilled ? '#FF6B61' : '#FDE68A');
+              }
+              if (ctx.toast) ctx.toast('手雷命中博士 -' + vipDmg + hpTxt + extraTxt);
+            } else if (myHitN > 0) {
+              const namesTxt = otherNames.slice(0, 2).join('、');
+              if (ctx.pushCombatFeedback) {
+                ctx.pushCombatFeedback(myKillN > 0 ? 'kill' : 'hit', '手雷命中 ' + namesTxt + (myHitN > 2 ? (' 等 ' + myHitN + ' 人') : '') + ' -' + myDealtSum + ptsTag, myKillN > 0 ? '#FF6B61' : '#FDE68A');
+              }
+              if (ctx.toast) ctx.toast('手雷造成 ' + myDealtSum + ' 伤害（' + myHitN + ' 人' + (myKillN > 0 ? (' · 击倒 ' + myKillN + ' 人') : '') + '）');
+            } else if (myShieldSum > 0) {
+              const shLeftTxt = (vipShieldAfter != null) ? ('（护盾剩 ' + vipShieldAfter + '，治疗护盾挡伤中）') : '（治疗护盾挡伤中）';
+              if (ctx.pushCombatFeedback) ctx.pushCombatFeedback('hit', '手雷被博士护盾挡下 -' + myShieldSum, '#6FE3F2');
+              if (ctx.toast) ctx.toast('手雷伤害被治疗护盾吸收 -' + myShieldSum + shLeftTxt);
             }
           }
         }
