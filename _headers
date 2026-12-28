@@ -1,6 +1,13 @@
-# Cloudflare Pages 响应头（2026-12-20）
+# Cloudflare Pages 响应头（安全加固 + 缓存策略）
 # 静态素材与音频仍走长缓存；JS / CSS 改为每次协商校验（no-cache），
 # 避免无查询串版本号时老玩家卡在旧版脚本/样式。
+
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://returnlog.pages.dev; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
 
 /assets/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400, stale-if-error=604800

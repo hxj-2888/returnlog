@@ -1,104 +1,122 @@
-// ===== functions/api/save.js — 网页版云端存档/战绩同步接口（支持 KV 或内存降级，强制 X-Save-Token SHA-256 鉴权） =====
+/**
+ * 云端存档接口（Cloudflare Pages Functions + KV）
+ * 需在 Cloudflare Pages 项目设置 -> Functions -> KV Namespace Bindings 中绑定变量名：SAVES
+ *
+ * GET  /api/save?uid=<id>  读取存档
+ * POST /api/save?uid=<id>  写入存档（JSON 文本，<= 128 KB，带写速率与新 UID 配额保护）
+ */
 
 const UID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
-const TOKEN_MIN_LEN = 12;
-const MAX_PAYLOAD_BYTES = 64 * 1024;
-const memFallback = new Map();
+const MAX_PAYLOAD_BYTES = 128 * 1024; // 128 KB 单档上限
+const TTL_SECONDS = 60 * 60 * 24 * 180; // 180 天未更新自动过期
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
+const WRITE_WINDOW_MS = 60_000;
+const MAX_WRITES_PER_IP_MIN = 20;
+const NEW_UID_WINDOW_MS = 24 * 60 * 60_000;
+const MAX_NEW_UIDS_PER_IP_DAY = 10;
+
+const writeBuckets = new Map();
+const newUidBuckets = new Map();
+
+function checkWriteRate(ip) {
+  const now = Date.now();
+  const list = (writeBuckets.get(ip) || []).filter(t => now - t < WRITE_WINDOW_MS);
+  if (list.length >= MAX_WRITES_PER_IP_MIN) {
+    writeBuckets.set(ip, list);
+    return false;
+  }
+  list.push(now);
+  writeBuckets.set(ip, list);
+  if (writeBuckets.size > 4000) writeBuckets.clear();
+  return true;
+}
+
+function checkNewUidQuota(ip, uid) {
+  const now = Date.now();
+  let rec = newUidBuckets.get(ip);
+  if (!rec || now - rec.ts > NEW_UID_WINDOW_MS) {
+    rec = { ts: now, uids: new Set() };
+    newUidBuckets.set(ip, rec);
+  }
+  if (rec.uids.has(uid)) return true;
+  if (rec.uids.size >= MAX_NEW_UIDS_PER_IP_DAY) return false;
+  rec.uids.add(uid);
+  if (newUidBuckets.size > 4000) newUidBuckets.clear();
+  return true;
+}
+
+function jsonResp(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
     },
   });
 }
 
-async function sha256Hex(input) {
-  const bytes = new TextEncoder().encode(String(input));
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-function timingSafeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
-function extractSaveToken(request) {
-  return (request.headers.get('x-save-token') || '').trim();
-}
-
 export async function onRequestGet(context) {
   const { request, env } = context;
-  const uid = (new URL(request.url).searchParams.get('uid') || '').trim();
-  if (!UID_RE.test(uid)) return json({ ok: false, error: '无效的 uid' }, 400);
-
-  const saveAuth = extractSaveToken(request);
-  if (saveAuth.length < TOKEN_MIN_LEN) {
-    return json({ ok: false, error: '缺少或无效的 X-Save-Token' }, 401);
+  if (!env.SAVES) {
+    return jsonResp({ ok: false, error: 'kv_not_bound' }, 503);
   }
-  const tokenHash = await sha256Hex(`${uid}:${saveAuth}`);
-
-  const useKv = !!(env && env.SAVE_KV);
-  const raw = useKv ? await env.SAVE_KV.get(`save:${uid}`, 'json') : (memFallback.get(uid) || null);
+  const uid = new URL(request.url).searchParams.get('uid') || '';
+  if (!UID_RE.test(uid)) {
+    return jsonResp({ ok: false, error: 'invalid_uid' }, 400);
+  }
+  const raw = await env.SAVES.get('save:' + uid);
   if (!raw) {
-    return json({ ok: true, storage: useKv ? 'kv' : 'memory', data: null });
+    return jsonResp({ ok: true, found: false, data: null });
   }
-  if (!raw.tokenHash || !timingSafeEqual(raw.tokenHash, tokenHash)) {
-    return json({ ok: false, error: '存档令牌不匹配' }, 403);
-  }
-  return json({
-    ok: true,
-    storage: useKv ? 'kv' : 'memory',
-    data: { updatedAt: raw.updatedAt, payload: raw.payload },
+  return new Response(`{"ok":true,"found":true,"data":${raw}}`, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+    },
   });
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const uid = (new URL(request.url).searchParams.get('uid') || request.headers.get('x-client-id') || '').trim();
-  if (!UID_RE.test(uid)) return json({ ok: false, error: '无效的 uid' }, 400);
-
-  const saveAuth = extractSaveToken(request);
-  if (saveAuth.length < TOKEN_MIN_LEN) {
-    return json({ ok: false, error: '缺少或无效的 X-Save-Token' }, 401);
+  if (!env.SAVES) {
+    return jsonResp({ ok: false, error: 'kv_not_bound' }, 503);
   }
-  const tokenHash = await sha256Hex(`${uid}:${saveAuth}`);
+  const ct = (request.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('application/json')) {
+    return jsonResp({ ok: false, error: 'invalid_content_type' }, 415);
+  }
+
+  const uid = new URL(request.url).searchParams.get('uid') || '';
+  if (!UID_RE.test(uid)) {
+    return jsonResp({ ok: false, error: 'invalid_uid' }, 400);
+  }
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!checkWriteRate(ip)) {
+    return jsonResp({ ok: false, error: 'rate_limited' }, 429);
+  }
+  if (!checkNewUidQuota(ip, uid)) {
+    return jsonResp({ ok: false, error: 'uid_quota_exceeded' }, 429);
+  }
 
   const text = await request.text();
-  if (text.length > MAX_PAYLOAD_BYTES) {
-    return json({ ok: false, error: '存档数据超过 64KB 上限' }, 413);
+  if (!text || text.length > MAX_PAYLOAD_BYTES) {
+    return jsonResp({ ok: false, error: 'payload_too_large' }, 413);
   }
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return json({ ok: false, error: 'JSON 格式无效' }, 400);
+    return jsonResp({ ok: false, error: 'invalid_json' }, 400);
   }
-
-  const useKv = !!(env && env.SAVE_KV);
-  const existing = useKv ? await env.SAVE_KV.get(`save:${uid}`, 'json') : (memFallback.get(uid) || null);
-  if (existing && (!existing.tokenHash || !timingSafeEqual(existing.tokenHash, tokenHash))) {
-    return json({ ok: false, error: '存档令牌不匹配，禁止覆盖' }, 403);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return jsonResp({ ok: false, error: 'invalid_payload_shape' }, 400);
   }
-
-  const record = { updatedAt: new Date().toISOString(), tokenHash, payload: parsed };
-  if (useKv) {
-    await env.SAVE_KV.put(`save:${uid}`, JSON.stringify(record));
-    return json({ ok: true, storage: 'kv', updatedAt: record.updatedAt });
-  }
-  if (memFallback.size > 500) {
-    const first = memFallback.keys().next().value;
-    memFallback.delete(first);
-  }
-  memFallback.set(uid, record);
-  return json({ ok: true, storage: 'memory', updatedAt: record.updatedAt });
+  await env.SAVES.put('save:' + uid, text, { expirationTtl: TTL_SECONDS });
+  return jsonResp({ ok: true, bytes: text.length });
 }

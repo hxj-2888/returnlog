@@ -127,3 +127,6 @@ assets/minigame/raw/
 
 assets/fx/_raw/
 assets/ui/_raw/
+
+# Wrangler 本地缓存（含 Cloudflare account_id，禁止入库）
+.wrangler/
