@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<link rel="preload" as="image" href="assets/ui/boot-poster.webp">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080A0F">
-<meta name="description" content="《新返航录》2.5D 正式版 V2.7——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
-<title>新返航录 · V2.7（2.5D）</title>
+<meta name="description" content="《新返航录》2.5D 正式版 V3.0——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
+<title>新返航录 · V3.0（2.5D）</title>
 <link rel="stylesheet" href="css/tokens.css?v=20261227c">
-<link rel="stylesheet" href="css/lobby.css?v=20261227c">
+<link rel="stylesheet" href="css/lobby.css?v=20261228a">
 <link rel="stylesheet" href="css/mobile.css?v=20261226i">
 <style>
   html,body,#pick,#pick *,#settings,#settings *,#replay,#replay *{
@@ -164,8 +165,9 @@
 </style>
 </head>
 <body>
-<!-- 真实资产预加载幕（无胶囊、无磨砂玻璃，核心底图/船员/门板加载就绪后淡出） -->
+<!-- 真实资产预加载幕（静态飞船封面 + 底部硬边工业信息条，Tier 1 核心资源就绪后立即淡出） -->
 <div id="boot-loader" aria-live="polite">
+  <div class="boot-vignette"></div>
   <div class="boot-box">
     <div class="boot-kicker">RETURN LOG · DECK INITIALIZATION</div>
     <div class="boot-title">正在同步「返航号」船体与船员档案</div>
@@ -174,6 +176,7 @@
       <span id="boot-stage">加载甲板结构与机械舱门…</span>
       <b id="boot-pct">0%</b>
     </div>
+    <div id="boot-tip" class="boot-tip"></div>
   </div>
 </div>
 <div id="pick">
@@ -185,7 +188,7 @@
   <!-- 极简硬边边缘 HUD -->
   <div class="hud-layer">
     <div class="hud-brand">
-      <div class="hud-brand-sub"><i></i>RETURN LOG · <span data-version>返航录V2.7</span></div>
+      <div class="hud-brand-sub"><i></i>RETURN LOG · <span data-version>返航录V3.0</span></div>
       <h1 class="hud-brand-title">新返航录</h1>
     </div>
 
@@ -323,7 +326,7 @@
             <div id="home-tactical-panel" data-group-panel="tactical" hidden>
               <div class="modebar modebar-ext">
                 <button type="button" class="mode sel" data-mode="expedition">
-                  <b>肉鸽探险</b><span>四合一爬塔：搜打撤 + 逃生 + 缩圈 + 议长终战</span>
+                  <b>探险模式</b><span>多幕飞船探索：暗舱搜刮构筑、断电突围与深空首领终战</span>
                 </button>
                 <button type="button" class="mode" data-mode="brawl">
                   <b>人类守卫核心</b><span>守卫飞船核心 · 抵御波次内鬼进攻</span>
@@ -503,7 +506,7 @@
       <select id="fb-mode">
         <option value="classic">经典盲鬼局</option>
         <option value="trio">三人协同局</option>
-        <option value="expedition">肉鸽探险（四合一）</option>
+        <option value="expedition">探险模式</option>
         <option value="brawl">人类守卫核心</option>
         <option value="bio">生化模式</option>
         <option value="extract">暗舱搜打撤</option>
@@ -530,7 +533,7 @@
     <button type="button" class="p" id="fb-submit">提交工单</button>
   </div>
 </div></div>
-<audio id="bgm" src="audio/music-bgm.m4a" loop preload="auto"></audio>
+<audio id="bgm" src="audio/music-bgm.m4a" loop preload="metadata"></audio>
 <div id="orient-hint" role="status" aria-live="polite">
   <span>横屏视野更佳，旋转手机自动切换</span>
   <button type="button" id="orient-hint-close" aria-label="关闭横屏建议">×</button>

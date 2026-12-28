@@ -431,7 +431,8 @@
       return;
     }
     function render(p) {
-      var pct = Math.max(0, Math.min(100, p.pct || 0));
+      var t1 = p.tier1;
+      var pct = Math.max(0, Math.min(100, (t1 && !t1.ready ? t1.pct : p.pct) || 0));
       /* 2026-11-22：只有底图/船壳失败才算「加载失败」并禁用进场；
          其余素材失败为降级放行（绘制/播放处有回退），保留重试入口。 */
       var bad = !!p.coreFailed && p.pending === 0;
@@ -446,10 +447,9 @@
         ? (degraded ? ('素材已就绪 · 可以进入（' + p.failed + ' 项非关键素材未取到，已用回退画法 · 点击重试）')
           : '素材已就绪 · 可以进入')
         : (bad ? '地图底图加载失败 · 点击重试'
-          : ('正在加载素材 ' + pct + '% · 图像 ' + p.img.done + '/' + p.img.total +
-             ' · 音频 ' + p.aud.done + '/' + p.aud.total));
+          : ('正在加载核心素材 ' + pct + '% · ' + (t1 ? (t1.done + '/' + t1.total) : (p.img.done + '/' + p.img.total))));
       if (retry) retry.hidden = !(bad || degraded);
-      if (ready) preloadCoreAudio();
+      if (ready && p.tier2 && p.tier2.started) preloadCoreAudio();
     }
     SKAssets.onChange(render);
     if (retry) retry.onclick = function () {
@@ -465,6 +465,11 @@
   function startRole(role, mode) {
     var go = $('home-go');
     if (go && go.disabled) return;
+    /* 若玩家在 Tier 2 后台预加载未完成时直接开局，立即加速补齐剩余对局资产 */
+    if (window.SKAssets && typeof window.SKAssets.ensureTier2 === 'function') {
+      window.SKAssets.ensureTier2();
+    }
+    preloadCoreAudio();
     playBgm();
     /* 名单由开始页收集（玩家名 + 14 个 AI 名）；对局侧会再兜一次去重补位。
        ?test 门禁页会忽略这份名单，保证断言里的默认名字稳定。 */
@@ -536,7 +541,7 @@
     return '/api/feedback';
   }
   function getFeedbackMeta() {
-    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V2.7';
+    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V3.0';
     var mode = pickedMode || 'classic';
     var vision = '经典';
     if (mode === 'bio') {
@@ -566,7 +571,7 @@
     var modeEl = $('fb-mode');
     if (modeEl) {
       var want = presetMode || meta.mode;
-      if (['classic', 'trio', 'expedition', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'boss', 'br', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
+      if (['classic', 'trio', 'expedition', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'demolition', 'boss', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
     }
     var metaEl = $('fb-meta');
     if (metaEl) {
@@ -661,9 +666,9 @@
     bindSettings();
     bindFeedback();
     apply();
-    if (window.SKAssets && SKAssets.progress().ready) preloadCoreAudio();
+    if (window.SKAssets && SKAssets.progress().ready && SKAssets.progress().tier2 && SKAssets.progress().tier2.started) preloadCoreAudio();
     else if (window.SKAssets && SKAssets.onChange) {
-      SKAssets.onChange(function (p) { if (p && p.ready) preloadCoreAudio(); });
+      SKAssets.onChange(function (p) { if (p && p.ready && p.tier2 && p.tier2.started) preloadCoreAudio(); });
     }
     // 浏览器要求用户手势后才能播放音频。
     // 播成功才摘监听，失败就继续等下一次 pointerdown / keydown / touchstart。

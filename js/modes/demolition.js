@@ -71,7 +71,7 @@
       winRounds: src.winRounds != null ? src.winRounds : 4,
       halftimeRound: src.halftimeRound != null ? src.halftimeRound : 4,
       roundSec: src.roundSec != null ? src.roundSec : 90,
-      prepSec: src.prepSec != null ? src.prepSec : 3.0,
+      prepSec: src.prepSec != null ? src.prepSec : 6.0,
       betweenSec: src.betweenSec != null ? src.betweenSec : 3.0,
       plantSec: src.plantSec != null ? src.plantSec : 4.0,
       defuseSec: src.defuseSec != null ? src.defuseSec : 5.0,
@@ -81,11 +81,11 @@
       hpMax: src.hpMax != null ? src.hpMax : 100,
       durSec: src.durSec != null ? src.durSec : 600,
       sites: Array.isArray(src.sites) && src.sites.length ? src.sites : [
-        { key: 'A', room: 'engine', label: 'A 点 · 引擎室' },
-        { key: 'B', room: 'armory', label: 'B 点 · 军械库' }
+        { key: 'A', room: 'ecosys', label: 'A 点 · 生态舱', coverKind: 'ecosys_tree' },
+        { key: 'B', room: 'cam', label: 'B 点 · 监控室', coverKind: 'cam_screenwall' }
       ],
-      defSpawnRoom: src.defSpawnRoom || 'bridge',
-      atkSpawnRoom: src.atkSpawnRoom || 'airlock',
+      defSpawnRoom: src.defSpawnRoom || 'warehouse',
+      atkSpawnRoom: src.atkSpawnRoom || 'armory',
       midRoom: src.midRoom || 'transit'
     };
   }
@@ -94,6 +94,60 @@
     var ap = global.SKSanity && global.SKSanity.AI_PROFILES && global.SKSanity.AI_PROFILES.demolition;
     var raw = ap ? (isAtk ? ap.attacker : ap.defender) : null;
     return raw || { fireRangeLit: 8.0, fireRangeDark: 5.2, fireCD: 0.48 };
+  }
+
+  /* 为包点挑选该舱室内的核心实体掩体（依托掩体展开，不做虚空圆） */
+  function pickSiteCover(ctx, roomId, preferKind) {
+    var M = ctx && ctx.M;
+    var covers = (M && M.cover) || [];
+    var rm = ctx && ctx.roomById ? ctx.roomById(roomId) : null;
+    var rcx = rm ? (rm.rect[0] + rm.rect[2] * 0.5) : 0;
+    var rcy = rm ? (rm.rect[1] + rm.rect[3] * 0.5) : 0;
+    var best = null, bestSc = -1e9;
+    for (var i = 0; i < covers.length; i++) {
+      var cv = covers[i];
+      if (!cv || cv.room !== roomId) continue;
+      var cx = cv.x + cv.w * 0.5, cy = cv.y + cv.h * 0.5;
+      var sc = (cv.w * cv.h) * 2.0 - Math.hypot(cx - rcx, cy - rcy) * 0.45;
+      if (preferKind && cv.kind === preferKind) sc += 30;
+      if (cv.tier === 'anchor') sc += 12;
+      if (sc > bestSc) { bestSc = sc; best = cv; }
+    }
+    if (!best) return null;
+    /* 沿掩体四周寻找最近的可站立点作为 AI 寻路入口锚点 */
+    var cx0 = best.x + best.w * 0.5, cy0 = best.y + best.h * 0.5;
+    var standCandidates = [
+      [cx0, best.y + best.h + 0.85],
+      [cx0, best.y - 0.85],
+      [best.x - 0.85, cy0],
+      [best.x + best.w + 0.85, cy0]
+    ];
+    var stand = null;
+    for (var k = 0; k < standCandidates.length; k++) {
+      var pt = standCandidates[k];
+      if (!ctx.free || ctx.free(pt[0], pt[1])) { stand = pt; break; }
+    }
+    if (!stand) stand = ctx.nearestFree ? ctx.nearestFree(cx0, cy0) : [cx0, cy0];
+    return {
+      x: +stand[0].toFixed(2),
+      y: +stand[1].toFixed(2),
+      cover: { x: best.x, y: best.y, w: best.w, h: best.h, label: best.label || '' }
+    };
+  }
+
+  function distToRect(px, py, rect) {
+    var dx = Math.max(rect.x - px, 0, px - (rect.x + rect.w));
+    var dy = Math.max(rect.y - py, 0, py - (rect.y + rect.h));
+    return Math.hypot(dx, dy);
+  }
+
+  function grantCredits(a, amount, reason) {
+    if (!a || !amount || amount <= 0) return 0;
+    var delta = Math.round(amount);
+    a._credits = Math.max(0, Math.round(a._credits || 0)) + delta;
+    a._creditsEarned = Math.max(0, Math.round(a._creditsEarned || 0)) + delta;
+    a._lastCreditReason = reason || '';
+    return delta;
   }
 
   function roomCenterFree(ctx, rid) {
@@ -334,7 +388,16 @@
           /* 高爆手雷：复用原生 grenade-blast-sheet.webp 序列帧，遵守 DEV 无敌与 _extInvulnT 免疫 */
           var rad = tc.radius || 2.9;
           st.nadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: rad * 0.52, t: 0.65, dur: 0.65, alien: gr.alien });
-          G._shakeT = 0.25; G._shakeDur = 0.25; G._shakeMag = 5;
+          /* 仅在玩家处于爆炸近距（≤10 格）时按距离衰减微震，杜绝屏幕外 AI 手雷引发全图莫名颤屏 */
+          if (G.me && !G.spectMode) {
+            var dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
+            if (dMe <= 10) {
+              var sAtt = Math.max(0.25, 1 - dMe / 10);
+              G._shakeT = Math.max(G._shakeT || 0, 0.22 * sAtt);
+              G._shakeDur = Math.max(G._shakeDur || 0.22, 0.22 * sAtt);
+              G._shakeMag = Math.max(G._shakeMag || 0, 4.5 * sAtt);
+            }
+          }
           for (var vi = 0; vi < G.agents.length; vi++) {
             var tg = G.agents[vi];
             if (!isAliveActive(tg) || tg.alien === gr.alien) continue;
@@ -371,6 +434,11 @@
       st.atkSide = (st.atkSide === 'red') ? 'blue' : 'red';
       justSwitched = true;
     }
+    var isFreshEconomy = (st.round === 1 || justSwitched);
+    if (isFreshEconomy) {
+      st.lossStreak = { blue: 0, red: 0 };
+      st.prevAlive = {};
+    }
 
     st.phase = 'prep';
     st.phaseT = cfg.prepSec;
@@ -378,6 +446,8 @@
     st.liveElapsed = 0;
     st.roundWinner = null;
     st.roundReason = '';
+    st.roundPlanted = false;
+    st.roundDefuser = null;
     st.atkTargetIdx = Math.floor(Math.random() * st.sites.length);
     st.atkRotated = false;
     st.defAlertSite = null;
@@ -440,16 +510,37 @@
       a._hpHitT = 0;
       a._extInvulnT = 0;
 
+      var survivedPrev = !!(st.prevAlive && st.prevAlive[a.i]);
       if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
-        global.SKWeaponEcon.initAgent(G, a, { resetCredits: justSwitched });
-        a._rifleReserve = Math.max(a._rifleReserve || 0, 40);
-        a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
+        var wCfg = global.SKWeaponEcon.getConfig();
+        if (isFreshEconomy) {
+          /* 首回合或第 4 回合半场换边：全员重置经济与武器，发放对称基础投掷物 */
+          global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
+          a._rifleReserve = Math.max(a._rifleReserve || 0, 40);
+          a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
+        } else if (survivedPrev) {
+          /* 非换边且上回合存活：保留当前已购武器/投掷物与积分，并补满弹药 */
+          a._weaponSlot = (a._weaponSlot === 2) ? 2 : 1;
+          a._rifleMag = wCfg.rifle.magMax;
+          a._rifleReserve = Math.max(a._rifleReserve | 0, 40);
+          a._rifleReloadT = 0;
+          a._pistolAmmo = wCfg.pistol.magMax;
+          a._fireCD = 0;
+          if (!a._throwBag || typeof a._throwBag !== 'object') {
+            a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
+          }
+          global.SKWeaponEcon.syncLegacyAmmo(G, a);
+        } else {
+          /* 非换边且上回合阵亡：重置回基础配装，仅保留剩余 _credits 供本回合 6s 准备期购买 */
+          global.SKWeaponEcon.initAgent(G, a, { resetCredits: false });
+          a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
+        }
       } else {
         a.bullet = 4;
       }
       a._throwType = 'grenade';
       a._activeSlot = 1;
-      a._ctrlNades = (a._throwBag && a._throwBag.grenade != null) ? a._throwBag.grenade : 1;
+      a._ctrlNades = (a._throwBag && a._throwBag.grenade != null) ? a._throwBag.grenade : 0;
       a._nadeCharge = null;
 
       var atk = isAttacker(st, a);
@@ -518,6 +609,32 @@
     if (winnerTeam === 'blue') st.blueScore += 1;
     else st.redScore += 1;
 
+    /* 回合经济结算：记录存活状态、胜方 +1200、败方连败补贴 700+200*(streak-1) 上限 1300、下包攻方 +300、拆包者 +300 */
+    var loserTeam = winnerTeam === 'blue' ? 'red' : 'blue';
+    st.lossStreak = st.lossStreak || { blue: 0, red: 0 };
+    st.lossStreak[winnerTeam] = 0;
+    st.lossStreak[loserTeam] = (st.lossStreak[loserTeam] | 0) + 1;
+    var loseBonus = Math.min(1300, 700 + (st.lossStreak[loserTeam] - 1) * 200);
+    st.prevAlive = {};
+
+    for (var ei = 0; ei < G.agents.length; ei++) {
+      var ea = G.agents[ei];
+      if (!ea || ea._bench) continue;
+      st.prevAlive[ea.i] = isAliveActive(ea);
+      var myTeam = ea.alien ? 'red' : 'blue';
+      if (myTeam === winnerTeam) {
+        grantCredits(ea, 1200, 'round_win');
+      } else {
+        grantCredits(ea, loseBonus, 'round_loss');
+      }
+      if (st.roundPlanted && isAttacker(st, ea)) {
+        grantCredits(ea, 300, 'bomb_planted');
+      }
+      if (st.roundDefuser != null && ea.i === st.roundDefuser) {
+        grantCredits(ea, 300, 'bomb_defused');
+      }
+    }
+
     var winLabel = winnerTeam === 'blue' ? '蓝队' : '红队';
     if (!G.simMode && ctx.banner) {
       ctx.banner(winLabel + '赢得第 ' + st.round + ' 回合 · ' + reason + '（蓝 ' + st.blueScore + ' : ' + st.redScore + ' 红）', 3.2);
@@ -568,8 +685,18 @@
     var sites = [];
     for (var s = 0; s < cfg.sites.length; s++) {
       var sc = cfg.sites[s];
-      var pt = roomCenterFree(ctx, sc.room);
-      sites.push({ key: sc.key, room: sc.room, label: sc.label, x: pt[0], y: pt[1], r: cfg.siteRadius });
+      var covPick = pickSiteCover(ctx, sc.room, sc.coverKind);
+      var pt = covPick ? [covPick.x, covPick.y] : roomCenterFree(ctx, sc.room);
+      sites.push({
+        key: sc.key,
+        room: sc.room,
+        label: sc.label,
+        x: pt[0],
+        y: pt[1],
+        r: cfg.siteRadius,
+        pad: 1.85,
+        cover: covPick ? covPick.cover : null
+      });
     }
     var midPt = roomCenterFree(ctx, cfg.midRoom);
 
@@ -580,6 +707,10 @@
       winRounds: cfg.winRounds,
       atkSide: 'red',
       halftimeDone: false,
+      lossStreak: { blue: 0, red: 0 },
+      prevAlive: {},
+      roundPlanted: false,
+      roundDefuser: null,
       phase: 'prep',
       phaseT: cfg.prepSec,
       roundT: cfg.roundSec,
@@ -604,7 +735,12 @@
   function findSiteAt(sites, x, y, extra) {
     var pad = extra || 0;
     for (var i = 0; i < sites.length; i++) {
-      if (Math.hypot(x - sites[i].x, y - sites[i].y) <= sites[i].r + pad) return sites[i];
+      var si = sites[i];
+      if (si.cover) {
+        if (distToRect(x, y, si.cover) <= (si.pad || 1.85) + pad) return si;
+      } else if (Math.hypot(x - si.x, y - si.y) <= si.r + pad) {
+        return si;
+      }
     }
     return null;
   }
@@ -680,13 +816,15 @@
           if (bomb.plantProg >= cfg.plantSec) {
             bomb.state = 'planted';
             bomb.siteKey = site.key;
-            bomb.x = site.x;
-            bomb.y = site.y;
+            /* 落包在玩家贴靠掩体的实际可站立点，避免嵌进掩体内部导致无法拆包 */
+            bomb.x = car.x;
+            bomb.y = car.y;
             bomb.fuseT = cfg.bombFuseSec;
             bomb.plantProg = cfg.plantSec;
             bomb.defuseProg = 0;
             bomb.defuseHalfLocked = false;
             bomb.defuser = null;
+            st.roundPlanted = true;
             st.defAlertSite = site.key;
             if (ctx.addStat) ctx.addStat(car, 10, 'task', 1);
             if (!G.simMode && ctx.banner) {
@@ -743,6 +881,7 @@
         }
         if (bomb.defuseProg >= cfg.defuseSec) {
           bomb.state = 'defused';
+          st.roundDefuser = activeDefuser.i;
           if (ctx.addStat) ctx.addStat(activeDefuser, 12, 'task', 1);
           finishRound(ctx, cfg, st, defSide, '成功拆除 C4 炸弹');
           return;
@@ -1266,29 +1405,68 @@
       var s = rc.VIEW.s;
       for (var i = 0; i < st.sites.length; i++) {
         var site = st.sites[i];
-        var sx = rc.SX(site.x), sy = rc.SY(site.y);
-        var rad = site.r * s;
         var isPlantedHere = (bomb && bomb.state === 'planted' && bomb.siteKey === site.key);
         var pulse = 0.5 + 0.5 * Math.sin((T || 0) * (isPlantedHere ? 9 : 3));
 
         c.save();
-        c.fillStyle = isPlantedHere
+        var fillCol = isPlantedHere
           ? ('rgba(239, 68, 68, ' + (0.16 + 0.14 * pulse).toFixed(2) + ')')
-          : 'rgba(245, 158, 11, 0.10)';
-        c.strokeStyle = isPlantedHere ? '#EF4444' : 'rgba(245, 158, 11, 0.80)';
-        c.lineWidth = isPlantedHere ? 2.6 : 1.8;
-        c.setLineDash(isPlantedHere ? [] : [6, 5]);
-        c.beginPath();
-        c.arc(sx, sy, rad, 0, Math.PI * 2);
-        c.fill();
-        c.stroke();
-        c.setLineDash([]);
+          : 'rgba(245, 158, 11, 0.11)';
+        var strokeCol = isPlantedHere ? '#EF4444' : 'rgba(245, 158, 11, 0.85)';
+        var labelX, labelY;
+
+        if (site.cover) {
+          /* 依托实体掩体的围绕式包点区（外扩圆角包点带 + 核心掩体轮廓高亮，不做虚空圆） */
+          var cv = site.cover;
+          var pad = (site.pad || 1.85) * s;
+          var rx0 = rc.SX(cv.x) - pad;
+          var ry0 = rc.SY(cv.y) - pad;
+          var rw0 = cv.w * s + pad * 2;
+          var rh0 = cv.h * s + pad * 2;
+          var cornerR = Math.min(pad * 0.85, rw0 * 0.35, rh0 * 0.35);
+
+          c.fillStyle = fillCol;
+          c.strokeStyle = strokeCol;
+          c.lineWidth = isPlantedHere ? 2.6 : 1.9;
+          c.setLineDash(isPlantedHere ? [] : [7, 5]);
+          c.beginPath();
+          if (typeof c.roundRect === 'function') {
+            c.roundRect(rx0, ry0, rw0, rh0, cornerR);
+          } else {
+            c.rect(rx0, ry0, rw0, rh0);
+          }
+          c.fill();
+          c.stroke();
+          c.setLineDash([]);
+
+          /* 核心掩体边框高亮，标明包点依托该掩体展开 */
+          c.strokeStyle = isPlantedHere ? 'rgba(252,165,165,0.9)' : 'rgba(253,224,71,0.75)';
+          c.lineWidth = 1.6;
+          c.strokeRect(rc.SX(cv.x), rc.SY(cv.y), cv.w * s, cv.h * s);
+
+          labelX = rx0 + rw0 * 0.5;
+          labelY = ry0 - 10;
+        } else {
+          var sx = rc.SX(site.x), sy = rc.SY(site.y);
+          var rad = site.r * s;
+          c.fillStyle = fillCol;
+          c.strokeStyle = strokeCol;
+          c.lineWidth = isPlantedHere ? 2.6 : 1.8;
+          c.setLineDash(isPlantedHere ? [] : [6, 5]);
+          c.beginPath();
+          c.arc(sx, sy, rad, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          c.setLineDash([]);
+          labelX = sx;
+          labelY = sy - rad - 10;
+        }
 
         c.fillStyle = isPlantedHere ? '#EF4444' : '#F59E0B';
-        c.font = '700 ' + Math.max(12, Math.round(s * 0.52)) + 'px system-ui';
+        c.font = '700 ' + Math.max(12, Math.round(s * 0.44)) + 'px system-ui';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillText(site.key, sx, sy - rad - 10);
+        c.fillText(site.label || site.key, labelX, labelY);
         c.restore();
       }
 
@@ -1359,7 +1537,7 @@
       c.font = '600 11px system-ui';
       var subText = (bomb && bomb.state === 'planted')
         ? ('C4 已安放于 ' + bomb.siteKey + ' 点 · ' + Math.max(0, bomb.fuseT).toFixed(1) + 's')
-        : (st.phase === 'prep' ? ('准备阶段 · ' + Math.ceil(st.phaseT) + 's') : ('剩余 ' + Math.ceil(st.roundT) + 's · A(引擎) / B(军械)'));
+        : (st.phase === 'prep' ? ('买枪准备 · ' + Math.ceil(st.phaseT) + 's（Z/X/C/V 兑换）') : ('剩余 ' + Math.ceil(st.roundT) + 's · A(生态) / B(监控)'));
       c.fillStyle = (bomb && bomb.state === 'planted') ? '#FCA5A5' : '#CBD5E1';
       c.fillText(subText, W * 0.5, y0 + 34);
 

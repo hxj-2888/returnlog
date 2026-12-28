@@ -2169,7 +2169,7 @@
       humLabel: '蓝队',
       aliLabel: '红队',
       roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '红队' : '蓝队',
-      tip: '占住当前热点区域每秒 +1 分 · [1]普通步枪 [3]手雷 [4]燃烧弹 [5]烟雾弹（复活可换装 · 复活0.5s保护） · 空格 开枪 · 右键 蓄力抛投 · E 钻管道',
+      tip: '占住当前热点区域每秒 +1 分 · [1]步枪 [2]手枪 [3]手雷 [4]燃烧弹 [5]烟雾弹 · 左键开枪 · 右键开镜 · G 快捷扔雷 · E 钻管道',
       hideTip: true,
       downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',
       deadTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',

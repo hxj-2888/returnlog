@@ -98,7 +98,7 @@
         accent: '#D4A862',
         prio: 11
       });
-    } else if (isRifleMode && (G.extMode === 'control' || !me.alien)) {
+    } else if (isRifleMode && (G.extMode === 'control' || G.extMode === 'demolition' || !me.alien)) {
       var slot = me._weaponSlot === 2 ? 2 : 1;
       var curAmmo = slot === 2 ? (me._pistolAmmo | 0) : (me._rifleMag | 0);
       var shCD0 = Math.max(0, me._shotCD || me.shotCD || 0);
@@ -149,7 +149,7 @@
     }
 
     /* 2. 出刀 / 飞刀 / 袭击（内鬼） */
-    if (me.alien && !(G.bioMode && me._brawlUlt) && G.extMode !== 'control') {
+    if (me.alien && !(G.bioMode && me._brawlUlt) && G.extMode !== 'control' && G.extMode !== 'demolition') {
       if (G.brawlMode || G.bioMode) {
         var thCD = Math.max(0, me._brawlThrowCD || 0);
         var thMax = BRW.alienThrowCD || 8;
@@ -249,7 +249,7 @@
         accent: '#7CA6C8',
         prio: 28
       });
-    } else if (me.alien || G.extMode === 'control') {
+    } else if (G.extMode !== 'demolition' && (me.alien || G.extMode === 'control')) {
       var pCD = Math.max(0, me._pipeCD || 0);
       var pMax = G.extMode === 'control'
         ? (extCfg.pipeCooldownSec != null ? extCfg.pipeCooldownSec : 12)

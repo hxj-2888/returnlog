@@ -1622,6 +1622,22 @@
           ctx.fillStyle='#FEF08A';
           ctx.fillRect(-1.8,-0.8,2.0,0.8);
           ctx.restore();
+        }else if(f.type==='flyby'){
+          /* 借鉴 Duckov 擦弹风痕：敌弹从玩家身侧高速掠过时的短促空气切痕 */
+          const fx=SX(f.x), fy=SY(f.y);
+          const len=(0.9+0.6*p)*VIEW.s;
+          ctx.save();
+          ctx.globalAlpha=Math.max(0,a*0.65);
+          ctx.translate(fx,fy);
+          ctx.rotate(f.ang||0);
+          const fg=ctx.createLinearGradient(-len*0.6,0,len*0.6,0);
+          fg.addColorStop(0,'rgba(226,232,240,0)');
+          fg.addColorStop(0.5,'rgba(248,250,252,0.85)');
+          fg.addColorStop(1,'rgba(226,232,240,0)');
+          ctx.strokeStyle=fg;
+          ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(-len*0.6,0);ctx.lineTo(len*0.6,0);ctx.stroke();
+          ctx.restore();
         }
     }
 
@@ -1898,14 +1914,26 @@
       out.bulkhead=bh;
       return out;
     })();
-    /* 15 名船员四向持枪射击精灵表（8列×4行：down/up/left/right） */
+    /* 15 名船员四向持枪射击精灵表（8列×4行：down/up/left/right）：移交 SKAssets Tier 2 后台预加载，绘制时按需兜底 */
     const CREW_RIFLE_4DIR=(function(){
       if(typeof Image==='undefined')return {};
       const out={};
       for(let i=1;i<=15;i++){
-        const im=new Image();
-        im.src='assets/fx/crew-rifle-'+String(i).padStart(2,'0')+'.webp';
-        out[i]=im;
+        (function(idx){
+          const pad=String(idx).padStart(2,'0');
+          const key='crew_rifle_'+pad;
+          const src='assets/fx/crew-rifle-'+pad+'.webp';
+          let localIm=null;
+          Object.defineProperty(out, idx, {
+            enumerable: true,
+            get: function(){
+              if(global.SKAssets && global.SKAssets.IMG && global.SKAssets.IMG[key]) return global.SKAssets.IMG[key];
+              if(global.SKAssets && typeof global.SKAssets.loadOptional==='function') return global.SKAssets.loadOptional(key, src);
+              if(!localIm){ localIm=new Image(); localIm.src=src; }
+              return localIm;
+            }
+          });
+        })(i);
       }
       return out;
     })();
@@ -2701,7 +2729,7 @@
           const BIO=(typeof SKSanity!=='undefined'&&SKSanity.BIO)||{};
           const sLeft=v=>Math.max(0,Math.ceil(v||0));
           const _isW=!!(global.SKSettings&&global.SKSettings.get&&global.SKSettings.get().controlMode==='wasd');
-          const _kUse='E', _kAtk=_isW?'右键/Q':'Q', _kSht=_isW?'左键/空格':'空格';
+          const _kUse='E', _kAtk='Q', _kSht=_isW?'左键/空格':'空格';
           const rows=[];
           if(G.extMode==='control'){
             const CTRL=(typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.control)||{};
@@ -2901,32 +2929,46 @@
       if(G.bullets&&G.bullets.length){
         for(const bl of G.bullets){
           const bx=SX(bl.x), by=SY(bl.y);
-          const tailLen=bl.isBurst?18:24;
+          /* 借鉴 Duckov Projectile.TrailRenderer：按真实飞行距离截断尾迹，杜绝出膛倒穿枪身 */
+          const maxTailTile=bl.isRifle?3.4:(bl.isBurst?2.6:2.8);
+          const trav=bl.traveled!=null?bl.traveled:maxTailTile;
+          const tailTile=Math.max(0.35,Math.min(maxTailTile,trav));
+          const tx=SX(bl.x-Math.cos(bl.ang)*tailTile), ty=SY(bl.y-Math.sin(bl.ang)*tailTile);
+          const inFalloff=!!(bl.halfDmgDist>0&&trav>bl.halfDmgDist);
+          const outerCol=bl.isRifle
+            ?(inFalloff?'rgba(251,146,60,.26)':'rgba(253,224,71,.34)')
+            :(inFalloff?'rgba(249,115,22,.24)':'rgba(251,191,36,.36)');
+          const midCol=bl.isRifle
+            ?(inFalloff?'rgba(253,186,116,.78)':'rgba(254,240,138,.92)')
+            :(inFalloff?'rgba(251,146,60,.82)':'rgba(253,224,71,.94)');
           ctx.save();
-          ctx.translate(bx,by);ctx.rotate(bl.ang);
-          const g=ctx.createLinearGradient(-tailLen,0,2,0);
-          g.addColorStop(0,'rgba(250,204,21,0)');
-          g.addColorStop(0.65,'rgba(250,204,21,.55)');
-          g.addColorStop(1,'rgba(254,240,138,.95)');
-          ctx.strokeStyle=g;
-          ctx.lineWidth=bl.isBurst?2.6:3.2;
           ctx.lineCap='round';
-          ctx.beginPath();ctx.moveTo(-tailLen,0);ctx.lineTo(-2,0);ctx.stroke();
-          /* 黄色尖锐子弹弹头（与红色飞刀形成鲜明区分） */
-          const len=bl.isBurst?9.5:11.5, hw=bl.isBurst?2.4:2.8;
-          ctx.fillStyle='#FACC15';
-          ctx.strokeStyle='#A16207';
-          ctx.lineWidth=1.0;
+          /* 外层柔光曳光余晖 */
+          const gOut=ctx.createLinearGradient(tx,ty,bx,by);
+          gOut.addColorStop(0,'rgba(250,204,21,0)');
+          gOut.addColorStop(0.65,outerCol);
+          gOut.addColorStop(1,midCol);
+          ctx.strokeStyle=gOut;
+          ctx.lineWidth=bl.isRifle?4.2:4.8;
+          ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(bx,by);ctx.stroke();
+          /* 核心高速白热曳光束 */
+          const gCore=ctx.createLinearGradient(tx,ty,bx,by);
+          gCore.addColorStop(0,'rgba(255,255,255,0)');
+          gCore.addColorStop(0.55,midCol);
+          gCore.addColorStop(1,'rgba(255,255,255,.98)');
+          ctx.strokeStyle=gCore;
+          ctx.lineWidth=bl.isRifle?1.65:2.0;
+          ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(bx,by);ctx.stroke();
+          /* 锐利高速弹头亮点 */
+          ctx.translate(bx,by);ctx.rotate(bl.ang);
+          ctx.fillStyle='#FFFFFF';
           ctx.beginPath();
-          ctx.moveTo(len,0);
-          ctx.quadraticCurveTo(len*0.25,-hw,-4.5,-hw*0.85);
-          ctx.lineTo(-5.5,0);
-          ctx.lineTo(-4.5,hw*0.85);
-          ctx.quadraticCurveTo(len*0.25,hw,len,0);
+          ctx.moveTo(5.2,0);
+          ctx.lineTo(-2.5,-1.55);
+          ctx.lineTo(-3.6,0);
+          ctx.lineTo(-2.5,1.55);
           ctx.closePath();
-          ctx.fill();ctx.stroke();
-          ctx.fillStyle='#FEF9C3';
-          ctx.beginPath();ctx.moveTo(len*0.9,0);ctx.lineTo(1,-hw*0.42);ctx.lineTo(1,hw*0.42);ctx.closePath();ctx.fill();
+          ctx.fill();
           ctx.restore();
         }
       }
@@ -3072,48 +3114,140 @@
         }
       }
       if(_shaked)ctx.restore();
-      /* 持有子弹时显示 8 格 60° 攻击范围锥（与视野解耦，画在迷雾之上） */
-      if(!G.spectMode&&!G.designMode&&me.alive&&!me.downed&&!me.detained&&(me.stunT||0)<=0&&(me.bullet|0)>0){
-        const rad=SKSanity.SHOT.range||8, span=SKSanity.SHOT.cone||Math.PI/3;
-        const a0=shotAimAng(me), N=28;
+      /* 持有枪械且未切到投掷物槽位时：绘制动态开合准星 + 三色有效射程距离标尺 + ADS 开镜聚焦圈 + 命中/爆头/击杀叉标 */
+      if(G._hitMarkerT>0){
+        G._hitMarkerT=Math.max(0,G._hitMarkerT-d);
+        if(G._hitMarkerT<=0)G._hitMarkerHead=false;
+      }
+      if(G._killMarkerT>0)G._killMarkerT=Math.max(0,G._killMarkerT-d);
+      const _adsBlend=Math.max(0,Math.min(1,G._adsBlend||0));
+      if(!G.spectMode&&!G.designMode&&me.alive&&!me.downed&&!me.detained&&(me.stunT||0)<=0&&(me.bullet|0)>0&&!(me._activeSlot>=3&&me._activeSlot<=5)&&!me._nadeCharge){
+        const isRifleEcon=!!(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G));
+        const bProf=isRifleEcon?SKWeaponEcon.getBallisticProfile(G,me):null;
+        const halfDist=bProf?bProf.halfDmgDist:(SKSanity.SHOT.range||8);
+        const maxDist=bProf?bProf.maxDist:(SKSanity.SHOT.range||8);
+        const rad=Math.min(SKSanity.SHOT.range||8,halfDist);
+        const a0=shotAimAng(me);
         const mwx=ixOf(me), mwy=iyOf(me);
         ctx.save();
-        ctx.beginPath();ctx.moveTo(SX(mwx),SY(mwy));
-        for(let i=0;i<=N;i++){
-          const ang=a0-span/2+span*i/N;
-          let t=rad;
-          for(let st=0.2;st<=rad;st+=0.25){
-            const px=me.x+Math.cos(ang)*st, py=me.y+Math.sin(ang)*st;
-            if(!losNow(me.x,me.y,px,py)){t=st;break;}
-          }
-          ctx.lineTo(SX(mwx+Math.cos(ang)*t),SY(mwy+Math.sin(ang)*t));
-        }
-        ctx.closePath();
-        ctx.fillStyle='rgba(240,198,116,.09)';ctx.fill();
-        ctx.strokeStyle='rgba(240,198,116,.48)';ctx.lineWidth=1.4;ctx.setLineDash([5,4]);
-        ctx.stroke();
-        /* 随鼠标方向绘制真实预期射击中线（撞墙/门处截断并标记落点） */
-        let midT=rad, midBlocked=false;
-        for(let st=0.12;st<=rad;st+=0.12){
+        /* 随鼠标方向绘制真实预期射击中线（撞墙/门处截断；已移除旧版黄色扇形范围） */
+        const aimWorldDist=(G.aimX!=null&&G.aimY!=null)?Math.hypot(G.aimX-me.x,G.aimY-me.y):rad;
+        const traceLim=Math.min(maxDist,Math.max(0.5,aimWorldDist));
+        let midT=traceLim, midBlocked=false;
+        for(let st=0.14;st<=traceLim;st+=0.14){
           const px=me.x+Math.cos(a0)*st, py=me.y+Math.sin(a0)*st;
-          if(!losNow(me.x,me.y,px,py)){midT=Math.max(0.15,st-0.06);midBlocked=true;break;}
+          if(!losNow(me.x,me.y,px,py)){midT=Math.max(0.15,st-0.07);midBlocked=true;break;}
         }
         const ex=mwx+Math.cos(a0)*midT, ey=mwy+Math.sin(a0)*midT;
-        ctx.setLineDash([]);
+        /* Duckov 三色射程色：绿=满伤有效射程 / 黄=衰减带 / 红=超距或遮挡 */
+        const overMax=!midBlocked&&aimWorldDist>maxDist;
+        const inHalf=!midBlocked&&!overMax&&aimWorldDist>halfDist;
+        const rangeCol=(midBlocked||overMax)?'#F87171':(inHalf?'#FACC15':'#4ADE80');
+        ctx.setLineDash(_adsBlend>0.25?[]:[6,5]);
         ctx.beginPath();ctx.moveTo(SX(mwx),SY(mwy));ctx.lineTo(SX(ex),SY(ey));
-        ctx.strokeStyle=midBlocked?'rgba(251,146,60,.85)':'rgba(253,224,71,.82)';
-        ctx.lineWidth=1.8;
+        ctx.strokeStyle=midBlocked?'rgba(248,113,113,.55)':(inHalf?'rgba(250,204,21,.55)':(_adsBlend>0.25?'rgba(74,222,128,.62)':'rgba(74,222,128,.38)'));
+        ctx.lineWidth=_adsBlend>0.25?1.6:1.25;
         ctx.stroke();
-        const exs=SX(ex), eys=SY(ey);
-        ctx.fillStyle=midBlocked?'#FB923C':'#FDE047';
-        ctx.beginPath();ctx.arc(exs,eys,3.5,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='rgba(10,14,22,.8)';ctx.lineWidth=1.2;ctx.stroke();
+        ctx.setLineDash([]);
+        /* 动态四向开合准星（随当前实时散布张合 + ADS 开镜大幅收紧 + 射击瞬时 punch） */
+        const aimSx=(G.aimX!=null&&G.aimY!=null)?SX(G.aimX):SX(ex);
+        const aimSy=(G.aimX!=null&&G.aimY!=null)?SY(G.aimY):SY(ey);
+        const curScat=isRifleEcon?SKWeaponEcon.getCurrentScatter(G,me):(me._ads?0.006:0.028);
+        const punch=(me._scatterPunch||0)*5.5;
+        const minGap=_adsBlend>0.2?3.0:5.0;
+        const gap=Math.max(minGap,Math.min(28,Math.tan(curScat)*Math.max(2.2,Math.min(12,aimWorldDist))*VIEW.s*0.65+(4.5-1.8*_adsBlend)+punch));
+        const arm=6.5+_adsBlend*1.5;
+        /* ADS 开镜聚焦圆环与四周暗角反馈 */
+        if(_adsBlend>0.03){
+          const scopeR=gap+arm+4.5;
+          ctx.save();
+          ctx.globalAlpha=0.58*_adsBlend;
+          ctx.strokeStyle=rangeCol;
+          ctx.lineWidth=1.25;
+          ctx.beginPath();ctx.arc(aimSx,aimSy,scopeR,0,Math.PI*2);ctx.stroke();
+          /* 四角精细瞄具刻度 */
+          ctx.globalAlpha=0.85*_adsBlend;
+          ctx.beginPath();
+          for(let qi=0;qi<4;qi++){
+            const qa=Math.PI/4+qi*Math.PI/2;
+            ctx.moveTo(aimSx+Math.cos(qa)*(scopeR-2.5),aimSy+Math.sin(qa)*(scopeR-2.5));
+            ctx.lineTo(aimSx+Math.cos(qa)*(scopeR+2.5),aimSy+Math.sin(qa)*(scopeR+2.5));
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.strokeStyle='rgba(7,10,16,.85)';
+        ctx.lineWidth=3.0;
         ctx.beginPath();
-        ctx.moveTo(exs-6,eys);ctx.lineTo(exs+6,eys);
-        ctx.moveTo(exs,eys-6);ctx.lineTo(exs,eys+6);
-        ctx.strokeStyle=midBlocked?'rgba(251,146,60,.7)':'rgba(253,224,71,.7)';
-        ctx.lineWidth=1.1;ctx.stroke();
+        ctx.moveTo(aimSx-gap-arm,aimSy);ctx.lineTo(aimSx-gap,aimSy);
+        ctx.moveTo(aimSx+gap,aimSy);ctx.lineTo(aimSx+gap+arm,aimSy);
+        ctx.moveTo(aimSx,aimSy-gap-arm);ctx.lineTo(aimSx,aimSy-gap);
+        ctx.moveTo(aimSx,aimSy+gap);ctx.lineTo(aimSx,aimSy+gap+arm);
+        ctx.stroke();
+        ctx.strokeStyle=rangeCol;
+        ctx.lineWidth=1.5;
+        ctx.beginPath();
+        ctx.moveTo(aimSx-gap-arm,aimSy);ctx.lineTo(aimSx-gap,aimSy);
+        ctx.moveTo(aimSx+gap,aimSy);ctx.lineTo(aimSx+gap+arm,aimSy);
+        ctx.moveTo(aimSx,aimSy-gap-arm);ctx.lineTo(aimSx,aimSy-gap);
+        ctx.moveTo(aimSx,aimSy+gap);ctx.lineTo(aimSx,aimSy+gap+arm);
+        ctx.stroke();
+        /* 中心微点 + 墙体阻挡落点提示 */
+        ctx.fillStyle=_adsBlend>0.25?'#FFFFFF':rangeCol;
+        ctx.beginPath();ctx.arc(aimSx,aimSy,_adsBlend>0.25?2.0:1.8,0,Math.PI*2);ctx.fill();
+        if(midBlocked){
+          const exs=SX(ex), eys=SY(ey);
+          ctx.fillStyle='#F87171';
+          ctx.beginPath();ctx.arc(exs,eys,3.0,0,Math.PI*2);ctx.fill();
+        }
+        /* 命中 / 爆头 / 击杀叉标（Hitmarker / Headshot / Killmarker） */
+        if((G._killMarkerT||0)>0||(G._hitMarkerT||0)>0){
+          const isKill=(G._killMarkerT||0)>0;
+          const isHead=!!G._hitMarkerHead;
+          const mAlpha=isKill?Math.min(1,G._killMarkerT/0.25):Math.min(1,G._hitMarkerT/0.14);
+          const mIn=isKill?4.5:(isHead?4.0:3.5);
+          const mOut=isKill?12.0:(isHead?11.0:8.5);
+          ctx.save();
+          ctx.globalAlpha=mAlpha;
+          ctx.strokeStyle=isHead?'#FACC15':(isKill?'#EF4444':(G._hitMarkerFalloff?'#FACC15':'#FFFFFF'));
+          ctx.lineWidth=(isKill||isHead)?2.6:1.8;
+          ctx.beginPath();
+          ctx.moveTo(aimSx-mOut,aimSy-mOut);ctx.lineTo(aimSx-mIn,aimSy-mIn);
+          ctx.moveTo(aimSx+mOut,aimSy-mOut);ctx.lineTo(aimSx+mIn,aimSy-mIn);
+          ctx.moveTo(aimSx-mOut,aimSy+mOut);ctx.lineTo(aimSx-mIn,aimSy+mIn);
+          ctx.moveTo(aimSx+mOut,aimSy+mOut);ctx.lineTo(aimSx+mIn,aimSy+mIn);
+          ctx.stroke();
+          if(isHead){
+            ctx.strokeStyle='#EF4444';
+            ctx.lineWidth=1.5;
+            ctx.beginPath();
+            ctx.moveTo(aimSx,aimSy-mIn-2);ctx.lineTo(aimSx+mIn+2,aimSy);
+            ctx.lineTo(aimSx,aimSy+mIn+2);ctx.lineTo(aimSx-mIn-2,aimSy);
+            ctx.closePath();ctx.stroke();
+          }
+          ctx.restore();
+        }
+        /* Duckov 准星右下角实时距离数字（绿=满伤 / 黄=衰减 / 红=超距或阻挡） */
+        if(isRifleEcon){
+          const distLabel=(midBlocked?'✕ ':'')+aimWorldDist.toFixed(1)+'m'+(_adsBlend>0.35?' · ADS':'');
+          ctx.font='600 10.5px ui-monospace,Consolas,monospace';
+          ctx.textAlign='left';ctx.textBaseline='top';
+          ctx.lineWidth=2.6;ctx.strokeStyle='rgba(6,9,14,.92)';
+          ctx.strokeText(distLabel,aimSx+gap+5,aimSy+gap+2);
+          ctx.fillStyle=rangeCol;
+          ctx.fillText(distLabel,aimSx+gap+5,aimSy+gap+2);
+        }
         ctx.restore();
+        /* 极轻度开镜边缘聚焦暗角（不遮挡视野，仅强化开镜进入感） */
+        if(_adsBlend>0.03){
+          ctx.save();
+          const ag=ctx.createRadialGradient(innerWidth/2,innerHeight/2,Math.min(innerWidth,innerHeight)*0.36,
+            innerWidth/2,innerHeight/2,Math.max(innerWidth,innerHeight)*0.74);
+          ag.addColorStop(0,'rgba(4,8,14,0)');
+          ag.addColorStop(1,'rgba(4,8,14,'+(0.22*_adsBlend).toFixed(3)+')');
+          ctx.fillStyle=ag;ctx.fillRect(0,0,innerWidth,innerHeight);
+          ctx.restore();
+        }
       }
       /* 本人任务点画在雾之上：夜里/隔墙也能看到目标舱室与设备位置 */
       drawTaskMarkers(T,G.spectMode?[]:myLeft);
@@ -3297,11 +3431,13 @@
           const iW=icOk?(icKey==='rifle'?34:20):14;
           const kW=ctx.measureText(it.kName).width;
           const vW=ctx.measureText(it.vName).width;
+          const hsTxt=it.headshot?'[爆头]':'';
+          const hsW=hsTxt?Math.ceil(ctx.measureText(hsTxt).width)+6:0;
           /* 击杀得分只在「自己完成击杀」的播报里显示：AI 互杀/自己被杀的金色 +N 分会被误读成自己的得分 */
           const ptsTxt=(it.killerIsMe&&it.pts>0)?('+'+it.pts+' 分'):'';
           const ptsW=ptsTxt?Math.ceil(ctx.measureText(ptsTxt).width)+10:0;
           const padL=11, padR=11, sp=8;
-          const bw=padL+kW+sp+iW+sp+vW+padR+ptsW;
+          const bw=padL+kW+sp+iW+hsW+sp+vW+padR+ptsW;
           const bx=fx0+slideX;
           const by=fy0+ai*(rowH+gap);
 
@@ -3342,6 +3478,11 @@
             ctx.fillText(wFallback,cx,cy);
           }
           cx+=iW+sp;
+          if(hsTxt){
+            ctx.fillStyle='#FACC15';
+            ctx.fillText(hsTxt,cx-2,cy);
+            cx+=hsW;
+          }
           ctx.fillStyle=it.vCol||'#FF6B61';
           ctx.fillText(it.vName,cx,cy);
           if(ptsTxt){
@@ -3628,7 +3769,7 @@
       c.textAlign='left';c.textBaseline='middle';
       /* 终结者时刻：小地图标题带上"你是谁"——身份已经公开，玩家不必再记
          （这里只标自己的阵营，**不透视别人的位置**：亮身份 ≠ 开全图）。 */
-      const _myCamp=G.extMode==='control'?(G.me.alien?'红队':'蓝队')
+      const _myCamp=(G.extMode==='control'||G.extMode==='demolition')?(G.me.alien?'红队':'蓝队')
         :(G.extMode==='escort'?(G.me._isVip?'博士':(G.me.alien?'伏击':'护卫'))
           :(G.extMode==='boss'?'小队':(G.me.alien?'内鬼':'人类')));
       c.fillText('船体蓝图'+(G.spectMode?' · 旁观视角':(G.revealAll?(' · 你是'+_myCamp):'')),x,y+3);
@@ -3936,7 +4077,7 @@
           o.closePath();o.fill();
         };
         punch(HUMAN_LIGHT_R,Math.PI/3);
-        const _useAlienDark=(G.extMode!=='control')&&(me.alien||(G.bioMode&&me._brawlUlt));
+        const _useAlienDark=(G.extMode!=='control'&&G.extMode!=='demolition')&&(me.alien||(G.bioMode&&me._brawlUlt));
         punch(_useAlienDark?ALIEN_DARK_R:HUMAN_DARK_R,Math.PI*2);
         o.beginPath();o.arc(SX(ax),SY(ay),1.5*VIEW.s,0,7);o.fill();
       }

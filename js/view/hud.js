@@ -245,7 +245,7 @@
               : (G.me._brawlUlt
                 ? (function () {
                   const isW = !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
-                  const ak = isW ? '右键/Q' : 'A', sk = isW ? '左键/空格' : 'B';
+                  const ak = isW ? 'Q' : 'A', sk = isW ? '左键/空格' : 'B';
                   return '终极人类 · 生命 ' + (G.me._brawlHp | 0) + '/5 · 横扫[' + ak + '] '
                     + ((G.me._brawlUltSlashCD || 0) > 0 ? (Math.ceil(G.me._brawlUltSlashCD) + 's') : '就绪(3格/伤3/眩晕2s)')
                     + ' · 扫射[长按' + sk + '] '

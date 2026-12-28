@@ -81,13 +81,72 @@
     space_bg: 'assets/scene/v4/space-bg.webp',
     corr_bulkhead: 'assets/scene/v4/facility/corr-bulkhead.webp'
   };
-  var CORR_WALL_STARTED = false;
-  function registerCorridorWallAssets() {
-    if (CORR_WALL_STARTED) return;
-    CORR_WALL_STARTED = true;
-    for (var k in CORR_WALL_ASSETS) {
-      if (!ST[k]) loadOptional(k, CORR_WALL_ASSETS[k]);
+
+  /* 分级预加载清单（Tier 1 阻塞 #boot-loader 尽快进大厅；Tier 2 进大厅后空闲后台静默加载） */
+  var TIER1_IMGS = {
+    base: 'v4/base-lit.webp',
+    space_bg: 'assets/scene/v4/space-bg.webp',
+    door: 'v4/tex/door-panel.webp',
+    holo_ship: 'v4/holo-ship-model.webp',
+    cr_1: 'crew/crew-01.webp',
+    cr_2: 'crew/crew-02.webp',
+    cr_4: 'crew/crew-04.webp',
+    cr_8: 'crew/crew-08.webp',
+    cr_12: 'crew/crew-12.webp'
+  };
+  var TIER2_IMGS = (function () {
+    var m = {
+      corr_bulkhead: 'assets/scene/v4/facility/corr-bulkhead.webp',
+      fx_nade_blast: 'assets/grenade-blast-sheet.webp',
+      fx_molotov_fire: 'assets/molotov-fire-sheet.webp',
+      fx_molotov_blue: 'assets/molotov-fire-blue-sheet.webp',
+      fx_smoke_cloud: 'assets/smoke-cloud-sheet.webp'
+    };
+    for (var i = 1; i <= 15; i++) {
+      var pad = (i < 10 ? '0' : '') + i;
+      m['crew_rifle_' + pad] = 'assets/fx/crew-rifle-' + pad + '.webp';
     }
+    return m;
+  })();
+  var TIER1_STARTED = false;
+  var TIER2_STARTED = false;
+  var TIER2_FLUSHED = false;
+  var TIER2_QUEUE = [];
+  var TIER2_TASKS = [];
+  var TIER2_TASKS_RAN = false;
+  var TIER2_BATCH = 5;
+
+  function registerTier2Task(fn) {
+    if (typeof fn !== 'function') return;
+    if (TIER2_TASKS_RAN) {
+      try { fn(); } catch (e) {}
+      return;
+    }
+    TIER2_TASKS.push(fn);
+  }
+  function runTier2Tasks() {
+    if (TIER2_TASKS_RAN) return;
+    TIER2_TASKS_RAN = true;
+    while (TIER2_TASKS.length > 0) {
+      var fn = TIER2_TASKS.shift();
+      try { fn(); } catch (e) {}
+    }
+  }
+  function scheduleIdle(cb) {
+    if (typeof global.requestIdleCallback === 'function') {
+      global.requestIdleCallback(cb, { timeout: 800 });
+    } else {
+      setTimeout(cb, 400);
+    }
+  }
+  function pumpTier2Queue() {
+    if (!TIER2_QUEUE.length) return;
+    var n = Math.min(TIER2_BATCH, TIER2_QUEUE.length);
+    for (var i = 0; i < n; i++) {
+      var item = TIER2_QUEUE.shift();
+      if (!ST[item.k]) loadOptional(item.k, item.src);
+    }
+    if (TIER2_QUEUE.length > 0) scheduleIdle(pumpTier2Queue);
   }
 
   /* 可选贴图（2026-11-22 · 修复「进入舱段」永久禁用）：
@@ -115,8 +174,38 @@
     }
     return { total: total, done: done, failed: failed };
   }
+  function tier1Count() {
+    var total = 0, done = 0, failed = 0, coreBad = false;
+    for (var k in TIER1_IMGS) {
+      total++;
+      if (ok(IMG[k])) done++;
+      else if (ST[k] && ST[k].failed) { failed++; if (isCore(k)) coreBad = true; }
+    }
+    var settled = done + failed;
+    var pct = total ? Math.floor(settled * 100 / total) : 100;
+    var ready = total > 0 && !coreBad && ok(IMG.base) && settled >= total;
+    return { total: total, done: done, failed: failed, pct: pct, ready: ready };
+  }
+  function tier2Count() {
+    var total = 0, done = 0, failed = 0;
+    for (var k in TIER2_IMGS) {
+      total++;
+      if (ok(IMG[k])) done++;
+      else if (ST[k] && ST[k].failed) failed++;
+    }
+    var a = audCount();
+    total += a.total;
+    done += a.done;
+    failed += a.failed;
+    var pending = Math.max(0, total - done - failed);
+    var bst = AST[BGM];
+    if (bst && !bst.ready && !bst.failed) pending = Math.max(0, pending - 1);
+    var pct = total ? Math.floor((done + failed) * 100 / total) : 100;
+    return { started: TIER2_STARTED, total: total, done: done, failed: failed,
+      pending: pending, pct: pct, ready: TIER2_STARTED && pending === 0 };
+  }
   function progress() {
-    var i = imgCount(), a = audCount();
+    var i = imgCount(), a = audCount(), t1 = tier1Count(), t2 = tier2Count();
     var total = i.total + a.total, done = i.done + a.done, failed = i.failed + a.failed;
     var pending = Math.max(0, total - done - failed);
     /* 2026-12-15 补丁：BGM 约 3.7MB，新设备冷缓存首次下载很慢，不得拖住进场闸门；
@@ -128,9 +217,11 @@
        失败项以 degraded 标出并保留重试入口 —— 单张非关键图缺失不能把整局锁死。 */
     var ready = i.total > 0 && !i.coreFailed &&
       ok(IMG.base);
-    return { pct: total ? Math.floor((done + failed) * 100 / total) : 0,
+    var pct = t1.ready ? (ready ? 100 : (total ? Math.floor((done + failed) * 100 / total) : 0)) : t1.pct;
+    return { pct: pct,
       ready: ready, failed: failed, degraded: ready && failed > 0,
-      coreFailed: i.coreFailed, pending: pending, img: i, aud: a };
+      coreFailed: i.coreFailed, pending: pending, img: i, aud: a,
+      tier1: t1, tier2: t2 };
   }
 
   function stats() {
@@ -185,23 +276,65 @@
       _loadAudioNow(src, 0);
     }
   }
-  function preload() {
-    registerCorridorWallAssets();
-    if (!AUDIO_START) {
-      AUDIO_START = true;
-      for (var i = 0; i < ALIST.length; i++) {
-        if (ALIST[i] !== BGM) {
-          AST[ALIST[i]] = AST[ALIST[i]] || { n: 0, ready: false, failed: false, loading: false };
-          _audioQueue.push(ALIST[i]);
+  function startAudioPreload() {
+    if (AUDIO_START) return;
+    AUDIO_START = true;
+    for (var i = 0; i < ALIST.length; i++) {
+      if (ALIST[i] !== BGM) {
+        AST[ALIST[i]] = AST[ALIST[i]] || { n: 0, ready: false, failed: false, loading: false };
+        _audioQueue.push(ALIST[i]);
+      }
+    }
+    AST[BGM] = AST[BGM] || { n: 0, ready: false, failed: false, loading: false };
+    _pumpAudioQueue();
+    startBgmLoad();
+  }
+  function preloadTier1() {
+    if (!TIER1_STARTED) {
+      TIER1_STARTED = true;
+      for (var k in TIER1_IMGS) {
+        if (!ST[k]) {
+          if (k === 'space_bg' || k === 'holo_ship') loadOptional(k, TIER1_IMGS[k]);
+          else loadImg(k, TIER1_IMGS[k], 0);
         }
       }
-      AST[BGM] = AST[BGM] || { n: 0, ready: false, failed: false, loading: false };
-      _pumpAudioQueue();
-      /* BGM（+faststart）立即与音效队列并行预缓冲，取消 15s 延后 */
-      startBgmLoad();
     }
     notify();
     return progress();
+  }
+  function preloadTier2() {
+    if (TIER2_STARTED) return progress();
+    TIER2_STARTED = true;
+    for (var k in TIER2_IMGS) {
+      if (!ST[k]) TIER2_QUEUE.push({ k: k, src: TIER2_IMGS[k] });
+    }
+    scheduleIdle(function () {
+      runTier2Tasks();
+      startAudioPreload();
+      pumpTier2Queue();
+      notify();
+    });
+    notify();
+    return progress();
+  }
+  function ensureTier2() {
+    if (TIER2_FLUSHED) return progress();
+    TIER2_FLUSHED = true;
+    TIER2_STARTED = true;
+    runTier2Tasks();
+    startAudioPreload();
+    while (TIER2_QUEUE.length > 0) {
+      var item = TIER2_QUEUE.shift();
+      if (!ST[item.k]) loadOptional(item.k, item.src);
+    }
+    for (var k in TIER2_IMGS) {
+      if (!ST[k]) loadOptional(k, TIER2_IMGS[k]);
+    }
+    notify();
+    return progress();
+  }
+  function preload() {
+    return preloadTier1();
   }
 
   var BGM_STARTED = false;
@@ -355,10 +488,13 @@
   }
 
   global.SKAssets = { IMG: IMG, SFX: SFX, BGM: BGM, CORR_WALL_ASSETS: CORR_WALL_ASSETS,
+    TIER1_IMGS: TIER1_IMGS, TIER2_IMGS: TIER2_IMGS,
     url: function (u) { return cdnUrl(u, 0); }, loadImg: loadImg, loadOptional: loadOptional,
     rtImg: rtImg,
     mapReady: function (im) { return ok(im); }, stats: stats, retryFailed: retryFailed,
-    preload: preload, progress: progress, onChange: onChange,
+    preload: preload, preloadTier1: preloadTier1, preloadTier2: preloadTier2,
+    ensureTier2: ensureTier2, registerTier2Task: registerTier2Task,
+    progress: progress, onChange: onChange,
     isBgmReady: function () {
       var b = AUD[BGM] || document.getElementById('bgm');
       return !!(AST[BGM] && AST[BGM].ready) || !!(b && b.readyState >= 3);

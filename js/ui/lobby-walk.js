@@ -222,7 +222,22 @@
     }
   }
 
-  /* ---------------- 预加载底图、门板、11 舱室全景沙盘与船员精灵（驱动真实加载进度条） ---------------- */
+  /* ---------------- Tier 1 核心资源预加载（驱动 #boot-loader，就绪即淡出进大厅，绝不人为拖延） ---------------- */
+  var BOOT_TIPS = [
+    '返航号档案 · 全船共 11 间连通舱室，善用监控室与配电室视野掌控局势',
+    '操作提示 · 在大厅可按 WASD 或点击地面自由走动，按 E 与船员或终端交互',
+    '战术提示 · 爆破模式开局 6 秒准备期内可按 Z/X/C/V 快速采购枪械与投掷物',
+    '航行日志 · 遇到断电警报时，优先结伴前往配电室合闸并留意走廊盲区',
+    '武器贴士 · 3/4/5 键可切换高爆雷、燃烧弹与烟雾弹，按住左键蓄力远投',
+    '舰桥简报 · 点击中央全息沙盘可瞬移至任意舱室，或开启全船导览巡检'
+  ];
+  (function initBootCover() {
+    var tipEl = document.getElementById('boot-tip');
+    if (tipEl) {
+      tipEl.textContent = BOOT_TIPS[Math.floor(Math.random() * BOOT_TIPS.length)];
+    }
+  })();
+
   var bootDone = false;
   var bootTotal = 0, bootLoaded = 0;
   function updateBootProgress(stageText) {
@@ -239,10 +254,20 @@
   function finishBootLoader() {
     if (bootDone) return;
     bootDone = true;
+    var bar = document.getElementById('boot-bar');
+    var pctEl = document.getElementById('boot-pct');
+    if (bar) bar.style.width = '100%';
+    if (pctEl) pctEl.textContent = '100%';
     var el = document.getElementById('boot-loader');
     if (el) {
       el.classList.add('done');
-      setTimeout(function () { el.style.display = 'none'; }, 320);
+      setTimeout(function () {
+        el.style.display = 'none';
+      }, 320);
+    }
+    /* 进入大厅后，通过空闲调度静默预加载 Tier 2 对局专用重资源，不阻塞走动交互 */
+    if (global.SKAssets && typeof global.SKAssets.preloadTier2 === 'function') {
+      global.SKAssets.preloadTier2();
     }
     /* 首次游玩新玩家：船长林默主动迎新带队熟悉飞船 */
     try {
@@ -272,6 +297,9 @@
   var baseReady = false;
   trackAsset(baseImg, 'assets/scene/v4/base-lit.webp', '加载飞船实景甲板…', function () { baseReady = true; });
 
+  var spaceBgPreload = new Image();
+  trackAsset(spaceBgPreload, 'assets/scene/v4/space-bg.webp', '同步深空星域背景…');
+
   var pipeImgs = {};
   (M.pipes || []).forEach(function (q) {
     var pim = new Image();
@@ -296,45 +324,8 @@
     trackAsset(im, 'assets/scene/crew/' + s.crewFile, '加载舰桥值班船员…', function () { crewImgs[s.id] = im; });
   });
 
-  /* 同步追踪背景音轨预缓冲（#boot-loader + <audio id="bgm">，绝不绕过核心底图） */
-  (function trackBgmBoot() {
-    bootTotal++;
-    var bgmSettled = false;
-    function settleBgm() {
-      if (bgmSettled) return;
-      bgmSettled = true;
-      bootLoaded++;
-      updateBootProgress('预缓冲舰船背景音轨…');
-    }
-    var bgmEl = document.getElementById('bgm');
-    if (global.SKAssets && SKAssets.isBgmReady && SKAssets.isBgmReady()) {
-      settleBgm();
-      return;
-    }
-    if (bgmEl) {
-      if (bgmEl.readyState >= 3) {
-        settleBgm();
-        return;
-      }
-      var onBgmReady = function () {
-        if (bgmEl.readyState >= 3) settleBgm();
-      };
-      bgmEl.addEventListener('canplay', settleBgm, { once: true });
-      bgmEl.addEventListener('canplaythrough', settleBgm, { once: true });
-      bgmEl.addEventListener('loadeddata', onBgmReady);
-      bgmEl.addEventListener('error', settleBgm, { once: true });
-    }
-    if (global.SKAssets && SKAssets.onChange) {
-      SKAssets.onChange(function () {
-        if (!bgmSettled && SKAssets.isBgmReady && SKAssets.isBgmReady()) settleBgm();
-      });
-    }
-    var isTestMode = !!(global.location && /[?&]test\b/.test(global.location.search));
-    setTimeout(settleBgm, isTestMode ? 300 : 3500);
-  })();
-
-  /* 安全超时兜底，绝不卡死启动画面 */
-  setTimeout(finishBootLoader, 4200);
+  /* 安全超时兜底，绝不卡死启动画面（BGM 与对局重资源已移至 Tier 2，不再阻塞首屏） */
+  setTimeout(finishBootLoader, 3600);
 
   /* 大厅实体舱门动态状态（与地图 M.doors 1:1 对齐，靠近自动平滑滑开） */
   var lobbyDoors = (M.doors || []).map(function (d) {
@@ -511,8 +502,8 @@
   /* 同步底部摘要条（读取 main.js 维护的 .sel 状态，绝不自建第二套状态） */
   var MODE_NAMES = {
     trio: '经典局', classic: '盲鬼局', bio: '生化模式',
-    expedition: '肉鸽探险', brawl: '人类守卫核心',
-    control: '热点争夺', escort: '护送 VIP', extract: '暗舱搜打撤',
+    expedition: '探险模式', brawl: '人类守卫核心',
+    control: '热点争夺', escort: '护送 VIP', demolition: '爆破模式', extract: '暗舱搜打撤',
     escape: '黑夜逃生', boss: '头目围剿'
   };
   var GROUP_NAMES = { social: '社会推理', arcade: '生化娱乐', tactical: '硬核战术' };
@@ -539,7 +530,7 @@
 
     /* 同步圆桌 4 席高亮 */
     if (mode === 'trio' || mode === 'classic') state.activeSeatId = 'social';
-    else if (mode === 'control' || mode === 'escort') state.activeSeatId = 'tactical_pvp';
+    else if (mode === 'control' || mode === 'escort' || mode === 'demolition') state.activeSeatId = 'tactical_pvp';
     else if (mode === 'expedition' || mode === 'extract' || mode === 'escape' || mode === 'boss') state.activeSeatId = 'expedition';
     else state.activeSeatId = 'core_bio';
   }

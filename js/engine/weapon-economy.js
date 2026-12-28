@@ -18,12 +18,30 @@
       reloadSec: 1.6,
       ammoPackGain: 20,
       spreadRad: 0.045,
+      bulletSpeed: 42,
+      halfDmgDist: 10.5,
+      maxDist: 20.0,
+      minDmgRatio: 0.5,
+      defaultScatter: 0.016,
+      maxScatter: 0.115,
+      scatterGrow: 0.022,
+      scatterRecover: 0.14,
+      moveScatterAdd: 0.022,
     },
     pistol: {
       magMax: 4,
       startAmmo: 4,
       fireInterval: 0.34,
       dmg: 35,
+      bulletSpeed: 34,
+      halfDmgDist: 7.5,
+      maxDist: 14.5,
+      minDmgRatio: 0.5,
+      defaultScatter: 0.008,
+      maxScatter: 0.065,
+      scatterGrow: 0.026,
+      scatterRecover: 0.18,
+      moveScatterAdd: 0.012,
     },
     shop: {
       scoreMul: 3,
@@ -71,6 +89,8 @@
     a._rifleReloadDur = cfg.rifle.reloadSec;
     a._pistolAmmo = cfg.pistol.startAmmo;
     a._fireCD = 0;
+    a._scatter = cfg.rifle.defaultScatter;
+    a._scatterPunch = 0;
     a._credits = resetCredits ? 0 : Math.max(0, Math.round(a._credits || 0));
     a._creditsEarned = resetCredits ? 0 : Math.max(0, Math.round(a._creditsEarned || 0));
     if (!a._throwBag || typeof a._throwBag !== 'object') {
@@ -78,6 +98,60 @@
     }
     a.bullet = a._rifleMag;
     return true;
+  }
+
+  function getBallisticProfile(G, a) {
+    var cfg = getConfig();
+    var slot = (a && a._weaponSlot === 2) ? 2 : 1;
+    var p = (slot === 2) ? cfg.pistol : cfg.rifle;
+    return {
+      slot: slot,
+      isRifle: slot === 1,
+      bulletSpeed: p.bulletSpeed || (slot === 2 ? 34 : 42),
+      halfDmgDist: p.halfDmgDist || (slot === 2 ? 7.5 : 10.5),
+      maxDist: p.maxDist || (slot === 2 ? 14.5 : 20.0),
+      minDmgRatio: (p.minDmgRatio != null) ? p.minDmgRatio : 0.5,
+      defaultScatter: (p.defaultScatter != null) ? p.defaultScatter : (slot === 2 ? 0.008 : 0.016),
+      maxScatter: (p.maxScatter != null) ? p.maxScatter : (slot === 2 ? 0.065 : 0.115),
+      scatterGrow: (p.scatterGrow != null) ? p.scatterGrow : (slot === 2 ? 0.026 : 0.022),
+      scatterRecover: (p.scatterRecover != null) ? p.scatterRecover : (slot === 2 ? 0.18 : 0.14),
+      moveScatterAdd: (p.moveScatterAdd != null) ? p.moveScatterAdd : (slot === 2 ? 0.012 : 0.022),
+    };
+  }
+
+  function isAgentMoving(a) {
+    if (!a) return false;
+    var spd = Math.hypot(a._vx || 0, a._vy || 0);
+    if (spd > 0.12) return true;
+    return !!a._movingNow;
+  }
+
+  function getCurrentScatter(G, a, movingOverride) {
+    if (!a) return 0;
+    var prof = getBallisticProfile(G, a);
+    var base = (a._scatter != null) ? a._scatter : prof.defaultScatter;
+    if (base < prof.defaultScatter) base = prof.defaultScatter;
+    var moving = (movingOverride != null) ? !!movingOverride : isAgentMoving(a);
+    var total = base + (moving ? prof.moveScatterAdd : 0);
+    if (a._ads) {
+      total *= 0.28;
+      return Math.min(prof.maxScatter * 0.35, Math.max(prof.defaultScatter * 0.25, total));
+    }
+    return Math.min(prof.maxScatter + prof.moveScatterAdd, Math.max(prof.defaultScatter, total));
+  }
+
+  function evalDamageFalloff(baseDmg, traveled, halfDmgDist, maxDist, minDmgRatio) {
+    var d = Math.max(0, Number(baseDmg) || 0);
+    if (d <= 0) return { dmg: 0, ratio: 1, band: 'full' };
+    var hd = Number(halfDmgDist) || 0;
+    var md = Number(maxDist) || 0;
+    if (hd <= 0 || md <= hd || !(traveled > hd)) {
+      return { dmg: d, ratio: 1, band: 'full' };
+    }
+    var minR = (minDmgRatio != null) ? Math.max(0.1, Math.min(1, Number(minDmgRatio))) : 0.5;
+    var t = Math.min(1, Math.max(0, (traveled - hd) / (md - hd)));
+    var ratio = 1 - (1 - minR) * t;
+    return { dmg: Math.max(1, Math.round(d * ratio)), ratio: ratio, band: (traveled >= md ? 'over' : 'half') };
   }
 
   function switchSlot(G, a, slot) {
@@ -88,6 +162,9 @@
       if (next === 2 && (a._rifleReloadT || 0) > 0) {
         a._rifleReloadT = 0;
       }
+      var prof = getBallisticProfile(G, a);
+      a._scatter = prof.defaultScatter;
+      a._scatterPunch = 0;
     }
     a._activeSlot = next;
     syncLegacyAmmo(G, a);
@@ -122,6 +199,18 @@
     }
     if ((a._fireCD || 0) > 0) {
       a._fireCD = Math.max(0, a._fireCD - d);
+    }
+    /* 动态散布随时间回缩至 defaultScatter（借鉴 Duckov ItemAgent_Gun.ScatterRecover） */
+    var profS = getBallisticProfile(G, a);
+    if (a._scatter == null) {
+      a._scatter = profS.defaultScatter;
+    } else if (a._scatter > profS.defaultScatter) {
+      a._scatter = Math.max(profS.defaultScatter, a._scatter - profS.scatterRecover * d);
+    } else if (a._scatter < profS.defaultScatter) {
+      a._scatter = profS.defaultScatter;
+    }
+    if ((a._scatterPunch || 0) > 0) {
+      a._scatterPunch = Math.max(0, a._scatterPunch - d * 5.5);
     }
     if (!a.alive || a.downed || a.detained) {
       a._rifleReloadT = 0;
@@ -181,6 +270,11 @@
       }
       a._rifleMag = mag - 1;
       a._fireCD = cfg.rifle.fireInterval;
+      var rProf = getBallisticProfile(G, a);
+      var rSpread = getCurrentScatter(G, a);
+      var rGrowMul = a._ads ? 0.55 : 1.0;
+      a._scatter = Math.min(rProf.maxScatter, Math.max(rProf.defaultScatter, (a._scatter != null ? a._scatter : rProf.defaultScatter)) + rProf.scatterGrow * rGrowMul);
+      a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (a._ads ? 0.33 : 0.55));
       var autoReload = false;
       if (a._rifleMag <= 0 && (a._rifleReserve | 0) > 0) {
         autoReload = startReload(G, a);
@@ -192,7 +286,11 @@
         isRifle: true,
         dmg: cfg.rifle.dmg,
         interval: cfg.rifle.fireInterval,
-        spreadRad: cfg.rifle.spreadRad,
+        spreadRad: rSpread,
+        bulletSpeed: rProf.bulletSpeed,
+        halfDmgDist: rProf.halfDmgDist,
+        maxDist: rProf.maxDist,
+        minDmgRatio: rProf.minDmgRatio,
         magLeft: a._rifleMag,
         reserveLeft: a._rifleReserve | 0,
         autoReload: autoReload,
@@ -204,6 +302,11 @@
       }
       a._pistolAmmo = pAmmo - 1;
       a._fireCD = cfg.pistol.fireInterval;
+      var pProf = getBallisticProfile(G, a);
+      var pSpread = getCurrentScatter(G, a);
+      var pGrowMul = a._ads ? 0.55 : 1.0;
+      a._scatter = Math.min(pProf.maxScatter, Math.max(pProf.defaultScatter, (a._scatter != null ? a._scatter : pProf.defaultScatter)) + pProf.scatterGrow * pGrowMul);
+      a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (a._ads ? 0.42 : 0.72));
       syncLegacyAmmo(G, a);
       return {
         ok: true,
@@ -211,7 +314,11 @@
         isRifle: false,
         dmg: cfg.pistol.dmg,
         interval: cfg.pistol.fireInterval,
-        spreadRad: 0,
+        spreadRad: pSpread,
+        bulletSpeed: pProf.bulletSpeed,
+        halfDmgDist: pProf.halfDmgDist,
+        maxDist: pProf.maxDist,
+        minDmgRatio: pProf.minDmgRatio,
         pistolLeft: a._pistolAmmo,
       };
     }
@@ -326,6 +433,9 @@
     CFG: DEFAULT_CFG,
     THROW_NAMES: THROW_NAMES,
     getConfig: getConfig,
+    getBallisticProfile: getBallisticProfile,
+    getCurrentScatter: getCurrentScatter,
+    evalDamageFalloff: evalDamageFalloff,
     isRifleMode: isRifleMode,
     initAgent: initAgent,
     switchSlot: switchSlot,
