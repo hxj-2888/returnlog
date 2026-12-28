@@ -933,6 +933,8 @@
   /* ---------------- 基于 SKBotBase 通用战斗管线的爆破战术 AI ---------------- */
   function pickSpreadSpot(ctx, st, a, cx, cy, minR, maxR, threat) {
     var B = global.SKBotBase;
+    /* 兜底：锚点必须是有限坐标（历史 bug：door 锚点取错字段得到 undefined → 生成 NaN 点位 → 整局原地不动） */
+    if (!isFinite(cx) || !isFinite(cy)) { cx = a ? a.x : 0; cy = a ? a.y : 0; }
     var best = null, bestSc = -1e9;
     var baseSeed = (a.i * 1.618 + Math.floor((st.liveElapsed || 0) / 4.5) * 0.7) * Math.PI * 2;
     for (var k = 0; k < 14; k++) {
@@ -947,7 +949,9 @@
       if (B && B.isCrowded && B.isCrowded(ctx, a, tx, ty, 2.2)) sc -= 6.5;
       if (sc > bestSc) { bestSc = sc; best = { x: tx, y: ty }; }
     }
-    return best || { x: cx, y: cy };
+    if (best) return best;
+    var nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+    return { x: nf[0], y: nf[1] };
   }
 
   function stepMoveSafe(ctx, a, dt, spd, tx, ty) {
@@ -1233,7 +1237,10 @@
           goalKey = 'def-mid';
         } else {
           var sObj = st.sites[(a._demoDefRole || 0) % st.sites.length];
-          var doorPt = (B && B.nearestDoor && (a.i % 2 === 0)) ? B.nearestDoor(ctx, sObj.x, sObj.y) : null;
+          /* 哨位锚点：nearestDoor(G,…) 返回 { door, dist }（不是 {x,y}）；过去误传 ctx 且直接取 .x/.y，
+             得到 undefined 锚点 → pickSpreadSpot 产出 NaN 点位 → 该防守 AI 整回合停在出生点不动。 */
+          var doorInfo = (B && B.nearestDoor && (a.i % 2 === 0)) ? B.nearestDoor(G, sObj.x, sObj.y) : null;
+          var doorPt = (doorInfo && doorInfo.door) ? doorInfo.door : null;
           defAnchor = doorPt ? { x: doorPt.x, y: doorPt.y } : { x: sObj.x, y: sObj.y };
           goalKey = 'def-' + sObj.key + (doorPt ? '-door' : '-in');
         }
@@ -1635,6 +1642,22 @@
     return false;
   }
 
+  /* 爆破回合制积分消费特化（母体 tickWeaponEconAI 统一购买，汇率/扣费/发货零重复）：
+     6 秒买枪准备期里先把投掷物补到 2 颗（1+1 类型组合由母体 pickEconThrowableType 选型），
+     背包满后若积分 ≥200 再把备弹补到满仓（reserveMax），把回合胜负补贴 / 击杀积分真正转成战力，
+     不让上千积分一直躺在账上；积分不足时回退母体默认半仓阈值，不把子弹钱花光。 */
+  function econPolicy(ctx, a, cfg) {
+    if (!a) return null;
+    var G = ctx && ctx.G;
+    var st = G && G.modeState;
+    if (!st || st.phase !== 'prep') return null;
+    var bag = a._throwBag || {};
+    var bagTotal = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
+    if (bagTotal < 2) return { reserveTarget: 0, lowAmmoThreshold: 0, bagTarget: 2 };
+    if ((a._credits | 0) >= 200) return { reserveTarget: (cfg && cfg.reserveMax) || 80, lowAmmoThreshold: 60 };
+    return null;
+  }
+
   global.SKModes.register('demolition', {
     id: 'demolition',
     name: '爆破模式',
@@ -1642,6 +1665,7 @@
     init: init,
     tick: tick,
     aiTick: aiTick,
+    econPolicy: econPolicy,
     onBulletHit: onBulletHit,
     onKill: onKill,
     onSlotKey: onSlotKey,

@@ -10,6 +10,14 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 爆破 AI 原地卡死修复与积分消费特化] — 2026-12-28
+
+- **本批改动**：
+  1. **修复爆破防守 AI 整回合蹲在原地不动**（`js/modes/demolition.js`）：`SKBotBase.nearestDoor(G, x, y)` 实际返回 `{ door, dist }`，原代码却误传 `ctx` 且直接取 `.x / .y`，得到 `undefined` 哨位锚点 → `pickSpreadSpot` 产出 NaN 点位 → `Math.hypot(NaN)` 使移动分支永远落入 `else { a.path = null; a.moving = false; }`（实测 7v7 下 3 名偶数席位防守 AI 从开局到回合结束整整 83.9s 零位移、`moves = 0`）。现改为 `B.nearestDoor(G, sObj.x, sObj.y)` 取 `doorInfo.door` 作为门锚点；`pickSpreadSpot` 增加非有限坐标兜底（回退到自身坐标）与 `nearestFree` 合法落点兜底，杜绝 NaN 卡死复发。
+  2. **爆破积分消费特化（复用母体唯一购买实现）**（`js/modes/registry.js`、`js/ai/bot-base.js`、`js/modes/demolition.js`）：`SKModes.register` 自动把 `impl.econPolicy` 透传到 `SKBotBase` 模式适配器；`tickWeaponEconAI` 新增可选 `adapter.econPolicy(ctx, a, cfg)` 阈值特化钩子（返回 `reserveTarget / lowAmmoThreshold / bagTarget / throwableType`，未返回项回退母体默认），购买动作、价格、汇率、`isShopEnabled` 门禁与扣费发货仍唯一由母体 `SKWeaponEcon.buyAmmo / buyThrowable` 执行，爆破不写第二套购买逻辑。`demolition.js` 只声明 `econPolicy`：6 秒准备期先把投掷物补到 2 颗（1+1 组合沿用母体 `pickEconThrowableType`），背包满且积分 ≥200 时把步枪备弹补到满仓 `reserveMax(80)`、补弹线提到 60；积分不足回退母体默认半仓阈值、不把子弹钱花光；live / between 阶段不触发富局策略。
+- **读数变化**（2026-12-28 · 实跑）：3 个修改 JS 文件 `node --check` **0 错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（48 通过 / 0 失败）；爆破 AI 专项实测 **PASS 21 / FAIL 0**（21 通过 / 0 失败）：5v5 / 6v6 / 7v7 各 3 seed 全程无 NaN 目标点、无原地冻结（修前 7v7 实测 3 名防守 AI `moves=0 / maxStill=83.9s`，修后全员 `minMoves ≥ 212 / maxStill ≤ 8.6s`）；准备期富局单元（500 分 → 先 2 颗投掷物再 4 次补弹，精确扣 300 分，备弹 80 / 背包 2 / 余额 200）；穷局（120 分 → 只补 2 颗投掷物留 20 分、不动备弹）；真仿真 3 seed 累计 380 次 AI 购买全部经统一接口、每次精确扣 50 分、0 负数余额（prep 补弹 222 / prep 投掷 68），第 2 回合准备期末采样 13/13 名 AI 备弹最高 80、背包 2 颗，AI 平均余额较修前明显回落（seed1 1725→746、seed3 1863→606）；上一批队伍规模回归 **PASS 46 / FAIL 0**（46 通过 / 0 失败）无回归。未做 git 提交与推送。
+- **下一批立项依据**：观察爆破 AI 准备期购买节奏（2 颗投掷物 + 补弹至满仓约需 5~6 个 0.7~1.0s 节流 tick，偶发只补到 60~70 备弹）；如需再压缩可让准备期先补弹再补道具或缩短 prep 购买节流，但严禁改价格 / 上限数值。
+
 ## [未发布 · 文案校正：陈骁战术对白积分商店说明与爆破包点名称] — 2026-12-28
 
 - **本批改动**：

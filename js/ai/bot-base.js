@@ -504,23 +504,39 @@
     a._aiEconCD = 0.7 + Math.random() * 0.3;
 
     var cfg = weaponEconCfg();
+    var ecRead = (global.SKWeaponEcon && typeof econ.getConfig === 'function') ? (econ.getConfig() || {}) : {};
+    var rifleResMax = (ecRead.rifle && ecRead.rifle.reserveMax) || 80;
+
+    /* 模式子体可选特化：adapter.econPolicy 只返回消费阈值偏好（备弹目标 / 补弹线 / 背包上限 / 选品函数），
+       实际扣费与发货仍唯一走下方 econ.buyAmmo / econ.buyThrowable（同价同源，不在模式里重复造购买轮子）。 */
+    var policy = null;
+    var modeId = G && (G.extMode || (G.bioMode ? 'bio' : (G.brawlMode ? 'brawl' : null)));
+    var adapter = (modeId && typeof getModeAdapter === 'function') ? getModeAdapter(modeId) : null;
+    if (adapter && typeof adapter.econPolicy === 'function') {
+      try { policy = adapter.econPolicy(ctx, a, { reserveMax: rifleResMax, ammoCost: cfg.ammoCost, throwCost: cfg.throwCost }) || null; } catch (e) { policy = null; }
+    }
+
     var credits = a._credits | 0;
     if (credits < Math.min(cfg.ammoCost, cfg.throwCost)) return null;
 
     var totalRifle = (a._rifleMag | 0) + (a._rifleReserve | 0);
-    var rifleResMax = (global.SKWeaponEcon && econ.getConfig ? (econ.getConfig().rifle.reserveMax || 80) : 80);
-    var reserveLow = (a._rifleReserve | 0) < Math.floor(rifleResMax / 2);
-    if ((totalRifle < cfg.lowAmmoThreshold || reserveLow) && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
+    var lowAmmoTh = (policy && policy.lowAmmoThreshold != null) ? policy.lowAmmoThreshold : cfg.lowAmmoThreshold;
+    var reserveTarget = (policy && policy.reserveTarget != null) ? policy.reserveTarget : Math.floor(rifleResMax / 2);
+    if (reserveTarget > rifleResMax) reserveTarget = rifleResMax;
+    if (reserveTarget < 0) reserveTarget = 0;
+    var reserveLow = (a._rifleReserve | 0) < reserveTarget;
+    if ((totalRifle < lowAmmoTh || reserveLow) && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
       var resAmmo = econ.buyAmmo(G, a);
       if (resAmmo && resAmmo.ok) return { action: 'ammo', res: resAmmo };
     }
     var canUseBagNades = !!(G && (G.extMode === 'control' || G.extMode === 'demolition'));
     if (canUseBagNades) {
-      var tType = pickEconThrowableType(G, a);
+      var bagTarget = (policy && policy.bagTarget != null) ? Math.max(0, policy.bagTarget | 0) : 2;
+      var tType = (policy && typeof policy.throwableType === 'function' ? policy.throwableType(ctx, a) : null) || pickEconThrowableType(G, a);
       var bag = a._throwBag || {};
       var bagTotal = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
       var typeLeft = bag[tType] | 0;
-      if (typeLeft <= 0 && bagTotal < 2 && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
+      if (typeLeft <= 0 && bagTotal < bagTarget && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
         var resThrow = econ.buyThrowable(G, a, tType);
         if (resThrow && resThrow.ok) return { action: 'throwable', type: tType, res: resThrow };
       }

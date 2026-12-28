@@ -20,7 +20,10 @@
     /* 母体 AI 基底钩子自动对接：模式注册时同步把 aiTick 登记为子体适配器 think，
        统一由 game.js（经 SKBotBase.getModeAdapter）调度，模式只专注特化逻辑 */
     if (typeof impl.aiTick === 'function' && global.SKBotBase && typeof global.SKBotBase.registerModeAdapter === 'function') {
-      global.SKBotBase.registerModeAdapter(id, { think: impl.aiTick, impl: impl });
+      var adapter = { think: impl.aiTick, impl: impl };
+      /* 可选模式特化：积分消费阈值偏好（购买动作仍唯一由母体 SKBotBase.tickWeaponEconAI 执行） */
+      if (typeof impl.econPolicy === 'function') adapter.econPolicy = impl.econPolicy;
+      global.SKBotBase.registerModeAdapter(id, adapter);
     }
     return impl;
   }
