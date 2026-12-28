@@ -405,7 +405,7 @@
       var prof = B ? B.profile('extract', 'raider') : {};
 
       a._extPathCD = Math.max(0, (a._extPathCD || 0) - dt);
-      a._aiFireCD = Math.max(0, (a._aiFireCD || 0) - dt);
+      /* _aiFireCD 统一由母体 SKBotBase.tickCommon 递减（见 game.js AI 主循环） */
       a._pathCD = Math.max(0, (a._pathCD || 0) - dt);
 
       // 1. 基座索敌交火（暗室衰减 + 统一射速冷却）

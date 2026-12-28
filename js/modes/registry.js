@@ -17,6 +17,11 @@
     if (!REG[id]) ORDER.push(id);
     impl.id = id;
     REG[id] = impl;
+    /* 母体 AI 基底钩子自动对接：模式注册时同步把 aiTick 登记为子体适配器 think，
+       统一由 game.js（经 SKBotBase.getModeAdapter）调度，模式只专注特化逻辑 */
+    if (typeof impl.aiTick === 'function' && global.SKBotBase && typeof global.SKBotBase.registerModeAdapter === 'function') {
+      global.SKBotBase.registerModeAdapter(id, { think: impl.aiTick, impl: impl });
+    }
     return impl;
   }
 

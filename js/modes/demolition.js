@@ -958,7 +958,7 @@
       : ((global.SKT2Space && global.SKT2Space.MOVE_SPEED) || 4.0);
 
     if ((a._pathCD || 0) > 0) a._pathCD = Math.max(0, a._pathCD - dt);
-    if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
+    /* _aiFireCD 统一由母体 SKBotBase.tickCommon 递减（见 game.js AI 主循环） */
     if ((a._demoNadeCD || 0) > 0) a._demoNadeCD = Math.max(0, a._demoNadeCD - dt);
     if ((a._demoStrafeT || 0) > 0) a._demoStrafeT = Math.max(0, a._demoStrafeT - dt);
     if ((a._demoRepositionT || 0) > 0) a._demoRepositionT = Math.max(0, a._demoRepositionT - dt);
@@ -1015,10 +1015,7 @@
       if (nearSite) st.defAlertSite = nearSite.key;
     }
 
-    /* 3. SKBotBase 通用武器经济/切枪/换弹掩体/精准射击（含远程点射压制） */
-    if (B && B.tickWeaponEconAI) {
-      B.tickWeaponEconAI(ctx, a, dt, seenEnemy, seenEnemy ? res.dist : 1e9, { allowBuy: false });
-    }
+    /* 3. SKBotBase 通用切枪/换弹掩体/精准射击（积分购买统一由 game.js AI 帧入口按商城开关调度） */
     if (B && B.manageWeaponState) {
       B.manageWeaponState(ctx, a, seenEnemy, seenEnemy ? res.dist : 1e9);
     }

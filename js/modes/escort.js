@@ -973,144 +973,30 @@
     return null;
   }
 
-  /* 步枪短点射（护卫 3~4 发 / 伏击 3~5 发 + 停顿间隔）：
-     使用 SKWeaponEcon.canFire 以武器射速自然限流；停顿计时统一在 aiTick 顶部递减 */
+  /* 护送模式子体开火包装：仅保留本模式射程/可见性/烟雾前置，
+     背身延迟 + 首次反应 + 三档平等射速 + 武器状态管理 + 开火全部委托母体 SKBotBase.engage */
   function aiBurstFire(ctx, a, tgt, dist, prof, fireRange) {
     if (!tgt || !tgt.alive || tgt.downed || !ctx.fireShot) return false;
-    const G = ctx.G;
-    const econ = global.SKWeaponEcon;
     const B = global.SKBotBase;
-    if (!econ || typeof econ.canFire !== 'function') return false;
-    const diff = B && typeof B.getDiffProfile === 'function' ? B.getDiffProfile(G, a) : null;
-    const fRange = fireRange != null ? fireRange : (prof.fireRangeLit != null ? prof.fireRangeLit : 10.5);
+    if (!B || typeof B.engage !== 'function') return false;
+    const fRange = fireRange != null ? fireRange : (prof && prof.fireRangeLit != null ? prof.fireRangeLit : 10.5);
     if (dist > fRange) return false;
     if (ctx.losNow && !ctx.losNow(a.x, a.y, tgt.x, tgt.y)) return false;
     if (ctx.smokeBlocks && ctx.smokeBlocks(a.x, a.y, tgt.x, tgt.y)) return false;
-    /* 背身转身延迟：期间保持原朝向（不调 updateFacing / 不改 _aimAng / dir），归零转身后放行 */
-    if (diff && B.tickBackTurn && B.tickBackTurn(ctx, a, tgt, diff)) return false;
-    /* 首次发现 / 重获视线反应延迟：期间转向目标但不开火（与 SKBotBase.engage 同一判据） */
-    if (diff && B.tickAiReaction && B.tickAiReaction(ctx, a, tgt, diff)) {
-      if (B.updateFacing) B.updateFacing(a, tgt.x, tgt.y);
-      return false;
-    }
-    if ((a._aiBurstPauseT || 0) > 0) return false;
-    if (diff && (a._aiFireCD || 0) > 0) return false;
-    if (diff && diff.burstCount > 0) {
-      if ((a._aiBurstLeft | 0) <= 0 || a._aiBurstDiffCap !== diff.burstCount) {
-        a._aiBurstLeft = diff.burstCount;
-        a._aiBurstDiffCap = diff.burstCount;
-      }
-    } else if (diff && diff.burstCount === 0) {
-      a._aiBurstLeft = 9999;
-      a._aiBurstDiffCap = 0;
-    } else if ((a._aiBurstLeft | 0) <= 0) {
-      const bMin = prof.burstMin != null ? prof.burstMin : 3;
-      const bMax = prof.burstMax != null ? prof.burstMax : 4;
-      a._aiBurstLeft = bMin + Math.floor(Math.random() * Math.max(1, bMax - bMin + 1));
-    }
-    if (!econ.canFire(G, a)) return false;
-    a._aimAng = Math.atan2(tgt.y - a.y, tgt.x - a.x);
-    const ok = ctx.fireShot(a, tgt);
-    if (!ok) return false;
-    if (diff) {
-      const ecCfg = econ.getConfig ? econ.getConfig() : {};
-      const baseIntv = (a._weaponSlot === 2
-        ? ((ecCfg.pistol && ecCfg.pistol.fireInterval) || 0.34)
-        : ((ecCfg.rifle && ecCfg.rifle.fireInterval) || 0.125));
-      if (diff.burstCount > 0) {
-        a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
-        if (a._aiBurstLeft > 0) {
-          a._aiFireCD = baseIntv * diff.fireIntervalMul;
-        } else {
-          a._aiBurstLeft = diff.burstCount;
-          a._aiFireCD = diff.burstPauseSec;
-          a._aiBurstPauseT = diff.burstPauseSec;
-        }
-      } else {
-        /* 高档（burstCount=0）：无点射停顿，满射速持续连射 */
-        a._aiFireCD = baseIntv * diff.fireIntervalMul;
-      }
-      return true;
-    }
-    a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
-    if (a._aiBurstLeft <= 0) {
-      const pMin = prof.burstPauseMin != null ? prof.burstPauseMin : 0.65;
-      const pMax = prof.burstPauseMax != null ? prof.burstPauseMax : 0.85;
-      a._aiBurstPauseT = pMin + Math.random() * Math.max(0, pMax - pMin);
-    }
-    return true;
+    return B.engage(ctx, a, tgt, dist, {
+      allowKnife: false, fireRange: fRange, rangedMax: fRange,
+      fireCD: 0.125, dt: undefined
+    }) === 'shot';
   }
 
-  /* 对机器人（医疗无人机 / 保安机器人）的远程点射：共用短点射节拍，由 econ 结算弹药/射速，
-     damageBot 命中判定（医疗护盾期优先打穿 200 共享护盾） */
+  /* 护送模式子体打机器人包装：统一委托母体 SKBotBase.engageBot（背身/反应/难度/特效/弹药同源） */
   function aiBurstFireBot(ctx, a, kind, bp, dist, prof, fireRange) {
-    if (!bp || !ctx.damageBot) return false;
-    const G = ctx.G;
-    const econ = global.SKWeaponEcon;
-    if (!econ || typeof econ.canFire !== 'function') return false;
     const B = global.SKBotBase;
-    const diff = B && typeof B.getDiffProfile === 'function' ? B.getDiffProfile(G, a) : null;
-    const fRange = fireRange != null ? fireRange : (prof.botRangeMax != null ? prof.botRangeMax : 11.0);
+    if (!B || typeof B.engageBot !== 'function') return false;
+    const fRange = fireRange != null ? fireRange : (prof && prof.botRangeMax != null ? prof.botRangeMax : 11.0);
     if (dist > fRange) return false;
     if (ctx.losNow && !ctx.losNow(a.x, a.y, bp.x, bp.y)) return false;
-    if (diff && B.tickBackTurn && B.tickBackTurn(ctx, a, bp, diff, undefined, 'bot:' + kind)) return false;
-    if (diff && B.tickAiReaction && B.tickAiReaction(ctx, a, bp, diff, undefined, 'bot:' + kind)) {
-      a._aimAng = Math.atan2(bp.y - a.y, bp.x - a.x);
-      return false;
-    }
-    if ((a._aiBurstPauseT || 0) > 0) return false;
-    if (diff && (a._aiFireCD || 0) > 0) return false;
-    if (diff && diff.burstCount === 0) {
-      a._aiBurstLeft = 9999;
-    } else if ((a._aiBurstLeft | 0) <= 0 || (diff && a._aiBurstDiffCap !== diff.burstCount)) {
-      if (diff && diff.burstCount > 0) {
-        a._aiBurstLeft = diff.burstCount;
-        a._aiBurstDiffCap = diff.burstCount;
-      } else {
-        const bMin = prof.burstMin != null ? prof.burstMin : 3;
-        const bMax = prof.burstMax != null ? prof.burstMax : 5;
-        a._aiBurstLeft = bMin + Math.floor(Math.random() * Math.max(1, bMax - bMin + 1));
-      }
-    }
-    if (!econ.canFire(G, a)) return false;
-    const res = econ.consumeShot(G, a);
-    if (!res || !res.ok) return false;
-    const ang = Math.atan2(bp.y - a.y, bp.x - a.x);
-    a._aimAng = ang;
-    a.face = Math.cos(ang) >= 0 ? 1 : -1;
-    if (G.fx) {
-      G.fx.push({ type: 'muzzle', x: a.x + Math.cos(ang) * 0.55, y: a.y + Math.sin(ang) * 0.55, t: 0.14, dur: 0.14, ang: ang });
-      G.fx.push({ type: 'tracer', x1: a.x, y1: a.y, x2: bp.x, y2: bp.y, t: 0.3, dur: 0.3, ang: ang });
-      G.fx.push({ type: 'impact', x: bp.x, y: bp.y, t: 0.32, dur: 0.32 });
-    }
-    if (!G.simMode && global.SKSound && typeof global.SKSound.shot === 'function') {
-      const vol = typeof global.SKSound.volAt === 'function' ? global.SKSound.volAt(a.x, a.y, 0.75) : 0.5;
-      if (vol > 0.02) global.SKSound.shot(vol);
-    }
-    ctx.damageBot(kind, a, 'shot');
-    if (diff) {
-      const ecCfg = econ.getConfig ? econ.getConfig() : {};
-      const baseIntv = (res.interval || (ecCfg.rifle && ecCfg.rifle.fireInterval) || 0.125);
-      if (diff.burstCount > 0) {
-        a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
-        if (a._aiBurstLeft > 0) a._aiFireCD = baseIntv * diff.fireIntervalMul;
-        else {
-          a._aiBurstLeft = diff.burstCount;
-          a._aiFireCD = diff.burstPauseSec;
-          a._aiBurstPauseT = diff.burstPauseSec;
-        }
-      } else {
-        a._aiFireCD = baseIntv * diff.fireIntervalMul;
-      }
-      return true;
-    }
-    a._aiBurstLeft = Math.max(0, (a._aiBurstLeft | 0) - 1);
-    if (a._aiBurstLeft <= 0) {
-      const pMin = prof.burstPauseMin != null ? prof.burstPauseMin : 0.55;
-      const pMax = prof.burstPauseMax != null ? prof.burstPauseMax : 0.75;
-      a._aiBurstPauseT = pMin + Math.random() * Math.max(0, pMax - pMin);
-    }
-    return true;
+    return B.engageBot(ctx, a, kind, bp, dist, { fireRange: fRange, dt: undefined });
   }
 
   /* 伏击方管道位移（沿用原护送管道落点与计分逻辑） */
@@ -2202,8 +2088,7 @@
       const econ = global.SKWeaponEcon;
       const dStep = dt > 0 ? dt : 0.016;
       if ((a._pathCD || 0) > 0) a._pathCD = Math.max(0, a._pathCD - dStep);
-      if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dStep);
-      if ((a._aiBurstPauseT || 0) > 0) a._aiBurstPauseT = Math.max(0, a._aiBurstPauseT - dStep);
+      /* _aiFireCD / _aiBurstPauseT 统一由母体 SKBotBase.tickCommon 递减（见 game.js AI 主循环） */
 
       if (!a.alien) {
         /* ================= 护卫方 AI：步枪短点射 + 避雷位移 + 空匣换弹后撤 + 10 人环形阵型 ================= */

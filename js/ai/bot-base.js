@@ -367,7 +367,7 @@
       pistolCloseDist: 5.5,
       ammoCost: sh.ammoCost != null ? sh.ammoCost : 50,
       throwCost: sh.throwCost != null ? sh.throwCost : 50,
-      lowAmmoThreshold: 16
+      lowAmmoThreshold: sh.lowAmmoThreshold != null ? sh.lowAmmoThreshold : 30
     };
   }
 
@@ -396,16 +396,105 @@
   }
 
   function pickEconThrowableType(G, a) {
-    var role = a && a._ctrlRole;
-    if (role === 'rotate' || hasEnemyFirePool(G, a)) return 'smoke';
-    if (role === 'anchor') return 'molotov';
-    if (role === 'push') return 'grenade';
-    return (a && a.alien) ? 'molotov' : 'grenade';
+    var bag = (a && a._throwBag) || {};
+    var totalInBag = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
+    function cnt(t) { return (bag[t] | 0); }
+
+    /* 1. 灭火优先：12 格内有敌方活跃火场且身上无烟 -> 买烟雾弹灭火 */
+    var pools = G && G.modeState && G.modeState.firePools;
+    var fireNear = false;
+    if (Array.isArray(pools)) {
+      for (var i = 0; i < pools.length; i++) {
+        var fp = pools[i];
+        if (!fp || (fp.t != null && fp.t <= 0)) continue;
+        if (fp.owner != null && fp.owner === a.i) continue;
+        if (fp.alien != null && a.alien != null && fp.alien === a.alien) continue;
+        if (Math.hypot(fp.x - a.x, fp.y - a.y) <= 12) { fireNear = true; break; }
+      }
+    }
+    if (fireNear && cnt('smoke') <= 0) return 'smoke';
+
+    /* 2. 爆破战术封烟：自己带包接近目标包点 / 已下包炸弹在身旁，身上无烟优先买烟（与爆破下包/拆包/前压扔烟分支同源） */
+    if (G && G.extMode === 'demolition' && G.modeState) {
+      var st = G.modeState, b = st.bomb;
+      if (b && cnt('smoke') <= 0) {
+        if (b.state === 'carried' && b.carrier === a.i && st.sites && st.sites.length) {
+          var site = st.sites[(st.atkTargetIdx | 0) % st.sites.length];
+          if (site && Math.hypot(site.x - a.x, site.y - a.y) <= 7.5) return 'smoke';
+        }
+        if (b.state === 'planted' && Math.hypot((b.x || 0) - a.x, (b.y || 0) - a.y) <= 7.5) return 'smoke';
+      }
+    }
+
+    /* 3. 基础分工：热点按 _ctrlRole 分工，爆破等无 _ctrlRole 模式按席位均匀分配（雷/火/烟各占 1/3，不再守方全雷） */
+    var want, role = a && a._ctrlRole;
+    if (role === 'rotate') want = 'smoke';
+    else if (role === 'anchor') want = 'molotov';
+    else if (role === 'push') want = 'grenade';
+    else {
+      var seq = ['grenade', 'molotov', 'smoke'];
+      want = seq[Math.abs((a && a.i) | 0) % 3];
+    }
+
+    /* 4. 1+1 双道具搭配：首选已在包里且背包还有空位（<2）时，按轮转顺序补一件身上没有的战术道具 */
+    if (totalInBag > 0 && totalInBag < 2 && cnt(want) > 0) {
+      var rot = ['grenade', 'molotov', 'smoke'];
+      var wi = rot.indexOf(want);
+      for (var k = 1; k <= 2; k++) {
+        var cand = rot[(wi + k) % 3];
+        if (cnt(cand) <= 0) return cand;
+      }
+    }
+    return want;
   }
 
   /* AI 积分自动消费决策（节流 0.7~1.0s，玩家与 AI 公平共用 50 积分汇率） */
-  function tickWeaponEconAI(ctx, a, dt) {
+  /* ---------------- 母体 AI 统一帧入口与模式子体适配器注册表 ----------------
+     架构：母体 SKBotBase 负责所有非经典模式 AI 的公共帧前置（冷却推进 + 积分购买 + 难度感知 + 开火原语），
+     各模式作为子体只注册一个 think(ctx, a, dt) 钩子承接特化决策（走位/角色/下包/管道/生化等）。
+     game.js AI 主循环单点调度：tickCommon → getModeAdapter(mode).think → 回退旧 aiTick。 */
+  var MODE_ADAPTERS = Object.create(null);
+
+  function registerModeAdapter(id, adapter) {
+    if (!id || !adapter) return null;
+    MODE_ADAPTERS[id] = adapter;
+    return adapter;
+  }
+
+  function getModeAdapter(id) {
+    return (id && MODE_ADAPTERS[id]) || null;
+  }
+
+  function listModeAdapters() {
+    return Object.keys(MODE_ADAPTERS);
+  }
+
+  /* 所有非经典模式 AI 的公共帧前置：
+     1) 统一递减 _aiFireCD / _aiBurstPauseT（各模式 aiTick 不再自行递减，避免重复或漏减）；
+     2) 统一触发积分购买 tickWeaponEconAI（内部 0.7~1.0s 节流 + isShopEnabled 门禁）。
+     经典推理模式不经过此入口，保持原 aiHuman/aiAlien 逻辑不变。 */
+  function tickCommon(ctx, a, dt) {
+    if (!a) return null;
     var G = ctx && ctx.G;
+    var d = (dt > 0) ? dt : 0.05;
+    if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - d);
+    if ((a._aiBurstPauseT || 0) > 0) a._aiBurstPauseT = Math.max(0, a._aiBurstPauseT - d);
+    if (G && a.alive && !a.downed && !a.detained) {
+      tickWeaponEconAI(ctx, a, d);
+    }
+    return null;
+  }
+
+  /* AI 积分自动购买（统一挂 game.js AI 帧入口，内部 0.7~1.0s 节流）：
+     · 严格遵从商城开放开关 isShopEnabled(G)（护送模式与经典推理未开放商城时一律不买）；
+     · 价格/数量/得分倍率全部复用 SKWeaponEcon.buyAmmo / buyThrowable，与玩家完全同规则；
+     · 子弹：步枪总余弹 < lowAmmoThreshold（默认 30）且积分够即补弹；
+     · 投掷物：仅在 AI 具备 _throwBag 投掷消费链路的模式（热点 control / 爆破 demolition）
+       按目标类型余量判断补购，总持有 < 2 颗防囤雷浪费积分。 */
+  function tickWeaponEconAI(ctx, a, dt, opts) {
+    var G = ctx && ctx.G;
+    opts = opts || {};
+    if (opts.allowBuy === false) return null;
     if (!a || !a.alive || a.downed || a.detained || !isRifleMode(G)) return null;
     var econ = global.SKWeaponEcon;
     if (!econ || (typeof econ.isShopEnabled === 'function' && !econ.isShopEnabled(G))) return null;
@@ -419,14 +508,22 @@
     if (credits < Math.min(cfg.ammoCost, cfg.throwCost)) return null;
 
     var totalRifle = (a._rifleMag | 0) + (a._rifleReserve | 0);
-    if (totalRifle < cfg.lowAmmoThreshold && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
+    var rifleResMax = (global.SKWeaponEcon && econ.getConfig ? (econ.getConfig().rifle.reserveMax || 80) : 80);
+    var reserveLow = (a._rifleReserve | 0) < Math.floor(rifleResMax / 2);
+    if ((totalRifle < cfg.lowAmmoThreshold || reserveLow) && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
       var resAmmo = econ.buyAmmo(G, a);
       if (resAmmo && resAmmo.ok) return { action: 'ammo', res: resAmmo };
     }
-    if ((a._nadeAmmo | 0) <= 0 && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
+    var canUseBagNades = !!(G && (G.extMode === 'control' || G.extMode === 'demolition'));
+    if (canUseBagNades) {
       var tType = pickEconThrowableType(G, a);
-      var resThrow = econ.buyThrowable(G, a, tType);
-      if (resThrow && resThrow.ok) return { action: 'throwable', type: tType, res: resThrow };
+      var bag = a._throwBag || {};
+      var bagTotal = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
+      var typeLeft = bag[tType] | 0;
+      if (typeLeft <= 0 && bagTotal < 2 && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
+        var resThrow = econ.buyThrowable(G, a, tType);
+        if (resThrow && resThrow.ok) return { action: 'throwable', type: tType, res: resThrow };
+      }
     }
     return null;
   }
@@ -579,8 +676,8 @@
 
   /* ---------------- AI 难度归属与拟人反应延迟（真源 SKSanity.AI_DIFFICULTY） ---------------- */
   var DEFAULT_MEDIUM_PROFILE = {
-    label: '中', reactMin: 0.10, reactMax: 0.16, burstCount: 5, fireIntervalMul: 1.15,
-    burstPauseSec: 0.22, extraSpreadRad: 0.045, aimLagSec: 0.04, allowHeadshot: true, nonRifleFireCdMul: 1.08,
+    label: '中', reactMin: 0.10, reactMax: 0.16, burstCount: 0, fireIntervalMul: 1.0,
+    burstPauseSec: 0.0, extraSpreadRad: 0.12, aimLagSec: 0.05, allowHeadshot: true, nonRifleFireCdMul: 1.0,
     backTurnMin: 0.22, backTurnMax: 0.28
   };
 
@@ -736,6 +833,38 @@
     return false;
   }
 
+  /* 母体共享难度瞄准角：对移动目标按 aimLagSec 回退瞄准点（无位置历史时按单帧位移折算），
+     game.js fireShot 与 boss.js 等自定义弹道共用同一口径。返回修正后的基准角。 */
+  function aimTargetAngle(G, shooter, target, baseAng) {
+    var diff = getDiffProfile(G, shooter);
+    var ang = Number.isFinite(baseAng) ? baseAng : (target ? Math.atan2(target.y - shooter.y, target.x - shooter.x) : 0);
+    if (diff.aimLagSec > 0 && target) {
+      var nowP = (G && G.playT != null) ? G.playT : 0;
+      var lagSec = Math.min(0.5, diff.aimLagSec);
+      var hist = target._posHist;
+      var lx = target.x, ly = target.y;
+      if (Array.isArray(hist) && hist.length) {
+        var cut = nowP - lagSec;
+        var prev = null, next = null;
+        for (var hi = hist.length - 1; hi >= 0; hi--) {
+          if (hist[hi].t <= cut + 1e-6) { prev = hist[hi]; next = hist[hi + 1] || prev; break; }
+        }
+        if (prev) {
+          if (next && next.t > prev.t) {
+            var u = Math.max(0, Math.min(1, (cut - prev.t) / (next.t - prev.t)));
+            lx = prev.x + (next.x - prev.x) * u; ly = prev.y + (next.y - prev.y) * u;
+          } else { lx = prev.x; ly = prev.y; }
+        } else { lx = hist[0].x; ly = hist[0].y; }
+      } else {
+        var k = Math.min(4, lagSec / 0.05);
+        lx = target.x - (target._vx || 0) * k; ly = target.y - (target._vy || 0) * k;
+      }
+      var lagD = Math.hypot(lx - target.x, ly - target.y);
+      if (lagD > 0.001 && lagD <= 2.5) ang = Math.atan2(ly - shooter.y, lx - shooter.x);
+    }
+    return { ang: ang, diff: diff, noHead: !diff.allowHeadshot };
+  }
+
   function engage(ctx, a, tgt, dist, opts) {
     if (!a || !tgt) return 'none';
     opts = opts || {};
@@ -792,23 +921,9 @@
           }
           return 'none';
         }
-        if (diff.burstCount > 0) {
-          /* 低/中档：轻度点射上限 + 射击间隔倍率 + 一轮点射后的收枪停顿 */
-          if (a._aiBurstOwnerId !== tgt.i || (a._aiBurstLeft | 0) <= 0) {
-            a._aiBurstLeft = diff.burstCount;
-            a._aiBurstOwnerId = tgt.i;
-          }
-          a._aiBurstLeft -= 1;
-          if (a._aiBurstLeft > 0) {
-            a._aiFireCD = ws.fireInterval * diff.fireIntervalMul;
-          } else {
-            a._aiBurstLeft = diff.burstCount;
-            a._aiFireCD = diff.burstPauseSec;
-          }
-        } else {
-          /* 高档（burstCount=0）：完全保持原版逻辑（0.125s 满射速，远程压制间隔不变，不加停顿） */
-          a._aiFireCD = dist > fireRange ? (ws.fireInterval * 1.55) : ws.fireInterval;
-        }
+        /* 射速三档完全平等：统一使用武器原生射击间隔（步枪 0.125s / 手枪 0.34s），
+           不按难度加减射速、不设点射停顿、远程也不乘 1.55 压制间隔 */
+        a._aiFireCD = ws.fireInterval;
         ctx.fireShot(a, tgt);
         return 'shot';
       }
@@ -837,6 +952,55 @@
       return 'shot';
     }
     return 'none';
+  }
+
+  /* 母体统一「对机器人目标开火」：医疗无人机 / 保安机器人等非特工目标共用同一套
+     背身/首次反应/难度射速/弹药结算/特效音效/aim 朝向逻辑（escort 等模式直接调用，不再各自复制） */
+  function engageBot(ctx, a, kind, bp, dist, opts) {
+    if (!bp || !a || !ctx || !ctx.damageBot) return false;
+    var G = ctx.G;
+    var econ = global.SKWeaponEcon;
+    if (!econ || typeof econ.canFire !== 'function' || typeof econ.consumeShot !== 'function') return false;
+    var diff = getDiffProfile(G, a);
+    opts = opts || {};
+    var fRange = opts.fireRange != null ? opts.fireRange : 11.0;
+    if (dist > fRange) return false;
+    if (ctx.losNow && !ctx.losNow(a.x, a.y, bp.x, bp.y)) return false;
+    if (ctx.smokeBlocks && ctx.smokeBlocks(a.x, a.y, bp.x, bp.y)) return false;
+    var key = 'bot:' + kind;
+    var dtHint = opts.dt != null ? opts.dt : undefined;
+    /* 背身延迟：期间保持原朝向；首次反应延迟：允许 updateFacing 转向但不开火 */
+    if (tickBackTurn(ctx, a, bp, diff, dtHint, key)) return false;
+    if (tickAiReaction(ctx, a, bp, diff, dtHint, key)) {
+      updateFacing(a, bp.x, bp.y);
+      if (typeof a.face === 'number') a.face = Math.cos(a._aimAng) >= 0 ? 1 : -1;
+      return false;
+    }
+    if ((a._aiFireCD || 0) > 0) return false;
+    if (!econ.canFire(G, a)) return false;
+    var res = econ.consumeShot(G, a);
+    if (!res || !res.ok) return false;
+    var ang = Math.atan2(bp.y - a.y, bp.x - a.x);
+    updateFacing(a, bp.x, bp.y);
+    if (typeof a.face === 'number') a.face = Math.cos(a._aimAng) >= 0 ? 1 : -1;
+    if (G && G.fx) {
+      G.fx.push({ type: 'muzzle', x: a.x + Math.cos(ang) * 0.55, y: a.y + Math.sin(ang) * 0.55, t: 0.14, dur: 0.14, ang: ang });
+      G.fx.push({ type: 'tracer', x1: a.x, y1: a.y, x2: bp.x, y2: bp.y, t: 0.3, dur: 0.3, ang: ang });
+      G.fx.push({ type: 'impact', x: bp.x, y: bp.y, t: 0.32, dur: 0.32 });
+    }
+    if (G && !G.simMode && global.SKSound && typeof global.SKSound.shot === 'function') {
+      var vol = typeof global.SKSound.volAt === 'function' ? global.SKSound.volAt(a.x, a.y, 0.75) : 0.5;
+      if (vol > 0.02) global.SKSound.shot(vol);
+    }
+    ctx.damageBot(kind, a, 'shot');
+    /* 射速三档完全平等：统一按武器原生间隔 */
+    var ecCfg = econ.getConfig ? econ.getConfig() : {};
+    var baseIntv = (a._weaponSlot === 2
+      ? ((ecCfg.pistol && ecCfg.pistol.fireInterval) || 0.34)
+      : ((ecCfg.rifle && ecCfg.rifle.fireInterval) || (res.interval || 0.125)));
+    a._aiFireCD = baseIntv * ((diff && diff.fireIntervalMul != null) ? diff.fireIntervalMul : 1);
+    a._aiBurstPauseT = 0;
+    return true;
   }
 
   function nearestDoor(G, x, y) {
@@ -1094,6 +1258,12 @@
     getDiffProfile: getDiffProfile,
     tickAiReaction: tickAiReaction,
     tickBackTurn: tickBackTurn,
+    aimTargetAngle: aimTargetAngle,
+    engageBot: engageBot,
+    tickCommon: tickCommon,
+    registerModeAdapter: registerModeAdapter,
+    getModeAdapter: getModeAdapter,
+    listModeAdapters: listModeAdapters,
     inDarkRoom: inDarkRoom,
     findNearestEnemy: findNearestEnemy,
     updateFacing: updateFacing,

@@ -632,7 +632,7 @@
     const st = G && G.modeState;
     if (!st || !a || !a.alive || a.downed || G.over) return true;
     const mobs = st.mobs || [];
-    if (a._aiFireCD > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
+    /* _aiFireCD 统一由母体 SKBotBase.tickCommon 递减（见 game.js AI 主循环） */
 
     // 优先打最近的活怪
     const found = findNearestMob(mobs, a.x, a.y, 999);
@@ -659,8 +659,11 @@
         return true;
       }
       if (see && d <= 8.2 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet && econ.canFire && econ.canFire(G, a)) {
-        const ang = Math.atan2(m.y - a.y, m.x - a.x) + (Math.random() - 0.5) * 0.08;
-        ctx.spawnBullet(a, ang, false);
+        /* 共用母体难度瞄准角（aimLag + extraSpread + noHead 同源），再叠加本模式基础散布 */
+        const baseA = Math.atan2(m.y - a.y, m.x - a.x) + (Math.random() - 0.5) * 0.08;
+        const aiAim = (B0 && B0.aimTargetAngle) ? B0.aimTargetAngle(G, a, m, baseA) : { ang: baseA, diff: null, noHead: false };
+        const ex = (aiAim.diff && aiAim.diff.extraSpreadRad > 0) ? (Math.random() * 2 - 1) * aiAim.diff.extraSpreadRad : 0;
+        ctx.spawnBullet(a, aiAim.ang + ex, false, { noHead: !!aiAim.noHead });
         a._aiFireCD = (a._weaponSlot === 2 ? 0.34 : 0.125);
       }
     } else if (see && d <= 8.2 && (a.bullet | 0) > 0 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet) {

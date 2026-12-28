@@ -3043,10 +3043,25 @@
       }
       if(!DZ&&!G.tutorialMode)for(const a of G.agents){
         if(a===me&&!G.spectMode)continue;
-        if(G.brawlMode){ brawlAiTick(a,dt); continue; }
+        const _nonClassic=!!(G.extMode||G.brawlMode||G.bioMode);
+        /* 母体 SKBotBase 统一帧前置（仅非经典模式）：冷却推进 + 积分购买（经典推理不经过，保持原 aiHuman/aiAlien 逻辑） */
+        if(_nonClassic&&global.SKBotBase&&typeof SKBotBase.tickCommon==='function'){
+          SKBotBase.tickCommon({G:G},a,dt);
+        }
+        /* 模式子体适配器钩子统一调度：注册了 adapter 的模式走 getModeAdapter(...).think，未注册回退旧 aiTick */
+        if(G.brawlMode){
+          const _ad=global.SKBotBase&&typeof SKBotBase.getModeAdapter==='function'?SKBotBase.getModeAdapter(G.bioMode?'bio':'brawl'):null;
+          if(_ad&&typeof _ad.think==='function'&&(!_ad.ready||_ad.ready())){ _ad.think({G:G},a,dt); }
+          else { brawlAiTick(a,dt); }
+          continue;
+        }
         if(G.extMode){
           const _mi=_extImpl();
-          if(_mi&&_mi.aiTick&&_mi.aiTick(_extCtx(),a,dt))continue;
+          const _ad=global.SKBotBase&&typeof SKBotBase.getModeAdapter==='function'?SKBotBase.getModeAdapter(G.extMode):null;
+          const _mc=_extCtx();
+          if(_ad&&typeof _ad.think==='function'){
+            if(_ad.think(_mc,a,dt))continue;
+          }else if(_mi&&_mi.aiTick&&_mi.aiTick(_mc,a,dt))continue;
         }
         if(!a.alive){ aiGhost(a,dt); continue; }
         if(a.downed){ aiDowned(a,dt); continue; }
@@ -5404,36 +5419,12 @@
     function fireShot(shooter,target){
       if(!shooter||!target||!target.alive||target.downed)return false;
       if((G.brawlMode||(G.extMode&&!G.ffaMode))&&shooter.alien===target.alien)return false;
-      /* AI 灵敏度（非玩家开火才读取）：瞄准滞后 + 额外散布 + 爆头开关；血量/伤害/弹匣一律不动 */
-      let diff=null;
-      if(shooter!==G.me&&global.SKBotBase&&typeof SKBotBase.getDiffProfile==='function'){
-        diff=SKBotBase.getDiffProfile(G,shooter);
-      }
-      let aimX=target.x,aimY=target.y;
-      if(diff&&diff.aimLagSec>0){
-        const nowP=(G.playT!=null)?G.playT:0;
-        const lagSec=Math.min(0.5,diff.aimLagSec);
-        const hist=target._posHist;
-        let lx=aimX,ly=aimY;
-        if(Array.isArray(hist)&&hist.length){
-          const cut=nowP-lagSec;
-          let prev=null,next=null;
-          for(let hi=hist.length-1;hi>=0;hi--){
-            if(hist[hi].t<=cut+1e-6){prev=hist[hi];next=hist[hi+1]||prev;break;}
-          }
-          if(prev){
-            if(next&&next.t>prev.t){
-              const u=Math.max(0,Math.min(1,(cut-prev.t)/(next.t-prev.t)));
-              lx=prev.x+(next.x-prev.x)*u;ly=prev.y+(next.y-prev.y)*u;
-            }else{lx=prev.x;ly=prev.y;}
-          }else{lx=hist[0].x;ly=hist[0].y;}
-        }else{
-          /* 无位置历史时按最近单帧移动向量回退（_vx/_vy 为单步位移，常规步长 0.05s） */
-          const k=Math.min(4,lagSec/0.05);
-          lx=target.x-(target._vx||0)*k;ly=target.y-(target._vy||0)*k;
-        }
-        const lagD=Math.hypot(lx-aimX,ly-aimY);
-        if(lagD>0.001&&lagD<=2.5){aimX=lx;aimY=ly;}
+      /* AI 灵敏度（非玩家开火才读取）：瞄准滞后 + 额外散布 + 爆头开关；血量/伤害/弹匣一律不动。
+         瞄准滞后基准角统一走母体 SKBotBase.aimTargetAngle（与 boss 等自定义弹道同源） */
+      let diff=null, baseAng=Math.atan2(target.y-shooter.y,target.x-shooter.x);
+      if(shooter!==G.me&&global.SKBotBase&&typeof SKBotBase.aimTargetAngle==='function'){
+        const aiAim=SKBotBase.aimTargetAngle(G,shooter,target,Math.atan2(target.y-shooter.y,target.x-shooter.x));
+        baseAng=aiAim.ang; diff=aiAim.diff;
       }
       const extraSpread=diff&&diff.extraSpreadRad>0?diff.extraSpreadRad:0;
       const noHeadFlag=!!(diff&&!diff.allowHeadshot);
@@ -5445,7 +5436,7 @@
           if(shooter.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
         }
         G.pendingCrime=shooter.i;
-        let ang=Math.atan2(aimY-shooter.y,aimX-shooter.x);
+        let ang=baseAng;
         if(res.spreadRad>0){
           ang+=(Math.random()*2-1)*res.spreadRad;
         }
@@ -5464,7 +5455,7 @@
         if(shooter.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
       }
       G.pendingCrime=shooter.i;
-      let ang=Math.atan2(aimY-shooter.y,aimX-shooter.x);
+      let ang=baseAng;
       if(extraSpread>0)ang+=(Math.random()*2-1)*extraSpread;
       return spawnBullet(shooter,ang,false,{noHead:noHeadFlag,isRifle:false});
     }

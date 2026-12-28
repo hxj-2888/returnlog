@@ -10,6 +10,23 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · AI 母体基底与模式子体适配器钩子架构收口] — 2026-12-28
+
+- **本批改动**：
+  1. **母体能力扩展（`js/ai/bot-base.js`）**：新增统一帧前置 `tickCommon(ctx, a, dt)`（统一递减 `_aiFireCD` / `_aiBurstPauseT` 并触发 `tickWeaponEconAI` 积分购买）、模式子体适配器注册表 `registerModeAdapter / getModeAdapter / listModeAdapters`、共享难度瞄准角 `aimTargetAngle`（`game.js fireShot` 与 `boss.js` 共用同一份 `aimLagSec` 回退口径）、通用打机器人 `engageBot`（把护送 `aiBurstFireBot` 整段开火/弹药/特效/音效/难度逻辑迁入母体）。
+  2. **单一调度入口（`js/game.js`、`js/modes/registry.js`、`js/modes/brawl-bio.js`）**：`game.js` AI 主循环只保留一处调度——非经典模式先走 `SKBotBase.tickCommon` 公共帧前置，再按当前模式取 `getModeAdapter(id).think` 执行子体特化（无适配器时回退旧 `aiTick`）；经典推理不经过此入口、保持原 `aiHuman/aiAlien` 不变。`SKModes.register` 自动把 `impl.aiTick` 登记为子体适配器；`brawl-bio.js` 模块加载即注册 `brawl`/`bio` 适配器（带 `ready()` 守卫）。
+  3. **清理重复实现**：删除 `control/demolition/escape/escort/extract/boss` 各模式 `_aiFireCD` 手动递减（全仓 `js/modes/` 残留 0 处）；`escort.js` `aiBurstFire` 委托 `SKBotBase.engage`、`aiBurstFireBot` 委托 `SKBotBase.engageBot`（删去约 70 行重复代码）；`boss.js` 直调 `spawnBullet` 接入 `aimTargetAngle` 补齐难度散布/滞后/爆头口径。
+- **读数变化**（2026-12-28 · 实跑）：修改 10 个 JS 文件 `node --check` **0 错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（0 `pageerror` / 0 `console.error`）。架构专项实测 **PASS 9 / FAIL 0**：9 个模式适配器 `[bio,boss,brawl,control,demolition,escape,escort,expedition,extract]` 全部注册且 `think === impl.aiTick`；9 模式各 30s `simGame` 全部零异常零 NaN 且真实交火（control 379 发、escort 340 发、extract 175 发、brawl 52 发、bio 20 发）；`engageBot` 开火/扣弹/0.125s 间隔/冷却阻挡正确；`tickCommon` 单次递减 `0.125 → 0.075`。既有专项回归全绿：射速平等/散布/购买 **PASS 18 / FAIL 0**、背身转身延迟 **PASS 15 / FAIL 0**、投掷混购 **PASS 7 / FAIL 0**。未做 git 提交与推送。
+- **下一批立项依据**：可继续把 `control`/`demolition` 两套投掷物物理/投出逻辑与 `brawl-bio` 平滑朝向开火继续向母体抽象收敛，进一步减少子体重复。
+
+## [未发布 · AI 三档射速完全平等与积分购买全修通] — 2026-12-28
+
+- **本批改动**：
+  1. **三档射速完全平等、以散布拉开准度**（`js/ai/sanity.js` `AI_DIFFICULTY`、`js/ai/bot-base.js` `engage`、`js/modes/escort.js` `aiBurstFire` / `aiBurstFireBot`、`index.html` 提示文案）：三档统一 `burstCount=0`、`fireIntervalMul=1.0`、`burstPauseSec=0`、`nonRifleFireCdMul=1.0`；`engage` 删除点射分支与远程 `×1.55` 压制间隔，统一 `a._aiFireCD = ws.fireInterval`（武器原生间隔）；护送自定义开火同步去掉 3~5 发短点射上限与 0.55~0.85s 收枪停顿，三档全部按武器原生射速连续开火。散布与滞后改为低档 `extraSpreadRad=0.22`、`aimLagSec=0.12`；中档 `0.12` / `0.05`；高档保持 `0` / `0`（仅武器固有散布）。反应延迟、背身转身延迟、爆头开关与血量/伤害/弹匣/换弹数值不变；大厅小字改为「射速与血量伤害三档平等；仅调反应、转身与准度」。
+  2. **AI 积分购买全修通并严格遵从商城开关**（`js/game.js` 统一 AI 帧入口、`js/ai/bot-base.js` `tickWeaponEconAI` / `weaponEconCfg`、`js/ai/sanity.js` `WEAPON_ECON.shop.lowAmmoThreshold`、`js/modes/demolition.js`）：原购买函数仅被经典人鬼大脑与爆破调用（爆破还传了被忽略的 `allowBuy:false`），热点/乱斗/生化/逃生/探险全部漏接。现统一挂在 `game.js` AI 主循环（每次节流 0.7~1.0s），内部严格检查 `SKWeaponEcon.isShopEnabled(G)`——护送（关闭商城）与经典推理 0 购买。购买触发线：步枪总弹 `< lowAmmoThreshold(30)` 或备弹低于 `reserveMax` 一半时补弹（与玩家 Z 键同一 `buyAmmo` 50 分/+10 发汇率）；投掷物仅在 AI 确有 `_throwBag` 消耗链路的 `control`/`demolition` 按「目标类型余量为 0 且背包总数 `<2`」补购（避免在无投掷消费链路的模式把钱扔进黑洞）；选品 `pickEconThrowableType` 改为按战场形势与背包搭配选取（近处敌方火场买灭火烟 → 爆破带包近点/炸弹已下包买封烟 → 热点角色分工或爆破按席位 `i%3` 均匀分雷/火/烟 → 1+1 轮转互补补第二件），修掉爆破无 `_ctrlRole` 导致角色分支全落空偏雷的问题；移除爆破冗余的 `allowBuy:false` 调用，同时支持 `opts.allowBuy===false` 显式关闭参数。
+- **读数变化**（2026-12-28 · 实跑）：`node --check` 修改 JS 全部 **0 错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**。专项无头实测 **PASS 18 / FAIL 0**：`engage` 三档近/远程稳态每发 `_aiFireCD` 恒 `0.125`、非步枪 CD 恒 `0.85`，5s 窗口三档开火数一致（37~38 仅窗口边界相位差）；真实 `fireShot` 8m 首帧命中率 低 **33.0%** / 中 **58.5%** / 高 **100%**（角误差 std `0.126 / 0.068 / 0.009 rad`），连射稳态命中率 低 **30.3%** / 中 **44.8%** / 高 **60.8%**（严格梯度，单发伤害恒 15、低 `noHead=true` 不变）。购买单元：护送与经典给 500 分也 0 调用；热点 100 分扣 50 补 10 发分毫不差；显式 `allowBuy:false` 生效。120s 真仿真（`simGame`，`seed=20261228`）AI 购买成功数：热点 48 次子弹 + 31 个投掷物（AI 消费总额 3950 分，积分中位数从修前 354 降至 33），爆破 2 子弹 + 1 雷（另组抽样 46 弹 + 50 雷），乱斗 6 子弹、生化 27 子弹、黑夜逃生 2 子弹（消费已发生，逃生偏近战故买弹为备弹储备）；探险前 120s 为探索阶段收入为 0（注入 100 分验证立即购买成功、扣 50 分，0 分不赊账）；护送全程 0 购买。背身转身延迟专项回归 **PASS 15 / FAIL 0**（持续交战绕圈 4s 开火数从 15 升至 27，源于解除射速限制）。投掷物混购专项（4 seed × 120s）**PASS 7 / FAIL 0**：热点 AI 买入 雷 22 / 火 55 / 烟 41（实际投出 AI 雷 91 / 火 100 / 烟 103，含免费配装）；爆破买入 雷 24 / 火 23 / 烟 26（烟占比由约 21% 提至 ~33%，实际投出 AI 雷 38 / 火 12 / 烟 32），商店补购完成后背包恒 ≤2（爆破每回合免费配装 `{1,1,1}` 给 3 件属原有机制非购买）。未做 git 提交与推送。
+- **下一批立项依据**：观察解除射速限制后低/中档在 8m 以上命中率压制是否让胜率回到目标区间，以及探险模式后续是否需要把探索期战利品积分对 AI 与玩家同规则补发（当前探险探索期玩家/AI 均未走 `awardScore` 的道具收益或收入偏低，需先核对玩家侧收入来源再定）。
+
 ## [未发布 · 非推理模式 AI 背身转身延迟精修] — 2026-12-28
 
 - **本批改动**：

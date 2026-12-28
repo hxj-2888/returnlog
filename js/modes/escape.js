@@ -659,7 +659,7 @@
 
       var cfg = getCfg(ctx);
       var B = global.SKBotBase;
-      if ((a._aiFireCD || 0) > 0) a._aiFireCD = Math.max(0, a._aiFireCD - dt);
+      /* _aiFireCD 统一由母体 SKBotBase.tickCommon 递减（见 game.js AI 主循环） */
       if ((a._aiKnifeCD || 0) > 0) a._aiKnifeCD = Math.max(0, a._aiKnifeCD - dt);
 
       if (a.alien) {

@@ -2218,23 +2218,24 @@
   };
 
   /* 敌我 AI 难度三档真源（低 / 中 / 高自由组合）：
-     仅调反应延迟、点射节奏、额外瞄准误差/滞后、非步枪 CD 与爆头开关；
-     严禁任何档位修改血量、单发伤害、弹匣上限、换弹速度、移速或手雷伤害。 */
+     射速三档完全平等（burstCount=0 / fireIntervalMul=1 / burstPauseSec=0 / nonRifleFireCdMul=1，统一按武器原生间隔）；
+     难度差异只体现在首次反应延迟、背身转身延迟、额外瞄准散布/移动滞后与爆头开关；
+     严禁任何档位修改血量、单发伤害、弹匣上限、换弹速度、移速、射速或手雷伤害。 */
   const AI_DIFFICULTY = {
     low: {
       label: '低',
       reactMin: 0.22, reactMax: 0.32,
-      burstCount: 3, fireIntervalMul: 1.35, burstPauseSec: 0.42,
-      extraSpreadRad: 0.08, aimLagSec: 0.08,
-      allowHeadshot: false, nonRifleFireCdMul: 1.20,
+      burstCount: 0, fireIntervalMul: 1.0, burstPauseSec: 0.0,
+      extraSpreadRad: 0.22, aimLagSec: 0.12,
+      allowHeadshot: false, nonRifleFireCdMul: 1.0,
       backTurnMin: 0.45, backTurnMax: 0.55,
     },
     medium: {
       label: '中',
       reactMin: 0.10, reactMax: 0.16,
-      burstCount: 5, fireIntervalMul: 1.15, burstPauseSec: 0.22,
-      extraSpreadRad: 0.045, aimLagSec: 0.04,
-      allowHeadshot: true, nonRifleFireCdMul: 1.08,
+      burstCount: 0, fireIntervalMul: 1.0, burstPauseSec: 0.0,
+      extraSpreadRad: 0.12, aimLagSec: 0.05,
+      allowHeadshot: true, nonRifleFireCdMul: 1.0,
       backTurnMin: 0.22, backTurnMax: 0.28,
     },
     high: {
@@ -2290,6 +2291,7 @@
       ammoCost: 50,
       ammoGain: 10,
       throwCost: 50,
+      lowAmmoThreshold: 30, /* AI 购买决策触发线（仅决策时机，不改商城价格/数量真源） */
     },
   };
 

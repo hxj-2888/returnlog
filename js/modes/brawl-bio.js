@@ -10,6 +10,9 @@
 (function (global) {
   'use strict';
 
+  /* 当前乱斗/生化实例的 AI 帧函数（create 时绑定，供母体 SKBotBase 子体适配器钩子调用） */
+  var _activeBrawlAiTick = null;
+
   function create(D) {
     const M = D.M, SND = D.SND;
     const randIn = D.randIn, addStat = D.addStat, setAct = D.setAct;
@@ -1021,6 +1024,9 @@
       }
     }
 
+    /* 记录当前实例的 brawlAiTick，供母体适配器钩子调用（注册在模块加载时已完成，见文件底部） */
+    _activeBrawlAiTick = brawlAiTick;
+
     return {
       brawlSupplyTopUp,
       _brawlHumanBulletRegenSec,
@@ -1041,4 +1047,15 @@
   }
 
   global.SKBrawlBio = { create: create };
+
+  /* 母体 AI 基底子体钩子（模块加载即注册）：乱斗/生化经 SKBotBase.getModeAdapter 统一调度，
+     冷却推进与积分购买由母体 tickCommon 统一负责；实例未创建前 ready()=false，由 game.js 回退旧入口 */
+  if (global.SKBotBase && typeof global.SKBotBase.registerModeAdapter === 'function') {
+    var _brawlAdapter = {
+      ready: function () { return !!_activeBrawlAiTick; },
+      think: function (ctx, a, dt) { return _activeBrawlAiTick ? _activeBrawlAiTick(a, dt) : false; }
+    };
+    global.SKBotBase.registerModeAdapter('brawl', _brawlAdapter);
+    global.SKBotBase.registerModeAdapter('bio', _brawlAdapter);
+  }
 })(window);
