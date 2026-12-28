@@ -1600,7 +1600,13 @@
       if(!escortNoBoost&&a&&a.pipeRushT>0)sp*=(SKSanity.PIPE.burstMul||1.4);
       if(G&&G.extMode==='escort'&&a){
         if(!a.alien&&!a._isVip&&a._inVipAura)sp*=1.1;
-        if(a._isVip&&(a._vipSlowT||0)>0)sp*=0.5;
+        /* 受击减速（方案 B · 每次受击刷新 3s 时长并叠层）：1 层 0.9× / 2 层 0.8× / 3 层封顶 0.7×；旧出刀 50% 减速已彻底移除 */
+        if(a._isVip&&(a._vipSlowT||0)>0&&(a._vipSlowStacks|0)>0){
+          const _slCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
+          const _slStep=_slCfg.vipHitSlowPerStack!=null?_slCfg.vipHitSlowPerStack:0.10;
+          const _slMax=_slCfg.vipHitSlowMaxStacks!=null?_slCfg.vipHitSlowMaxStacks:3;
+          sp*=Math.max(0.7,1-_slStep*Math.min(_slMax,a._vipSlowStacks|0));
+        }
       }
       if(G&&G.terminator&&a&&a.alien)sp*=1.4;
       if(G&&G.brawlMode&&a){
@@ -2498,7 +2504,8 @@
       const st=ensureStat(a);
       if(!st)return;
       if(pts){
-        if(G&&global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
+        /* 积分×3 与可消费积分 _credits 仅限开启积分商店的模式；护送模式只按原始分记入结算榜分 */
+        if(G&&global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled(G)){
           if(pts>0){
             const gained=SKWeaponEcon.awardScore(G,a,pts,field||'score');
             st.score=(st.score||0)+(gained>0?gained:Math.round(pts*3));
@@ -2960,7 +2967,8 @@
       for(const a of G.agents) if(a.drag!=null)syncDragOf(a);
       if(global.SKTouch){
         const items=(!G.spectMode&&me&&!G.meet&&!G.over)?collectInteractions(me):[];
-        const nearBody=!G.spectMode&&me&&me.alive&&!me.downed&&G.agents.some(b=>b!==me&&(b.downed||(!b.alive&&!b.exiled))&&Math.hypot(b.x-me.x,b.y-me.y)<2.4);
+        /* 尸体交互权限收口：仅推理模式与人鬼大战亮起拖拽/搜尸按钮，生化与全部扩展模式不亮 */
+        const nearBody=canInteractCorpse(G)&&!G.spectMode&&me&&me.alive&&!me.downed&&G.agents.some(b=>b!==me&&(b.downed||(!b.alive&&!b.exiled))&&Math.hypot(b.x-me.x,b.y-me.y)<2.4);
         SKTouch.sync(G,{items,nearBody});
       }
       // AI：死者变幽灵（只给幽灵/DEV 看，活人看不到就不必模拟）
@@ -3081,8 +3089,8 @@
         }else a._fxT=0;
       }
       // 出刀冷却（2026-12-14）：knife < 1 时启动 60s 冷却，结束恢复 1 把刀（上限 1）
-      /* 2026-12-22 热点争夺（control）/ 爆破模式（demolition）纯枪战：红队不恢复刀，整段跳过 */
-      if(!DZ&&G.extMode!=='control'&&G.extMode!=='demolition'){
+      /* 2026-12-22 热点争夺（control）/ 爆破模式（demolition）/ 2026-12-28 护送模式（escort）无出刀：红队/伏击方不恢复刀，整段跳过 */
+      if(!DZ&&G.extMode!=='control'&&G.extMode!=='demolition'&&G.extMode!=='escort'){
         const kCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60;
         const kCap=(SKSanity.KNIFE&&SKSanity.KNIFE.regenCap)||1;
         for(const a of G.agents){
@@ -3317,11 +3325,7 @@
               _telK.knife.hits[_kk]++; _telK.knife.dmg[_kk]+=kRes.dealt;
               _telK.knife.hitsOn[_vk]++; _telK.knife.dmgOn[_vk]+=kRes.dealt;
               if(kRes.dead){ _telK.knife.kills[_kk]++; _telK.knife.killsOn[_vk]++; }
-              if(G.extMode==='escort'&&v._isVip) _telK.knife.slowVip=(_telK.knife.slowVip||0)+1;
             }
-          }
-          if(G.extMode==='escort'&&v._isVip){
-            v._vipSlowT=Math.min(3.0,Math.max(0,v._vipSlowT||0)+2.0);
           }
           const _ptsK=scoreDmgFor(killer,v,kRes.dealt);
           addStat(killer,_ptsK,'dmg',kRes.dealt);
@@ -3332,10 +3336,9 @@
             anyHit=true;
             triggerHitFeedback(v,vang,{dmg:kRes.dealt,knockDist:0.42,knockDur:0.16,muteSnd:true});
             if(!G.spectMode&&killer===G.me){
-              const _slowTag=v._isVip?(' · 减速50% '+v._vipSlowT.toFixed(1)+'s'):'';
-              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+fmtHitPts(_ptsK)+_slowTag,v._isVip?'#FB923C':'#FDE68A');
+              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+fmtHitPts(_ptsK),v._isVip?'#FB923C':'#FDE68A');
               toast(v._isVip
-                ? ('重创博士 -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）'+_slowTag)
+                ? ('重创博士 -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）')
                 : ('斩伤 '+v.name+' -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）'));
             }else if(!G.spectMode&&v===G.me){
               toast('受到刀击 -'+kRes.dealt+'！剩余血量 '+v._extHp+'/'+hpMaxK);
@@ -4050,7 +4053,17 @@
       return _meeting;
     }
     function clearMeetingTimer(){ if(_meeting)_meeting.clearTimer(); }
-    function tryReport(){ if(_ctrlPrepActive()||(G&&(G.extMode==='control'||G.extMode==='demolition')))return; return _ensureMeeting().tryReport(); }
+    /* 全局尸体交互权限收口（仅推理模式 & 人鬼大战允许）：
+       推理模式 = !extMode && !brawlMode && !bioMode；人鬼大战 = brawlMode && !bioMode && !extMode。
+       生化模式与全部扩展模式（escort/control/demolition/expedition/extract/escape/boss/br 等）一律禁止尸体交互。 */
+    function canInteractCorpse(g){
+      if(!g)return false;
+      if(g.bioMode)return false;
+      if(g.extMode)return false;
+      if(g.brawlMode)return true;
+      return true;
+    }
+    function tryReport(){ if(!canInteractCorpse(G))return; if(_ctrlPrepActive()||(G&&(G.extMode==='control'||G.extMode==='demolition')))return; return _ensureMeeting().tryReport(); }
     function say(who,text,kind){ return _ensureMeeting().say(who,text,kind); }
     function clearNewLines(){ return _ensureMeeting().clearNewLines(); }
     function recomputePrior(){ return _ensureMeeting().recomputePrior(); }
@@ -4219,6 +4232,14 @@
         }
         return;
       }
+      /* 护送模式伏击方 [3] 手雷槽：开火键按下进入蓄力（与鼠标左键同源），松开投出 */
+      if(G.extMode==='escort'&&G.me&&G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained&&G.me._activeSlot===3){
+        if(!isRepeat){
+          const _miN=_extImpl();
+          if(_miN&&_miN.onAltDown)_miN.onAltDown(_extCtx(),G.me);
+        }
+        return;
+      }
       if(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
         G._fireHeld=true;
         if(!isRepeat)shoot(false);
@@ -4228,9 +4249,16 @@
     };
     const _wasdShootUp=()=>{
       if(G)G._fireHeld=false;
+      /* 护送模式伏击方 [3] 手雷槽松开开火键：投出已蓄力的手雷 */
+      if(G&&G.extMode==='escort'&&G.me&&G.me._nadeCharge){
+        const _miN=_extImpl();
+        if(_miN&&_miN.onAltUp)_miN.onAltUp(_extCtx(),G.me);
+      }
     };
     function quickBuyWeaponEcon(kind){
       if(!G||!G.me||!global.SKWeaponEcon||!SKWeaponEcon.isRifleMode(G))return {ok:false,reason:'not_rifle_mode'};
+      /* 护送模式接入步枪但彻底关闭积分商店：Z/X/C/V 与状态栏兑换按钮全部无效 */
+      if(!SKWeaponEcon.isShopEnabled(G))return {ok:false,reason:'shop_disabled'};
       if(G.paused||G.over||G.meet||G.inspect||(_ctrlPrepActive()&&G.extMode!=='demolition'))return {ok:false,reason:'busy'};
       const me=G.me;
       if(!me.alive||me.downed||me.detained){toast('当前状态无法兑换补给');return {ok:false,reason:'incapacitated'};}
@@ -4452,7 +4480,8 @@
             if((G.me._rifleMag|0)>=_rSpec.magMax){
               toast(_rSpec.infiniteReserve?'超级步枪弹匣已满':'步枪弹匣已满');
             }else if(!_rSpec.infiniteReserve&&(G.me._rifleReserve|0)<=0){
-              toast('没有步枪备弹 · 按 Z 消耗 50 积分兑换');
+              const _shopOn=!!(global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled&&SKWeaponEcon.isShopEnabled(G));
+              toast(_shopOn?'没有步枪备弹 · 按 Z 消耗 50 积分兑换':'步枪备弹已空，可按 2 切换手枪');
             }
           }
           return;
@@ -4482,8 +4511,8 @@
         if(G.me){G.me._activeSlot=slotNum;}
         return;
       }
-      /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=手雷 / C=燃烧弹 / V=烟雾弹（各 50 积分）；人类英雄禁用商店 */
-      if(_isRifle&&!e.repeat&&!(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt)){
+      /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=手雷 / C=燃烧弹 / V=烟雾弹（各 50 积分）；人类英雄与护送模式禁用商店 */
+      if(_isRifle&&SKWeaponEcon.isShopEnabled(G)&&!e.repeat&&!(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt)){
         if(k==='z'){e.preventDefault();quickBuyWeaponEcon('ammo');return;}
         if(k==='x'){e.preventDefault();quickBuyWeaponEcon('grenade');return;}
         if(k==='c'){e.preventDefault();quickBuyWeaponEcon('molotov');return;}
@@ -4642,8 +4671,9 @@
           pill:'['+kUse()+'] 全船监控'+(G.lightState===2?'（信号中断）':''),
           accent:'rgba(184,139,74,.78)',fg:'#E5E7EB',run:()=>openCams()});
       }
-      /* 尸体操作收口：查验 / 搜尸取物资 / 收尸 / 报告 / 施救都能从 E 轮盘做（热点模式不走这套，改由 ext 钩子给"搜刮弹药"） */
-      const nb=(ghost||HOT)?null:bodyNear(2.2);
+      /* 尸体操作收口：查验 / 搜尸取物资 / 收尸 / 报告 / 施救都能从 E 轮盘做（热点模式不走这套，改由 ext 钩子给"搜刮弹药"）；
+         非推理 / 非人鬼大战（生化 + 全部扩展模式）由 canInteractCorpse 统一拦截，尸体上不挂任何交互项 */
+      const nb=(ghost||HOT||!canInteractCorpse(G))?null:bodyNear(2.2);
       if(nb){
         const bp=bodyPos(nb);
         if(bp&&visibleAt(bp[0],bp[1])){
@@ -4828,6 +4858,7 @@
       if(G.over||G.meet||G.inspect)return;
       if(_ctrlPrepActive())return; /* 开局准备期不可施救 */
       if(G.bioMode){toast('生化模式人类没有医疗包');return;}
+      if(!canInteractCorpse(G))return; /* 生化 / 扩展模式禁止伤者施救交互 */
       if(!me.alive||me.detained||(me.stunT||0)>0||me.doing>0)return;
       /* 濒死自救（2026-12-16）：拥有医疗包且未被拖拽时，按施救键 F 触发 12 秒自救（成功后瘫痪 6 秒） */
       if(me.downed){
@@ -4927,11 +4958,12 @@
       if(me.downed||me.detained||(me.stunT||0)>0)return;
       if(!me.alien){
         if(G.extMode==='control'||G.extMode==='demolition'){toast('纯战术枪战模式没有刀：按 '+kSht()+' 开枪');return;}
-        const _nk = G.extMode==='escort' ? (me._isVip?'博士':'护卫')
-          : (G.extMode==='escape' ? '幸存者' : (G.extMode==='extract' ? '搜刮者' : (G.extMode==='br' ? '乱斗者' : (G.extMode==='boss' ? '围剿队员' : '人类'))));
+        if(G.extMode==='escort'){toast('护送模式没有出刀：按 '+kSht()+' 用枪械射击');return;}
+        const _nk = G.extMode==='escape' ? '幸存者' : (G.extMode==='extract' ? '搜刮者' : (G.extMode==='br' ? '乱斗者' : (G.extMode==='boss' ? '围剿队员' : '人类')));
         toast(_nk+'没有刀：按 '+kSht()+' 开枪');return;
       }
       if(G.extMode==='control'||G.extMode==='demolition'){toast('纯战术枪战模式没有刀：按 '+kSht()+' 开枪');return;}
+      if(G.extMode==='escort'){toast('护送模式没有出刀：按 '+kSht()+' 用步枪/手枪射击，或按 3 切出手雷投掷');return;}
       /* 开夜封锁已移除（2026-11-05 用户裁定）：原来 5 秒内不许出刀，
          现在 KNIFE.lockAtStart = 0，夜晚第一秒即可动手。
          判定仍留在**输入层**（玩家按键 / AI 决策），将来若要恢复宽限期
@@ -4987,7 +5019,7 @@
         }
         const ok=knifeBot(me,botKind);
         if(!ok){
-          if(!isBotProtected(botKind)&&!(botKind==='medbot'&&(G.medbotInvulnT||0)>0)){
+          if(!isBotProtected(botKind)){
             toast('这一刀没有砍到机器人');
           }
           return;
@@ -5046,8 +5078,9 @@
                 }
               }
             }else{
-              isHead=(hitD<=0.14);
+              isHead=(hitD<=0.14)&&!bl.noHead;
             }
+            if(bl.noHead)isHead=false;
             bl._headshot=isHead;
             applyBrawlBulletHit(owner,tg,bl.ang,bl.isBurst,bl);
             hit=true;break;
@@ -5124,7 +5157,7 @@
       }
       let _shotDealt=0;
       let _shotDmgScored=false;
-      const _isHead=!!(bulletObj&&bulletObj._headshot);
+      const _isHead=!!(bulletObj&&bulletObj._headshot)&&!(bulletObj&&bulletObj.noHead);
       if(G.extMode&&tg._extHp!=null){
         const extCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT[G.extMode])||{};
         const exEscCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
@@ -5139,11 +5172,34 @@
           _falloffBand=_fo.band;
         }
         if(_isHead)bDmg=Math.max(1,Math.round(bDmg*2.0));
+        /* 护送模式医疗间 200 等效治疗护盾：博士受击时所有伤害优先由 st.medShieldHp 吸收（破盾即停治） */
+        if(tg._isVip&&G.extMode==='escort'){
+          const _escSh=_extImpl();
+          if(_escSh&&typeof _escSh.absorbMedShield==='function'){
+            const _abs=_escSh.absorbMedShield(G,bDmg,{source:'bullet',attacker:shooter,headshot:_isHead,x:tg.x,y:tg.y});
+            if(_abs&&_abs.absorbed>0){
+              const _shMax=exEscCfg.medHealShieldHp!=null?exEscCfg.medHealShieldHp:200;
+              if(!G.spectMode&&shooter===G.me){
+                G._hitMarkerT=0.20;
+                G._hitMarkerFalloff=(_falloffBand!=='full');
+                G._hitMarkerHead=false;
+                pushCombatFeedback('hit','护盾吸收 -'+_abs.absorbed+'（博士护盾 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）','#6FE3F2');
+                toast('博士治疗护盾吸收 -'+_abs.absorbed+'（剩余 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）');
+              }
+              return true;
+            }
+          }
+        }
         const hpMaxS=tg._extHpMax||100;
         const sRes=SKSanity.hpDamage(tg._extHp,bDmg,hpMaxS);
         tg._extHp=sRes.hp;
         _shotDealt=sRes.dealt;
         _shotDmgScored=true;
+        /* 护送模式博士受击叠加减速：仅本体实际扣血触发（被 200 治疗护盾完全吸收时不触发） */
+        if(tg._isVip&&G.extMode==='escort'&&sRes.dealt>0){
+          const _escV=_extImpl();
+          if(_escV&&typeof _escV.noteVipHitSlow==='function')_escV.noteVipHitSlow(G,tg);
+        }
         if(!G.spectMode&&shooter===G.me){
           G._hitMarkerT=_isHead?0.30:0.22;
           G._hitMarkerFalloff=(_falloffBand!=='full');
@@ -5373,12 +5429,6 @@
         notifyBotProtected(kind,a);
         return false;
       }
-      if(G.extMode&&kind==='medbot'&&(G.medbotInvulnT||0)>0){
-        const bp=botPos(kind);
-        if(bp)G.fx.push({type:'shield',x:bp.x,y:bp.y,t:0.5,dur:0.5});
-        if(!G.spectMode&&a===G.me)toast('医疗无人机处于无敌保护中！');
-        return false;
-      }
       const p=botPos(kind); if(!p)return false;
       if(Math.hypot(p.x-a.x,p.y-a.y)>=1.8)return false;
       if(!losNow(a.x,a.y,p.x,p.y))return false;
@@ -5428,11 +5478,20 @@
         notifyBotProtected(kind,attacker);
         return false;
       }
-      if(G.extMode&&kind==='medbot'&&(G.medbotInvulnT||0)>0){
-        const bp=botPos(kind);
-        if(bp)G.fx.push({type:'shield',x:bp.x,y:bp.y,t:0.5,dur:0.5});
-        if(!G.spectMode&&attacker===G.me)toast('医疗无人机处于无敌保护中！');
-        return false;
+      /* 护送模式医疗间 200 等效治疗护盾：治疗期间医疗无人机被命中优先由护盾吸收，不掉耐久也不被击毁 */
+      if(G.extMode==='escort'&&kind==='medbot'){
+        const _escB=_extImpl();
+        if(_escB&&typeof _escB.absorbMedShield==='function'){
+          const _mbCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
+          const _mbDmg=_mbCfg.vipBulletDmg!=null?_mbCfg.vipBulletDmg:50;
+          const _absB=_escB.absorbMedShield(G,_mbDmg,{source:cause||'shot',attacker:attacker,onBot:true});
+          if(_absB&&_absB.absorbed>0){
+            const _bpM=botPos(kind);
+            if(_bpM)G.fx.push({type:'shield',x:_bpM.x,y:_bpM.y,t:0.55,dur:0.55});
+            if(!G.spectMode&&attacker===G.me)toast('医疗无人机护盾吸收 -'+_absB.absorbed+'（护盾剩余 '+Math.max(0,_absB.hp|0)+'）');
+            return true;
+          }
+        }
       }
       const p=botPos(kind); if(!p)return false;
       const hp=botHp(kind)-1;
@@ -5567,6 +5626,16 @@
       if(G.over||G.meet||G.inspect)return;
       if(_ctrlPrepActive())return; /* 开局准备期不可开枪 */
       if(!me.alive||me.downed||me.detained)return;
+      /* 护送模式伏击方激活 [3] 手雷槽时：开火键（左键/空格/触控）直接复用现有手雷抛物线投掷；自动连发不触发 */
+      if(G.extMode==='escort'&&me.alien&&me._activeSlot===3){
+        if(isAuto)return;
+        const _miN=_extImpl();
+        if(_miN&&_miN.onAltDown){
+          _miN.onAltDown(_extCtx(),me);
+          if(_miN.onAltUp)_miN.onAltUp(_extCtx(),me);
+        }
+        return;
+      }
       const isRifleMode=!!(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G));
       let shotMeta=null;
       if(isRifleMode){
@@ -5578,7 +5647,8 @@
               toast('弹匣打空，自动换弹中…');
             }else if(res.reason==='empty'){
               SND.click();
-              toast((me._weaponSlot===2)?'副手枪弹药已空 · 按 1 切步枪或拾取子弹包':'步枪弹药已空 · 按 Z 兑换子弹或拾取子弹包');
+              const _shopOn=!!(global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled&&SKWeaponEcon.isShopEnabled(G));
+              toast((me._weaponSlot===2)?'副手枪弹药已空 · 按 1 切步枪或拾取子弹包':(_shopOn?'步枪弹药已空 · 按 Z 兑换子弹或拾取子弹包':'步枪弹药已空 · 按 2 切换手枪，备弹每 5 秒自动恢复'));
             }
           }
           return;
@@ -5655,6 +5725,7 @@
     function searchBody(){
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
+      if(!canInteractCorpse(G))return; /* 生化 / 扩展模式禁止尸体交互 */
       if(_ctrlPrepActive())return; /* 开局准备期不可搜尸 */
       if(!me.alive){toast('幽灵无法触碰尸体');return;}
       if(me.downed||me.detained||(me.stunT||0)>0){toast('你现在动不了');return;}
@@ -5676,6 +5747,7 @@
       if(G.inspect)closeBodyCard();else openBodyCard(b);
     }
     function openBodyCard(b){
+      if(!canInteractCorpse(G))return; /* 生化 / 扩展模式不弹尸检/伤情卡 */
       const bp=bodyPos(b);
       /* 尸检/伤情卡打开期间世界冻结，但夜钟是真实时间：记下打开时刻，
          关闭时把相位整体平移（与 togglePause 同一套补偿，见 closeBodyCard）。 */
@@ -5721,6 +5793,7 @@
     function toggleDrag(){
       const me=G.me;
       if(G.over||G.meet||G.inspect)return;
+      if(!canInteractCorpse(G))return; /* 生化 / 扩展模式禁止拖尸 */
       if(_ctrlPrepActive())return; /* 开局准备期不可拖拽 */
       if(!me.alive){toast('幽灵无法拖拽');return;}
       if(me.downed||me.detained||(me.stunT||0)>0){toast('你现在动不了');return;}
@@ -5753,7 +5826,8 @@
     /* 得分文案工具：只在真正有分时追加「+N 分」，避免出现「+0 分」「（+0 分）」 */
     function fmtPts(pts){
       let raw=Number(pts)||0;
-      if(raw>0&&G&&global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
+      /* 3 倍积分换算仅对开启积分商店的模式生效；护送模式按原始分显示 */
+      if(raw>0&&G&&global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled(G)){
         const mul=(SKWeaponEcon.getConfig&&SKWeaponEcon.getConfig().shop&&SKWeaponEcon.getConfig().shop.scoreMul)||3;
         raw=raw*mul;
       }

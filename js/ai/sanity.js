@@ -1772,7 +1772,7 @@
     },
     escort: {
       durSec: 240,
-      vipHp: 3000,               /* 博士连续血（标准船员 100 HP × 30；2026-12-27 由 2400 上调至 3000） */
+      vipHp: 4000,               /* 博士连续血（2026-12-28 由 3000 提升至 4000） */
       vipKnifeDmg: 50,
       vipBulletDmg: 50,          /* 伏击手子弹对博士伤害（50 枪倒，与旧完全等比） */
       bulletDmg: 50,             /* 护卫/伏击枪伤 50（2 枪倒） */
@@ -1796,25 +1796,37 @@
       guardHp: 100,
       ambushRespawnSec: 5.5,
       guardRespawnSec: 5.5,
-      ambushKnifeCD: 4.5,
+      /* 伏击方自带手雷（复用 control 手雷资产与投掷/爆炸逻辑）：开局/复活 1 颗，每 5 秒恢复 1 颗，上限 2 颗 */
+      ambushNadeStart: 1,
+      ambushNadeMax: 2,
+      ambushNadeRegenSec: 5.0,
+      /* 护送模式无商店：备弹未满上限时，沿用 bulletRegenSec / ambushBulletRegenSec 周期每 5 秒 +5 发步枪备弹 */
+      rifleReserveRegenAmt: 5,
       ambushPipeCD: 25.0,
       ambushBulletMax: 2,
       ambushBulletRegenSec: 5.0,
+      ambushRegenSec: 3.0,       /* 伏击方呼吸回血脱战阈值：连续 3 秒未扣血即开始回复（原 5s） */
+      ambushRegenAmt: 30,        /* 每次呼吸回血回复量：3s 脱战后 +30（再持续每 3s 一跳直至满血或再次扣血重置计时） */
       roomSabDurSec: 20,
       roomSabUsesPerAmbush: 1,
-      vipBurstCount: 8,
-      vipBurstInterval: 0.22,
-      vipBurstCD: 15,
-      vipBurstResetHp: 1000,     /* 血量首次跌破 1000 立刻刷新扫射冷却（旧 30/50；2026-12-27 由 1500 下调，总血 3000 时为 33.3%） */
-      vipBurstRange: 6.5,
-      vipBurstMinAmbush: 2,
-      vipBurstFullCircle: true,
+      /* 博士方案 B：ADS 主动防御脉冲拦截手雷（4.5 格）+ 3 发 25 伤定向点射还击 */
+      vipAdsCD: 10,                /* 主动防御拦截冷却 10 秒 */
+      vipAdsRadius: 4.5,           /* 拦截半径 4.5 格 */
+      vipAdsCounterShots: 3,       /* 触发拦截后朝投掷者/来袭方向还击 3 发精准点射 */
+      vipAdsCounterInterval: 0.16, /* 点射间隔 0.16 秒 */
+      vipAdsCounterDmg: 25,        /* 单发 25 HP（3 发最高 75 HP，威慑但不秒杀满血伏击者） */
+      vipAdsCounterRange: 16,      /* 还击射程 16 格 */
+      /* 博士受击减速：每次受击刷新减速时长回 3.0 秒（连续 3 秒未受击才清零层数），
+         层数叠加每层 -10% 移速、最多 3 层（-30%）；不再「3 秒到点清零后重新叠层」 */
+      vipHitSlowPerStack: 0.10,
+      vipHitSlowMaxStacks: 3,
+      vipHitSlowMaxDurSec: 3.0,
       medHealTickSec: 0.2,       /* 医疗间固定 0.2s 整数 tick 回血 */
       medHealPhase1Sec: 5,
-      medHealPhase1Rate: 50,     /* 医疗间前 5s 每秒 +50 HP（+250） */
-      medHealPhase2Rate: 100,    /* 医疗间后 5s 每秒 +100 HP（+500，总计 +750，总血 3000 时为 25%） */
+      medHealPhase1Rate: 100,    /* 医疗间前 5s 每秒 +100 HP（+500，原 50 翻倍） */
+      medHealPhase2Rate: 200,    /* 医疗间后 5s 每秒 +200 HP（+1000，总计 +1500，原 100 翻倍） */
       medHealSec: 10,
-      medEnterInvulnSec: 2.0,
+      medHealShieldHp: 200,      /* 治疗期间 200 HP 共享治疗护盾（替代旧 2s 无敌）：优先吸收对博士/医疗无人机的伤害，破盾即停治 */
       medbotHp: 2,
       secbotHp: 2,
       respawnSec: 5.5,
@@ -1901,12 +1913,24 @@
   const AI_PROFILES = {
     escort: {
       guard: {
-        fireRangeLit: 7.0,
-        fireRangeDark: 4.5,
-        alertRangeLit: 9.5,
-        alertRangeDark: 6.5,
-        fireCD: 1.15,
-        alertFireCD: 0.85,
+        /* 步枪接敌射程（远程化）：常态照明 11.0 / 暗室 7.0；医疗间或受阻警报 13.5 / 暗室 8.5 */
+        fireRangeLit: 11.0,
+        fireRangeDark: 7.0,
+        alertRangeLit: 13.5,
+        alertRangeDark: 8.5,
+        /* 步枪短点射：每次 3~4 发（沿用步枪射速），随后 0.65~0.85s 点射停顿 */
+        burstMin: 3,
+        burstMax: 4,
+        burstPauseMin: 0.65,
+        burstPauseMax: 0.85,
+        /* 躲避手雷：落点/当前位置 ≤2.8 格触发，沿反方向撤出 3.2~4.0 格并临时覆盖阵型槽位 */
+        nadeDodgeRadius: 2.8,
+        nadeDodgeDistMin: 3.2,
+        nadeDodgeDistMax: 4.0,
+        /* 空匣换弹后撤：距最近可见伏击者 <8 格时，向博士后侧/远离敌方后撤 1.5~2.5 格 */
+        reloadRetreatEnemyDist: 8.0,
+        reloadRetreatMin: 1.5,
+        reloadRetreatMax: 2.5,
         doorAvoidR: 1.9,
         crowdAvoidR: 1.9,
         slotRefreshSec: 0.35,
@@ -1916,13 +1940,40 @@
         preemptBotProb: 0.12,
       },
       ambush: {
-        fireRange: 7.5,
-        fireCD: 0.85,
-        knifeCD: 1.0,
+        /* 步枪射程与点射：照明 13.5 / 暗室 8.5；3~5 发点射 + 0.55~0.75s 停顿 */
+        fireRangeLit: 13.5,
+        fireRangeDark: 8.5,
+        burstMin: 3,
+        burstMax: 5,
+        burstPauseMin: 0.55,
+        burstPauseMax: 0.75,
+        /* 中远距拉扯：6.5~12.0 格射界；>12.5 推进/管道绕侧；<5.5 主动反向后撤 */
+        prefRangeMin: 6.5,
+        prefRangeMax: 12.0,
+        advanceDist: 12.5,
+        retreatDist: 5.5,
+        /* 手雷策略：单 AI 间隔 ≥2.0s，投掷距离 4.5~11.5 格；医疗破盾 / 聚集压制 / 破 ADS 协同 */
+        nadeCD: 2.0,
+        nadeMinDist: 4.5,
+        nadeMaxDist: 11.5,
+        nadeVipClusterR: 3.5,
+        nadeVipClusterN: 2,
+        nadeClusterR: 3.0,
+        nadeClusterN: 2,
+        /* 残血撤退回血：血量 ≤50% 触发，恢复 ≥80% 或满血结束，上限 7s；拉断视线 ≥11 格，管道优先 */
+        retreatHpFrac: 0.5,
+        recoverHpFrac: 0.8,
+        retreatMaxSec: 7.0,
+        retreatSafeDist: 11.0,
+        /* 抢拆机器人远程化：6.5~11.0 格有视线步枪点射；<5.0 格护卫拦截先拉扯自卫 */
+        botRangeMin: 6.5,
+        botRangeMax: 11.0,
+        botGuardInterceptDist: 5.0,
+        knifeCD: 0,
         pipeTriggerDist: 13.0,
         pipeMinGain: 3.0,
         sabMaxVipDist: 12.0,
-        guardSwitchDist: 2.6,
+        guardSwitchDist: 4.5,     /* 护卫贴身威胁 <4.5 格优先还击护卫 */
         vipKeepFocusDist: 3.2,
         preemptBotProb: 0.10,
       },

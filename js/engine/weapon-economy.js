@@ -1,8 +1,9 @@
 /* =============================================================
  * 新返航录 · 主武器突击步枪 + 副武器 4 发手枪 + 积分×3 经济核心引擎
  * 暴露全局：window.SKWeaponEcon
- * 适用范围：除经典推理（!extMode && !brawlMode && !bioMode）与护送（extMode==='escort'）
- *          外的全部试点模式（control / brawl / bio / escape / expedition / boss / br / extract）。
+ * 步枪弹道系统（isRifleMode）：经典推理外的全部模式（control / escort / brawl / bio / escape /
+ *   expedition / boss / br / extract）统一启用主副武器、弹匣换弹、动态散布与 ADS。
+ * 积分商店系统（isShopEnabled）：isRifleMode 且非 escort —— 护送模式接入步枪但彻底解耦积分商店。
  * ============================================================= */
 (function (global) {
   'use strict';
@@ -91,8 +92,14 @@
 
   function isRifleMode(G) {
     if (!G) return false;
-    if (G.extMode === 'escort') return false;
     if (!G.extMode && !G.brawlMode && !G.bioMode) return false;
+    return true;
+  }
+
+  /* 积分商店准入：护送模式（escort）正式接入步枪弹道，但严禁套用积分与商店系统 */
+  function isShopEnabled(G) {
+    if (!isRifleMode(G)) return false;
+    if (G.extMode === 'escort') return false;
     return true;
   }
 
@@ -385,7 +392,7 @@
   }
 
   function awardScore(G, a, basePts, reason) {
-    if (!a || !isRifleMode(G)) return 0;
+    if (!a || !isShopEnabled(G)) return 0;
     var pts = Number(basePts) || 0;
     if (pts <= 0) return 0;
     var cfg = getConfig();
@@ -399,7 +406,10 @@
 
   function buyAmmo(G, a) {
     var curCredits = a ? Math.max(0, Math.round(a._credits || 0)) : 0;
-    if (!a || !isRifleMode(G) || !a.alive || a.downed || a.detained) {
+    if (a && isRifleMode(G) && !isShopEnabled(G)) {
+      return { ok: false, reason: 'shop_disabled', gained: 0, credits: curCredits };
+    }
+    if (!a || !isShopEnabled(G) || !a.alive || a.downed || a.detained) {
       return { ok: false, reason: 'invalid', gained: 0, credits: curCredits };
     }
     var cfg = getConfig();
@@ -434,7 +444,10 @@
     if (!VALID_THROWS[type]) {
       return { ok: false, reason: 'bad_type', type: type, credits: curCredits };
     }
-    if (!a || !isRifleMode(G) || !a.alive || a.downed || a.detained) {
+    if (a && isRifleMode(G) && !isShopEnabled(G)) {
+      return { ok: false, reason: 'shop_disabled', type: type, credits: curCredits };
+    }
+    if (!a || !isShopEnabled(G) || !a.alive || a.downed || a.detained) {
       return { ok: false, reason: 'invalid', type: type, credits: curCredits };
     }
     var cfg = getConfig();
@@ -477,6 +490,7 @@
     getCurrentScatter: getCurrentScatter,
     evalDamageFalloff: evalDamageFalloff,
     isRifleMode: isRifleMode,
+    isShopEnabled: isShopEnabled,
     initAgent: initAgent,
     switchSlot: switchSlot,
     pickupAmmoPack: pickupAmmoPack,

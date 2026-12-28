@@ -408,7 +408,7 @@
     var G = ctx && ctx.G;
     if (!a || !a.alive || a.downed || a.detained || !isRifleMode(G)) return null;
     var econ = global.SKWeaponEcon;
-    if (!econ) return null;
+    if (!econ || (typeof econ.isShopEnabled === 'function' && !econ.isShopEnabled(G))) return null;
     var dSec = dt > 0 ? dt : 0.05;
     a._aiEconCD = (a._aiEconCD || 0) - dSec;
     if (a._aiEconCD > 0) return null;
@@ -593,7 +593,9 @@
 
     if (isRifleMode(G)) {
       var ws = manageWeaponState(ctx, a, tgt, dist);
-      var allowMelee = opts.allowKnife || ws.outOfAmmo;
+      /* 护送模式已移除伏击方出刀：AI 全程以步枪/手枪交火（手雷由 escort.aiTick 决策），即使全空也不近战 */
+      var noKnifeMode = !!(G && G.extMode === 'escort');
+      var allowMelee = !noKnifeMode && (opts.allowKnife || ws.outOfAmmo);
       if (allowMelee && ((a.knife | 0) > 0 || ws.outOfAmmo) && dist <= knifeRange && (a._aiKnifeCD || 0) <= 0 && ctx.knife) {
         if (!blockedByCover) {
           a._aiKnifeCD = knifeCD;

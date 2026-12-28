@@ -159,7 +159,7 @@
     hudText('rp', Math.max(0, G.me.reportLeft | 0));
     const kw = hudEl('knife-wrap');
     const kf = hudEl('kf');
-    const showKnife = !!(G.me.alien && G.me.alive && !spectator && !G.designMode && G.extMode !== 'control' && G.extMode !== 'demolition');
+    const showKnife = !!(G.me.alien && G.me.alive && !spectator && !G.designMode && G.extMode !== 'control' && G.extMode !== 'demolition' && G.extMode !== 'escort');
     if (kw) kw.classList.toggle('hide', !showKnife);
     let knifeTag = '';
     if (showKnife) {
@@ -375,7 +375,10 @@
     const isEscort = G.extMode === 'escort';
     const econ = global.SKWeaponEcon;
     const isRifleMode = !!(econ && typeof econ.isRifleMode === 'function' && econ.isRifleMode(G));
-    const useRifleHud = isRifleMode && (isControl || (!me.alien && !(G.bioMode && me._brawlUlt)));
+    /* 积分商店开关：护送模式正式接入步枪弹道，但彻底隐藏积分与 Z/X/C/V 兑换 UI */
+    const isShopOn = !!(econ && typeof econ.isShopEnabled === 'function' ? econ.isShopEnabled(G) : (isRifleMode && !isEscort));
+    /* 护送模式：护卫方与伏击方均使用步枪弹药读数与槽位（博士不持枪） */
+    const useRifleHud = isRifleMode && !me._isVip && (isControl || isEscort || (!me.alien && !(G.bioMode && me._brawlUlt)));
     const isWasd = !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
     const kShot = isWasd ? 'LMB' : 'Space';
     const kAtk = isWasd ? 'RMB' : 'Q';
@@ -451,7 +454,8 @@
     const aliveReady = !!(me.alive && !me.downed && !me.detained);
 
     if (useRifleHud) {
-      /* 试点模式统一 5 槽位：[1]步枪 · [2]手枪 · [3]手雷 · [4]燃烧弹 · [5]烟雾弹 */
+      /* 试点模式统一 5 槽位：[1]步枪 · [2]手枪 · [3]手雷 · [4]燃烧弹 · [5]烟雾弹；
+         护送模式无商店：护卫方 [1]步枪/[2]手枪/[F]医疗包/[E]交互，伏击方 [1]步枪/[2]手枪/[3]手雷(5s 恢复)/[E]钻管道 */
       const wCfg = (S.WEAPON_ECON) || {};
       const rCfg = wCfg.rifle || {};
       const rMag = me._rifleMag | 0;
@@ -487,27 +491,66 @@
         active: activeW === 2,
         count: String(pAmmo)
       });
-      slots.push({
-        id: 'throw_grenade', key: '3', label: '手雷', icon: 'throwable', img: 'assets/grenade-sprite.webp',
-        cd: 0, cdMax: 1,
-        state: !aliveReady ? 'empty' : (cG > 0 ? 'ready' : 'empty'),
-        active: activeW === 3,
-        count: cG > 0 ? String(cG) : '0'
-      });
-      slots.push({
-        id: 'throw_molotov', key: '4', label: '燃烧弹', icon: 'molotov', img: 'assets/molotov-sprite-blue.webp',
-        cd: 0, cdMax: 1,
-        state: !aliveReady ? 'empty' : (cM > 0 ? 'ready' : 'empty'),
-        active: activeW === 4,
-        count: cM > 0 ? String(cM) : '0'
-      });
-      slots.push({
-        id: 'throw_smoke', key: '5', label: '烟雾弹', icon: 'smoke', img: 'assets/smoke-sprite.webp',
-        cd: 0, cdMax: 1,
-        state: !aliveReady ? 'empty' : (cS > 0 ? 'ready' : 'empty'),
-        active: activeW === 5,
-        count: cS > 0 ? String(cS) : '0'
-      });
+      if (isEscort) {
+        if (me.alien) {
+          /* 伏击方：[3] 手雷（每 5 秒恢复 1 颗，上限 2；显示当前颗数 + 5s 恢复环形倒计时），不显示燃烧弹/烟雾弹/出刀 */
+          const gMax = extCfg.ambushNadeMax != null ? extCfg.ambushNadeMax : 2;
+          const gRegen = Math.max(0.5, extCfg.ambushNadeRegenSec != null ? extCfg.ambushNadeRegenSec : 5);
+          const gCooling = cG < gMax;
+          const gCd = gCooling ? Math.max(0, me._nadeRegenT != null ? me._nadeRegenT : gRegen) : 0;
+          slots.push({
+            id: 'throw_grenade', key: '3', label: '手雷', icon: 'throwable', img: 'assets/grenade-sprite.webp',
+            cd: gCd, cdMax: gRegen,
+            state: !aliveReady ? 'empty' : ((cG > 0 && !gCooling) ? 'ready' : 'cooling'),
+            active: activeW === 3,
+            count: String(cG)
+          });
+          const pCD = Math.max(0, me._pipeCD || 0);
+          const pMax = (S.PIPE && S.PIPE.cooldown) || 20;
+          slots.push({
+            id: 'pipe', key: 'E', label: '钻道', icon: 'pipe',
+            cd: pCD, cdMax: Math.max(0.1, Math.max(pCD, pMax)),
+            state: !aliveReady ? 'empty' : (pCD > 0 ? 'cooling' : 'ready'),
+            count: ''
+          });
+        } else {
+          /* 护卫方：保留医疗包 [F] 与交互 [E] */
+          slots.push({
+            id: 'medkit', key: 'F', label: me.downed ? '自救' : '治疗', icon: 'med',
+            cd: 0, cdMax: 1,
+            state: !me.alive ? 'empty' : (mCur > 0 ? 'ready' : 'empty'),
+            count: mCur > 0 ? String(mCur) : ''
+          });
+          slots.push({
+            id: 'interact', key: 'E', label: '交互', icon: 'interact',
+            cd: 0, cdMax: 1,
+            state: aliveReady ? 'ready' : 'empty',
+            count: ''
+          });
+        }
+      } else {
+        slots.push({
+          id: 'throw_grenade', key: '3', label: '手雷', icon: 'throwable', img: 'assets/grenade-sprite.webp',
+          cd: 0, cdMax: 1,
+          state: !aliveReady ? 'empty' : (cG > 0 ? 'ready' : 'empty'),
+          active: activeW === 3,
+          count: cG > 0 ? String(cG) : '0'
+        });
+        slots.push({
+          id: 'throw_molotov', key: '4', label: '燃烧弹', icon: 'molotov', img: 'assets/molotov-sprite-blue.webp',
+          cd: 0, cdMax: 1,
+          state: !aliveReady ? 'empty' : (cM > 0 ? 'ready' : 'empty'),
+          active: activeW === 4,
+          count: cM > 0 ? String(cM) : '0'
+        });
+        slots.push({
+          id: 'throw_smoke', key: '5', label: '烟雾弹', icon: 'smoke', img: 'assets/smoke-sprite.webp',
+          cd: 0, cdMax: 1,
+          state: !aliveReady ? 'empty' : (cS > 0 ? 'ready' : 'empty'),
+          active: activeW === 5,
+          count: cS > 0 ? String(cS) : '0'
+        });
+      }
     } else if (G.bioMode && me._brawlUlt) {
       /* 生化模式人类英雄：仅保留 [1] 超级步枪 + [G/2] 手雷，其余技能全部削出 */
       const BIO = S.BIO || {};
@@ -631,12 +674,13 @@
       }
     }
 
-    /* 3. 试点模式右侧：积分余额与一键快捷兑换微按钮 */
+    /* 3. 试点模式右侧：积分余额与一键快捷兑换微按钮（仅 isShopEnabled 模式显示；护送模式彻底隐藏） */
     const econSep = hudEl('tac-econ-sep');
     const econBox = hudEl('tac-econ');
-    if (econSep) econSep.classList.toggle('hide', !useRifleHud);
-    if (econBox) econBox.classList.toggle('hide', !useRifleHud);
-    if (useRifleHud) {
+    const showShopUi = !!(useRifleHud && isShopOn);
+    if (econSep) econSep.classList.toggle('hide', !showShopUi);
+    if (econBox) econBox.classList.toggle('hide', !showShopUi);
+    if (showShopUi) {
       _bindEconShopButtons(ctx);
       const credits = Math.max(0, Math.floor(me._credits || 0));
       hudText('tac-credits', credits);
@@ -661,6 +705,30 @@
 
     const wrap = hudEl('tac-slots');
     if (!wrap) return;
+    /* 槽位点击 = 对应快捷键（护送伏击方点击第 3 槽切手雷 / 各模式点击槽位切枪与道具） */
+    if (!wrap.__slotClickBound) {
+      wrap.__slotClickBound = true;
+      wrap.addEventListener('click', function (ev) {
+        const el = ev.target && ev.target.closest ? ev.target.closest('.tac-slot') : null;
+        if (!el) return;
+        const sid = el.getAttribute('data-slot');
+        const KEYMAP = {
+          rifle: '1', pistol: '2', throw_grenade: '3', throw_molotov: '4', throw_smoke: '5',
+          medkit: 'f', interact: 'e', pipe: 'e', shoot: ' '
+        };
+        const k = KEYMAP[sid];
+        if (!k) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        try {
+          window.dispatchEvent(new KeyboardEvent('keydown', {
+            key: k,
+            code: (k === ' ' ? 'Space' : ('Key' + k.toUpperCase())),
+            bubbles: true
+          }));
+        } catch (_) {}
+      });
+    }
     const sk = slots.map(s => s.id + ':' + s.key + ':' + s.icon + ':' + (s.img || '')).join('|');
     if (wrap.__sk !== sk || wrap.children.length !== slots.length) {
       wrap.__sk = sk;
