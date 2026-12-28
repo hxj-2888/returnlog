@@ -1,8 +1,8 @@
 /* =============================================================
  * SKModes['demolition'] · 硬核战术 · 爆破模式（Search & Destroy · BO7）
  * -------------------------------------------------------------
- * 1. 完全对称纯枪战：7v7（蓝队 vs 红队，1 替补），无推理任务/无故障/无破坏/
- *    无内鬼刀/无管道/无机器人/无异形夜视/无击杀加速，双方移速、视野、血量、
+ * 1. 完全对称纯枪战：默认 7v7（蓝队 vs 红队），可选队伍规模 5v5 / 6v6 / 7v7（替补席随人数变化），
+ *    无推理任务/无故障/无破坏/无内鬼刀/无管道/无机器人/无异形夜视/无击杀加速，双方移速、视野、血量、
  *    武器、投掷物 100% 对称。
  * 2. BO7 多回合单命制 + 半场换边（Halftime Switch）：先赢 4 回合胜；
  *    第 4 回合起强制攻防对调。
@@ -11,8 +11,8 @@
  *      B.engage（掩体探头 computePeekSpot / 不对墙空射）+ B.handleReloadOrLowAmmo（缩掩体换弹）+
  *      掩体卡位与左右横移（strafe）；
  *    - 投掷物：对称手雷 / 烟雾弹 / 燃烧弹，AI 自动躲雷躲火，下包/拆包前封烟掩护；
- *    - 战术协同：进攻方 5 主攻 + 2 中路佯攻（受阻 18s 自动转点，掉包就近捡包），
- *      防守方 3-2-2 掩体卡点（见敌情报/下包警报全员联动回防，1 人拆包 + 队友架枪）。
+ *    - 战术协同：进攻方主攻 + 中路佯攻（7v7 = 5+2、6v6 = 4+2、5v5 = 4+1，受阻 18s 自动转点，掉包就近捡包），
+ *      防守方 A/B/中 分点卡位（7v7 = 3-2-2、6v6 = 2-2-2、5v5 = 2-2-1，见敌情报/下包警报全员联动回防，1 人拆包 + 队友架枪）。
  * ============================================================= */
 (function (global) {
   'use strict';
@@ -190,6 +190,20 @@
     if (!st || !a) return false;
     var team = a.alien ? 'red' : 'blue';
     return team === st.atkSide;
+  }
+
+  /* 队伍规模 → 战术分工（7v7 保持原配比：攻 5 主攻 + 2 中路佯攻、守 A/B/中 3-2-2）：
+     6v6 → 攻 4 主攻 + 2 佯攻、守 2-2-2；5v5 → 攻 4 主攻 + 1 佯攻、守 2-2-1。 */
+  function squadLanes(teamN) {
+    var n = Math.max(2, Math.min(7, teamN || 7));
+    var lurk = Math.max(1, Math.floor(n / 3));
+    if (lurk > n - 1) lurk = Math.max(0, n - 1);
+    var main = n - lurk;
+    var base = Math.floor(n / 3), rem = n - base * 3;
+    var aN = base + (rem >= 1 ? 1 : 0);
+    var bN = base + (rem >= 2 ? 1 : 0);
+    var midN = n - aN - bN;
+    return { n: n, main: main, lurk: lurk, aN: aN, bN: bN, midN: midN };
   }
 
   /* 从某位置附近选一个分散站位点（使用 SKBotBase.scoreSpot 避开门框和队友扎堆） */
@@ -462,6 +476,7 @@
     var atkList = [];
     var defIdx = 0;
     var atkIdx = 0;
+    var lanes = squadLanes(cfg.teamSize);
 
     for (var i = 0; i < G.agents.length; i++) {
       var a = G.agents[i];
@@ -553,13 +568,13 @@
       a._py = sp[1];
 
       if (atk) {
-        a._demoAtkLane = (atkIdx % 7 >= 5) ? 'lurk' : 'main';
+        a._demoAtkLane = (atkIdx % lanes.n >= lanes.main) ? 'lurk' : 'main';
         atkIdx++;
         atkList.push(a);
       } else {
-        /* 3-2-2 对称布防：0=A点(3人)，1=B点(2人)，2=中路交通站(2人) */
-        var slot = defIdx % 7;
-        a._demoDefRole = (slot < 3) ? 0 : ((slot < 5) ? 1 : 2);
+        /* 防守分工随队伍规模缩放（默认 7v7 = 3-2-2：0=A点 1=B点 2=中路交通站） */
+        var slot = defIdx % lanes.n;
+        a._demoDefRole = (slot < lanes.aN) ? 0 : ((slot < lanes.aN + lanes.bN) ? 1 : 2);
         defIdx++;
       }
     }

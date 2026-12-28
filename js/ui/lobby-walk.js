@@ -181,6 +181,7 @@
     keys: {},
     toastTimer: 0,
     dlg: null,       /* { kind:'npc'|'tour', seatId, idx, fullText, shown, timer } */
+    flow: null,      /* NPC 实时对话选模式状态：{ seatId, mode, qIdx } */
     tour: null,      /* { active, idx, guidePath, lastRoom } */
     guide: { moved: false, talked: false, holo: false, dismissed: false }
   };
@@ -526,7 +527,10 @@
       var bEl = roleBtn.querySelector('b');
       if (bEl && bEl.textContent) roleTxt = bEl.textContent.replace(/\s+/g, '');
     }
-    if (subEl) subEl.textContent = (MODE_NAMES[mode] || mode) + ' · ' + roleTxt;
+    var tsEl = document.querySelector('#home-team-size [data-team-size].sel');
+    var tsTxt = (tsEl && (mode === 'control' || mode === 'demolition'))
+      ? (' · ' + tsEl.getAttribute('data-team-size') + 'v' + tsEl.getAttribute('data-team-size')) : '';
+    if (subEl) subEl.textContent = (MODE_NAMES[mode] || mode) + tsTxt + ' · ' + roleTxt;
 
     /* 同步圆桌 4 席高亮 */
     if (mode === 'trio' || mode === 'classic') state.activeSeatId = 'social';
@@ -538,11 +542,6 @@
   function selectSeatMode(seat) {
     if (!seat) return;
     state.activeSeatId = seat.id;
-    var grpBtn = pickEl.querySelector('[data-mode-group="' + seat.group + '"]');
-    if (grpBtn) grpBtn.click();
-    var mBtn = pickEl.querySelector('[data-mode="' + seat.defaultMode + '"]');
-    if (mBtn) mBtn.click();
-    syncDockSummary();
   }
 
   function setPortrait(imgEl, primarySrc, fallbackSrc) {
@@ -602,27 +601,153 @@
     });
   }
 
-  function openNpcDialogue(seat, lineIdx) {
-    var story = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seat.id];
-    selectSeatMode(seat);
-    markGuide('talked');
-    if (!story) {
-      openDrawer('lobby-pop-config');
-      return;
+  /* ---------------- NPC 实时对话选模式（intro → 挑模式 → 配置问答 → 确认出发） ----------------
+     每个 NPC 认领一组模式；选中后 NPC 逐轮追问该模式的配置（人数/身份/时长/视野/敌我 AI 难度），
+     每一步都可「跳过 · 按上次的来」直接套用上次登船的快照（SKLastPlay）。 */
+  var NPC_MODE_LIST = {
+    social: ['trio', 'classic'],
+    tactical_pvp: ['control', 'demolition', 'escort'],
+    expedition: ['expedition'],
+    core_bio: ['bio', 'brawl']
+  };
+  var FLOW_MODE_ASKS = {
+    social: '船上现在能开两种局：经典局是内鬼互相认脸，盲鬼局是谁也不认识谁。这次开哪一局？',
+    tactical_pvp: '军械库今天开放实弹演习：热点争夺、爆破模式，还有护送 VIP。想练哪一项？',
+    expedition: '远征路线只有一条：暗舱搜刮、断电突围、深空首领终战一条龙。要我帮你整装出发吗？',
+    core_bio: '我老周只管两件事：生化爆发和核心守卫。你打算打哪一场？'
+  };
+  var FLOW_VIS_OPTS = [
+    { v: 1, label: '正常版 · 经典视野' },
+    { v: 2, label: '迷雾版 · 全船断电' },
+    { v: 0, label: '明亮版 · 全图透视' }
+  ];
+  var FLOW_BIO_VIS_OPTS = [
+    { v: 0, label: '明亮版 · 全图透视' },
+    { v: 1, label: '正常版 · 经典视野' },
+    { v: 2, label: '迷雾版 · 全船断电' }
+  ];
+  var FLOW_DIFF_OPTS = [
+    { v: 'low', label: '低 · 反应慢、更容易射歪' },
+    { v: 'medium', label: '中 · 标准对抗' },
+    { v: 'high', label: '高 · 满血不阉割' }
+  ];
+
+  function flowClick(sel) {
+    var el = document.querySelector(sel);
+    if (el && !el.disabled) { el.click(); return true; }
+    return false;
+  }
+  function flowRoleLabels(mode) {
+    if (mode === 'control' || mode === 'demolition') return { human: '蓝队', alien: '红队' };
+    if (mode === 'bio') return { human: '人类', alien: '僵尸' };
+    if (mode === 'escort') return { human: '护卫', alien: '伏击手' };
+    return { human: '人类', alien: '内鬼' };
+  }
+  function flowRoleAsk(mode) {
+    if (mode === 'control' || mode === 'demolition') return '这次代表哪支队伍上场？';
+    if (mode === 'bio') return '这次想当人类，还是当僵尸？';
+    if (mode === 'escort') return '这次站护卫，还是当伏击手？';
+    return '这局你想以什么身份上船？';
+  }
+  function flowCurrent(sel, attr) {
+    var b = document.querySelector(sel);
+    return b ? b.getAttribute(attr) : null;
+  }
+  /* 按模式生成逐轮配置问答（顺序：队伍规模 → 身份 → 时长 → 视野 → 敌方 AI → 友方 AI） */
+  function flowQuestions(mode) {
+    var qs = [];
+    if (mode === 'control' || mode === 'demolition') {
+      qs.push({
+        key: 'teamSize', text: '这次带多少人上场？',
+        options: [{ v: 5, label: '5v5 · 紧凑小队' }, { v: 6, label: '6v6 · 标准对抗' }, { v: 7, label: '7v7 · 满编战场' }],
+        apply: function (v) { flowClick('#home-team-size [data-team-size="' + v + '"]'); },
+        current: function () { var x = flowCurrent('#home-team-size [data-team-size].sel', 'data-team-size'); return x != null ? parseInt(x, 10) : 7; }
+      });
     }
+    if (mode !== 'expedition') {
+      var rl = flowRoleLabels(mode);
+      qs.push({
+        key: 'role', text: flowRoleAsk(mode),
+        options: [{ v: 'human', label: rl.human }, { v: 'alien', label: rl.alien }],
+        apply: function (v) { flowClick('#home-roles [data-role="' + v + '"]'); },
+        current: function () { var b = document.querySelector('#home-roles [data-role].sel'); return b ? b.getAttribute('data-role') : 'human'; }
+      });
+    }
+    if (mode === 'bio' || mode === 'brawl') {
+      var isBio = (mode === 'bio');
+      qs.push({
+        key: 'duration', text: isBio ? '这局想扛多久？' : '核心要守多久？',
+        options: isBio
+          ? [{ v: 90, label: '90 秒' }, { v: 120, label: '120 秒' }, { v: 150, label: '150 秒' }, { v: 0, label: '无尽守卫' }]
+          : [{ v: 60, label: '60 秒' }, { v: 90, label: '90 秒' }, { v: 120, label: '120 秒' }, { v: 0, label: '无尽守卫' }],
+        apply: function (v) { flowClick(isBio ? '[data-brawl-dur="' + v + '"]' : '[data-core-dur="' + v + '"]'); },
+        current: function () {
+          var sel = isBio ? '[data-brawl-dur].sel' : '[data-core-dur].sel';
+          var b = document.querySelector(sel);
+          return b ? parseInt(b.getAttribute(isBio ? 'data-brawl-dur' : 'data-core-dur'), 10) : (isBio ? 120 : 90);
+        }
+      });
+    }
+    if (mode === 'bio') {
+      qs.push({
+        key: 'vis', text: '视野模式选哪种？', options: FLOW_BIO_VIS_OPTS,
+        apply: function (v) { flowClick('[data-brawl-fog="' + v + '"]'); },
+        current: function () { var x = flowCurrent('[data-brawl-fog].sel', 'data-brawl-fog'); return x != null ? parseInt(x, 10) : 0; }
+      });
+    } else if (mode === 'brawl' || mode === 'expedition' || mode === 'control' || mode === 'escort' || mode === 'demolition') {
+      qs.push({
+        key: 'vis', text: '战术视野怎么设？', options: FLOW_VIS_OPTS,
+        apply: function (v) { flowClick('#home-ext-vis [data-ext-vis="' + v + '"]'); },
+        current: function () { var x = flowCurrent('#home-ext-vis [data-ext-vis].sel', 'data-ext-vis'); return x != null ? parseInt(x, 10) : 1; }
+      });
+    }
+    if (mode !== 'trio' && mode !== 'classic') {
+      qs.push({
+        key: 'enemyAiDiff', text: '对面的 AI 想打什么强度？', options: FLOW_DIFF_OPTS,
+        apply: function (v) { if (global.SKSettings && SKSettings.setAiDiff) SKSettings.setAiDiff('enemy', v); },
+        current: function () { return (global.SKSettings && SKSettings.get) ? SKSettings.get().enemyAiDiff : 'medium'; }
+      });
+      qs.push({
+        key: 'allyAiDiff', text: '你身后的队友 AI 呢？', options: FLOW_DIFF_OPTS,
+        apply: function (v) { if (global.SKSettings && SKSettings.setAiDiff) SKSettings.setAiDiff('ally', v); },
+        current: function () { return (global.SKSettings && SKSettings.get) ? SKSettings.get().allyAiDiff : 'medium'; }
+      });
+    }
+    return qs;
+  }
+
+  function npcMeta(seat) {
+    var story = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seat && seat.id];
+    return {
+      story: story,
+      speaker: story ? (story.name + ' · ' + story.title) : ((seat && seat.name) || '船员'),
+      portrait: story && story.portrait,
+      fallbackCrew: story && story.fallbackCrew
+    };
+  }
+
+  function flowLaunch() {
+    closeAllDrawers();
+    var go = document.getElementById('home-go');
+    if (go && !go.disabled) go.click();
+    else showToast('素材正在加载，请稍候');
+  }
+
+  function openFlowIntro(seat, lineIdx) {
+    var meta = npcMeta(seat);
+    var story = meta.story;
+    if (!story) { openDrawer('lobby-pop-config'); return; }
+    state.activeSeatId = seat.id;
+    markGuide('talked');
     var idx = Math.max(0, Math.min(story.lines.length - 1, lineIdx || 0));
     var hasNext = idx < story.lines.length - 1;
     var btns = [];
     if (hasNext) {
-      btns.push({
-        label: story.choices[0] ? story.choices[0].label : '继续聊',
-        onClick: function () { openNpcDialogue(seat, idx + 1); }
-      });
+      btns.push({ label: story.choices[0] ? story.choices[0].label : '继续聊聊', onClick: function () { openFlowIntro(seat, idx + 1); } });
     }
-    btns.push({
-      label: '开启全船游览模式',
-      onClick: function () { markGuide('holo'); startTour(); }
-    });
+    btns.push({ label: '开始挑模式', primary: !hasNext, onClick: function () { openFlowModePick(seat); } });
+    btns.push({ label: '跳过 · 按上次的来', onClick: function () { openFlowSkip(seat); } });
+    btns.push({ label: '开启全船游览模式', onClick: function () { markGuide('holo'); startTour(); } });
     if (seat.id === 'social') {
       btns.push({
         label: '1 分钟新手训练关',
@@ -633,25 +758,106 @@
         }
       });
     }
-    btns.push({
-      label: '跳过 · 直接选模式',
-      primary: true,
-      onClick: function () {
-        closeAllDrawers();
-        openDrawer('lobby-pop-config');
-      }
-    });
     renderDlg({
-      kind: 'npc',
-      seat: seat,
-      idx: idx,
-      speaker: story.name + ' · ' + story.title,
-      step: (idx + 1) + ' / ' + story.lines.length,
-      portrait: story.portrait,
-      fallbackCrew: story.fallbackCrew,
-      text: story.lines[idx],
-      buttons: btns
+      kind: 'npc', seat: seat, idx: idx,
+      speaker: meta.speaker, step: (idx + 1) + ' / ' + story.lines.length,
+      portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
+      text: story.lines[idx], buttons: btns
     });
+  }
+
+  function openFlowModePick(seat) {
+    var meta = npcMeta(seat);
+    state.activeSeatId = seat.id;
+    var modes = NPC_MODE_LIST[seat.id] || [seat.defaultMode];
+    var btns = modes.map(function (m) {
+      return { label: MODE_NAMES[m] || m, onClick: function () { openFlowStep(seat, m, 0); } };
+    });
+    btns.push({ label: '跳过 · 按上次的来', onClick: function () { openFlowSkip(seat); } });
+    btns.push({ label: '返回聊聊', onClick: function () { openFlowIntro(seat, 0); } });
+    renderDlg({
+      kind: 'npc', seat: seat, idx: 0,
+      speaker: meta.speaker, step: '挑模式',
+      portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
+      text: FLOW_MODE_ASKS[seat.id] || '想练哪一项？', buttons: btns
+    });
+  }
+
+  function openFlowStep(seat, mode, qIdx) {
+    var meta = npcMeta(seat);
+    state.activeSeatId = seat.id;
+    /* 模式选中即生效：同步场景高亮 / 底部摘要 / 抽屉选中态。
+       注意生化按钮同时带 data-arcade-rule（隐藏的娱乐组常驻 .sel），不能靠 .sel 判断是否已选中，改读真源快照。 */
+    var mBtn = document.querySelector('#home-mode [data-mode="' + mode + '"]');
+    var curModeNow = (global.SKLastPlay && typeof SKLastPlay.snapshot === 'function') ? SKLastPlay.snapshot().mode : null;
+    if (mBtn && curModeNow !== mode) mBtn.click();
+    var qs = flowQuestions(mode);
+    if (qIdx < 0) qIdx = 0;
+    state.flow = { seatId: seat.id, mode: mode, qIdx: qIdx };
+    if (!qs.length || qIdx >= qs.length) { openFlowConfirm(seat, mode); return; }
+    var q = qs[qIdx];
+    var cur = q.current ? q.current() : null;
+    var btns = q.options.map(function (o) {
+      var isCur = (String(o.v) === String(cur));
+      return {
+        label: o.label + (isCur ? ' · 当前' : ''),
+        onClick: function () { q.apply(o.v); openFlowStep(seat, mode, qIdx + 1); }
+      };
+    });
+    btns.push({
+      label: '上一步',
+      onClick: function () { if (qIdx <= 0) openFlowModePick(seat); else openFlowStep(seat, mode, qIdx - 1); }
+    });
+    btns.push({ label: '跳过 · 按上次的来', onClick: function () { openFlowSkip(seat); } });
+    renderDlg({
+      kind: 'npc', seat: seat, idx: qIdx,
+      speaker: meta.speaker, step: '配置 ' + (qIdx + 1) + ' / ' + qs.length,
+      portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
+      text: q.text, buttons: btns
+    });
+  }
+
+  function openFlowConfirm(seat, mode) {
+    var meta = npcMeta(seat);
+    var desc = (global.SKLastPlay && SKLastPlay.describeCurrent) ? SKLastPlay.describeCurrent() : (MODE_NAMES[mode] || mode);
+    var btns = [
+      { label: '重新配置', onClick: function () { openFlowStep(seat, mode, 0); } },
+      { label: '换个模式', onClick: function () { openFlowModePick(seat); } },
+      { label: '进入舱段 · 出发', primary: true, onClick: flowLaunch }
+    ];
+    renderDlg({
+      kind: 'npc', seat: seat, idx: 0,
+      speaker: meta.speaker, step: '确认出发',
+      portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
+      text: '行，就按这套来：' + desc + '。现在就登船？', buttons: btns
+    });
+  }
+
+  function openFlowSkip(seat) {
+    var meta = npcMeta(seat);
+    var res = (global.SKLastPlay && SKLastPlay.apply) ? SKLastPlay.apply() : null;
+    var snap = (res && res.snap) ? res.snap : { mode: 'trio' };
+    state.flow = { seatId: seat.id, mode: snap.mode, qIdx: 0 };
+    state.activeSeatId = seat.id;
+    var desc = (res && res.summary) ? res.summary : '默认配置';
+    var text = (res && res.fresh)
+      ? ('还没有上次的登船记录，先用默认配置：' + desc + '。要直接登船吗？')
+      : ('行，按上次的来：' + desc + '。直接登船？');
+    var btns = [
+      { label: '重新配置', onClick: function () { openFlowStep(seat, snap.mode, 0); } },
+      { label: '换个模式', onClick: function () { openFlowModePick(seat); } },
+      { label: '进入舱段 · 出发', primary: true, onClick: flowLaunch }
+    ];
+    renderDlg({
+      kind: 'npc', seat: seat, idx: 0,
+      speaker: meta.speaker, step: '按上次的来',
+      portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
+      text: text, buttons: btns
+    });
+  }
+
+  function openNpcDialogue(seat, lineIdx) {
+    openFlowIntro(seat, lineIdx || 0);
   }
 
   function updateTourGuidePath() {
@@ -758,7 +964,9 @@
   }
 
   function triggerAction(action) {
-    if (action === 'tutorial') {
+    if (action === 'allmodes') {
+      toggleDrawer('lobby-pop-config');
+    } else if (action === 'tutorial') {
       toggleDrawer('lobby-pop-tut');
     } else if (action === 'roster') {
       toggleDrawer('lobby-pop-roster');
@@ -1001,7 +1209,9 @@
 
   /* 绑定 HUD 按钮与 main.js 联动 */
   var modeTrig = document.getElementById('lobby-mode-trigger');
-  if (modeTrig) modeTrig.addEventListener('click', function () { toggleDrawer('lobby-pop-config'); });
+  if (modeTrig) modeTrig.addEventListener('click', function () {
+    showToast('走近圆桌旁船员按 E 对话可挑模式与配置 · 右上角可打开全部模式');
+  });
 
   var backBtn = document.getElementById('lobby-back-bridge');
   if (backBtn) backBtn.addEventListener('click', function () { teleportToRoom('bridge'); });
@@ -1046,13 +1256,14 @@
     btn.addEventListener('click', function () { closeAllDrawers(); });
   });
 
-  /* 监听模式/身份切换后即时刷新底部摘要 */
+  /* 监听模式/身份/人数切换后即时刷新底部摘要 */
   pickEl.addEventListener('click', function (ev) {
-    if (ev.target && ev.target.closest && ev.target.closest('[data-mode-group],[data-mode],[data-role],[data-arcade-rule]')) {
+    if (ev.target && ev.target.closest && ev.target.closest('[data-mode-group],[data-mode],[data-role],[data-arcade-rule],[data-team-size]')) {
       setTimeout(syncDockSummary, 0);
     }
   });
   global.addEventListener('sk:mode', function () { setTimeout(syncDockSummary, 0); });
+  global.addEventListener('sk:teamsize', function () { setTimeout(syncDockSummary, 0); });
 
   /* ---------------- 光学透叠战术沙盘（融入圆桌暗铜金属光环，零黑饼贴图感） ---------------- */
   function drawHoloShip(T, cx, cy, radius) {

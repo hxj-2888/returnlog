@@ -1188,9 +1188,23 @@
         G._shakeMag=Math.max(G._shakeMag||0,3.2);
       }
     }
+    /* 竞技对抗模式（热点争夺 / 爆破）队伍规模：玩家可选 5v5 / 6v6 / 7v7，经 opts.teamSize 进入；
+       仅当该模式在 MODES_EXT 声明 teamSizeOptions 白名单且取值合法时覆盖默认 teamSize，其余模式忽略。 */
+    let _extCfgCache = { id: null, ts: null, base: null, cfg: null };
+    function _resolveExtCfg(id){
+      const base=(id&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT[id])||{};
+      const opts=MODE_OPTS_WANT;
+      if(!opts||opts.teamSize==null||!Array.isArray(base.teamSizeOptions)||!base.teamSizeOptions.length)return base;
+      const ts=parseInt(opts.teamSize,10);
+      if(base.teamSizeOptions.indexOf(ts)<0||ts===base.teamSize)return base;
+      if(_extCfgCache.id===id&&_extCfgCache.ts===ts&&_extCfgCache.base===base)return _extCfgCache.cfg;
+      const cfg=Object.assign({},base,{teamSize:ts});
+      _extCfgCache={id:id,ts:ts,base:base,cfg:cfg};
+      return cfg;
+    }
     function _extCtx(){
       const id=G&&G.extMode;
-      const cfg=(id&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT[id])||{};
+      const cfg=_resolveExtCfg(id);
       return {
         G, M, cfg,
         banner, toast, logEvent, addStat, ensureStat,
@@ -3798,6 +3812,7 @@
         }
       }
       for(const a of G.agents){
+        if(a&&(a._ctrlBench||a._bench))continue; /* 替补席不计胜负分、不进战绩表 */
         ensureStat(a);
         const onWinSide=win?!a.alien:!!a.alien;
         if(onWinSide)addStat(a,SC.win||15,null,0);
@@ -3807,7 +3822,7 @@
       const host=document.getElementById('e-score');
       if(!host)return;
       host.innerHTML='';
-      const list=G.agents.map(a=>({a,st:ensureStat(a)})).sort((x,y)=>(y.st.score-x.st.score)||(y.st.k-x.st.k)||(y.st.dmg-x.st.dmg));
+      const list=G.agents.filter(a=>a&&!(a._ctrlBench||a._bench)).map(a=>({a,st:ensureStat(a)})).sort((x,y)=>(y.st.score-x.st.score)||(y.st.k-x.st.k)||(y.st.dmg-x.st.dmg));
       const maxDmg=Math.max(0,...list.map(x=>x.st.dmg||0));
       const maxInf=Math.max(0,...list.map(x=>x.st.infect||0));
       const maxRev=Math.max(0,...list.map(x=>x.st.revive||0));
@@ -7244,5 +7259,5 @@
   bindEntry();
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bindEntry);
 
-  global.SKV3 = { start: start, stop: stop, isOpen: function () { return booted; }, setBrawlDur: function (d) { BRAWL_DUR_WANT = Number(d) || 0; return BRAWL_DUR_WANT; }, setBrawlFog: function (f) { const n=(f===true)?1:parseInt(f,10); BRAWL_FOG_WANT = (n===1||n===2)?n:0; return BRAWL_FOG_WANT; } };
+  global.SKV3 = { start: start, stop: stop, isOpen: function () { return booted; }, setBrawlDur: function (d) { BRAWL_DUR_WANT = Number(d) || 0; return BRAWL_DUR_WANT; }, setBrawlFog: function (f) { const n=(f===true)?1:parseInt(f,10); BRAWL_FOG_WANT = (n===1||n===2)?n:0; return BRAWL_FOG_WANT; }, setTeamSize: function (n) { const ts = (parseInt(n, 10) === 5 || parseInt(n, 10) === 6 || parseInt(n, 10) === 7) ? parseInt(n, 10) : 7; if (MODE_OPTS_WANT && typeof MODE_OPTS_WANT === 'object') MODE_OPTS_WANT.teamSize = ts; else MODE_OPTS_WANT = { teamSize: ts }; return ts; } };
 })(window);

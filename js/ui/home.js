@@ -116,7 +116,7 @@
     control: {
       rooms: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
       what: 'none', acc: '#5AA9FF',
-      note: '<h4>热点争夺 · 单点轮换 7v7</h4>' +
+      note: '<h4>热点争夺 · 单点轮换（5v5 / 6v6 / 7v7 可选）</h4>' +
         '<b>蓝队 vs 红队</b>纯枪战：开局从<b>中央会议室 / 军械库 / 医疗间 / 娱乐室 / 生态舱 / 仓库 / 气闸</b> 七间抽取 4 个热点并排成固定路线，' +
         '同一时刻只有 1 个激活；<b>热点是舱内一片带掩体的区域</b>（矩形/多边形边界，按掩体群与出入口手工摆放，不强制居中），区域内只剩一方存活成员时每秒 +1 队伍分，争夺中双方停分，先到 150 分获胜（8 分钟保底，平分骤死）。' +
         '复活按热点区域内人数分优/劣活区；队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分；全员 3 血、4 弹、呼吸回血、有手雷、可钻管道、走过自动拾取子弹包补弹（无尸体交互）。'
@@ -138,7 +138,7 @@
     demolition: {
       rooms: ['ecosys', 'cam', 'warehouse', 'armory'],
       what: 'point', acc: '#F59E0B',
-      note: '<h4>爆破模式 · 7v7 硬核攻防（BO7）</h4>' +
+      note: '<h4>爆破模式 · 硬核攻防（BO7 · 5v5 / 6v6 / 7v7 可选）</h4>' +
         '<b>蓝队防守方（仓库）vs 红队进攻方（军械库）</b>单命回合制（先赢 4 回合胜，第 4 回合半场换边）：每回合 6 秒买枪准备期，进攻方携带 C4 突击依托掩体展开的 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 安放并守满引爆；' +
         '防守方阻止下包、全歼进攻方或在引爆前拆除炸弹即胜该回合。'
     }
@@ -189,10 +189,10 @@
     control: {
       label: '热点争夺', hideAlien: false,
       human: { title: '蓝 队', desc: '抢占热点 · 清掉红队 · 守住区域拿分', where: '7 人 + 1 替补',
-        note: '<h4>蓝队 · 抢点与守点</h4>纯枪战 7v7：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的蓝队队员各 +1 站点分（计入个人总分）。3 血、4 弹、呼吸回血、手雷、钻管道、走过自动拾取子弹包补弹（无尸体交互）。' },
+        note: '<h4>蓝队 · 抢点与守点</h4>纯枪战（5v5 / 6v6 / 7v7 可选）：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的蓝队队员各 +1 站点分（计入个人总分）。3 血、4 弹、呼吸回血、手雷、钻管道、走过自动拾取子弹包补弹（无尸体交互）。' },
       alien: { title: '红 队', desc: '争夺热点 · 击杀蓝队 · 阻止对方控点', where: '7 人 + 1 替补',
         note: '<h4>红队 · 对抗蓝队</h4>与蓝队完全同配置的纯枪战：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的红队队员各 +1 站点分（计入个人总分）。先到 150 分或 8 分钟分高者胜。' },
-      rules: '<b>蓝队 vs 红队 7v7</b>纯枪战：按住右键开镜精准爆头（2x 伤害）、[3/4/5] 切雷或按 G 快捷蓄力抛投、钻管道、走过自动拾取子弹包补弹（本模式无搜尸交互）。每局从 7 间舱室抽 4 个热点排成固定路线轮换；独占热点区域每秒 +1 队伍分，先到 150 分或 8 分钟保底分高者胜。队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分并计入个人总分。'
+      rules: '<b>蓝队 vs 红队（5v5 / 6v6 / 7v7 可选，默认 7v7）</b>纯枪战：按住右键开镜精准爆头（2x 伤害）、[3/4/5] 切雷或按 G 快捷蓄力抛投、钻管道、走过自动拾取子弹包补弹（本模式无搜尸交互）。每局从 7 间舱室抽 4 个热点排成固定路线轮换；独占热点区域每秒 +1 队伍分，先到 150 分或 8 分钟保底分高者胜。队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分并计入个人总分。'
     },
     escort: {
       label: '护送 VIP', hideAlien: false,
@@ -214,7 +214,7 @@
         note: '<h4>蓝队防守方 · 守点与拆包</h4>单命回合制（先赢 4 局胜）：防守 <b>A 点（引擎室）</b> 与 <b>B 点（军械库）</b>，阻止进攻方下包或全歼对手；若炸弹已安放，贴近包点按 <code>E</code>（或原地驻停）读条 4.5s 拆除 C4。' },
       alien: { title: '红队 · 进攻方', desc: '携带 C4 突击 A/B 点 · 下包并守护引爆', where: '7 人进攻 · 单命',
         note: '<h4>红队进攻方 · 突击与下包</h4>单命回合制（先赢 4 局胜）：持包队员进入 <b>A 点（引擎室）</b> 或 <b>B 点（军械库）</b> 按 <code>E</code>（或原地驻停）读条 3.5s 安放 C4，并守满 35s 引爆；持包者阵亡后队友可拾回炸弹。' },
-      rules: '<b>7v7 硬核单命爆破（BO7 · 先胜 4 局）</b>：进攻方携带 C4 突击 <b>A 点（引擎室）</b> 或 <b>B 点（军械库）</b> 下包（3.5s）并守护 35s 引爆；防守方阻止下包、全歼进攻方或拆除 C4（4.5s）赢下回合。'
+      rules: '<b>硬核单命爆破（BO7 · 先胜 4 局 · 5v5 / 6v6 / 7v7 可选，默认 7v7）</b>：进攻方携带 C4 突击 <b>A 点（引擎室）</b> 或 <b>B 点（军械库）</b> 下包（3.5s）并守护 35s 引爆；防守方阻止下包、全歼进攻方或拆除 C4（4.5s）赢下回合。'
     }
   };
   var modeHighlightActive = false;
@@ -323,6 +323,24 @@
     if (w) w.textContent = info.where;
   }
 
+  /* 竞技对抗（热点 / 爆破）队伍规模动态文案：选 5v5 / 6v6 / 7v7 时角色卡 where 同步刷新 */
+  function curTeamSizeFromDom() {
+    var sel = document.querySelector('#home-team-size [data-team-size].sel');
+    var n = sel ? parseInt(sel.getAttribute('data-team-size'), 10) : 7;
+    return (n === 5 || n === 6 || n === 7) ? n : 7;
+  }
+  function teamSizeWhere(mode, role, n) {
+    if (mode === 'control') return n + ' 人 + ' + Math.max(0, 15 - n * 2) + ' 替补';
+    if (mode === 'demolition') return n + ' 人' + (role === 'human' ? '防守' : '进攻') + ' · 单命';
+    return null;
+  }
+  function withTeamWhere(mode, role, info, n) {
+    if (!info) return info;
+    var w = teamSizeWhere(mode, role, n);
+    if (!w) return info;
+    return { title: info.title, desc: info.desc, where: w, note: info.note };
+  }
+
   function applyModeCards(mode) {
     var mc = mode && MODE_ROLE_COPY[mode];
     if (!mc) {
@@ -330,8 +348,9 @@
       setRoleCard('alien', CLASSIC_CARDS.alien);
       return;
     }
-    setRoleCard('human', mc.human || CLASSIC_CARDS.human);
-    setRoleCard('alien', mc.hideAlien ? null : (mc.alien || CLASSIC_CARDS.alien));
+    var ts = curTeamSizeFromDom();
+    setRoleCard('human', withTeamWhere(mode, 'human', mc.human || CLASSIC_CARDS.human, ts));
+    setRoleCard('alien', mc.hideAlien ? null : withTeamWhere(mode, 'alien', mc.alien || CLASSIC_CARDS.alien, ts));
     if (mc.hideAlien) {
       var alienSel = document.querySelector('#home-roles [data-role="alien"].sel');
       if (alienSel) {
@@ -528,6 +547,9 @@
       global.addEventListener('sk:mode', function (ev) {
         var m = ev && ev.detail && ev.detail.mode;
         if (m) highlightMode(m);
+      });
+      global.addEventListener('sk:teamsize', function () {
+        if (curMode === 'control' || curMode === 'demolition') applyModeCards(curMode);
       });
       var initMode = pickedModeFromDom();
       if (initMode) {

@@ -3,12 +3,36 @@
 > **架构节点**（2026-11-04 · 按根 `ARCHITECTURE.md` 贴标）：本文件属 **第 3 层 T3 验收层 · 增量台账**；`flag: F`。
 > 每条批次固定三段：**本批改动 → 读数变化 → 下一批立项依据（用户裁定后填）**。台账只记录「改了什么 → 读数怎么变」，不写「某读数 > 0 算通过」；历史条目只标注不删除。
 
-本文件记录《新返航录》正式版的所有可见变更。版本口径：**返航录V2.7**。
+本文件记录《新返航录》正式版的所有可见变更。版本口径：**返航录V3.5**。
 格式参考 Keep a Changelog；日期使用本地时间（Asia/Shanghai）。
 
 > **分卷（2026-11-13）**：本文件只保留**最新 6 批 + 索引**；2026-11 其余批次 → `docs/changelog-history-2026-11.md`；
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
+
+## [返航录V3.5 · 版本号升级与发布] — 2026-12-28
+
+- **本批改动**：版本口径由 `返航录V3.1` 升至 `返航录V3.5` —— `js/config/version.js` `SKConfig.version`、`package.json` `version: 3.5.0` / `gameVersion: 返航录V3.5` / `description`、`index.html` 标题 / meta 描述 / 页眉 `data-version` 回退值 / `version.js` 缓存参数 `?v=20261228a`、`js/main.js` 反馈元信息兜底、`CHANGELOG.md` 版本口径全部同步；本版本汇总今天 6 批玩法改动（敌我 AI 难度三档自由组合、非推理模式 AI 背身转身延迟、三档射速平等与积分购买全修通、AI 母体基底与模式子体适配器钩子、竞技对抗 5v5/6v6/7v7 队伍规模、大厅 NPC 实时对话选模式与上次游玩记忆）。
+- **读数变化**（2026-12-28 · 实跑）：`npm run t3:check` 版本真源三处一致 **PASS**（C8）；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（0 pageerror / 0 console.error）；NPC 对话与记忆专项 **58 通过 / 0 失败**；队伍规模专项 **46 通过 / 0 失败**。
+- **下一批立项依据**：待实机体验 V3.5 后按玩家反馈继续迭代。
+
+## [未发布 · 大厅 NPC 实时对话选模式与配置 + 上次游玩记忆] — 2026-12-28
+
+- **本批改动**：
+  1. **NPC 实时多轮对话选模式**（`js/ui/lobby-walk.js`、`js/data/lobby-story.js`）：不再靠底部抽屉展开选模式。四位圆桌 NPC 各自认领模式群——林默（经典局 / 盲鬼局）、陈骁（热点争夺 / 爆破模式 / 护送 VIP）、苏岚（探险模式）、老周（生化模式 / 人类守卫核心）；对话流程 `intro 台词 → 挑模式 → 配置逐问 → 确认出发`。选模式即同步左侧/场景高亮与底部摘要；配置按模式动态生成逐轮问答：热点/爆破问「队伍规模 5v5/6v6/7v7 → 阵营蓝/红 → 战术视野 → 敌方 AI → 友方 AI」；护送问「护卫/伏击手 → 视野 → 敌/友 AI」；探险不问身份只问「视野 → 敌/友 AI」；生化问「人类/僵尸 → 存活时长 90/120/150/无尽 → 视野模式 → 敌/友 AI」；守卫核心问「人类/内鬼 → 守卫时长 60/90/120/无尽 → 视野 → 敌/友 AI」；经典/盲鬼只问「人类/内鬼」。每一步用「当前」标出已选、提供「上一步」，最后一屏复述整套配置并给「进入舱段 · 出发 / 重新配置 / 换个模式」。`lobby-walk.js` 新增 `NPC_MODE_LIST`、`flowQuestions`、`openFlowIntro/ModePick/Step/Confirm/Skip`。
+  2. **上次游玩记忆（跳过 · 按上次的来）**（`js/main.js` `window.SKLastPlay`、`sk.lastPlay.v1`）：每次正常出发（`startRole`，role 为 human/alien）落盘一份完整快照（模式 / 身份 / 队伍规模 / 视野 / 存活与守卫时长 / 视野模式 / 敌友 AI 难度）。NPC 对话的台词屏、挑模式屏、每一道配置问答都带「跳过 · 按上次的来」按钮：点击即按快照把模式/身份/人数/视野/时长/难度经同一套 DOM 控件 click 全部还原（`applyMode` / `select*` / `SKSettings.setAiDiff` 同源，不建第二套状态），再复述「行，按上次的来：…」并确认出发；首次无记录回退默认（经典局 · 人类）并在对白里明示；损坏/越界字段由 `lastPlayNorm` 逐项回退安全值。
+  3. **右上角全部模式应急入口与底栏分工**（`index.html`、`js/ui/lobby-walk.js`、`js/main.js`、`css/lobby.css`、`js/ui/home.js`、`js/ai/sanity.js`、`js/game.js`、`js/modes/control.js`、`js/modes/demolition.js`）：右上角新增「全部模式」图标（`data-lobby-action="allmodes"`）打开原 `#lobby-pop-config` 抽屉（完整模式分组/身份/AI 难度/队伍规模全部保留）；底部摘要不再展开抽屉，只保留「当前模式摘要 · 身份 · 人数（热点/爆破）」+「进入舱段」索引（点击提示去找船员对话）；`triggerAction` 支持 `allmodes`，`syncDockSummary` 追加热点/爆破 `5v5/6v6/7v7` 摘要；旧「跳过 · 直接选模式」入口改为进入当前 NPC 的模式（选模式）流程。附带收录上一批「竞技对抗 5v5/6v6/7v7 队伍规模」：`MODES_EXT.control/demolition` 新增 `teamSizeOptions:[5,6,7]`，`game.js _resolveExtCfg` 按 `opts.teamSize` 白名单覆盖默认 `teamSize`（非法值回退 7v7），`control` 三角色配比按档位分档（7v7=2/3/2、6v6=2/3/1、5v5=2/2/1，绕后上限随 pushN 收敛），`demolition` 进攻主攻/佯攻与防守 A/B/中 分档（7v7=5+2 / 3-2-2；6v6=4+2 / 2-2-2；5v5=4+1 / 2-2-1），大厅抽屉 `#home-team-size` 增加 5v5/6v6/7v7 三按钮（仅热点/爆破显示，`main.js pickedTeamSize` 经 `opts.teamSize` 传入），`home.js` 角色卡 `where` 文案随档位刷新，`game.js` 结算榜与胜负分过滤替补席，`index.html`/`home.js`/`lobby-story.js` 文案更新为 5v5 / 6v6 / 7v7 可选。
+- **读数变化**（2026-12-28 · 实跑）：修改文件 `node --check` 全部 **0 错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（0 `pageerror` / 0 `console.error`）；`audit-r1-r4` 大厅计算样式审计 **blur=0 / pill=0 / color=0 通过**（其余 R3 击倒/R4 弹孔为既有基线漂移）。NPC 对话与记忆专项无头实测 **PASS 58 / FAIL 0**（58 通过 / 0 失败）：右上角 7 图标首个 `allmodes`，点击打开抽屉含全部 8 模式与身份/难度/人数，ESC 可关；底部摘要点击不展开抽屉（仅 toast 提示），摘要显示「硬核战术 / 热点争夺 · 5v5 · 红队」；四 NPC 流程与题序全部命中（热点 5 问 / 爆破 5 问 / 护送 4 问 / 探险 3 问 / 生化 5 问 / 守卫核心 5 问 / 经典与盲鬼 1 问），每选即时回写（5v5→DOM `data-team-size=5`、红队→`data-role=alien`、迷雾版→`data-ext-vis=2`、敌低/友高→`SKSettings` 同步、150 秒→`data-brawl-dur=150`、迷雾→`data-brawl-fog=2`）；端到端选陈骁「爆破 6v6 红队 明亮 敌低/友中」入场：`blue=6 red=6 bench=3`、`me.alien=true`、`extVis=0`、敌 AI 低 / 友 AI 中，`sk.lastPlay.v1` 快照字段完整；刷新后任一 NPC 点「跳过 · 按上次的来」：对白复述完整配置、DOM 控件全还原、入场结果与上次完全一致；配置问答中途跳过同样还原整套（含模式）；首次无记录回退默认（经典局 · 人类，进入后 15 人经典局）；损坏快照 `{mode:'hacker',teamSize:99,…}` 安全回退 `trio/7v7/正常视野/中中`。生化/守卫时长记忆实测：bio 跳过入场 `brawlDur=150 / brawlFog=true / brawlBlackout=true / me 在 bioZeroSet`；brawl `brawlDur=60 / fog=true`。多分辨率对话弹窗（5 按钮问答 / 3 按钮确认）在 1920×1080、1366×768、390×844 下均完整在视口内、不溢出、不与底部控制台/引导/标题重叠、右上 7 图标不溢出。上一批「队伍规模」回归 **PASS 46 / FAIL 0** 保持全绿。未做 git 提交与推送。
+- **下一批立项依据**：可按实机对话节奏观察每题点击次数（热点 5 问 / 生化 5 问）是否偏长，考虑把敌方/友方 AI 合并为一屏或允许在确认页直接改单项；另可将「跳过 · 按上次的来」与 NPC 台词首屏的角色记忆扩展为按 NPC 记住上次选过的模式。
+
+## [未发布 · 竞技对抗 5v5 / 6v6 / 7v7 队伍规模可选] — 2026-12-28
+
+- **本批改动**：
+  1. **配置与解析**（`js/ai/sanity.js`、`js/game.js`）：`MODES_EXT.control` / `MODES_EXT.demolition` 新增 `teamSizeOptions: [5, 6, 7]`（`teamSize: 7` 保持默认）。`game.js` 新增 `_resolveExtCfg(id)`：仅当模式声明 `teamSizeOptions` 且 `MODE_OPTS_WANT.teamSize` 合法并在白名单内时，用缓存派生 `cfg = {...base, teamSize}` 覆盖；其余模式与非白名单值一律回退配置默认 `teamSize`（7v7）。`SKV3` 新增 `setTeamSize(n)` 测试/调试助手（5/6/7 之外回退 7）。
+  2. **模式适配**（`js/modes/control.js`、`js/modes/demolition.js`）：`control.js` 新增 `roleCounts(cfg, prof)`，7v7 保持原 2 锚点/3 前压/2 转点，6v6 → 2/3/1、5v5 → 2/2/1；`init` 预设角色与 `aiTick` 动态分工共用同一 helper；`rollFlankPlan` 绕后人数上限收敛到 `pushN`；开局横幅按 `teamSize` 输出 `5v5/6v6/7v7`。`demolition.js` 新增 `squadLanes(teamN)`：进攻 主攻/佯攻 7v7=5+2、6v6=4+2、5v5=4+1；防守 A/B/中 7v7=3-2-2、6v6=2-2-2、5v5=2-2-1；`startRound` 按该分配写入 `_demoAtkLane` / `_demoDefRole`。
+  3. **大厅 UI 与文案**（`index.html`、`js/main.js`、`js/ui/home.js`、`css/lobby.css`、`js/data/lobby-story.js`、`js/game.js`）：配置抽屉 `#home-tactical-panel` 内新增 `#home-team-size`（`5 v 5 / 6 v 6 / 7 v 7` 三枚硬边分段按钮，`modebar-3` 三列，仅 `control`/`demolition` 显示，默认 7v7；`main.js` 新增 `pickedTeamSize`、`syncTeamSizeUI()`、`selectTeamSize()`、`sk:teamsize` 事件，`startRole` 对热点/爆破传 `opts.teamSize`）；`home.js` 角色卡 `where` 随档位动态显示（热点 `5 人 + 5 替补 / 6 人 + 3 替补 / 7 人 + 1 替补`，爆破 `N 人防守/进攻 · 单命`），模式说明与 `index.html` 模式卡、`lobby-story.js` 文案改为 5v5 / 6v6 / 7v7 可选；`game.js` `renderScoreboard` 与 `finalizeScores` 过滤替补席（`_ctrlBench || _bench`，不计胜负分、不进战绩表）。
+- **读数变化**（2026-12-28 · 实跑）：修改 JS 全部 `node --check` **0 错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（默认仍 7v7+1 替补全部通过）。队伍规模专项实测 **PASS 46 / FAIL 0**（46 通过 / 0 失败）：仅热点/爆破显示选择器、其余模式隐藏；三档真局激活人数 control 5/6/7 各自 5v5/6v6/7v7 且替补 5/3/1（替补均不活跃）；control 每队三角色配比 5v5=2/2/1、6v6=2/3/1、7v7=2/3/2；demolition 进攻 4+1 / 4+2 / 5+2、防守 2-2-1 / 2-2-2 / 3-2-2；15s 及 90s 多 seed 仿真零异常零 NaN 且规模保持；非法 `teamSize=4/9/'abc'/0` 全部回退 7v7；护送传 `teamSize:5` 仍为 10 护卫 + 4 伏击 + 1 博士；大厅选爆破 5v5 → 点进入舱段实际 5 蓝 vs 5 红 + 5 替补；抽屉和角色卡文案同步、1920/1366/390 三档布局三按钮同排不溢出。未做 git 提交与推送。
+- **下一批立项依据**：观察 5v5 / 6v6 下热点复活节奏与爆破经济（回合收入/商店）是否过松或过紧，必要时只调节奏参数（复活间隔、回合时长）而不动队伍规模可选项。
 
 ## [未发布 · AI 母体基底与模式子体适配器钩子架构收口] — 2026-12-28
 

@@ -5,8 +5,8 @@
 <link rel="preload" as="image" href="assets/ui/boot-poster.webp">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080A0F">
-<meta name="description" content="《新返航录》2.5D 正式版 V3.1——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
-<title>新返航录 · V3.1（2.5D）</title>
+<meta name="description" content="《新返航录》2.5D 正式版 V3.5——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
+<title>新返航录 · V3.5（2.5D）</title>
 <link rel="stylesheet" href="css/tokens.css?v=20261227c">
 <link rel="stylesheet" href="css/lobby.css?v=20261228b">
 <link rel="stylesheet" href="css/mobile.css?v=20261226i">
@@ -191,7 +191,7 @@
   <!-- 极简硬边边缘 HUD -->
   <div class="hud-layer">
     <div class="hud-brand">
-      <div class="hud-brand-sub"><i></i>RETURN LOG · <span data-version>返航录V3.1</span></div>
+      <div class="hud-brand-sub"><i></i>RETURN LOG · <span data-version>返航录V3.5</span></div>
       <h1 class="hud-brand-title">新返航录</h1>
     </div>
 
@@ -205,6 +205,9 @@
     </div>
 
     <div class="hud-top-right">
+      <button type="button" class="icon-btn" data-tip="全部模式" data-lobby-action="allmodes" aria-label="全部模式一览">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      </button>
       <button type="button" class="icon-btn" data-tip="新手教程" data-lobby-action="tutorial" aria-label="新手教程">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2.4-2.5 3.8"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       </button>
@@ -335,14 +338,23 @@
                   <b>人类守卫核心</b><span>守卫飞船核心 · 抵御波次内鬼进攻</span>
                 </button>
                 <button type="button" class="mode" data-mode="control">
-                  <b>热点争夺</b><span>4 个热点轮换 · 蓝红 7v7 · 先拿 150 分</span>
+                  <b>热点争夺</b><span>4 个热点轮换 · 蓝红 5v5 / 6v6 / 7v7 · 先拿 150 分</span>
                 </button>
                 <button type="button" class="mode" data-mode="escort">
                   <b>护送 VIP</b><span>4000 血博士环线巡检 · 200 治疗盾 · 手雷破盾与 ADS 博弈</span>
                 </button>
                 <button type="button" class="mode" data-mode="demolition">
-                  <b>爆破模式</b><span>7v7 攻防单命 · 安放/拆除 C4 · 先胜 4 局</span>
+                  <b>爆破模式</b><span>5v5 / 6v6 / 7v7 攻防单命 · 安放/拆除 C4 · 先胜 4 局</span>
                 </button>
+              </div>
+              <!-- 竞技对抗（热点争夺 / 爆破）队伍规模：仅这两个模式显示，其余模式隐藏 -->
+              <div id="home-team-size" hidden>
+                <div class="modecap" id="home-team-size-cap">竞 技 对 抗 · 队 伍 规 模</div>
+                <div class="modebar modebar-3">
+                  <button type="button" class="mode" data-team-size="5" aria-pressed="false"><b>5 v 5</b><span>紧凑小队</span></button>
+                  <button type="button" class="mode" data-team-size="6" aria-pressed="false"><b>6 v 6</b><span>标准对抗</span></button>
+                  <button type="button" class="mode sel" data-team-size="7" aria-pressed="true"><b>7 v 7</b><span>满编战场 · 默认</span></button>
+                </div>
               </div>
               <div id="home-core-dur" hidden>
                 <div class="modecap">人 类 守 卫 核 心 · 守 卫 时 长</div>
@@ -461,11 +473,10 @@
       <!-- 底部唯一常驻切角控制台 -->
       <div class="dock-frame">
         <div class="dock-bar">
-          <button type="button" class="mode-trigger" id="lobby-mode-trigger" aria-expanded="false">
+          <button type="button" class="mode-trigger" id="lobby-mode-trigger" aria-expanded="false" title="当前选择摘要 · 走近圆桌旁船员对话可挑模式与配置">
             <span class="cat" id="lobby-drawer-cat">社会推理</span>
             <span class="sep">/</span>
             <span class="sub" id="lobby-drawer-sub">经典局 · 人类</span>
-            <span class="caret" id="lobby-drawer-caret">▴</span>
           </button>
           <button type="button" class="cta-go" id="home-go" disabled>正在加载…</button>
         </div>
@@ -588,7 +599,7 @@
 <link rel="preload" as="image" href="assets/scene/v4/space-bg.webp">
 <link rel="preload" as="image" href="assets/scene/v4/facility/corr-bulkhead.webp">
 <!-- 加载顺序即依赖顺序：版本 → 数据 → 模板 → 引擎 → 对局 → 入口 → 主页 → 复盘 -->
-<script src="js/config/version.js?v=20261130d"></script>
+<script src="js/config/version.js?v=20261228a"></script>
 <script src="js/data/map.js?v=20261226a"></script>
 <script src="js/engine/corridor-cover.js?v=20261227a"></script>
 <script src="js/data/plates.js?v=20261226a"></script>

@@ -1638,8 +1638,10 @@
       visDefault: 2,
     },
     control: {
-      /* 2026-12-22 用户裁定：据点夺电 → 热点争夺（Hardpoint）。7v7 + 1 替补，蓝队 vs 红队，纯枪战绝对对称。 */
+      /* 2026-12-22 用户裁定：据点夺电 → 热点争夺（Hardpoint）。默认 7v7 + 1 替补，蓝队 vs 红队，纯枪战绝对对称。
+         2026-12-28 新增：大厅竞技对抗可选 5v5 / 6v6 / 7v7（teamSizeOptions 为可选项白名单，teamSize 为缺省值）。 */
       teamSize: 7,
+      teamSizeOptions: [5, 6, 7],
       winScore: 150,                 /* 先到 150 分直接胜 */
       durSec: 480,                   /* 保底 8 分钟；到点分高者胜，平分骤死（下一分获胜） */
       hotspotPool: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
@@ -1886,6 +1888,7 @@
     },
     demolition: {
       teamSize: 7,
+      teamSizeOptions: [5, 6, 7], /* 竞技对抗可选队伍规模（同热点争夺）：5v5 / 6v6 / 7v7 */
       winRounds: 4,
       roundSec: 90,
       prepSec: 6.0,

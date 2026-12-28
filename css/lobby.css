@@ -573,6 +573,10 @@
   grid-template-columns: repeat(2, 1fr);
 }
 
+#pick .modebar.modebar-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 #pick .mode,
 #pick .role {
   display: flex;
@@ -1105,6 +1109,7 @@
   #pick .ai-diff-lbl { width: 54px; flex-basis: 54px; }
   #pick .modebar { grid-template-columns: repeat(2, 1fr); }
   #pick .modebar.modebar-4 { grid-template-columns: repeat(2, 1fr); }
+  #pick .modebar.modebar-3 { grid-template-columns: repeat(3, 1fr); }
   #pick .dlg-inner { grid-template-columns: 68px 1fr; gap: 10px; }
   #pick .dlg-portrait { width: 68px; height: 68px; }
 }

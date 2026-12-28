@@ -298,6 +298,8 @@
   var pickedCoreDur = 90;
   var pickedBrawlFog = 0;
   var pickedExtVis = 1;
+  /* 竞技对抗模式（热点争夺 / 爆破）队伍规模：5v5 / 6v6 / 7v7，仅这两个模式生效 */
+  var pickedTeamSize = 7;
 
   function emitModeEvent(m) {
     try {
@@ -329,6 +331,32 @@
       x.classList.toggle('is-locked', isLockBtn);
       x.classList.toggle('sel', v === want);
     });
+  }
+
+  function syncTeamSizeUI() {
+    var box = $('home-team-size');
+    if (!box) return;
+    var competitive = (pickedMode === 'control' || pickedMode === 'demolition');
+    box.hidden = !competitive;
+    if (!competitive) return;
+    box.querySelectorAll('[data-team-size]').forEach(function (x) {
+      var on = parseInt(x.getAttribute('data-team-size'), 10) === pickedTeamSize;
+      x.classList.toggle('sel', on);
+      x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    try {
+      var ev = typeof CustomEvent === 'function'
+        ? new CustomEvent('sk:teamsize', { detail: { teamSize: pickedTeamSize } })
+        : null;
+      if (ev) window.dispatchEvent(ev);
+    } catch (_) {}
+  }
+
+  function selectTeamSize(el) {
+    var n = parseInt(el.getAttribute('data-team-size'), 10);
+    if (n !== 5 && n !== 6 && n !== 7) return;
+    pickedTeamSize = n;
+    syncTeamSizeUI();
   }
 
   function syncCoreDurUI() {
@@ -388,6 +416,7 @@
     syncArcadeDurUI();
     syncCoreDurUI();
     syncExtVisUI();
+    syncTeamSizeUI();
     if (!silent) emitModeEvent(m);
   }
 
@@ -532,6 +561,11 @@
       window.SKV3.setBrawlFog(md === 'brawl' ? pickedExtVis : pickedBrawlFog);
     }
     var opts = isExtMode(md) ? { vis: (md === 'escape' ? 2 : pickedExtVis) } : undefined;
+    if (opts && (md === 'control' || md === 'demolition')) opts.teamSize = pickedTeamSize;
+    /* 记忆「上次登进游戏」的完整游玩配置（NPC 对话里的「跳过 · 按上次的来」真源） */
+    if ((role === 'human' || role === 'alien') && md && window.SKLastPlay && typeof window.SKLastPlay.save === 'function') {
+      try { window.SKLastPlay.save(md, role); } catch (_) {}
+    }
     if (window.SKV3) window.SKV3.start(role, roster, md, opts);
     setTimeout(function () { apply(); syncSettings(); }, 0);
   }
@@ -561,6 +595,9 @@
     document.querySelectorAll('[data-ext-vis]').forEach(function (el) {
       el.addEventListener('click', function () { selectExtVis(el); });
     });
+    document.querySelectorAll('[data-team-size]').forEach(function (el) {
+      el.addEventListener('click', function () { selectTeamSize(el); });
+    });
     selectGroup(pickedGroup, true);
   }
 
@@ -589,7 +626,7 @@
     return '/api/feedback';
   }
   function getFeedbackMeta() {
-    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V3.1';
+    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V3.5';
     var mode = pickedMode || 'classic';
     var vision = '经典';
     if (mode === 'bio') {
@@ -725,6 +762,158 @@
     document.addEventListener('keydown', onFirstGesture, true);
     document.addEventListener('touchstart', onFirstGesture, true);
   }
+
+  /* ---------------- 上次游玩记忆（NPC 对话「跳过 · 按上次的来」真源） ----------------
+     独立 localStorage 键 sk.lastPlay.v1：每次正常出发（startRole）时落盘一份完整配置快照
+     （模式/身份/队伍规模/视野/时长/敌我 AI 难度）；跳过时按快照还原——统一走 DOM 控件 click，
+     与玩家手动点选走同一套 applyMode / select* / SKSettings.setAiDiff，杜绝两套状态。 */
+  var LAST_PLAY_KEY = 'sk.lastPlay.v1';
+  var LAST_PLAY_MODES = ['trio', 'classic', 'bio', 'brawl', 'expedition', 'control', 'escort', 'demolition'];
+  var LAST_PLAY_MODE_LABELS = {
+    trio: '经典局', classic: '盲鬼局', bio: '生化模式', brawl: '人类守卫核心',
+    expedition: '探险模式', control: '热点争夺', escort: '护送 VIP', demolition: '爆破模式'
+  };
+  var LAST_PLAY_MODE_SEAT = {
+    trio: 'social', classic: 'social',
+    control: 'tactical_pvp', demolition: 'tactical_pvp', escort: 'tactical_pvp',
+    expedition: 'expedition', bio: 'core_bio', brawl: 'core_bio'
+  };
+  var LAST_PLAY_ROLE_LABELS = {
+    control: { human: '蓝队', alien: '红队' },
+    demolition: { human: '蓝队', alien: '红队' },
+    escort: { human: '护卫', alien: '伏击手' },
+    bio: { human: '人类', alien: '僵尸' },
+    brawl: { human: '人类', alien: '内鬼' },
+    trio: { human: '人类', alien: '内鬼' },
+    classic: { human: '人类', alien: '内鬼' }
+  };
+
+  function lastPlayNorm(raw) {
+    var r = (raw && typeof raw === 'object') ? raw : {};
+    var mode = LAST_PLAY_MODES.indexOf(r.mode) >= 0 ? r.mode : 'trio';
+    var role = (r.role === 'alien' && mode !== 'expedition') ? 'alien' : 'human';
+    var ts = parseInt(r.teamSize, 10);
+    if (ts !== 5 && ts !== 6 && ts !== 7) ts = 7;
+    var ev = parseInt(r.extVis, 10);
+    if (ev !== 0 && ev !== 1 && ev !== 2) ev = 1;
+    var bd = parseInt(r.brawlDur, 10);
+    if ([90, 120, 150, 0].indexOf(bd) < 0) bd = 120;
+    var cd = parseInt(r.coreDur, 10);
+    if ([60, 90, 120, 0].indexOf(cd) < 0) cd = 90;
+    var bf = parseInt(r.brawlFog, 10);
+    if (bf !== 0 && bf !== 1 && bf !== 2) bf = 0;
+    return {
+      mode: mode, role: role, teamSize: ts, extVis: ev,
+      brawlDur: bd, coreDur: cd, brawlFog: bf,
+      enemyAiDiff: normAiDiff(r.enemyAiDiff), allyAiDiff: normAiDiff(r.allyAiDiff),
+      at: (typeof r.at === 'number' ? r.at : 0)
+    };
+  }
+
+  function readLastPlay() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(LAST_PLAY_KEY) || 'null');
+      return raw ? lastPlayNorm(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function currentPlaySnapshot() {
+    var mode = pickedMode || 'trio';
+    if (LAST_PLAY_MODES.indexOf(mode) < 0) mode = 'trio';
+    var role = (picked === 'alien' && mode !== 'expedition') ? 'alien' : 'human';
+    return lastPlayNorm({
+      mode: mode, role: role, teamSize: pickedTeamSize,
+      extVis: (mode === 'escape' ? 2 : pickedExtVis),
+      brawlDur: pickedBrawlDur, coreDur: pickedCoreDur, brawlFog: pickedBrawlFog,
+      enemyAiDiff: S.enemyAiDiff, allyAiDiff: S.allyAiDiff, at: Date.now()
+    });
+  }
+
+  function saveLastPlay(modeArg, roleArg) {
+    var snap = currentPlaySnapshot();
+    if (modeArg && LAST_PLAY_MODES.indexOf(modeArg) >= 0) {
+      snap = lastPlayNorm({
+        mode: modeArg,
+        role: (roleArg === 'alien' ? 'alien' : 'human'),
+        teamSize: snap.teamSize, extVis: snap.extVis,
+        brawlDur: snap.brawlDur, coreDur: snap.coreDur, brawlFog: snap.brawlFog,
+        enemyAiDiff: S.enemyAiDiff, allyAiDiff: S.allyAiDiff, at: Date.now()
+      });
+    }
+    try { localStorage.setItem(LAST_PLAY_KEY, JSON.stringify(snap)); } catch (e) {}
+    return snap;
+  }
+
+  function describeLastPlay(snap) {
+    var s = lastPlayNorm(snap);
+    var parts = [LAST_PLAY_MODE_LABELS[s.mode] || s.mode];
+    if (s.mode === 'control' || s.mode === 'demolition') parts.push(s.teamSize + 'v' + s.teamSize);
+    if (s.mode !== 'expedition') {
+      var rl = LAST_PLAY_ROLE_LABELS[s.mode];
+      parts.push((rl && rl[s.role]) || (s.role === 'alien' ? '内鬼' : '人类'));
+    }
+    var visNames = ['明亮版', '正常版', '迷雾版'];
+    if (s.mode === 'bio') {
+      parts.push(s.brawlDur === 0 ? '无尽守卫' : (s.brawlDur + ' 秒'));
+      parts.push(visNames[s.brawlFog] || '正常版');
+    } else if (s.mode === 'brawl') {
+      parts.push(s.coreDur === 0 ? '无尽守卫' : (s.coreDur + ' 秒'));
+      parts.push(visNames[s.extVis] || '正常版');
+    } else if (s.mode !== 'trio' && s.mode !== 'classic') {
+      parts.push(visNames[s.extVis] || '正常版');
+    }
+    if (s.mode !== 'trio' && s.mode !== 'classic') {
+      parts.push('敌方 AI ' + aiDiffLabel(s.enemyAiDiff) + ' / 友方 AI ' + aiDiffLabel(s.allyAiDiff));
+    }
+    return parts.join(' · ');
+  }
+
+  function applyPlaySnapshot(snap) {
+    var s = lastPlayNorm(snap);
+    function pick(sel) { return document.querySelector(sel); }
+    var mBtn = pick('#home-mode [data-mode="' + s.mode + '"]');
+    if (mBtn) mBtn.click();
+    if (s.mode !== 'expedition') {
+      var rBtn = pick('#home-roles [data-role="' + s.role + '"]');
+      if (rBtn && rBtn.style.display !== 'none') rBtn.click();
+    }
+    var tsBtn = pick('#home-team-size [data-team-size="' + s.teamSize + '"]');
+    if (tsBtn) tsBtn.click();
+    var vBtn = pick('#home-ext-vis [data-ext-vis="' + s.extVis + '"]');
+    if (vBtn && !vBtn.disabled) vBtn.click();
+    var bdBtn = pick('[data-brawl-dur="' + s.brawlDur + '"]');
+    if (bdBtn) bdBtn.click();
+    var cdBtn = pick('[data-core-dur="' + s.coreDur + '"]');
+    if (cdBtn) cdBtn.click();
+    var bfBtn = pick('[data-brawl-fog="' + s.brawlFog + '"]');
+    if (bfBtn) bfBtn.click();
+    if (window.SKSettings && typeof SKSettings.setAiDiff === 'function' && typeof SKSettings.get === 'function') {
+      var cur = SKSettings.get();
+      if (cur.enemyAiDiff !== s.enemyAiDiff) SKSettings.setAiDiff('enemy', s.enemyAiDiff);
+      if (cur.allyAiDiff !== s.allyAiDiff) SKSettings.setAiDiff('ally', s.allyAiDiff);
+    }
+    return s;
+  }
+
+  function applyLastPlay() {
+    var had = readLastPlay();
+    var snap = had || lastPlayNorm({ mode: 'trio', role: 'human', enemyAiDiff: S.enemyAiDiff, allyAiDiff: S.allyAiDiff });
+    applyPlaySnapshot(snap);
+    return { snap: snap, fresh: !had, summary: describeLastPlay(snap), seat: LAST_PLAY_MODE_SEAT[snap.mode] || null };
+  }
+
+  window.SKLastPlay = {
+    KEY: LAST_PLAY_KEY,
+    read: readLastPlay,
+    snapshot: currentPlaySnapshot,
+    save: saveLastPlay,
+    apply: applyLastPlay,
+    describe: describeLastPlay,
+    describeCurrent: function () { return describeLastPlay(currentPlaySnapshot()); },
+    describeLast: function () { var s = readLastPlay(); return s ? describeLastPlay(s) : ''; },
+    modeSeat: function (m) { return LAST_PLAY_MODE_SEAT[m] || null; },
+    modes: LAST_PLAY_MODES.slice()
+  };
 
   window.SKFeedback = {
     open: openFeedback,

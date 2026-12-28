@@ -2,7 +2,7 @@
  * SKModes['control'] · 热点争夺（Hotspot / Hardpoint Mode）
  * -------------------------------------------------------------
  * 规则（2026-12-22 用户裁定：据点夺电 → 热点争夺）：
- *   · 7v7 + 1 替补；蓝队 vs 红队（双方同为人类，视野/数值/计分完全对称，双方无刀）。
+ *   · 默认 7v7 + 1 替补（大厅竞技对抗可选 5v5 / 6v6 / 7v7）；蓝队 vs 红队（双方同为人类，视野/数值/计分完全对称，双方无刀）。
  *   · 候选池 7 舱开局抽 4 间、排成一条固定路线（避开"复活舱紧跟"禁令），
  *     整局按 1→2→3→4→1 循环；每个热点 60s；同一时刻只有 1 个激活。
  *   · 纯血计分：热点 = 热点舱内一片手工摆好的"带掩体区域"（多边形，主流做法同 CoD Hardpoint 的
@@ -24,6 +24,21 @@
   'use strict';
 
   if (!global.SKModes) return;
+
+  /* 队伍规模 → 战术分工人数：7v7 沿用 AI_PROFILES 原配比（2 锚点 / 3 前压 / 2 转点）；
+     5v5 / 6v6 等比收缩并保证三角色都有人（5v5 → 2/2/1，6v6 → 2/3/1），不超出参战人数。 */
+  function roleCounts(cfg, prof) {
+    var n = Math.max(2, Math.min(7, (cfg && cfg.teamSize) || 7));
+    var anchorN = prof && prof.anchorCount != null ? prof.anchorCount : 2;
+    var pushN = prof && prof.pushCount != null ? prof.pushCount : 3;
+    var rotN = prof && prof.rotateCount != null ? prof.rotateCount : 2;
+    if (n < 7) {
+      rotN = Math.max(1, n - 5);
+      anchorN = Math.max(1, Math.min(anchorN, n - rotN - 1));
+      pushN = Math.max(1, Math.min(pushN, n - anchorN - rotN));
+    }
+    return { anchorN: anchorN, pushN: pushN, rotN: rotN };
+  }
 
   function getCfg(ctx) {
     var src = (ctx && ctx.cfg) ||
@@ -948,8 +963,9 @@
         _rk0++;
       }
       var _prof0 = global.SKBotBase ? global.SKBotBase.profile('control', a.alien ? 'alien' : 'human') : {};
-      var _an0 = _prof0.anchorCount != null ? _prof0.anchorCount : 2;
-      var _pu0 = _prof0.pushCount != null ? _prof0.pushCount : 3;
+      var _rc0 = roleCounts(cfg, _prof0);
+      var _an0 = _rc0.anchorN;
+      var _pu0 = _rc0.pushN;
       a._ctrlRole = _rk0 < _an0 ? 'anchor' : (_rk0 < _an0 + _pu0 ? 'push' : 'rotate');
       resetCombatStats(ctx, a, cfg, true);
     }
@@ -1078,7 +1094,7 @@
 
     if (!G.simMode && ctx.banner) {
       /* 路线 4 个舱名放进顶部胶囊按序显示；横幅只留短句，避免超宽溢出 */
-      ctx.banner('热点争夺 7v7 · 准备 ' + Math.round(cfg.openPrepSec != null ? cfg.openPrepSec : 3) + 's · 先达 ' + cfg.winScore + ' 分 · 首点 ' + points[0].name, 4.0);
+      ctx.banner('热点争夺 ' + teamSize + 'v' + teamSize + ' · 准备 ' + Math.round(cfg.openPrepSec != null ? cfg.openPrepSec : 3) + 's · 先达 ' + cfg.winScore + ' 分 · 首点 ' + points[0].name, 4.0);
     }
     syncLoadoutBar(ctx);
   }
@@ -1407,6 +1423,10 @@
     if (!forced && Math.random() >= (F.chance != null ? F.chance : 0.68)) return false;
     var minN = F.minCount != null ? F.minCount : 1;
     var maxN = F.maxCount != null ? F.maxCount : 3;
+    /* 绕后只从 push 位抽人：5v5 / 6v6 时 push 位少于 maxCount，按当前队伍规模收敛上限 */
+    var _profF = (global.SKBotBase && typeof SKBotBase.profile === 'function') ? SKBotBase.profile('control', 'human') : null;
+    var _rcF = roleCounts(cfg, _profF);
+    if (maxN > _rcF.pushN) maxN = _rcF.pushN;
     if (maxN < minN) maxN = minN;
     /* 随机 1..3 等概率：1 + floor(rand * (max-min+1))，绝不直接取 maxN */
     var K = minN + Math.floor(Math.random() * (maxN - minN + 1));
@@ -1682,9 +1702,10 @@
     }
     var myTeam = a.alien ? 'alien' : 'human';
     var rank = teamSlotRank(G, a);
-    var anchorN = prof.anchorCount != null ? prof.anchorCount : 2;
-    var pushN = prof.pushCount != null ? prof.pushCount : 3;
-    var rotN = prof.rotateCount != null ? prof.rotateCount : 2;
+    var rc = roleCounts(cfg, prof);
+    var anchorN = rc.anchorN;
+    var pushN = rc.pushN;
+    var rotN = rc.rotN;
     var rotLead = prof.rotateLeadSec != null ? prof.rotateLeadSec : 14;
     var ownedByMe = (hot.controller === myTeam && !hot.contested);
     var spT = st.spawnTactics && st.spawnTactics[myTeam];
