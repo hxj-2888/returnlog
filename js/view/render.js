@@ -2391,7 +2391,8 @@
           const rfw=(_r4Im.naturalWidth||1536)/rCols, rfh=(_r4Im.naturalHeight||1024)/rRows;
           const angHold=_isRifleShot
             ?(a.act.ang!=null?a.act.ang:dirAng(a))
-            :(a.moving?dirAng(a):(a.aim!=null?a.aim:dirAng(a)));
+            :(a._ads?(a===me&&!G.spectMode&&G.aimX!=null?Math.atan2(G.aimY-a.y,G.aimX-a.x):(a.aim!=null?a.aim:dirAng(a)))
+              :(a.moving?dirAng(a):(a.aim!=null?a.aim:dirAng(a))));
           /* CREW_RIFLE_4DIR 固定为 4 行：Row 0=down, Row 1=up, Row 2=left, Row 3=right（不复用 5 行行走图的 ROW 表） */
           const _rc=Math.cos(angHold), _rs=Math.sin(angHold);
           const safeRow=(Math.abs(_rc)>=Math.abs(_rs))?(_rc<0?2:3):(_rs>0?0:1);
@@ -2401,9 +2402,82 @@
             rFr=2+Math.min(4,Math.floor(p*5)); /* 开火瞬间：第 2..6 帧（枪口焰+后坐+复位） */
           }
           const rw=1.36*VIEW.s, rh=rw*(rfh/rfw);
-          const walkBob=(!_isRifleShot&&a.moving)?Math.abs(Math.sin(T*7*Math.PI/2))*0.03*VIEW.s:0;
-          const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0)-walkBob;
-          ctx.drawImage(_r4Im, rFr*rfw, safeRow*rfh, rfw, rfh, footX-rw*0.5, footY-rh*0.90, rw, rh);
+          const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0);
+          const _stridePhase=a.moving?(T*(a._ads?8.2:10.5)+a.i*1.7):0;
+          const _strideAmt=a.moving?Math.abs(Math.sin(_stridePhase)):0;
+          const srcX=rFr*rfw, srcY=safeRow*rfh;
+          const drawRiflePose=function(targetCtx, bx, by, bw, bh){
+            if(a.moving){
+              /* 边走边持枪/开枪：基于同一精灵表精确腰线与腿缝的真双腿迈步动画（零色差、零断手） */
+              const mAng=dirAng(a);
+              const dotMA=Math.cos(mAng)*_rc+Math.sin(mAng)*_rs;
+              const phaseDir=(dotMA<-0.2)?-1:1; /* 倒退架枪时腿部自然向后迈步 */
+              const phase=T*(a._ads?8.2:10.5)*phaseDir+a.i*1.7;
+              const s1=Math.sin(phase), s2=-s1;
+              const waistFrac=148/256, ovFrac=6/256;
+              const splitFracs=[89/192,85/192,95/192,90/192];
+              const sxFrac=splitFracs[safeRow]||0.47;
+              const legSyFrac=waistFrac-ovFrac, legShFrac=1-legSyFrac;
+              const sLegY=srcY+rfh*legSyFrac, sLegH=rfh*legShFrac;
+              const dLegY=by+bh*legSyFrac, dLegH=bh*legShFrac;
+              const sLeftW=rfw*sxFrac, sRightW=rfw*(1-sxFrac);
+              const dLeftW=bw*sxFrac, dRightW=bw*(1-sxFrac);
+              if(safeRow===0||safeRow===1){
+                /* 正面/背面：双腿交替抬脚迈步 */
+                const lLift=Math.max(0,s1), rLift=Math.max(0,s2);
+                const lH=dLegH*(1-0.16*lLift), rH=dLegH*(1-0.16*rLift);
+                targetCtx.drawImage(_r4Im, srcX, sLegY, sLeftW, sLegH, bx-0.010*bw*lLift, dLegY-0.020*bh*lLift, dLeftW, lH);
+                targetCtx.drawImage(_r4Im, srcX+sLeftW, sLegY, sRightW, sLegH, bx+dLeftW+0.010*bw*rLift, dLegY-0.020*bh*rLift, dRightW, rH);
+              }else{
+                /* 左侧/右侧：以髋关节为轴的双腿前后自然摆动迈步 */
+                const pivX=bx+dLeftW, pivY=by+bh*(waistFrac+4/256);
+                const swing=s1*0.38; /* ±21.8° 自然步幅 */
+                targetCtx.save();
+                targetCtx.translate(pivX,pivY);targetCtx.rotate(swing);
+                targetCtx.drawImage(_r4Im, srcX, sLegY, sLeftW, sLegH, -dLeftW, dLegY-pivY, dLeftW, dLegH);
+                targetCtx.restore();
+                targetCtx.save();
+                targetCtx.translate(pivX,pivY);targetCtx.rotate(-swing);
+                targetCtx.drawImage(_r4Im, srcX+sLeftW, sLegY, sRightW, sLegH, 0, dLegY-pivY, dRightW, dLegH);
+                targetCtx.restore();
+              }
+              /* 上半身（含头、双臂、步枪与枪口焰）随步态微幅起伏并严密覆盖髋部衔接线 */
+              const upHFrac=waistFrac+2/256;
+              const bob=-Math.abs(s1)*0.016*bh;
+              targetCtx.drawImage(_r4Im, srcX, srcY, rfw, rfh*upHFrac, bx, by+bob, bw, bh*upHFrac);
+            }else{
+              targetCtx.drawImage(_r4Im, srcX, srcY, rfw, rfh, bx, by, bw, bh);
+            }
+          };
+          /* 局部火池暖光探针：靠近燃烧弹时人物下半身泛出自然火光反光 */
+          let _fireGlow=0;
+          const _fPools=G.modeState&&G.modeState.firePools;
+          if(_fPools&&_fPools.length){
+            for(let fi=0;fi<_fPools.length;fi++){
+              const fp=_fPools[fi];
+              if(!fp||(fp.t!=null&&fp.t<=0))continue;
+              const fd=Math.hypot(ax-fp.x,ay-fp.y);
+              if(fd<4.8){_fireGlow=Math.max(_fireGlow,1-fd/4.8);}
+            }
+          }
+          if(global.SKPbrLight&&SKPbrLight.drawVolumetricCustom){
+            const isBo=!!(G.sab&&G.sab.kind==='blackout');
+            const aRoom=M.rooms&&M.rooms.find(r=>ax>=r.rect[0]&&ax<=r.rect[0]+r.rect[2]&&ay>=r.rect[1]&&ay<=r.rect[1]+r.rect[3]);
+            const isDarkCell=isBo||(aRoom&&G.lit&&!G.lit[aRoom.id]);
+            const flObj=(me&&me.alive&&!me.downed&&a!==me)?{x:_rx(me),y:_ry(me),ang:(me.aim!=null?me.aim:0),range:10.5,span:0.82}:null;
+            SKPbrLight.drawVolumetricCustom(ctx,function(lctx,lw,lh){
+              drawRiflePose(lctx,0,0,lw,lh);
+            },footX,footY,rw,rh,{
+              scale:VIEW.s, srcW:rfw, srcH:rfh, wx:ax, wy:ay,
+              mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
+              stride:_strideAmt, footFrac:0.90, shadowFootFrac:0.92,
+              aoRadius:_agentR*1.08*VIEW.s, shadowAlpha:0.54, fireGlow:_fireGlow,
+              hitFlash:(a._hitFlashT>0?Math.min(1,a._hitFlashT/0.14):0)
+            });
+          }else{
+            const dx=footX-rw*0.5, dy=footY-rh*0.90;
+            drawRiflePose(ctx,dx,dy,rw,rh);
+          }
         }else if(ready(im)){
           const ch=(im.naturalHeight||800)/5;
           const colsEst=Math.round((im.naturalWidth||384)/(ch*0.6));

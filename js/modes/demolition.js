@@ -995,38 +995,55 @@
       }
     }
 
-    /* 2. 合法视线索敌（遵守墙体/暗舱/烟雾遮蔽） */
+    /* 2. 合法视线索敌（遵守墙体/暗舱/烟雾遮蔽；支持中远程 12.5~19 格发现与主动访问） */
     var inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
-    var fireRange = inDark ? (prof.fireRangeDark || 5.2) : (prof.fireRangeLit || 8.2);
+    var fireRange = inDark ? (prof.fireRangeDark || 6.5) : (prof.fireRangeLit || 12.5);
+    var awareRange = inDark ? (prof.awareRangeDark || 10.5) : (prof.awareRangeLit || 19.0);
+    var rangedMax = inDark ? 9.5 : (prof.rangedSuppressMax || 16.5);
     var res = B
-      ? B.findNearestEnemy(ctx, a, fireRange, function (b) { return isAliveActive(b) && b.alien !== a.alien; })
+      ? B.findNearestEnemy(ctx, a, awareRange, function (b) { return isAliveActive(b) && b.alien !== a.alien; })
       : { tgt: null, dist: 1e9 };
-    var tgt = res.tgt;
-    var bd = res.dist;
+    var tgt = (res.tgt && res.dist <= fireRange) ? res.tgt : null;
+    var bd = tgt ? res.dist : 1e9;
+    var rangedTgt = (!tgt && res.tgt) ? res.tgt : null;
+    var rangedDist = rangedTgt ? res.dist : 1e9;
 
-    /* 情报联动：防守方发现敌人后立即通报最近包点进入警戒态 */
-    if (tgt && !atk && !st.defAlertSite) {
-      var nearSite = findSiteAt(st.sites, tgt.x, tgt.y, 6.5);
+    /* 情报联动：防守方发现近处或远程敌人后立即通报最近包点进入警戒态 */
+    var seenEnemy = tgt || rangedTgt;
+    if (seenEnemy && !atk && !st.defAlertSite) {
+      var nearSite = findSiteAt(st.sites, seenEnemy.x, seenEnemy.y, 7.5);
       if (nearSite) st.defAlertSite = nearSite.key;
     }
 
-    /* 3. SKBotBase 通用武器经济/切枪/换弹掩体/精准射击 */
+    /* 3. SKBotBase 通用武器经济/切枪/换弹掩体/精准射击（含远程点射压制） */
     if (B && B.tickWeaponEconAI) {
-      B.tickWeaponEconAI(ctx, a, dt, tgt, bd, { allowBuy: false });
+      B.tickWeaponEconAI(ctx, a, dt, seenEnemy, seenEnemy ? res.dist : 1e9, { allowBuy: false });
     }
     if (B && B.manageWeaponState) {
-      B.manageWeaponState(ctx, a, tgt, bd);
+      B.manageWeaponState(ctx, a, seenEnemy, seenEnemy ? res.dist : 1e9);
     }
     if (B && B.handleReloadOrLowAmmo) {
-      var reloadState = B.handleReloadOrLowAmmo(ctx, a, dt, tgt, bd);
+      var reloadState = B.handleReloadOrLowAmmo(ctx, a, dt, seenEnemy, seenEnemy ? res.dist : 1e9);
       if (reloadState === 'reload_cover') return true;
     }
     if (tgt && B && B.engage) {
       B.engage(ctx, a, tgt, bd, {
         allowKnife: false,
         fireRange: fireRange,
-        fireCD: prof.fireCD || 0.44
+        rangedMax: rangedMax,
+        fireCD: prof.fireCD || 0.45
       });
+    } else if (rangedTgt && B && B.engage) {
+      /* 远程目击敌人（12.5~19 格）：立刻朝向目标，在有效步枪压制距离内点射压制 */
+      B.updateFacing(a, rangedTgt.x, rangedTgt.y);
+      if (rangedDist <= rangedMax) {
+        B.engage(ctx, a, rangedTgt, rangedDist, {
+          allowKnife: false,
+          fireRange: fireRange,
+          rangedMax: rangedMax,
+          fireCD: prof.fireCD || 0.45
+        });
+      }
     }
 
     /* 4. 战术投掷物（烟雾灭火 / 手雷清点 / 燃烧弹封路 / 烟雾掩护下包拆包） */
@@ -1087,19 +1104,41 @@
       }
     }
 
-    /* 7. 中距离主动寻敌拉枪（不扎堆在包点旁边干等！） */
-    var huntRes = (!tgt && !isPlantingNow && !isDefusingNow && B)
-      ? B.findNearestEnemy(ctx, a, 15.5, function (b) { return isAliveActive(b) && b.alien !== a.alien; })
-      : { tgt: null, dist: 1e9 };
-    var shouldHunt = !!(huntRes.tgt && (
-      (atk && bomb.carrier !== a.i && bomb.state !== 'dropped') ||
-      (!atk && bomb.state !== 'planted' && (a._demoDefRole === 2 || huntRes.dist <= 9.5))
-    ));
-    if (shouldHunt) {
-      var hTgt = huntRes.tgt;
-      if (!isInEnemyFire(st, a, hTgt.x, hTgt.y, 0.4)) {
-        B.pathTo(ctx, a, hTgt.x, hTgt.y, 0.45);
-        stepMoveSafe(ctx, a, dt, spd, hTgt.x, hTgt.y);
+    /* 7. 远程敌人主动访问与受击记忆反制（不再对 9~19 格远程敌人视而不见或挨远枪发呆） */
+    if (!tgt && !isPlantingNow && !isDefusingNow && B) {
+      var recentThreat = B.getRecentThreat ? B.getRecentThreat(a, st.liveElapsed || 0, 4.5) : null;
+      var visitTarget = null;
+      if (rangedTgt) {
+        /* 视野内已发现远程敌人：除非自己是正准备下包的带包手且已临近包点，否则主动推进访问拉近有效射程 */
+        var skipForPlant = (atk && bomb.state === 'carried' && bomb.carrier === a.i && Math.hypot(a.x - st.sites[st.atkTargetIdx % st.sites.length].x, a.y - st.sites[st.atkTargetIdx % st.sites.length].y) < 7.0);
+        if (!skipForPlant) {
+          /* 若远程敌人超过 12 格且自己带烟雾弹，先朝视线中段封烟掩护前压 */
+          var bagR = a._throwBag || {};
+          if (a._demoNadeCD <= 0 && rangedDist > 12.0 && (bagR.smoke | 0) > 0) {
+            launchThrow(ctx, a, 'smoke', (a.x + rangedTgt.x) * 0.5, (a.y + rangedTgt.y) * 0.5);
+            a._demoNadeCD = 5.5;
+          }
+          visitTarget = { x: rangedTgt.x, y: rangedTgt.y };
+        }
+      } else if (recentThreat) {
+        /* 刚遭到远程偷枪：4.5 秒内转头警戒并借掩体前压访问偷枪方位 */
+        var dThreat = Math.hypot(recentThreat.x - a.x, recentThreat.y - a.y);
+        if (dThreat > 1.8 && dThreat <= 24.0) {
+          B.updateFacing(a, recentThreat.x, recentThreat.y);
+          visitTarget = { x: recentThreat.x, y: recentThreat.y };
+        }
+      }
+      if (visitTarget && !isInEnemyFire(st, a, visitTarget.x, visitTarget.y, 0.45)) {
+        /* 优先选取朝向远程敌人的侧翼掩体推进点，避免纯直线冲锋白给 */
+        var advSpot = (B.pickCoverPeekSpot && rangedTgt)
+          ? B.pickCoverPeekSpot(ctx, a, rangedTgt, null, 6.2)
+          : null;
+        var goX = (advSpot && Math.hypot(advSpot.x - visitTarget.x, advSpot.y - visitTarget.y) < Math.hypot(a.x - visitTarget.x, a.y - visitTarget.y) - 0.5)
+          ? advSpot.x : visitTarget.x;
+        var goY = (advSpot && Math.hypot(advSpot.x - visitTarget.x, advSpot.y - visitTarget.y) < Math.hypot(a.x - visitTarget.x, a.y - visitTarget.y) - 0.5)
+          ? advSpot.y : visitTarget.y;
+        B.pathTo(ctx, a, goX, goY, 0.42);
+        stepMoveSafe(ctx, a, dt, spd, goX, goY);
         return true;
       }
     }
@@ -1570,6 +1609,20 @@
     }
   }
 
+  function onBulletHit(ctx, shooter, victim) {
+    var G = ctx && ctx.G;
+    var st = G && G.modeState;
+    if (st && shooter && victim && shooter.alien !== victim.alien) {
+      var B = global.SKBotBase;
+      if (B && B.recordHitThreat) B.recordHitThreat(victim, shooter, st.liveElapsed || 0);
+      if (!isAttacker(st, victim) && !st.defAlertSite) {
+        var nearSite = findSiteAt(st.sites, shooter.x, shooter.y, 8.5);
+        if (nearSite) st.defAlertSite = nearSite.key;
+      }
+    }
+    return false;
+  }
+
   global.SKModes.register('demolition', {
     id: 'demolition',
     name: '爆破模式',
@@ -1577,6 +1630,7 @@
     init: init,
     tick: tick,
     aiTick: aiTick,
+    onBulletHit: onBulletHit,
     onKill: onKill,
     onSlotKey: onSlotKey,
     onPrimaryDown: onPrimaryDown,

@@ -609,7 +609,8 @@
         }
         return 'reload';
       }
-      if (ws.canFire && dist <= fireRange && (a._aiFireCD || 0) <= 0 && ctx.fireShot) {
+      var rangedMax = (opts.rangedMax != null) ? opts.rangedMax : Math.max(fireRange, ws.slot === 1 ? 16.5 : 11.5);
+      if (ws.canFire && dist <= rangedMax && (a._aiFireCD || 0) <= 0 && ctx.fireShot) {
         if (blockedByCover) {
           /* 弹道被走廊 OBB 掩体或实体掩体遮挡：禁止对墙空射打空 20 发弹匣，先向开放侧探头 */
           var peekR = computePeekSpot(ctx, a, tgt.x, tgt.y);
@@ -619,7 +620,8 @@
           }
           return 'none';
         }
-        a._aiFireCD = ws.fireInterval;
+        /* 超出常规射程的远程目标：采用可控点射节奏压制（避免连发散布浪费弹药） */
+        a._aiFireCD = dist > fireRange ? (ws.fireInterval * 1.55) : ws.fireInterval;
         ctx.fireShot(a, tgt);
         return 'shot';
       }
@@ -881,6 +883,25 @@
     return best;
   }
 
+  /* 受击远程威胁记忆：记录偷枪者最后位置，供 AI 在 4.5s 内转头反击或前压访问 */
+  function recordHitThreat(victim, shooter, nowSec) {
+    if (!victim || !shooter || victim === shooter) return;
+    victim._lastThreat = {
+      id: shooter.i,
+      x: shooter.x,
+      y: shooter.y,
+      t: nowSec != null ? nowSec : 0
+    };
+  }
+
+  function getRecentThreat(a, nowSec, maxAgeSec) {
+    if (!a || !a._lastThreat) return null;
+    var lim = maxAgeSec != null ? maxAgeSec : 4.5;
+    var age = (nowSec != null ? nowSec : 0) - (a._lastThreat.t || 0);
+    if (age < 0 || age > lim) return null;
+    return a._lastThreat;
+  }
+
   global.SKBotBase = {
     profile: profile,
     inDarkRoom: inDarkRoom,
@@ -909,6 +930,8 @@
     tickWeaponEconAI: tickWeaponEconAI,
     manageWeaponState: manageWeaponState,
     findNearestAmmoPack: findNearestAmmoPack,
-    handleReloadOrLowAmmo: handleReloadOrLowAmmo
+    handleReloadOrLowAmmo: handleReloadOrLowAmmo,
+    recordHitThreat: recordHitThreat,
+    getRecentThreat: getRecentThreat
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,9 +1,9 @@
 {
   "name": "returnlog",
   "displayName": "新返航录",
-  "version": "3.0.0",
-  "gameVersion": "返航录V3.0",
-  "description": "《新返航录》2.5D 正式版 V3.0——15 人太空船社会推理与实时生存对抗网页游戏（三人协同/经典盲鬼/人鬼大战/生化模式/热点争夺/护送 VIP/爆破模式/探险模式，14 人自主认知 AI，零依赖前端，file:// 双击即玩）",
+  "version": "3.1.0",
+  "gameVersion": "返航录V3.1",
+  "description": "《新返航录》2.5D 正式版 V3.1——15 人太空船社会推理与实时生存对抗网页游戏（三人协同/经典盲鬼/人鬼大战/生化模式/热点争夺/护送 VIP/爆破模式/探险模式，14 人自主认知 AI，零依赖前端，file:// 双击即玩）",
   "author": "hxj-2888",
   "license": "MIT",
   "private": true,

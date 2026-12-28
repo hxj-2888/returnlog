@@ -162,26 +162,35 @@
     }
 
     if (!best) {
-      /* 暗舱无光源且未被手电照射：无虚空长影，仅保留贴地柔和接触暗影 */
+      /* 暗舱无光源且未被手电照射：无虚空长影；亮区走廊/舱室过渡带保留极柔和顶棚微斜落地影，杜绝纸片感 */
+      if (opts.isDark || opts.isBlackout) {
+        return {
+          hasCast: false,
+          dirX: 0.18, dirY: 0.92, lenRatio: 0,
+          r: 115, g: 150, b: 195,
+          intensity: 0.08,
+          isDark: true
+        };
+      }
       return {
-        hasCast: false,
-        dirX: 0, dirY: 0, lenRatio: 0,
-        r: 120, g: 155, b: 195,
-        intensity: opts.isDark ? 0.08 : 0.25,
-        isDark: !!opts.isDark
+        hasCast: true,
+        dirX: 0.22, dirY: 0.88, lenRatio: 0.22,
+        r: 165, g: 208, b: 242,
+        intensity: 0.36,
+        isDark: false
       };
     }
 
     var d = Math.max(0.001, best.dist);
     var dirX = best.dx / d;
     var dirY = best.dy / d;
-    /* 几何投影长度：dist / lightHeight，站在光源正下方几乎无长影，远离光源自然拉长 */
-    var lenRatio = Math.max(0.06, Math.min(0.68, best.dist / (best.lz * 1.55)));
+    /* 几何投影长度：dist / lightHeight，站在光源正下方保留 0.14 柔和短影，远离光源自然拉长 */
+    var lenRatio = Math.max(0.14, Math.min(0.72, best.dist / (best.lz * 1.48)));
     return {
-      hasCast: best.dist > 0.45 && best.intensity > 0.08,
-      dirX: dirX,
-      dirY: dirY,
-      lenRatio: lenRatio,
+      hasCast: best.intensity > 0.08,
+      dirX: best.dist > 0.28 ? dirX : 0.20,
+      dirY: best.dist > 0.28 ? dirY : 0.88,
+      lenRatio: best.dist > 0.28 ? lenRatio : 0.16,
       r: best.r,
       g: best.g,
       b: best.b,
@@ -190,51 +199,88 @@
     };
   }
 
-  /* 1. 物理多光源实时投影 + 贴地 Contact AO + 超清角色受光立体绘制 */
-  function drawVolumetricCrew(ctx, im, col, row, footX, footY, w, h, opts) {
-    if (!im || !im.complete || !im.naturalWidth) return;
+  /* 通用物理多光源体积合成内核（支持单帧精灵与持枪迈步组合精灵，零 getImageData） */
+  function renderVolumetric(ctx, drawSourceFn, footX, footY, w, h, fw, fh, opts) {
     opts = opts || {};
     var s = opts.scale || 36;
     var bob = opts.bob || 0;
     var stride = opts.stride || 0;
     var alpha = opts.alpha != null ? opts.alpha : 1;
-    var cols = opts.cols || 4;
-    var fw = im.naturalWidth / cols, fh = im.naturalHeight / 5;
+    var footFrac = opts.footFrac != null ? opts.footFrac : 0.86;
+    var shadowFootFrac = opts.shadowFootFrac != null ? opts.shadowFootFrac : (footFrac + 0.02);
 
     var L = resolvePhysicalLight(opts);
     var bufs = ensureBufs(w, h, fw, fh);
 
-    /* ---- A. 超清离屏角色本体 + 沿真实光线方向的受光面/背光面（零发糊、零地板溢出） ---- */
+    /* ---- A. 超清离屏角色本体 + 物理环境光融合（背光压暗 + 色温高光 + 脚底甲板环境遮蔽 + 火光反光） ---- */
     _litCtx.clearRect(0, 0, bufs.litW, bufs.litH);
     _litCtx.globalCompositeOperation = 'source-over';
-    _litCtx.drawImage(im, col * fw, row * fh, fw, fh, 0, 0, bufs.litW, bufs.litH);
+    drawSourceFn(_litCtx, bufs.litW, bufs.litH);
+
+    /* 先用原始角色轮廓生成阴影缓冲（避免把受击白闪或光效混入投影） */
+    if (L.hasCast) {
+      _shCtx.clearRect(0, 0, bufs.shW, bufs.shH);
+      _shCtx.globalCompositeOperation = 'source-over';
+      _shCtx.drawImage(_litC, 0, 0, bufs.litW, bufs.litH, 0, 0, bufs.shW, bufs.shH);
+      _shCtx.globalCompositeOperation = 'source-in';
+      _shCtx.fillStyle = '#030711';
+      _shCtx.fillRect(0, 0, bufs.shW, bufs.shH);
+      _shCtx.globalCompositeOperation = 'destination-in';
+      var fadeG = _shCtx.createLinearGradient(0, bufs.shH * 0.96, 0, bufs.shH * 0.04);
+      fadeG.addColorStop(0, 'rgba(0,0,0,0.94)');
+      fadeG.addColorStop(0.52, 'rgba(0,0,0,0.54)');
+      fadeG.addColorStop(1, 'rgba(0,0,0,0.06)');
+      _shCtx.fillStyle = fadeG;
+      _shCtx.fillRect(0, 0, bufs.shW, bufs.shH);
+      _shCtx.globalCompositeOperation = 'source-over';
+    }
 
     _litCtx.globalCompositeOperation = 'source-atop';
     /* 入射光方向：从光源指向角色的对侧 (-dirX, -dirY) 是受光面，(+dirX, +dirY) 是背光面 */
     var lx0 = bufs.litW * (0.5 - L.dirX * 0.45);
-    var ly0 = bufs.litH * (0.38 - L.dirY * 0.34);
+    var ly0 = bufs.litH * (0.36 - L.dirY * 0.34);
     var lx1 = bufs.litW * (0.5 + L.dirX * 0.50);
-    var ly1 = bufs.litH * (0.62 + L.dirY * 0.38);
+    var ly1 = bufs.litH * (0.64 + L.dirY * 0.38);
 
-    /* A1. 背光侧自然压暗（随真实光源方向旋转，不再永远压右下角） */
-    var darkAmt = L.isDark ? 0.36 : (0.14 + 0.18 * L.intensity);
+    /* A1. 背光侧自然压暗（随真实光源方向旋转，融入暗调科幻船舱） */
+    var darkAmt = L.isDark ? 0.40 : (0.16 + 0.20 * L.intensity);
     var shadeG = _litCtx.createLinearGradient(lx0, ly0, lx1, ly1);
     shadeG.addColorStop(0, 'rgba(255,255,255,0)');
-    shadeG.addColorStop(0.55, 'rgba(10,18,32,' + (darkAmt * 0.40).toFixed(3) + ')');
-    shadeG.addColorStop(1, 'rgba(6,12,24,' + darkAmt.toFixed(3) + ')');
+    shadeG.addColorStop(0.52, 'rgba(8,16,30,' + (darkAmt * 0.44).toFixed(3) + ')');
+    shadeG.addColorStop(1, 'rgba(5,10,22,' + darkAmt.toFixed(3) + ')');
     _litCtx.fillStyle = shadeG;
     _litCtx.fillRect(0, 0, bufs.litW, bufs.litH);
 
-    /* A2. 朝向实际光源一侧的真实色温受光边缘（全息台青白 / 引擎暖橙 / 生态翠绿 / 手电暖白） */
+    /* A1.5 脚底甲板环境遮蔽（Foot Grounding AO）：消除鞋底像亮贴纸浮在暗地板上的边界割裂感 */
+    var footAoG = _litCtx.createLinearGradient(0, bufs.litH, 0, bufs.litH * 0.72);
+    footAoG.addColorStop(0, 'rgba(4,9,18,' + (L.isDark ? '0.46' : '0.32') + ')');
+    footAoG.addColorStop(0.55, 'rgba(6,13,24,' + (L.isDark ? '0.20' : '0.13') + ')');
+    footAoG.addColorStop(1, 'rgba(6,13,24,0)');
+    _litCtx.fillStyle = footAoG;
+    _litCtx.fillRect(0, bufs.litH * 0.70, bufs.litW, bufs.litH * 0.30);
+
+    /* A2. 朝向实际光源一侧的真实色温受光边缘（全息台青白 / 引擎暖橙 / 生态翠绿 / 走廊冷蓝 / 手电暖白） */
     if (L.intensity > 0.12) {
-      var rimAmt = Math.min(0.28, 0.24 * L.intensity);
-      var rimG = _litCtx.createRadialGradient(lx0, ly0, bufs.litW * 0.04, lx0, ly0, bufs.litW * 0.65);
+      var rimAmt = Math.min(0.30, 0.25 * L.intensity);
+      var rimG = _litCtx.createRadialGradient(lx0, ly0, bufs.litW * 0.04, lx0, ly0, bufs.litW * 0.68);
       rimG.addColorStop(0, 'rgba(' + L.r + ',' + L.g + ',' + L.b + ',' + rimAmt.toFixed(3) + ')');
-      rimG.addColorStop(0.55, 'rgba(' + L.r + ',' + L.g + ',' + L.b + ',' + (rimAmt * 0.32).toFixed(3) + ')');
+      rimG.addColorStop(0.55, 'rgba(' + L.r + ',' + L.g + ',' + L.b + ',' + (rimAmt * 0.34).toFixed(3) + ')');
       rimG.addColorStop(1, 'rgba(0,0,0,0)');
       _litCtx.fillStyle = rimG;
       _litCtx.fillRect(0, 0, bufs.litW, bufs.litH);
     }
+
+    /* A2.5 局部火池/爆炸暖光下照反光（靠近燃烧弹时下半身自然泛出暖橙火光） */
+    var fireGlow = Math.max(0, Math.min(1, opts.fireGlow || 0));
+    if (fireGlow > 0.05) {
+      var fg = _litCtx.createLinearGradient(0, bufs.litH, 0, bufs.litH * 0.35);
+      fg.addColorStop(0, 'rgba(255,132,48,' + (0.38 * fireGlow).toFixed(3) + ')');
+      fg.addColorStop(0.55, 'rgba(255,96,32,' + (0.14 * fireGlow).toFixed(3) + ')');
+      fg.addColorStop(1, 'rgba(255,80,20,0)');
+      _litCtx.fillStyle = fg;
+      _litCtx.fillRect(0, bufs.litH * 0.35, bufs.litW, bufs.litH * 0.65);
+    }
+
     /* A3. 受击瞬间纯白闪光（source-atop 零 getImageData，100% file:// 安全） */
     var hitFlash = Math.max(0, Math.min(1, opts.hitFlash || 0));
     if (hitFlash > 0) {
@@ -248,54 +294,54 @@
 
     /* ---- 1. 物理方向人形轮廓投射阴影（严格背离实际光源！光源在下则影在上，光源在左则影在右） ---- */
     if (L.hasCast) {
-      _shCtx.clearRect(0, 0, bufs.shW, bufs.shH);
-      _shCtx.globalCompositeOperation = 'source-over';
-      _shCtx.drawImage(im, col * fw, row * fh, fw, fh, 0, 0, bufs.shW, bufs.shH);
-      _shCtx.globalCompositeOperation = 'source-in';
-      _shCtx.fillStyle = '#040812';
-      _shCtx.fillRect(0, 0, bufs.shW, bufs.shH);
-      _shCtx.globalCompositeOperation = 'destination-in';
-      var fadeG = _shCtx.createLinearGradient(0, bufs.shH * 0.94, 0, bufs.shH * 0.05);
-      fadeG.addColorStop(0, 'rgba(0,0,0,0.92)');
-      fadeG.addColorStop(0.55, 'rgba(0,0,0,0.52)');
-      fadeG.addColorStop(1, 'rgba(0,0,0,0.08)');
-      _shCtx.fillStyle = fadeG;
-      _shCtx.fillRect(0, 0, bufs.shW, bufs.shH);
-      _shCtx.globalCompositeOperation = 'source-over';
-
-      /* 精确 2D 投影变换：将角色头顶 (0, -h) 映射到脚底背光方向的 (dirX * lenPx, dirY * lenPx) */
       var lenPx = h * L.lenRatio;
       var c = -(L.dirX * lenPx) / h;
       var d = -(L.dirY * lenPx) / h;
-      /* 防止纯水平横拉时纵深厚度压扁成 0px 细线 */
-      if (Math.abs(d) < 0.16) d = (L.dirY >= 0 ? -0.16 : 0.16);
+      if (Math.abs(d) < 0.18) d = (L.dirY >= 0 ? -0.18 : 0.18);
 
-      var castAlpha = Math.min(0.52, (opts.shadowAlpha || 0.48) * (0.38 + 0.62 * L.intensity));
+      var castAlpha = Math.min(0.58, (opts.shadowAlpha || 0.52) * (0.42 + 0.58 * L.intensity));
       ctx.save();
       ctx.globalAlpha = alpha * castAlpha;
       ctx.translate(footX, footY + 0.02 * s);
       ctx.transform(1, 0, c, d, 0, 0);
-      if (ctx.filter !== undefined) ctx.filter = 'blur(1.4px)';
-      ctx.drawImage(_shC, 0, 0, bufs.shW, bufs.shH, -w * 0.5, -h * 0.88, w, h);
+      if (ctx.filter !== undefined) ctx.filter = 'blur(1.5px)';
+      ctx.drawImage(_shC, 0, 0, bufs.shW, bufs.shH, -w * 0.5, -h * shadowFootFrac, w, h);
       if (ctx.filter !== undefined) ctx.filter = 'none';
       ctx.restore();
     }
 
-    /* ---- 2. 紧贴鞋底的柔和 Contact AO（让双脚自然踩实甲板） ---- */
-    var aoR = (opts.aoRadius || (w * 0.36)) * (1 - stride * 0.06);
-    var aoOx = L.hasCast ? (L.dirX * 0.05 * s) : 0;
-    var aoOy = L.hasCast ? (L.dirY * 0.03 * s) : 0;
-    var aoG = ctx.createRadialGradient(footX + aoOx, footY + 0.02 * s + aoOy, aoR * 0.06, footX + aoOx, footY + 0.02 * s + aoOy, aoR);
-    aoG.addColorStop(0, 'rgba(2, 5, 11, 0.72)');
-    aoG.addColorStop(0.55, 'rgba(3, 7, 15, 0.30)');
-    aoG.addColorStop(1, 'rgba(3, 7, 15, 0)');
+    /* ---- 2. 双层写实接地阴影：外层柔和环境扩散影 + 内层紧贴鞋底 Contact AO ---- */
+    var baseAoR = (opts.aoRadius || (w * 0.34)) * (1 - stride * 0.06);
+    var aoOx = L.hasCast ? (L.dirX * 0.06 * s) : 0;
+    var aoOy = L.hasCast ? (L.dirY * 0.04 * s) : (0.02 * s);
+    /* 2a. 外层宽幅柔和环境落影 */
+    var softR = baseAoR * 1.55;
+    var softG = ctx.createRadialGradient(footX + aoOx, footY + 0.03 * s + aoOy, softR * 0.08, footX + aoOx, footY + 0.03 * s + aoOy, softR);
+    softG.addColorStop(0, 'rgba(2, 5, 12, 0.40)');
+    softG.addColorStop(0.58, 'rgba(3, 7, 16, 0.16)');
+    softG.addColorStop(1, 'rgba(3, 7, 16, 0)');
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = softG;
+    ctx.translate(footX + aoOx, footY + 0.03 * s + aoOy);
+    ctx.scale(1.24, 0.46);
+    ctx.beginPath();
+    ctx.arc(0, 0, softR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    /* 2b. 内层紧致鞋底接触暗影（Contact AO，踩实甲板核心锚点） */
+    var aoG = ctx.createRadialGradient(footX + aoOx * 0.45, footY + 0.015 * s + aoOy * 0.45, baseAoR * 0.05, footX + aoOx * 0.45, footY + 0.015 * s + aoOy * 0.45, baseAoR);
+    aoG.addColorStop(0, 'rgba(1, 3, 8, 0.80)');
+    aoG.addColorStop(0.52, 'rgba(2, 6, 13, 0.38)');
+    aoG.addColorStop(1, 'rgba(2, 6, 13, 0)');
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = aoG;
-    ctx.translate(footX + aoOx, footY + 0.02 * s + aoOy);
-    ctx.scale(1.12, 0.40);
+    ctx.translate(footX + aoOx * 0.45, footY + 0.015 * s + aoOy * 0.45);
+    ctx.scale(1.14, 0.38);
     ctx.beginPath();
-    ctx.arc(0, 0, aoR, 0, Math.PI * 2);
+    ctx.arc(0, 0, baseAoR, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -303,7 +349,7 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.globalAlpha = alpha;
-    ctx.drawImage(_litC, 0, 0, bufs.litW, bufs.litH, footX - w * 0.5, footY - h * 0.86 + bob, w, h);
+    ctx.drawImage(_litC, 0, 0, bufs.litW, bufs.litH, footX - w * 0.5, footY - h * footFrac + bob, w, h);
 
     if (hitFlash > 0.15) {
       var burstR = 0.6 * s;
@@ -323,6 +369,27 @@
     }
 
     ctx.restore();
+  }
+
+  /* 1. 物理多光源实时投影 + 贴地 Contact AO + 超清角色受光立体绘制（标准 5 行精灵表） */
+  function drawVolumetricCrew(ctx, im, col, row, footX, footY, w, h, opts) {
+    if (!im || !im.complete || !im.naturalWidth) return;
+    opts = opts || {};
+    var cols = opts.cols || 4;
+    var rows = opts.rows || 5;
+    var fw = im.naturalWidth / cols, fh = im.naturalHeight / rows;
+    renderVolumetric(ctx, function (lctx, litW, litH) {
+      lctx.drawImage(im, col * fw, row * fh, fw, fh, 0, 0, litW, litH);
+    }, footX, footY, w, h, fw, fh, opts);
+  }
+
+  /* 1.5 物理多光源实时投影 + 受光融合（自定义绘制回调，专供持枪迈步组合精灵复用） */
+  function drawVolumetricCustom(ctx, drawFn, footX, footY, w, h, opts) {
+    if (typeof drawFn !== 'function') return;
+    opts = opts || {};
+    var fw = opts.srcW || 192;
+    var fh = opts.srcH || 256;
+    renderVolumetric(ctx, drawFn, footX, footY, w, h, fw, fh, opts);
   }
 
   /* 2. 写实舱室顶光池与断电应急红光 */
@@ -432,6 +499,7 @@
 
   global.SKPbrLight = Object.freeze({
     drawVolumetricCrew: drawVolumetricCrew,
+    drawVolumetricCustom: drawVolumetricCustom,
     drawRoomAtmosphere: drawRoomAtmosphere,
     drawFlashlightBeam: drawFlashlightBeam,
     resolvePhysicalLight: resolvePhysicalLight
