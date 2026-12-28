@@ -41,11 +41,11 @@ export async function onRequestGet(context) {
   const uid = (new URL(request.url).searchParams.get('uid') || '').trim();
   if (!UID_RE.test(uid)) return json({ ok: false, error: '无效的 uid' }, 400);
 
-  const token = extractSaveToken(request);
-  if (token.length < TOKEN_MIN_LEN) {
+  const saveAuth = extractSaveToken(request);
+  if (saveAuth.length < TOKEN_MIN_LEN) {
     return json({ ok: false, error: '缺少或无效的 X-Save-Token' }, 401);
   }
-  const tokenHash = await sha256Hex(`${uid}:${token}`);
+  const tokenHash = await sha256Hex(`${uid}:${saveAuth}`);
 
   const useKv = !!(env && env.SAVE_KV);
   const raw = useKv ? await env.SAVE_KV.get(`save:${uid}`, 'json') : (memFallback.get(uid) || null);
@@ -67,11 +67,11 @@ export async function onRequestPost(context) {
   const uid = (new URL(request.url).searchParams.get('uid') || request.headers.get('x-client-id') || '').trim();
   if (!UID_RE.test(uid)) return json({ ok: false, error: '无效的 uid' }, 400);
 
-  const token = extractSaveToken(request);
-  if (token.length < TOKEN_MIN_LEN) {
+  const saveAuth = extractSaveToken(request);
+  if (saveAuth.length < TOKEN_MIN_LEN) {
     return json({ ok: false, error: '缺少或无效的 X-Save-Token' }, 401);
   }
-  const tokenHash = await sha256Hex(`${uid}:${token}`);
+  const tokenHash = await sha256Hex(`${uid}:${saveAuth}`);
 
   const text = await request.text();
   if (text.length > MAX_PAYLOAD_BYTES) {
