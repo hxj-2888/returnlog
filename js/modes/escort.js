@@ -665,9 +665,16 @@
     }
     st.grenades = st.grenades || [];
     const th = (global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.grenade) || {};
-    const rad = th.radius || 2.9;
-    const maxDmg = th.maxDmg || 68;
-    const minDmg = th.minDmg || 18;
+    const rad = th.radius || 2.5;
+    /* 与 control 手雷同源伤害字段（innerR/innerDmg/outerDmg）：≤innerR(1.0) 格满伤 68，1.0~2.5 格线性衰减到 34 */
+    const innerR = th.innerR != null ? th.innerR : 1.0;
+    const innerDmg = th.innerDmg != null ? th.innerDmg : 68;
+    const outerDmg = th.outerDmg != null ? th.outerDmg : 34;
+    function nadeDmgAt(dist) {
+      if (dist <= innerR) return innerDmg;
+      const fallFrac = Math.max(0, Math.min(1, (dist - innerR) / Math.max(0.1, rad - innerR)));
+      return Math.max(1, Math.round(innerDmg - (innerDmg - outerDmg) * fallFrac));
+    }
     for (let gi = st.grenades.length - 1; gi >= 0; gi--) {
       const gr = st.grenades[gi];
       if (gr.phase === 'flight') {
@@ -682,7 +689,7 @@
       gr.fuseT -= dt;
       if (gr.fuseT <= 0) {
         const ownerA = G.agents[gr.owner];
-        st.nadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: rad * 0.52, t: 0.65, dur: 0.65, alien: !!gr.alien });
+        st.nadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: innerR, t: 0.65, dur: 0.65, alien: !!gr.alien });
         if (!G.simMode && G.me && !G.spectMode) {
           const dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
           if (dMe <= 10) {
@@ -699,8 +706,7 @@
           if ((!G.spectMode && tg === G.me && G.dev) || (tg._extInvulnT || 0) > 0) continue;
           const dist = Math.hypot(tg.x - gr.tx, tg.y - gr.ty);
           if (dist <= rad) {
-            const ratio = Math.min(1, Math.max(0, dist / Math.max(0.01, rad)));
-            const dmg = Math.round(maxDmg - (maxDmg - minDmg) * ratio);
+            const dmg = nadeDmgAt(dist);
             /* 200 等效治疗护盾：治疗期间对博士的手雷爆炸伤害优先由 st.medShieldHp 吸收（破盾即停治） */
             if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
               const shRes = absorbMedShield(G, dmg, { source: 'grenade', attacker: ownerA, x: gr.tx, y: gr.ty });
@@ -736,8 +742,7 @@
           const mb = G.bots.medbot;
           const dMb = Math.hypot(mb.x - gr.tx, mb.y - gr.ty);
           if (dMb <= rad) {
-            const ratioB = Math.min(1, Math.max(0, dMb / Math.max(0.01, rad)));
-            const dmgB = Math.round(maxDmg - (maxDmg - minDmg) * ratioB);
+            const dmgB = nadeDmgAt(dMb);
             let absorbedB = 0;
             if (st.medHealing && (st.medShieldHp || 0) > 0) {
               const shB = absorbMedShield(G, dmgB, { source: 'grenade', attacker: ownerA, onBot: true, x: mb.x, y: mb.y });
