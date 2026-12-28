@@ -10,6 +10,14 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 文案校正：陈骁战术对白积分商店说明与爆破包点名称] — 2026-12-28
+
+- **本批改动**：
+  1. **陈骁开场台词区分积分商店规则**（`js/data/lobby-story.js`）：原「战术对抗里没有刀、没有搜尸也没有积分商店」只对护送（`escort`）成立，热点争夺与爆破仍开着积分商店（Z/X/C/V），改为「战术对抗里都没有刀、没有搜尸：热点争夺和爆破模式还能按 Z/X/C/V 花积分补给，只有护送 VIP 不开积分商店；全靠步枪/手枪点射与手雷博弈，想练枪法直接在我这儿挑」（同时去掉与新 NPC 对话流程不符的「点下面切过去」）。
+  2. **爆破包点名称与真实地图点位统一**（`js/ui/home.js` `MODE_ROLE_COPY.demolition`）：蓝队防守方 note、红队进攻方 note、rules 中的 `A 点（引擎室）` / `B 点（军械库）` 历史残留全部改为与 `SKSanity.MODES_EXT.demolition.sites`（`ecosys` / `cam`）及上方模式 note 一致的 **A 点（生态舱） / B 点（监控室）**。
+- **读数变化**（2026-12-28 · 实跑）：`node --check` 2 个修改文件 **0 错误**；`npm run plate:check` **0 错误**；`npm run smoke:modes` **PASS 48 / FAIL 0**（48 通过 / 0 失败）；浏览器核对陈骁第 3 句台词与红/蓝双方角色 note **2 通过 / 0 失败**（0 pageerror），全仓 `home.js` 已无「A 点（引擎室）/ B 点（军械库）」旧爆破包点名残留。
+- **下一批立项依据**：无（纯文案校正）。
+
 ## [返航录V3.5 · 版本号升级与发布] — 2026-12-28
 
 - **本批改动**：版本口径由 `返航录V3.1` 升至 `返航录V3.5` —— `js/config/version.js` `SKConfig.version`、`package.json` `version: 3.5.0` / `gameVersion: 返航录V3.5` / `description`、`index.html` 标题 / meta 描述 / 页眉 `data-version` 回退值 / `version.js` 缓存参数 `?v=20261228a`、`js/main.js` 反馈元信息兜底、`CHANGELOG.md` 版本口径全部同步；本版本汇总今天 6 批玩法改动（敌我 AI 难度三档自由组合、非推理模式 AI 背身转身延迟、三档射速平等与积分购买全修通、AI 母体基底与模式子体适配器钩子、竞技对抗 5v5/6v6/7v7 队伍规模、大厅 NPC 实时对话选模式与上次游玩记忆）。
