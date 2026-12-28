@@ -103,18 +103,22 @@ export async function onRequest(context) {
 
   if (path === '/api/telemetry' && request.method === 'GET') {
     const needKey = (env && (env.TELEMETRY_KEY || env.PROXY_KEY)) || '';
-    if (needKey) {
-      const got =
-        request.headers.get('x-telemetry-key') ||
-        request.headers.get('x-proxy-key') ||
-        url.searchParams.get('key') ||
-        '';
-      if (got !== needKey) {
-        return new Response(JSON.stringify({ ok: false, error: '未授权访问监控接口' }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        });
-      }
+    if (!needKey) {
+      return new Response(JSON.stringify({ ok: false, error: '监控接口未配置访问密钥（fail-closed）' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      });
+    }
+    const got =
+      request.headers.get('x-telemetry-key') ||
+      request.headers.get('x-proxy-key') ||
+      url.searchParams.get('key') ||
+      '';
+    if (got !== needKey) {
+      return new Response(JSON.stringify({ ok: false, error: '未授权访问监控接口' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      });
     }
     return new Response(
       JSON.stringify({

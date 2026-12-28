@@ -307,6 +307,32 @@
     }
     
     
+    function segHitsAABB(x0,y0,x1,y1,rx0,ry0,rx1,ry1){
+      const dx=x1-x0, dy=y1-y0;
+      let tmin=0.001, tmax=0.999;
+      if(Math.abs(dx)<1e-9){
+        if(x0<rx0||x0>rx1)return false;
+      }else{
+        const inv=1/dx;
+        let t1=(rx0-x0)*inv, t2=(rx1-x0)*inv;
+        if(t1>t2){const tmp=t1;t1=t2;t2=tmp;}
+        if(t1>tmin)tmin=t1;
+        if(t2<tmax)tmax=t2;
+        if(tmin>tmax)return false;
+      }
+      if(Math.abs(dy)<1e-9){
+        if(y0<ry0||y0>ry1)return false;
+      }else{
+        const inv=1/dy;
+        let t1=(ry0-y0)*inv, t2=(ry1-y0)*inv;
+        if(t1>t2){const tmp=t1;t1=t2;t2=tmp;}
+        if(t1>tmin)tmin=t1;
+        if(t2<tmax)tmax=t2;
+        if(tmin>tmax)return false;
+      }
+      return tmin<=tmax&&tmax>0.001&&tmin<0.999;
+    }
+
   global.SKGeo = Object.freeze({
     CW: CW, GS: GS, GW: GW, GH: GH,
     AGENT_R: AGENT_R, HIT_R: HIT_R,
@@ -315,6 +341,7 @@
     pushOutCorridor: pushOutCorridor, resolveMove: resolveMove,
     nearestFree: nearestFree, pathClear: pathClear,
     smoothPath: smoothPath, astar: astar, idx: idx, segX: segX,
+    segHitsAABB: segHitsAABB,
     astarCalls: function () { return ASTAR_N; }, astarReset: function () { ASTAR_N = 0; },
     los: los, losWalls: losWalls,
   });

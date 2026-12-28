@@ -1174,24 +1174,23 @@
       }
       ctx.restore();
     }
-    function drawWeapon(a,T){
+    function drawWeapon(a,T,layer){
       if(!a.alive||a.downed)return;
-      const isMe=a===G.me, acting=a.act&&(a.act.kind==='stab'||a.act.kind==='shoot');
-      const lastSee=!G.spectMode&&lastAlienEvo(G.me);
-      if(!isMe&&!acting&&!G.dev&&!lastSee)return;
-      /* 武器必须跟着动作位移走：突进/后坐的是整个角色，刀不能留在原点
-         （否则看起来就是一把悬空的刀）。 */
+      const stabAct=!!(a.act&&a.act.kind==='stab');
+      const shootAct=!!(a.act&&a.act.kind==='shoot');
+      const isRifleMode=!!(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode&&SKWeaponEcon.isRifleMode(G));
+      const isGunHold=isRifleMode&&!(G.brawlMode&&!G.bioMode&&a.alien)&&!(G.bioMode&&a.alien);
+      const showGun=shootAct||isGunHold;
+      if(!stabAct&&!showGun)return;
+
       const off=actOffset(a);
       const _axw=ixOf(a), _ayw=iyOf(a);
       const x=SX(_axw)+(off?off.x:0), y=SY(_ayw)+(off?off.y:0);
-      const stabAct=!!(a.act&&a.act.kind==='stab');
-      const shootAct=!!(a.act&&a.act.kind==='shoot');
-      const showGun=shootAct;
-      /* 外观与人类完全一致：空闲时不携带额外武器物件，只有真实出刀/开枪动作才画刀或枪。 */
+
+      /* 刀击仅画在前景层 */
       if(a.alien&&stabAct){
+        if(layer==='back')return;
         const p=Math.min(1,a.act.t/a.act.dur);
-        /* 短促突刺：0→1→0 的前送 + 很小的摆臂（±0.22 rad）。
-           旧版用 ±0.9 rad 的大回旋，配上没跟手的刀，看起来像悬空划圈。 */
         const thrust=Math.sin(Math.min(1,p*1.35)*Math.PI);
         const ang=a.act.ang+Math.sin(p*Math.PI)*0.22;
         const hx=x+Math.cos(ang)*(0.18+0.17*thrust)*VIEW.s;
@@ -1212,17 +1211,105 @@
           ctx.beginPath();ctx.arc(tipX,tipY,1.8,0,7);ctx.fill();
         }
         ctx.restore();
-      }else if(showGun||shootAct){
-        let ang=dirAng(a);
-        if(a.act&&a.act.kind==='shoot')ang=a.act.ang;
-        const hx=x+Math.cos(ang)*0.28*VIEW.s,hy=y+Math.sin(ang)*0.28*VIEW.s-0.30*VIEW.s;
-        ctx.save();ctx.lineCap='round';
-        ctx.strokeStyle='#3A4556';ctx.lineWidth=4;
-        ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(hx+Math.cos(ang)*0.28*VIEW.s,hy+Math.sin(ang)*0.28*VIEW.s);ctx.stroke();
-        ctx.strokeStyle='#C9D1DB';ctx.lineWidth=1.3;
-        ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(hx+Math.cos(ang)*0.24*VIEW.s,hy+Math.sin(ang)*0.24*VIEW.s);ctx.stroke();
+        return;
+      }
+
+      if(!showGun)return;
+      const usePistol=(!isRifleMode)||((a._weaponSlot||1)===2);
+      /* 主武器步枪常态与射击均已由 CREW_RIFLE_4DIR 真实手臂持枪帧接管，跳过多余叠枪 */
+      if(!usePistol){
+        const r4Im=CREW_RIFLE_4DIR[(a.i%15)+1];
+        if(r4Im&&r4Im.complete&&r4Im.naturalWidth>0)return;
+      }
+      /* 计算瞄准角与前后遮挡层级（2.5D 防穿模透视）：
+         - 朝上（sa < -0.35，背对镜头）：画在角色背后层（layer==='back'），锚点外移到肩侧外缘，
+           枪托藏在肩后，枪身中前段从肩侧向上自然探出，绝不横穿人物躯干或头部；
+         - 朝前/左右/下（sa >= -0.35）：画在角色前景层（layer==='front'），紧贴胸前持枪位。 */
+      let ang=shootAct?(a.act.ang!=null?a.act.ang:dirAng(a)):(a.aim!=null?a.aim:dirAng(a));
+      const ca=Math.cos(ang), sa=Math.sin(ang);
+      const isBehind=(sa<-0.35);
+      if(layer==='back'&&!isBehind)return;
+      if(layer!=='back'&&isBehind)return;
+
+      const gunIm=usePistol?WEAPON_PISTOL_IMG:WEAPON_RIFLE_IMG;
+      const gunReady=!!(gunIm&&gunIm.complete&&gunIm.naturalWidth>0);
+
+      /* 脚步微晃 + 击发后坐位移 + 枪口上跳 */
+      const walkBob=a.moving?Math.sin(T*14)*0.025*VIEW.s:0;
+      let recoilPx=0, climbRad=0, flashAlpha=0;
+      if(shootAct&&a.act.dur>0){
+        const p=Math.max(0,Math.min(1,(a.act.t||0)/a.act.dur));
+        const kick=Math.sin(Math.min(1,p*2.4)*Math.PI)*(1-p*0.55);
+        recoilPx=kick*(usePistol?0.12:0.16)*VIEW.s;
+        climbRad=-kick*(usePistol?0.16:0.11)*(ca<0?-1:1);
+        if(p<0.38)flashAlpha=1-p/0.38;
+      }
+
+      const s=VIEW.s;
+      let ax, ay;
+      if(isBehind){
+        /* 背向视角：锚点固定在瞄准侧肩部外缘，枪身沿斜上方探出，避免穿透躯干 */
+        const side=(ca>=0?1:-1);
+        ax=x+side*0.23*s+ca*0.12*s;
+        ay=y-0.42*s+sa*0.10*s+walkBob;
+      }else{
+        /* 正向/侧向视角：胸前偏瞄准侧自然端枪 */
+        ax=x+ca*0.17*s;
+        ay=y-0.34*s+sa*0.09*s+walkBob;
+      }
+
+      const drawAng=ang+climbRad;
+      const flipY=(ca<0);
+
+      ctx.save();
+      ctx.translate(ax-Math.cos(drawAng)*recoilPx, ay-Math.sin(drawAng)*recoilPx);
+      ctx.rotate(drawAng);
+      if(flipY)ctx.scale(1,-1);
+
+      const gLen=(usePistol?0.42:0.78)*s;
+      const gH=usePistol?(gLen*0.72):(gLen*(gunReady?(gunIm.naturalHeight/Math.max(1,gunIm.naturalWidth)):0.36));
+      /* 朝上在背后时只露出前中段，枪托被肩膀自然遮挡 */
+      const xOffset=isBehind?(-gLen*0.14):(-gLen*0.28);
+
+      if(gunReady){
+        ctx.save();
+        if(!usePistol){
+          /* rifle-icon.webp 原图枪口朝左，局部水平翻转使枪口统一朝 +X */
+          ctx.translate(xOffset+gLen*0.5, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(gunIm, -gLen*0.5, -gH*0.5, gLen, gH);
+        }else{
+          ctx.drawImage(gunIm, xOffset, -gH*0.5, gLen, gH);
+        }
+        ctx.restore();
+      }else{
+        ctx.fillStyle='#2B3646';
+        ctx.fillRect(xOffset, -gH*0.22, gLen, gH*0.44);
+      }
+
+      /* 枪口定向多瓣火舌枪口焰（仅保留真实枪口焰，彻底移除假圆点手套） */
+      if(flashAlpha>0.02){
+        const tipX=xOffset+gLen+1;
+        const tipY=-gH*0.08;
+        const fLen=(usePistol?0.24:0.38)*s*(0.75+0.35*flashAlpha);
+        const fW=(usePistol?0.11:0.15)*s;
+        ctx.save();
+        ctx.globalAlpha=flashAlpha*0.95;
+        ctx.fillStyle='#FFF7CC';
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(tipX+fLen*0.55, tipY-fW);
+        ctx.lineTo(tipX+fLen, tipY);
+        ctx.lineTo(tipX+fLen*0.55, tipY+fW);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle='rgba(255, 168, 48, 0.78)';
+        ctx.beginPath();
+        ctx.arc(tipX+fLen*0.25, tipY, fW*0.9, 0, Math.PI*2);
+        ctx.fill();
         ctx.restore();
       }
+      ctx.restore();
     }
 
     /* ---- 加色混合特效层（2026-11-01）----
@@ -1519,6 +1606,22 @@
         }else if(f.type==='shot'){
           ctx.strokeStyle='rgba(255,235,150,'+a.toFixed(2)+')';ctx.lineWidth=2;
           ctx.beginPath();ctx.moveTo(SX(f.x1),SY(f.y1));ctx.lineTo(SX(f.x2),SY(f.y2));ctx.stroke();
+        }else if(f.type==='shell'){
+          const elapsed=Math.max(0,(f.dur||0.55)-Math.max(0,f.t||0));
+          const gx=f.x+(f.vx||0)*elapsed;
+          const gy=f.y+(f.vy||0)*elapsed;
+          const zRaw=(f.z||0.35)+(f.vz||2.0)*elapsed-4.9*elapsed*elapsed;
+          const z=(zRaw>=0)?zRaw:Math.abs(zRaw)*0.32;
+          const sx=SX(gx), sy=SY(gy)-z*VIEW.s;
+          ctx.save();
+          ctx.globalAlpha=Math.min(1,a*1.4);
+          ctx.translate(sx,sy);
+          ctx.rotate((f.rot||0)+(f.vrot||12)*elapsed);
+          ctx.fillStyle='#EAB308';
+          ctx.fillRect(-2.4,-1.0,4.8,2.0);
+          ctx.fillStyle='#FEF08A';
+          ctx.fillRect(-1.8,-0.8,2.0,0.8);
+          ctx.restore();
         }
     }
 
@@ -1595,7 +1698,7 @@
       let tag=isFoe?'◆敌方':'◆友方';
       if(G.bioMode)tag=a.alien?(isFoe?'◆敌方僵尸':'◆友方僵尸'):(isFoe?'◆敌方人类':'◆友方人类');
       else if(G.extMode==='escape')tag=a.alien?(isFoe?'◆猎手':'◆友方猎手'):(isFoe?'◆逃生者':'◆友方逃生');
-      else if(G.extMode==='control')tag=isFoe?'◆敌方':'◆友方';
+      else if(G.extMode==='control'||G.extMode==='demolition')tag=isFoe?'◆敌方':'◆友方';
       else if(G.extMode==='escort')tag=a.alien?(isFoe?'◆伏击':'◆友方伏击'):(isFoe?'◆护卫':'◆友方护卫');
       return isFoe
         ? {kind:'foe',tag,col:'#FF6B63',bg:'rgba(54,12,14,.95)',bd:'rgba(255,82,82,.95)',ring:'rgba(255,77,79,.80)'}
@@ -1786,25 +1889,38 @@
       im.src='assets/scene/v4/base-dark.webp';
       return im;
     })();
-    const SPACE_BG_IMG=(function(){
-      if(typeof Image==='undefined')return null;
-      const im=new Image();
-      im.src='assets/scene/v4/space-bg.webp';
-      return im;
-    })();
-    /* 走廊随机掩体墙贴图预加载（优先同源阻断墙 corr-bulkhead.webp，兼容旧 4 向 h/v/d1/d2 + 1/2/3 回退） */
+    /* 走廊随机掩体墙贴图预加载（唯一真源 corr-bulkhead.webp） */
     const CORR_WALL_IMGS=(function(){
       if(typeof Image==='undefined')return {};
       const out={};
       const bh=new Image();
       bh.src='assets/scene/v4/facility/corr-bulkhead.webp';
       out.bulkhead=bh;
-      for(const k of ['h','v','d1','d2',1,2,3]){
+      return out;
+    })();
+    /* 15 名船员四向持枪射击精灵表（8列×4行：down/up/left/right） */
+    const CREW_RIFLE_4DIR=(function(){
+      if(typeof Image==='undefined')return {};
+      const out={};
+      for(let i=1;i<=15;i++){
         const im=new Image();
-        im.src='assets/scene/v4/facility/corr-wall-'+k+'.webp';
-        out[k]=im;
+        im.src='assets/fx/crew-rifle-'+String(i).padStart(2,'0')+'.webp';
+        out[i]=im;
       }
       return out;
+    })();
+    /* 现成透明真枪贴图（方案 A：手枪及非开枪常态兜底，不替换原角色本体） */
+    const WEAPON_RIFLE_IMG=(function(){
+      if(typeof Image==='undefined')return null;
+      const im=new Image();
+      im.src='assets/ui/rifle-icon.webp';
+      return im;
+    })();
+    const WEAPON_PISTOL_IMG=(function(){
+      if(typeof Image==='undefined')return null;
+      const im=new Image();
+      im.src='assets/icon-gun.webp';
+      return im;
     })();
     /* 掩体与走廊墙的快速射线检测 + 烟雾/火圈可见多边形裁剪（与 @combat-physics 遮挡规则一致） */
     const _WALKABLE_COVER={rug:1,carpet:1,pond:1,floor:1,mat:1,grate:1};
@@ -1898,25 +2014,15 @@
       const d=dt||1/60;
       if(G.camView){drawCams(T);return;}
       updateCamera();
-      const bgDrawn=!!(global.SKHullBg&&SKHullBg.drawBackground&&SKHullBg.drawBackground(ctx,{
-        width:innerWidth,height:innerHeight,camX:VIEW.cx,camY:VIEW.cy,
-        boundsW:M.bounds.w,boundsH:M.bounds.h,
-        blackout:G.lightState===2,alpha:G.lightState===2?0.48:0.96,
-        img:SPACE_BG_IMG
-      }));
-      if(!bgDrawn){
-        ctx.fillStyle='#121A26';ctx.fillRect(0,0,innerWidth,innerHeight);
-        if(SPACE_BG_IMG&&SPACE_BG_IMG.complete&&SPACE_BG_IMG.naturalWidth>0){
-          const iw=SPACE_BG_IMG.naturalWidth, ih=SPACE_BG_IMG.naturalHeight;
-          const scBg=Math.max(innerWidth/iw,innerHeight/ih)*1.10;
-          const bw=iw*scBg, bh=ih*scBg;
-          const px=Math.max(-bw*0.048,Math.min(bw*0.048,-(VIEW.cx-M.bounds.w*0.5)*0.95));
-          const py=Math.max(-bh*0.048,Math.min(bh*0.048,-(VIEW.cy-M.bounds.h*0.5)*0.95));
-          ctx.save();
-          ctx.globalAlpha=G.lightState===2?0.48:0.96;
-          ctx.drawImage(SPACE_BG_IMG,(innerWidth-bw)*0.5+px,(innerHeight-bh)*0.5+py,bw,bh);
-          ctx.restore();
-        }
+      if(global.SKHullBg&&SKHullBg.drawBackground){
+        SKHullBg.drawBackground(ctx,{
+          width:innerWidth,height:innerHeight,camX:VIEW.cx,camY:VIEW.cy,
+          boundsW:M.bounds.w,boundsH:M.bounds.h,
+          blackout:G.lightState===2,alpha:G.lightState===2?0.48:0.96
+        });
+      }else{
+        ctx.fillStyle=G.lightState===2?'#090D14':'#121A26';
+        ctx.fillRect(0,0,innerWidth,innerHeight);
       }
       /* 画面微抖动（2026-12-20）：大面积横扫等重击触发 */
       let _shaked=false;
@@ -1930,43 +2036,37 @@
       const me=G.me;
       const base=rtImg('base');
       if(mapReady(base)){
-        /* 精确裁剪 11 舱室多边形 + 原装 Blender 12° 真 3D 走廊（两端延伸 1.1 格与顺时针绕序防裁空），外部直接透出 space-bg.webp */
+        /* 唯一真源：先绘 2.5D 船壳南向下沿与深空落影 → 紧致裁剪 11 舱室+miter 走廊 → 底图 → 走廊内壁 AO 纵深 */
+        const isBlackout=(G.lightState===2);
+        if(global.SKHullBg&&SKHullBg.drawShipUndercut){
+          SKHullBg.drawShipUndercut(ctx,M,SX,SY,VIEW.s,isBlackout);
+        }
         ctx.save();
-        ctx.beginPath();
-        const pad=0.58;
-        for(const r of M.rooms){
-          const rc=r.rect, rcx=rc[0]+rc[2]*0.5, rcy=rc[1]+rc[3]*0.5;
-          const poly=r.poly||[[rc[0],rc[1]],[rc[0]+rc[2],rc[1]],[rc[0]+rc[2],rc[1]+rc[3]],[rc[0],rc[1]+rc[3]]];
-          for(let vi=0;vi<poly.length;vi++){
-            const dx=poly[vi][0]-rcx, dy=poly[vi][1]-rcy, dlen=Math.hypot(dx,dy)||1;
-            const px=SX(poly[vi][0]+(dx/dlen)*pad), py=SY(poly[vi][1]+(dy/dlen)*pad);
-            if(vi===0)ctx.moveTo(px,py); else ctx.lineTo(px,py);
-          }
-          ctx.closePath();
+        if(global.SKHullBg&&SKHullBg.traceShipClipPath){
+          SKHullBg.traceShipClipPath(ctx,M,SX,SY);
+          ctx.clip();
         }
-        const defCW=(M.scale&&M.scale.corridor_w)||3.2;
-        for(const c of M.corridors){
-          const cwHalf=(c.w||defCW)*0.5+0.48;
-          const pts=c.pts;
-          for(let pj=0;pj<pts.length-1;pj++){
-            const a=pts[pj], b=pts[pj+1];
-            const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
-            const ex=Math.cos(ang)*1.1, ey=Math.sin(ang)*1.1;
-            const nx=-Math.sin(ang)*cwHalf, ny=Math.cos(ang)*cwHalf;
-            ctx.moveTo(SX(a[0]-ex-nx),SY(a[1]-ey-ny));
-            ctx.lineTo(SX(b[0]+ex-nx),SY(b[1]+ey-ny));
-            ctx.lineTo(SX(b[0]+ex+nx),SY(b[1]+ey+ny));
-            ctx.lineTo(SX(a[0]-ex+nx),SY(a[1]-ey+ny));
-            ctx.closePath();
-          }
-        }
-        ctx.clip();
         const hasDark=!!(BASE_DARK_IMG&&BASE_DARK_IMG.complete&&BASE_DARK_IMG.naturalWidth>0);
-        if(G.lightState===2&&hasDark){
+        if(isBlackout&&hasDark){
           /* 断电时直接绘制高反差深黑暗舱底图，真正拉开明暗物理反差 */
           ctx.drawImage(BASE_DARK_IMG,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
         }else{
           ctx.drawImage(base,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
+          /* 非全船断电但走廊熄灯：仅裁剪走廊区域绘制深暗底图 */
+          if(!G.corrLit&&global.SKHullBg&&SKHullBg.traceCorridorsPath){
+            ctx.save();
+            SKHullBg.traceCorridorsPath(ctx,M,SX,SY,0.26,0.85);
+            ctx.clip();
+            if(hasDark){
+              ctx.drawImage(BASE_DARK_IMG,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
+              ctx.fillStyle='rgba(2,5,11,.22)';
+              ctx.fillRect(SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
+            }else{
+              ctx.fillStyle='rgba(2,5,11,.68)';
+              ctx.fill();
+            }
+            ctx.restore();
+          }
           for(const r of M.rooms){
             if(G.lit[r.id])continue;
             ctx.save();
@@ -1983,6 +2083,9 @@
             }
             ctx.restore();
           }
+        }
+        if(global.SKHullBg&&SKHullBg.drawCorridorRealism){
+          SKHullBg.drawCorridorRealism(ctx,M,SX,SY,VIEW.s,isBlackout);
         }
         ctx.restore();
         /* 写实舱室专属色温顶光池 / 断电应急红光反光 */
@@ -2249,7 +2352,31 @@
           }
         }
         ctx.restore();
-        if(ready(im)){
+        /* 2.5D 背后武器层：朝上瞄准时先于角色本体绘制在肩侧后方，自然遮挡绝不穿身 */
+        drawWeapon(a,T,'back');
+        const _r4Im=CREW_RIFLE_4DIR[(a.i%15)+1];
+        const _isRifleModeHold=!!(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode&&SKWeaponEcon.isRifleMode(G))
+          &&!(G.brawlMode&&!G.bioMode&&a.alien)&&!(G.bioMode&&a.alien)&&((a._weaponSlot||1)!==2);
+        const _isRifleShot=!!(a.act&&a.act.kind==='shoot'&&((a._weaponSlot||1)!==2));
+        if((_isRifleShot||_isRifleModeHold)&&ready(_r4Im)){
+          const rCols=8, rRows=4;
+          const rfw=(_r4Im.naturalWidth||1536)/rCols, rfh=(_r4Im.naturalHeight||1024)/rRows;
+          const angHold=_isRifleShot
+            ?(a.act.ang!=null?a.act.ang:dirAng(a))
+            :(a.moving?dirAng(a):(a.aim!=null?a.aim:dirAng(a)));
+          /* CREW_RIFLE_4DIR 固定为 4 行：Row 0=down, Row 1=up, Row 2=left, Row 3=right（不复用 5 行行走图的 ROW 表） */
+          const _rc=Math.cos(angHold), _rs=Math.sin(angHold);
+          const safeRow=(Math.abs(_rc)>=Math.abs(_rs))?(_rc<0?2:3):(_rs>0?0:1);
+          let rFr=1; /* 常态瞄准/端枪：使用视频第 1 帧（双手托枪瞄准，无枪口焰） */
+          if(_isRifleShot){
+            const p=Math.max(0,Math.min(0.999,(a.act.t||0)/Math.max(0.05,a.act.dur||0.18)));
+            rFr=2+Math.min(4,Math.floor(p*5)); /* 开火瞬间：第 2..6 帧（枪口焰+后坐+复位） */
+          }
+          const rw=1.36*VIEW.s, rh=rw*(rfh/rfw);
+          const walkBob=(!_isRifleShot&&a.moving)?Math.abs(Math.sin(T*7*Math.PI/2))*0.03*VIEW.s:0;
+          const footX=SX(ax)+(off?off.x:0), footY=SY(ay)+(off?off.y:0)-walkBob;
+          ctx.drawImage(_r4Im, rFr*rfw, safeRow*rfh, rfw, rfh, footX-rw*0.5, footY-rh*0.90, rw, rh);
+        }else if(ready(im)){
           const ch=(im.naturalHeight||800)/5;
           const colsEst=Math.round((im.naturalWidth||384)/(ch*0.6));
           const cols=colsEst>=6?colsEst:4;
@@ -2269,7 +2396,7 @@
             const flObj=(me&&me.alive&&!me.downed&&a!==me)?{x:_rx(me),y:_ry(me),ang:(me.aim!=null?me.aim:0),range:10.5,span:0.82}:null;
             SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
               scale:VIEW.s, cols:cols, wx:ax, wy:ay,
-              mapData:M, litMap:G.lit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
+              mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
               bob:bob, stride:walkStride, aoRadius:_agentR*VIEW.s, shadowAlpha:0.52,
               hitFlash:(a._hitFlashT>0?Math.min(1,a._hitFlashT/0.14):0)
             });
@@ -2299,7 +2426,7 @@
           ctx.fillStyle=a===me?'#F0C674':'#8FA6C0';ctx.fill();
         }
         if(a.doing>0)drawWork(a,T);
-        drawWeapon(a,T);
+        drawWeapon(a,T,'front');
         /* 异形玩家：出刀射程红色虚线半圆（与 inKnifeArc 同源：前方 REACH.knife 格、±90° + losNow）。
            只给玩家自己看，人类玩家不画，避免把“谁有刀”泄露给不该知道的人。 */
         if(a===me&&!G.spectMode&&a.alien&&a.knife>0){
@@ -2569,7 +2696,7 @@
         }
         /* 人物旁冷却条（2026-12-19 用户裁定）：玩家角色的全部可用动作与冷却直接写在角色右侧，
            不用来回看顶部 HUD；冷却中显示倒计时，就绪为绿色，蓄力/等待为红色。 */
-        if((G.brawlMode||G.extMode==='escort'||G.extMode==='control')&&a===me&&!G.spectMode&&!G.designMode){
+        if((G.brawlMode||G.extMode==='escort'||G.extMode==='control'||G.extMode==='demolition')&&a===me&&!G.spectMode&&!G.designMode){
           const BRW=(typeof SKSanity!=='undefined'&&SKSanity.BRAWL)||{};
           const BIO=(typeof SKSanity!=='undefined'&&SKSanity.BIO)||{};
           const sLeft=v=>Math.max(0,Math.ceil(v||0));
@@ -2606,6 +2733,28 @@
               const nearP=(typeof M!=='undefined'&&M.pipes)?M.pipes.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<1.6):false;
               const pcd=a._pipeCD||0;
               rows.push({k:'管道['+_kUse+']',v:!nearP?'需站管道口':(pcd>0?('冷却 '+sLeft(pcd)+'s'):'就绪'),ready:nearP&&pcd<=0,cd:nearP&&pcd>0});
+            }
+          }else if(G.extMode==='demolition'){
+            const st=G.modeState||{};
+            const bomb=st.bomb||{};
+            const hpMax=Math.max(1,Math.round(a._extHpMax||100));
+            const hpCur=Math.max(0,Math.min(hpMax,Math.round(a._extHp==null?hpMax:a._extHp)));
+            const isAtk=(a.alien?'red':'blue')===st.atkSide;
+            rows.push({k:'生命',v:hpCur+'/'+hpMax,ready:hpCur>hpMax*0.35,cd:hpCur<=hpMax*0.35});
+            if(!a.alive||a.downed){
+              rows.push({k:'状态',v:'本回合淘汰（等待下局）',ready:false,cd:true});
+            }else{
+              const mag=a._rifleMag!=null?(a._rifleMag|0):(a.bullet|0);
+              const resv=a._rifleReserve!=null?(a._rifleReserve|0):0;
+              rows.push({k:'步枪[1]',v:(a._rifleReloadT>0)?('换弹 '+sLeft(a._rifleReloadT)+'s'):(mag+'/'+resv),ready:mag>0,cd:mag<=0});
+              rows.push({k:'手枪[2]',v:(a._pistolAmmo!=null?(a._pistolAmmo|0):4)+'/4',ready:true,cd:false});
+              if(isAtk){
+                const c4Txt=bomb.state==='planted'?('已安放 '+bomb.siteKey+' ('+sLeft(bomb.fuseT)+'s)'):(bomb.carrier===a.i?'你持有 C4（A/B点[E]安放）':(bomb.state==='dropped'?'C4 已掉落（去拾回）':'队友持包'));
+                rows.push({k:'C4 炸弹',v:c4Txt,ready:bomb.carrier===a.i||bomb.state==='planted',cd:bomb.state==='dropped'});
+              }else{
+                const defTxt=bomb.state==='planted'?('A/B点拆包['+_kUse+'] ('+sLeft(bomb.fuseT)+'s)'):'守卫 A(引擎) / B(军械)';
+                rows.push({k:'防守目标',v:defTxt,ready:bomb.state!=='planted',cd:bomb.state==='planted'});
+              }
             }
           }else if(G.extMode==='escort'){
             const ESC=(typeof SKSanity!=='undefined'&&SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
@@ -3026,7 +3175,7 @@
           const axL=(a.alive&&!a.downed)?ixOf(a):a.x;
           const ayL=(a.alive&&!a.downed)?iyOf(a):a.y;
           const y=SY(ayL)-(a.alive&&!a.downed?1.55:0.9)*VIEW.s;
-          const _roleLabel=G.extMode==='control'?(a.alien?'红队':'蓝队')
+          const _roleLabel=(G.extMode==='control'||G.extMode==='demolition')?(a.alien?'红队':'蓝队')
             :(G.extMode==='escort'?(a._isVip?'博士':(a.alien?'伏击':'护卫'))
               :(G.extMode==='boss'?'小队':(isHero?'人类英雄':(a.alien?'内鬼':'人类'))));
           let txt=tagName(a)+' · '+_roleLabel;
@@ -3071,7 +3220,7 @@
       if(G.killFeed&&G.killFeed.length){
         const fCx=innerWidth/2;
         /* 热点模式顶部中央是比分/热点面板（y 12..98 或 98..184），命中/击杀反馈下移避免压住它 */
-        let fy=(G.extMode==='control')?((G.dev||G.spectMode)?202:116):72;
+        let fy=(G.extMode==='control'||G.extMode==='demolition')?((G.dev||G.spectMode)?202:116):72;
         ctx.save();
         ctx.font='700 12.5px system-ui';
         ctx.textAlign='center';
@@ -3101,6 +3250,7 @@
       if(G.arenaFeed&&G.arenaFeed.length&&(G.brawlMode||G.bioMode||G.extMode)){
         if(!global._skFeedIcons){
           global._skFeedIcons={
+            rifle:Object.assign(new Image(),{src:'assets/ui/rifle-icon.webp'}),
             gun:Object.assign(new Image(),{src:'assets/icon-gun.webp'}),
             knife:Object.assign(new Image(),{src:'assets/icon-knife.webp'}),
             grenade:Object.assign(new Image(),{src:'assets/grenade-sprite.webp'}),
@@ -3108,6 +3258,7 @@
           };
         }
         const _fi=global._skFeedIcons;
+        if(!_fi.rifle)_fi.rifle=Object.assign(new Image(),{src:'assets/ui/rifle-icon.webp'});
         if(!_fi.molotov)_fi.molotov=Object.assign(new Image(),{src:'assets/molotov-sprite.webp'});
         // 动态避让左上角 HUD / 蓝队框框底部，留 14px 呼吸间距
         let fy0=152;
@@ -3137,10 +3288,13 @@
           const slideX=(1-easeIn)*-38-(1-outP)*18;
           const al=Math.min(1,inP*1.6)*outP;
 
-          const icKey=it.weapon==='molotov'?'molotov':(it.weapon==='grenade'?'grenade':((it.weapon==='knife'||it.weapon==='throw')?'knife':'gun'));
+          const icKey=it.weapon==='molotov'?'molotov'
+            :(it.weapon==='grenade'?'grenade'
+              :(it.weapon==='rifle'?'rifle'
+                :((it.weapon==='knife'||it.weapon==='throw')?'knife':'gun')));
           const icImg=_fi[icKey];
           const icOk=!!(icImg&&icImg.complete&&icImg.naturalWidth>0);
-          const iW=icOk?20:14;
+          const iW=icOk?(icKey==='rifle'?34:20):14;
           const kW=ctx.measureText(it.kName).width;
           const vW=ctx.measureText(it.vName).width;
           /* 击杀得分只在「自己完成击杀」的播报里显示：AI 互杀/自己被杀的金色 +N 分会被误读成自己的得分 */
@@ -3171,11 +3325,20 @@
           ctx.fillText(it.kName,cx,cy);
           cx+=kW+sp;
           if(icOk){
-            const s=icKey==='gun'?21:19;
-            ctx.drawImage(icImg,cx+(iW-s)/2,cy-s/2,s,s);
+            if(icKey==='rifle'){
+              const rw=34, rh=14;
+              ctx.save();
+              ctx.translate(cx+iW/2, cy);
+              ctx.scale(-1, 1); /* rifle-icon.webp 原图朝左，翻转朝右对齐击杀方向 */
+              ctx.drawImage(icImg, -rw/2, -rh/2, rw, rh);
+              ctx.restore();
+            }else{
+              const s=icKey==='gun'?21:19;
+              ctx.drawImage(icImg,cx+(iW-s)/2,cy-s/2,s,s);
+            }
           }else{
-            const wFallback=icKey==='molotov'?'火':(icKey==='grenade'?'雷':(icKey==='knife'?'刀':'枪'));
-            ctx.fillStyle=icKey==='molotov'?'#FB923C':(icKey==='grenade'?'#FACC15':(icKey==='knife'?'#FB923C':'#CBD5E1'));
+            const wFallback=icKey==='molotov'?'火':(icKey==='grenade'?'雷':(icKey==='rifle'?'步枪':(icKey==='knife'?'刀':'手枪')));
+            ctx.fillStyle=icKey==='molotov'?'#FB923C':(icKey==='grenade'?'#FACC15':(icKey==='rifle'?'#93C5FD':(icKey==='knife'?'#FB923C':'#CBD5E1')));
             ctx.fillText(wFallback,cx,cy);
           }
           cx+=iW+sp;
@@ -3197,7 +3360,7 @@
           ctx.font=_mToast?'500 11.5px system-ui':'500 14px system-ui';
           ctx.textAlign='center';
           if(_mToast) ctx.fillText(G.msg,innerWidth/2,52,Math.max(220,innerWidth-360));
-          else if(G.extMode==='control') ctx.fillText(G.msg,innerWidth/2,Math.max(120,innerHeight-114)); /* 让出底部 1–5 槽位栏，且低于热点区名标签 */
+          else if(G.extMode==='control'||G.extMode==='demolition') ctx.fillText(G.msg,innerWidth/2,Math.max(120,innerHeight-114)); /* 让出底部 1–5 槽位栏 */
           else ctx.fillText(G.msg,innerWidth/2,innerHeight-92);
         }}
       /* 所有模式通用开局准备期倒计时（热点模式有自己的面板提示行，prepT=0 不重复绘制） */
@@ -3235,7 +3398,7 @@
           ctx.strokeStyle='rgba(212,168,98,.65)';ctx.lineWidth=1.2;
           ctx.beginPath();drawCutRect(ctx,cx-w/2,cy-h/2,w,h,8);ctx.fill();ctx.stroke();
           ctx.fillStyle='#F0C674';ctx.font='600 13px system-ui';
-          ctx.fillText(G.extMode==='control'?'热点争夺':(G.tutorialMode?'新手训练':'TERMINATOR'),cx,cy-h/2+24);
+          ctx.fillText(G.extMode==='control'?'热点争夺':(G.extMode==='demolition'?'爆破模式':(G.tutorialMode?'新手训练':'TERMINATOR')),cx,cy-h/2+24);
           ctx.fillStyle='#FFF3D0';ctx.font=(b.text&&b.text.length>14?'600 19px system-ui':'600 26px system-ui');
           ctx.fillText(b.text,cx,cy+8);
           ctx.restore();
@@ -3253,13 +3416,13 @@
           const isMe=(!G.spectMode&&ag===G.me);
           let camp=G.bioMode
             ?(ag._bioMother?'母体':(ag._bioWasHero?'英雄':(ag.alien?'僵尸':'人类')))
-            :(G.extMode==='control'?(ag.alien?'红队':'蓝队')
+            :((G.extMode==='control'||G.extMode==='demolition')?(ag.alien?'红队':'蓝队')
               :(G.extMode==='escort'?(ag._isVip?'博士':(ag.alien?'伏击':'护卫'))
                 :(G.extMode==='boss'?(ag._isBoss?'头目':'小队')
                   :(ag.alien?'内鬼':'人类'))));
           let campCol=G.bioMode
             ?(ag._bioMother?'#FF5E57':(ag._bioWasHero?'#F0C674':(ag.alien?'#FF8A7A':'#9AA6B4')))
-            :(G.extMode==='control'?(ag.alien?'#FF6B61':'#5AA9FF')
+            :((G.extMode==='control'||G.extMode==='demolition')?(ag.alien?'#FF6B61':'#5AA9FF')
               :(G.extMode==='escort'?(ag._isVip?'#FBBF24':(ag.alien?'#FF6B61':'#5AA9FF'))
                 :(ag.alien?'#FF8A7A':'#9AA6B4')));
           const kd=st.d>0?(st.k/st.d).toFixed(1):(st.k>0?st.k.toFixed(1):'0.0');
@@ -3284,11 +3447,12 @@
         const myIdx=rows.findIndex(r=>r.isMe);
         const meRow=myIdx>=0?rows[myIdx]:null;
         const modeTitle=G.extMode==='control'?'热点争夺'
-          :(G.extMode==='escort'?'护送 VIP'
-            :(G.extMode==='extract'?'暗舱搜打撤'
-              :(G.extMode==='escape'?'黑夜逃生'
-                :(G.extMode==='boss'?'头目围剿'
-                  :(G.bioMode?'生化模式':(G.brawlMode?'人鬼大战':'经典推理'))))));
+          :(G.extMode==='demolition'?'爆破模式'
+            :(G.extMode==='escort'?'护送 VIP'
+              :(G.extMode==='extract'?'暗舱搜打撤'
+                :(G.extMode==='escape'?'黑夜逃生'
+                  :(G.extMode==='boss'?'头目围剿'
+                    :(G.bioMode?'生化模式':(G.brawlMode?'人鬼大战':'经典推理')))))));
 
         const pw=Math.min(W-40,700);
         const rowH=24;
@@ -3673,8 +3837,9 @@
         if(corrMask>hullMask){
           const keepCorr=1-(1-corrMask)/(1-hullMask);
           o.strokeStyle='rgba(4,6,10,'+keepCorr.toFixed(3)+')';
-          o.lineWidth=CW*VIEW.s;o.lineCap='butt';
+          o.lineCap='butt';o.lineJoin='round';
           for(const c of M.corridors){
+            o.lineWidth=(c.w||CW)*VIEW.s;
             o.beginPath();c.pts.forEach((p,i)=>i?o.lineTo(SX(p[0]),SY(p[1])):o.moveTo(SX(p[0]),SY(p[1])));
             o.stroke();
           }

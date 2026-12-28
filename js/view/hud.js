@@ -159,7 +159,7 @@
     hudText('rp', Math.max(0, G.me.reportLeft | 0));
     const kw = hudEl('knife-wrap');
     const kf = hudEl('kf');
-    const showKnife = !!(G.me.alien && G.me.alive && !spectator && !G.designMode);
+    const showKnife = !!(G.me.alien && G.me.alive && !spectator && !G.designMode && G.extMode !== 'control' && G.extMode !== 'demolition');
     if (kw) kw.classList.toggle('hide', !showKnife);
     let knifeTag = '';
     if (showKnife) {
@@ -262,7 +262,9 @@
                   return '人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 弹药 ' + bTxt + ' · 进化 ' + Math.min(9, evo) + '/9' + next;
                 })())))
           : (G.brawlMode ? ('人鬼大战 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+20%·管道无冷却' : '内鬼 · 无限复活·出刀冷却1.5s') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：血量上限+1·飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：血量上限+1）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 步枪 ' + (G.me._rifleMag | 0) + '/' + (G.me._rifleReserve | 0) + ' · 副枪 ' + (G.me._pistolAmmo | 0) + ' · 积分 ' + (G.me._credits | 0) + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? '已满' : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+40%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+20%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
-        (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.me.alien ? '内鬼' : '人类') +
+        (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.extMode === 'demolition'
+          ? ((G.me.alien ? '红队' : '蓝队') + ((G.modeState && (G.me.alien ? 'red' : 'blue') === G.modeState.atkSide) ? '进攻方' : '防守方'))
+          : (G.me.alien ? '内鬼' : '人类')) +
           (!G.me.alive ? ' · 幽灵' : (G.me.downed ? ' · 濒死' :
           (G.me.detained ? ' · 被擒 ' + Math.max(0, Math.ceil(G.me.detainedT || 0)) + 's' : ''))))))));
       if (roleEl.textContent !== txt) roleEl.textContent = txt;
@@ -370,7 +372,7 @@
     const BRW = S.BRAWL || {};
     const EXT = S.MODES_EXT || {};
     const extCfg = (G.extMode && EXT[G.extMode]) || {};
-    const isControl = G.extMode === 'control';
+    const isControl = (G.extMode === 'control' || G.extMode === 'demolition');
     const isEscort = G.extMode === 'escort';
     const econ = global.SKWeaponEcon;
     const isRifleMode = !!(econ && typeof econ.isRifleMode === 'function' && econ.isRifleMode(G));

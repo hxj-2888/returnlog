@@ -268,10 +268,6 @@
     img.src = src;
   }
 
-  var spaceBgImg = new Image();
-  var spaceBgReady = false;
-  trackAsset(spaceBgImg, 'assets/scene/v4/space-bg.webp', '加载深空外船体背景…', function () { spaceBgReady = true; });
-
   var baseImg = new Image();
   var baseReady = false;
   trackAsset(baseImg, 'assets/scene/v4/base-lit.webp', '加载飞船实景甲板…', function () { baseReady = true; });
@@ -1753,68 +1749,41 @@
     ctx.clearRect(0, 0, global.innerWidth, global.innerHeight);
     var s = state.camScale;
 
-    /* 1. 绘制统一星舰整船纵深结构底图（space-bg.webp 托在 11 舱室与走廊下方） */
+    /* 1. 绘制统一星舰整船纵深结构底图（唯一真源 SKHullBg） */
     if (global.SKHullBg && SKHullBg.drawBackground) {
       SKHullBg.drawBackground(ctx, {
         width: global.innerWidth, height: global.innerHeight,
         camX: state.camX, camY: state.camY,
         boundsW: M.bounds.w, boundsH: M.bounds.h,
-        blackout: false, alpha: 0.98, parallax: 1.05,
-        img: spaceBgReady ? spaceBgImg : null
+        blackout: false, alpha: 0.98, parallax: 1.05
       });
-    } else if (spaceBgReady) {
-      var siw = spaceBgImg.naturalWidth, sih = spaceBgImg.naturalHeight;
-      var sScale = Math.max(global.innerWidth / siw, global.innerHeight / sih) * 1.10;
-      var sbw = siw * sScale, sbh = sih * sScale;
-      var spxOff = Math.max(-sbw * 0.05, Math.min(sbw * 0.05, -(state.camX - M.bounds.w * 0.5) * 1.1));
-      var spyOff = Math.max(-sbh * 0.05, Math.min(sbh * 0.05, -(state.camY - M.bounds.h * 0.5) * 1.1));
-      ctx.drawImage(spaceBgImg, (global.innerWidth - sbw) * 0.5 + spxOff, (global.innerHeight - sbh) * 0.5 + spyOff, sbw, sbh);
+    } else {
+      ctx.fillStyle = '#121A26';
+      ctx.fillRect(0, 0, global.innerWidth, global.innerHeight);
     }
     var p0 = wxToScreen(0, 0);
     if (baseReady) {
-      /* 精确裁剪飞船 11 舱室多边形 + 原装 Blender 12° 真 3D 走廊（两端延伸 1.1 格与顺时针绕序防裁空），船体外部直接透出深空背景 */
+      var _sx = function (x) { return wxToScreen(x, 0)[0]; };
+      var _sy = function (y) { return wxToScreen(0, y)[1]; };
+      /* 唯一真源：2.5D 船壳南向下沿 → 紧致裁剪 11 舱室+miter 走廊 → 底图 → 走廊内壁 AO 纵深 */
+      if (global.SKHullBg && SKHullBg.drawShipUndercut) {
+        SKHullBg.drawShipUndercut(ctx, M, _sx, _sy, s, false);
+      }
       ctx.save();
-      ctx.beginPath();
-      var pad = 0.58;
-      if (M.rooms) {
-        for (var ri = 0; ri < M.rooms.length; ri++) {
-          var rm = M.rooms[ri], rc = rm.rect;
-          var rcx = rc[0] + rc[2] * 0.5, rcy = rc[1] + rc[3] * 0.5;
-          var poly = rm.poly || [[rc[0],rc[1]],[rc[0]+rc[2],rc[1]],[rc[0]+rc[2],rc[1]+rc[3]],[rc[0],rc[1]+rc[3]]];
-          for (var vi = 0; vi < poly.length; vi++) {
-            var vx = poly[vi][0], vy = poly[vi][1];
-            var dx = vx - rcx, dy = vy - rcy, dlen = Math.hypot(dx, dy) || 1;
-            var spv = wxToScreen(vx + (dx / dlen) * pad, vy + (dy / dlen) * pad);
-            if (vi === 0) ctx.moveTo(spv[0], spv[1]); else ctx.lineTo(spv[0], spv[1]);
-          }
-          ctx.closePath();
-        }
+      if (global.SKHullBg && SKHullBg.traceShipClipPath) {
+        SKHullBg.traceShipClipPath(ctx, M, _sx, _sy);
+        ctx.clip();
       }
-      if (M.corridors) {
-        var defCW = (M.scale && M.scale.corridor_w) || 3.2;
-        for (var ci = 0; ci < M.corridors.length; ci++) {
-          var cor = M.corridors[ci];
-          var cwHalf = (cor.w || defCW) * 0.5 + 0.48;
-          var pts = cor.pts;
-          for (var pj = 0; pj < pts.length - 1; pj++) {
-            var a = pts[pj], b = pts[pj + 1];
-            var ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-            var ex = Math.cos(ang) * 1.1, ey = Math.sin(ang) * 1.1;
-            var nx = -Math.sin(ang) * cwHalf, ny = Math.cos(ang) * cwHalf;
-            var pA = wxToScreen(a[0] - ex - nx, a[1] - ey - ny), pB = wxToScreen(b[0] + ex - nx, b[1] + ey - ny);
-            var pC = wxToScreen(b[0] + ex + nx, b[1] + ey + ny), pD = wxToScreen(a[0] - ex + nx, a[1] - ey + ny);
-            ctx.moveTo(pA[0], pA[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pC[0], pC[1]); ctx.lineTo(pD[0], pD[1]); ctx.closePath();
-          }
-        }
-      }
-      ctx.clip();
       ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
+      if (global.SKHullBg && SKHullBg.drawCorridorRealism) {
+        SKHullBg.drawCorridorRealism(ctx, M, _sx, _sy, s, false);
+      }
       ctx.restore();
 
       drawLobbyPipes(T, s);
       drawLobbyDoors(T, s);
       if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
-        SKPbrLight.drawRoomAtmosphere(ctx, M, null, false, function (x) { return wxToScreen(x, 0)[0]; }, function (y) { return wxToScreen(0, y)[1]; }, s, T);
+        SKPbrLight.drawRoomAtmosphere(ctx, M, null, false, _sx, _sy, s, T);
       }
     }
 

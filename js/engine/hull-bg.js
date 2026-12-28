@@ -92,147 +92,269 @@
   }
 
   /**
-   * 沿 11 舱室与走廊外围绘制与巨型船体咬合的耦合装甲套环、承重锚固肋臂与深度投影。
-   * 应在 drawBackground 之后、base-lit 舱室裁剪绘制之前调用。
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {Object} opts
-   *   mapData: SKMapData
-   *   sx: function(wx) -> screenX
-   *   sy: function(wy) -> screenY
-   *   scale: 每格屏幕像素数 (VIEW.s / state.camScale)
-   *   blackout: 是否断电状态
+   * 对单条走廊折线生成单一顺时针闭合多边形（世界坐标）。
+   * - 仅在首尾入舱口（i === 0 起点、i === nSeg - 1 终点）向外延伸 endExtend（默认 0.85 格）；
+   * - 中间折点严禁直伸，改用左右偏移线的精确 miter 斜接交点（miterLimit = halfW * 1.65），
+   *   彻底消除 c2 (45°) / c11 (123.7°) 折角尖耳与外围岩体穿出。
    */
-  function drawCouplingFrame(ctx, opts) {
-    if (!ctx || !opts || !opts.mapData) return;
-    var M = opts.mapData;
-    var SX = opts.sx;
-    var SY = opts.sy;
-    var s = opts.scale || 24;
-    if (!SX || !SY || !M.rooms) return;
+  function buildCorridorPoly(pts, halfW, endExtend) {
+    if (!pts || pts.length < 2) return [];
+    var ext = typeof endExtend === 'number' ? endExtend : 0.85;
+    var nSeg = pts.length - 1;
+    var segs = [];
+    for (var i = 0; i < nSeg; i++) {
+      var ax = pts[i][0], ay = pts[i][1];
+      var bx = pts[i + 1][0], by = pts[i + 1][1];
+      var dx = bx - ax, dy = by - ay;
+      var len = Math.hypot(dx, dy);
+      if (len < 1e-6) continue;
+      var ux = dx / len, uy = dy / len;
+      /* 世界坐标系 Y 向下：右侧法线 n = (-uy, ux)，左侧（偏北）法线 -n = (uy, -ux) */
+      segs.push({ a: [ax, ay], b: [bx, by], ux: ux, uy: uy, nx: -uy, ny: ux });
+    }
+    if (!segs.length) return [];
 
-    var isBo = !!opts.blackout;
-    var cwHalf = ((M.scale && M.scale.corridor_w) || 3.2) * 0.5;
+    var miterLimit = halfW * 1.65;
+    var leftPts = [];
+    var rightPts = [];
+
+    function intersectOffset(sA, sB, sign) {
+      var px = sA.b[0], py = sA.b[1];
+      var ax = px + sA.nx * halfW * sign;
+      var ay = py + sA.ny * halfW * sign;
+      var bx = px + sB.nx * halfW * sign;
+      var by = py + sB.ny * halfW * sign;
+      var det = sA.ux * sB.uy - sA.uy * sB.ux;
+      var ix, iy;
+      if (Math.abs(det) < 1e-6) {
+        var mnx = (sA.nx + sB.nx) * 0.5;
+        var mny = (sA.ny + sB.ny) * 0.5;
+        var ml = Math.hypot(mnx, mny) || 1;
+        ix = px + (mnx / ml) * halfW * sign;
+        iy = py + (mny / ml) * halfW * sign;
+      } else {
+        var t = ((bx - ax) * sB.uy - (by - ay) * sB.ux) / det;
+        ix = ax + t * sA.ux;
+        iy = ay + t * sA.uy;
+      }
+      var ddx = ix - px, ddy = iy - py;
+      var dist = Math.hypot(ddx, ddy);
+      if (dist > miterLimit && dist > 1e-6) {
+        var k = miterLimit / dist;
+        ix = px + ddx * k;
+        iy = py + ddy * k;
+      }
+      return [ix, iy];
+    }
+
+    var s0 = segs[0];
+    var p0x = s0.a[0] - s0.ux * ext;
+    var p0y = s0.a[1] - s0.uy * ext;
+    leftPts.push([p0x - s0.nx * halfW, p0y - s0.ny * halfW]);
+    rightPts.push([p0x + s0.nx * halfW, p0y + s0.ny * halfW]);
+
+    for (var j = 0; j < segs.length - 1; j++) {
+      leftPts.push(intersectOffset(segs[j], segs[j + 1], -1));
+      rightPts.push(intersectOffset(segs[j], segs[j + 1], 1));
+    }
+
+    var sL = segs[segs.length - 1];
+    var pEx = sL.b[0] + sL.ux * ext;
+    var pEy = sL.b[1] + sL.uy * ext;
+    leftPts.push([pEx - sL.nx * halfW, pEy - sL.ny * halfW]);
+    rightPts.push([pEx + sL.nx * halfW, pEy + sL.ny * halfW]);
+
+    var poly = leftPts.slice();
+    for (var r = rightPts.length - 1; r >= 0; r--) {
+      poly.push(rightPts[r]);
+    }
+    return poly;
+  }
+
+  function tracePolyPath(ctx, poly, SX, SY, offX, offY) {
+    if (!poly || poly.length < 3) return;
+    var ox = offX || 0, oy = offY || 0;
+    ctx.moveTo(SX(poly[0][0]) + ox, SY(poly[0][1]) + oy);
+    for (var i = 1; i < poly.length; i++) {
+      ctx.lineTo(SX(poly[i][0]) + ox, SY(poly[i][1]) + oy);
+    }
+    ctx.closePath();
+  }
+
+  /**
+   * 描绘全船（11 舱室 + 全部走廊）紧致裁剪路径：
+   * - 舱室按 12° 俯角非对称紧致外扩：侧/南 +0.46 格、北墙额外 +0.14 格；
+   * - 走廊侧扩收紧至 +0.26 格，首尾延伸 0.85 格，中间折点 miter 斜接。
+   */
+  function traceShipClipPath(ctx, M, SX, SY, opts) {
+    if (!ctx || !M || !SX || !SY) return;
+    var o = opts || {};
+    var roomPad = typeof o.roomPad === 'number' ? o.roomPad : 0.46;
+    var roomNorthExtra = typeof o.roomNorthExtra === 'number' ? o.roomNorthExtra : 0.14;
+    var corrPad = typeof o.corrPad === 'number' ? o.corrPad : 0.26;
+    var endExtend = typeof o.endExtend === 'number' ? o.endExtend : 0.85;
+    var offX = o.offsetX || 0;
+    var offY = o.offsetY || 0;
+
+    ctx.beginPath();
+    if (M.rooms) {
+      for (var ri = 0; ri < M.rooms.length; ri++) {
+        var r = M.rooms[ri];
+        var rc = r.rect;
+        if (!rc) continue;
+        var rcx = rc[0] + rc[2] * 0.5;
+        var rcy = rc[1] + rc[3] * 0.5;
+        var poly = r.poly || [
+          [rc[0], rc[1]], [rc[0] + rc[2], rc[1]],
+          [rc[0] + rc[2], rc[1] + rc[3]], [rc[0], rc[1] + rc[3]]
+        ];
+        for (var vi = 0; vi < poly.length; vi++) {
+          var vx = poly[vi][0], vy = poly[vi][1];
+          var dx = vx - rcx, dy = vy - rcy;
+          var dlen = Math.hypot(dx, dy) || 1;
+          var wx = vx + (dx / dlen) * roomPad;
+          var wy = vy + (dy / dlen) * roomPad + (dy < -1e-3 ? -roomNorthExtra : 0);
+          var px = SX(wx) + offX;
+          var py = SY(wy) + offY;
+          if (vi === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      }
+    }
+    if (M.corridors) {
+      var defCW = (M.scale && M.scale.corridor_w) || 3.2;
+      for (var ci = 0; ci < M.corridors.length; ci++) {
+        var cor = M.corridors[ci];
+        if (!cor.pts || cor.pts.length < 2) continue;
+        var halfW = (cor.w || defCW) * 0.5 + corrPad;
+        var cpoly = buildCorridorPoly(cor.pts, halfW, endExtend);
+        tracePolyPath(ctx, cpoly, SX, SY, offX, offY);
+      }
+    }
+  }
+
+  /**
+   * 仅描绘全部走廊的闭合路径（供走廊暗图切换与内壁 AO 复用）。
+   */
+  function traceCorridorsPath(ctx, M, SX, SY, pad, endExt) {
+    if (!ctx || !M || !M.corridors || !SX || !SY) return;
+    var p = typeof pad === 'number' ? pad : 0;
+    var e = typeof endExt === 'number' ? endExt : 0.85;
+    var defCW = (M.scale && M.scale.corridor_w) || 3.2;
+    ctx.beginPath();
+    for (var ci = 0; ci < M.corridors.length; ci++) {
+      var cor = M.corridors[ci];
+      if (!cor.pts || cor.pts.length < 2) continue;
+      var halfW = (cor.w || defCW) * 0.5 + p;
+      var cpoly = buildCorridorPoly(cor.pts, halfW, e);
+      tracePolyPath(ctx, cpoly, SX, SY, 0, 0);
+    }
+  }
+
+  /**
+   * 船体 2.5D 南向厚度挤出与深空接触落影（在 base-lit 裁剪之前调用）：
+   * 沿紧致船体与走廊轮廓向南 (+Y) 挤出深冷钢实体船壳下沿与柔和落影，消除纸片贴图浮空感。
+   */
+  function drawShipUndercut(ctx, M, SX, SY, scale, isBlackout) {
+    if (!ctx || !M || !SX || !SY) return;
+    var s = scale || 24;
+    var extrudeY = Math.max(4, s * 0.34);
+    var hullColor = isBlackout ? '#0A1018' : '#131C28';
+    var rimColor = isBlackout ? 'rgba(42, 58, 80, 0.32)' : 'rgba(76, 102, 134, 0.42)';
 
     ctx.save();
-    ctx.lineJoin = 'miter';
-    ctx.lineCap = 'butt';
+    /* 1. 柔和深空接触落影 + 实体船壳下沿 */
+    ctx.shadowColor = 'rgba(3, 6, 12, 0.58)';
+    ctx.shadowBlur = Math.max(8, s * 0.48);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.max(2, s * 0.16);
+    ctx.fillStyle = hullColor;
+    traceShipClipPath(ctx, M, SX, SY, { offsetY: extrudeY });
+    ctx.fill();
 
-    /* 1. 舱室外延锚固支臂（把舱室四角牢牢耦接到外围船体承重桁架上） */
-    ctx.strokeStyle = isBo ? 'rgba(26, 36, 50, 0.72)' : 'rgba(42, 56, 76, 0.88)';
-    ctx.lineWidth = Math.max(2, s * 0.42);
-    for (var ri = 0; ri < M.rooms.length; ri++) {
-      var r = M.rooms[ri];
-      var rc = r.rect;
-      if (!rc) continue;
-      var rcx = rc[0] + rc[2] * 0.5;
-      var rcy = rc[1] + rc[3] * 0.5;
-      var poly = r.poly || [
-        [rc[0], rc[1]], [rc[0] + rc[2], rc[1]],
-        [rc[0] + rc[2], rc[1] + rc[3]], [rc[0], rc[1] + rc[3]]
-      ];
-      for (var vi = 0; vi < poly.length; vi++) {
-        var vx = poly[vi][0];
-        var vy = poly[vi][1];
-        var dx = vx - rcx;
-        var dy = vy - rcy;
-        var dlen = Math.hypot(dx, dy) || 1;
-        var ux = dx / dlen;
-        var uy = dy / dlen;
-        var x1 = SX(vx + ux * 0.45);
-        var y1 = SY(vy + uy * 0.45);
-        var x2 = SX(vx + ux * 1.95);
-        var y2 = SY(vy + uy * 1.95);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
-    }
-
-    /* 2. 统一柔和外投影（让 11 舱室与走廊产生扎实的 2.5D 嵌合厚度，而非飘浮贴图） */
-    ctx.shadowColor = 'rgba(3, 6, 11, 0.82)';
-    ctx.shadowBlur = Math.max(10, s * 0.85);
-    ctx.shadowOffsetX = Math.max(2, s * 0.14);
-    ctx.shadowOffsetY = Math.max(3, s * 0.22);
-
-    var collarColor = isBo ? '#161F2D' : '#212D3E';
-    var trimColor = isBo ? 'rgba(126, 104, 70, 0.42)' : 'rgba(184, 155, 110, 0.62)';
-
-    /* 走廊外装甲耦合套管 */
-    if (M.corridors) {
-      ctx.strokeStyle = collarColor;
-      ctx.lineWidth = (cwHalf * 2 + 1.48) * s;
-      ctx.beginPath();
-      for (var ci = 0; ci < M.corridors.length; ci++) {
-        var pts = M.corridors[ci].pts;
-        if (!pts || pts.length < 2) continue;
-        ctx.moveTo(SX(pts[0][0]), SY(pts[0][1]));
-        for (var pj = 1; pj < pts.length; pj++) {
-          ctx.lineTo(SX(pts[pj][0]), SY(pts[pj][1]));
-        }
-      }
-      ctx.stroke();
-    }
-
-    /* 舱室外装甲耦合套环 */
-    ctx.fillStyle = collarColor;
-    var collarPad = 0.96;
-    for (var rj = 0; rj < M.rooms.length; rj++) {
-      var rm = M.rooms[rj];
-      var mrc = rm.rect;
-      if (!mrc) continue;
-      var mcx = mrc[0] + mrc[2] * 0.5;
-      var mcy = mrc[1] + mrc[3] * 0.5;
-      var mpoly = rm.poly || [
-        [mrc[0], mrc[1]], [mrc[0] + mrc[2], mrc[1]],
-        [mrc[0] + mrc[2], mrc[1] + mrc[3]], [mrc[0], mrc[1] + mrc[3]]
-      ];
-      ctx.beginPath();
-      for (var vk = 0; vk < mpoly.length; vk++) {
-        var mdx = mpoly[vk][0] - mcx;
-        var mdy = mpoly[vk][1] - mcy;
-        var mlen = Math.hypot(mdx, mdy) || 1;
-        var px = SX(mpoly[vk][0] + (mdx / mlen) * collarPad);
-        var py = SY(mpoly[vk][1] + (mdy / mlen) * collarPad);
-        if (vk === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    /* 3. 关闭阴影，勾勒哑光黄铜耦合镶边（呼应 base-lit.webp 与 space-bg.webp 工业配色） */
+    /* 2. 中段实体衔接（防止大缩放时上沿与下沿产生缝隙） */
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = trimColor;
-    ctx.lineWidth = Math.max(1.2, s * 0.075);
+    traceShipClipPath(ctx, M, SX, SY, { offsetY: extrudeY * 0.5 });
+    ctx.fill();
 
-    for (var rk = 0; rk < M.rooms.length; rk++) {
-      var r2 = M.rooms[rk];
-      var r2c = r2.rect;
-      if (!r2c) continue;
-      var c2x = r2c[0] + r2c[2] * 0.5;
-      var c2y = r2c[1] + r2c[3] * 0.5;
-      var p2 = r2.poly || [
-        [r2c[0], r2c[1]], [r2c[0] + r2c[2], r2c[1]],
-        [r2c[0] + r2c[2], r2c[1] + r2c[3]], [r2c[0], r2c[1] + r2c[3]]
-      ];
-      ctx.beginPath();
-      for (var vm = 0; vm < p2.length; vm++) {
-        var d2x = p2[vm][0] - c2x;
-        var d2y = p2[vm][1] - c2y;
-        var l2 = Math.hypot(d2x, d2y) || 1;
-        var qx = SX(p2[vm][0] + (d2x / l2) * collarPad);
-        var qy = SY(p2[vm][1] + (d2y / l2) * collarPad);
-        if (vm === 0) ctx.moveTo(qx, qy);
-        else ctx.lineTo(qx, qy);
+    /* 3. 外沿极细冷钢收口线 */
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = Math.max(1, s * 0.045);
+    ctx.lineJoin = 'round';
+    traceShipClipPath(ctx, M, SX, SY, { offsetY: extrudeY });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * 走廊内壁环境光遮蔽（AO）与纵深压暗（在 base-lit 绘制之后调用）：
+   * 裁剪到走廊净空内部，沿左右两侧墙根向内绘制柔和 AO 渐变带（北侧峰值 0.36、南侧 0.22，深度 ~0.4 格），
+   * 让走廊地面自然下沉于两侧立体墙面之间。
+   */
+  function drawCorridorRealism(ctx, M, SX, SY, scale, isBlackout) {
+    if (!ctx || !M || !M.corridors || !SX || !SY) return;
+    var defCW = (M.scale && M.scale.corridor_w) || 3.2;
+    var dimK = isBlackout ? 0.72 : 1.0;
+
+    ctx.save();
+    traceCorridorsPath(ctx, M, SX, SY, 0, 0.45);
+    ctx.clip();
+
+    for (var ci = 0; ci < M.corridors.length; ci++) {
+      var cor = M.corridors[ci];
+      var pts = cor.pts;
+      if (!pts || pts.length < 2) continue;
+      var cwHalf = (cor.w || defCW) * 0.5;
+      var aoDepth = Math.min(cwHalf * 0.85, 0.42);
+      var tFrac = Math.min(0.48, aoDepth / (cwHalf * 2));
+
+      for (var pj = 0; pj < pts.length - 1; pj++) {
+        var ax = pts[pj][0], ay = pts[pj][1];
+        var bx = pts[pj + 1][0], by = pts[pj + 1][1];
+        var dx = bx - ax, dy = by - ay;
+        var len = Math.hypot(dx, dy);
+        if (len < 1e-4) continue;
+        var ux = dx / len, uy = dy / len;
+        var nx = -uy, ny = ux; /* +n 右侧，-n 左侧 */
+        var padEnd = 0.12;
+        var x1 = ax - ux * padEnd, y1 = ay - uy * padEnd;
+        var x2 = bx + ux * padEnd, y2 = by + uy * padEnd;
+
+        /* 判定哪一侧墙根更靠北（Y 更小），北墙根 AO 峰值 0.36，南墙根 0.22 */
+        var peakLeft, peakRight;
+        if (ny > 0.15) {
+          peakLeft = 0.36 * dimK;  /* -n 偏北 */
+          peakRight = 0.22 * dimK; /* +n 偏南 */
+        } else if (ny < -0.15) {
+          peakLeft = 0.22 * dimK;  /* -n 偏南 */
+          peakRight = 0.36 * dimK; /* +n 偏北 */
+        } else {
+          peakLeft = 0.29 * dimK;
+          peakRight = 0.25 * dimK;
+        }
+
+        var mx = (ax + bx) * 0.5, my = (ay + by) * 0.5;
+        var gx0 = SX(mx - nx * cwHalf), gy0 = SY(my - ny * cwHalf);
+        var gx1 = SX(mx + nx * cwHalf), gy1 = SY(my + ny * cwHalf);
+        var grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+        grad.addColorStop(0, 'rgba(4, 8, 15, ' + peakLeft.toFixed(3) + ')');
+        grad.addColorStop(tFrac, 'rgba(4, 8, 15, 0)');
+        grad.addColorStop(1 - tFrac, 'rgba(4, 8, 15, 0)');
+        grad.addColorStop(1, 'rgba(4, 8, 15, ' + peakRight.toFixed(3) + ')');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(SX(x1 - nx * cwHalf), SY(y1 - ny * cwHalf));
+        ctx.lineTo(SX(x2 - nx * cwHalf), SY(y2 - ny * cwHalf));
+        ctx.lineTo(SX(x2 + nx * cwHalf), SY(y2 + ny * cwHalf));
+        ctx.lineTo(SX(x1 + nx * cwHalf), SY(y1 + ny * cwHalf));
+        ctx.closePath();
+        ctx.fill();
       }
-      ctx.closePath();
-      ctx.stroke();
     }
-
     ctx.restore();
   }
 
@@ -244,6 +366,10 @@
     getImage: getImage,
     isReady: isReady,
     drawBackground: drawBackground,
-    drawCouplingFrame: drawCouplingFrame
+    buildCorridorPoly: buildCorridorPoly,
+    traceShipClipPath: traceShipClipPath,
+    traceCorridorsPath: traceCorridorsPath,
+    drawShipUndercut: drawShipUndercut,
+    drawCorridorRealism: drawCorridorRealism
   };
 })(typeof window !== 'undefined' ? window : globalThis);

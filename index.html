@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080A0F">
-<meta name="description" content="《新返航录》2.5D 正式版 V2.2——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
-<title>新返航录 · V2.2（2.5D）</title>
+<meta name="description" content="《新返航录》2.5D 正式版 V2.7——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
+<title>新返航录 · V2.7（2.5D）</title>
 <link rel="stylesheet" href="css/tokens.css?v=20261227c">
 <link rel="stylesheet" href="css/lobby.css?v=20261227c">
 <link rel="stylesheet" href="css/mobile.css?v=20261226i">
@@ -185,7 +185,7 @@
   <!-- 极简硬边边缘 HUD -->
   <div class="hud-layer">
     <div class="hud-brand">
-      <div class="hud-brand-sub"><i></i>RETURN LOG · <span data-version>返航录V2.4.1</span></div>
+      <div class="hud-brand-sub"><i></i>RETURN LOG · <span data-version>返航录V2.7</span></div>
       <h1 class="hud-brand-title">新返航录</h1>
     </div>
 
@@ -285,7 +285,7 @@
               <b>生化娱乐</b><span>生化感染爆发 · 15 人</span>
             </button>
             <button type="button" class="mode" data-mode-group="tactical">
-              <b>硬核战术</b><span>肉鸽 / 守卫核心 / 热点 / 护送</span>
+              <b>硬核战术</b><span>肉鸽 / 守卫 / 热点 / 护送 / 爆破</span>
             </button>
           </div>
           <div id="home-mode">
@@ -333,6 +333,9 @@
                 </button>
                 <button type="button" class="mode" data-mode="escort">
                   <b>护送 VIP</b><span>护送博士自舰桥安全抵达医疗间</span>
+                </button>
+                <button type="button" class="mode" data-mode="demolition">
+                  <b>爆破模式</b><span>7v7 攻防单命 · 安放/拆除 C4 · 先胜 4 局</span>
                 </button>
               </div>
               <div id="home-core-dur" hidden>
@@ -554,7 +557,7 @@
 
 <link rel="preload" as="image" href="assets/scene/v4/base-lit.webp">
 <link rel="preload" as="image" href="assets/scene/v4/space-bg.webp">
-<link rel="preload" as="image" href="assets/scene/v4/hull-deck.webp">
+<link rel="preload" as="image" href="assets/scene/v4/facility/corr-bulkhead.webp">
 <!-- 加载顺序即依赖顺序：版本 → 数据 → 模板 → 引擎 → 对局 → 入口 → 主页 → 复盘 -->
 <script src="js/config/version.js?v=20261130d"></script>
 <script src="js/data/map.js?v=20261226a"></script>
@@ -608,6 +611,7 @@
 <script src="js/modes/escort.js"></script>
 <script src="js/modes/boss.js"></script>
 <script src="js/modes/expedition.js?v=20261226a"></script>
+<script src="js/modes/demolition.js?v=20261227a"></script>
 <script src="js/game.js?v=20261227i"></script>
 <script src="js/ui/tutorial.js"></script>
 <script src="js/main.js"></script>

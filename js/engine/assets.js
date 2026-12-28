@@ -76,12 +76,10 @@
     }
   }
 
-  /* 4 向走廊 OBB 掩体独立视角贴图注册表（可选预加载，缺图优雅回退冷钢装甲） */
+  /* 船体外景与走廊阻断墙贴图注册表（统一加载，清理退役四向回退图） */
   var CORR_WALL_ASSETS = {
-    corr_wall_h: 'assets/scene/v4/facility/corr-wall-h.webp',
-    corr_wall_v: 'assets/scene/v4/facility/corr-wall-v.webp',
-    corr_wall_d1: 'assets/scene/v4/facility/corr-wall-d1.webp',
-    corr_wall_d2: 'assets/scene/v4/facility/corr-wall-d2.webp'
+    space_bg: 'assets/scene/v4/space-bg.webp',
+    corr_bulkhead: 'assets/scene/v4/facility/corr-bulkhead.webp'
   };
   var CORR_WALL_STARTED = false;
   function registerCorridorWallAssets() {

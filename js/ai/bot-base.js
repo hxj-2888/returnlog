@@ -56,27 +56,10 @@
   }
 
   function segHitsAABBLocal(x0, y0, x1, y1, minX, minY, maxX, maxY) {
-    var dx = x1 - x0, dy = y1 - y0;
-    var tmin = 0, tmax = 1;
-    if (Math.abs(dx) < 1e-9) {
-      if (x0 < minX || x0 > maxX) return false;
-    } else {
-      var tx1 = (minX - x0) / dx, tx2 = (maxX - x0) / dx;
-      if (tx1 > tx2) { var tmp = tx1; tx1 = tx2; tx2 = tmp; }
-      if (tx1 > tmin) tmin = tx1;
-      if (tx2 < tmax) tmax = tx2;
-      if (tmin > tmax) return false;
+    if (global.SKGeo && typeof global.SKGeo.segHitsAABB === 'function') {
+      return global.SKGeo.segHitsAABB(x0, y0, x1, y1, minX, minY, maxX, maxY);
     }
-    if (Math.abs(dy) < 1e-9) {
-      if (y0 < minY || y0 > maxY) return false;
-    } else {
-      var ty1 = (minY - y0) / dy, ty2 = (maxY - y0) / dy;
-      if (ty1 > ty2) { var tmp2 = ty1; ty1 = ty2; ty2 = tmp2; }
-      if (ty1 > tmin) tmin = ty1;
-      if (ty2 < tmax) tmax = ty2;
-      if (tmin > tmax) return false;
-    }
-    return tmin <= tmax && tmax > 0.001 && tmin < 0.999;
+    return false;
   }
 
   function isSolidStaticCover(c) {

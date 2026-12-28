@@ -84,7 +84,8 @@
       return {
         v:1,game:(typeof SKConfig!=='undefined'&&SKConfig.version)||'返航录V3',
         savedAt:new Date().toISOString(),
-        map:{w:M.bounds.w,h:M.bounds.h,rooms:M.rooms.length,pipes:M.pipes.length},
+        map:{w:M.bounds.w,h:M.bounds.h,rooms:M.rooms.length,pipes:M.pipes.length,
+          corrCoverSeed:(G.corrCoverSeed!=null?G.corrCoverSeed:null)},
         result:{win:!!G.overWin,why:G.overWhy||'',prog:G.prog,winPts:WIN_PTS,nights:G.night},
         roster:G.agents.map(a=>({i:a.i,name:a.name,alien:!!a.alien,alive:!!a.alive,
           deathCause:a.deathCause||null,deathRoom:a.deathRoom||null})),

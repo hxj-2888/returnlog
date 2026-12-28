@@ -3816,6 +3816,7 @@
     onAltDown: onAltDown,
     onAltUp: onAltUp,
     drawOverlay: drawOverlay,
-    drawMiniOverlay: drawMiniOverlay
+    drawMiniOverlay: drawMiniOverlay,
+    drawThrowables: drawGrenades
   });
 })(typeof window !== 'undefined' ? window : globalThis);

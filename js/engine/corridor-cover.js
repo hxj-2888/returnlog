@@ -557,23 +557,6 @@
     if (!isImageReady(im) && global.SKAssets && global.SKAssets.IMG) {
       im = global.SKAssets.IMG.corr_bulkhead || global.SKAssets.IMG.bulkhead || null;
     }
-    if (isImageReady(im)) return im;
-    return resolveOrientSprite(imgs, orient);
-  }
-
-  /* 方向图回退查找（h/v/d1/d2） */
-  function resolveOrientSprite(imgs, orient) {
-    if (!orient) return null;
-    var im = null;
-    if (imgs && typeof imgs === 'object') {
-      im = imgs[orient] ||
-           imgs['corr_wall_' + orient] ||
-           imgs['corrWall_' + orient] ||
-           null;
-    }
-    if (!isImageReady(im) && global.SKAssets && global.SKAssets.IMG) {
-      im = global.SKAssets.IMG['corr_wall_' + orient] || null;
-    }
     return isImageReady(im) ? im : null;
   }
 
@@ -758,8 +741,12 @@
 
     if (im) {
       ctx.drawImage(im, x0, y0, pw, ph);
-      /* 轻微暗冷色调压暗，使顶盖亮度与色温 100% 融入原装 Blender 走廊，消除发白飘浮感 */
-      ctx.fillStyle = 'rgba(18, 26, 36, 0.24)';
+      /* 从靠墙锚固侧（x0）到走廊中线（x0 + pw）的柔和压暗渐变，融入走廊受光梯度 */
+      var topGrad = ctx.createLinearGradient(x0, 0, x0 + pw, 0);
+      topGrad.addColorStop(0, 'rgba(18, 26, 36, 0.30)');
+      topGrad.addColorStop(0.55, 'rgba(18, 26, 36, 0.14)');
+      topGrad.addColorStop(1, 'rgba(18, 26, 36, 0.12)');
+      ctx.fillStyle = topGrad;
       ctx.fillRect(x0, y0, pw, ph);
     } else {
       /* 贴图未加载完成时的优雅回退：低饱和冷钢灰装甲顶盖 */

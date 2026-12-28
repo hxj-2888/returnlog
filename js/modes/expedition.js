@@ -20,12 +20,20 @@
   'use strict';
   if (!global.SKModes) return;
 
-  /* 战术遗物池（类似杀戮尖塔遗物/强化词条，可层层叠加） */
+  /* 战术遗物池（对齐 SKSanity.HP.base = 100 HP 体系，可层层叠加） */
+  var HP_BASE = (global.SKSanity && global.SKSanity.HP && global.SKSanity.HP.base) || 100;
   var RELICS = [
     { id: 'ext_mag', name: '扩容弹匣', desc: '子弹上限 +2，立即补满弹药', apply: function (a) { a.bulletMax = (a.bulletMax || 4) + 2; a.bullet = a.bulletMax; } },
-    { id: 'nano_armor', name: '纳米防弹衬层', desc: '生命上限 +2 并立刻回复 2 点生命', apply: function (a) { a.hpMax = (a.hpMax || 3) + 2; a.hp = Math.min(a.hpMax, (a.hp || 3) + 2); } },
+    { id: 'nano_armor', name: '纳米防弹衬层', desc: '生命上限 +25 并立刻回复 25 点生命', apply: function (a) {
+      var baseMax = a._extHpMax || a.hpMax || HP_BASE;
+      a._extHpMax = baseMax + 25;
+      a.hpMax = a._extHpMax;
+      var cur = (a._extHp != null ? a._extHp : (a.hp != null ? a.hp : baseMax));
+      a._extHp = Math.min(a._extHpMax, cur + 25);
+      a.hp = a._extHp;
+    } },
     { id: 'overclock_boot', name: '过载推进靴', desc: '基础移速永久提升 15%', apply: function (a) { a._expSpeedMul = (a._expSpeedMul || 1) * 1.15; } },
-    { id: 'med_injector', name: '战地肾上腺素', desc: '立即获得 2 个医疗包，击杀回复 1 点生命', apply: function (a) { a.medkit = (a.medkit || 0) + 2; a._expVamp = true; } },
+    { id: 'med_injector', name: '战地肾上腺素', desc: '立即获得 2 个医疗包，击杀回复 15 点生命', apply: function (a) { a.med = (a.med || 0) + 2; a.medkit = (a.medkit || 0) + 2; a._expVamp = true; } },
     { id: 'ap_rounds', name: '钨芯穿甲弹', desc: '对精英与头目伤害提升 40%', apply: function (a) { a._expDmgMul = (a._expDmgMul || 1) * 1.4; } },
     { id: 'sonar_chip', name: '全频声纹芯片', desc: '暗舱视野与声纹感知范围扩大 35%', apply: function (a) { a._expVisionMul = (a._expVisionMul || 1) * 1.35; } },
     { id: 'flash_rig', name: '应急强光手电', desc: '黑夜逃生断电幕视野 +50%，应急拉闸速度提升 40%', apply: function (a) { a._expFlashRig = true; a._expBreakerMul = (a._expBreakerMul || 1) * 1.4; } }
@@ -115,26 +123,31 @@
     relics: RELICS,
     showRelicPicker: showRelicPicker,
 
-    init: function (ctx) {
+    init: function (ctx, opts) {
       var G = ctx.G;
+      /* 底层复用头目围剿的基础对抗状态，随后把 extMode 保持为 expedition */
+      var bossImpl = global.SKModes.get('boss');
+      if (bossImpl && typeof bossImpl.init === 'function') {
+        bossImpl.init(ctx, Object.assign({ expedition: true }, opts || {}));
+      }
+      G.extMode = 'expedition';
       G.expState = {
         act: 1,
+        actElapsed: 0,
         nodeIdx: 0,
         relics: [],
         escapeBreakersDone: 0,
         escapeBreakerNeed: 2,
+        breakerRoomsDone: {},
         zoneR: 58,
         zoneCenter: [53, 32.8],
         lootValue: 0,
-        bossCleared: false
+        lastKills: 0,
+        bossCleared: false,
+        pickingRelic: false
       };
-      if (ctx.banner) {
+      if (!G.simMode && ctx.banner) {
         ctx.banner('肉鸽探险 · 第一幕：暗舱搜刮（搜刮 → 黑夜逃生拉闸 → 缩圈精英 → 虚空议长终战）', 4.0);
-      }
-      /* 底层复用头目/搜打撤的基础对抗状态 */
-      var bossImpl = global.SKModes.get('boss');
-      if (bossImpl && typeof bossImpl.init === 'function') {
-        bossImpl.init(ctx, { expedition: true });
       }
     },
 
@@ -142,43 +155,166 @@
       var G = ctx.G;
       var st = G && G.expState;
       if (!st) return;
-      /* 第 2 幕：黑夜逃生阶段触发临时断电，合闸完成后恢复供电；第 3 幕起启动大逃杀式失压毒圈收缩 */
-      if (st.act === 2 && st.escapeBreakersDone < st.escapeBreakerNeed) {
-        if (!st._escapeBlackoutApplied && typeof ctx.refreshLight === 'function') {
-          st._escapeBlackoutApplied = true;
-          G.lightState = 2;
-          ctx.refreshLight();
+      st.actElapsed += dt;
+
+      /* 统计已击败目标数，支持吸血遗物与四幕递进 */
+      var mobs = (G.modeState && G.modeState.mobs) || [];
+      var deadCount = 0;
+      for (var mi = 0; mi < mobs.length; mi++) {
+        if (!mobs[mi].alive) deadCount++;
+      }
+      if (deadCount > st.lastKills) {
+        var delta = deadCount - st.lastKills;
+        st.lastKills = deadCount;
+        st.lootValue += delta * 150;
+        if (G.me && G.me._expVamp && G.me.alive) {
+          var hpMax = G.me._extHpMax || HP_BASE;
+          G.me._extHp = Math.min(hpMax, (G.me._extHp != null ? G.me._extHp : hpMax) + 15 * delta);
+          G.me.hp = G.me._extHp;
         }
-      } else if (st._escapeBlackoutApplied && (st.act > 2 || st.escapeBreakersDone >= st.escapeBreakerNeed)) {
-        st._escapeBlackoutApplied = false;
-        G.lightState = 0;
-        if (typeof ctx.refreshLight === 'function') ctx.refreshLight();
       }
-      if (st.act >= 3 && st.zoneR > 18) {
-        st.zoneR = Math.max(18, st.zoneR - dt * 0.22);
+
+      /* 推进至下一幕并弹出遗物 3 选 1 */
+      function advanceAct(nextAct, bannerMsg) {
+        st.act = nextAct;
+        st.actElapsed = 0;
+        if (!G.simMode && ctx.banner) ctx.banner(bannerMsg, 4.0);
+        if (!G.simMode && !G.spectMode && !st.pickingRelic) {
+          st.pickingRelic = true;
+          showRelicPicker(st, G.me, function () {
+            st.pickingRelic = false;
+          });
+        }
       }
+
+      if (st.act === 1) {
+        /* 第 1 幕完成条件：击溃至少 1 名目标 或 搜刮坚持满 28 秒 */
+        if (deadCount >= 1 || st.actElapsed >= 28) {
+          advanceAct(2, '肉鸽探险 · 第二幕：黑夜逃生！全船断电，前往配电室 / 引擎室完成应急合闸！');
+        }
+      } else if (st.act === 2) {
+        /* 第 2 幕：黑夜逃生触发断电；玩家抵达配电室/引擎室/监控室或时间推进计入合闸 */
+        if (st.escapeBreakersDone < st.escapeBreakerNeed) {
+          if (!st._escapeBlackoutApplied && typeof ctx.refreshLight === 'function') {
+            st._escapeBlackoutApplied = true;
+            G.lightState = 2;
+            ctx.refreshLight();
+          }
+          if (G.me && G.me.alive && ctx.roomAt) {
+            var rm = ctx.roomAt(G.me.x, G.me.y);
+            if (rm && (rm.id === 'power' || rm.id === 'engine' || rm.id === 'cam') && !st.breakerRoomsDone[rm.id]) {
+              st.breakerRoomsDone[rm.id] = true;
+              st.escapeBreakersDone++;
+              if (!G.simMode && ctx.toast) {
+                ctx.toast('应急合闸进度：' + st.escapeBreakersDone + '/' + st.escapeBreakerNeed);
+              }
+            }
+          }
+          if (st.actElapsed >= 32) {
+            st.escapeBreakersDone = st.escapeBreakerNeed;
+          }
+        }
+        if (st.escapeBreakersDone >= st.escapeBreakerNeed) {
+          if (st._escapeBlackoutApplied) {
+            st._escapeBlackoutApplied = false;
+            G.lightState = 0;
+            if (typeof ctx.refreshLight === 'function') ctx.refreshLight();
+          }
+          advanceAct(3, '肉鸽探险 · 第三幕：缩圈突围！失压毒圈开始收缩，向中央集结清剿精英！');
+        }
+      } else if (st.act === 3) {
+        if (st.zoneR > 18) {
+          st.zoneR = Math.max(18, st.zoneR - dt * 0.28);
+        }
+        if (deadCount >= Math.min(3, Math.max(2, Math.floor(mobs.length * 0.6))) || st.actElapsed >= 35) {
+          advanceAct(4, '肉鸽探险 · 第四幕：虚空议长终战！彻底清除剩余头目完成撤离！');
+        }
+      } else if (st.act >= 4) {
+        if (st.zoneR > 18) {
+          st.zoneR = Math.max(18, st.zoneR - dt * 0.22);
+        }
+        if (mobs.length > 0 && deadCount >= mobs.length) {
+          st.bossCleared = true;
+        }
+      }
+
       var bossImpl = global.SKModes.get('boss');
       if (bossImpl && typeof bossImpl.tick === 'function') {
         bossImpl.tick(ctx, dt);
       }
     },
 
-    drawWorld: function (ctx, c, VIEW) {
+    aiTick: function (ctx, a, dt) {
+      var bossImpl = global.SKModes.get('boss');
+      if (bossImpl && typeof bossImpl.aiTick === 'function') {
+        return bossImpl.aiTick(ctx, a, dt);
+      }
+    },
+
+    onBulletHit: function (ctx, b) {
+      var bossImpl = global.SKModes.get('boss');
+      if (bossImpl && typeof bossImpl.onBulletHit === 'function') {
+        return bossImpl.onBulletHit(ctx, b);
+      }
+      return false;
+    },
+
+    extraAimTargets: function (ctx, shooter) {
+      var bossImpl = global.SKModes.get('boss');
+      if (bossImpl && typeof bossImpl.extraAimTargets === 'function') {
+        return bossImpl.extraAimTargets(ctx, shooter);
+      }
+      return [];
+    },
+
+    hudMeta: function (ctx) {
       var G = ctx.G;
       var st = G && G.expState;
-      if (st && st.act >= 3 && VIEW && ctx.SX && ctx.SY) {
+      var bossImpl = global.SKModes.get('boss');
+      var base = (bossImpl && typeof bossImpl.hudMeta === 'function') ? bossImpl.hudMeta(ctx) : {};
+      if (st) {
+        var actObj = ACTS[Math.max(0, Math.min(ACTS.length - 1, (st.act || 1) - 1))];
+        base = Object.assign({}, base, {
+          title: '肉鸽探险 · ' + (actObj ? actObj.title : ('第 ' + st.act + ' 幕')),
+          sub: (base.sub ? base.sub + ' · ' : '') + '遗物 ' + (st.relics ? st.relics.length : 0)
+        });
+      }
+      return base;
+    },
+
+    scoreMeta: function (ctx) {
+      var bossImpl = global.SKModes.get('boss');
+      if (bossImpl && typeof bossImpl.scoreMeta === 'function') {
+        return bossImpl.scoreMeta(ctx);
+      }
+      return null;
+    },
+
+    roleBadge: function (ctx, a) {
+      var bossImpl = global.SKModes.get('boss');
+      if (bossImpl && typeof bossImpl.roleBadge === 'function') {
+        return bossImpl.roleBadge(ctx, a);
+      }
+      return '探险小队';
+    },
+
+    drawOverlay: function (rc, layer, T) {
+      var G = rc && rc.G;
+      var st = G && G.expState;
+      if (layer === 'world' && st && st.act >= 3 && rc.ctx && rc.VIEW && rc.SX && rc.SY) {
+        var c = rc.ctx;
         c.save();
         c.strokeStyle = 'rgba(224, 87, 79, 0.72)';
         c.lineWidth = 2.5;
         c.setLineDash([8, 6]);
         c.beginPath();
-        c.arc(ctx.SX(st.zoneCenter[0]), ctx.SY(st.zoneCenter[1]), st.zoneR * VIEW.s, 0, Math.PI * 2);
+        c.arc(rc.SX(st.zoneCenter[0]), rc.SY(st.zoneCenter[1]), st.zoneR * rc.VIEW.s, 0, Math.PI * 2);
         c.stroke();
         c.restore();
       }
       var bossImpl = global.SKModes.get('boss');
-      if (bossImpl && typeof bossImpl.drawWorld === 'function') {
-        bossImpl.drawWorld(ctx, c, VIEW);
+      if (bossImpl && typeof bossImpl.drawOverlay === 'function') {
+        bossImpl.drawOverlay(rc, layer, T);
       }
     }
   });

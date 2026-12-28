@@ -108,7 +108,7 @@
         return '<b>' + esc(a) + '</b> 破坏 <span class="rm">' + esc(r) + '</span>「' + esc(e.label) + '」';
       case 'bot_hit':
         return '<b>' + esc(a) + '</b> 攻击' + (e.bot === 'secbot' ? '保安' : '医疗') + '机器人（'
-          + (e.method === 'shot' ? '枪' : '刀') + '，剩余装甲 ' + (e.hp == null ? '?' : e.hp) + '）· <span class="rm">' + esc(r) + '</span>';
+          + (e.method === 'shot' ? '枪' : '刀') + '，剩余生命 ' + (e.hp == null ? '?' : e.hp) + '）· <span class="rm">' + esc(r) + '</span>';
       case 'bot_down':
         return '<b>' + esc(a) + '</b> 摧毁了' + (e.bot === 'secbot' ? '保安' : '医疗') + '机器人 · <span class="rm">' + esc(r) + '</span>';
       case 'pipe':

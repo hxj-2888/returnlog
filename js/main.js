@@ -233,7 +233,7 @@
   /* 身份卡改为"先选后进"：点卡片只切换选中态（主页会同时锚亮船上对应舱室），
      真正的开局走「进入舱段」或双击卡片。卡片没有 #home-go 时（旧页面）保持点一下就开局。 */
   var picked = 'human';
-  var EXT_MODES = ['expedition', 'extract', 'escape', 'control', 'escort', 'boss', 'br'];
+  var EXT_MODES = ['expedition', 'extract', 'escape', 'control', 'escort', 'boss', 'demolition'];
   function isExtMode(m) { return EXT_MODES.indexOf(m) >= 0; }
   function groupOfMode(m) {
     if (m === 'bio') return 'arcade';
@@ -536,7 +536,7 @@
     return '/api/feedback';
   }
   function getFeedbackMeta() {
-    var ver = (window.SKVersion && (window.SKVersion.label || window.SKVersion.version)) || '返航录V2.5.4';
+    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V2.7';
     var mode = pickedMode || 'classic';
     var vision = '经典';
     if (mode === 'bio') {

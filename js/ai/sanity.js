@@ -1874,6 +1874,27 @@
       arenaRoom: 'bridge',
       visDefault: 1,
     },
+    demolition: {
+      teamSize: 7,
+      winRounds: 4,
+      roundSec: 90,
+      prepSec: 3.0,
+      betweenSec: 3.0,
+      plantSec: 3.5,
+      defuseSec: 4.5,
+      bombFuseSec: 35,
+      siteRadius: 2.5,
+      pickupRadius: 1.6,
+      hpMax: 100,
+      durSec: 600,
+      sites: [
+        { key: 'A', room: 'engine', label: 'A 点 · 引擎室' },
+        { key: 'B', room: 'armory', label: 'B 点 · 军械库' },
+      ],
+      defSpawnRoom: 'bridge',
+      atkSpawnRoom: 'airlock',
+      visDefault: 1,
+    },
   };
 
   /* ---------------- ⑰ 蒸馏特化型人机权重档案（AI_PROFILES，2026-12-21） ----------------
@@ -1989,6 +2010,18 @@
         fireRangeDark: 5.5,
         fireCD: 0.85,
         aimDelaySec: 0.25,
+      },
+    },
+    demolition: {
+      defender: {
+        fireRangeLit: 8.0,
+        fireRangeDark: 5.2,
+        fireCD: 0.55,
+      },
+      attacker: {
+        fireRangeLit: 8.0,
+        fireRangeDark: 5.2,
+        fireCD: 0.55,
       },
     },
   };

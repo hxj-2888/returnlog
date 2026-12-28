@@ -65,9 +65,11 @@
     if (!mapData || !mapData.corridors) return [];
     if (_corrLightsRef === mapData && _corrLightsCache) return _corrLightsCache;
     var out = [];
-    var halfW = ((mapData.scale && mapData.scale.corridor_w) || 3.2) * 0.44;
+    var defW = (mapData.scale && mapData.scale.corridor_w) || 3.2;
     for (var i = 0; i < mapData.corridors.length; i++) {
-      var pts = mapData.corridors[i].pts;
+      var cor = mapData.corridors[i];
+      var halfW = (cor.w || defW) * 0.44;
+      var pts = cor.pts;
       if (!pts || pts.length < 2) continue;
       for (var j = 0; j < pts.length - 1; j++) {
         var x0 = pts[j][0], y0 = pts[j][1];
@@ -133,12 +135,14 @@
           /* 房间顶灯高度约 5.2 格，站在中心正下方影子极短，走到角落沿背离中心方向自然拉出 */
           consider(cx, cy, 5.2, cfg.r, cfg.g, cfg.b, 0.92, rad);
         }
-        /* 2.5 走廊两侧实体壁灯（让在走廊里走动时也有真实的侧壁光晕与随脚步旋转的地面人影） */
-        var cLights = getCorridorLights(opts.mapData);
-        for (var cl = 0; cl < cLights.length; cl++) {
-          var clt = cLights[cl];
-          if (Math.abs(wx - clt.x) > 5.8 || Math.abs(wy - clt.y) > 5.8) continue;
-          consider(clt.x, clt.y, clt.z, clt.r, clt.g, clt.b, 0.88, 5.6);
+        /* 2.5 走廊两侧实体壁灯（仅走廊亮灯时生效，熄灯不穿帮） */
+        if (opts.corrLit !== false) {
+          var cLights = getCorridorLights(opts.mapData);
+          for (var cl = 0; cl < cLights.length; cl++) {
+            var clt = cLights[cl];
+            if (Math.abs(wx - clt.x) > 5.8 || Math.abs(wy - clt.y) > 5.8) continue;
+            consider(clt.x, clt.y, clt.z, clt.r, clt.g, clt.b, 0.88, 5.6);
+          }
         }
       }
       /* 3. 手电筒光幕点光源（在暗舱或近距离扫射时成为强方向光源！） */
