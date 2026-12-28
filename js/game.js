@@ -6136,7 +6136,17 @@
     cv.addEventListener('mousemove',e=>{if(DEAD||!G)return;if(global.SKTouch&&SKTouch.isTouchMode())return;MOUSE_SX=e.clientX;MOUSE_SY=e.clientY;G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);G._mouseAimT=G.t;});
     
     /* ---------------- HUD（已拆至 js/view/hud.js#SKHud） ---------------- */
-    const _hudCtx={getG:()=>G,M,isSim:()=>SIM_RUN,winPts:WIN_PTS,ghostTaskCap:GHOST_TASK_CAP,roomNameById,seatNo,knifeLockLeft};
+    const _hudCtx={getG:()=>G,M,isSim:()=>SIM_RUN,winPts:WIN_PTS,ghostTaskCap:GHOST_TASK_CAP,roomNameById,seatNo,knifeLockLeft,
+      slotAction:act=>{
+        if(!G||!G.brawlMode||!G.me||!G.me.alien||G.paused||G.over||G.meet||G.inspect||G.pipePick)return false;
+        const me=G.me;
+        if(!me.alive||me.downed||me.detained)return false;
+        if(act==='melee_knife'){attack();return true;}
+        if(act==='throw_knife'){if(!throwKnife(me,shotAimAng(me))&&(me._brawlThrowCD||0)>0&&!G.spectMode)toast('飞刀冷却中：还需 '+Math.ceil(me._brawlThrowCD)+' 秒');return true;}
+        if(act==='dash'){if(!brawlAlienDash(me)&&(me._brawlDashCD||0)>0&&!G.spectMode)toast('短期加速冷却中：还需 '+Math.ceil(me._brawlDashCD)+' 秒');return true;}
+        if(act==='pipe'){openPipePick();return true;}
+        return false;
+      }};
     function renderTaskList(){ return SKHud.renderTaskList(_hudCtx); }
     function syncHud(){ return SKHud.sync(_hudCtx); }
     document.getElementById('m-send').onclick=()=>sendPlayerSpeech(

@@ -93,6 +93,8 @@
   .tac-ico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:square;stroke-linejoin:miter}
   .tac-ico img{width:22px;height:22px;object-fit:contain;display:block;pointer-events:none}
   .tac-lbl{margin-top:2px;font-size:9.5px;line-height:1;color:#9CA3AF;letter-spacing:.5px;white-space:nowrap}
+  #tac-slots.z-slots .tac-slot{width:66px}
+  #tac-slots.z-slots .tac-lbl{font-size:9.5px;letter-spacing:0}
   .tac-slot.ready .tac-lbl,.tac-slot.active .tac-lbl{color:#E0B66E}
   /* 试点模式：右侧紧凑工业积分余额与一键快捷兑换微按钮 */
   .tac-econ{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:168px;pointer-events:auto}

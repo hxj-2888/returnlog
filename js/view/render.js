@@ -3177,8 +3177,17 @@
       }
       if(G.killFeed&&G.killFeed.length){
         const fCx=innerWidth/2;
-        /* 热点模式顶部中央是比分/热点面板（y 12..98 或 98..184），命中/击杀反馈下移避免压住它 */
-        let fy=(G.extMode==='control'||G.extMode==='demolition')?((G.dev||G.spectMode)?202:116):72;
+        /* 热点模式顶部中央是比分/热点面板（y 12..98 或 98..184），命中/击杀反馈下移避免压住它；
+           生化模式顶部中央有人类 VS 僵尸栏（#bio-vs），加分/击杀胶囊同样整体下移到其下缘 11px 以外 */
+        let _bioFeedTop=72;
+        if(G.bioMode){
+          const _bv=document.getElementById('bio-vs');
+          if(_bv&&_bv.style.display!=='none'){
+            const _r=_bv.getBoundingClientRect();
+            if(_r&&_r.height>0)_bioFeedTop=Math.max(72,Math.ceil(_r.bottom)+22);
+          }
+        }
+        let fy=(G.extMode==='control'||G.extMode==='demolition')?((G.dev||G.spectMode)?202:116):_bioFeedTop;
         ctx.save();
         ctx.font='700 12.5px system-ui';
         ctx.textAlign='center';

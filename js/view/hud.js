@@ -624,8 +624,55 @@
         active: activeW === 2,
         count: nadeCD > 0 ? '' : '∞'
       });
+    } else if ((G.brawlMode || G.bioMode) && me.alien) {
+      /* 生化僵尸 / 人鬼大战内鬼：不改按键，把 E 的「短按加速 / 长按出管道」拆开单独画进底部技能栏，
+         避免只有一个槽位导致玩家不知道还有加速技能；去掉对僵尸/内鬼无意义的「开枪」槽。 */
+      const BIOB = S.BIO || {};
+      const swingCD = Math.max(0, me._brawlSwingCD || 0);
+      const swingMax = G.bioMode ? (BIOB.knifeSwingCD || 1.5) : (BRW.knifeSwingCD || 1.5);
+      slots.push({
+        id: 'melee_knife', key: kAtk, label: '点按出刀', icon: 'knife',
+        cd: swingCD, cdMax: Math.max(0.1, swingMax),
+        state: !aliveReady ? 'empty' : (swingCD > 0 ? 'cooling' : 'ready'),
+        count: ''
+      });
+      const thCD = Math.max(0, me._brawlThrowCD || 0);
+      let thMax = BRW.knifeThrowCD || 10;
+      if (G.bioMode) {
+        thMax = (me._brawlEvo | 0) >= (BIOB.zombieEvoNeed2 || 5)
+          ? (BIOB.zombieEvo2KnifeThrowCD != null ? BIOB.zombieEvo2KnifeThrowCD : 5)
+          : (BRW.knifeThrowCD || 10);
+      }
+      slots.push({
+        id: 'throw_knife', key: kAtk, label: '长按飞刀', icon: 'knife',
+        cd: thCD, cdMax: Math.max(0.1, thMax),
+        state: !aliveReady ? 'empty' : (thCD > 0 ? 'cooling' : 'ready'),
+        count: (me._brawlShield | 0) > 0 ? ('盾' + me._brawlShield) : ''
+      });
+      const dCD = Math.max(0, me._brawlDashCD || 0);
+      let dMax = BRW.alienDashCDSec != null ? BRW.alienDashCDSec : 15;
+      if (G.bioMode && (me._brawlEvo | 0) >= (BIOB.zombieEvoNeed2 || 5)) {
+        dMax = BIOB.zombieEvo2DashCD != null ? BIOB.zombieEvo2DashCD : 10;
+      } else if (!G.bioMode && (me._brawlEvo | 0) >= (BRW.alienEvoNeedT2 || 6)) {
+        dMax = BRW.alienDashEvolvedCDSec != null ? BRW.alienDashEvolvedCDSec : 10;
+      }
+      const dashActive = (me._brawlDashT || 0) > 0;
+      slots.push({
+        id: 'dash', key: 'E', label: dashActive ? '加速中' : '短按加速', icon: 'dash',
+        cd: dCD, cdMax: Math.max(0.1, dMax),
+        state: !aliveReady ? 'empty' : (dCD > 0 ? 'cooling' : 'ready'),
+        count: ''
+      });
+      const pCD = Math.max(0, me._pipeCD || 0);
+      const pMax = G.brawlFrenzy ? 0.5 : ((S.PIPE && S.PIPE.cooldown) || 20);
+      slots.push({
+        id: 'pipe', key: 'E', label: '长按出管道', icon: 'pipe',
+        cd: pCD, cdMax: Math.max(0.1, Math.max(pCD, pMax)),
+        state: !aliveReady ? 'empty' : (pCD > 0 ? 'cooling' : 'ready'),
+        count: ''
+      });
     } else {
-      /* 经典推理 / 护送 / 僵尸：保持原有简洁槽位 */
+      /* 经典推理 / 护送：保持原有简洁槽位 */
       {
         let shCD = Math.max(0, me._shotCD || me.shotCD || 0);
         let shMax = (S.SHOT && S.SHOT.cooldown) || 1.2;
@@ -794,6 +841,7 @@
 
     const wrap = hudEl('tac-slots');
     if (!wrap) return;
+    wrap.classList.toggle('z-slots', !!((G.brawlMode || G.bioMode) && me.alien));
     /* 槽位点击 = 对应快捷键（护送伏击方点击第 3 槽切手雷 / 各模式点击槽位切枪与道具） */
     if (!wrap.__slotClickBound) {
       wrap.__slotClickBound = true;
@@ -801,6 +849,11 @@
         const el = ev.target && ev.target.closest ? ev.target.closest('.tac-slot') : null;
         if (!el) return;
         const sid = el.getAttribute('data-slot');
+        if (typeof ctx.slotAction === 'function' && ctx.slotAction(sid)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
         const KEYMAP = {
           rifle: '1', pistol: '2', throw_grenade: '3', throw_molotov: '4', throw_smoke: '5',
           medkit: 'f', interact: 'e', pipe: 'e', shoot: ' '
