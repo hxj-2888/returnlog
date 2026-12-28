@@ -3980,7 +3980,7 @@
         let vip = null;
         for (let i = 0; i < G.agents.length; i++) if (G.agents[i] && G.agents[i]._isVip) { vip = G.agents[i]; break; }
         const hp = vip ? Math.max(0, vip._extHp | 0) : 0;
-        const hpMax = vip ? Math.max(1, vip._extHpMax || c0.vipHp || 50) : (c0.vipHp || 50);
+        const hpMax = vip ? Math.max(1, vip._extHpMax || c0.vipHp || 4000) : (c0.vipHp || 4000);
         return base + ' · 博士 ' + hp + '/' + hpMax + ' · 巡检 ' + Math.round((st.vipProg || 0) * 100) + '%';
       }
       if (G.extMode === 'extract') {

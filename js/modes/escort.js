@@ -5,7 +5,7 @@
  *       受击减速每次受击刷新 3 秒时长、-10%/层、最多 3 层，连续 3 秒未受击才清零）沿全船环线巡检 9 舱（中央会议室→仓库→监控室→军械库→
  *       医疗间→气闸→生态舱→配电室→引擎→中央会议室，不经过食堂）；医疗间停留 10s（前5s +100/s，后5s +200/s，
  *       共 +1500）并挂载 200 等效治疗护盾（打穿即停治）；激活军械库保安机器人；4 名伏击方自带手雷
- *       （开局 1 颗、每 5 秒恢复 1 颗、上限 2 颗，无出刀）25s 管道冷却 + 全局 1 次断电。
+ *       （开局 1 颗、每 5 秒恢复 1 颗、上限 2 颗，无出刀）25s 管道冷却 + 每名伏击手 1 次破坏电源断电。
  *       接入步枪系统（主副武器 / 弹匣换弹 / 动态散布 / ADS / CREW_RIFLE_4DIR），彻底解耦积分商店。
  * 数值真源：SKSanity.MODES_EXT.escort（js/ai/sanity.js）
  * 依赖：window.SKModes（js/modes/registry.js）、SKSanity、SKGeo、SKWeaponEcon
@@ -1431,9 +1431,9 @@
         const nadeMaxShown = cfg.ambushNadeMax != null ? cfg.ambushNadeMax : 2;
         const nadeRegenShown = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 5;
         if (!G.spectMode && G.me && G.me.alien) {
-          ctx.banner('护送博士 · 伏击方（4v11）：[1/2] 步枪/手枪 · [3/G] 手雷（每 ' + nadeRegenShown + 's 恢复 1 颗，上限 ' + nadeMaxShown + '）· 管道独立 25s 冷却、全局 1 次 [E] 断电；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 ADS 拦截 ' + adsR + ' 格手雷并还击 ' + adsShots + ' 发 ' + adsDmg + ' 伤点射！', 5.2);
+          ctx.banner('护送博士 · 伏击方（4v11）：[1/2] 步枪/手枪 · [3/G] 手雷（每 ' + nadeRegenShown + 's 恢复 1 颗，上限 ' + nadeMaxShown + '）· 管道独立 25s 冷却、每人 1 次 [E] 破坏电源（熄灯 20s）；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 ADS 拦截 ' + adsR + ' 格手雷并还击 ' + adsShots + ' 发 ' + adsDmg + ' 伤点射！', 5.2);
         } else {
-          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + vipHpShown + ' 血）：巡检全船 ' + Math.max(1, wps.length - 1) + ' 舱返航；' + medNm + ' ' + healTotal + 's（前' + healP1 + 's+' + healP1Rate + '/s，后' + Math.max(0, healTotal - healP1) + 's+' + healP2Rate + '/s，共 +' + Math.round(healP1 * healP1Rate + Math.max(0, healTotal - healP1) * healP2Rate) + '）并获 ' + shieldHpShown + ' 等效治疗护盾（打穿即停治）；机器人博士临近后激活！', 5.2);
+          ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + vipHpShown + ' 血）：巡检全船 ' + Math.max(1, wps.length - 1) + ' 段航程返航；' + medNm + ' ' + healTotal + 's（前' + healP1 + 's+' + healP1Rate + '/s，后' + Math.max(0, healTotal - healP1) + 's+' + healP2Rate + '/s，共 +' + Math.round(healP1 * healP1Rate + Math.max(0, healTotal - healP1) * healP2Rate) + '）并获 ' + shieldHpShown + ' 等效治疗护盾（打穿即停治）；机器人博士临近后激活！', 5.2);
         }
       }
     },
@@ -2566,7 +2566,7 @@
       if (!st) return null;
       if (st.vipArrived) {
         const totalRooms = Math.max(1, (st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9);
-        return { humanWin: true, reason: '博士已完成全船 ' + totalRooms + ' 舱巡检并安全返航！' };
+        return { humanWin: true, reason: '博士已完成全船环线 ' + totalRooms + ' 段航程巡检并安全返航！' };
       }
       if (st.vipDead) {
         return { humanWin: false, reason: '博士已被伏击击倒！' };
@@ -2646,9 +2646,9 @@
           + ' · ' + statusText,
         tip: !G.spectMode && G.me
           ? (G.me.alien
-            ? '伏击方：沿途伏击博士 · [1/2] 步枪/手枪 · [3/G] 手雷（每 5s 恢复 1 颗，上限 2）· [E] 钻管道/拉闸断电 · 阻止博士完成全船巡检'
-            : '护卫方：贴身护送博士走完全船 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 舱 · [1/2] 步枪/手枪 · [E] 交互 · 别让博士倒下（医疗间可回血并获得治疗护盾）')
-          : '护送博士走完全船 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 舱并安全返航 · 护卫方守人、伏击方截杀',
+            ? '伏击方：[1/2] 步枪/手枪（右键 ADS）· [3/G] 手雷（5s 回 1 颗·上限 2·小心博士 4.5 格 ADS 拦截，抓 10s 冷却补雷）· [E] 管道(25s)/断电 · 3 秒不扣血即开始回血（每 3s +30）'
+            : '护卫方：护送博士走完环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程 · [1/2] 步枪/手枪（右键 ADS）· [E] 交互 · 贴身光环推进得分 · 医疗间回血 10s 挂治疗护盾（打穿即停治）')
+          : '护送博士完成全船环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程并安全返航 · 双方步枪/手枪无刀无商店无尸体交互',
         downedTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生',
         deadTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生'
       };
@@ -3145,7 +3145,7 @@
 
         // 护送模式顶部状态横条（提示博士血量、巡检进度、推进状态与人数对比）
         if (!G.simMode && typeof innerWidth === 'number') {
-          const hpMax = vip ? Math.max(1, (vip._extHpMax | 0) || (cfg.vipHp || 20)) : (cfg.vipHp || 20);
+          const hpMax = vip ? Math.max(1, (vip._extHpMax | 0) || (cfg.vipHp || 4000)) : (cfg.vipHp || 4000);
           const hpCur = (vip && vip.alive && !vip.downed) ? Math.max(0, vip._extHp | 0) : 0;
           const pct = Math.round((st.vipProg || 0) * 100);
           const inspecting = (st.inspectT || 0) > 0;
