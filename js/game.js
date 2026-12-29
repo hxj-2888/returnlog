@@ -95,7 +95,10 @@
   const CSS = global.SKUITemplates.CSS;
   const HTML = global.SKUITemplates.HTML;
 
-  const MAP = global.SKMapData;
+  let MAP = (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current()) || global.SKMapData;
+  if (global.SKMaps && typeof global.SKMaps.onChange === 'function') {
+    global.SKMaps.onChange(function (m) { if (m) MAP = m; });
+  }
 
   let booted = false;
   let shutdown = null;
@@ -111,6 +114,16 @@
   function start(role, roster, mode, opts) {
     if (booted) return;
     MODE_OPTS_WANT = (opts && typeof opts === 'object') ? opts : null;
+    if (MODE_OPTS_WANT && MODE_OPTS_WANT.mapId && global.SKMaps && typeof global.SKMaps.use === 'function') {
+      try { global.SKMaps.use(MODE_OPTS_WANT.mapId); } catch (_) {}
+    }
+    const _curMap = (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current()) || global.SKMapData;
+    if (_curMap && _curMap !== MAP) {
+      MAP = _curMap;
+      if (global.SKGeo && typeof global.SKGeo.rebuild === 'function') {
+        try { global.SKGeo.rebuild(MAP); } catch (_) {}
+      }
+    }
     /* 'trio' 作为一键入口：玩家固定异形 + trio 模式（互认只有异形侧能感知） */
     if (mode && global.SKModes && global.SKModes.has(mode)) {
       GAME_MODE = mode;
@@ -240,7 +253,8 @@
     const ensure = (k, src) => { if (!IMG[k]) loadImg(k, src); };
     const ensureOpt = (k, src) => { if (!IMG[k]) SKAssets.loadOptional(k, src); };
     /* 大图先发：base/door 等已由 SKAssets Tier 1 触发，这里只补齐对局专用场景贴图 */
-    ensure('base','v4/base-lit.webp');
+    const _mapBaseSrc = (global.SKAssets && typeof global.SKAssets.getMapBaseSrc === 'function') ? global.SKAssets.getMapBaseSrc() : 'v4/base-lit.webp';
+    if (_mapBaseSrc) ensure('base', _mapBaseSrc);
     ensureOpt('corr_wall_h','v4/facility/corr-wall-h.webp');
     ensureOpt('corr_wall_v','v4/facility/corr-wall-v.webp');
     ensureOpt('corr_wall_d1','v4/facility/corr-wall-d1.webp');
@@ -1110,8 +1124,11 @@
     }
     function applyKnockback(victim,ang,distTiles,durSec){
       if(!victim||!Number.isFinite(ang)||!(distTiles>0)||!(durSec>0))return;
-      /* 生化三档僵尸：免疫一切控制（含击退；英雄手雷/受击击退一律无效） */
-      if(G&&G.bioMode&&victim.alien&&(victim._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||8))return;
+      /* 生化三档母体：冲刺期间霸体免击退，常态受击退距离减半（50% 抗击退） */
+      if(G&&G.bioMode&&victim.alien&&(victim._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||8)){
+        if((victim._brawlDashT||0)>0)return;
+        distTiles*=0.5;
+      }
       if(victim._px==null)victim._px=victim.x;
       if(victim._py==null)victim._py=victim.y;
       victim._knockVx=Math.cos(ang)*(distTiles/durSec);
@@ -1662,8 +1679,6 @@
         }else{
           if(G.bioMode){
             if((a._brawlEvo|0)>=((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed1)||2))sp*=((SKSanity.BIO&&SKSanity.BIO.zombieEvo3SpeedMul)||1.1);
-            /* 英雄手雷 50% 减速：三档僵尸免疫一切控制，不生效 */
-            if((a._bioSlowT||0)>0&&(a._brawlEvo|0)<((SKSanity.BIO&&SKSanity.BIO.zombieEvoNeed3)||8))sp*=(1-(a._bioSlowPct!=null?a._bioSlowPct:0.5));
           }
           if(G.brawlFrenzy)sp*=1.2;
         }
@@ -5210,12 +5225,64 @@
           }
         }
         if(!owner)continue;
+        /* 四档掩体方向性受击面积缩减：优先读取 window.SKMaps.coverMeta(kind)，未就绪时使用本地回退表 */
+        const _LOW_FALLBACK={bridge_table:1,bridge_sideboard:1,bridge_navconsole:1,bridge_recorddesk:1,transit_diningtable:1,transit_servicecounter:1,transit_drinkbar:1,fun_gametable:1,med_bed:1,med_surgery:1,med_monitor:1,med_ventilator:1,armory_workbench:1,armory_ammocrate:1,armory_issuedesk:1,armory_vise:1,warehouse_pallet:1,warehouse_packbench:1,warehouse_receiving:1,warehouse_terminal:1,engine_toolbench:1,engine_fusepanel:1,power_gauge:1,cam_opsdesk:1,cam_codecrack:1,ecosys_irrigation:1,ecosys_climate:1,ecosys_shrub:1,airlock_console:1,airlock_console_e:1,airlock_panel:1,airlock_gauges:1,airlock_pump:1,airlock_pipebox:1};
+        const _KNEE_FALLBACK={bridge_chair:1,fun_stool:1,med_supplycart:1,transit_platecart:1,transit_trayreturn:1,engine_partscart:1,cam_archivebox:1,ecosys_tree:1,airlock_vent:1};
+        const _GLASS_FALLBACK={ecosys_tank:1,bridge_holoscreen:1,cam_screenwall:1};
+        const _coverMetaOf=(kind)=>{
+          if(global.SKMaps&&typeof global.SKMaps.coverMeta==='function'){
+            const m=global.SKMaps.coverMeta(kind);
+            if(m)return m;
+          }
+          const mat=COVER_MATERIAL[kind]||'steel';
+          if(_LOW_FALLBACK[kind])return {tier:'low',blocksMove:true,blocksSight:false,blocksBullet:false,hitRMul:0.65,material:mat};
+          if(_KNEE_FALLBACK[kind])return {tier:'knee',blocksMove:kind!=='airlock_vent',blocksSight:false,blocksBullet:false,hitRMul:0.85,material:mat};
+          if(_GLASS_FALLBACK[kind])return {tier:'glass',blocksMove:true,blocksSight:false,blocksBullet:true,hitRMul:0,material:'glass'};
+          return {tier:'high',blocksMove:true,blocksSight:true,blocksBullet:true,hitRMul:0,material:mat};
+        };
         let hit=false;
         for(const tg of G.agents){
           if(tg===owner||!tg.alive||tg.downed)continue;
           if((G.brawlMode||(G.extMode&&!G.ffaMode))&&tg.alien===owner.alien)continue;
           const hitD=d2seg(tg.x,tg.y,ox,oy,nx,ny);
-          if(hitD<=0.55){
+          const baseHitR=0.55;
+          if(hitD<=baseHitR){
+            /* 检查是否有 low/knee 掩体夹在子弹来向与目标之间且距目标 <= 0.85 格 */
+            let covHit=null;
+            if(M&&M.cover&&M.cover.length){
+              const sL=Math.hypot(nx-ox,ny-oy);
+              const dirX=sL>1e-6?(nx-ox)/sL:Math.cos(bl.ang||0);
+              const dirY=sL>1e-6?(ny-oy)/sL:Math.sin(bl.ang||0);
+              const inX=-dirX, inY=-dirY;
+              const fx=bl.fromX!=null?bl.fromX:owner.x, fy=bl.fromY!=null?bl.fromY:owner.y;
+              const originAlong=(fx-tg.x)*inX+(fy-tg.y)*inY;
+              for(let ci=0;ci<M.cover.length;ci++){
+                const c=M.cover[ci];
+                if(!c||!(c.w>0)||!(c.h>0))continue;
+                const meta=_coverMetaOf(c.kind);
+                if(!meta||(meta.tier!=='low'&&meta.tier!=='knee'))continue;
+                const mul=meta.hitRMul;
+                if(!(mul>0&&mul<1))continue;
+                const cx=Math.max(c.x,Math.min(c.x+c.w,tg.x));
+                const cy=Math.max(c.y,Math.min(c.y+c.h,tg.y));
+                const dx=cx-tg.x, dy=cy-tg.y;
+                const distToCov=Math.hypot(dx,dy);
+                if(distToCov>0.85)continue;
+                const cosAng=distToCov>1e-4?((dx*inX+dy*inY)/distToCov):1;
+                if(cosAng<=0.35)continue;
+                /* 紧贴低掩体向外开火 / 射手在掩体同侧时不触发遮挡缩减 */
+                if(originAlong<=distToCov+0.05)continue;
+                if(!covHit||mul<covHit.mul){
+                  covHit={mul:mul,hx:cx,hy:cy,mat:meta.material||'steel'};
+                }
+              }
+            }
+            const effHitR=covHit?(baseHitR*covHit.mul):baseHitR;
+            if(hitD>effHitR){
+              /* 擦边弹落在 (effHitR, baseHitR] 区间：命中掩体模型并触发材质火花，子弹终止不伤人 */
+              if(covHit)emitWallImpact(ox,oy,covHit.hx,covHit.hy,bl.ang);
+              hit=true;break;
+            }
             let isHead=false;
             if(!G.spectMode&&owner===G.me){
               if(hitD<=0.20){

@@ -338,8 +338,10 @@
     ultGrenadeMaxDmg: 205,     /* 手雷中心最高 205 点伤害（200 → 205） */
     ultGrenadeMinDmg: 100,     /* 手雷最外围 100 点伤害（50 → 100） */
     ultGrenadeRadius: 3.0,     /* 手雷爆炸半径（格） */
-    ultGrenadeSlowPct: 0.5,    /* 手雷命中减速 50% */
-    ultGrenadeSlowSec: 2.0,    /* 减速持续 2.0s */
+    ultGrenadeSlowPct: 0,      /* 手雷已取消减速，改纯径向击退 */
+    ultGrenadeSlowSec: 0,      /* 手雷减速持续清零 */
+    ultGrenadeKbTiles: 1.0,    /* 英雄手雷纯径向击退距离（格） */
+    ultGrenadeKbSec: 0.22,     /* 英雄手雷径向击退时长（秒） */
     /* 击杀回血：普通人类与英雄统一每 3 杀回复 100 血（生化专用；人鬼大战仍用 BRAWL.killHealKills=4） */
     killHealKills: 3,
     killHealAmt: 100,

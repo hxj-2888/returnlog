@@ -7,9 +7,9 @@
 <meta name="theme-color" content="#080A0F">
 <meta name="description" content="《新返航录》2.5D 正式版 V3.5——15 人太空船社会推理与实时对抗网页游戏，支持横竖屏自由切换">
 <title>新返航录 · V3.5（2.5D）</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261227c">
-<link rel="stylesheet" href="css/lobby.css?v=20261228b">
-<link rel="stylesheet" href="css/mobile.css?v=20261226i">
+<link rel="stylesheet" href="css/tokens.css?v=20261229a">
+<link rel="stylesheet" href="css/lobby.css?v=20261229a">
+<link rel="stylesheet" href="css/mobile.css?v=20261229a">
 <style>
   html,body,#pick,#pick *,#settings,#settings *,#replay,#replay *{
     -webkit-text-size-adjust:none;text-size-adjust:none;max-height:999999px}
@@ -229,6 +229,7 @@
     </div>
 
     <div id="lobby-seat-tags"></div>
+    <div id="lobby-bark-tags"></div>
 
     <!-- 全船游览模式顶部导览条（默认隐藏） -->
     <div class="tour-bar" id="lobby-tour-bar" hidden>
@@ -250,10 +251,6 @@
           <li data-guide-step="talk"><i></i><span>走近圆桌船员按 E 或点击对话</span></li>
           <li data-guide-step="holo"><i></i><span>点击全息沙盘瞬移或开启游览</span></li>
         </ul>
-        <div class="guide-acts">
-          <button type="button" id="lobby-guide-train">1 分钟实战训练</button>
-          <button type="button" id="lobby-guide-tour">全船游览</button>
-        </div>
       </div>
     </div>
 
@@ -470,22 +467,23 @@
         </div>
       </div>
 
-      <!-- 底部唯一常驻切角控制台 -->
-      <div class="dock-frame">
-        <div class="dock-bar">
-          <button type="button" class="mode-trigger" id="lobby-mode-trigger" aria-expanded="false" title="当前选择摘要 · 走近圆桌旁船员对话可挑模式与配置">
-            <span class="cat" id="lobby-drawer-cat">社会推理</span>
-            <span class="sep">/</span>
-            <span class="sub" id="lobby-drawer-sub">经典局 · 人类</span>
-          </button>
-          <button type="button" class="cta-go" id="home-go" disabled>正在加载…</button>
-        </div>
-      </div>
+    </div>
 
+    <!-- 右下角快速出击底座（替代旧版正下方居中黄条） -->
+    <div id="lobby-quick-launch">
       <div class="load" id="home-load" aria-live="polite">
         <div class="lbar"><i id="home-load-bar"></i></div>
         <span id="home-load-txt">准备加载素材…</span>
         <button type="button" id="home-load-retry" hidden>重试</button>
+      </div>
+      <div class="ql-bar">
+        <button type="button" class="mode-trigger" id="lobby-mode-trigger" aria-expanded="false" title="打开全部模式与出征指令台">
+          <span class="cat" id="lobby-drawer-cat">社会推理</span>
+          <span class="sep">/</span>
+          <span class="sub" id="lobby-drawer-sub">经典局 · 人类</span>
+          <span class="ql-map-pill" id="lobby-ql-map">返航号</span>
+        </button>
+        <button type="button" class="cta-go" id="home-go" disabled>正在加载…</button>
       </div>
     </div>
 
@@ -598,67 +596,77 @@
 <link rel="preload" as="image" href="assets/scene/v4/base-lit.webp">
 <link rel="preload" as="image" href="assets/scene/v4/space-bg.webp">
 <link rel="preload" as="image" href="assets/scene/v4/facility/corr-bulkhead.webp">
-<!-- 加载顺序即依赖顺序：版本 → 数据 → 模板 → 引擎 → 对局 → 入口 → 主页 → 复盘 -->
-<script src="js/config/version.js?v=20261228a"></script>
-<script src="js/data/map.js?v=20261226a"></script>
-<script src="js/engine/corridor-cover.js?v=20261227a"></script>
-<script src="js/data/plates.js?v=20261226a"></script>
-<script src="js/data/names.js"></script>
-<script src="js/data/lines.js?v=20261130a"></script>
-<script src="js/ui/templates.js?v=20261227h"></script>
-<script src="js/engine/clock.js"></script>
-<script src="js/engine/invariants.js"></script>
-<script src="js/engine/geo.js"></script>
+<!-- 加载顺序即依赖顺序：版本 → 数据/多地图注册表 → 模板 → 引擎与底座 → AI → T2 → 渲染/模式 → 对局 → 入口 → 主页 → 复盘 -->
+<script src="js/config/version.js?v=20261229a"></script>
+<script src="js/data/map.js?v=20261229a"></script>
+<script src="js/data/maps/map1.js?v=20261229b"></script>
+<script src="js/data/maps/map2.js?v=20261229b"></script>
+<script src="js/data/maps/registry.js?v=20261229b"></script>
+<script src="js/engine/corridor-cover.js?v=20261229a"></script>
+<script src="js/data/plates.js?v=20261229a"></script>
+<script src="js/data/names.js?v=20261229a"></script>
+<script src="js/data/lines.js?v=20261229a"></script>
+<script src="js/ui/templates.js?v=20261229a"></script>
+<script src="js/engine/clock.js?v=20261229a"></script>
+<script src="js/engine/invariants.js?v=20261229a"></script>
+<script src="js/engine/geo.js?v=20261229a"></script>
 <script>window.SK_CDN_BASE = '';</script>
-  <script src="js/engine/assets.js"></script>
-<script src="js/engine/audio.js"></script>
-<script src="js/engine/bots.js"></script>
-<script src="js/engine/sabotage.js?v=20261130f"></script>
-<script src="js/engine/ship-sys.js"></script>
-<script src="js/engine/meeting.js?v=20261130a"></script>
-<script src="js/sim/runner.js"></script>
+<script src="js/engine/assets.js?v=20261229a"></script>
+<script src="js/engine/audio.js?v=20261229a"></script>
+<script src="js/engine/mode-utils.js?v=20261229a"></script>
+<script src="js/engine/status.js?v=20261229a"></script>
+<script src="js/engine/zones.js?v=20261229a"></script>
+<script src="js/engine/pickups.js?v=20261229a"></script>
+<script src="js/engine/entities.js?v=20261229a"></script>
+<script src="js/engine/respawn.js?v=20261229a"></script>
+<script src="js/engine/throwables.js?v=20261229a"></script>
+<script src="js/engine/bots.js?v=20261229a"></script>
+<script src="js/engine/sabotage.js?v=20261229a"></script>
+<script src="js/engine/ship-sys.js?v=20261229a"></script>
+<script src="js/engine/meeting.js?v=20261229a"></script>
+<script src="js/sim/runner.js?v=20261229a"></script>
 <!-- 尸体/物资公共查询：纯函数，须在 game.js 之前（game 顶部用薄委托绑定 SKBody） -->
-<script src="js/engine/body.js"></script>
+<script src="js/engine/body.js?v=20261229a"></script>
 <!-- 性格轴声明层：必须在 game.js 之前（game 里读 SKTrait.C 决定激进/谨慎的行为偏移） -->
-<script src="js/ai/sanity.js?v=20261227i"></script>
-<script src="js/engine/weapon-economy.js?v=20261227i"></script>
-<script src="js/ai/traits.js"></script>
-<script src="js/ai/cognition.js"></script>
-<script src="js/ai/base-sense.js"></script>
-<script src="js/ai/base-move.js"></script>
-<script src="js/ai/body-ops.js"></script>
-<script src="js/ai/human-brain.js"></script>
-<script src="js/ai/alien-brain.js"></script>
-<script src="js/ai/night-ai.js"></script>
-<script src="js/ai/bot-base.js"></script>
-<script src="js/t2/space.js"></script>
-<script src="js/t2/ai.js"></script>
-<script src="js/t2/trust.js"></script>
-<script src="js/t2/decision.js"></script>
-<script src="js/t2/plate-task.js?v=20261226j"></script>
-<script src="js/t2/minigame.js?v=20261226v"></script>
-<script src="js/engine/hull-bg.js?v=20261227e"></script>
-<script src="js/engine/pbr-light.js?v=20261227d"></script>
-<script src="js/view/hud.js?v=20261227h"></script>
-<script src="js/view/player-cd-rings.js?v=20261227h"></script>
-<script src="js/view/render.js?v=20261227g"></script>
-<script src="js/ui/mobile.js?v=20261130f"></script>
-<script src="js/modes/registry.js"></script>
-<script src="js/modes/brawl-bio.js"></script>
-<script src="js/modes/extract.js"></script>
-<script src="js/modes/escape.js"></script>
-<script src="js/modes/control.js"></script>
-<script src="js/modes/escort.js"></script>
-<script src="js/modes/boss.js"></script>
-<script src="js/modes/expedition.js?v=20261226a"></script>
-<script src="js/modes/demolition.js?v=20261227a"></script>
-<script src="js/game.js?v=20261227i"></script>
-<script src="js/ui/tutorial.js"></script>
-<script src="js/main.js"></script>
-<script src="js/ui/home.js?v=20261227a"></script>
-<script src="js/ui/replay.js"></script>
-<script src="js/data/lobby-story.js?v=20261226m"></script>
-<script src="js/ui/lobby-walk.js?v=20261227d"></script>
+<script src="js/ai/sanity.js?v=20261229a"></script>
+<script src="js/engine/weapon-economy.js?v=20261229a"></script>
+<script src="js/ai/traits.js?v=20261229a"></script>
+<script src="js/ai/cognition.js?v=20261229a"></script>
+<script src="js/ai/base-sense.js?v=20261229a"></script>
+<script src="js/ai/base-move.js?v=20261229a"></script>
+<script src="js/ai/body-ops.js?v=20261229a"></script>
+<script src="js/ai/human-brain.js?v=20261229a"></script>
+<script src="js/ai/alien-brain.js?v=20261229a"></script>
+<script src="js/ai/night-ai.js?v=20261229a"></script>
+<script src="js/ai/bot-base.js?v=20261229b"></script>
+<script src="js/t2/space.js?v=20261229a"></script>
+<script src="js/t2/ai.js?v=20261229a"></script>
+<script src="js/t2/trust.js?v=20261229a"></script>
+<script src="js/t2/decision.js?v=20261229a"></script>
+<script src="js/t2/plate-task.js?v=20261229a"></script>
+<script src="js/t2/minigame.js?v=20261229a"></script>
+<script src="js/engine/hull-bg.js?v=20261229a"></script>
+<script src="js/engine/pbr-light.js?v=20261229a"></script>
+<script src="js/view/hud.js?v=20261229a"></script>
+<script src="js/view/player-cd-rings.js?v=20261229a"></script>
+<script src="js/view/render.js?v=20261229a"></script>
+<script src="js/ui/mobile.js?v=20261229a"></script>
+<script src="js/modes/registry.js?v=20261229a"></script>
+<script src="js/modes/brawl-bio.js?v=20261229a"></script>
+<script src="js/modes/extract.js?v=20261229a"></script>
+<script src="js/modes/escape.js?v=20261229a"></script>
+<script src="js/modes/control.js?v=20261229a"></script>
+<script src="js/modes/escort.js?v=20261229a"></script>
+<script src="js/modes/boss.js?v=20261229a"></script>
+<script src="js/modes/expedition.js?v=20261229b"></script>
+<script src="js/modes/demolition.js?v=20261229a"></script>
+<script src="js/game.js?v=20261229b"></script>
+<script src="js/ui/tutorial.js?v=20261229a"></script>
+<script src="js/main.js?v=20261229a"></script>
+<script src="js/ui/home.js?v=20261229a"></script>
+<script src="js/ui/replay.js?v=20261229a"></script>
+<script src="js/data/lobby-story.js?v=20261229a"></script>
+<script src="js/ui/lobby-walk.js?v=20261229a"></script>
 <script>
 (function(){
   /* 原生 1:1 device-width 渲染（不再改写 viewport），手机端由 css/mobile.css + js/ui/mobile.js 专调；

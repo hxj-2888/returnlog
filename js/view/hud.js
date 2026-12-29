@@ -280,7 +280,6 @@
                   return '僵尸 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1)
                     + (G.brawlFrenzy ? ' · 狂暴+20%' : '')
                     + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪')
-                    + (((G.me._bioSlowT || 0) > 0) ? (' · 减速' + Math.ceil(G.me._bioSlowT) + 's') : '')
                     + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '')
                     + ' · 进化 ' + Math.min(zn3, evo) + '/' + zn3 + evoTxt;
                 })()
@@ -291,7 +290,7 @@
                   const _BIO = S.BIO || {};
                   return '人类英雄 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1000)
                     + ' · 超级步枪 ' + (rRel > 0 ? ('换弹 ' + rRel.toFixed(1) + 's') : ((G.me._rifleMag | 0) + '/∞'))
-                    + ' · 手雷[G/2] ' + (nCD > 0 ? (Math.ceil(nCD) + 's') : ('就绪(' + (_BIO.ultGrenadeMinDmg || 100) + '~' + (_BIO.ultGrenadeMaxDmg || 205) + '伤·减速)'))
+                    + ' · 手雷[G/2] ' + (nCD > 0 ? (Math.ceil(nCD) + 's') : ('就绪(' + (_BIO.ultGrenadeMinDmg || 100) + '~' + (_BIO.ultGrenadeMaxDmg || 205) + '伤·击退)'))
                     + ' · 击杀回血 ' + Math.min(3, G.me._brawlKillProg | 0) + '/3';
                 })()
                 : (function () {
@@ -814,6 +813,18 @@
             const canBuy = aliveReady && credits >= d.cost && !d.maxed;
             bEl.disabled = !canBuy;
             bEl.classList.toggle('can-buy', canBuy);
+            /* 提亮禁用态文字与边框对比度，保持禁用态辨识度同时清晰可读 */
+            if (!canBuy) {
+              bEl.style.opacity = '0.88';
+              bEl.style.color = '#A9B6C7';
+              bEl.style.borderColor = '#3E4B5E';
+              bEl.style.background = '#151B24';
+            } else {
+              bEl.style.opacity = '';
+              bEl.style.color = '';
+              bEl.style.borderColor = '';
+              bEl.style.background = '';
+            }
           }
         } else {
           const defs = [
@@ -834,6 +845,18 @@
             const canBuy = aliveReady && credits >= cost && !fullAmmo;
             bEl.disabled = !canBuy;
             bEl.classList.toggle('can-buy', canBuy);
+            /* 提亮禁用态文字与边框对比度，保持禁用态辨识度同时清晰可读 */
+            if (!canBuy) {
+              bEl.style.opacity = '0.88';
+              bEl.style.color = '#A9B6C7';
+              bEl.style.borderColor = '#3E4B5E';
+              bEl.style.background = '#151B24';
+            } else {
+              bEl.style.opacity = '';
+              bEl.style.color = '';
+              bEl.style.borderColor = '';
+              bEl.style.background = '';
+            }
           }
         }
       }

@@ -98,13 +98,6 @@
       return base;
     }
 
-    function _bioCCImmune(a) {
-      const B = SKSanity.BIO || {};
-      if (!a || !a.alien) return false;
-      if (B.zombieEvo3CCImmune === false) return false;
-      return (a._brawlEvo | 0) >= (B.zombieEvoNeed3 || 8);
-    }
-
     function _bioZombieEvoGain(a, amount) {
       const G = getG();
       if (!G || !G.bioMode || !a || !a.alien) return;
@@ -275,7 +268,8 @@
           G._shakeMag = Math.max(G._shakeMag || 0, 5.2 * sAtt);
         }
       }
-      const slowT = gr.slowT || 0, slowPct = gr.slowPct || 0;
+      const kbTiles = gr.kbTiles != null ? gr.kbTiles : (gr.isHeroNade ? (B.ultGrenadeKbTiles != null ? B.ultGrenadeKbTiles : 1.0) : 0);
+      const kbSec = gr.kbSec != null ? gr.kbSec : (B.ultGrenadeKbSec != null ? B.ultGrenadeKbSec : 0.22);
       for (const z of G.agents) {
         if (!z.alien || !z.alive || z.downed) continue;
         const dist = Math.hypot(z.x - gr.tx, z.y - gr.ty);
@@ -295,9 +289,11 @@
           dmg = Math.round(maxDmg - (maxDmg - minDmg) * tRatio);
         }
         bioDamageZombie(ownerA, z, dmg, 'grenade', gr.tx, gr.ty);
-        if (slowT > 0 && slowPct > 0 && z.alive && !z.downed && !_bioCCImmune(z)) {
-          z._bioSlowT = Math.max(z._bioSlowT || 0, slowT);
-          z._bioSlowPct = slowPct;
+        /* 纯径向击退：从爆炸中心指向受击僵尸，按距离线性衰减（中心 1.0×，外缘 0.5×）；三档母体抗击退/霸体由 applyKnockback 统一结算 */
+        if (kbTiles > 0 && applyKnockback && z.alive && !z.downed) {
+          const kbAng = dist > 1e-4 ? Math.atan2(z.y - gr.ty, z.x - gr.tx) : (Math.atan2(z.y - (gr.sy != null ? gr.sy : gr.ty), z.x - (gr.sx != null ? gr.sx : gr.tx)) || 0);
+          const kbFalloff = Math.max(0.5, 1 - 0.5 * Math.min(1, dist / Math.max(0.01, rad)));
+          applyKnockback(z, kbAng, kbTiles * kbFalloff, kbSec);
         }
       }
     }
@@ -418,7 +414,7 @@
       v._brawlEvo = 0; v._brawlHp = bioBase; v._brawlHpMax = bioBase; v._brawlShield = 0; v._brawlSwingCD = 0; v._brawlThrowCD = 0;
       v._brawlDashCD = 0; v._brawlDashT = 0; v._brawlRespawnT = null; v._brawlRespawnPt = null;
       v._brawlUlt = false; v._brawlBurst = null; v._brawlBioSpeed = false; v._brawlRevivesLeft = 0;
-      v._bioSlowT = 0; v._bioSlowPct = 0; v._bioUpg = null; v._nadeCharge = null;
+      v._bioUpg = null; v._nadeCharge = null;
       v._throwBag = { grenade: 0, molotov: 0, smoke: 0 }; v._nadeAmmo = 0;
       v._hitFlashT = 0.18; v._hpHitT = 0.28;
       if (applyKnockback) applyKnockback(v, vang || 0, 0.45, 0.18);
@@ -486,8 +482,8 @@
         innerR: (B.ultGrenadeRadius || 3.0) * 0.52,
         maxDmg: B.ultGrenadeMaxDmg != null ? B.ultGrenadeMaxDmg : 205,
         minDmg: B.ultGrenadeMinDmg != null ? B.ultGrenadeMinDmg : 100,
-        slowT: B.ultGrenadeSlowSec != null ? B.ultGrenadeSlowSec : 2.0,
-        slowPct: B.ultGrenadeSlowPct != null ? B.ultGrenadeSlowPct : 0.5
+        kbTiles: B.ultGrenadeKbTiles != null ? B.ultGrenadeKbTiles : 1.0,
+        kbSec: B.ultGrenadeKbSec != null ? B.ultGrenadeKbSec : 0.22
       });
       setAct(a, 'shoot', 0.22, { ang: rawAng });
       if (!G.simMode && playerAudibleAt(a.x, a.y, SKSanity.SOUND.knifeR, true) && SND.interact) {
@@ -575,7 +571,6 @@
         if ((ag._brawlDashCD || 0) > 0) ag._brawlDashCD = Math.max(0, ag._brawlDashCD - dt);
         if ((ag._brawlDashT || 0) > 0) ag._brawlDashT = Math.max(0, ag._brawlDashT - dt);
         if ((ag._brawlInvulnT || 0) > 0) ag._brawlInvulnT = Math.max(0, ag._brawlInvulnT - dt);
-        if ((ag._bioSlowT || 0) > 0) ag._bioSlowT = Math.max(0, ag._bioSlowT - dt);
         if ((ag._bioThrowT || 0) > 0) ag._bioThrowT = Math.max(0, ag._bioThrowT - dt);
       }
       G.brawlSupplyT = (G.brawlSupplyT == null ? supInt : G.brawlSupplyT - dt);
@@ -702,7 +697,6 @@
             ag._brawlHpMax = _bioZombieHpMax(ag);
             ag._brawlHp = ag._brawlHpMax;
             ag._brawlThrowCD = 0; ag._brawlDashCD = 0; ag._brawlDashT = 0;
-            ag._bioSlowT = 0; ag._bioSlowPct = 0;
           });
           /* 积分效率基准：爆发后仍为人类的人数（正常 12；之后每死亡/感染 1 人 +20%，10 人封顶 ×3）。
              放在初始 3 僵尸转化之后统计，保证开局不白给加成。 */
@@ -884,7 +878,7 @@
           }
           if (anyNew && !G.bioUltShown) {
             G.bioUltShown = true;
-            if (!G.simMode) banner('人类英雄降临！超级步枪（' + heroMag + '发/' + (B.ultRifleDmg || 40) + '伤/' + heroRel + 's换弹/无限备弹）· 生命 ' + (B.ultHpMax || 1000) + ' · [G/2] 手雷（' + (B.ultGrenadeCD || 3) + 's冷却/' + (B.ultGrenadeMinDmg || 100) + '~' + (B.ultGrenadeMaxDmg || 205) + '伤/减速' + Math.round((B.ultGrenadeSlowPct != null ? B.ultGrenadeSlowPct : 0.5) * 100) + '%·' + (B.ultGrenadeSlowSec || 2) + 's）！', 5.0);
+            if (!G.simMode) banner('人类英雄降临！超级步枪（' + heroMag + '发/' + (B.ultRifleDmg || 40) + '伤/' + heroRel + 's换弹/无限备弹）· 生命 ' + (B.ultHpMax || 1000) + ' · [G/2] 手雷（' + (B.ultGrenadeCD || 3) + 's冷却/' + (B.ultGrenadeMinDmg || 100) + '~' + (B.ultGrenadeMaxDmg || 205) + '伤/径向击退）！', 5.0);
           }
         }
       }
@@ -1021,6 +1015,7 @@
           else if (a._brawlLastSeen && ((G.t || 0) - a._brawlLastSeen.t) > 10) a._brawlLastSeen = null;
         }
         if (!tgt) {
+          a._aiLosOk = false;
           if (G.brawlFog && a._brawlLastSeen) {
             const lsd = Math.hypot(a._brawlLastSeen.x - a.x, a._brawlLastSeen.y - a.y);
             if (lsd > 1.2) {
@@ -1039,13 +1034,39 @@
           brawlRoam(a, dt, '_brawlPathT');
           return;
         }
+        /* 僵尸 AI 难度补齐（守 R20）：飞刀瞄准与近战扑抓接入 getDiffProfile（背身转身延迟 / 首次反应延迟 / 瞄准滞后与额外散布） */
+        const BBZ = global.SKBotBase;
+        const diffZ = (BBZ && typeof BBZ.getDiffProfile === 'function') ? BBZ.getDiffProfile(G, a) : null;
+        if (a._brawlFaceAng == null) a._brawlFaceAng = (a._aimAng != null) ? a._aimAng : dirAng(a.dir || 'right');
+        const hasLosZ = losNow(a.x, a.y, tgt.x, tgt.y);
+        const zCtx = {
+          G: G, dt: dt,
+          losNow: function () { return hasLosZ && (!G.brawlFog || aiCanSee(a, tgt.x, tgt.y)); }
+        };
+        let inBackTurnZ = false;
+        if (BBZ && typeof BBZ.tickBackTurn === 'function' && bd <= 10.5) {
+          inBackTurnZ = BBZ.tickBackTurn(zCtx, a, tgt, diffZ, dt);
+        }
+        let inReactZ = false;
+        if (!inBackTurnZ) {
+          const zWantAng = hasLosZ
+            ? Math.atan2(tgt.y - a.y, tgt.x - a.x)
+            : ((a.path && a.path.length) ? Math.atan2(a.path[0][1] - a.y, a.path[0][0] - a.x) : a._brawlFaceAng);
+          a._brawlFaceAng = zWantAng;
+          a._aimAng = zWantAng;
+          if (Math.abs(Math.cos(zWantAng)) >= Math.abs(Math.sin(zWantAng))) a.dir = Math.cos(zWantAng) >= 0 ? 'right' : 'left';
+          else a.dir = Math.sin(zWantAng) >= 0 ? 'down' : 'up';
+          if (BBZ && typeof BBZ.tickAiReaction === 'function' && bd <= 10.5 && hasLosZ) {
+            inReactZ = BBZ.tickAiReaction(zCtx, a, tgt, diffZ, dt);
+          }
+        }
         if (bd > ((SKSanity.BRAWL && SKSanity.BRAWL.aiSupplyAlienChaseR) || 10) && (a._brawlSupplyCD || 0) <= 0 && !(a._knifeCharge && !a._knifeCharge.fired)) {
           const supVis = nearestBrawlSupply(a, !!G.brawlFog);
           if (supVis && brawlWalkToSupply(a, dt, supVis, '_brawlPathT', alienTurnDelayMul)) return;
         }
         if (bd > 2 && bd <= ((SKSanity.BRAWL && SKSanity.BRAWL.aiDashUseRange) || 14) && (a._brawlDashCD || 0) <= 0) brawlAlienDash(a);
-        if (bd <= (SKSanity.REACH.knife || 1.5) && losNow(a.x, a.y, tgt.x, tgt.y)) {
-          if ((a._brawlSwingCD || 0) <= 0) {
+        if (bd <= (SKSanity.REACH.knife || 1.5) && hasLosZ) {
+          if (!inBackTurnZ && !inReactZ && (a._brawlSwingCD || 0) <= 0) {
             a._knifeCharge = null;
             knife(a, tgt);
             a.knife = 1; a.knifeCD = 0;
@@ -1053,20 +1074,26 @@
           return;
         }
         if (a._knifeCharge && !a._knifeCharge.fired) {
-          if (bd > 10.5 || !losNow(a.x, a.y, tgt.x, tgt.y)) {
+          if (inBackTurnZ || bd > 10.5 || !hasLosZ) {
             a._knifeCharge = null;
           } else {
             const holdNeed = (SKSanity.BRAWL && SKSanity.BRAWL.knifeThrowHoldSec) || 1.5;
             a._knifeCharge.t += dt;
-            a._knifeCharge.ang = Math.atan2(tgt.y - a.y, tgt.x - a.x);
-            if (a._knifeCharge.t >= holdNeed) {
+            let tAng = Math.atan2(tgt.y - a.y, tgt.x - a.x);
+            if (BBZ && typeof BBZ.aimTargetAngle === 'function') {
+              tAng = BBZ.aimTargetAngle(G, a, tgt, tAng).ang;
+            }
+            a._knifeCharge.ang = tAng;
+            if (!inReactZ && a._knifeCharge.t >= holdNeed) {
+              const zSpread = (diffZ && diffZ.extraSpreadRad > 0) ? diffZ.extraSpreadRad : 0;
+              const fireAng = zSpread > 0 ? (tAng + (Math.random() * 2 - 1) * zSpread) : tAng;
               a._knifeCharge.fired = true;
-              throwKnife(a, a._knifeCharge.ang);
+              throwKnife(a, fireAng);
               a._knifeCharge = null;
               return;
             }
           }
-        } else if ((a._brawlThrowCD || 0) <= 0 && bd >= 3.2 && bd <= 8.5 && losNow(a.x, a.y, tgt.x, tgt.y)) {
+        } else if (!inBackTurnZ && !inReactZ && (a._brawlThrowCD || 0) <= 0 && bd >= 3.2 && bd <= 8.5 && hasLosZ) {
           a._knifeCharge = { t: 0, fired: false, ang: Math.atan2(tgt.y - a.y, tgt.x - a.x) };
         }
         if ((a._pipeCD || 0) <= 0 && bd > 7.5) {
@@ -1142,7 +1169,7 @@
           if (d < bd) { bd = d; nearest = al; }
         }
         if (!nearest) {
-          a._brawlAimT = 0; a._brawlAimTgt = null;
+          a._brawlAimT = 0; a._brawlAimTgt = null; a._aiLosOk = false;
           if (G.bioMode && a._brawlUlt && G.brawlFog) {
             let mateH = null, md = 1e9;
             for (const h of G.agents) {
@@ -1171,15 +1198,16 @@
           : ((SKSanity.BRAWL && SKSanity.BRAWL.aiHumanTurnRateDeg) || 360)) * Math.PI / 180;
         const hasLosToNearest = bd <= range && losNow(a.x, a.y, nearest.x, nearest.y);
         if (a._brawlFaceAng == null) a._brawlFaceAng = dirAng(a.dir || 'right');
-        /* 背身转身延迟（复用 SKBotBase.tickBackTurn，仅非经典模式生效；期间保持 _brawlFaceAng/dir 不变且不开枪） */
+        /* 背身转身延迟与首次反应延迟（复用 SKBotBase.tickBackTurn / tickAiReaction，无 tickAiReaction 时回退固定 aimDelay） */
         const BB = global.SKBotBase;
+        const hasTickReact = !!(BB && typeof BB.tickAiReaction === 'function');
+        const diffBt = (BB && typeof BB.getDiffProfile === 'function') ? BB.getDiffProfile(G, a) : null;
+        const btCtx = {
+          G: G, dt: dt,
+          losNow: function () { return hasLosToNearest && (!G.brawlFog || aiCanSee(a, nearest.x, nearest.y)); }
+        };
         let inBackTurn = false, justBackTurned = false;
         if (BB && typeof BB.tickBackTurn === 'function') {
-          const diffBt = typeof BB.getDiffProfile === 'function' ? BB.getDiffProfile(G, a) : null;
-          const btCtx = {
-            G: G, dt: dt,
-            losNow: function () { return hasLosToNearest && (!G.brawlFog || aiCanSee(a, nearest.x, nearest.y)); }
-          };
           inBackTurn = BB.tickBackTurn(btCtx, a, nearest, diffBt, dt);
           justBackTurned = !!a._aiBackJustTurned;
         }
@@ -1199,15 +1227,29 @@
           while (aimErr > Math.PI) aimErr -= Math.PI * 2;
           while (aimErr < -Math.PI) aimErr += Math.PI * 2;
           const aligned = hasLosToNearest && Math.abs(aimErr) <= 0.14;
+          const inReact = hasTickReact ? BB.tickAiReaction(btCtx, a, nearest, diffBt, dt) : false;
           if (G.bioMode && a._brawlUlt) {
-            if ((a._bioHeroNadeCD || 0) <= 0 && bd >= 1.8 && bd <= 8.5 && hasLosToNearest) {
+            if (!inReact && (a._bioHeroNadeCD || 0) <= 0 && bd >= 1.8 && bd <= 8.5 && hasLosToNearest) {
               throwBioHeroGrenade(a, nearest.x, nearest.y);
             }
           }
-          if (G.bioMode && !a._brawlUlt && hasLosToNearest) bioAiTryThrow(a, nearest, bd);
-          /* 生化归一化：AI 与玩家同为武器原生射速（8 发/秒）。瞄准延迟只在换目标时累计一次，
-             不再每发清零（旧逻辑把人​类 AI 锁在 4 发/秒；人鬼大战保留旧手感，仅在生化启用新节拍）。 */
-          if ((a.bullet | 0) > 0 && aligned) {
+          if (G.bioMode && !a._brawlUlt && hasLosToNearest && !inReact) bioAiTryThrow(a, nearest, bd);
+          /* 生化归一化：人类 AI 接入 SKBotBase.tickAiReaction（按敌我难度区分首次反应），
+             射速严格走武器原生间隔（8 发/秒，R20 平等）；无 tickAiReaction 时保留固定 aimDelay 安全回退。 */
+          if (hasTickReact) {
+            if ((a.bullet | 0) > 0 && aligned && !inReact) {
+              if (G.bioMode || (global.SKWeaponEcon && SKWeaponEcon.isRifleMode && SKWeaponEcon.isRifleMode(G))) {
+                fireShot(a, nearest);
+              } else {
+                if (a._brawlAimTgt !== nearest.i) { a._brawlAimTgt = nearest.i; a._brawlAimT = 0; }
+                a._brawlAimT = justBackTurned ? Math.max(aimDelay, (a._brawlAimT || 0) + dt) : ((a._brawlAimT || 0) + dt);
+                if (a._brawlAimT >= aimDelay) {
+                  a._brawlAimT = 0;
+                  fireShot(a, nearest);
+                }
+              }
+            }
+          } else if ((a.bullet | 0) > 0 && aligned) {
             if (a._brawlAimTgt !== nearest.i) { a._brawlAimTgt = nearest.i; a._brawlAimT = 0; }
             a._brawlAimT = justBackTurned ? Math.max(aimDelay, (a._brawlAimT || 0) + dt) : ((a._brawlAimT || 0) + dt);
             if (a._brawlAimT >= aimDelay) {

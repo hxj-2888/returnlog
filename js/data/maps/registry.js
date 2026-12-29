@@ -1,0 +1,196 @@
+/* =============================================================
+ * SKMaps · 多地图注册表与热切换中心（返航录V4）
+ * -------------------------------------------------------------
+ * 职责：   1. 统一注册 Map 1（返航号）/ Map 2（同心圆环站）等地图定义；
+ *          2. 提供透明切图 use(id)，同步更新 window.SKMapData、重建 SKGeo 网格并通知订阅方；
+ *          3. 提供语义化房间查询 roomByTag / roomsByTag 与四档掩体元数据查询 coverMeta(kind)。
+ * 依赖：   js/data/map.js、js/data/maps/map1.js（若已先挂 window._SKMapDefs 则自动消费）
+ * 对外：   window.SKMaps（冻结契约） / window.SKMap（动态代理到当前地图）
+ * ============================================================= */
+(function (global) {
+  'use strict';
+
+  var REG = Object.create(null);
+  var ORDER = [];
+  var _currentId = null;
+  var _listeners = [];
+
+  /* 保守兜底掩体元数据：未在当前地图 COVER_META 声明的掩体一律按 high 高掩体处理 */
+  var DEFAULT_COVER_META = Object.freeze({
+    tier: 'high',
+    blocksMove: true,
+    blocksSight: true,
+    blocksBullet: true,
+    hitRMul: 0,
+    material: 'steel'
+  });
+
+  function normalizeRooms(rooms) {
+    if (!Array.isArray(rooms)) return [];
+    return rooms.map(function (r) {
+      if (!r) return r;
+      if (Array.isArray(r.tags) && r.tags.length) return r;
+      return Object.assign({}, r, { tags: r.id ? [r.id] : [] });
+    });
+  }
+
+  function current() {
+    if (_currentId && REG[_currentId]) return REG[_currentId];
+    return global.SKMapData || null;
+  }
+
+  function emitChange(mapDef, prevId) {
+    for (var i = 0; i < _listeners.length; i++) {
+      try { _listeners[i](mapDef, prevId); } catch (_) {}
+    }
+    if (typeof global.CustomEvent === 'function' && typeof global.dispatchEvent === 'function') {
+      try {
+        global.dispatchEvent(new global.CustomEvent('sk:mapchange', {
+          detail: { id: mapDef ? mapDef.id : null, prevId: prevId, map: mapDef }
+        }));
+      } catch (_) {}
+    }
+  }
+
+  function use(id) {
+    if (!id || !REG[id]) return null;
+    var prevId = _currentId;
+    var mapDef = REG[id];
+    _currentId = id;
+    /* 同步 window.SKMapData，确保所有历史只读模块无缝切图 */
+    global.SKMapData = mapDef;
+    if (global.SKGeo && typeof global.SKGeo.rebuild === 'function') {
+      global.SKGeo.rebuild(mapDef);
+    }
+    if (prevId !== id) {
+      emitChange(mapDef, prevId);
+    }
+    return mapDef;
+  }
+
+  function register(mapDef) {
+    if (!mapDef || !mapDef.id) return null;
+    var id = String(mapDef.id);
+    var isNew = !REG[id];
+    var normalized = Object.assign({}, mapDef, {
+      id: id,
+      rooms: normalizeRooms(mapDef.rooms),
+      COVER_META: mapDef.COVER_META || Object.create(null)
+    });
+    REG[id] = normalized;
+    if (isNew) ORDER.push(id);
+
+    /* 首个注册地图自动激活（默认优先 'map1'） */
+    if (!_currentId) {
+      use(id);
+    } else if (_currentId === id) {
+      global.SKMapData = normalized;
+    }
+    return normalized;
+  }
+
+  function list() {
+    return ORDER.map(function (id) {
+      var m = REG[id];
+      return {
+        id: m.id,
+        name: m.name || m.id,
+        subtitle: m.subtitle || '',
+        baseImg: m.baseImg || '',
+        darkImg: m.darkImg || '',
+        previewImg: m.previewImg || m.baseImg || '',
+        packId: m.packId || m.id,
+        bounds: m.bounds || null,
+        roomCount: Array.isArray(m.rooms) ? m.rooms.length : 0,
+        coverCount: Array.isArray(m.cover) ? m.cover.length : 0
+      };
+    });
+  }
+
+  function roomsByTag(tag) {
+    var cur = current();
+    var rooms = (cur && Array.isArray(cur.rooms)) ? cur.rooms : [];
+    if (!tag) return [];
+    var out = [];
+    for (var i = 0; i < rooms.length; i++) {
+      var r = rooms[i];
+      if (!r) continue;
+      if (r.id === tag || (Array.isArray(r.tags) && r.tags.indexOf(tag) >= 0)) {
+        out.push(r);
+      }
+    }
+    return out;
+  }
+
+  function roomByTag(tag) {
+    var matched = roomsByTag(tag);
+    return matched.length ? matched[0] : null;
+  }
+
+  function coverMeta(kind) {
+    if (!kind) return DEFAULT_COVER_META;
+    var cur = current();
+    if (cur && cur.COVER_META && cur.COVER_META[kind]) {
+      return cur.COVER_META[kind];
+    }
+    if (REG.map1 && REG.map1.COVER_META && REG.map1.COVER_META[kind]) {
+      return REG.map1.COVER_META[kind];
+    }
+    return DEFAULT_COVER_META;
+  }
+
+  function onChange(fn) {
+    if (typeof fn !== 'function') return function () {};
+    _listeners.push(fn);
+    return function () {
+      var idx = _listeners.indexOf(fn);
+      if (idx >= 0) _listeners.splice(idx, 1);
+    };
+  }
+
+  /* 消费在 registry.js 加载前已挂载到 window._SKMapDefs 的地图定义 */
+  if (Array.isArray(global._SKMapDefs)) {
+    for (var di = 0; di < global._SKMapDefs.length; di++) {
+      register(global._SKMapDefs[di]);
+    }
+  }
+  /* 若存在默认 map1 且尚未激活，确保默认指向 map1 */
+  if (!_currentId && REG.map1) {
+    use('map1');
+  }
+
+  global.SKMaps = Object.freeze({
+    register: register,
+    use: use,
+    current: current,
+    list: list,
+    roomByTag: roomByTag,
+    roomsByTag: roomsByTag,
+    coverMeta: coverMeta,
+    onChange: onChange
+  });
+
+  /* 挂载 window.SKMap 动态代理，始终指向当前激活地图定义 */
+  if (typeof Proxy === 'function') {
+    global.SKMap = new Proxy({}, {
+      get: function (_, prop) {
+        var cur = current();
+        return cur ? cur[prop] : undefined;
+      },
+      has: function (_, prop) {
+        var cur = current();
+        return !!(cur && prop in cur);
+      },
+      ownKeys: function () {
+        var cur = current();
+        return cur ? Reflect.ownKeys(cur) : [];
+      },
+      getOwnPropertyDescriptor: function (_, prop) {
+        var cur = current();
+        return cur ? Object.getOwnPropertyDescriptor(cur, prop) : undefined;
+      }
+    });
+  } else {
+    global.SKMap = current();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

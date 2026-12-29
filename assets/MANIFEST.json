@@ -1,8 +1,1477 @@
 {
-  "generated": "2026-11-10T00:20:24.428Z",
-  "note": "以下文件不入 git（.gitignore 的 2026-11-04 载荷改造段落），本机为唯一副本。校验：node tools/assets-check.cjs；重生成：--write",
-  "restoreHint": "2026-11-04 之前入库过的版本仍可从 git 历史取回，见 --from-git",
-  "count": 71,
-  "totalBytes": 140307876,
-  "files": []
+  "schema": 2,
+  "generated": "2026-12-29T00:58:53.974Z",
+  "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
+  "count": 203,
+  "totalBytes": 36919771,
+  "packs": {
+    "core": {
+      "lazy": false,
+      "count": 61,
+      "totalBytes": 9563565,
+      "files": [
+        "assets/fx/crew-rifle-01.webp",
+        "assets/fx/crew-rifle-02.webp",
+        "assets/fx/crew-rifle-03.webp",
+        "assets/fx/crew-rifle-04.webp",
+        "assets/fx/crew-rifle-05.webp",
+        "assets/fx/crew-rifle-06.webp",
+        "assets/fx/crew-rifle-07.webp",
+        "assets/fx/crew-rifle-08.webp",
+        "assets/fx/crew-rifle-09.webp",
+        "assets/fx/crew-rifle-10.webp",
+        "assets/fx/crew-rifle-11.webp",
+        "assets/fx/crew-rifle-12.webp",
+        "assets/fx/crew-rifle-13.webp",
+        "assets/fx/crew-rifle-14.webp",
+        "assets/fx/crew-rifle-15.webp",
+        "assets/fx/decal-armor.webp",
+        "assets/fx/decal-glass.webp",
+        "assets/fx/decal-steel.webp",
+        "assets/fx/decal-wood.webp",
+        "assets/fx/impact-armor-sheet.webp",
+        "assets/fx/impact-glass-sheet.webp",
+        "assets/fx/impact-steel-sheet.webp",
+        "assets/fx/impact-wood-sheet.webp",
+        "assets/grenade-blast-sheet.webp",
+        "assets/grenade-fuse-sheet.webp",
+        "assets/grenade-sprite.webp",
+        "assets/icon-gun.webp",
+        "assets/icon-knife.webp",
+        "assets/molotov-fire-blue-sheet.webp",
+        "assets/molotov-fire-sheet.webp",
+        "assets/molotov-sprite-blue.webp",
+        "assets/molotov-sprite.webp",
+        "assets/scene/crew/crew-01.webp",
+        "assets/scene/crew/crew-02.webp",
+        "assets/scene/crew/crew-03.webp",
+        "assets/scene/crew/crew-04.webp",
+        "assets/scene/crew/crew-05.webp",
+        "assets/scene/crew/crew-06.webp",
+        "assets/scene/crew/crew-07.webp",
+        "assets/scene/crew/crew-08.webp",
+        "assets/scene/crew/crew-09.webp",
+        "assets/scene/crew/crew-10.webp",
+        "assets/scene/crew/crew-11.webp",
+        "assets/scene/crew/crew-12.webp",
+        "assets/scene/crew/crew-13.webp",
+        "assets/scene/crew/crew-14.webp",
+        "assets/scene/crew/crew-15.webp",
+        "assets/scene/crew/LICENSE.txt",
+        "assets/scene/crew/manifest.json",
+        "assets/scene/rooms/LICENSE.txt",
+        "assets/scene/station/LICENSE-Kenney.txt",
+        "assets/smoke-cloud-sheet.webp",
+        "assets/smoke-sprite.webp",
+        "assets/ui/boot-poster.webp",
+        "assets/ui/cd-ring-frame.webp",
+        "assets/ui/frame-bronze-bar.webp",
+        "assets/ui/frame-corner-plate.webp",
+        "assets/ui/hud-dock-plate.webp",
+        "assets/ui/panel-steel-bg.webp",
+        "assets/ui/rifle-icon.webp",
+        "assets/ui/status-hud-plate.webp"
+      ]
+    },
+    "lobby": {
+      "lazy": false,
+      "count": 7,
+      "totalBytes": 837462,
+      "files": [
+        "assets/npc/npc-core.webp",
+        "assets/npc/npc-expedition.webp",
+        "assets/npc/npc-social.webp",
+        "assets/npc/npc-tactical.webp",
+        "assets/scene/v4/holo-ship-model.webp",
+        "assets/scene/v4/space-bg.webp",
+        "assets/scene/v4/tex/door-panel.webp"
+      ]
+    },
+    "map1": {
+      "lazy": false,
+      "count": 85,
+      "totalBytes": 4892790,
+      "files": [
+        "assets/scene/cozy/furniture/bed.webp",
+        "assets/scene/cozy/furniture/chair.webp",
+        "assets/scene/cozy/furniture/console.webp",
+        "assets/scene/cozy/furniture/cooler.webp",
+        "assets/scene/cozy/furniture/crate.webp",
+        "assets/scene/cozy/furniture/cryopod.webp",
+        "assets/scene/cozy/furniture/desk.webp",
+        "assets/scene/cozy/furniture/fridge.webp",
+        "assets/scene/cozy/furniture/lamp.webp",
+        "assets/scene/cozy/furniture/locker.webp",
+        "assets/scene/cozy/furniture/plant.webp",
+        "assets/scene/cozy/furniture/rack.webp",
+        "assets/scene/cozy/furniture/rug.webp",
+        "assets/scene/cozy/furniture/screen.webp",
+        "assets/scene/cozy/furniture/sofa.webp",
+        "assets/scene/cozy/furniture/table.webp",
+        "assets/scene/cozy/furniture/terminal.webp",
+        "assets/scene/cozy/furniture/vending.webp",
+        "assets/scene/cozy/LICENSE.txt",
+        "assets/scene/cozy/tiles/floor-carpet-beige.webp",
+        "assets/scene/cozy/tiles/floor-carpet-blue.webp",
+        "assets/scene/cozy/tiles/floor-grate.webp",
+        "assets/scene/cozy/tiles/floor-hazard.webp",
+        "assets/scene/cozy/tiles/floor-lab.webp",
+        "assets/scene/cozy/tiles/floor-steel-bolts.webp",
+        "assets/scene/cozy/tiles/floor-steel-vent.webp",
+        "assets/scene/cozy/tiles/floor-steel.webp",
+        "assets/scene/v4/base-dark.webp",
+        "assets/scene/v4/base-lit.webp",
+        "assets/scene/v4/corridor-deck.webp",
+        "assets/scene/v4/facility/breaker-c0.webp",
+        "assets/scene/v4/facility/breaker-c1.webp",
+        "assets/scene/v4/facility/breaker-c2.webp",
+        "assets/scene/v4/facility/breaker-lever.webp",
+        "assets/scene/v4/facility/breaker.webp",
+        "assets/scene/v4/facility/corr-bulkhead.webp",
+        "assets/scene/v4/facility/corr-wall-1.webp",
+        "assets/scene/v4/facility/corr-wall-2.webp",
+        "assets/scene/v4/facility/corr-wall-3.webp",
+        "assets/scene/v4/facility/corr-wall-d1.webp",
+        "assets/scene/v4/facility/corr-wall-d2.webp",
+        "assets/scene/v4/facility/corr-wall-h.webp",
+        "assets/scene/v4/facility/corr-wall-v.webp",
+        "assets/scene/v4/facility/fx-arc.webp",
+        "assets/scene/v4/facility/fx-task-c0.webp",
+        "assets/scene/v4/facility/fx-task-c1.webp",
+        "assets/scene/v4/facility/fx-task.webp",
+        "assets/scene/v4/facility/fx-weld-c0.webp",
+        "assets/scene/v4/facility/fx-weld-c1.webp",
+        "assets/scene/v4/facility/fx-weld.webp",
+        "assets/scene/v4/facility/galley.webp",
+        "assets/scene/v4/facility/jukebox.webp",
+        "assets/scene/v4/facility/medbot-c0.webp",
+        "assets/scene/v4/facility/medbot-c1.webp",
+        "assets/scene/v4/facility/medbot-c2.webp",
+        "assets/scene/v4/facility/medbot.webp",
+        "assets/scene/v4/facility/monitor-c0.webp",
+        "assets/scene/v4/facility/monitor-c1.webp",
+        "assets/scene/v4/facility/monitor-c2.webp",
+        "assets/scene/v4/facility/monitor.webp",
+        "assets/scene/v4/facility/pipe-port-airlock.webp",
+        "assets/scene/v4/facility/pipe-port-armory.webp",
+        "assets/scene/v4/facility/pipe-port-bridge.webp",
+        "assets/scene/v4/facility/pipe-port-cam.webp",
+        "assets/scene/v4/facility/pipe-port-ecosys.webp",
+        "assets/scene/v4/facility/pipe-port-engine.webp",
+        "assets/scene/v4/facility/pipe-port-fun.webp",
+        "assets/scene/v4/facility/pipe-port-med.webp",
+        "assets/scene/v4/facility/pipe-port-transit.webp",
+        "assets/scene/v4/facility/pipe-port-warehouse.webp",
+        "assets/scene/v4/facility/rec-table.webp",
+        "assets/scene/v4/facility/secbot-c0.webp",
+        "assets/scene/v4/facility/secbot-c1.webp",
+        "assets/scene/v4/facility/secbot.webp",
+        "assets/scene/v4/facility/shelf.webp",
+        "assets/scene/v4/facility/supply-ammo-c0.webp",
+        "assets/scene/v4/facility/supply-ammo.webp",
+        "assets/scene/v4/facility/supply-med-c0.webp",
+        "assets/scene/v4/facility/supply-med-c1.webp",
+        "assets/scene/v4/facility/supply-med.webp",
+        "assets/scene/v4/facility/surgery.webp",
+        "assets/scene/v4/facility/tank-gauge.webp",
+        "assets/scene/v4/facility/tool-wrench.webp",
+        "assets/scene/v4/facility/transformer.webp",
+        "assets/scene/v4/hull-deck.webp"
+      ]
+    },
+    "map2": {
+      "lazy": true,
+      "count": 0,
+      "totalBytes": 0,
+      "files": []
+    },
+    "minigame": {
+      "lazy": true,
+      "count": 50,
+      "totalBytes": 21625954,
+      "files": [
+        "assets/minigame/airlock-pressure-sheet.webp",
+        "assets/minigame/airlock-pressure.webp",
+        "assets/minigame/airlock-seal-sheet.webp",
+        "assets/minigame/airlock-seal.webp",
+        "assets/minigame/ammo-load-anim-sheet.webp",
+        "assets/minigame/ammo-load-sheet.webp",
+        "assets/minigame/ammo-load.webp",
+        "assets/minigame/archive-desk.webp",
+        "assets/minigame/armory-bench.webp",
+        "assets/minigame/breaker-anim-sheet.webp",
+        "assets/minigame/bridge-console-anim-sheet.webp",
+        "assets/minigame/bridge-console-sheet.webp",
+        "assets/minigame/bridge-console.webp",
+        "assets/minigame/c4-plant-sheet.webp",
+        "assets/minigame/cam-wall.webp",
+        "assets/minigame/cargo-seal-anim-sheet.webp",
+        "assets/minigame/cargo-seal-sheet.webp",
+        "assets/minigame/cargo-seal.webp",
+        "assets/minigame/engine-sync.webp",
+        "assets/minigame/galley-clean.webp",
+        "assets/minigame/galley-ration.webp",
+        "assets/minigame/inventory-bay.webp",
+        "assets/minigame/jukebox-panel-anim-sheet.webp",
+        "assets/minigame/jukebox-panel-sheet.webp",
+        "assets/minigame/jukebox-panel.webp",
+        "assets/minigame/med-case-anim-sheet.webp",
+        "assets/minigame/med-case-sheet.webp",
+        "assets/minigame/med-case.webp",
+        "assets/minigame/outbound-scan.webp",
+        "assets/minigame/oxygen-vents-anim-sheet.webp",
+        "assets/minigame/oxygen-vents-sheet.webp",
+        "assets/minigame/oxygen-vents.webp",
+        "assets/minigame/panel-breaker.webp",
+        "assets/minigame/panel-fix-wide.webp",
+        "assets/minigame/panel-fix.webp",
+        "assets/minigame/parts-cart.webp",
+        "assets/minigame/raw/c4-plant.mp4",
+        "assets/minigame/rec-board.webp",
+        "assets/minigame/shelf-hydraulic-anim-sheet.webp",
+        "assets/minigame/shelf-hydraulic.webp",
+        "assets/minigame/sterilize-chamber.webp",
+        "assets/minigame/surgery-cal.webp",
+        "assets/minigame/tank-fill-sheet.webp",
+        "assets/minigame/tank-fill.webp",
+        "assets/minigame/target-lane.webp",
+        "assets/minigame/task-frame.webp",
+        "assets/minigame/thermal-coils-sheet.webp",
+        "assets/minigame/thermal-coils.webp",
+        "assets/minigame/tool-rack.webp",
+        "assets/minigame/transformer-core.webp"
+      ]
+    },
+    "expedition": {
+      "lazy": true,
+      "count": 0,
+      "totalBytes": 0,
+      "files": []
+    }
+  },
+  "optionalExpected": [
+    "assets/ui/bubble-bark-9slice.webp",
+    "assets/ui/cta-launch-states.webp",
+    "assets/ui/hub-icons-sheet.webp"
+  ],
+  "files": [
+    {
+      "path": "assets/fx/crew-rifle-01.webp",
+      "bytes": 190602,
+      "sha256": "af26f2ed29d43a186ecba25bcb98b59beac153b5705d1bc5b8124af1a223b456",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-02.webp",
+      "bytes": 157256,
+      "sha256": "de600e60c8957765e32c1a89f3494f2c59692ce806ba991d01a5db82f76c83ed",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-03.webp",
+      "bytes": 196966,
+      "sha256": "a2ccfd656660079a9f08ded483d2fcb40f72a0e0f26f168387fa29e0b51db4fd",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-04.webp",
+      "bytes": 170884,
+      "sha256": "4c13b9c14064cbfa3bf0d01237025b182c32b4c056e7609939ab469d2ee23337",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-05.webp",
+      "bytes": 210268,
+      "sha256": "3f9a63fc862ad64bbffd8a5eef69564804e0c50e6a79a90678b574096f399662",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-06.webp",
+      "bytes": 158158,
+      "sha256": "d862af2579426326076b4f1715248d3cc21ac8a5402b6939759fa2a3570f9305",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-07.webp",
+      "bytes": 190602,
+      "sha256": "af26f2ed29d43a186ecba25bcb98b59beac153b5705d1bc5b8124af1a223b456",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-08.webp",
+      "bytes": 196966,
+      "sha256": "a2ccfd656660079a9f08ded483d2fcb40f72a0e0f26f168387fa29e0b51db4fd",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-09.webp",
+      "bytes": 170884,
+      "sha256": "4c13b9c14064cbfa3bf0d01237025b182c32b4c056e7609939ab469d2ee23337",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-10.webp",
+      "bytes": 190602,
+      "sha256": "af26f2ed29d43a186ecba25bcb98b59beac153b5705d1bc5b8124af1a223b456",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-11.webp",
+      "bytes": 196966,
+      "sha256": "a2ccfd656660079a9f08ded483d2fcb40f72a0e0f26f168387fa29e0b51db4fd",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-12.webp",
+      "bytes": 210268,
+      "sha256": "3f9a63fc862ad64bbffd8a5eef69564804e0c50e6a79a90678b574096f399662",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-13.webp",
+      "bytes": 157256,
+      "sha256": "de600e60c8957765e32c1a89f3494f2c59692ce806ba991d01a5db82f76c83ed",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-14.webp",
+      "bytes": 170884,
+      "sha256": "4c13b9c14064cbfa3bf0d01237025b182c32b4c056e7609939ab469d2ee23337",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-rifle-15.webp",
+      "bytes": 210268,
+      "sha256": "3f9a63fc862ad64bbffd8a5eef69564804e0c50e6a79a90678b574096f399662",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/decal-armor.webp",
+      "bytes": 16910,
+      "sha256": "4dfabd5ccefeae9d7102c8d699ba72be26a7de1961e91198134690e8211699b0",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/decal-glass.webp",
+      "bytes": 39972,
+      "sha256": "ae2cfd49fcca6bf1b48dde555bd4394ecab83c440db2883d60c8fb26b39da260",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/decal-steel.webp",
+      "bytes": 11050,
+      "sha256": "0f10fb2f37a2cf2185f3a707bc7dd6904a3a03c7a2a119fc4caef728e5ac3eb1",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/decal-wood.webp",
+      "bytes": 17812,
+      "sha256": "226777930ebd7415c79ea791537e909af69c77c67e107feea2f8f506c8e824af",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/impact-armor-sheet.webp",
+      "bytes": 213864,
+      "sha256": "2e5c63dae98302e3e4f11c57089d5e8ce56d528a4b6e5477876c750e5a22d5f1",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/impact-glass-sheet.webp",
+      "bytes": 413276,
+      "sha256": "f69a9abfaaaacdc0b257c5bb3e6c4e8a38c9f6c85741ae112371b034b5e5f94d",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/impact-steel-sheet.webp",
+      "bytes": 368524,
+      "sha256": "3cafc4b546c4fd53409e56147e2e3eb9a1d0a9abee4b19996d376bfcdadaa553",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/impact-wood-sheet.webp",
+      "bytes": 174034,
+      "sha256": "f398723d3dd3891cbf83205dc97e94cc07427ed61fabdfb3f37ba3cd968f2d27",
+      "pack": "core"
+    },
+    {
+      "path": "assets/grenade-blast-sheet.webp",
+      "bytes": 218102,
+      "sha256": "894b7331bcd2f6aca551ae9986e3e6188ac7b990b815fadc6a96e0af2733ea54",
+      "pack": "core"
+    },
+    {
+      "path": "assets/grenade-fuse-sheet.webp",
+      "bytes": 10904,
+      "sha256": "c4d68a8d2ecdacf7bd5e73d9ab2e0032c313d9fd1843b4f4181d169bfcaedd63",
+      "pack": "core"
+    },
+    {
+      "path": "assets/grenade-sprite.webp",
+      "bytes": 11604,
+      "sha256": "08cb2bc7b0147d8b741f2183f54fdd2ca8b16a4ea7aeb5a52db40e9fba8ed1c7",
+      "pack": "core"
+    },
+    {
+      "path": "assets/icon-gun.webp",
+      "bytes": 3028,
+      "sha256": "d6b512f9baaaaee7e187c69e02b3549787e2b8cc7ae6bd367e019fbd1807ea3f",
+      "pack": "core"
+    },
+    {
+      "path": "assets/icon-knife.webp",
+      "bytes": 2754,
+      "sha256": "b7684be04e548d936b7ce115524ca7be6f94ed6cd3b54d8499d1ac5092df4d57",
+      "pack": "core"
+    },
+    {
+      "path": "assets/minigame/airlock-pressure-sheet.webp",
+      "bytes": 993190,
+      "sha256": "939c35483047cb0c17c0c686033c799c8b41c4a2b3c350588be088fd7cfb1c45",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/airlock-pressure.webp",
+      "bytes": 214968,
+      "sha256": "8ef9c9106eac60c4af099238886b2d895197afa025c01b77e232846321b8be8c",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/airlock-seal-sheet.webp",
+      "bytes": 871768,
+      "sha256": "a4284dcbcf17d41f4c07c22c1c307058a359b1ea388b7528413b70395e7fa840",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/airlock-seal.webp",
+      "bytes": 182420,
+      "sha256": "e599f28df9c8a82bbb04d41d42947bf8b7efbb304fda9bd95cc3cc266438dc86",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/ammo-load-anim-sheet.webp",
+      "bytes": 489086,
+      "sha256": "3a5645661a4cdd5b729a1c996ba46f27eff6c1bd1346717cdcebef0e9c3f86f6",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/ammo-load-sheet.webp",
+      "bytes": 1018454,
+      "sha256": "2678854a2675483db97669142cd611f7727c9e6c885db390937a438eeeb52b33",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/ammo-load.webp",
+      "bytes": 307996,
+      "sha256": "e003a21a7991c3e0278fb59dd96748270049c21d688845022c4b12e26f612a9a",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/archive-desk.webp",
+      "bytes": 54860,
+      "sha256": "910e45f65795fb93cbd8b76e551ab37e45f9a149a9512098b0a8c7adbc5e4346",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/armory-bench.webp",
+      "bytes": 69624,
+      "sha256": "b8f7addfdf970de3589e71724681dc40b66bf72dd8a9c81096b2c264587d3d41",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/breaker-anim-sheet.webp",
+      "bytes": 275628,
+      "sha256": "a7ecd0a4133aeb5673bd657b7cc58891ce7f6cbf2e37d395bba03d9f09faef23",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/bridge-console-anim-sheet.webp",
+      "bytes": 363634,
+      "sha256": "ed8ccfa9ff9ff5454b5582e5d23b33cc87e81653522b91cfcd1263daca54a0c5",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/bridge-console-sheet.webp",
+      "bytes": 694296,
+      "sha256": "1fa899de33d148b9170c1aa1e727022068dd321c7f9852b63b9edf6c4ec0a25f",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/bridge-console.webp",
+      "bytes": 275724,
+      "sha256": "236af6f068016390222601e701502bb9f6c33396c2e60e2e44711b80de72a207",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/c4-plant-sheet.webp",
+      "bytes": 1209654,
+      "sha256": "83bcd771377808ca01651b3f6570d6efabc48544fcb18dee9c6600a844283e9c",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/cam-wall.webp",
+      "bytes": 73958,
+      "sha256": "d0776b190f62ac4b1d2b90cdc50bc0a775de73672bc6dae3475d11ff38017cb1",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/cargo-seal-anim-sheet.webp",
+      "bytes": 515432,
+      "sha256": "55c958a2c66e9b5cd32cd6e08d23b602e39dd780c34e9c92d5f02eaae0776985",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/cargo-seal-sheet.webp",
+      "bytes": 944488,
+      "sha256": "b1f9020c42cac671c918dbfe474e585c7f0d21cc7d0cc6b2c485f061a28dc242",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/cargo-seal.webp",
+      "bytes": 295490,
+      "sha256": "1c492416aa5cd21217a45380ca764e25c6e0c1ef1bb0f01fbd6a36808e35bcb6",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/engine-sync.webp",
+      "bytes": 129256,
+      "sha256": "51826ff04d78594aaffd31a07f5a5766ca495e54235a1b41d9523b4bcda0ab9e",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/galley-clean.webp",
+      "bytes": 41680,
+      "sha256": "904c91710bb240570bb68aba76133c4e117ff7d2feb7b037d69b44bc77b4ff66",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/galley-ration.webp",
+      "bytes": 46474,
+      "sha256": "8ed0958f77945551f3c2d8e9007d15e4ef1aaca468c49eef7847b27fdd8d1fe6",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/inventory-bay.webp",
+      "bytes": 86494,
+      "sha256": "d547fc8268eb852c467d7a3e04739e018deae635db8ea3ab1e120e9577c2be66",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/jukebox-panel-anim-sheet.webp",
+      "bytes": 344592,
+      "sha256": "26c5d28c398f5f5df99e15d86892d889f26570980935f1a81c8d227083ed0d83",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/jukebox-panel-sheet.webp",
+      "bytes": 1180418,
+      "sha256": "5863a261232bbd7af26a5fa2eaf79b1be6590cde060b890692d19b94ff052e32",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/jukebox-panel.webp",
+      "bytes": 353012,
+      "sha256": "04135167159cf488f0b9523b180785aec85bc24ddb84a0d12dfb701ec8aebb23",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/med-case-anim-sheet.webp",
+      "bytes": 257394,
+      "sha256": "8e36e3526ffe0199b69444b39034f5e2dcdd8290f8f03a5bfe2c53aed0ca1333",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/med-case-sheet.webp",
+      "bytes": 730000,
+      "sha256": "e7d597e15ab8a77e4d5c1bddf1bb403406fae086a4283c847b0c4c5453884368",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/med-case.webp",
+      "bytes": 203834,
+      "sha256": "69bb2afb9a9e47bb6edc5c04eb07b0f9290a7316e425854a02d14bff8ad4693d",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/outbound-scan.webp",
+      "bytes": 93268,
+      "sha256": "f8b24b53b245c33910923fbe8ec9691972868a5fe671ba7f0ad58b42f242fda0",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/oxygen-vents-anim-sheet.webp",
+      "bytes": 360252,
+      "sha256": "458054b051e0680401b255313fd18b54fe310314737d4ec0de89e6433489d99b",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/oxygen-vents-sheet.webp",
+      "bytes": 790420,
+      "sha256": "9860d8bab61b11989b53c190f9d79d340b2224d6b22eddaf06f959fb6e0e20d5",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/oxygen-vents.webp",
+      "bytes": 278968,
+      "sha256": "80639cf5be8f94e207cec7c8ee4a8ed8fdb79246d457351326f592c2e2b5b4de",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/panel-breaker.webp",
+      "bytes": 49002,
+      "sha256": "69c46db384258e069d62d04b9a3b707d4ff42115a05f8bf908837add268e6c81",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/panel-fix-wide.webp",
+      "bytes": 299246,
+      "sha256": "83a2532338cf97c234956df163702467ad181bcb3a7e27898a381141b4ce884b",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/panel-fix.webp",
+      "bytes": 91576,
+      "sha256": "70f263824a20ed243861cb79471e3ca0671940eb923ab2d5ed336dd8f6a12682",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/parts-cart.webp",
+      "bytes": 345330,
+      "sha256": "970ae085ea8145cb20f4bbe613c35e44646f73d5fcbff9aec0c7ca033e157818",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/raw/c4-plant.mp4",
+      "bytes": 3489118,
+      "sha256": "21138211602c6146ed580e0f50cbf2ec1c9a901b2fa6ac60480ca932ae01e4dc",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/rec-board.webp",
+      "bytes": 53346,
+      "sha256": "ba2a1c0fcb37def4b9c0ccdcb24ca945e885ecab40667c682859d4b3cb8790f2",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/shelf-hydraulic-anim-sheet.webp",
+      "bytes": 364638,
+      "sha256": "9beaa95b3eca50138ae2763cdfe6c21f66b9b1f22d4ea0511dcb81360b38e5da",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/shelf-hydraulic.webp",
+      "bytes": 81620,
+      "sha256": "ed07e2038bbc5e5bf96590e1ec3384359d857c9d22ace70b36601d0853d266fe",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/sterilize-chamber.webp",
+      "bytes": 88724,
+      "sha256": "0d7860f1bf2ca2a59cc7dbf327b526804a71df510e46cd975bdcf7df52577b0a",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/surgery-cal.webp",
+      "bytes": 60258,
+      "sha256": "c0ff96f055c19d6e81841daf636376be7b22e363da6e2d7f3d599b39d3045812",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/tank-fill-sheet.webp",
+      "bytes": 1064864,
+      "sha256": "7f5cb7c749d6cf3c70159d1384c11125a59f788ff01e61aed4a06feba80da4d3",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/tank-fill.webp",
+      "bytes": 228522,
+      "sha256": "504e92be7d4346ee31dae41ca0e461d56804ab8d2a4b0ca98dc61573cc450dd3",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/target-lane.webp",
+      "bytes": 72708,
+      "sha256": "ffdb620f69f741cac5d32dd928734fbd275507ef0982d3fb3670c0d346f05b69",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/task-frame.webp",
+      "bytes": 18874,
+      "sha256": "8e6323a7309e8fd02cc07df43ad8383f54407b0baf33307ec0b8524a78cbffe5",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/thermal-coils-sheet.webp",
+      "bytes": 1091134,
+      "sha256": "f2fa126fa825d714e22fd13c05e620fd8edc6a641b3746856173a112b1619bc2",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/thermal-coils.webp",
+      "bytes": 319308,
+      "sha256": "507a8298877aa241e88919860240b33a46e8ae8807b593b5f70d15411f641562",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/tool-rack.webp",
+      "bytes": 78304,
+      "sha256": "ca373d782b005fd2a68f67e9b9bc1f963a079c56cc4b5daba6fd73ebbd6505ae",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/minigame/transformer-core.webp",
+      "bytes": 82650,
+      "sha256": "e6f6de096b460c4274bc3435a481fe91d13746becea6ded8d986005a17d5895b",
+      "pack": "minigame"
+    },
+    {
+      "path": "assets/molotov-fire-blue-sheet.webp",
+      "bytes": 449914,
+      "sha256": "308c3a52a99f71ccc28c0d58f97f0bdd5dcd10cb173c251d90563f25ea3fce69",
+      "pack": "core"
+    },
+    {
+      "path": "assets/molotov-fire-sheet.webp",
+      "bytes": 440178,
+      "sha256": "2905385bccd3bacd735990f45b778d35fb8c06608ed7e5df82bb49d318866018",
+      "pack": "core"
+    },
+    {
+      "path": "assets/molotov-sprite-blue.webp",
+      "bytes": 12534,
+      "sha256": "76288e9b247ae5a617ec98973e68ac653b529801cc278a0ccb8bbd5e261f6c4c",
+      "pack": "core"
+    },
+    {
+      "path": "assets/molotov-sprite.webp",
+      "bytes": 12400,
+      "sha256": "c1fa08ff02efbe82150f6d7dd99efe075e40c2f3f3e4da2b4292cf25da3a9b46",
+      "pack": "core"
+    },
+    {
+      "path": "assets/npc/npc-core.webp",
+      "bytes": 56354,
+      "sha256": "2d1622ff2f6001482920ae58c2194e6238c6bbcc121bc4f96da519eb6e397a48",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/npc/npc-expedition.webp",
+      "bytes": 55730,
+      "sha256": "448ded8d3b1508c1cf2ef3045019d7e23f2ac1e0296d7dc77c47d74e7163d7c8",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/npc/npc-social.webp",
+      "bytes": 34710,
+      "sha256": "54d013a8296c9e2ef05b97dcd925a1888b8035b4d5e882338eeef0ecf1eb3350",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/npc/npc-tactical.webp",
+      "bytes": 43980,
+      "sha256": "ba3e429dec57da5da11f963fa6781932f2b0efd3a150976934a6f7a7630ca120",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/bed.webp",
+      "bytes": 352,
+      "sha256": "940d1ae103a3df420e02c524af9ec69c3f5b67c43d152d4eddf3319a5b1d3b0c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/chair.webp",
+      "bytes": 336,
+      "sha256": "dcb5ae157d5480909f272aaa05cca1b50960bd8f634ad1b34b3091cb1ecf0f49",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/console.webp",
+      "bytes": 518,
+      "sha256": "7ed16ae773a905368ff68d12dca0687ca4429e3bf2d89cbe8065342e2d9f5caf",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/cooler.webp",
+      "bytes": 432,
+      "sha256": "5eac3b7c1756d15ffcfa421bb3810cfe1af80eba355f377ccfa357018208d2f8",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/crate.webp",
+      "bytes": 402,
+      "sha256": "6e0818d123c54b95386f0b2dda290dd304ca9591711144a6156f57226a0d358d",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/cryopod.webp",
+      "bytes": 428,
+      "sha256": "e284b97566f4dd0f4648649aee81d86e5eb86f92f85adfe08963fccd16a78369",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/desk.webp",
+      "bytes": 460,
+      "sha256": "0c1078fe573f19e2de8affd55604c0fdb23858068f4bbfac00634ff778c8ed09",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/fridge.webp",
+      "bytes": 302,
+      "sha256": "c879c477f12654b0b2edce47a0be3f3691c1cbae9945aa779821cfbccbc0666a",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/lamp.webp",
+      "bytes": 388,
+      "sha256": "8d7e6563edd912d00f2e1ebfd40d269d00ce3678c8088613d370553d812e58a0",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/locker.webp",
+      "bytes": 388,
+      "sha256": "497e71a090c078407f9cca466ba99851646e13af1e22ea1ba49e92c2e09afc5e",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/plant.webp",
+      "bytes": 502,
+      "sha256": "6fa1b4a23595b917d658549f78aa61cd4a570d76e914066e1b687e3f5b9a39fd",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/rack.webp",
+      "bytes": 576,
+      "sha256": "c6d75903e5ecc8db70c2c482e7438b7218062df40ead9ada7287892157e2729d",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/rug.webp",
+      "bytes": 518,
+      "sha256": "1ab4925e0345ad610e240438644fe47f9cfce372d657664f7b78bc2d72680745",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/screen.webp",
+      "bytes": 430,
+      "sha256": "91ea6ebd4c02acba13912fc45fefbd0dccc444e1c5dae7a7a03c6d05b4e7ddf8",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/sofa.webp",
+      "bytes": 480,
+      "sha256": "76fbbcbbae9e755f68d1cd6320db4eb3da0799ec7b5a6ded56fe66a252475528",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/table.webp",
+      "bytes": 412,
+      "sha256": "cc077c31961c1936c85dad18cf964a4f1040b73cc71168c65d702d2148c6dd37",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/terminal.webp",
+      "bytes": 370,
+      "sha256": "42b1db40f89fbad3422f86f386721e85f4a7dfac224ae0b1e0ff73d805b12c26",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/furniture/vending.webp",
+      "bytes": 586,
+      "sha256": "162c642d7328ebedc1a1ae263fc3e5c43d6452628c561e0cf2b628c27a562c61",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/LICENSE.txt",
+      "bytes": 2764,
+      "sha256": "7944ac3c5d62b6582e5951a22c57c7114e3a803adeb5a313805196b1658b9272",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-carpet-beige.webp",
+      "bytes": 140,
+      "sha256": "7ee873388bbc3813012ff1c76256adda2d25e64c48433dc25f54f5da4dcd20cc",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-carpet-blue.webp",
+      "bytes": 144,
+      "sha256": "1e8f37a5e5877a8eb4ede21e24538ae11889f7c4015792d82a72f7ac4c755d7b",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-grate.webp",
+      "bytes": 350,
+      "sha256": "efad3474c4d28a02210eae059f9333c56557538a87e7c846ac9e0f474bc56941",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-hazard.webp",
+      "bytes": 618,
+      "sha256": "7b9c025af397e89d9b51e06dd8dc95e9ea2d07042f70cef178e54d3eed066764",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-lab.webp",
+      "bytes": 116,
+      "sha256": "9d41a64cb45d435ff4fb70897c75f5e2bf58741e24f6cd6e31c58d28f89c4aa3",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-steel-bolts.webp",
+      "bytes": 148,
+      "sha256": "8a4ceb642e40c341f8d431d199172e548f887643c6abcaead5ff4184fed3c31e",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-steel-vent.webp",
+      "bytes": 144,
+      "sha256": "a82ce1e2090bab85e3f5acf508b0a20074c50321e7625d763a0e94274329b632",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/cozy/tiles/floor-steel.webp",
+      "bytes": 108,
+      "sha256": "c5c790a2a3e703fc680093033c8be1197ee022b97853dee0612c696dde5606cc",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/crew/crew-01.webp",
+      "bytes": 262044,
+      "sha256": "20a1ef64dbaec7a7af26ebc6226fbfeb40cf479ba4e3a302df8f88cb81e50f36",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-02.webp",
+      "bytes": 208086,
+      "sha256": "01be940f1430efbf9f3b5a1e6434767ed82f55e13805fc7e6148b415fab1bae0",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-03.webp",
+      "bytes": 252174,
+      "sha256": "1993207efc2dcc7a812bd0daa64fd667eaaf49ce73ab1f13efcc646a8cd7977d",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-04.webp",
+      "bytes": 259742,
+      "sha256": "75f628a78187e1bba17e48ae2bd7c5053b27d020b499db42a3725450cb3da793",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-05.webp",
+      "bytes": 298416,
+      "sha256": "e2b45877549d61a5371982ea99ff7d8607eeacb4a894a52e03602a18a5b5cf25",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-06.webp",
+      "bytes": 211528,
+      "sha256": "c2e69e4df0f775b317ec7e7a55f9a5d16a9a9cfed69e651e3b88e613602d86f5",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-07.webp",
+      "bytes": 269892,
+      "sha256": "ef95e53e8b61f28243e47bab734ffad3954f2e4bf0513a0e6ac29cc789731dfd",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-08.webp",
+      "bytes": 249820,
+      "sha256": "1feca404d06e626fa2ac05f014922499a7789ad8503df62c7cde32609fc37b11",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-09.webp",
+      "bytes": 255426,
+      "sha256": "80e807589c5a09900762b2dae21448035c045b967b4b1024e01d616f9113ddf1",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-10.webp",
+      "bytes": 261706,
+      "sha256": "21e4d00073a311204f9d03d98956e24423f859208dbc111572cc8bebf525b70b",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-11.webp",
+      "bytes": 251748,
+      "sha256": "98caecf35c0837cc0aa9b541ddaa7affcb5fa3bccc1932b9de9e492788017822",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-12.webp",
+      "bytes": 295986,
+      "sha256": "393832906fc6d273ccbb67adf2bfdba4f5e8c831806d9f1558bbff71020a4316",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-13.webp",
+      "bytes": 214094,
+      "sha256": "669af5bf5c9dbce2e7c41d11a130f8460065ac8faf67e194772ce731b034a00f",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-14.webp",
+      "bytes": 268154,
+      "sha256": "a66f7d3dec6b66199dc563bde7a2e0533b5deca3ab2d4e3c63c3b525a339c8a5",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/crew-15.webp",
+      "bytes": 305960,
+      "sha256": "8e4710d6b1fb06e1749496ad1c131805b23e5588c25ac56ac1d6b48fb09a03a8",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/LICENSE.txt",
+      "bytes": 2999,
+      "sha256": "52666746796b6eaffb2adc43c441e67f005b6778ae1533ac4b6ae818a6e4eb4e",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/crew/manifest.json",
+      "bytes": 1764,
+      "sha256": "70a688a1aeb58fa5c4a122388dcdf9afc356dbbff63c569a0260d3e77ab6e41c",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/rooms/LICENSE.txt",
+      "bytes": 1952,
+      "sha256": "25c02966e914f7b90e34f4bada4c4a0d8a1368876043bde3fbd9c1725d8d4c7d",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/station/LICENSE-Kenney.txt",
+      "bytes": 720,
+      "sha256": "e8de83b5cb2f01810e32f07691cb1dcf9494dc4a7f8cce0ec8175dfb8c5d98d9",
+      "pack": "core"
+    },
+    {
+      "path": "assets/scene/v4/base-dark.webp",
+      "bytes": 541700,
+      "sha256": "6f96d732753284c1c706755ce98d06da9a9e05a8f7486107d65aa312467ef1f7",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/base-lit.webp",
+      "bytes": 1274832,
+      "sha256": "56912f568406e4f4fb12ea4caf2c7afabfd1915039962bad073266bb5cead258",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/corridor-deck.webp",
+      "bytes": 84534,
+      "sha256": "3abf1b9fdec3560227f01b930864f8c8a948cae218e3fdf665ed0eb0c8b089cd",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/breaker-c0.webp",
+      "bytes": 22162,
+      "sha256": "8ceb0e8e81519d31e23f874e5c5fb9befb3fb2f17d1417552e52d263c9fe5567",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/breaker-c1.webp",
+      "bytes": 34774,
+      "sha256": "22e519e7dd256dd31eb4c288bb49a5cab451e36a8142db908a726db0d5aae479",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/breaker-c2.webp",
+      "bytes": 18362,
+      "sha256": "5273502487880867ca0039100db45f463aad7cb9acc33332c7d273fd04c97f97",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/breaker-lever.webp",
+      "bytes": 30598,
+      "sha256": "9818370489aa7586ed9902c05b431153e76f6bac5f444149922fc4d04c0c2707",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/breaker.webp",
+      "bytes": 77816,
+      "sha256": "8baaf69b5afa7634c1c1f822610ac4d516bd79805eb690700295ba71f92a7311",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-bulkhead.webp",
+      "bytes": 12738,
+      "sha256": "9fd2b1b1698c3dc81275271beafa70b8261ce0f8bd6ea0eac0272588ef9da232",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-wall-1.webp",
+      "bytes": 16720,
+      "sha256": "3d4a68c4959f38940357c1a800e087f2c687152146a3f1459cb66f8caefc5ace",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-wall-2.webp",
+      "bytes": 16844,
+      "sha256": "38dfa6d812e0d4891ed598b3462c27d6990115f00c891f8eb57857066ce973c9",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-wall-3.webp",
+      "bytes": 36468,
+      "sha256": "d982d7a2ba78bf8510578a37e8d5a06f4ac056a2e4ddb324720782a4df0515c5",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-wall-d1.webp",
+      "bytes": 36468,
+      "sha256": "d982d7a2ba78bf8510578a37e8d5a06f4ac056a2e4ddb324720782a4df0515c5",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-wall-d2.webp",
+      "bytes": 30922,
+      "sha256": "ab6f9d83214967fc59051f049a66ea5348d82d7d806de04862add4898fcf894d",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-wall-h.webp",
+      "bytes": 16720,
+      "sha256": "3d4a68c4959f38940357c1a800e087f2c687152146a3f1459cb66f8caefc5ace",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/corr-wall-v.webp",
+      "bytes": 16844,
+      "sha256": "38dfa6d812e0d4891ed598b3462c27d6990115f00c891f8eb57857066ce973c9",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/fx-arc.webp",
+      "bytes": 27444,
+      "sha256": "1344cd7624210ec36698605ae378e0fe2413d993abccc065c37e148ffb8e61e1",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/fx-task-c0.webp",
+      "bytes": 38268,
+      "sha256": "721c18ea4bc5d404b0aa5fd897f8a1cf4e59f19a595549ae633213c43a440b5a",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/fx-task-c1.webp",
+      "bytes": 74916,
+      "sha256": "04d45f784c2e652a822821f00b698d30c15758a8fe4bc9bb52b6482ebeabd2c0",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/fx-task.webp",
+      "bytes": 39888,
+      "sha256": "d5887fb15b39a85ddd81c8446d2c89181aa9b1792a2561c3e27c1aa0fe796207",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/fx-weld-c0.webp",
+      "bytes": 26686,
+      "sha256": "8667ffc9066d16717448d9fa12f8c5ead9fb57a449b94b9c4db2cc06c2285eb3",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/fx-weld-c1.webp",
+      "bytes": 63604,
+      "sha256": "02c165702980d0929803c15244da1d12b15dead9a727c6cbe5f9c527251b3f41",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/fx-weld.webp",
+      "bytes": 22494,
+      "sha256": "95d5b8dd0c2df1b2aed360243c0ba74817aa7783488fbd160ba18bfa141eb54f",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/galley.webp",
+      "bytes": 66608,
+      "sha256": "17554218786ace6ceed870066ac6319b65e452041c01bca5ad4393ca4757a0d6",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/jukebox.webp",
+      "bytes": 61902,
+      "sha256": "31fd38e5e61940bd52108f551c78821688a4d2f573676c27b264eea2a8a8aafb",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/medbot-c0.webp",
+      "bytes": 35880,
+      "sha256": "5dda3d3fb63c7433506c15843356e220cc3d92246e802f49a9d5bd4273bb0ba9",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/medbot-c1.webp",
+      "bytes": 38138,
+      "sha256": "fc6a381b2ccd262962fe7e8f1757d30e2c36365e76b51451f18f742b2c421ce7",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/medbot-c2.webp",
+      "bytes": 28664,
+      "sha256": "5c53dc5c6a259853bb0cc06a87f19dfc249888f9f656bf342f61aaee305ca771",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/medbot.webp",
+      "bytes": 66942,
+      "sha256": "e6683b41d9aaffc8a8b66556deb0235452f002733536fb83ecbe78cdce4904a0",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/monitor-c0.webp",
+      "bytes": 24148,
+      "sha256": "d63e353429310b366bccdea006272241468d9395ade459cfbebf0b5868678fb8",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/monitor-c1.webp",
+      "bytes": 26742,
+      "sha256": "42b317659934d1cba295a898bbf25dbe6ffc034df74be1fd95478cd85dbff710",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/monitor-c2.webp",
+      "bytes": 36688,
+      "sha256": "4a5539ba6298795da73428157e782da0466ff04ae874aebb88fbdb79e7b6147d",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/monitor.webp",
+      "bytes": 48632,
+      "sha256": "8baed4ab391bad4338ffde638cae3358e3544d744f70b82db5bf4f1b74d77df3",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-airlock.webp",
+      "bytes": 27406,
+      "sha256": "96676438f7384c0f6f224effd9750521e49a5bf30546a90d1fc9ead94ec47131",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-armory.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-bridge.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-cam.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-ecosys.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-engine.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-fun.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-med.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-transit.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/pipe-port-warehouse.webp",
+      "bytes": 55560,
+      "sha256": "a0de6b293430058167d13b8d2fe8f2c09c24dfde34501b158ea893131216690c",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/rec-table.webp",
+      "bytes": 55354,
+      "sha256": "9a0571d124ed044cf10f5c2d87bb630a6344831e8f1dc60ef95ed48a1191799a",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/secbot-c0.webp",
+      "bytes": 65876,
+      "sha256": "3eef55b16ae0f3947c706b8d0f7cba4db9f2421a2e7cc4bb53664fb0e87b77de",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/secbot-c1.webp",
+      "bytes": 26966,
+      "sha256": "9d64a4518dca6e181137e0ff2e93956fed5342ed4e8ba2051a94a481d19e4809",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/secbot.webp",
+      "bytes": 64012,
+      "sha256": "c2d1331041b8747a271ca239930ee5a9a98c8639684d9edda26f664ead6b7531",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/shelf.webp",
+      "bytes": 88876,
+      "sha256": "6b204412cee58d0d8d8a4fd131083b5b620279e925faaab3c703f42b9ffd82db",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/supply-ammo-c0.webp",
+      "bytes": 21820,
+      "sha256": "f1f07e5f751fd7fc573d91bf28fecc8184f0721c7aee0e6b934063c8bde5e7c8",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/supply-ammo.webp",
+      "bytes": 90080,
+      "sha256": "737ef3d9d4742c818b8bd0b394741ca8657f276fdd8fadab6e5bd1c2d957ad7f",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/supply-med-c0.webp",
+      "bytes": 19928,
+      "sha256": "1ae127b8cff50c3102c84ab7d375451bb2c8562fcfada3a3785e61c73d346da9",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/supply-med-c1.webp",
+      "bytes": 22208,
+      "sha256": "83e151bffadca9acb2e64327c14adef0bdf1c248caa5f81a9c5b8b20b899fc2a",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/supply-med.webp",
+      "bytes": 66552,
+      "sha256": "c4ae5f7e4d5dd70351f0edc3272ef753ef354c8a675913cd811e9a958b94f4e7",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/surgery.webp",
+      "bytes": 58994,
+      "sha256": "da24a93e015b0ca79ab76f30fd99144fc977be3be4dbd377ee829ccb1837b05a",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/tank-gauge.webp",
+      "bytes": 65272,
+      "sha256": "20f1aa9f00d74cb8cc376811f127095fa675e92c4b69029f07d35eb7e44b8d38",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/tool-wrench.webp",
+      "bytes": 28770,
+      "sha256": "8a48f22500c42cfc426421ab382a3ad5a876d60c441565aaaa633f9f3a48d09e",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/facility/transformer.webp",
+      "bytes": 79326,
+      "sha256": "2afc6adb3d3f89cc6f2d962036d255d646f7b8fe7d90915a214887006c0234c6",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/holo-ship-model.webp",
+      "bytes": 175978,
+      "sha256": "8e0d25c248e214b39665fc1d311b9f771bd89259e1842b64311ec3da6d8f04fd",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/scene/v4/hull-deck.webp",
+      "bytes": 602752,
+      "sha256": "fd78adab5cf326e7117717457c08b1f1d2da920f977e1e21d31dba367fc32e6a",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/space-bg.webp",
+      "bytes": 398598,
+      "sha256": "258a3267b3ef79cf2a275188fe252f92e58586ad3141b6068574e5498dbd3363",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/scene/v4/tex/door-panel.webp",
+      "bytes": 72112,
+      "sha256": "caf59f34b5627508ed9561dceaf065d08ee29804278bc53d473192a9e8eaeb7f",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/smoke-cloud-sheet.webp",
+      "bytes": 165390,
+      "sha256": "ae6cb158450896b13ca29372ee32e9b967fa503b4b088892b279714dd5aa0d58",
+      "pack": "core"
+    },
+    {
+      "path": "assets/smoke-sprite.webp",
+      "bytes": 7434,
+      "sha256": "b6f94ea4da3b59346dbc26382c6e3a583f2966900972a2e147b87c657298537e",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/boot-poster.webp",
+      "bytes": 143344,
+      "sha256": "d7eacf524180e2d1fae29dc43f81fffdb64f114d1fd04a279c469c70c7b16470",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/cd-ring-frame.webp",
+      "bytes": 22176,
+      "sha256": "594edeb3f6ebe1bf073df376905fb107421a3d2eafeb71ed5fe1597d7e340dfd",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/frame-bronze-bar.webp",
+      "bytes": 31546,
+      "sha256": "5fe6a4d3a06da1e39f8dcf22e907d6d6b796853bfd7b6b413272bd50427a898e",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/frame-corner-plate.webp",
+      "bytes": 6258,
+      "sha256": "70385924a362fbf68ca19983fd2df1013455673aa2c2d610e130ff3fa2bfaa8a",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/hud-dock-plate.webp",
+      "bytes": 65286,
+      "sha256": "f5f18381bdb0398c893615cda67b52a82e43c13ee95098bfd329e922ea291121",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/panel-steel-bg.webp",
+      "bytes": 16704,
+      "sha256": "1f8c9d54838b59ac06584d89f96eaff3c08fd80433eddc05b6a1d5fb076422ca",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/rifle-icon.webp",
+      "bytes": 10006,
+      "sha256": "a8db584e134d33b40556ee2498280c6fc0382e4f2c13619c840f9af2bfba2763",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/status-hud-plate.webp",
+      "bytes": 27520,
+      "sha256": "8399d8726bef9f36de2934f1bc7199a422db95dc0d645e681d7d98f93dfbd98b",
+      "pack": "core"
+    }
+  ]
 }

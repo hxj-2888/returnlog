@@ -38,6 +38,11 @@
       ALIEN_DARK_R, HUMAN_DARK_R, HUMAN_LIGHT_R,
       MEDBOT_CHARGES, MEDBOT_COOLDOWN, MEDBOT_HEAL_TIME, SEC_ARC, SEC_RANGE, SEC_USES_MAX
     } = R;
+    /* 枪口与弹道统一视觉高度（纯表现层，不动物理碰撞与 losNow；背身朝上平滑插值到 0.42） */
+    const GUN_Z = 0.38;
+    function gunZFor(ang){
+      return Number.isFinite(ang) ? (GUN_Z + Math.max(0, -Math.sin(ang)) * 0.04) : GUN_Z;
+    }
     let BREAKER_LEVER=0;
     let PAT={};
     function patFor(r){
@@ -1374,7 +1379,8 @@
             ctx.beginPath();ctx.ellipse(px,py,3.1*(1-p*0.45),1.9*(1-p*0.45),ang,0,7);ctx.fill();
           }
         }else if(f.type==='tracer'){
-          const x1=SX(f.x1),y1=SY(f.y1),x2=SX(f.x2),y2=SY(f.y2);
+          const tz=(f.z!=null?f.z:gunZFor(f.ang!=null?f.ang:Math.atan2(f.y2-f.y1,f.x2-f.x1)))*VIEW.s;
+          const x1=SX(f.x1),y1=SY(f.y1)-tz,x2=SX(f.x2),y2=SY(f.y2)-tz;
           ctx.save();ctx.lineCap='round';
           ctx.strokeStyle='rgba(255,225,140,'+(0.26*a).toFixed(2)+')';ctx.lineWidth=11;
           ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
@@ -1386,7 +1392,8 @@
           ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
           ctx.restore();
         }else if(f.type==='muzzle'){
-          const x=SX(f.x),y=SY(f.y),g=ctx.createRadialGradient(x,y,0,x,y,0.9*VIEW.s);
+          const mz=(f.z!=null?f.z:gunZFor(f.ang))*VIEW.s;
+          const x=SX(f.x),y=SY(f.y)-mz,g=ctx.createRadialGradient(x,y,0,x,y,0.9*VIEW.s);
           g.addColorStop(0,'rgba(255,250,210,'+a.toFixed(2)+')');
           g.addColorStop(0.35,'rgba(255,200,90,'+(0.55*a).toFixed(2)+')');
           g.addColorStop(1,'rgba(255,180,60,0)');
@@ -1605,8 +1612,9 @@
           ctx.strokeStyle='rgba(224,87,79,'+a.toFixed(2)+')';ctx.lineWidth=3;
           ctx.beginPath();ctx.arc(SX(f.x),SY(f.y),(0.3+1.3*p)*VIEW.s,0,7);ctx.stroke();
         }else if(f.type==='shot'){
+          const sz=(f.z!=null?f.z:gunZFor(f.ang!=null?f.ang:Math.atan2(f.y2-f.y1,f.x2-f.x1)))*VIEW.s;
           ctx.strokeStyle='rgba(255,235,150,'+a.toFixed(2)+')';ctx.lineWidth=2;
-          ctx.beginPath();ctx.moveTo(SX(f.x1),SY(f.y1));ctx.lineTo(SX(f.x2),SY(f.y2));ctx.stroke();
+          ctx.beginPath();ctx.moveTo(SX(f.x1),SY(f.y1)-sz);ctx.lineTo(SX(f.x2),SY(f.y2)-sz);ctx.stroke();
         }else if(f.type==='shell'){
           const elapsed=Math.max(0,(f.dur||0.55)-Math.max(0,f.t||0));
           const gx=f.x+(f.vx||0)*elapsed;
@@ -2738,12 +2746,13 @@
       }
       if(G.bullets&&G.bullets.length){
         for(const bl of G.bullets){
-          const bx=SX(bl.x), by=SY(bl.y);
+          const bz=(bl.z!=null?bl.z:gunZFor(bl.ang))*VIEW.s;
+          const bx=SX(bl.x), by=SY(bl.y)-bz;
           /* 借鉴 Duckov Projectile.TrailRenderer：按真实飞行距离截断尾迹，杜绝出膛倒穿枪身 */
           const maxTailTile=bl.isRifle?3.4:(bl.isBurst?2.6:2.8);
           const trav=bl.traveled!=null?bl.traveled:maxTailTile;
           const tailTile=Math.max(0.35,Math.min(maxTailTile,trav));
-          const tx=SX(bl.x-Math.cos(bl.ang)*tailTile), ty=SY(bl.y-Math.sin(bl.ang)*tailTile);
+          const tx=SX(bl.x-Math.cos(bl.ang)*tailTile), ty=SY(bl.y-Math.sin(bl.ang)*tailTile)-bz;
           const inFalloff=!!(bl.halfDmgDist>0&&trav>bl.halfDmgDist);
           const outerCol=bl.isRifle
             ?(inFalloff?'rgba(251,146,60,.26)':'rgba(253,224,71,.34)')
@@ -2962,19 +2971,20 @@
           if(!losNow(me.x,me.y,px,py)){midT=Math.max(0.15,st-0.07);midBlocked=true;break;}
         }
         const ex=mwx+Math.cos(a0)*midT, ey=mwy+Math.sin(a0)*midT;
+        const gz=gunZFor(a0)*VIEW.s;
         /* Duckov 三色射程色：绿=满伤有效射程 / 黄=衰减带 / 红=超距或遮挡 */
         const overMax=!midBlocked&&aimWorldDist>maxDist;
         const inHalf=!midBlocked&&!overMax&&aimWorldDist>halfDist;
         const rangeCol=(midBlocked||overMax)?'#F87171':(inHalf?'#FACC15':'#4ADE80');
         ctx.setLineDash(_adsBlend>0.25?[]:[6,5]);
-        ctx.beginPath();ctx.moveTo(SX(mwx),SY(mwy));ctx.lineTo(SX(ex),SY(ey));
+        ctx.beginPath();ctx.moveTo(SX(mwx),SY(mwy)-gz);ctx.lineTo(SX(ex),SY(ey)-gz);
         ctx.strokeStyle=midBlocked?'rgba(248,113,113,.55)':(inHalf?'rgba(250,204,21,.55)':(_adsBlend>0.25?'rgba(74,222,128,.62)':'rgba(74,222,128,.38)'));
         ctx.lineWidth=_adsBlend>0.25?1.6:1.25;
         ctx.stroke();
         ctx.setLineDash([]);
         /* 动态四向开合准星（随当前实时散布张合 + ADS 开镜大幅收紧 + 射击瞬时 punch） */
         const aimSx=(G.aimX!=null&&G.aimY!=null)?SX(G.aimX):SX(ex);
-        const aimSy=(G.aimX!=null&&G.aimY!=null)?SY(G.aimY):SY(ey);
+        const aimSy=(G.aimX!=null&&G.aimY!=null)?SY(G.aimY):(SY(ey)-gz);
         const curScat=isRifleEcon?SKWeaponEcon.getCurrentScatter(G,me):(me._ads?0.006:0.028);
         const punch=(me._scatterPunch||0)*5.5;
         const minGap=_adsBlend>0.2?3.0:5.0;
@@ -3019,7 +3029,7 @@
         ctx.fillStyle=_adsBlend>0.25?'#FFFFFF':rangeCol;
         ctx.beginPath();ctx.arc(aimSx,aimSy,_adsBlend>0.25?2.0:1.8,0,Math.PI*2);ctx.fill();
         if(midBlocked){
-          const exs=SX(ex), eys=SY(ey);
+          const exs=SX(ex), eys=SY(ey)-gz;
           ctx.fillStyle='#F87171';
           ctx.beginPath();ctx.arc(exs,eys,3.0,0,Math.PI*2);ctx.fill();
         }
@@ -3763,8 +3773,10 @@
       let lx=x;
       const dot=(col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx,ly,2,0,7);ctx.fill();lx+=6;};
       const label=(t)=>{ctx.fillStyle='rgba(170,184,200,.9)';ctx.fillText(t,lx,ly);lx+=ctx.measureText(t).width+10;};
-      dot('#E0574F');label('高难 2分');
-      dot('#5AA7EE');label('普通 1分');
+      if(!G.bioMode){
+        dot('#E0574F');label('高难 2分');
+        dot('#5AA7EE');label('普通 1分');
+      }
       ctx.save();ctx.translate(lx,ly);ctx.rotate(Math.PI/4);ctx.fillStyle='#A896FF';ctx.fillRect(-1.6,-1.6,3.2,3.2);ctx.restore();
       lx+=6;ctx.fillStyle='rgba(170,184,200,.9)';ctx.fillText('管道',lx,ly);
       ctx.restore();

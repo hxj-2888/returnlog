@@ -67,8 +67,51 @@
   /* 2026-12-15：CDN 前缀（Cloudflare R2 自定义域）。由 index.html 里的 window.SK_CDN_BASE 注入，
      留空 = 全走相对路径（file:// 与 Pages 同源照旧）。CDN 首次失败后的重试一律回退本地相对路径。 */
   var CDN = String(global.SK_CDN_BASE || '').replace(/\/+$/, '');
+  function normalizeRuntimeExt(src) {
+    if (!src || typeof src !== 'string') return src;
+    if (/^(assets\/)?(minigame\/|scene\/(?:v4|cozy|crew)\/|v4\/|cozy\/|crew\/).+\.png$/i.test(src)) {
+      return src.replace(/\.png$/i, '.webp');
+    }
+    return src;
+  }
   function cdnUrl(u, n) { return (CDN && !n && /^(assets|audio)\//.test(u)) ? CDN + '/' + u : u; }
-  function srcUrl(src) { return /^(assets\/|audio\/|https?:|file:)/.test(src) ? src : A + src; }
+  function srcUrl(src) {
+    var norm = normalizeRuntimeExt(src);
+    return /^(assets\/|audio\/|https?:|file:)/.test(norm) ? norm : A + norm;
+  }
+
+  /* 地图底图动态解析（2026-12-29 · 解除 v4/base-lit.webp 硬编码）：
+     优先读取 window.SKMaps.current().baseImg / darkImg，缺省安全回退到 Map 1 经典底图。 */
+  function currentMapDef() {
+    try {
+      if (global.SKMaps && typeof global.SKMaps.current === 'function') {
+        return global.SKMaps.current() || null;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function getMapDef(mapId) {
+    try {
+      if (global.SKMaps && typeof global.SKMaps.get === 'function') {
+        return global.SKMaps.get(mapId) || null;
+      }
+      if (global.SKMaps && typeof global.SKMaps.list === 'function') {
+        var list = global.SKMaps.list() || [];
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] && list[i].id === mapId) return list[i];
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+  function getMapBaseSrc(mapId) {
+    var def = mapId ? getMapDef(mapId) : currentMapDef();
+    return (def && def.baseImg) ? def.baseImg : 'v4/base-lit.webp';
+  }
+  function getMapDarkSrc(mapId) {
+    var def = mapId ? getMapDef(mapId) : currentMapDef();
+    return (def && def.darkImg) ? def.darkImg : 'v4/base-dark.webp';
+  }
 
   function notify() {
     for (var i = 0; i < LISTEN.length; i++) {
@@ -84,7 +127,7 @@
 
   /* 分级预加载清单（Tier 1 阻塞 #boot-loader 尽快进大厅；Tier 2 进大厅后空闲后台静默加载） */
   var TIER1_IMGS = {
-    base: 'v4/base-lit.webp',
+    base: getMapBaseSrc(),
     space_bg: 'assets/scene/v4/space-bg.webp',
     door: 'v4/tex/door-panel.webp',
     holo_ship: 'v4/holo-ship-model.webp',
@@ -108,6 +151,133 @@
     }
     return m;
   })();
+
+  /* 六大资产包定义（core / lobby / map1 / map2 / minigame 惰性 / expedition）：
+     各包条目支持 { k, src, opt }；可选资产 opt:true 缺失时走矢量/CSS 回退，绝不阻塞加载门。 */
+  var MINIGAME_FILES = [
+    'airlock-pressure-sheet.webp', 'airlock-pressure.webp',
+    'airlock-seal-sheet.webp', 'airlock-seal.webp',
+    'ammo-load-anim-sheet.webp', 'ammo-load-sheet.webp', 'ammo-load.webp',
+    'archive-desk.webp', 'armory-bench.webp', 'breaker-anim-sheet.webp',
+    'bridge-console-anim-sheet.webp', 'bridge-console-sheet.webp', 'bridge-console.webp',
+    'c4-plant-sheet.webp', 'cam-wall.webp',
+    'cargo-seal-anim-sheet.webp', 'cargo-seal-sheet.webp', 'cargo-seal.webp',
+    'engine-sync.webp', 'galley-clean.webp', 'galley-ration.webp', 'inventory-bay.webp',
+    'jukebox-panel-anim-sheet.webp', 'jukebox-panel-sheet.webp', 'jukebox-panel.webp',
+    'med-case-anim-sheet.webp', 'med-case-sheet.webp', 'med-case.webp',
+    'outbound-scan.webp',
+    'oxygen-vents-anim-sheet.webp', 'oxygen-vents-sheet.webp', 'oxygen-vents.webp',
+    'panel-breaker.webp', 'panel-fix-wide.webp', 'panel-fix.webp', 'parts-cart.webp',
+    'rec-board.webp', 'shelf-hydraulic-anim-sheet.webp', 'shelf-hydraulic.webp',
+    'sterilize-chamber.webp', 'surgery-cal.webp',
+    'tank-fill-sheet.webp', 'tank-fill.webp', 'target-lane.webp', 'task-frame.webp',
+    'thermal-coils-sheet.webp', 'thermal-coils.webp', 'tool-rack.webp', 'transformer-core.webp'
+  ];
+  function buildPackItems(packId) {
+    var items = [];
+    var push = function (k, src, opt) { items.push({ k: k, src: src, opt: !!opt }); };
+    if (packId === 'core') {
+      push('ui_boot_poster', 'assets/ui/boot-poster.webp', false);
+      push('ui_panel_steel', 'assets/ui/panel-steel-bg.webp', false);
+      push('ui_frame_bronze', 'assets/ui/frame-bronze-bar.webp', false);
+      push('ui_frame_corner', 'assets/ui/frame-corner-plate.webp', false);
+      push('ui_hud_dock', 'assets/ui/hud-dock-plate.webp', false);
+      push('ui_status_hud', 'assets/ui/status-hud-plate.webp', false);
+      push('ui_cd_ring', 'assets/ui/cd-ring-frame.webp', false);
+      push('ui_rifle_icon', 'assets/ui/rifle-icon.webp', false);
+      push('ui_bubble_bark', 'assets/ui/bubble-bark-9slice.webp', true);
+      push('ui_cta_launch', 'assets/ui/cta-launch-states.webp', true);
+      push('ui_hub_icons', 'assets/ui/hub-icons-sheet.webp', true);
+      push('icon_gun', 'assets/icon-gun.webp', false);
+      push('icon_knife', 'assets/icon-knife.webp', false);
+      push('grenade_sprite', 'assets/grenade-sprite.webp', false);
+      push('grenade_fuse', 'assets/grenade-fuse-sheet.webp', false);
+      push('fx_nade_blast', 'assets/grenade-blast-sheet.webp', false);
+      push('molotov_sprite', 'assets/molotov-sprite.webp', false);
+      push('molotov_sprite_blue', 'assets/molotov-sprite-blue.webp', false);
+      push('fx_molotov_fire', 'assets/molotov-fire-sheet.webp', false);
+      push('fx_molotov_blue', 'assets/molotov-fire-blue-sheet.webp', false);
+      push('smoke_sprite', 'assets/smoke-sprite.webp', false);
+      push('fx_smoke_cloud', 'assets/smoke-cloud-sheet.webp', false);
+      for (var ci = 1; ci <= 15; ci++) {
+        var cpad = (ci < 10 ? '0' : '') + ci;
+        push('cr_' + ci, 'crew/crew-' + cpad + '.webp', false);
+        push('crew_rifle_' + cpad, 'assets/fx/crew-rifle-' + cpad + '.webp', true);
+      }
+      push('fx_impact_steel', 'assets/fx/impact-steel-sheet.webp', false);
+      push('fx_impact_glass', 'assets/fx/impact-glass-sheet.webp', false);
+      push('fx_impact_wood', 'assets/fx/impact-wood-sheet.webp', false);
+      push('fx_impact_armor', 'assets/fx/impact-armor-sheet.webp', false);
+      push('fx_decal_steel', 'assets/fx/decal-steel.webp', false);
+      push('fx_decal_glass', 'assets/fx/decal-glass.webp', false);
+      push('fx_decal_wood', 'assets/fx/decal-wood.webp', false);
+      push('fx_decal_armor', 'assets/fx/decal-armor.webp', false);
+    } else if (packId === 'lobby') {
+      push('space_bg', 'assets/scene/v4/space-bg.webp', true);
+      push('door', 'v4/tex/door-panel.webp', false);
+      push('holo_ship', 'v4/holo-ship-model.webp', true);
+      push('npc_social', 'assets/npc/npc-social.webp', true);
+      push('npc_tactical', 'assets/npc/npc-tactical.webp', true);
+      push('npc_core', 'assets/npc/npc-core.webp', true);
+      push('npc_expedition', 'assets/npc/npc-expedition.webp', true);
+      push('cr_1', 'crew/crew-01.webp', false);
+      push('cr_2', 'crew/crew-02.webp', false);
+      push('cr_4', 'crew/crew-04.webp', false);
+      push('cr_8', 'crew/crew-08.webp', false);
+      push('cr_12', 'crew/crew-12.webp', false);
+    } else if (packId === 'map1') {
+      push('base', getMapBaseSrc('map1'), false);
+      push('base_dark', getMapDarkSrc('map1'), true);
+      push('hull_deck', 'v4/hull-deck.webp', true);
+      push('corridor_deck', 'v4/corridor-deck.webp', true);
+      push('corr_bulkhead', 'assets/scene/v4/facility/corr-bulkhead.webp', true);
+      push('corr_wall_h', 'v4/facility/corr-wall-h.webp', true);
+      push('corr_wall_v', 'v4/facility/corr-wall-v.webp', true);
+      push('corr_wall_d1', 'v4/facility/corr-wall-d1.webp', true);
+      push('corr_wall_d2', 'v4/facility/corr-wall-d2.webp', true);
+      push('door', 'v4/tex/door-panel.webp', false);
+      var pipeRooms = ['bridge', 'ecosys', 'engine', 'power', 'transit', 'fun', 'warehouse', 'cam', 'med', 'armory', 'airlock'];
+      for (var pi = 0; pi < pipeRooms.length; pi++) {
+        push('pipe_' + pipeRooms[pi], 'v4/facility/pipe-port-' + pipeRooms[pi] + '.webp', true);
+      }
+      push('fx_medbot', 'v4/facility/medbot.webp', false);
+      push('fx_secbot', 'v4/facility/secbot.webp', false);
+      push('fx_task', 'v4/facility/fx-task.webp', false);
+      push('fx_weld', 'v4/facility/fx-weld.webp', false);
+      push('fx_arc', 'v4/facility/fx-arc.webp', false);
+      push('tool_wrench', 'v4/facility/tool-wrench.webp', false);
+      push('tool_breaker_lever', 'v4/facility/breaker-lever.webp', true);
+      push('fx_supply_ammo', 'v4/facility/supply-ammo.webp', false);
+      push('fx_supply_med', 'v4/facility/supply-med.webp', false);
+    } else if (packId === 'map2') {
+      var m2 = getMapDef('map2');
+      if (m2 && m2.baseImg) push('base', m2.baseImg, false);
+      if (m2 && m2.darkImg) push('base_dark', m2.darkImg, true);
+      if (m2 && Array.isArray(m2.extraAssets)) {
+        for (var ei = 0; ei < m2.extraAssets.length; ei++) {
+          var ea = m2.extraAssets[ei];
+          if (ea && ea.key && ea.src) push(ea.key, ea.src, ea.opt !== false);
+        }
+      }
+      push('door', 'v4/tex/door-panel.webp', false);
+      push('corr_bulkhead', 'assets/scene/v4/facility/corr-bulkhead.webp', true);
+    } else if (packId === 'minigame') {
+      for (var mi = 0; mi < MINIGAME_FILES.length; mi++) {
+        var mf = MINIGAME_FILES[mi];
+        var mk = 'mg_' + mf.replace(/\.webp$/i, '').replace(/[^a-z0-9]+/gi, '_');
+        push(mk, 'assets/minigame/' + mf, true);
+      }
+    } else if (packId === 'expedition') {
+      push('base_dark', getMapDarkSrc(), true);
+      push('ui_panel_steel', 'assets/ui/panel-steel-bg.webp', false);
+      push('ui_frame_corner', 'assets/ui/frame-corner-plate.webp', false);
+      push('fx_arc', 'v4/facility/fx-arc.webp', true);
+      push('fx_weld', 'v4/facility/fx-weld.webp', true);
+      push('fx_task', 'v4/facility/fx-task.webp', true);
+      push('mg_c4_plant_sheet', 'assets/minigame/c4-plant-sheet.webp', true);
+    }
+    return items;
+  }
   var TIER1_STARTED = false;
   var TIER2_STARTED = false;
   var TIER2_FLUSHED = false;
@@ -289,7 +459,30 @@
     _pumpAudioQueue();
     startBgmLoad();
   }
+  function syncMapBase(forceReload) {
+    var nextBase = getMapBaseSrc();
+    TIER1_IMGS.base = nextBase;
+    if (forceReload && SRC.base !== nextBase) {
+      loadImg('base', nextBase, 0);
+    }
+    var nextDark = getMapDarkSrc();
+    if (forceReload && SRC.base_dark && SRC.base_dark !== nextDark) {
+      loadOptional('base_dark', nextDark);
+    }
+  }
+  var _skMapsHooked = false;
+  function ensureMapHook() {
+    if (_skMapsHooked) return;
+    if (global.SKMaps && typeof global.SKMaps.onChange === 'function') {
+      _skMapsHooked = true;
+      global.SKMaps.onChange(function () { syncMapBase(true); });
+    }
+  }
+  ensureMapHook();
+
   function preloadTier1() {
+    ensureMapHook();
+    syncMapBase(false);
     if (!TIER1_STARTED) {
       TIER1_STARTED = true;
       for (var k in TIER1_IMGS) {
@@ -298,6 +491,8 @@
           else loadImg(k, TIER1_IMGS[k], 0);
         }
       }
+    } else if (SRC.base !== TIER1_IMGS.base) {
+      loadImg('base', TIER1_IMGS.base, 0);
     }
     notify();
     return progress();
@@ -482,6 +677,82 @@
     return src;
   }
 
+  function packProgress(packId) {
+    var items = buildPackItems(packId);
+    var total = items.length, done = 0, failed = 0, settled = 0;
+    var keys = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      keys.push(it.k);
+      if (ok(IMG[it.k]) && (!SRC[it.k] || srcUrl(SRC[it.k]) === srcUrl(it.src))) {
+        done++;
+        settled++;
+      } else if (ST[it.k] && ST[it.k].failed) {
+        if (!it.opt) failed++;
+        settled++;
+      }
+    }
+    var pct = total ? Math.floor(settled * 100 / total) : 100;
+    var ready = total === 0 || settled >= total;
+    return {
+      packId: packId,
+      total: total,
+      done: done,
+      failed: failed,
+      settled: settled,
+      pct: pct,
+      ready: ready,
+      degraded: ready && failed > 0,
+      keys: keys
+    };
+  }
+
+  function loadPack(packId, onProgress) {
+    ensureMapHook();
+    var items = buildPackItems(packId);
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var needReload = !ST[it.k] || (ST[it.k].failed && !ok(IMG[it.k])) ||
+        (SRC[it.k] && srcUrl(SRC[it.k]) !== srcUrl(it.src));
+      if (needReload) {
+        if (it.opt) loadOptional(it.k, it.src);
+        else loadImg(it.k, it.src, 0);
+      }
+    }
+    var initial = packProgress(packId);
+    if (typeof onProgress === 'function') {
+      try { onProgress(initial); } catch (e) {}
+    }
+    if (initial.ready) {
+      return typeof Promise === 'function' ? Promise.resolve(initial) : initial;
+    }
+    if (typeof Promise !== 'function') {
+      return initial;
+    }
+    return new Promise(function (resolve) {
+      var finished = false;
+      var lastPct = initial.pct, lastSettled = initial.settled;
+      var listener = function () {
+        if (finished) return;
+        var snap = packProgress(packId);
+        if (snap.pct !== lastPct || snap.settled !== lastSettled || snap.ready) {
+          lastPct = snap.pct;
+          lastSettled = snap.settled;
+          if (typeof onProgress === 'function') {
+            try { onProgress(snap); } catch (e) {}
+          }
+        }
+        if (snap.ready) {
+          finished = true;
+          var idx = LISTEN.indexOf(listener);
+          if (idx >= 0) LISTEN.splice(idx, 1);
+          resolve(snap);
+        }
+      };
+      LISTEN.push(listener);
+    });
+  }
+
   if (global.addEventListener) global.addEventListener('online', retryFailed);
   if (global.location && !/[?&]test\b/.test(global.location.search)) {
     setTimeout(function () { preload(); }, 0);
@@ -489,7 +760,10 @@
 
   global.SKAssets = { IMG: IMG, SFX: SFX, BGM: BGM, CORR_WALL_ASSETS: CORR_WALL_ASSETS,
     TIER1_IMGS: TIER1_IMGS, TIER2_IMGS: TIER2_IMGS,
-    url: function (u) { return cdnUrl(u, 0); }, loadImg: loadImg, loadOptional: loadOptional,
+    PACKS: ['core', 'lobby', 'map1', 'map2', 'minigame', 'expedition'],
+    url: function (u) { return cdnUrl(normalizeRuntimeExt(u), 0); }, loadImg: loadImg, loadOptional: loadOptional,
+    loadPack: loadPack, packProgress: packProgress, getPackAssets: buildPackItems,
+    getMapBaseSrc: getMapBaseSrc, getMapDarkSrc: getMapDarkSrc,
     rtImg: rtImg,
     mapReady: function (im) { return ok(im); }, stats: stats, retryFailed: retryFailed,
     preload: preload, preloadTier1: preloadTier1, preloadTier2: preloadTier2,
