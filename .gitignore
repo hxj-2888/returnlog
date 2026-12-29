@@ -52,6 +52,7 @@ assets/scene/v4/facility/_raw_fx/
 # 的 drawDoors 采样，是运行时依赖，继续入库。
 assets/scene/v4/tex/*
 !assets/scene/v4/tex/door-panel.png
+!assets/scene/v4/tex/door-panel.webp
 # 3D 预演的贴图是 v4/tex 的逐字节副本（sha1 相同），Godot 工程要本地文件，
 # 但仓库不必为同一份内容记两遍。
 3d/preview/assets/textures/

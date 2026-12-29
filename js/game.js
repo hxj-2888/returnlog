@@ -245,6 +245,21 @@
     armory_targetlane:'armor',airlock_hatch:'armor',airlock_manifold:'armor',
     warehouse_rack_west:'armor',warehouse_rack_east:'armor'
   };
+  /* 四档掩体方向性受击面积缩减回退表：模块级常驻，避免 tickBullets 每发子弹重复分配 */
+  const _LOW_FALLBACK={bridge_table:1,bridge_sideboard:1,bridge_navconsole:1,bridge_recorddesk:1,transit_diningtable:1,transit_servicecounter:1,transit_drinkbar:1,fun_gametable:1,med_bed:1,med_surgery:1,med_monitor:1,med_ventilator:1,armory_workbench:1,armory_ammocrate:1,armory_issuedesk:1,armory_vise:1,warehouse_pallet:1,warehouse_packbench:1,warehouse_receiving:1,warehouse_terminal:1,engine_toolbench:1,engine_fusepanel:1,power_gauge:1,cam_opsdesk:1,cam_codecrack:1,ecosys_irrigation:1,ecosys_climate:1,ecosys_shrub:1,airlock_console:1,airlock_console_e:1,airlock_panel:1,airlock_gauges:1,airlock_pump:1,airlock_pipebox:1};
+  const _KNEE_FALLBACK={bridge_chair:1,fun_stool:1,med_supplycart:1,transit_platecart:1,transit_trayreturn:1,engine_partscart:1,cam_archivebox:1,ecosys_tree:1,airlock_vent:1};
+  const _GLASS_FALLBACK={ecosys_tank:1,bridge_holoscreen:1,cam_screenwall:1};
+  function _coverMetaOf(kind){
+    if(global.SKMaps&&typeof global.SKMaps.coverMeta==='function'){
+      const m=global.SKMaps.coverMeta(kind);
+      if(m)return m;
+    }
+    const mat=COVER_MATERIAL[kind]||'steel';
+    if(_LOW_FALLBACK[kind])return {tier:'low',blocksMove:true,blocksSight:false,blocksBullet:false,hitRMul:0.65,material:mat};
+    if(_KNEE_FALLBACK[kind])return {tier:'knee',blocksMove:kind!=='airlock_vent',blocksSight:false,blocksBullet:false,hitRMul:0.85,material:mat};
+    if(_GLASS_FALLBACK[kind])return {tier:'glass',blocksMove:true,blocksSight:false,blocksBullet:true,hitRMul:0,material:'glass'};
+    return {tier:'high',blocksMove:true,blocksSight:true,blocksBullet:true,hitRMul:0,material:mat};
+  }
   const furnSprite=k=>FURN_V2[k]||FURN[k]||'crate';
   let _sceneAssetsPreloaded = false;
   function preloadSceneAssets(){
@@ -5225,21 +5240,6 @@
           }
         }
         if(!owner)continue;
-        /* 四档掩体方向性受击面积缩减：优先读取 window.SKMaps.coverMeta(kind)，未就绪时使用本地回退表 */
-        const _LOW_FALLBACK={bridge_table:1,bridge_sideboard:1,bridge_navconsole:1,bridge_recorddesk:1,transit_diningtable:1,transit_servicecounter:1,transit_drinkbar:1,fun_gametable:1,med_bed:1,med_surgery:1,med_monitor:1,med_ventilator:1,armory_workbench:1,armory_ammocrate:1,armory_issuedesk:1,armory_vise:1,warehouse_pallet:1,warehouse_packbench:1,warehouse_receiving:1,warehouse_terminal:1,engine_toolbench:1,engine_fusepanel:1,power_gauge:1,cam_opsdesk:1,cam_codecrack:1,ecosys_irrigation:1,ecosys_climate:1,ecosys_shrub:1,airlock_console:1,airlock_console_e:1,airlock_panel:1,airlock_gauges:1,airlock_pump:1,airlock_pipebox:1};
-        const _KNEE_FALLBACK={bridge_chair:1,fun_stool:1,med_supplycart:1,transit_platecart:1,transit_trayreturn:1,engine_partscart:1,cam_archivebox:1,ecosys_tree:1,airlock_vent:1};
-        const _GLASS_FALLBACK={ecosys_tank:1,bridge_holoscreen:1,cam_screenwall:1};
-        const _coverMetaOf=(kind)=>{
-          if(global.SKMaps&&typeof global.SKMaps.coverMeta==='function'){
-            const m=global.SKMaps.coverMeta(kind);
-            if(m)return m;
-          }
-          const mat=COVER_MATERIAL[kind]||'steel';
-          if(_LOW_FALLBACK[kind])return {tier:'low',blocksMove:true,blocksSight:false,blocksBullet:false,hitRMul:0.65,material:mat};
-          if(_KNEE_FALLBACK[kind])return {tier:'knee',blocksMove:kind!=='airlock_vent',blocksSight:false,blocksBullet:false,hitRMul:0.85,material:mat};
-          if(_GLASS_FALLBACK[kind])return {tier:'glass',blocksMove:true,blocksSight:false,blocksBullet:true,hitRMul:0,material:'glass'};
-          return {tier:'high',blocksMove:true,blocksSight:true,blocksBullet:true,hitRMul:0,material:mat};
-        };
         let hit=false;
         for(const tg of G.agents){
           if(tg===owner||!tg.alive||tg.downed)continue;

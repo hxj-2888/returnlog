@@ -2,67 +2,61 @@
  * Returnlog Design Tokens · 《新返航录》视觉令牌真源
  * -------------------------------------------------------------
  * 规范红线：
- *   1. 全船统一哑光冷钢蓝（#263244 / #141c28）+ 暗青铜（#b89b6e）+ 克制冰青（#6fe3f2）
- *   2. 严禁胶囊圆角（999px / 20px / 50%）与磨砂玻璃（backdrop-filter）
- *   3. 严禁 AI 荧光霓虹与纯黄平涂条；交互按钮严格具备 normal/hover/pressed/disabled 4 态（100–200ms）
- *   4. 严格 8px 网格间距（--sp-0..--sp-10）与 4 级字号阶梯（--fs-xs..lg）
+ *   1. 星舰工业拉丝钢 + 哑光暗铜金 + 深炭舱体（零蓝绿 AI 荧光）
+ *   2. 全屏仅允许 1 处高饱和行动强调色（--cta-accent，留给底部唯一开局按钮）
+ *   3. 严格 8px 网格间距（--sp-0..--sp-10）与 4 级字号阶梯（--fs-xs..lg）
+ *   4. 严禁胶囊圆角（999px / 20px / 50%）与磨砂玻璃（backdrop-filter）；统一硬边工业切角
+ *   5. 令牌层之下禁止出现裸色值、裸字号、裸间距
  * ============================================================= */
 :root {
-  /* 哑光冷钢蓝与深炭船体底色（工业钢板基底，不透明硬边） */
+  /* 三层深炭船体底色（工业钢板基底，不透明硬边） */
   --bg-void: #07090C;
   --bg-hull: #0E1217;
-  --bg-steel-deep: #141c28;
-  --bg-steel-card: #263244;
-  --bg-plate: #141c28;
-  --bg-panel-solid: #111722;
-  --bg-panel: rgba(20, 28, 40, 0.96);
+  --bg-plate: #151A22;
+  --bg-panel-solid: #11151C;
+  --bg-panel: rgba(17, 21, 28, 0.96);
 
-  /* 拉丝钢、暗青铜与克制冰青 */
+  /* 拉丝钢与暗铜金属阶梯 */
   --steel-light: #9AA6B4;
   --steel-mid: #5A6675;
-  --steel-dark: #263244;
+  --steel-dark: #2B333E;
   --bronze-bright: #E0B66E;
-  --bronze-mid: #b89b6e;
+  --bronze-mid: #B88B4A;
   --bronze-dark: #5C4321;
-  --ice-cyan: #6fe3f2;
-  --ice-cyan-soft: rgba(111, 227, 242, 0.16);
-  --ice-cyan-border: rgba(111, 227, 242, 0.48);
 
   /* 边框与分割线 */
-  --border-subtle: rgba(154, 166, 180, 0.22);
-  --border-mid: rgba(184, 155, 110, 0.44);
-  --border-active: rgba(184, 155, 110, 0.78);
-  --border-bright: #b89b6e;
+  --border-subtle: rgba(154, 166, 180, 0.20);
+  --border-mid: rgba(184, 139, 74, 0.40);
+  --border-active: rgba(212, 168, 98, 0.72);
+  --border-bright: #D4A862;
 
   /* 文字层级 */
   --text-primary: #E5E7EB;
   --text-secondary: #9CA3AF;
-  --text-muted: #6E7B8C;
-  --text-tag: rgba(229, 231, 235, 0.86);
-  --text-tag-empty: rgba(156, 163, 175, 0.44);
+  --text-muted: #646E7A;
+  --text-tag: rgba(229, 231, 235, 0.72);
+  --text-tag-empty: rgba(156, 163, 175, 0.40);
 
-  /* 主功能色调（暗青铜梯度 + 克制冰青状态点缀） */
-  --holo-100: #b89b6e;
-  --holo-60: rgba(184, 155, 110, 0.62);
-  --holo-35: rgba(184, 155, 110, 0.34);
-  --holo-15: rgba(184, 155, 110, 0.18);
-  --holo-06: rgba(111, 227, 242, 0.08);
+  /* 主功能色调（哑光暗铜金梯度，取代原蓝绿） */
+  --holo-100: #D4A862;
+  --holo-60: rgba(212, 168, 98, 0.62);
+  --holo-35: rgba(184, 139, 74, 0.34);
+  --holo-15: rgba(184, 139, 74, 0.16);
+  --holo-06: rgba(154, 166, 180, 0.08);
 
-  /* 行动强调色与状态色（工业金属暗青铜底 + 清晰高对比文字，告别纯黄平涂） */
-  --cta-accent: #b89b6e;
-  --cta-accent-hi: #d4b47e;
-  --cta-ink: #0B1018;
-  --cta-glow: rgba(184, 155, 110, 0.36);
-  --cta-sheen: rgba(255, 255, 255, 0.16);
-  --status-ok: #b89b6e;
-  --status-info: #6fe3f2;
+  /* 行动强调色与状态色 */
+  --cta-accent: #E2AE55;
+  --cta-ink: #0C0E12;
+  --cta-glow: rgba(226, 174, 85, 0.36);
+  --cta-sheen: rgba(255, 255, 255, 0.18);
+  --status-ok: #C8A252;
   --status-warn: #D97724;
   --status-danger: #C9443A;
 
   /* 阴影与字底压暗 */
   --shadow-ink: rgba(5, 7, 10, 0.94);
   --shadow-text: 0 2px 10px rgba(5, 7, 10, 0.94);
-  --shadow-panel: 0 12px 32px rgba(4, 7, 12, 0.82);
+  --shadow-panel: 0 8px 24px rgba(5, 7, 10, 0.76);
 
   /* 8px 网格间距 */
   --sp-0: 4px;
@@ -103,8 +97,8 @@
   --dot-sm: 6px;
   --dock-max-w: calc(100vw - 64px);
 
-  /* 动效曲线（严格 100–200ms 工业级瞬时反馈） */
-  --ease-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-cam: 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* 动效曲线 */
+  --ease-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-cam: 520ms cubic-bezier(0.22, 1, 0.36, 1);
   --pulse-dur: 2.8s;
 }

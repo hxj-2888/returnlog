@@ -2984,7 +2984,7 @@
         ctx.setLineDash([]);
         /* 动态四向开合准星（随当前实时散布张合 + ADS 开镜大幅收紧 + 射击瞬时 punch） */
         const aimSx=(G.aimX!=null&&G.aimY!=null)?SX(G.aimX):SX(ex);
-        const aimSy=(G.aimX!=null&&G.aimY!=null)?SY(G.aimY):(SY(ey)-gz);
+        const aimSy=(G.aimX!=null&&G.aimY!=null)?(SY(G.aimY)-gz):(SY(ey)-gz);
         const curScat=isRifleEcon?SKWeaponEcon.getCurrentScatter(G,me):(me._ads?0.006:0.028);
         const punch=(me._scatterPunch||0)*5.5;
         const minGap=_adsBlend>0.2?3.0:5.0;

@@ -148,73 +148,11 @@
   .row span:first-child{color:#9CA3AF}
   .row b{color:#E0B66E;font-weight:500}
   .btns{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
-  /* 准全屏战报页 #end（彻底脱离 560px .card 与 260px 滚动锁） */
-  #end{z-index:12;background:rgba(5,8,13,.92)}
-  #end .end-board{position:relative;width:min(1360px,96vw);height:min(860px,92dvh);max-height:92dvh;
-    display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
-    background:linear-gradient(rgba(20,28,40,.92),rgba(12,17,25,.97)),url('assets/ui/panel-steel-bg.webp') repeat;
-    background-size:auto,256px 256px;border:1px solid #b89b6e;border-top:2px solid #b89b6e;border-radius:2px;
-    box-shadow:0 24px 72px rgba(0,0,0,.85)}
-  #end .end-board::before{content:"";display:block;flex:0 0 auto;height:10px;
-    background:url('assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid #5C4321}
-  #end .end-board::after{content:"";position:absolute;top:12px;right:8px;width:26px;height:26px;
-    background:url('assets/ui/frame-corner-plate.webp') center/contain no-repeat;opacity:.75;pointer-events:none}
-  #end .end-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;
-    padding:14px 24px 12px;border-bottom:1px solid #263244;background:rgba(14,20,30,.72);flex:0 0 auto}
-  #end .end-head-left{display:flex;flex-direction:column;gap:3px;min-width:0}
-  #end .end-kicker{font:600 10px/1.2 ui-monospace,Consolas,monospace;letter-spacing:2px;color:#b89b6e}
-  #end #e-t{margin:0;font-size:26px;font-weight:700;letter-spacing:2px;color:#E5E7EB;line-height:1.15}
-  #end .end-board.is-win #e-t{color:#6fe3f2}
-  #end .end-board.is-loss #e-t{color:#E06055}
-  #end .end-hero-score{font:800 36px/1 ui-monospace,Consolas,monospace;letter-spacing:2px;color:#E5E7EB;
-    font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
-  #end .end-hero-score .sc-sep{color:#b89b6e;margin:0 10px;font-weight:600}
-  #end .end-hero-score .sc-a{color:#6fe3f2}
-  #end .end-hero-score .sc-b{color:#E06055}
-  #end .end-meta{margin:0;text-align:right;font-size:12px;line-height:1.55;color:#9CA3AF;justify-self:end}
-  #end .end-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 24px;display:flex;flex-direction:column;gap:12px}
-  #end .eblk{margin-top:0;text-align:left;background:rgba(14,20,30,.66);border:1px solid #263244;padding:10px 12px;border-radius:2px}
-  #end .eh{font:600 11.5px/1.4 ui-monospace,Consolas,system-ui,sans-serif;color:#b89b6e;letter-spacing:1.2px;
-    margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
-  #end #e-score{display:block;max-height:none !important;overflow:visible !important;margin-top:0}
-  #end .end-dual-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
-  #end .end-team-col{border:1px solid #263244;background:rgba(16,23,34,.88);border-radius:2px;overflow:hidden}
-  #end .end-team-head{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;
-    background:#141c28;border-bottom:1px solid #263244;font-size:12px;font-weight:700;letter-spacing:1px}
-  #end .end-team-head.side-a{border-left:3px solid #6fe3f2;color:#6fe3f2}
-  #end .end-team-head.side-b{border-left:3px solid #C9443A;color:#FF8A7A}
-  #end #e-score table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
-  #end #e-score thead tr{background:#141c28;color:#9AA6B4;border-bottom:1px solid #263244}
-  #end #e-score th{padding:6px 8px;font-weight:600;white-space:nowrap;font-size:11px;letter-spacing:.4px}
-  #end #e-score td{padding:5px 8px;border-bottom:1px solid rgba(38,50,68,.55);vertical-align:middle}
-  #end #e-score tr.end-row-me{background:rgba(111,227,242,.13) !important;box-shadow:inset 3px 0 0 #6fe3f2;font-weight:700}
-  #end #e-score tr.end-row-mvp{background:rgba(184,155,110,.15);box-shadow:inset 3px 0 0 #b89b6e}
-  #end #e-score tr.end-row-me.end-row-mvp{background:linear-gradient(90deg,rgba(111,227,242,.18),rgba(184,155,110,.18)) !important;box-shadow:inset 3px 0 0 #6fe3f2}
-  #end .end-badge{display:inline-block;padding:1px 5px;margin-left:4px;font:700 10px/1.3 ui-monospace,Consolas,sans-serif;
-    border-radius:1px;border:1px solid #263244;vertical-align:middle}
-  #end .end-badge-me{background:rgba(111,227,242,.18);border-color:#6fe3f2;color:#6fe3f2}
-  #end .end-badge-mvp{background:rgba(184,155,110,.22);border-color:#b89b6e;color:#F3DFB8}
-  #end .end-social-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  #end .end-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;
-    margin-top:0;padding:12px 24px;background:#141c28;border-top:1px solid #263244}
-  #end .end-foot button{min-height:38px;padding:8px 16px;font-size:13px;font-weight:600;
-    background:#263244;color:#E5E7EB;border:1px solid #43556F;border-radius:2px;
-    transition:background 140ms ease,border-color 140ms ease,color 140ms ease,transform 110ms ease}
-  #end .end-foot button:hover:not(:disabled){background:#304057;border-color:#b89b6e;color:#F3DFB8}
-  #end .end-foot button:active:not(:disabled){transform:translateY(1px);background:#1B2433}
-  #end .end-foot button:disabled{opacity:.42;cursor:not-allowed}
-  #end .end-foot button#e-r{margin-right:auto;min-width:148px;background:linear-gradient(180deg,#b89b6e,#8c7046);
-    border-color:#E0B66E;color:#0B1018;font-weight:700;letter-spacing:1px}
-  #end .end-foot button#e-r:hover:not(:disabled){background:linear-gradient(180deg,#ceb07f,#9e8052);border-color:#F3DFB8;color:#07090C}
-  #end .end-foot button#e-r:active:not(:disabled){transform:translateY(1px);background:#8c7046}
-  @media (max-width:960px){
-    #end .end-head{grid-template-columns:1fr;gap:8px;padding:12px 16px}
-    #end .end-meta{text-align:left;justify-self:start}
-    #end .end-dual-grid,#end .end-social-grid{grid-template-columns:1fr}
-    #end .end-body{padding:10px 14px}
-    #end .end-foot{padding:10px 14px}
-    #end .end-foot button#e-r{margin-right:0;flex:1 1 100%}
-  }
+  /* 结算页的两块表（2026-11-03）：身份表 + 投票矩阵，复用工业钢铜配色口径 */
+  #end .card{max-height:86vh;overflow:auto;padding-bottom:0}
+  /* T2（2026-11-05）：身份表 / 投票矩阵可以滚，但主操作按钮必须始终在第一屏。 */
+  #end .card .btns{position:sticky;bottom:0;z-index:2;background:#11151C;
+    margin-top:12px;padding:10px 0 16px;border-top:1px solid #2B333E}
   .eblk{margin-top:12px;text-align:left}
   .eh{font:600 12px/1.6 system-ui;color:#9AA6B4;letter-spacing:.5px}
   .etbl{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font:500 11px/1.6 system-ui}
@@ -225,14 +163,10 @@
   .chip.dead{opacity:.6}
   .chip.ex{border-color:#B88B4A;color:#E0B66E}
   .mtg{width:100%;margin-top:6px;padding-top:4px;border-top:1px dashed #2B333E;color:#9AA6B4}
-  button{background:#141c28;color:#E5E7EB;border:1px solid #263244;border-radius:2px;
-    padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit;
-    transition:background 140ms ease,border-color 140ms ease,color 140ms ease,transform 110ms ease}
-  button:hover:not(:disabled){background:#263244;border-color:#b89b6e}
-  button:active:not(:disabled){transform:translateY(1px);background:#0E141E}
-  button:disabled{opacity:.42;cursor:not-allowed}
-  button.p{background:#3A2C18;border-color:#b89b6e;color:#F3DFB8}
-  button.p:hover:not(:disabled){background:#4B3920;border-color:#E0B66E}
+  button{background:#151A22;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;
+    padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{background:#1E2530;border-color:#B88B4A}
+  button.p{background:#3A2C18;border-color:#D4A862;color:#F3DFB8}
   .who{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .who button{padding:6px 11px;font-size:12.5px}
   /* 2026-11-22：投票名单里的同族队友标注 */
@@ -560,32 +494,15 @@
   </div>
 </div></div>
 
-<div id="end" class="ov hide"><div class="end-board">
-  <div class="end-head">
-    <div class="end-head-left">
-      <div class="end-kicker">AFTER ACTION REPORT · 航行战报</div>
-      <h2 id="e-t">结束</h2>
-    </div>
-    <div id="e-hero-score" class="end-hero-score hide"></div>
-    <div class="sub end-meta" id="e-s"></div>
-  </div>
-  <div class="end-body">
-    <div class="eblk end-score-blk">
-      <div class="eh"><span>本局战绩单</span><span id="e-score-hint"></span></div>
-      <div id="e-score" class="etbl"></div>
-    </div>
-    <div class="end-social-grid">
-      <div class="eblk"><div class="eh">本局身份</div><div id="e-ids" class="etbl"></div></div>
-      <div class="eblk"><div class="eh">谁投了谁</div><div id="e-votes" class="etbl"></div></div>
-    </div>
-  </div>
-  <div class="btns end-foot">
-    <button class="p" id="e-r">再来一局</button>
-    <button id="e-lobby">返回大厅</button>
-    <button id="e-save">导出回放</button>
-    <button id="e-rep">对局复盘</button>
-    <button id="e-feedback">提交反馈</button>
-  </div>
+<div id="end" class="ov hide"><div class="card">
+  <h2 id="e-t">结束</h2><div class="sub" id="e-s"></div>
+  <!-- 结算页不再只给一行字（2026-11-03 调研报告 P1-4）：
+       身份表 + 投票矩阵都在事件流里，只差渲染；点「复盘」仍是完整时间轴。 -->
+  <div class="eblk"><div class="eh">本局战绩单</div><div id="e-score" class="etbl" style="max-height:260px;overflow:auto"></div></div>
+  <div class="eblk"><div class="eh">本局身份</div><div id="e-ids" class="etbl"></div></div>
+  <div class="eblk"><div class="eh">谁投了谁</div><div id="e-votes" class="etbl"></div></div>
+  <div class="btns"><button class="p" id="e-r">再来一局</button>
+    <button id="e-rep">复盘</button><button id="e-save">保存回放</button><button id="e-feedback">提交反馈</button></div>
 </div></div>
 
 <div id="pause" class="ov hide"><div class="card">
