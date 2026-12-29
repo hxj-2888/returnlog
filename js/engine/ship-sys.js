@@ -14,11 +14,13 @@
 
   function create(R) {
     const {
-      getG, getSND, M, segX, los,
+      getG, getSND, M, segX, los, losSight, losBullet,
       DOOR_OPEN_R, DOOR_CLOSE_R, DOOR_SPEED, DOOR_W, DOOR_PASS,
       roomIdAt, hear, aiHear, envNotice, credBroadcast, noticeAction,
       logEvent, pulseHud, toast, newGame, stop,
     } = R;
+    const _losSight = typeof losSight === 'function' ? losSight : los;
+    const _losBullet = typeof losBullet === 'function' ? losBullet : los;
 
     function buildDoors() {
       const out = [];
@@ -132,16 +134,25 @@
       return false;
     }
 
-    function losNow(x1, y1, x2, y2) {
+    function _doorBlocksLos(x1, y1, x2, y2) {
       const G = getG();
-      if (!los(x1, y1, x2, y2)) return false;
-      if (!G || !G.doors) return true;
+      if (!G || !G.doors) return false;
       for (const d of G.doors) {
         const locked = isDoorLocked(G, d);
         if (!locked && d.open > DOOR_PASS) continue;
-        if (segX([x1, y1], [x2, y2], [d.x1, d.y1], [d.x2, d.y2])) return false;
+        if (segX([x1, y1], [x2, y2], [d.x1, d.y1], [d.x2, d.y2])) return true;
       }
-      return true;
+      return false;
+    }
+
+    function losNow(x1, y1, x2, y2) {
+      if (!_losSight(x1, y1, x2, y2)) return false;
+      return !_doorBlocksLos(x1, y1, x2, y2);
+    }
+
+    function losBulletNow(x1, y1, x2, y2) {
+      if (!_losBullet(x1, y1, x2, y2)) return false;
+      return !_doorBlocksLos(x1, y1, x2, y2);
     }
 
     function applyRoomOut() {
@@ -278,7 +289,7 @@
     function exitToMenu() { stop(); }
 
     return {
-      buildDoors, doorScanRule, doorAutoSound, doorTick, doorBlockedSegment, losNow,
+      buildDoors, doorScanRule, doorAutoSound, doorTick, doorBlockedSegment, losNow, losBulletNow,
       applyRoomOut, refreshLight, outBlocksDoing, roomOutTick,
       breakerOnTime, breakerOffTime, breakerPullTime, breakerPuller, pullBreaker,
       togglePause, restartGame, exitToMenu,

@@ -402,7 +402,12 @@
       if(M&&M.cover){
         for(let i=0;i<M.cover.length;i++){
           const c=M.cover[i];
-          if(!isSolidCover(c))continue;
+          const blocks=SKGeo.coverBlocksBullet?SKGeo.coverBlocksBullet(c):(isSolidCover(c)&&!!_coverMetaOf(c.kind).blocksBullet);
+          if(!blocks)continue;
+          if(Array.isArray(c.poly)&&c.poly.length>=3&&SKGeo.segHitsPoly){
+            if(SKGeo.segHitsPoly(x0,y0,x1,y1,c.poly))return true;
+            continue;
+          }
           if(segHitsAABB(x0,y0,x1,y1,c.x,c.y,c.x+c.w,c.y+c.h))return true;
         }
       }
@@ -1419,6 +1424,7 @@
       if(_ship)return _ship;
       _ship=SKShipSys.create({
         getG:()=>G,getSND:()=>SND,M,segX,los,
+        losSight:SKGeo.losSight,losBullet:SKGeo.losBullet,
         DOOR_OPEN_R,DOOR_CLOSE_R,DOOR_SPEED,DOOR_W,DOOR_PASS,
         roomIdAt,hear,aiHear,envNotice,credBroadcast,noticeAction,
         logEvent,pulseHud,toast,newGame,stop
@@ -1431,6 +1437,7 @@
     function doorAutoSound(d){ return _ensureShip().doorAutoSound(d); }
     function doorBlockedSegment(x1,y1,x2,y2){ return _ensureShip().doorBlockedSegment(x1,y1,x2,y2); }
     function losNow(x1,y1,x2,y2){ return _ensureShip().losNow(x1,y1,x2,y2); }
+    function losBulletNow(x1,y1,x2,y2){ return _ensureShip().losBulletNow(x1,y1,x2,y2); }
     /* 门禁/调试用：检查硬掩体是否留下窄夹缝或掩体制造的尽端死路 */
     function coverAudit(){
       const gaps=[],dead=[];
@@ -5224,7 +5231,7 @@
         const stepDist=Math.hypot(nx-ox,ny-oy);
         bl.traveled=(bl.traveled||0)+stepDist;
         const overDist=bl.maxDist>0&&bl.traveled>=bl.maxDist;
-        const hitWall=!free(nx,ny)||doorBlockedSegment(ox,oy,nx,ny)||coverBlocksRay(ox,oy,nx,ny);
+        const hitWall=!losBulletNow(ox,oy,nx,ny)||(!roomAt(nx,ny)&&!inCorr(nx,ny));
         if(bl.t<=0||overDist||hitWall){
           if(hitWall)emitWallImpact(ox,oy,nx,ny,bl.ang);
           G.bullets.splice(i,1);
@@ -6167,7 +6174,7 @@
         getG:()=>G,getDpr:()=>dpr,ready,mapReady,rtImg,furnSprite,roomIdAt,roomNameById,
         camFocus,updateCamera,bodyNear,bodyPos,botPos,breakerPuller,
         collectInteractions,doorScanRule,inKnifeArc,isMyMate,lastAlienEvo,
-        losNow,nearPoint,observerVisionAt,renderDevPanel,roundTableClaimSpot,
+        losNow,losBulletNow,nearPoint,observerVisionAt,renderDevPanel,roundTableClaimSpot,
         roundTableCover,secJail,shotAimAng,supplyCoolLeft,actOffset,canSee,
         visibleAt,seatNo,tagName,corridorLampPos,pipeTint,rowForAng,dirAng,workStyle,k1,
         inCorr,roomAt,losWalls,DOOR_SCAN_TIME,

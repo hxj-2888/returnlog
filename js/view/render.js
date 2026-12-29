@@ -31,13 +31,14 @@
       ready, mapReady, rtImg, furnSprite, roomIdAt, roomNameById,
       camFocus, updateCamera, bodyNear, bodyPos, botPos, breakerPuller,
       collectInteractions, doorScanRule, inKnifeArc, isMyMate, lastAlienEvo,
-      losNow, nearPoint, observerVisionAt, renderDevPanel, roundTableClaimSpot,
+      losNow, losBulletNow, nearPoint, observerVisionAt, renderDevPanel, roundTableClaimSpot,
       roundTableCover, secJail, shotAimAng, supplyCoolLeft, actOffset, canSee,
       visibleAt, seatNo, tagName, corridorLampPos, pipeTint, rowForAng, dirAng, workStyle, k1,
       inCorr, roomAt, losWalls, DOOR_SCAN_TIME,
       ALIEN_DARK_R, HUMAN_DARK_R, HUMAN_LIGHT_R,
       MEDBOT_CHARGES, MEDBOT_COOLDOWN, MEDBOT_HEAL_TIME, SEC_ARC, SEC_RANGE, SEC_USES_MAX
     } = R;
+    const _losBulletNow = typeof losBulletNow === 'function' ? losBulletNow : losNow;
     /* 枪口与弹道统一视觉高度（纯表现层，不动物理碰撞与 losNow；背身朝上平滑插值到 0.42） */
     const GUN_Z = 0.38;
     function gunZFor(ang){
@@ -2968,7 +2969,7 @@
         let midT=traceLim, midBlocked=false;
         for(let st=0.14;st<=traceLim;st+=0.14){
           const px=me.x+Math.cos(a0)*st, py=me.y+Math.sin(a0)*st;
-          if(!losNow(me.x,me.y,px,py)){midT=Math.max(0.15,st-0.07);midBlocked=true;break;}
+          if(!_losBulletNow(me.x,me.y,px,py)){midT=Math.max(0.15,st-0.07);midBlocked=true;break;}
         }
         const ex=mwx+Math.cos(a0)*midT, ey=mwy+Math.sin(a0)*midT;
         const gz=gunZFor(a0)*VIEW.s;
