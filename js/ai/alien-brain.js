@@ -29,12 +29,26 @@
     }
 
     const grudgeOf=(a,i)=>((a&&a.mind&&a.mind.grudge&&a.mind.grudge[i])||0);
+    /* 房间语义标签解析（优先 SKMaps.roomByTag，兼容多地图并保留 Map 1 原 id 回退） */
+    const _roomIdByTag = (tag, fallback) => {
+      const r = (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') ? global.SKMaps.roomByTag(tag) : null;
+      return (r && r.id) ? r.id : (fallback || tag);
+    };
+    const _isBridgeRoom = (rid) => rid === _roomIdByTag('bridge', 'bridge');
+    /* 四级掩体弹道遮挡校验与母底上下文（防隔防弹玻璃/高掩体空射，支持 low/knee 半身架枪） */
+    const _coverCtx = { M, free, losNow, stepMove, moveSpeed };
+    const _shotBlocked = (x0, y0, x1, y1) => {
+      if (global.SKBotBase && typeof global.SKBotBase.coverBlocksSeg === 'function') {
+        return global.SKBotBase.coverBlocksSeg(x0, y0, x1, y1, null, M);
+      }
+      return !!(peer.shotLineBlocked && peer.shotLineBlocked(x0, y0, x1, y1));
+    };
     /* 最近的可救目标：只认视线内的濒死者，避免 AI 隔墙“知道”谁倒了 */
 
     function reportAlibiSpot(a){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       const cands=[];
       for(const r of M.rooms){
-        if(r.id==='bridge')continue;
+        if(_isBridgeRoom(r.id))continue;
         const c=nearestFree(r.rect[0]+r.rect[2]/2,r.rect[1]+r.rect[3]/2);
         const d=Math.hypot(c[0]-a.x,c[1]-a.y);
         if(d>6&&d<24)cands.push(r);
@@ -264,14 +278,14 @@
       const sealPreyRoom=sealPrey?roomIdAt(sealPrey.x,sealPrey.y):null;
       if(!a.sabUsed){
         for(const r of M.rooms){
-          if(r.id==='bridge'||!sabRoomOk(r.id))continue;
+          if(_isBridgeRoom(r.id)||!sabRoomOk(r.id))continue;
           /* 刚因为"有人看着"放弃过的舱室，8 秒内不再选 —— 否则每 0.5 秒重算
              又选回同一间，内鬼会在门口反复横跳 */
           if(a._sabSkipRoom===r.id&&evNow()<a._sabSkipUntil)continue;
           const sp=sabSpot(r.id); if(!sp)continue;
           let s=SKTeam.SABOTAGE_VALUE*left-walk(Math.hypot(sp.x-a.x,sp.y-a.y))-1;
           /* 配电室里还没断电时，拆「电路维修点」意义不大 —— 先拉闸，拆设备放到断电之后 */
-          if(r.id==='power'&&G.lightState!==2)s-=4;
+          if(r.id===_roomIdByTag('power','power')&&G.lightState!==2)s-=4;
           /* 进阶策略「封舱猎杀」：目标在该舱室且附近非队友目击者极少时，先破坏封门熄灯再出刀 */
           let spPrey=null;
           if(sealPrey&&sealPreyRoom===r.id&&Math.hypot(sealPrey.x-a.x,sealPrey.y-a.y)<=(SB.sealKillRange||10)){
@@ -575,7 +589,7 @@
 
     function huntSpotFor(a){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(G&&G.terminator){
-        const tr=roomAt(a.x,a.y)||M.rooms.find(q=>q.id==='bridge')||M.rooms[0];
+        const tr=roomAt(a.x,a.y)||M.rooms.find(q=>_isBridgeRoom(q.id))||M.rooms[0];
         const tp=SKT2Space.idleSpot(tr);
         return {x:tp[0],y:tp[1]};
       }
@@ -982,7 +996,27 @@
           if(thR&&peer.seekCoverForReload&&peer.seekCoverForReload(a,dt,thR))return;
         }else if(wsA.canFire&&tgt&&(!isMate(a,tgt.i)||mateBetrayKillAllowed(a,tgt))&&(td>SKSanity.REACH.knife||a.knife<=0)&&
           td<=SKSanity.SHOT.range&&losNow(a.x,a.y,tgt.x,tgt.y)){
-          if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,tgt.x,tgt.y)){
+          const blocked=_shotBlocked(a.x,a.y,tgt.x,tgt.y);
+          if(global.SKBotBase&&typeof global.SKBotBase.tickCoverCombat==='function'&&(a.knife<=0||!blocked)){
+            /* 接入四级掩体母底：low/knee 贴背架枪、high/glass 探头短点射；有刀且被挡时不抢占近战追击 */
+            const covRes=global.SKBotBase.tickCoverCombat(_coverCtx,a,dt,tgt,{maxDist:5.0,preferHalfCover:true,allowRetreat:false});
+            if(!blocked&&covRes.canShoot&&a._covPhase!=='duck'){
+              if(!covRes.handled)a.path=null;
+              a._aimAng=Math.atan2(tgt.y-a.y,tgt.x-a.x);
+              if((a._aiFireCD||0)<=0){
+                if(fireShot(a,tgt))a._aiFireCD=wsA.fireInterval;
+              }
+              return;
+            }
+            if(covRes.handled)return;
+            if(blocked&&a.knife<=0){
+              const pk=peer.computePeekSpot?peer.computePeekSpot(a,tgt.x,tgt.y):null;
+              if(pk){
+                peer.repathToTarget(a,dt,pk.x,pk.y,'apeek:'+tgt.i,0.35);
+                peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);return;
+              }
+            }
+          }else if(blocked){
             if(a.knife<=0){
               const pk=peer.computePeekSpot?peer.computePeekSpot(a,tgt.x,tgt.y):null;
               if(pk){
@@ -1003,7 +1037,21 @@
         }
       }else if(a.bullet>0&&tgt&&(!isMate(a,tgt.i)||mateBetrayKillAllowed(a,tgt))&&(td>SKSanity.REACH.knife||a.knife<=0)&&
         td<=SKSanity.SHOT.range&&losNow(a.x,a.y,tgt.x,tgt.y)){
-        if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,tgt.x,tgt.y)){
+        const blocked=_shotBlocked(a.x,a.y,tgt.x,tgt.y);
+        if(global.SKBotBase&&typeof global.SKBotBase.tickCoverCombat==='function'&&(a.knife<=0||!blocked)){
+          const covRes=global.SKBotBase.tickCoverCombat(_coverCtx,a,dt,tgt,{maxDist:5.0,preferHalfCover:true,allowRetreat:false});
+          if(!blocked&&covRes.canShoot&&a._covPhase!=='duck'){
+            if((a._shotCheckCD=(a._shotCheckCD||0)-dt)<=0){
+              a._shotCheckCD=0.35;
+              if(Math.random()<SKSanity.SHOT.alienFireP){
+                if(!covRes.handled)a.path=null;
+                a._aimAng=Math.atan2(tgt.y-a.y,tgt.x-a.x);
+                fireShot(a,tgt);return;
+              }
+            }
+          }
+          if(covRes.handled&&a.knife<=0)return;
+        }else if(blocked){
           if(a.knife<=0){
             const pk=peer.computePeekSpot?peer.computePeekSpot(a,tgt.x,tgt.y):null;
             if(pk){
@@ -1020,7 +1068,7 @@
         }
       }
       if(a.bullet>0&&(!tgt||td>SKSanity.SHOT.range)&&(a._botShotCD=(a._botShotCD||0)-dt)<=0){a._botShotCD=SKSanity.SHOT.botShotCheck;
-        for(const k of ['medbot','secbot']){const bp=botDead(k)?null:botPos(k),pr=k==='medbot'?SKSanity.SHOT.alienMedbotP:SKSanity.SHOT.alienSecbotP;if(bp&&Math.hypot(bp.x-a.x,bp.y-a.y)<=SKSanity.SHOT.range&&losNow(a.x,a.y,bp.x,bp.y)&&(!peer.shotLineBlocked||!peer.shotLineBlocked(a.x,a.y,bp.x,bp.y))){if(Math.random()<pr){a.path=null;a._aimAng=Math.atan2(bp.y-a.y,bp.x-a.x);fireShotBot(a,k);return;}}}}
+        for(const k of ['medbot','secbot']){const bp=botDead(k)?null:botPos(k),pr=k==='medbot'?SKSanity.SHOT.alienMedbotP:SKSanity.SHOT.alienSecbotP;if(bp&&Math.hypot(bp.x-a.x,bp.y-a.y)<=SKSanity.SHOT.range&&losNow(a.x,a.y,bp.x,bp.y)&&!_shotBlocked(a.x,a.y,bp.x,bp.y)){if(Math.random()<pr){a.path=null;a._aimAng=Math.atan2(bp.y-a.y,bp.x-a.x);fireShotBot(a,k);return;}}}}
       /* 保安扇形内动手会被拘留：先退开，过几秒再找机会 */
       if(a._secAvoidT>0){
         a._secAvoidT-=dt;

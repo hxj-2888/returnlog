@@ -1612,6 +1612,24 @@
       shortfall: +(Math.max(0, need - dt)).toFixed(2) };
   }
 
+  /* ---------------- ⑯-0 跨地图房间语义解析辅助 ----------------
+     MODES_EXT 中的房间配置保持 Map 1 既有默认 id 零漂移；
+     逻辑层读取时统一经由 resolveRoomId / resolveRoomIds 优先走 SKMaps.roomByTag 映射到当前地图真实舱室 id，
+     找不到时无缝回退原 id，保证 Map 1 零变化、Map 2 及后续地图直接可用。 */
+  function resolveRoomId(tagOrId) {
+    if (!tagOrId || tagOrId === 'random' || tagOrId === 'corridor' || tagOrId === 'unknown') return tagOrId;
+    const maps = global.SKMaps;
+    if (maps && typeof maps.roomByTag === 'function') {
+      const r = maps.roomByTag(tagOrId);
+      if (r && r.id) return r.id;
+    }
+    return tagOrId;
+  }
+  function resolveRoomIds(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(item => (Array.isArray(item) ? resolveRoomIds(item) : resolveRoomId(item)));
+  }
+
   /* ---------------- ⑯ 写实战术新模式统一数值真源（MODES_EXT，2026-12-21） ----------------
      所有 5 个新模式（暗舱搜打撤 / 黑夜逃生 / 热点争夺（原据点夺电） / 护送 VIP / 全船失压大乱斗）的可调参数集中在此，
      业务模块 js/modes/<id>.js 只读 SKSanity.MODES_EXT[id]，不散写魔法数。 */
@@ -2348,6 +2366,7 @@
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
     NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, MODES_EXT, AI_PROFILES, AI_DIFFICULTY, SCORE,
+    resolveRoomId, resolveRoomIds,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };
 })(window);

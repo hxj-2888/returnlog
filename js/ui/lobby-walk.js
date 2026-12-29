@@ -295,7 +295,7 @@
   var BOOT_TIPS = [
     '返航号档案 · 全船共 11 间连通舱室，善用监控室与配电室视野掌控局势',
     '操作提示 · 在大厅可按 WASD 或点击地面自由走动，按 E 与船员或终端交互',
-    '跨舰换乘 · 中央圆桌旁设有实体跨舰隧道，走近即可直达「同心圆环站」',
+    '跨舰换乘 · 中央圆桌旁设有实体转运通道，走近即可直达「同心圆环站」',
     '航行日志 · 遇到断电警报时，优先结伴前往配电室合闸并留意走廊盲区',
     '武器贴士 · 3/4/5 键可切换高爆雷、燃烧弹与烟雾弹，按住左键蓄力远投',
     '舰桥简报 · 点击中央全息沙盘可瞬移至任意舱室，或开启全船导览巡检'
@@ -768,9 +768,44 @@
   var GROUP_NAMES = { social: '社会推理', arcade: '生化娱乐', tactical: '硬核战术' };
   var ROLE_NAMES = { human: '人类', alien: '内鬼', spect: '旁观者', design: '设计者沙盒' };
 
+  function groupOfModeId(mode) {
+    if (mode === 'bio') return 'arcade';
+    if (mode === 'trio' || mode === 'classic') return 'social';
+    return 'tactical';
+  }
+
+  /* 三大类互斥视图切换：只显示当前大类，其余两个大类彻底隐藏 */
+  function setActiveConfigGroup(group) {
+    var grp = (group === 'arcade' || group === 'tactical') ? group : 'social';
+    pickEl.querySelectorAll('#home-mode-groups [data-mode-group]').forEach(function (btn) {
+      var on = btn.getAttribute('data-mode-group') === grp;
+      btn.classList.toggle('sel', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    pickEl.querySelectorAll('#home-mode [data-cfg-sec]').forEach(function (sec) {
+      sec.hidden = (sec.getAttribute('data-cfg-sec') !== grp);
+    });
+    var hdrTitle = document.getElementById('cfg-header-title');
+    if (hdrTitle) hdrTitle.textContent = '战术出征 · ' + (GROUP_NAMES[grp] || '社会推理');
+    var leftPane = pickEl.querySelector('#lobby-pop-config .cfg-left');
+    if (leftPane) leftPane.scrollTop = 0;
+  }
+
+  function openConfigGroup(group) {
+    var grp = (group === 'arcade' || group === 'tactical') ? group : 'social';
+    var gBtn = pickEl.querySelector('#home-mode-groups [data-mode-group="' + grp + '"]');
+    if (gBtn) gBtn.click();
+    setActiveConfigGroup(grp);
+    syncDockSummary();
+    openDrawer('lobby-pop-config');
+  }
+
   function syncConfigPanel() {
+    var grpBtn = pickEl.querySelector('#home-mode-groups [data-mode-group].sel');
     var modeBtn = pickEl.querySelector('#home-mode [data-mode].sel') || pickEl.querySelector('[data-mode].sel');
     var mode = modeBtn ? modeBtn.getAttribute('data-mode') : 'trio';
+    var grp = grpBtn ? grpBtn.getAttribute('data-mode-group') : groupOfModeId(mode);
+    setActiveConfigGroup(grp);
     var name = MODE_NAMES[mode] || mode;
     var brief = MODE_BRIEFS[mode] || MODE_BRIEFS.trio;
 
@@ -1079,6 +1114,7 @@
         onClick: function () {
           var mBtn = document.querySelector('#home-mode [data-mode="' + seat.defaultMode + '"]');
           if (mBtn) mBtn.click();
+          setActiveConfigGroup(seat.group || groupOfModeId(seat.defaultMode));
           syncDockSummary();
           openDrawer('lobby-pop-config');
         }
@@ -1320,11 +1356,8 @@
       closeAllDrawers();
       var sBtn = document.getElementById('btn-settings');
       if (sBtn) sBtn.click();
-    } else if (action === 'tactical') {
-      var gBtn = pickEl.querySelector('[data-mode-group="tactical"]');
-      if (gBtn) gBtn.click();
-      syncDockSummary();
-      openDrawer('lobby-pop-config');
+    } else if (action === 'social' || action === 'arcade' || action === 'tactical') {
+      openConfigGroup(action);
     } else if (action === 'launch') {
       var go = document.getElementById('home-go');
       if (go && !go.disabled) go.click();
@@ -1960,10 +1993,7 @@
   pickEl.querySelectorAll('#home-mode-groups [data-mode-group]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var g = btn.getAttribute('data-mode-group');
-      var sec = pickEl.querySelector('[data-cfg-sec="' + g + '"]');
-      if (sec && sec.scrollIntoView) {
-        try { sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
-      }
+      setActiveConfigGroup(g);
     });
   });
   global.addEventListener('sk:mapchange', function (ev) {
@@ -2373,7 +2403,7 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillStyle = isHover ? '#7CEEF5' : 'rgba(186, 212, 232, 0.78)';
-        ctx.fillText('跨舰隧道', Math.round(cx), Math.round(ry + fh + 5));
+        ctx.fillText('转运通道', Math.round(cx), Math.round(ry + fh + 5));
       }
       ctx.restore();
     }
@@ -2382,7 +2412,7 @@
     if (tunnelTagEl) {
       var dlgOpen = !!(state.dlg || minimapState.open);
       var showTag = onScreen && !dlgOpen && (isNear || isHover);
-      tunnelTagEl.textContent = '跨舰隧道 · 前往「' + tun.targetName + '」[E]';
+      tunnelTagEl.textContent = '转运通道 · 前往「' + tun.targetName + '」[E]';
       tunnelTagEl.classList.toggle('show', showTag);
       tunnelTagEl.style.display = showTag ? '' : 'none';
       if (showTag) {
@@ -2936,7 +2966,7 @@
     var best = null, bestD = 2.6;
     if (activeTun && distTun <= 2.4) {
       bestD = distTun;
-      best = { type: 'tunnel', item: activeTun, label: '跨舰隧道 · 前往「' + activeTun.targetName + '」[E]' };
+      best = { type: 'tunnel', item: activeTun, label: '转运通道 · 前往「' + activeTun.targetName + '」[E]' };
     }
     SEATS.forEach(function (seat) {
       var d = Math.hypot(state.px - seat.x, state.py - seat.y);
@@ -3173,6 +3203,7 @@
     teleport: teleportToRoom,
     syncDock: syncDockSummary,
     openDrawer: openDrawer,
+    openConfigGroup: openConfigGroup,
     closeAllDrawers: closeAllDrawers,
     talkTo: function (seatId) {
       var s = SEATS.find(function (x) { return x.id === seatId; });

@@ -195,20 +195,55 @@
 
       stepMove(a, dt, spd);
 
-      /* 2. 速度停滞检测：卡在掩体角点时，按最近掩体开口方向微调脱困点并重建路径 */
+      /* 2. 速度停滞检测：卡在掩体角点时，按多向候选微调脱困点并重建路径；连续停滞 >= 1.2s 强制推出碰撞壳 */
       if (a.path && a.path.length) {
         const moved = Math.hypot(a.x - ox, a.y - oy);
         if (moved < cfg.stuckMinMove * (dt / 0.35)) {
           a._covStuckT = (a._covStuckT || 0) + dt;
-          if (a._covStuckT >= cfg.stuckSec) {
+          a._covStuckTotalT = (a._covStuckTotalT || 0) + dt;
+          const geo = global.SKGeo;
+          if (a._covStuckTotalT >= 1.2) {
+            a._covStuckTotalT = 0;
+            a._covStuckT = 0;
+            if (a.path && a.path.length) a.path.shift();
+            const agentR = (geo && geo.AGENT_R) ? geo.AGENT_R : 0.30;
+            if (geo && typeof geo.pushOutCorridor === 'function') {
+              const po = geo.pushOutCorridor(a.x, a.y, agentR);
+              if (po && po.hit) { a.x = po.x; a.y = po.y; }
+            }
+            const nf = nearestFree(a.x, a.y, agentR);
+            if (nf && nf.length >= 2) { a.x = nf[0]; a.y = nf[1]; }
+            a._pathCD = 0;
+            a.path = null;
+            if (tx != null && ty != null) walkTo(a, tx, ty);
+          } else if (a._covStuckT >= cfg.stuckSec) {
             a._covStuckT = 0;
             const near = _nearestCorrWall(a.x, a.y, 2.3);
             if (near && near.wall) {
               const od = _wallOpenDir(near.wall);
-              const ux = a.x + od[0] * cfg.unstuckPush, uy = a.y + od[1] * cfg.unstuckPush;
-              const fx = free(ux, uy) ? ux : (a.x + od[0] * 0.6);
-              const fy = free(ux, uy) ? uy : (a.y + od[1] * 0.6);
-              if (free(fx, fy)) {
+              const ox0 = od[0], oy0 = od[1], tx0 = -oy0, ty0 = ox0, S2 = Math.SQRT1_2;
+              const dirs = [
+                [ox0, oy0], [-ox0, -oy0], [tx0, ty0], [-tx0, -ty0],
+                [(ox0 + tx0) * S2, (oy0 + ty0) * S2],
+                [(ox0 - tx0) * S2, (oy0 - ty0) * S2],
+                [(-ox0 + tx0) * S2, (-oy0 + ty0) * S2],
+                [(-ox0 - tx0) * S2, (-oy0 - ty0) * S2]
+              ];
+              const dists = [0.65, 1.05, 1.45];
+              const canStandFn = (geo && typeof geo.canStand === 'function') ? geo.canStand : null;
+              let fx = null, fy = null;
+              for (let di = 0; di < dirs.length && fx == null; di++) {
+                for (let ki = 0; ki < dists.length; ki++) {
+                  const ux = a.x + dirs[di][0] * dists[ki];
+                  const uy = a.y + dirs[di][1] * dists[ki];
+                  if (canStandFn ? !canStandFn(ux, uy, 0.32) : !free(ux, uy)) continue;
+                  if (_corrSegHits(a.x, a.y, ux, uy, 0.28)) continue;
+                  if (doorBlockedSegment(a.x, a.y, ux, uy)) continue;
+                  fx = ux; fy = uy;
+                  break;
+                }
+              }
+              if (fx != null) {
                 a._pathCD = 0;
                 a.path = null;
                 if (tx != null && ty != null) {
@@ -223,9 +258,11 @@
           }
         } else {
           a._covStuckT = 0;
+          a._covStuckTotalT = 0;
         }
       } else {
         a._covStuckT = 0;
+        a._covStuckTotalT = 0;
       }
     }
 

@@ -1,0 +1,326 @@
+/* ==== ARCH NODE · 架构节点标注（根 ARCHITECTURE.md） ====
+ * layer     : T3
+ * domain    : Canvas 2.5D 世界底图与离屏缓存层
+ * definedBy : 外太空底图 / WBG 静态离屏缓存 / 断电直绘 / 走廊顶灯 / SKMaps 渲染钩子
+ * truth     : js/view/render-world-bg.js#SKRenderWorldBg
+ * verify    : node --check js/view/render-world-bg.js
+ * flag      : F
+ * note      : A3 从 js/view/render.js 抽离；预留 SKMaps.current().renderHooks 钩子
+ * ============================================================== */
+(function (global) {
+  "use strict";
+
+  const BASE_DARK_IMG = (function () {
+    if (typeof Image === 'undefined') return null;
+    const im = new Image();
+    im.src = 'assets/scene/v4/base-dark.webp';
+    return im;
+  })();
+
+  function _resolveHullHooks() {
+    const curMap = (global.SKMaps && typeof global.SKMaps.current === 'function')
+      ? global.SKMaps.current() : null;
+    const h = (curMap && curMap.renderHooks) || null;
+    const fb = global.SKHullBg || null;
+    return {
+      drawBackground: (h && typeof h.drawBackground === 'function') ? h.drawBackground
+        : (fb && typeof fb.drawBackground === 'function' ? fb.drawBackground : null),
+      drawUndercut: (h && typeof h.drawUndercut === 'function') ? h.drawUndercut
+        : (fb && typeof fb.drawShipUndercut === 'function' ? fb.drawShipUndercut : null),
+      traceClipPath: (h && typeof h.traceClipPath === 'function') ? h.traceClipPath
+        : (fb && typeof fb.traceShipClipPath === 'function' ? fb.traceShipClipPath : null),
+      traceCorridorsPath: (h && typeof h.traceCorridorsPath === 'function') ? h.traceCorridorsPath
+        : (fb && typeof fb.traceCorridorsPath === 'function' ? fb.traceCorridorsPath : null),
+      drawCorridorRealism: (h && typeof h.drawCorridorRealism === 'function') ? h.drawCorridorRealism
+        : (fb && typeof fb.drawCorridorRealism === 'function' ? fb.drawCorridorRealism : null)
+    };
+  }
+
+  function create(deps) {
+    const {
+      cv, ctx, VIEW, SX, SY, CW, IMG,
+      ready, mapReady, rtImg, furnSprite, corridorLampPos,
+      getG, getM, getDpr
+    } = deps;
+
+    function curM() { return typeof getM === 'function' ? getM() : deps.M; }
+    function curDpr() { return typeof getDpr === 'function' ? getDpr() : (global.devicePixelRatio || 1); }
+
+    let PAT = {};
+    const WBG = { c: null, key: '', mRef: null, ox0: 0, oy0: 0, Wo: 0, Ho: 0, margin: 0, baseImg: null };
+    let _corrGlowSpr = null;
+    let _corrLampCache = null;
+    let _corrLampMRef = null;
+
+    function patFor(r) {
+      const key = r.id + '|' + VIEW.s.toFixed(2);
+      if (PAT[key]) return PAT[key];
+      const im = IMG['fl_' + r.id] || IMG['fl_transit'];
+      if (!ready(im)) return null;
+      const p = ctx.createPattern(im, 'repeat');
+      const k = VIEW.s / 32;
+      if (p && p.setTransform) p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+      PAT[key] = p;
+      return p;
+    }
+
+    function drawLegacyMap(G) {
+      const M = curM();
+      for (const c of M.corridors) {
+        const cw = (c.w || CW);
+        ctx.strokeStyle = '#1A2029'; ctx.lineWidth = cw * VIEW.s; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+        ctx.beginPath(); c.pts.forEach((p, i) => i ? ctx.lineTo(SX(p[0]), SY(p[1])) : ctx.moveTo(SX(p[0]), SY(p[1]))); ctx.stroke();
+        ctx.strokeStyle = '#2A323E'; ctx.lineWidth = 1;
+        ctx.beginPath(); c.pts.forEach((p, i) => i ? ctx.lineTo(SX(p[0]), SY(p[1])) : ctx.moveTo(SX(p[0]), SY(p[1]))); ctx.stroke();
+      }
+      for (const r of M.rooms) {
+        const lit = G.lit[r.id];
+        ctx.beginPath(); r.poly.forEach((p, i) => i ? ctx.lineTo(SX(p[0]), SY(p[1])) : ctx.moveTo(SX(p[0]), SY(p[1]))); ctx.closePath();
+        ctx.save(); ctx.clip();
+        const pat = patFor(r);
+        if (pat) { ctx.fillStyle = pat; }
+        else { ctx.fillStyle = lit ? '#1E2632' : '#12171E'; }
+        ctx.fillRect(SX(r.rect[0]) - 2, SY(r.rect[1]) - 2, (r.rect[2] + 4) * VIEW.s, (r.rect[3] + 4) * VIEW.s);
+        if (!lit) { ctx.fillStyle = 'rgba(3,5,9,.62)'; ctx.fillRect(SX(r.rect[0]) - 2, SY(r.rect[1]) - 2, (r.rect[2] + 4) * VIEW.s, (r.rect[3] + 4) * VIEW.s); }
+        ctx.restore();
+        ctx.strokeStyle = lit ? '#39434F' : '#22272F'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      for (const c of M.cover) {
+        const im = IMG['fu_' + furnSprite(c.kind)];
+        if (ready(im)) {
+          const ar = im.naturalWidth / im.naturalHeight;
+          let w = c.w * VIEW.s, h = w / ar;
+          const maxH = (c.h + 0.9) * VIEW.s;
+          if (h > maxH) { h = maxH; w = h * ar; }
+          ctx.drawImage(im, SX(c.x + c.w / 2) - w / 2, SY(c.y + c.h) - h, w, h);
+        } else {
+          ctx.fillStyle = '#2E3742'; ctx.beginPath();
+          ctx.rect(SX(c.x), SY(c.y), c.w * VIEW.s, c.h * VIEW.s); ctx.fill();
+        }
+      }
+    }
+
+    function getCorrGlowSpr() {
+      if (_corrGlowSpr) return _corrGlowSpr;
+      const c = document.createElement('canvas');
+      c.width = 192; c.height = 104;
+      const g = c.getContext('2d');
+      g.save();
+      g.translate(96, 52);
+      g.scale(1, 1.25 / 2.35);
+      const rad = g.createRadialGradient(0, 0, 0, 0, 0, 92);
+      rad.addColorStop(0, 'rgba(220,226,232,.18)');
+      rad.addColorStop(0.45, 'rgba(195,205,216,.08)');
+      rad.addColorStop(1, 'rgba(160,170,182,0)');
+      g.fillStyle = rad;
+      g.beginPath(); g.arc(0, 0, 92, 0, 7); g.fill();
+      g.restore();
+      _corrGlowSpr = c;
+      return c;
+    }
+
+    function drawCorridorLights(G, T) {
+      if (!G) return;
+      const M = curM();
+      if (!_corrLampCache || _corrLampMRef !== M) {
+        _corrLampCache = [];
+        _corrLampMRef = M;
+        for (const c of M.corridors) {
+          for (const p of corridorLampPos(c)) _corrLampCache.push(p);
+        }
+      }
+      const lit = !!G.corrLit;
+      const s = VIEW.s;
+      const glow = lit ? getCorrGlowSpr() : null;
+      const gw = 4.7 * s, gh = 2.5 * s, ghw = gw * 0.5, ghh = gh * 0.5;
+      const wScreen = typeof innerWidth === 'number' ? innerWidth : 1280;
+      const hScreen = typeof innerHeight === 'number' ? innerHeight : 720;
+      for (let i = 0; i < _corrLampCache.length; i++) {
+        const p = _corrLampCache[i];
+        const x = SX(p[0]), y = SY(p[1]);
+        if (x < -gw || x > wScreen + gw || y < -gh || y > hScreen + gh) continue;
+        if (lit) ctx.drawImage(glow, (x - ghw) | 0, (y - ghh) | 0, gw | 0, gh | 0);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(p[2]);
+        ctx.fillStyle = lit ? 'rgba(196,246,255,.92)' : 'rgba(54,61,70,.95)';
+        ctx.fillRect(-0.34 * s, -0.085 * s, 0.68 * s, 0.17 * s);
+        if (lit) {
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.55 + 0.25 * Math.sin(T * 3 + p[0])).toFixed(2) + ')';
+          ctx.fillRect(-0.26 * s, -0.045 * s, 0.52 * s, 0.09 * s);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawImgCropped(c, img, dx, dy, dw, dh, vwW, vwH) {
+      if (!img || dw <= 0 || dh <= 0) return;
+      const iw = img.naturalWidth || img.width || 0, ih = img.naturalHeight || img.height || 0;
+      if (!iw || !ih) return;
+      /* 只采样目标可视范围内的源图像素（外扩 2px 保证亚像素平滑边界与整图缩放完全一致） */
+      const W = vwW || global.innerWidth || 1280, H = vwH || global.innerHeight || 720;
+      const cx0 = Math.max(-2, dx), cy0 = Math.max(-2, dy);
+      const cx1 = Math.min(W + 2, dx + dw), cy1 = Math.min(H + 2, dy + dh);
+      if (cx1 <= cx0 || cy1 <= cy0) return;
+      const u0 = (cx0 - dx) / dw, v0 = (cy0 - dy) / dh, u1 = (cx1 - dx) / dw, v1 = (cy1 - dy) / dh;
+      c.drawImage(img, u0 * iw, v0 * ih, (u1 - u0) * iw, (v1 - v0) * ih, cx0, cy0, cx1 - cx0, cy1 - cy0);
+    }
+
+    function drawBackground(G) {
+      const M = curM();
+      const hooks = _resolveHullHooks();
+      if (hooks.drawBackground) {
+        hooks.drawBackground(ctx, {
+          width: innerWidth, height: innerHeight, camX: VIEW.cx, camY: VIEW.cy,
+          boundsW: M.bounds.w, boundsH: M.bounds.h,
+          blackout: G.lightState === 2, alpha: G.lightState === 2 ? 0.48 : 0.96
+        });
+      } else {
+        ctx.fillStyle = G.lightState === 2 ? '#090D14' : '#121A26';
+        ctx.fillRect(0, 0, innerWidth, innerHeight);
+      }
+    }
+
+    function _paintDarkOverlays(tctx, M, G, hooks, SXt, SYt, fullX, fullY, fullW, fullH, vwW, vwH, hasDark) {
+      if (!G.corrLit && hooks.traceCorridorsPath) {
+        tctx.save();
+        hooks.traceCorridorsPath(tctx, M, SXt, SYt, 0.26, 0.85);
+        tctx.clip();
+        if (hasDark) {
+          drawImgCropped(tctx, BASE_DARK_IMG, fullX, fullY, fullW, fullH, vwW, vwH);
+          tctx.fillStyle = 'rgba(2,5,11,.22)';
+          tctx.fillRect(fullX, fullY, fullW, fullH);
+        } else {
+          tctx.fillStyle = 'rgba(2,5,11,.68)';
+          tctx.fill();
+        }
+        tctx.restore();
+      }
+      const unlitList = [];
+      tctx.save();
+      tctx.beginPath();
+      for (const r of M.rooms) {
+        if (G.lit[r.id]) continue;
+        unlitList.push(r);
+        r.poly.forEach((p, i) => i ? tctx.lineTo(SXt(p[0]), SYt(p[1])) : tctx.moveTo(SXt(p[0]), SYt(p[1])));
+        tctx.closePath();
+      }
+      if (unlitList.length) {
+        tctx.clip();
+        if (hasDark) {
+          drawImgCropped(tctx, BASE_DARK_IMG, fullX, fullY, fullW, fullH, vwW, vwH);
+          tctx.fillStyle = 'rgba(2,5,11,.28)';
+          for (let ui = 0; ui < unlitList.length; ui++) {
+            const rr = unlitList[ui].rect;
+            tctx.fillRect(SXt(rr[0]), SYt(rr[1]), rr[2] * VIEW.s, rr[3] * VIEW.s);
+          }
+        } else {
+          tctx.fillStyle = 'rgba(2,5,11,.72)'; tctx.fill();
+        }
+      }
+      tctx.restore();
+    }
+
+    function drawWorldBg(state) {
+      const G = (state && state.G) || (typeof getG === 'function' ? getG() : null);
+      if (!G) return;
+      const T = (state && state.T != null) ? state.T : 0;
+      const dpr = (state && state.dpr != null) ? state.dpr : curDpr();
+      const M = curM();
+      const hooks = _resolveHullHooks();
+      const base = rtImg('base');
+      if (!mapReady(base)) { drawLegacyMap(G); return; }
+      const isBlackout = (G.lightState === 2);
+      const hasDark = !!(BASE_DARK_IMG && BASE_DARK_IMG.complete && BASE_DARK_IMG.naturalWidth > 0);
+      /* 静态世界层位图缓存：3 组 o.save()/o.restore() 严格平衡 + 暗房合并单次 clip */
+      const useBgCache = !isBlackout && !global.__SK_NO_BG_CACHE__;
+      if (useBgCache) {
+        const MARGIN = 256, Wo = innerWidth + MARGIN * 2, Ho = innerHeight + MARGIN * 2;
+        const litSig = M.rooms.map(r => G.lit[r.id] ? 1 : 0).join(',');
+        const key = [Wo, Ho, dpr.toFixed(3), VIEW.s.toFixed(3), G.corrLit ? 1 : 0, G.lightState, hasDark ? 1 : 0, litSig].join('|');
+        if (!WBG.c) WBG.c = document.createElement('canvas');
+        if (WBG.c.width !== Math.round(Wo * dpr) || WBG.c.height !== Math.round(Ho * dpr)) {
+          WBG.c.width = Math.round(Wo * dpr); WBG.c.height = Math.round(Ho * dpr); WBG.key = '';
+        }
+        let needBuild = (WBG.key !== key || WBG.mRef !== M || WBG.baseImg !== base);
+        let shiftDevX = 0, shiftDevY = 0;
+        if (!needBuild) {
+          shiftDevX = Math.round((VIEW.ox - WBG.ox0) * dpr);
+          shiftDevY = Math.round((VIEW.oy - WBG.oy0) * dpr);
+          if (Math.abs(shiftDevX) > (MARGIN - 48) * dpr || Math.abs(shiftDevY) > (MARGIN - 48) * dpr) needBuild = true;
+        }
+        if (needBuild) {
+          WBG.mRef = M; WBG.ox0 = VIEW.ox; WBG.oy0 = VIEW.oy;
+          const o = WBG.c.getContext('2d');
+          const SXo = x => x * VIEW.s + WBG.ox0 + MARGIN, SYo = y => y * VIEW.s + WBG.oy0 + MARGIN;
+          o.setTransform(dpr, 0, 0, dpr, 0, 0);
+          o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; o.filter = 'none';
+          o.shadowBlur = 0; o.shadowOffsetX = 0; o.shadowOffsetY = 0; o.shadowColor = 'transparent';
+          o.clearRect(0, 0, Wo, Ho);
+          if (hooks.drawUndercut) hooks.drawUndercut(o, M, SXo, SYo, VIEW.s, false);
+          o.save();
+          if (hooks.traceClipPath) { hooks.traceClipPath(o, M, SXo, SYo); o.clip(); }
+          const fullW = M.bounds.w * VIEW.s, fullH = M.bounds.h * VIEW.s, fullX = SXo(0), fullY = SYo(0);
+          drawImgCropped(o, base, fullX, fullY, fullW, fullH, Wo, Ho);
+          _paintDarkOverlays(o, M, G, hooks, SXo, SYo, fullX, fullY, fullW, fullH, Wo, Ho, hasDark);
+          if (hooks.drawCorridorRealism) hooks.drawCorridorRealism(o, M, SXo, SYo, VIEW.s, false);
+          o.restore();
+          if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
+            SKPbrLight.drawRoomAtmosphere(o, M, G.lit, false, SXo, SYo, VIEW.s, T);
+          }
+          WBG.key = key; WBG.Wo = Wo; WBG.Ho = Ho; WBG.margin = Math.round(MARGIN * dpr); WBG.baseImg = base;
+          shiftDevX = 0; shiftDevY = 0;
+        }
+        const sxDev = WBG.margin - shiftDevX, syDev = WBG.margin - shiftDevY;
+        const swDev = cv.width, shDev = cv.height;
+        const prevSmooth = ctx.imageSmoothingEnabled, prevQ = ctx.imageSmoothingQuality;
+        ctx.imageSmoothingEnabled = false;
+        if (sxDev >= 0 && syDev >= 0 && sxDev + swDev <= WBG.c.width && syDev + shDev <= WBG.c.height) {
+          ctx.drawImage(WBG.c, sxDev, syDev, swDev, shDev, 0, 0, swDev / dpr, shDev / dpr);
+        } else {
+          ctx.drawImage(WBG.c, 0, 0, WBG.c.width, WBG.c.height, 0, 0, WBG.c.width / dpr, WBG.c.height / dpr);
+        }
+        ctx.imageSmoothingEnabled = prevSmooth;
+        if (prevQ !== undefined) ctx.imageSmoothingQuality = prevQ;
+        if (isBlackout && global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
+          SKPbrLight.drawRoomAtmosphere(ctx, M, G.lit, true, SX, SY, VIEW.s, T);
+        }
+        return;
+      }
+
+      /* 断电态原路径（逐帧红光脉冲） */
+      if (hooks.drawUndercut) hooks.drawUndercut(ctx, M, SX, SY, VIEW.s, isBlackout);
+      ctx.save();
+      if (hooks.traceClipPath) { hooks.traceClipPath(ctx, M, SX, SY); ctx.clip(); }
+      const fullW = M.bounds.w * VIEW.s, fullH = M.bounds.h * VIEW.s, fullX = SX(0), fullY = SY(0);
+      if (isBlackout && hasDark) {
+        drawImgCropped(ctx, BASE_DARK_IMG, fullX, fullY, fullW, fullH);
+      } else {
+        drawImgCropped(ctx, base, fullX, fullY, fullW, fullH);
+        _paintDarkOverlays(ctx, M, G, hooks, SX, SY, fullX, fullY, fullW, fullH, undefined, undefined, hasDark);
+      }
+      if (hooks.drawCorridorRealism) hooks.drawCorridorRealism(ctx, M, SX, SY, VIEW.s, isBlackout);
+      ctx.restore();
+      if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
+        SKPbrLight.drawRoomAtmosphere(ctx, M, G.lit, false, SX, SY, VIEW.s, T);
+      }
+    }
+
+    function resetWbg() {
+      PAT = {};
+      WBG.key = '';
+      WBG.mRef = null;
+      WBG.baseImg = null;
+      _corrLampCache = null;
+      _corrLampMRef = null;
+    }
+
+    return {
+      drawBackground: drawBackground,
+      drawWorldBg: drawWorldBg,
+      drawCorridorLights: drawCorridorLights,
+      drawImgCropped: drawImgCropped,
+      resetWbg: resetWbg
+    };
+  }
+
+  global.SKRenderWorldBg = { create: create };
+})(window);

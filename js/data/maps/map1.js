@@ -14,19 +14,19 @@
   var base = global.SKMapData;
   if (!base) throw new Error('map1.js: 缺少 SKMapData，请先加载 js/data/map.js');
 
-  /* 11 舱室 1:1 语义标签映射 */
+  /* 11 舱室标准语义标签映射（与 map2.js 完全对称） */
   var ROOM_TAGS = {
-    bridge: ['hub', 'bridge'],
-    warehouse: ['warehouse'],
-    cam: ['cam'],
-    fun: ['fun'],
+    bridge: ['hub', 'bridge', 'core'],
+    warehouse: ['cargo', 'warehouse'],
+    cam: ['comms', 'cam'],
+    fun: ['quarters', 'fun'],
     armory: ['armory'],
-    med: ['med'],
-    airlock: ['airlock'],
+    med: ['medbay', 'med'],
+    airlock: ['dock', 'airlock'],
     engine: ['engine'],
     ecosys: ['ecosys'],
-    power: ['power'],
-    transit: ['transit']
+    power: ['reactor', 'power'],
+    transit: ['corridor', 'transit']
   };
 
   /* 四档掩体元数据工厂 */

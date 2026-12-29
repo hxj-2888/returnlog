@@ -371,6 +371,7 @@
   function syncArcadeDurUI() {
     var durBox = $('home-brawl-dur');
     if (!durBox) return;
+    durBox.hidden = (pickedMode !== 'bio');
     if (pickedMode !== 'bio') return;
     var capEl = $('home-brawl-dur-cap');
     if (capEl) capEl.textContent = '生 化 模 式 · 存 活 时 长';
@@ -405,8 +406,11 @@
       x.classList.toggle('sel', x.getAttribute('data-mode-group') === grp);
     });
     document.querySelectorAll('[data-group-panel]').forEach(function (p) {
+      if (p.classList.contains('cfg-grid')) return;
       p.hidden = (p.getAttribute('data-group-panel') !== grp);
     });
+    var tacPanel = $('home-tactical-panel');
+    if (tacPanel) tacPanel.hidden = (grp !== 'tactical');
     document.querySelectorAll('[data-mode]').forEach(function (x) {
       x.classList.toggle('sel', x.getAttribute('data-mode') === m);
     });

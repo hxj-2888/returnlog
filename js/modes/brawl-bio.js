@@ -1150,6 +1150,8 @@
           }
         }
         const hadPath = !!(a.path && a.path.length);
+        const BB = global.SKBotBase;
+        const covCtx = { G: G, M: M, free: free, losNow: losNow, stepMove: stepMove, moveSpeed: moveSpeed };
         if (hadPath && BB && BB.avoidCorridorCover) {
           BB.avoidCorridorCover(covCtx, a, dt, a.path[0][0], a.path[0][1]);
         }

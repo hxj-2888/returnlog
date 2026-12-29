@@ -358,6 +358,7 @@
     /* 角色物理碰撞半径（对齐视觉脚底占地半径 0.30 格）与子弹命中躯干半径（0.34 格） */
     const AGENT_R = 0.30;
     const HIT_R = 0.34;
+    const CORR_NAV_PAD = AGENT_R + 0.04;
     function _corrWalls(){
       const cc=global.SKCorridorCover;
       if(!cc||typeof cc.getWalls!=='function')return null;
@@ -439,11 +440,12 @@
       }
       return false;
     }
-    function nearestFree(x,y){
-      if(free(x,y))return[x,y];
+    function nearestFree(x,y,minR){
+      const rad=(minR!=null&&minR>0)?minR:AGENT_R;
+      if(canStand(x,y,rad))return[x,y];
       for(let r=1;r<=8;r++)for(let a=0;a<16;a++){
         const t=a/16*Math.PI*2,nx=x+Math.cos(t)*r*GS,ny=y+Math.sin(t)*r*GS;
-        if(free(nx,ny))return[nx,ny];}
+        if(canStand(nx,ny,rad))return[nx,ny];}
       return[x,y];}
     
     /* 细粒度可行走碰撞场惰性缓存（0.1 格分辨率，每格每局最多算一次 free()，之后纯 Uint8Array 读取） */
@@ -468,12 +470,12 @@
       const ii=fy*_fgW+fx,st=_fgState[ii];
       if(st)return st===1;
       const xc=(fx+0.5)*FGS,yc=(fy+0.5)*FGS;
-      const ok=_staticFree(xc,yc)&&!_corrPointBlocked(xc,yc,CORR_PAD);
+      const ok=_staticFree(xc,yc)&&!_corrPointBlocked(xc,yc,CORR_NAV_PAD);
       _fgState[ii]=ok?1:2;
       return ok;
     }
     function pathClear(x1,y1,x2,y2){
-      if(_corrSegBlocked(x1,y1,x2,y2,CORR_PAD))return false;
+      if(_corrSegBlocked(x1,y1,x2,y2,CORR_NAV_PAD))return false;
       const d=Math.hypot(x2-x1,y2-y1), n=Math.max(2,Math.ceil(d/0.12));
       /* 平滑时留 0.16 格贴墙余量：采样点走 0.1 格预缓存碰撞场，与原三点 free() 间距完全同公式 */
       const px=d?-(y2-y1)/d*0.16:0, py=d?(x2-x1)/d*0.16:0;
@@ -505,7 +507,7 @@
       const g=new Uint8Array(_AN);
       for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
         const ni=gy*GW+gx;
-        g[ni]=walk[ni]===1&&!_corrPointBlocked((gx+.5)*GS,(gy+.5)*GS,CORR_PAD)?1:0;
+        g[ni]=walk[ni]===1&&!_corrPointBlocked((gx+.5)*GS,(gy+.5)*GS,CORR_NAV_PAD)?1:0;
       }
       _corrGrid=g;_corrGridRef=cw;_corrGridLen=cw.length;_corrGridSeed=seed;
       return g;
@@ -544,7 +546,7 @@
     }
     function astar(sx,sy,tx,ty){
       ASTAR_N++;
-      const s=nearestFree(sx,sy),t=nearestFree(tx,ty);
+      const s=nearestFree(sx,sy,CORR_NAV_PAD),t=nearestFree(tx,ty,CORR_NAV_PAD);
       const s0x=Math.floor(s[0]/GS),s0y=Math.floor(s[1]/GS),t0x=Math.floor(t[0]/GS),t0y=Math.floor(t[1]/GS);
       /* 目标/起点可能被 nearestFree 原样返回地图外坐标：必须先越界退出，
          否则 idx 为负，prev[负数] === undefined，重建路径会死循环。 */
@@ -778,7 +780,7 @@
 
   const _geoExport = {
     GS: GS,
-    AGENT_R: AGENT_R, HIT_R: HIT_R,
+    AGENT_R: AGENT_R, HIT_R: HIT_R, CORR_NAV_PAD: CORR_NAV_PAD,
     inPoly: inPoly, d2seg: d2seg, inCorr: inCorr, roomAt: roomAt,
     free: free, fineFree: _fineFree, canStand: canStand, inCover: inCover,
     pushOutCorridor: pushOutCorridor, resolveMove: resolveMove,

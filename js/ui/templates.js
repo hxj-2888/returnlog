@@ -148,15 +148,188 @@
   .row span:first-child{color:#9CA3AF}
   .row b{color:#E0B66E;font-weight:500}
   .btns{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
-  /* 结算页的两块表（2026-11-03）：身份表 + 投票矩阵，复用工业钢铜配色口径 */
-  #end .card{max-height:86vh;overflow:auto;padding-bottom:0}
-  /* T2（2026-11-05）：身份表 / 投票矩阵可以滚，但主操作按钮必须始终在第一屏。 */
-  #end .card .btns{position:sticky;bottom:0;z-index:2;background:#11151C;
-    margin-top:12px;padding:10px 0 16px;border-top:1px solid #2B333E}
-  .eblk{margin-top:12px;text-align:left}
-  .eh{font:600 12px/1.6 system-ui;color:#9AA6B4;letter-spacing:.5px}
-  .etbl{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font:500 11px/1.6 system-ui}
-  .etbl .row{width:100%;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  /* 结算页全屏工业战报：100% 真全屏视口 + 顶边零黑条 + 顶/中/底三段式 + 下半区战后战报与复盘 */
+  #end{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;
+    display:flex;flex-direction:column;overflow:hidden;
+    border-radius:0;clip-path:none;box-sizing:border-box;z-index:20;background:#0A0E14}
+  #end[hidden],#end.hide{display:none !important}
+  #end .card{flex:1 1 auto;width:100%;height:100%;max-width:none;max-height:none;min-width:0;margin:0;padding:0;
+    display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
+    background:#0A0E14;
+    background-image:linear-gradient(180deg,rgba(14,19,27,.92) 0%,rgba(8,11,16,.96) 100%),url('assets/ui/panel-steel-bg.webp');
+    background-repeat:no-repeat,repeat;background-size:auto,256px 256px;
+    border:none;border-radius:0;clip-path:none;box-shadow:none}
+  #end .card::before{display:none;content:none}
+  #end .card::after{content:"";position:absolute;top:6px;right:10px;width:44px;height:44px;pointer-events:none;opacity:.28;
+    background:url('assets/ui/frame-corner-plate.webp') center/contain no-repeat}
+  #end .end-head{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 20px;
+    width:100%;min-width:0;margin:0;box-sizing:border-box;
+    padding:12px clamp(16px,3vw,36px) 11px;border-top:2px solid #B88B4A;border-bottom:1px solid #2B333E;
+    background:linear-gradient(90deg,rgba(26,33,44,.82) 0%,rgba(14,18,24,.55) 65%,rgba(22,28,38,.78) 100%)}
+  #end .card[data-outcome="win"] .end-head{border-top-color:#E0B66E;border-bottom-color:rgba(212,168,98,.48);
+    background:linear-gradient(90deg,rgba(72,52,22,.56) 0%,rgba(16,20,28,.62) 60%,rgba(22,28,38,.76) 100%)}
+  #end .card[data-outcome="lose"] .end-head{border-top-color:#D9534F;border-bottom-color:rgba(196,68,58,.46);
+    background:linear-gradient(90deg,rgba(78,24,24,.54) 0%,rgba(16,20,28,.62) 60%,rgba(22,28,38,.76) 100%)}
+  #end .card[data-outcome="draw"] .end-head{border-top-color:#5A91CD;border-bottom-color:rgba(90,145,205,.46);
+    background:linear-gradient(90deg,rgba(28,48,74,.54) 0%,rgba(16,20,28,.62) 60%,rgba(22,28,38,.76) 100%)}
+  #end .end-title-wrap{min-width:0}
+  #end .end-title-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  #end #e-t{margin:0;font-size:clamp(22px,2.4vw,30px);font-weight:700;letter-spacing:2px;line-height:1.15;color:#E5E7EB}
+  #end .card[data-outcome="win"] #e-t{color:#F3D28A}
+  #end .card[data-outcome="lose"] #e-t{color:#FF8B80}
+  #end .card[data-outcome="draw"] #e-t{color:#93C5FD}
+  #end #e-meta{font-size:12px;color:#9AA6B4;letter-spacing:.6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #end #e-s{margin:4px 0 0;font-size:12.5px;color:#B8C2CE;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end .end-score-hero{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  #end .end-sc-team{display:inline-flex;align-items:baseline;gap:7px;font-size:13px;font-weight:600;letter-spacing:1px}
+  #end .end-sc-team b{font-size:clamp(24px,2.8vw,34px);line-height:1;font-weight:700}
+  #end .end-sc-blue{color:#7CC0FF}
+  #end .end-sc-red{color:#FF8075}
+  #end .end-sc-gold{color:#F3D28A}
+  #end .end-sc-sep{font-size:22px;color:#64748B;font-weight:600}
+  #end .end-sc-kpi{font-size:clamp(16px,1.7vw,21px);font-weight:700;color:#E5E7EB;letter-spacing:.6px}
+  #end .end-body{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;
+    display:flex;flex-direction:column;gap:12px;
+    overflow-y:auto;overflow-x:hidden;padding:12px clamp(16px,3vw,36px);scrollbar-width:thin}
+  #end .end-board{flex:0 0 auto;display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  #end .end-dual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;
+    width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  #end .end-team-box{background:rgba(12,16,22,.82);border:1px solid #263140;border-radius:2px;
+    min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box}
+  #end .end-team-box.team-a{border-top:2px solid #4A98E8}
+  #end .end-team-box.team-b{border-top:2px solid #D9534F}
+  #end .end-team-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;
+    background:rgba(20,27,36,.88);border-bottom:1px solid #263140;font-size:12px;font-weight:600;letter-spacing:.8px;
+    min-width:0;white-space:nowrap}
+  #end .end-team-box.team-a .end-team-hdr{color:#7CC0FF}
+  #end .end-team-box.team-b .end-team-hdr{color:#FF8A80}
+  #end .end-team-stat{color:#9AA6B4;font-weight:500;font-size:11.5px;font-variant-numeric:tabular-nums}
+  #end .end-tbl{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;text-align:left;
+    font-variant-numeric:tabular-nums}
+  #end .end-tbl thead th{padding:6px 6px;color:#8EA0B5;font-weight:600;font-size:11px;letter-spacing:.4px;
+    background:rgba(15,20,28,.9);border-bottom:1px solid #263244;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end .end-tbl tbody td{padding:6px 6px;border-bottom:1px solid rgba(42,54,72,.42);color:#D5DCE6;vertical-align:middle}
+  #end .end-tbl tbody tr:last-child td{border-bottom:none}
+  #end .end-tbl tbody tr.end-row-mvp{background:rgba(245,158,11,.09);box-shadow:inset 3px 0 0 #F59E0B}
+  #end .end-tbl tbody tr.end-row-me{background:rgba(224,182,110,.15);box-shadow:inset 3px 0 0 #E0B66E;font-weight:600}
+  #end .end-tbl tbody tr.end-row-me td{color:#F8FAFC}
+  #end .end-tbl .col-r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #end .end-tbl .col-c{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #end .end-tbl .col-rank{color:#7D8DA1;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #end .end-tbl .col-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end .end-tbl .col-score{color:#F0C674;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #end .end-tbl .col-extra{color:#9BA8B8;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end .end-dual-grid .end-tbl th:nth-child(1),#end .end-dual-grid .end-tbl td:nth-child(1){width:7%}
+  #end .end-dual-grid .end-tbl th:nth-child(2),#end .end-dual-grid .end-tbl td:nth-child(2){width:35%}
+  #end .end-dual-grid .end-tbl th:nth-child(3),#end .end-dual-grid .end-tbl td:nth-child(3){width:13%}
+  #end .end-dual-grid .end-tbl th:nth-child(4),#end .end-dual-grid .end-tbl td:nth-child(4){width:16%}
+  #end .end-dual-grid .end-tbl th:nth-child(5),#end .end-dual-grid .end-tbl td:nth-child(5){width:15%}
+  #end .end-dual-grid .end-tbl th:nth-child(6),#end .end-dual-grid .end-tbl td:nth-child(6){width:14%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(1),#end .end-board > .end-team-box > .end-tbl td:nth-child(1){width:5%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(2),#end .end-board > .end-team-box > .end-tbl td:nth-child(2){width:24%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(3),#end .end-board > .end-team-box > .end-tbl td:nth-child(3){width:10%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(4),#end .end-board > .end-team-box > .end-tbl td:nth-child(4){width:10%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(5),#end .end-board > .end-team-box > .end-tbl td:nth-child(5){width:11%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(6),#end .end-board > .end-team-box > .end-tbl td:nth-child(6){width:10%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(7),#end .end-board > .end-team-box > .end-tbl td:nth-child(7){width:20%}
+  #end .end-board > .end-team-box > .end-tbl th:nth-child(8),#end .end-board > .end-team-box > .end-tbl td:nth-child(8){width:10%}
+  #end .end-badge{display:inline-block;margin-left:5px;padding:1px 5px;border-radius:2px;font-size:10px;
+    font-weight:700;line-height:1.35;letter-spacing:.3px;vertical-align:1px}
+  #end .end-badge-me{background:rgba(224,182,110,.24);border:1px solid #D4A862;color:#F8E1AC}
+  #end .end-badge-mvp{background:rgba(245,158,11,.22);border:1px solid #F59E0B;color:#FCD34D}
+  #end .end-badge-title{background:rgba(90,102,117,.22);border:1px solid #475569;color:#CBD5E1;font-weight:500}
+  #end .end-deduct-extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:0;
+    width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  /* 下半区战后战报与复盘区（flex:1 填满空白） */
+  #end .end-post-report{flex:1 1 auto;min-height:190px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
+    align-items:stretch;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  #end .end-post-col{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+  #end .end-panel{background:rgba(12,16,22,.84);border:1px solid #263140;border-radius:2px;padding:10px 12px;
+    display:flex;flex-direction:column;gap:8px;min-width:0;box-sizing:border-box}
+  #end .end-panel-hdr{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    padding-bottom:6px;border-bottom:1px solid rgba(42,54,72,.68);font-size:12px;font-weight:600;color:#E0B66E;letter-spacing:.8px}
+  #end .end-panel-hdr em{font-style:normal;font-size:10.5px;font-weight:500;color:#7D8DA1;letter-spacing:.6px;font-family:ui-monospace,Consolas,monospace}
+  #end .end-cmp-list{display:flex;flex-direction:column;gap:7px}
+  #end .end-cmp-row{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;align-items:center;gap:8px;font-size:11.5px;font-variant-numeric:tabular-nums}
+  #end .end-cmp-val-a{color:#7CC0FF;font-weight:700;text-align:right;white-space:nowrap}
+  #end .end-cmp-val-b{color:#FF8A80;font-weight:700;text-align:left;white-space:nowrap}
+  #end .end-cmp-mid{display:flex;flex-direction:column;gap:3px;min-width:0}
+  #end .end-cmp-lbl{text-align:center;font-size:10.5px;color:#9AA6B4;letter-spacing:.4px;line-height:1.1}
+  #end .end-cmp-bar{display:flex;height:7px;background:rgba(24,32,44,.9);border:1px solid rgba(58,72,92,.55);border-radius:1px;overflow:hidden}
+  #end .end-cmp-fill-a{background:linear-gradient(90deg,#2F7AD4,#60A5FA);height:100%;transition:width .25s ease}
+  #end .end-cmp-fill-b{background:linear-gradient(90deg,#F87171,#C9443A);height:100%;transition:width .25s ease}
+  #end #e-my-card-box{flex:1 1 auto}
+  #end .end-my-card{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;justify-content:space-between}
+  #end .end-my-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  #end .end-kpi{background:rgba(18,24,33,.88);border:1px solid rgba(46,60,78,.72);border-radius:2px;padding:7px 8px;
+    display:flex;flex-direction:column;gap:2px;min-width:0}
+  #end .end-kpi span{font-size:10px;color:#8EA0B5;letter-spacing:.4px;white-space:nowrap}
+  #end .end-kpi b{font-size:15px;font-weight:700;color:#F1F5F9;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end .end-kpi.gold b{color:#F3D28A}
+  #end .end-medals{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  #end .end-medal{padding:2px 8px;font-size:11px;font-weight:600;border-radius:2px;
+    background:rgba(212,168,98,.16);border:1px solid rgba(212,168,98,.52);color:#F6D794}
+  #end .end-medal-muted{background:rgba(51,65,85,.35);border-color:#334155;color:#94A3B8;font-weight:500}
+  #end .end-mvp-card{display:flex;align-items:center;gap:12px;min-width:0}
+  #end .end-mvp-ava{flex:0 0 46px;width:46px;height:46px;border-radius:3px;display:flex;align-items:center;justify-content:center;
+    font:700 16px/1 ui-monospace,Consolas,monospace;color:#0A0E14;border:2px solid #F59E0B;
+    box-shadow:0 0 14px rgba(245,158,11,.28)}
+  #end .end-mvp-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+  #end .end-mvp-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14.5px;font-weight:700;color:#F8FAFC}
+  #end .end-mvp-stats{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:#B8C2CE;font-variant-numeric:tabular-nums}
+  #end .end-mvp-stats b{color:#F3D28A;font-weight:700;margin-left:3px}
+  #end .end-timeline-panel{flex:1 1 auto;min-height:110px;overflow:hidden}
+  #end .end-timeline{flex:1 1 auto;min-height:0;max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;
+    padding-right:4px;scrollbar-width:thin}
+  #end .end-tl-item{display:grid;grid-template-columns:48px 42px minmax(0,1fr);align-items:center;gap:8px;
+    width:100%;padding:5px 8px;text-align:left;background:rgba(18,24,33,.78);border:1px solid rgba(42,54,72,.68);
+    border-radius:2px;color:#D5DCE6;font-size:11.5px;cursor:pointer;box-sizing:border-box;
+    transition:border-color .12s ease,background-color .12s ease}
+  #end .end-tl-item:hover{background:rgba(30,40,54,.92);border-color:#B88B4A;color:#F8FAFC}
+  #end .end-tl-item.active{background:rgba(68,50,22,.45);border-color:#E0B66E}
+  #end .end-tl-t{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#8EA0B5;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #end .end-tl-tag{text-align:center;font-size:10px;font-weight:700;padding:1px 4px;border-radius:2px;
+    background:rgba(90,102,117,.28);border:1px solid #475569;color:#CBD5E1;white-space:nowrap}
+  #end .end-tl-tag.kill{background:rgba(201,68,58,.22);border-color:rgba(201,68,58,.58);color:#FCA5A5}
+  #end .end-tl-tag.streak{background:rgba(245,158,11,.22);border-color:rgba(245,158,11,.6);color:#FCD34D}
+  #end .end-tl-tag.obj{background:rgba(74,152,232,.22);border-color:rgba(74,152,232,.58);color:#93C5FD}
+  #end .end-tl-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end .end-tl-empty{padding:12px 6px;text-align:center;font-size:11.5px;color:#7D8DA1}
+  #end .eblk{margin-top:0;text-align:left;background:rgba(12,16,22,.72);border:1px solid #263140;border-radius:2px;padding:8px 10px;min-width:0}
+  #end .eh{font:600 11.5px/1.5 system-ui;color:#9AA6B4;letter-spacing:.8px;margin-bottom:4px}
+  #end .etbl{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font:500 11px/1.55 system-ui}
+  #end .etbl .row{width:100%;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:3px 0}
+  #end .end-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    width:100%;box-sizing:border-box;
+    margin:0;padding:12px clamp(16px,3vw,40px);border-top:1px solid #3B3224;
+    background:linear-gradient(180deg,rgba(15,19,26,.96) 0%,rgba(10,13,18,.99) 100%)}
+  #end .end-foot-sec{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #end .end-foot button{min-height:36px;padding:8px 16px;font-size:13px;font-weight:500;letter-spacing:.6px;
+    border-radius:2px;cursor:pointer;
+    transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease,opacity 120ms ease}
+  #end .end-foot button.end-btn{background:#161C25;border:1px solid #3A4656;color:#D4DCE6}
+  #end .end-foot button.end-btn:hover{background:#212A37;border-color:#8A99AC;color:#F8FAFC}
+  #end .end-foot button.end-btn:active{background:#0F141B;border-color:#B88B4A}
+  #end .end-foot button.end-btn:disabled{opacity:.42;cursor:not-allowed}
+  #end .end-foot button.end-btn-ghost{background:transparent;border-color:#2A3442;color:#9AA6B4}
+  #end .end-foot button.end-btn-ghost:hover{background:rgba(30,38,50,.75);border-color:#5A6675;color:#E5E7EB}
+  #end .end-foot button.end-btn-primary{min-width:144px;padding:9px 24px;font-size:14px;font-weight:700;letter-spacing:1.4px;
+    background:#4D3718;border:1px solid #E0B66E;color:#FFF4D8;box-shadow:0 0 18px rgba(212,168,98,.22)}
+  #end .end-foot button.end-btn-primary:hover{background:#66491F;border-color:#F6D794;color:#FFFFFF}
+  #end .end-foot button.end-btn-primary:active{background:#3A2911;border-color:#C4964C}
+  #end .end-foot button.end-btn-primary:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  @media (max-width:900px){
+    #end{padding:0}
+    #end .card{width:100%;height:100%;max-width:none;max-height:none}
+    #end .end-head{grid-template-columns:1fr;padding:calc(10px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) 10px calc(14px + env(safe-area-inset-left,0px));gap:6px}
+    #end .end-score-hero{justify-content:flex-start}
+    #end .end-body{padding:12px calc(12px + env(safe-area-inset-right,0px)) 12px calc(12px + env(safe-area-inset-left,0px))}
+    #end .end-dual-grid,#end .end-deduct-extra,#end .end-post-report{grid-template-columns:1fr;gap:10px}
+    #end .end-my-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #end .end-foot{padding:10px calc(12px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+    #end .end-foot button.end-btn-primary{flex:1 1 auto}
+  }
   .chip{padding:1px 6px;border-radius:2px;background:#151A22;border:1px solid #2B333E;color:#CBD5E1}
   .chip.ali{border-color:#7a3b39;color:#ff9a90}
   .chip.hum{border-color:#5A6675;color:#E5E7EB}
@@ -494,15 +667,55 @@
   </div>
 </div></div>
 
-<div id="end" class="ov hide"><div class="card">
-  <h2 id="e-t">结束</h2><div class="sub" id="e-s"></div>
-  <!-- 结算页不再只给一行字（2026-11-03 调研报告 P1-4）：
-       身份表 + 投票矩阵都在事件流里，只差渲染；点「复盘」仍是完整时间轴。 -->
-  <div class="eblk"><div class="eh">本局战绩单</div><div id="e-score" class="etbl" style="max-height:260px;overflow:auto"></div></div>
-  <div class="eblk"><div class="eh">本局身份</div><div id="e-ids" class="etbl"></div></div>
-  <div class="eblk"><div class="eh">谁投了谁</div><div id="e-votes" class="etbl"></div></div>
-  <div class="btns"><button class="p" id="e-r">再来一局</button>
-    <button id="e-rep">复盘</button><button id="e-save">保存回放</button><button id="e-feedback">提交反馈</button></div>
+<div id="end" class="ov hide"><div class="card" data-outcome="win">
+  <div class="end-head">
+    <div class="end-title-wrap">
+      <div class="end-title-row">
+        <h2 id="e-t">结束</h2>
+        <span id="e-meta"></span>
+      </div>
+      <div class="sub" id="e-s"></div>
+    </div>
+    <div id="e-score-hero" class="end-score-hero"></div>
+  </div>
+  <div class="end-body">
+    <div id="e-score" class="end-board"></div>
+    <div id="e-post-report" class="end-post-report">
+      <div class="end-post-col end-post-left">
+        <div class="end-panel" id="e-team-cmp-box">
+          <div class="end-panel-hdr"><span>团队对比</span><em id="e-team-cmp-sub">TEAM COMPARISON</em></div>
+          <div id="e-team-cmp" class="end-cmp-list"></div>
+        </div>
+        <div class="end-panel" id="e-my-card-box">
+          <div class="end-panel-hdr"><span>我的战报</span><em id="e-my-rank-tag">PERSONAL REPORT</em></div>
+          <div id="e-my-card" class="end-my-card"></div>
+        </div>
+      </div>
+      <div class="end-post-col end-post-right">
+        <div class="end-panel" id="e-mvp-box">
+          <div class="end-panel-hdr"><span>MVP 焦点</span><em id="e-mvp-sub">MOST VALUABLE</em></div>
+          <div id="e-mvp-card" class="end-mvp-card"></div>
+        </div>
+        <div class="end-panel end-timeline-panel" id="e-timeline-box">
+          <div class="end-panel-hdr"><span>本局关键事件流</span><em id="e-tl-hint">点击节点跳转复盘</em></div>
+          <div id="e-timeline" class="end-timeline"></div>
+        </div>
+      </div>
+    </div>
+    <div id="e-deduct-extra" class="end-deduct-extra">
+      <div class="eblk"><div class="eh">本局身份</div><div id="e-ids" class="etbl"></div></div>
+      <div class="eblk"><div class="eh">谁投了谁</div><div id="e-votes" class="etbl"></div></div>
+    </div>
+  </div>
+  <div class="btns end-foot">
+    <div class="end-foot-sec">
+      <button class="end-btn" id="e-lobby">返回大厅</button>
+      <button class="end-btn" id="e-save">导出回放</button>
+      <button class="end-btn" id="e-rep">复盘</button>
+      <button class="end-btn end-btn-ghost" id="e-feedback">提交反馈</button>
+    </div>
+    <button class="p end-btn-primary" id="e-r">再来一局</button>
+  </div>
 </div></div>
 
 <div id="pause" class="ov hide"><div class="card">

@@ -411,10 +411,21 @@
         <div class="cfg-head-left">
           <button type="button" class="cfg-back" data-close-drawer>← 返回大厅 [ESC]</button>
           <div class="cfg-title">
-            <strong>战术出征 · 全部模式</strong>
+            <strong id="cfg-header-title">战术出征 · 社会推理</strong>
             <span>RETURN LOG · TACTICAL DEPLOYMENT</span>
           </div>
         </div>
+        <nav class="cfg-head-tabs" id="home-mode-groups" role="tablist" aria-label="模式大类切换">
+          <button type="button" class="cfg-grp-btn sel" role="tab" aria-selected="true" data-mode-group="social">
+            <b>社会推理</b><span>2</span>
+          </button>
+          <button type="button" class="cfg-grp-btn" role="tab" aria-selected="false" data-mode-group="arcade">
+            <b>生化娱乐</b><span>1</span>
+          </button>
+          <button type="button" class="cfg-grp-btn" role="tab" aria-selected="false" data-mode-group="tactical">
+            <b>硬核战术</b><span>5</span>
+          </button>
+        </nav>
         <div class="cfg-head-right" id="cfg-header-status">
           <span class="cfg-tag" id="cfg-cur-mode-tag">经典局</span>
           <span class="cfg-tag cfg-tag-map" id="cfg-cur-map-tag">返航号</span>
@@ -422,65 +433,63 @@
       </header>
 
       <div class="cfg-body">
-        <!-- 左栏（65%）：分组平铺全部模式大卡 -->
-        <section class="cfg-left" aria-label="全部模式列表">
-          <div class="cfg-group-nav" id="home-mode-groups">
-            <button type="button" class="cfg-grp-btn sel" data-mode-group="social">
-              <b>社会推理</b><span>2 模式</span>
-            </button>
-            <button type="button" class="cfg-grp-btn" data-mode-group="arcade">
-              <b>生化娱乐</b><span>1 模式</span>
-            </button>
-            <button type="button" class="cfg-grp-btn" data-mode-group="tactical">
-              <b>硬核战术</b><span>5 模式</span>
-            </button>
-          </div>
-
+        <!-- 左栏（65%）：三大类互斥专属视图 -->
+        <section class="cfg-left" aria-label="当前大类模式列表">
           <div id="home-mode" class="cfg-catalog">
-            <div class="cfg-group-sec" data-cfg-sec="social">
+            <!-- 社会推理：2 张大尺寸横幅卡 + 底部紧凑联机状态条 -->
+            <div class="cfg-group-sec cfg-sec-social" data-cfg-sec="social">
               <div class="cfg-sec-head">
                 <h3>社会推理</h3>
                 <span>15 人社交博弈 · 搜证会议推理</span>
               </div>
-              <div class="modebar cfg-grid" data-group-panel="social">
-                <button type="button" class="mode cfg-card sel" data-mode="trio">
-                  <div class="cfg-card-top"><em class="cfg-badge">推理</em><i class="cfg-pop">15人</i></div>
+              <div class="modebar cfg-grid cfg-grid-social" data-group-panel="social">
+                <button type="button" class="mode cfg-card cfg-card-wide sel" data-mode="trio">
+                  <div class="cfg-card-top"><em class="cfg-badge">推理</em><i class="cfg-pop">15人 · 3 明鬼</i></div>
                   <b>经典局</b>
                   <span>3 名内鬼互相认脸 · 维修推进度或搜证投票驱逐</span>
                 </button>
-                <button type="button" class="mode cfg-card" data-mode="classic">
-                  <div class="cfg-card-top"><em class="cfg-badge">推理</em><i class="cfg-pop">15人</i></div>
+                <button type="button" class="mode cfg-card cfg-card-wide" data-mode="classic">
+                  <div class="cfg-card-top"><em class="cfg-badge">推理</em><i class="cfg-pop">15人 · 4 盲鬼</i></div>
                   <b>盲鬼局</b>
                   <span>4 名内鬼互不相识 · 全员猜疑链极限博弈</span>
                 </button>
-                <button type="button" class="mode cfg-card mode-dev" data-mode="online" aria-disabled="true">
-                  <div class="cfg-card-top"><em class="cfg-badge">联机</em><i class="dev-pill">开发中</i></div>
-                  <b>联机模式</b>
-                  <span>多人实时联机对战 · 筹备中</span>
-                </button>
               </div>
+              <button type="button" class="mode cfg-dev-bar mode-dev" data-mode="online" aria-disabled="true">
+                <span class="cfg-dev-left"><em class="cfg-badge">联机模式</em><b>多人实时联机对战</b></span>
+                <span class="cfg-dev-right"><i class="dev-pill">开发中 · 敬请期待</i></span>
+              </button>
             </div>
 
-            <div class="cfg-group-sec" data-cfg-sec="arcade">
+            <!-- 生化娱乐：全幅 Hero 主视觉大图 + 核心机制标签 -->
+            <div class="cfg-group-sec cfg-sec-arcade" data-cfg-sec="arcade" hidden>
               <div class="cfg-sec-head">
                 <h3>生化娱乐</h3>
                 <span>感染爆发 · 商城强化 · 终极英雄</span>
               </div>
-              <div class="modebar cfg-grid" data-group-panel="arcade">
-                <button type="button" class="mode cfg-card" data-arcade-rule="bio" data-mode="bio">
-                  <div class="cfg-card-top"><em class="cfg-badge cfg-badge-warn">生化</em><i class="cfg-pop">15人</i></div>
-                  <b>生化模式</b>
-                  <span>10s 爆发 3 僵尸 · 积分强化与终极人类英雄</span>
+              <div class="modebar cfg-grid cfg-grid-arcade" data-group-panel="arcade">
+                <button type="button" class="mode cfg-card cfg-card-hero" data-arcade-rule="bio" data-mode="bio">
+                  <div class="cfg-hero-body">
+                    <div class="cfg-card-top"><em class="cfg-badge cfg-badge-warn">生化感染</em><i class="cfg-pop">15人 · 极限存活</i></div>
+                    <b>生化模式</b>
+                    <span>开局 10 秒爆发 3 名僵尸感染扩军；人类依托积分商城强化与三栏投掷物死守，最后幸存者变身终极人类英雄</span>
+                    <div class="cfg-hero-tags">
+                      <i>15 人同场</i>
+                      <i>10s 倒计时爆发</i>
+                      <i>积分商城强化</i>
+                      <i>终极阶段英雄</i>
+                    </div>
+                  </div>
                 </button>
               </div>
             </div>
 
-            <div class="cfg-group-sec" data-cfg-sec="tactical">
+            <!-- 硬核战术：上 2 大卡 + 下 3 卡铺满可视区 -->
+            <div class="cfg-group-sec cfg-sec-tactical" data-cfg-sec="tactical" hidden>
               <div class="cfg-sec-head">
                 <h3>硬核战术</h3>
                 <span>PVE 探险 · 核心守卫 · 对称竞技 · 护送爆破</span>
               </div>
-              <div class="modebar cfg-grid" data-group-panel="tactical">
+              <div class="modebar cfg-grid cfg-grid-tactical" data-group-panel="tactical">
                 <button type="button" class="mode cfg-card" data-mode="expedition">
                   <div class="cfg-card-top"><em class="cfg-badge">PVE</em><i class="cfg-pop">单人多幕</i></div>
                   <b>探险模式</b>

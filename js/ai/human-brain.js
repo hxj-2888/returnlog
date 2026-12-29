@@ -14,6 +14,20 @@
     } = R;
 
     const grudgeOf = (a, i) => ((a && a.mind && a.mind.grudge && a.mind.grudge[i]) || 0);
+    /* 房间语义标签解析（优先 SKMaps.roomByTag，兼容多地图并保留 Map 1 原 id 回退） */
+    const _roomIdByTag = (tag, fallback) => {
+      const r = (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') ? global.SKMaps.roomByTag(tag) : null;
+      return (r && r.id) ? r.id : (fallback || tag);
+    };
+    const _isBridgeRoom = (rid) => rid === _roomIdByTag('bridge', 'bridge');
+    /* 四级掩体弹道遮挡校验与母底上下文（防隔防弹玻璃/高掩体空射，支持 low/knee 半身架枪） */
+    const _coverCtx = { M, free, losNow, stepMove, moveSpeed };
+    const _shotBlocked = (x0, y0, x1, y1) => {
+      if (global.SKBotBase && typeof global.SKBotBase.coverBlocksSeg === 'function') {
+        return global.SKBotBase.coverBlocksSeg(x0, y0, x1, y1, null, M);
+      }
+      return !!(peer.shotLineBlocked && peer.shotLineBlocked(x0, y0, x1, y1));
+    };
     function aiGhost(a,dt){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       /* 2026-11-07 用户裁定：解除「异形幽灵不做事」的硬编码。
          异形幽灵获得一次**正统破坏技能**：全局仅限发动一次，必定发动（除非游戏结束）。
@@ -22,7 +36,7 @@
          发动之后不再原地待机，而是和人类幽灵一样在船里游荡。 */
       if(a.alien){
         if(!G.over&&!G.meet&&!G.alienGhostSabUsed){
-          const rooms=M.rooms.filter(r=>r.id!=='bridge'&&sabRoomOk(r.id));
+          const rooms=M.rooms.filter(r=>!_isBridgeRoom(r.id)&&sabRoomOk(r.id));
           if(rooms.length){
             const r=rooms[Math.floor(Math.random()*rooms.length)];
             if(damageRoom(a,r.id,null,true)){
@@ -360,7 +374,28 @@
               if(peer.seekCoverForReload&&peer.seekCoverForReload(a,dt,s))return;
             }
             if(ws.canFire&&d<=shootR&&losNow(a.x,a.y,s.x,s.y)){
-              if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,s.x,s.y)){
+              const blocked=_shotBlocked(a.x,a.y,s.x,s.y);
+              if(global.SKBotBase&&typeof global.SKBotBase.tickCoverCombat==='function'){
+                /* 接入四级掩体母底：low/knee 贴背架枪、high/glass 三态探头缩回，严禁隔玻璃空射 */
+                const covRes=global.SKBotBase.tickCoverCombat(_coverCtx,a,dt,s,{maxDist:5.0,preferHalfCover:true,allowRetreat:false});
+                if(!blocked&&covRes.canShoot&&a._covPhase!=='duck'){
+                  if(!covRes.handled)a.path=null;
+                  a._aimAng=Math.atan2(s.y-a.y,s.x-a.x);
+                  if((a._aiFireCD||0)<=0){
+                    if(fireShot(a,s))a._aiFireCD=ws.fireInterval;
+                  }
+                  return;
+                }
+                if(covRes.handled)return;
+                if(blocked){
+                  const pk=peer.computePeekSpot?peer.computePeekSpot(a,s.x,s.y):null;
+                  if(pk){
+                    peer.repathToTarget(a,dt,pk.x,pk.y,'peek:'+si,0.35);
+                    peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);
+                  }
+                  return;
+                }
+              }else if(blocked){
                 /* 弹道被走廊 OBB 掩体或实体掩体挡住：立即停火侧移探头，绝不对墙打空 20 发弹匣 */
                 const pk=peer.computePeekSpot?peer.computePeekSpot(a,s.x,s.y):null;
                 if(pk){
@@ -377,7 +412,25 @@
               }
             }
           }else if(d<=shootR&&losNow(a.x,a.y,s.x,s.y)){
-            if(peer.shotLineBlocked&&peer.shotLineBlocked(a.x,a.y,s.x,s.y)){
+            const blocked=_shotBlocked(a.x,a.y,s.x,s.y);
+            if(global.SKBotBase&&typeof global.SKBotBase.tickCoverCombat==='function'){
+              const covRes=global.SKBotBase.tickCoverCombat(_coverCtx,a,dt,s,{maxDist:5.0,preferHalfCover:true,allowRetreat:false});
+              if(!blocked&&covRes.canShoot&&a._covPhase!=='duck'){
+                if(!covRes.handled)a.path=null;
+                a._aimAng=Math.atan2(s.y-a.y,s.x-a.x);
+                if(fireShot(a,s))a._rest=0.2;
+                return;
+              }
+              if(covRes.handled)return;
+              if(blocked){
+                const pk=peer.computePeekSpot?peer.computePeekSpot(a,s.x,s.y):null;
+                if(pk){
+                  peer.repathToTarget(a,dt,pk.x,pk.y,'peek:'+si,0.35);
+                  peer.stepMoveSafe(a,dt,moveSpeed(a),pk.x,pk.y);
+                }
+                return;
+              }
+            }else if(blocked){
               /* 弹道被走廊 OBB 掩体或实体掩体挡住：禁止对墙空射，先向掩体开放通道侧探头 0.85~1.4 格 */
               const pk=peer.computePeekSpot?peer.computePeekSpot(a,s.x,s.y):null;
               if(pk){

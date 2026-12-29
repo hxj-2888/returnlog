@@ -708,9 +708,10 @@
       SEC_RANGE, SEC_ARC, DETAIN_TIME, SEC_USES_MAX,
       MEDBOT_CHARGES, MEDBOT_HEAL_TIME, MEDBOT_COOLDOWN, MEDBOT_TOUCH_R, MEDBOT_R,
     } = global.SKBots.CONST;
-    /* 15 个席位的名字：玩家名放在 meIdx，其余 14 席填 AI 名；默认名兜底，保证唯一。
-       meIdx < 0 = 旁观局（没有玩家席位），15 席全是 AI。 */
-    function buildSeatNames(roster, meIdx){
+    /* 席位名生成：常规 15 席，对称竞技对抗模式（热点/爆破）严格按 teamSize*2（如 7v7=14 席）无第 15 人占位。
+       meIdx < 0 = 旁观局（没有玩家席位），全员 AI。 */
+    function buildSeatNames(roster, meIdx, count){
+      const total=Math.max(2,Math.min(NAMES.length,count||NAMES.length));
       const meName=String((roster&&roster.me)||NAMES[0]).trim().slice(0,12)||NAMES[0];
       const ai=[];
       const add=n=>{
@@ -718,12 +719,10 @@
         if(n&&n!==meName&&ai.indexOf(n)<0)ai.push(n);
       };
       ((roster&&Array.isArray(roster.ai))?roster.ai:NAMES.slice(1)).forEach(add);
-      /* 自定义名不够 14 个时用默认名补齐（add 内部已去重、已排除玩家名）。
-         旁观局需要 15 个 AI 名，默认名正好少一个（玩家名被排除），用备选池补第 15 席。 */
       NAMES.forEach(n=>{if(n!==meName)add(n);});
       ((global.SKNames&&global.SKNames.EXTRA)||[]).forEach(add);
-      const out=new Array(NAMES.length);
-      if(meIdx>=0)out[meIdx]=meName;
+      const out=new Array(total);
+      if(meIdx>=0&&meIdx<total)out[meIdx]=meName;
       let k=0;
       for(let i=0;i<out.length;i++){
         if(i===meIdx)continue;
@@ -745,21 +744,26 @@
       const tplSel=document.getElementById('m-tpl-target');
       if(tplSel)tplSel.__meetSeq=-1;
       /* 席位随机（2026-11-05）：玩家不再固定 01。?test 固定 0，保证门禁夹具稳定；
-         旁观局没有玩家席位，沿用旧口径（0 号不排异形）以保持 1000 局基线可比。 */
+         对称竞技对抗模式（热点争夺 / 爆破）严格按 teamSize*2 建席（5v5=10 / 6v6=12 / 7v7=14），彻底移除第 15 人占位。 */
+      const _isTutEarly=String(ROLE_WANT||'').startsWith('tutorial');
+      const _isExtEarly=!!(global.SKModes&&global.SKModes.has(GAME_MODE)&&!_isTutEarly);
+      const _symCfgEarly=_isExtEarly?_resolveExtCfg(GAME_MODE):null;
+      const _isSymTeam=!!(_symCfgEarly&&Array.isArray(_symCfgEarly.teamSizeOptions)&&_symCfgEarly.teamSizeOptions.length);
+      const seatCount=_isSymTeam?Math.max(4,Math.min(NAMES.length,((_symCfgEarly.teamSize||7)*2))):NAMES.length;
       const roster=ROSTER_FORCE||(TEST?null:ROLE_ROSTER);
-      const meIdx=ROLE_WANT==='spect'?-1:(SEAT_FORCE!=null?SEAT_FORCE:
-        ((TEST&&!TEST_SEAT_RANDOM)?0:Math.floor(Math.random()*NAMES.length)));
-      const seatNames=buildSeatNames(roster,meIdx);
+      const meIdx=ROLE_WANT==='spect'?-1:(SEAT_FORCE!=null?Math.min(SEAT_FORCE,seatCount-1):
+        ((TEST&&!TEST_SEAT_RANDOM)?0:Math.floor(Math.random()*seatCount)));
+      const seatNames=buildSeatNames(roster,meIdx,seatCount);
       const MODE=(SKSanity.MODE&&SKSanity.MODE[GAME_MODE])||{aliens:4,matesKnown:false};
-      const N_ALIEN=MODE.aliens||4;
+      const N_ALIEN=Math.min(MODE.aliens||4,Math.max(1,seatCount-1));
       const aliens=new Set();
       if((ROLE_WANT==='alien'||ROLE_WANT==='tutorial_alien'||ROLE_WANT==='tutorial_medbot'||ROLE_WANT==='tutorial_secbot')&&meIdx>=0)aliens.add(meIdx);
       if(ROLE_WANT==='spect'){
-        while(aliens.size<N_ALIEN)aliens.add(1+Math.floor(Math.random()*14));
+        while(aliens.size<N_ALIEN)aliens.add(1+Math.floor(Math.random()*(seatCount-1)));
       }else{
         const avoid=(ROLE_WANT==='human'||ROLE_WANT==='design'||ROLE_WANT==='tutorial'||ROLE_WANT==='tutorial_human'||ROLE_WANT==='tutorial_selfrevive'||ROLE_WANT==='tutorial_ghost')?meIdx:-1;
         while(aliens.size<N_ALIEN){
-          const i=Math.floor(Math.random()*NAMES.length);
+          const i=Math.floor(Math.random()*seatCount);
           if(i===avoid)continue;
           aliens.add(i);
         }
@@ -1680,11 +1684,11 @@
         if(mtg)mtg.style.maxHeight=off?('calc(100vh - '+(off+16)+'px)'):'';
         const end=document.getElementById('end');
         if(end){
-          end.style.paddingTop=off?off+'px':'';
-          end.style.alignItems=off?'flex-start':'';
+          end.style.paddingTop='';
+          end.style.alignItems='';
         }
         const endCard=document.querySelector('#end .card');
-        if(endCard)endCard.style.maxHeight=off?('calc(100vh - '+(off+16)+'px)'):'';
+        if(endCard)endCard.style.maxHeight='';
       };
       place();
       if(on&&typeof requestAnimationFrame==='function')requestAnimationFrame(place);
@@ -2414,19 +2418,18 @@
       }
       _perfExplicit=(localStorage.getItem(FPS_KEY)==='1');
     }catch(_){}
-    const FPS={on:!TEST&&(PERF_URL||_perfExplicit),el:null,w0:0,n:0,paint:0,worst:0,lost:0,lastTs:0,hzN:0,hz0:0,hz:0};
+    const FPS={on:!TEST&&(PERF_URL||_perfExplicit),el:null,w0:0,n:0,paint:0,worst:0,lost:0,lastTs:0,hzN:0,hz0:0,hz:0,gaps:[]};
     function fpsHud(){
       if(FPS.el && FPS.el.isConnected)return FPS.el;
       const existing=document.getElementById('fps-hud');
       if(existing)return (FPS.el=existing);
-      /* 放右下角：左上角是 HUD、右上角是小地图、左下角是 #tip 操作条，这里不挡任何读数。
-         z-index 必须高于 #v3-root(9999)，但要低于回放(10005)与设置(10010)，
-         否则会被游戏根容器盖住、或者反过来盖住设置面板。 */
+      /* 固定左上角紧凑条：避开顶部居中比分条与右下角状态栏；
+         z-index 高于 #v3-root(9999)，低于回放(10005)与设置(10010)。 */
       const d=document.createElement('div'); d.id='fps-hud';
-      d.style.cssText='position:fixed;right:14px;bottom:12px;z-index:10004;pointer-events:none;'+
-        'font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.2px;color:#E5E7EB;'+
-        'background:rgba(14,18,23,.88);border:1px solid #5A6675;border-radius:2px;padding:4px 10px;'+
-        'white-space:nowrap;text-shadow:0 1px 2px #000';
+      d.style.cssText='position:fixed;left:10px;top:8px;right:auto;bottom:auto;z-index:10004;pointer-events:none;'+
+        'font:600 11px/1.25 ui-monospace,Consolas,monospace;letter-spacing:.2px;color:#E5E7EB;'+
+        'background:rgba(14,18,23,.72);border:1px solid rgba(90,102,117,.55);border-radius:3px;'+
+        'padding:3px 8px;white-space:nowrap;text-shadow:0 1px 2px #000';
       (document.body||document.documentElement).appendChild(d);
       return (FPS.el=d);
     }
@@ -2441,7 +2444,7 @@
       if(_fpsChk)_fpsChk.checked=FPS.on;
       if(_fpsVal)_fpsVal.textContent=FPS.on?'开':'关';
       const e=fpsHud(); e.style.display=FPS.on?'block':'none';
-      FPS.w0=0;FPS.n=0;FPS.paint=0;FPS.worst=0;FPS.lost=0;FPS.lastTs=0;
+      FPS.w0=0;FPS.n=0;FPS.paint=0;FPS.worst=0;FPS.lost=0;FPS.lastTs=0;FPS.gaps.length=0;
       toast(FPS.on?'帧率仪表：开 · 按 F8 关闭':'帧率仪表：关 · 按 F8 开启');
     }
     /* rAF 频率 = 屏幕当前刷新率（限流只少画，不影响 rAF 频率），用来判「每帧预算」 */
@@ -2457,23 +2460,29 @@
       e.style.display='block';
       const gap=FPS.lastTs?ts-FPS.lastTs:0; FPS.lastTs=ts;
       FPS.n++; FPS.paint+=paintMs;
-      if(gap>FPS.worst)FPS.worst=gap;
-      const targetMs=FPS_CAP>0?(1000/FPS_CAP):(FPS.hz>0?(1000/FPS.hz):FRAME_MS);
-      if(gap>targetMs*1.5)FPS.lost++;
+      if(gap>0){
+        if(gap>FPS.worst)FPS.worst=gap;
+        FPS.gaps.push(gap);
+        if(FPS.gaps.length>120)FPS.gaps.shift();
+      }
       if(!FPS.w0)FPS.w0=ts;
       const win=ts-FPS.w0;
       if(win<500)return;
-      const fps=FPS.n*1000/win, paint=FPS.paint/Math.max(1,FPS.n), gapAvg=win/Math.max(1,FPS.n);
-      const load=Math.round(paint/Math.max(0.01,gapAvg)*100);
+      const fps=FPS.n*1000/win;
+      let lowFps=fps;
+      if(FPS.gaps.length>=20){
+        const sorted=FPS.gaps.slice().sort(function(a,b){return b-a;});
+        const topN=Math.max(1,Math.ceil(sorted.length*0.01));
+        let sumSlow=0;
+        for(let i=0;i<topN;i++)sumSlow+=sorted[i];
+        lowFps=1000/Math.max(0.1,sumSlow/topN);
+      }else if(FPS.worst>0){
+        lowFps=1000/Math.max(0.1,FPS.worst);
+      }
+      if(lowFps>fps)lowFps=fps;
       const col=fps>=55?'#7FE3A1':(fps>=35?'#F0C674':'#FF6B5E');
-      const sep='<span style="color:#6E8299"> · </span>';
-      e.innerHTML='<span style="font-size:16px;color:'+col+'">'+fps.toFixed(0)+'</span> FPS'+sep
-        +'绘 '+paint.toFixed(1)+'ms'+sep
-        +'间隔 '+gapAvg.toFixed(1)+'ms'+sep
-        +'最差 '+Math.round(FPS.worst)+'ms'+sep
-        +'掉 '+FPS.lost+sep
-        +'屏 '+FPS.hz+'Hz'+sep
-        +'主线程 '+load+'%';
+      const lowCol=lowFps>=55?'#7FE3A1':(lowFps>=35?'#F0C674':'#FF6B5E');
+      e.innerHTML='<span style="color:'+col+'">'+fps.toFixed(0)+'</span> FPS · <span style="color:'+lowCol+'">LOW '+lowFps.toFixed(0)+'</span>';
       FPS.w0=ts;FPS.n=0;FPS.paint=0;FPS.worst=0;FPS.lost=0;
     }
     function _snapPrevPos(){
@@ -3964,6 +3973,105 @@
         if(onWinSide)addStat(a,SC.win||15,null,0);
       }
     }
+    function _escHtml(s){
+      return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function _fmtDuration(sec){
+      const s=Math.max(0,Math.round(sec||0));
+      const m=Math.floor(s/60), r=s%60;
+      return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0');
+    }
+    function _endModeLabel(){
+      const st=G.modeState||{};
+      if(G.extMode==='control'){
+        const n=Math.max(1,Math.floor(G.agents.filter(a=>a&&!(a._ctrlBench||a._bench)).length/2));
+        return '热点争夺 '+n+'v'+n;
+      }
+      if(G.extMode==='demolition'){
+        const n=Math.max(1,Math.floor(G.agents.filter(a=>a&&!(a._ctrlBench||a._bench)).length/2));
+        return '爆破模式 '+n+'v'+n;
+      }
+      const map={escort:'护送 VIP',extract:'武装撤离',escape:'黑夜逃生',br:'失压大乱斗',boss:'头目模式',expedition:'深空探险'};
+      if(G.extMode)return map[G.extMode]||G.extMode;
+      if(G.bioMode)return '生化模式';
+      if(G.brawlMode)return '人鬼大战';
+      if(G.mode==='trio')return '盲鬼推理';
+      return '经典推理';
+    }
+    function _endMapLabel(){
+      const cm=(global.SKMaps&&typeof global.SKMaps.current==='function')?global.SKMaps.current():null;
+      return (cm&&(cm.name||cm.title))||(M&&M.name)||'返航号';
+    }
+    function _endDurationSec(){
+      const st=G.modeState||{};
+      if(G.extMode==='control'){
+        const c0=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.control)||{};
+        return Math.max(0,(c0.durSec||480)-(st.timeLeft||0));
+      }
+      if(G.extMode==='br'||G.extMode==='boss')return st.elapsed||G.playT||0;
+      if(G.bioMode||G.brawlMode)return G.brawlEndless?(G.brawlT||0):Math.max(0,(G.brawlDur||90)-(G.brawlT||0));
+      return G.playT||0;
+    }
+    function _endOutcomeKind(win){
+      const st=G.modeState||{};
+      if(G.extMode==='control'&&Math.floor(st.humScore||0)===Math.floor(st.aliScore||0))return 'draw';
+      if(G.extMode==='demolition'&&(st.blueScore|0)===(st.redScore|0))return 'draw';
+      if(G.spectMode||!G.me)return win?'win':'lose';
+      if(G.extMode==='boss'||G.extMode==='extract'||G.extMode==='br'||G.extMode==='expedition')return win?'win':'lose';
+      const meWon=G.me.alien?!win:!!win;
+      return meWon?'win':'lose';
+    }
+    function _renderEndHeader(win, why){
+      const card=document.querySelector('#end .card');
+      if(card)card.setAttribute('data-outcome',_endOutcomeKind(!!win));
+      const metaEl=document.getElementById('e-meta');
+      if(metaEl)metaEl.textContent=_endModeLabel()+' · '+_endMapLabel()+' · '+_fmtDuration(_endDurationSec());
+      const heroEl=document.getElementById('e-score-hero');
+      if(!heroEl)return;
+      const st=G.modeState||{};
+      if(G.extMode==='control'){
+        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">蓝队 <b>'+Math.floor(st.humScore||0)+'</b></span>'+
+          '<span class="end-sc-sep">:</span>'+
+          '<span class="end-sc-team end-sc-red"><b>'+Math.floor(st.aliScore||0)+'</b> 红队</span>';
+      }else if(G.extMode==='demolition'){
+        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">蓝队 <b>'+(st.blueScore|0)+'</b></span>'+
+          '<span class="end-sc-sep">:</span>'+
+          '<span class="end-sc-team end-sc-red"><b>'+(st.redScore|0)+'</b> 红队</span>';
+      }else if(G.extMode==='escort'){
+        let vip=null;
+        for(let i=0;i<G.agents.length;i++)if(G.agents[i]&&G.agents[i]._isVip){vip=G.agents[i];break;}
+        const hp=vip?Math.max(0,vip._extHp|0):0;
+        const hpMax=vip?Math.max(1,vip._extHpMax||4000):4000;
+        heroEl.innerHTML='<span class="end-sc-kpi end-sc-gold">巡检 '+Math.round((st.vipProg||0)*100)+'%</span>'+
+          '<span class="end-sc-sep">·</span><span class="end-sc-kpi">博士 '+hp+'/'+hpMax+'</span>';
+      }else if(G.bioMode){
+        const humAlive=G.agents.filter(a=>a&&!a.alien&&a.alive&&!a.downed).length;
+        const zomN=G.agents.filter(a=>a&&a.alien).length;
+        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">人类 <b>'+humAlive+'</b></span>'+
+          '<span class="end-sc-sep">:</span>'+
+          '<span class="end-sc-team end-sc-red"><b>'+zomN+'</b> 僵尸</span>';
+      }else if(G.brawlMode){
+        heroEl.innerHTML='<span class="end-sc-kpi end-sc-gold">总击倒 '+(G.brawlKills|0)+'</span>';
+      }else if(G.extMode==='extract'){
+        heroEl.innerHTML='<span class="end-sc-kpi end-sc-gold">撤离 '+(st.extractedCount|0)+' 人</span>';
+      }else if(G.extMode==='escape'){
+        heroEl.innerHTML='<span class="end-sc-kpi end-sc-gold">逃生 '+(st.escapedCount|0)+' 人 · 电闸 '+(st.breakersDone|0)+'/'+(st.breakerNeed||2)+'</span>';
+      }else if(G.extMode==='boss'){
+        const mobs=st.mobs||[];
+        let deadM=0;
+        for(let i=0;i<mobs.length;i++)if(mobs[i]&&!mobs[i].alive)deadM++;
+        heroEl.innerHTML='<span class="end-sc-kpi end-sc-gold">清除 '+deadM+'/'+mobs.length+'</span>';
+      }else if(G.extMode==='br'){
+        const alv=G.agents.filter(a=>a&&a.alive&&!a.downed).length;
+        heroEl.innerHTML='<span class="end-sc-kpi end-sc-gold">存活 '+alv+'/'+G.agents.length+'</span>';
+      }else{
+        const humAlive=G.agents.filter(a=>a&&!a.alien&&a.alive&&!a.downed).length;
+        const aliAlive=G.agents.filter(a=>a&&a.alien&&a.alive&&!a.downed).length;
+        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">人类存活 <b>'+humAlive+'</b></span>'+
+          '<span class="end-sc-sep">·</span>'+
+          '<span class="end-sc-team end-sc-red">内鬼存活 <b>'+aliAlive+'</b></span>';
+      }
+    }
     function renderScoreboard(){
       const host=document.getElementById('e-score');
       if(!host)return;
@@ -3978,16 +4086,10 @@
       const halfN=Math.ceil(list.length/2);
       const dmgTitleMin=(G.extMode||G.brawlMode)?100:3;
       const _miScore=G.extMode?_extImpl():null;
-      const tbl=document.createElement('table');
-      tbl.style.cssText='width:100%;border-collapse:collapse;font-size:11.5px;text-align:left';
-      tbl.innerHTML='<thead><tr style="color:#8EA0B5;border-bottom:1px solid #263244">'+
-        '<th style="padding:4px 6px">#</th><th>角色</th><th>阵营</th><th style="text-align:right">总分</th>'+
-        '<th style="text-align:center">K/D/A</th><th style="text-align:right">KD</th><th style="text-align:right">伤害</th>'+
-        '<th>关键数据</th><th>称号</th></tr></thead>';
-      const tb=document.createElement('tbody');
-      list.forEach((it,idx)=>{
+      const mvpAgent=(list.length&&list[0].st.score>0)?list[0].a:null;
+
+      const metaOf=(it,idx)=>{
         const a=it.a, st=it.st;
-        const kd=st.d>0?(st.k/st.d).toFixed(1):(st.k>0?(st.k.toFixed(1)):'0.0');
         let camp=G.bioMode
           ?(a._bioMother?'母体':(a._bioWasHero?'人类英雄':(a.alien?'僵尸':'人类')))
           :((G.extMode==='control'||G.extMode==='demolition')?(a.alien?'红队':'蓝队')
@@ -4000,15 +4102,12 @@
             :(G.extMode==='escort'?(a._isVip?'#FBBF24':(a.alien?'#FF6B61':'#5AA9FF'))
               :(a.alien?'#FF8A7A':'#9AA6B4')));
         const extras=[];
-        if(G.extMode){
-          const _mi=_extImpl();
-          if(_mi&&_mi.scoreMeta){
-            const _sm=_mi.scoreMeta(_extCtx(),a);
-            if(_sm){
-              if(_sm.camp)camp=_sm.camp;
-              if(_sm.campCol)campCol=_sm.campCol;
-              if(_sm.extra)extras.push(_sm.extra);
-            }
+        if(_miScore&&_miScore.scoreMeta){
+          const _sm=_miScore.scoreMeta(_extCtx(),a);
+          if(_sm){
+            if(_sm.camp)camp=_sm.camp;
+            if(_sm.campCol)campCol=_sm.campCol;
+            if(_sm.extra)extras.push(_sm.extra);
           }
         }
         if(st.infect)extras.push('感染'+st.infect);
@@ -4017,41 +4116,309 @@
         if(st.task)extras.push('任'+st.task);
         if(st.search)extras.push('搜'+st.search);
         if(st.voteOk)extras.push('中'+st.voteOk);
-        const badges=[];
-        if(idx===0&&st.score>0)badges.push('MVP');
+        let title='';
         if(_miScore&&_miScore.badgeFor){
           const mb=_miScore.badgeFor(_extCtx(),a,st,{idx,maxDmg,maxInf,maxRev,maxCr,maxSite,minD,halfN});
-          if(mb&&badges.indexOf(mb)<0)badges.push(mb);
+          if(mb&&mb!=='MVP')title=mb;
         }
-        if(!badges.length){
-          if(maxDmg>=dmgTitleMin&&st.dmg===maxDmg)badges.push('输出王');
-          else if(maxInf>=2&&st.infect===maxInf)badges.push('感染王');
-          else if(maxRev>=2&&st.revive===maxRev)badges.push('救世主');
-          else if(maxCr>=3&&st.crate===maxCr)badges.push('物资官');
-          else if(idx<halfN&&st.d===minD&&st.score>0)badges.push('不死鸟');
+        if(!title){
+          if(maxDmg>=dmgTitleMin&&st.dmg===maxDmg)title='输出王';
+          else if(maxInf>=2&&st.infect===maxInf)title='感染王';
+          else if(maxRev>=2&&st.revive===maxRev)title='救世主';
+          else if(maxCr>=3&&st.crate===maxCr)title='物资官';
+          else if(idx<halfN&&st.d===minD&&st.score>0)title='不死鸟';
         }
-        const tr=document.createElement('tr');
+        return {camp,campCol,extras,title};
+      };
+
+      const isDualTeam=(G.extMode==='control'||G.extMode==='demolition'||G.extMode==='escort'||G.extMode==='escape'||G.bioMode||G.brawlMode);
+      if(isDualTeam){
+        const teamA=list.filter(it=>!it.a.alien);
+        const teamB=list.filter(it=>!!it.a.alien);
+        const labelA=(G.extMode==='control'||G.extMode==='demolition')?'蓝队'
+          :(G.extMode==='escort'?'护卫方':(G.extMode==='escape'?'幸存者':'人类方'));
+        const labelB=(G.extMode==='control'||G.extMode==='demolition')?'红队'
+          :(G.extMode==='escort'?'伏击方':(G.extMode==='escape'?'猎手':(G.bioMode?'僵尸方':'内鬼方')));
+        const grid=document.createElement('div');
+        grid.className='end-dual-grid';
+        const buildTeamPanel=(teamList,label,cls)=>{
+          const box=document.createElement('div');
+          box.className='end-team-box '+cls;
+          const sumK=teamList.reduce((s,it)=>s+(it.st.k|0),0);
+          const sumScore=teamList.reduce((s,it)=>s+(it.st.score|0),0);
+          box.innerHTML='<div class="end-team-hdr"><span>'+label+'（'+teamList.length+'人）</span>'+
+            '<span class="end-team-stat">总击杀 '+sumK+' · 总分 '+sumScore+'</span></div>';
+          const tbl=document.createElement('table');
+          tbl.className='end-tbl';
+          /* 左右两栏严格保持相同从左到右列序：序号 → 成员 → 击杀 → 死/助 → 伤害 → 得分（严禁镜像） */
+          tbl.innerHTML='<thead><tr><th class="col-rank">#</th><th>成员</th><th class="col-r">击杀</th>'+
+            '<th class="col-c">死/助</th><th class="col-r">伤害</th><th class="col-r">得分</th></tr></thead>';
+          const tb=document.createElement('tbody');
+          teamList.forEach((it,tIdx)=>{
+            const a=it.a, st=it.st;
+            const gIdx=list.indexOf(it);
+            const m=metaOf(it,gIdx);
+            const isMe=(!G.spectMode&&a===G.me);
+            const isMvp=(a===mvpAgent);
+            const tr=document.createElement('tr');
+            if(isMe)tr.className='end-row-me';
+            else if(isMvp)tr.className='end-row-mvp';
+            const roleTag=(G.extMode==='escort'&&a._isVip)?' <span class="end-badge end-badge-title">博士</span>'
+              :(G.bioMode&&a._bioMother?' <span class="end-badge end-badge-title">母体</span>'
+                :(G.bioMode&&a._bioWasHero?' <span class="end-badge end-badge-title">英雄</span>':''));
+            const bHtml=(isMe?'<span class="end-badge end-badge-me">你</span>':'')+
+              (isMvp?'<span class="end-badge end-badge-mvp">MVP</span>':'')+
+              roleTag+
+              (m.title?'<span class="end-badge end-badge-title">'+_escHtml(m.title)+'</span>':'');
+            tr.innerHTML='<td class="col-rank">'+(tIdx+1)+'</td>'+
+              '<td class="col-name">'+_escHtml(tagName(a))+bHtml+'</td>'+
+              '<td class="col-r">'+(st.k|0)+'</td>'+
+              '<td class="col-c">'+(st.d|0)+'/'+(st.a|0)+'</td>'+
+              '<td class="col-r">'+(st.dmg|0)+'</td>'+
+              '<td class="col-r col-score">'+(st.score|0)+'</td>';
+            tb.appendChild(tr);
+          });
+          tbl.appendChild(tb);
+          box.appendChild(tbl);
+          return box;
+        };
+        grid.appendChild(buildTeamPanel(teamA,labelA,'team-a'));
+        grid.appendChild(buildTeamPanel(teamB,labelB,'team-b'));
+        host.appendChild(grid);
+        _renderPostReport(list, mvpAgent, metaOf, labelA, labelB);
+        return;
+      }
+
+      /* 经典推理 / 单阵营宽屏展板 */
+      const fateOf=a=>a.alive?(a.downed?'濒死':'存活')
+        :(a.deathCause==='vote'?'被驱逐':(a.deathCause==='knife'?'被刀击':
+          (a.deathCause==='shot'?'被枪击':(a.deathCause==='bled'?'天亮失血':'阵亡'))));
+      const box=document.createElement('div');
+      box.className='end-team-box';
+      const tbl=document.createElement('table');
+      tbl.className='end-tbl';
+      tbl.innerHTML='<thead><tr><th class="col-rank">#</th><th>成员</th><th>身份</th><th>状态</th>'+
+        '<th class="col-c">K/D/A</th><th class="col-r">伤害</th><th>关键贡献</th><th class="col-r">得分</th></tr></thead>';
+      const tb=document.createElement('tbody');
+      list.forEach((it,idx)=>{
+        const a=it.a, st=it.st;
+        const m=metaOf(it,idx);
         const isMe=(!G.spectMode&&a===G.me);
-        tr.style.cssText='border-bottom:1px solid rgba(42,54,72,.45);'+(isMe?'background:rgba(240,198,116,.12);font-weight:600':'');
-        tr.innerHTML='<td style="padding:4px 6px;color:#8EA0B5">'+(idx+1)+'</td>'+
-          '<td style="padding:4px 6px;white-space:nowrap">'+(isMe?'★ ':'')+tagName(a)+'</td>'+
-          '<td style="padding:4px 6px;color:'+campCol+';white-space:nowrap">'+camp+'</td>'+
-          '<td style="padding:4px 6px;text-align:right;color:#F0C674;font-weight:700">'+st.score+'</td>'+
-          '<td style="padding:4px 6px;text-align:center;white-space:nowrap">'+st.k+'/'+st.d+'/'+st.a+'</td>'+
-          '<td style="padding:4px 6px;text-align:right">'+kd+'</td>'+
-          '<td style="padding:4px 6px;text-align:right">'+(st.dmg||0)+'</td>'+
-          '<td style="padding:4px 6px;color:#9BA8B8;font-size:10.5px;white-space:nowrap">'+(extras.join(' · ')||'—')+'</td>'+
-          '<td style="padding:4px 6px;color:#D4A862;font-size:10.5px;white-space:nowrap">'+(badges.join('/')||'')+'</td>';
+        const isMvp=(a===mvpAgent);
+        const tr=document.createElement('tr');
+        if(isMe)tr.className='end-row-me';
+        else if(isMvp)tr.className='end-row-mvp';
+        const bHtml=(isMe?'<span class="end-badge end-badge-me">你</span>':'')+
+          (isMvp?'<span class="end-badge end-badge-mvp">MVP</span>':'')+
+          (m.title?'<span class="end-badge end-badge-title">'+_escHtml(m.title)+'</span>':'');
+        tr.innerHTML='<td class="col-rank">'+(idx+1)+'</td>'+
+          '<td class="col-name">'+_escHtml(tagName(a))+bHtml+'</td>'+
+          '<td style="color:'+m.campCol+';white-space:nowrap">'+_escHtml(m.camp)+'</td>'+
+          '<td style="color:'+(a.alive&&!a.downed?'#86EFAC':'#94A3B8')+';white-space:nowrap">'+fateOf(a)+'</td>'+
+          '<td class="col-c">'+(st.k|0)+'/'+(st.d|0)+'/'+(st.a|0)+'</td>'+
+          '<td class="col-r">'+(st.dmg|0)+'</td>'+
+          '<td class="col-extra">'+_escHtml(m.extras.join(' · ')||'—')+'</td>'+
+          '<td class="col-r col-score">'+(st.score|0)+'</td>';
         tb.appendChild(tr);
       });
       tbl.appendChild(tb);
-      host.appendChild(tbl);
+      box.appendChild(tbl);
+      host.appendChild(box);
+      _renderPostReport(list, mvpAgent, metaOf, '人类方', '内鬼方');
+    }
+    /* 下半区战后战报与复盘区（100% 读取本局真实统计与 G.events） */
+    function _renderPostReport(list, mvpAgent, metaOf, labelA, labelB){
+      const cmpEl=document.getElementById('e-team-cmp');
+      const cmpSub=document.getElementById('e-team-cmp-sub');
+      const myEl=document.getElementById('e-my-card');
+      const myRankTag=document.getElementById('e-my-rank-tag');
+      const mvpEl=document.getElementById('e-mvp-card');
+      const tlEl=document.getElementById('e-timeline');
+      if(!cmpEl||!myEl||!mvpEl||!tlEl)return;
+
+      const teamA=list.filter(it=>!it.a.alien);
+      const teamB=list.filter(it=>!!it.a.alien);
+      const sumOf=(arr,fn)=>arr.reduce((s,it)=>s+(fn(it)||0),0);
+      const stMode=G.modeState||{};
+      let objLbl='目标贡献', objA=0, objB=0;
+      if(G.extMode==='control'){
+        objLbl='热点占点分'; objA=Math.floor(stMode.humScore||0); objB=Math.floor(stMode.aliScore||0);
+      }else if(G.extMode==='demolition'){
+        objLbl='回合胜场'; objA=stMode.blueScore|0; objB=stMode.redScore|0;
+      }else if(G.extMode==='escort'){
+        objLbl='巡检进度%'; objA=Math.round((stMode.vipProg||0)*100); objB=Math.max(0,100-objA);
+      }else{
+        objA=sumOf(teamA,it=>(it.a._siteScore|0)+(it.st.task|0)+(it.st.revive|0)+(it.st.crate|0)+(it.st.voteOk|0));
+        objB=sumOf(teamB,it=>(it.a._siteScore|0)+(it.st.sab|0)+(it.st.infect|0));
+      }
+      const kA=sumOf(teamA,it=>it.st.k|0), kB=sumOf(teamB,it=>it.st.k|0);
+      const dA=sumOf(teamA,it=>it.st.dmg|0), dB=sumOf(teamB,it=>it.st.dmg|0);
+      const scA=sumOf(teamA,it=>it.st.score|0), scB=sumOf(teamB,it=>it.st.score|0);
+      if(cmpSub)cmpSub.textContent=labelA+' vs '+labelB;
+      const cmpRows=[
+        {lbl:objLbl, a:objA, b:objB},
+        {lbl:'总击杀', a:kA, b:kB},
+        {lbl:'总伤害', a:dA, b:dB},
+        {lbl:'总得分', a:scA, b:scB}
+      ];
+      cmpEl.innerHTML=cmpRows.map(r=>{
+        const tot=Math.max(0,r.a)+Math.max(0,r.b);
+        const pa=tot>0?Math.round(Math.max(0,r.a)*100/tot):50;
+        const pb=100-pa;
+        return '<div class="end-cmp-row">'+
+          '<span class="end-cmp-val-a">'+r.a+'</span>'+
+          '<div class="end-cmp-mid"><span class="end-cmp-lbl">'+_escHtml(r.lbl)+'</span>'+
+          '<div class="end-cmp-bar"><div class="end-cmp-fill-a" style="width:'+pa+'%"></div>'+
+          '<div class="end-cmp-fill-b" style="width:'+pb+'%"></div></div></div>'+
+          '<span class="end-cmp-val-b">'+r.b+'</span></div>';
+      }).join('');
+
+      /* 我的战报 */
+      let myIdx=list.findIndex(it=>!G.spectMode&&it.a===G.me);
+      const isSpectFocus=(myIdx<0);
+      if(myIdx<0)myIdx=0;
+      const myIt=list[myIdx];
+      if(myIt){
+        const a=myIt.a, st=myIt.st, m=metaOf(myIt,myIdx);
+        const myTeam=a.alien?teamB:teamA;
+        const myTeamDmg=sumOf(myTeam,it=>it.st.dmg|0);
+        const dmgShare=myTeamDmg>0?Math.round((st.dmg||0)*100/myTeamDmg):0;
+        const myObj=(a._siteScore|0)+(st.task|0)+(st.revive|0)+(st.crate|0)+(st.infect|0)+(st.sab|0)+(st.voteOk|0);
+        const kdStr=(st.k|0)+' / '+(st.d|0);
+        if(myRankTag)myRankTag.textContent=(isSpectFocus?'观战焦点 · ':'')+_escHtml(tagName(a))+' · 第 '+(myIdx+1)+'/'+list.length+' 名';
+        const medals=[];
+        if(a===mvpAgent)medals.push('本局 MVP');
+        if(m.title)medals.push(m.title);
+        if(dmgShare>=25&&(st.dmg|0)>0)medals.push('火力核心 '+dmgShare+'%');
+        if((st.d|0)===0&&(st.score|0)>0)medals.push('零阵亡');
+        if((st.revive|0)>=2)medals.push('战场救护');
+        const medalHtml=medals.length
+          ? medals.map(x=>'<span class="end-medal">'+_escHtml(x)+'</span>').join('')
+          : '<span class="end-medal end-medal-muted">常规出勤</span>';
+        myEl.innerHTML='<div class="end-my-grid">'+
+          '<div class="end-kpi gold"><span>排名</span><b>#'+(myIdx+1)+'/'+list.length+'</b></div>'+
+          '<div class="end-kpi"><span>K / D</span><b>'+kdStr+'</b></div>'+
+          '<div class="end-kpi"><span>总伤害</span><b>'+(st.dmg|0)+'</b></div>'+
+          '<div class="end-kpi"><span>目标贡献</span><b>'+myObj+'</b></div>'+
+          '<div class="end-kpi"><span>全队伤害占比</span><b>'+dmgShare+'%</b></div>'+
+          '</div><div class="end-medals">'+medalHtml+'</div>';
+      }else{
+        myEl.innerHTML='<div class="end-tl-empty">暂无个人战绩数据</div>';
+      }
+
+      /* MVP 焦点卡 */
+      const mvpIt=(mvpAgent&&list.find(it=>it.a===mvpAgent))||list[0];
+      if(mvpIt){
+        const a=mvpIt.a, st=mvpIt.st, m=metaOf(mvpIt,list.indexOf(mvpIt));
+        const avaCol=a.color||m.campCol||'#E0B66E';
+        const numTxt=(a.i!=null)?('#'+(a.i+1)):'M';
+        const extraTxt=m.extras.length?(' · '+m.extras.join(' / ')):'';
+        mvpEl.innerHTML='<div class="end-mvp-ava" style="background:'+_escHtml(avaCol)+'">'+_escHtml(numTxt)+'</div>'+
+          '<div class="end-mvp-info">'+
+          '<div class="end-mvp-name"><span>'+_escHtml(tagName(a))+'</span>'+
+          '<span class="end-badge end-badge-mvp">MVP</span>'+
+          '<span class="end-badge end-badge-title" style="color:'+m.campCol+'">'+_escHtml(m.camp)+'</span>'+
+          (m.title?'<span class="end-badge end-badge-title">'+_escHtml(m.title)+'</span>':'')+
+          '</div>'+
+          '<div class="end-mvp-stats">'+
+          '<span>得分<b>'+(st.score|0)+'</b></span>'+
+          '<span>K/D/A<b>'+(st.k|0)+'/'+(st.d|0)+'/'+(st.a|0)+'</b></span>'+
+          '<span>伤害<b>'+(st.dmg|0)+'</b></span>'+
+          (extraTxt?'<span>'+_escHtml(extraTxt)+'</span>':'')+
+          '</div></div>';
+      }else{
+        mvpEl.innerHTML='<div class="end-tl-empty">暂无 MVP 数据</div>';
+      }
+
+      /* 本局关键事件流（点击可跳转复盘并高亮） */
+      tlEl.innerHTML='';
+      const rawEvs=Array.isArray(G.events)?G.events:[];
+      const keyItems=[];
+      const streakByActor={};
+      let firstKillDone=false;
+      for(let i=0;i<rawEvs.length;i++){
+        const ev=rawEvs[i];
+        if(!ev||!ev.kind)continue;
+        const k=ev.kind;
+        const actor=ev.actor!=null&&G.agents[ev.actor]?G.agents[ev.actor]:null;
+        const victim=ev.victim!=null&&G.agents[ev.victim]?G.agents[ev.victim]:null;
+        const tStr=(typeof ev.t==='number'&&isFinite(ev.t))?_fmtDuration(ev.t):(ev.night?('第'+ev.night+'夜'):'—');
+        let tag='', cls='', txt='';
+        if(k==='kill'||k==='knife'||k==='shoot'){
+          if(ev.victim!=null)streakByActor[ev.victim]=0;
+          if(ev.actor!=null){
+            streakByActor[ev.actor]=(streakByActor[ev.actor]||0)+1;
+            const sk=streakByActor[ev.actor];
+            if(!firstKillDone){
+              firstKillDone=true; tag='首杀'; cls='streak';
+            }else if(sk>=2){
+              tag=sk===2?'双杀':(sk===3?'三杀':(sk+'连杀')); cls='streak';
+            }else{
+              tag='击杀'; cls='kill';
+            }
+          }else{
+            tag='阵亡'; cls='kill';
+          }
+          const rm=ev.room?(roomNameById(ev.room)||ev.room):'';
+          txt=(actor?tagName(actor):'环境')+' 击倒 '+(victim?tagName(victim):'目标')+(rm?(' · '+rm):'');
+        }else if(k==='hot_rotate'){
+          tag='热点'; cls='obj';
+          txt='热点轮换至 '+(ev.room?(roomNameById(ev.room)||ev.room):('#'+(ev.idx|0)));
+        }else if(k==='demolition_round'){
+          tag='回合'; cls='obj';
+          txt='第 '+(ev.round|0)+' 回合 '+(ev.winner==='blue'?'蓝队':'红队')+'胜（'+(ev.blue|0)+':'+(ev.red|0)+'）';
+        }else if(k==='escape_breaker'){
+          tag='电闸'; cls='obj';
+          txt='应急电闸启动（'+(ev.done|0)+'/'+(ev.need||2)+'）';
+        }else if(k==='escape_exit'||k==='extract'){
+          tag='撤离'; cls='obj';
+          txt=(actor?tagName(actor):'成员')+' 成功撤离';
+        }else if(k==='exile'){
+          tag='放逐'; cls='kill';
+          const tg=ev.target>=0&&G.agents[ev.target]?G.agents[ev.target]:null;
+          txt=tg?(tagName(tg)+' 被会议放逐'):'本轮会议无人被放逐';
+        }else if(k==='revive'){
+          tag='救治'; cls='obj';
+          txt=(actor?tagName(actor):'无人机')+' 救起 '+(victim?tagName(victim):'队友');
+        }else if(k==='game_end'){
+          tag='终局'; cls='streak';
+          txt=String(ev.why||'对局结束');
+        }else{
+          continue;
+        }
+        keyItems.push({tStr,tag,cls,txt,ev});
+      }
+      const shown=keyItems.slice(-40);
+      if(!shown.length){
+        tlEl.innerHTML='<div class="end-tl-empty">本局暂无关键事件记录</div>';
+      }else{
+        shown.forEach(item=>{
+          const btn=document.createElement('button');
+          btn.type='button';
+          btn.className='end-tl-item';
+          btn.innerHTML='<span class="end-tl-t">'+_escHtml(item.tStr)+'</span>'+
+            '<span class="end-tl-tag '+item.cls+'">'+_escHtml(item.tag)+'</span>'+
+            '<span class="end-tl-txt">'+_escHtml(item.txt)+'</span>';
+          btn.onclick=()=>{
+            tlEl.querySelectorAll('.end-tl-item.active').forEach(el=>el.classList.remove('active'));
+            btn.classList.add('active');
+            if(global.SKReplay){
+              global.SKReplay.open(replayData());
+              if(typeof global.SKReplay.seek==='function'){
+                const pt=item.ev.pt!=null?item.ev.pt:(typeof item.ev.t==='number'?item.ev.t:null);
+                if(pt!=null)global.SKReplay.seek(pt, item.ev.room||undefined, item.ev.x, item.ev.y);
+              }
+            }
+          };
+          tlEl.appendChild(btn);
+        });
+      }
     }
     function renderEndTables(){
       renderScoreboard();
-      const ids=document.getElementById('e-ids'), vs=document.getElementById('e-votes'), scBox=document.getElementById('e-score');
+      const ids=document.getElementById('e-ids'), vs=document.getElementById('e-votes'), extraWrap=document.getElementById('e-deduct-extra');
       /* 2026-12-23 文案分模式收口：身份 / 投票两块是社交推理（经典局 / 盲鬼局）专属；
-         非推理模式优先读模式 endMeta，隐藏身份与投票块并将纵向空间让给战绩单 */
+         非推理模式优先读模式 endMeta，隐藏身份与投票块并将全部纵向空间让给双栏战绩表 */
       const _miEnd=G.extMode?_extImpl():null;
       const _endMeta=(_miEnd&&_miEnd.endMeta)?_miEnd.endMeta(_extCtx(),!!G.overWin,G.overWhy):null;
       const socialClassic = _endMeta ? (!_endMeta.hideIdentity && !_endMeta.hideVotes) : (!G.extMode && !G.brawlMode && !G.bioMode);
@@ -4063,7 +4430,7 @@
         if (blk) blk.style.display = show ? '' : 'none';
       };
       hideBlk(ids, showIds); hideBlk(vs, showVotes);
-      if (scBox) scBox.style.maxHeight = (!showIds && !showVotes) ? '58vh' : '260px';
+      if (extraWrap) extraWrap.style.display = (showIds || showVotes) ? '' : 'none';
       if (!showIds && !showVotes) {
         if (ids) ids.innerHTML = '';
         if (vs) vs.innerHTML = '';
@@ -4218,6 +4585,7 @@
       if(!G.simMode)syncDevUi();
       document.getElementById('e-t').textContent=modeEndTitle(!!win);
       document.getElementById('e-s').textContent=modeEndSummary(!!win,why);
+      if(!G.simMode)_renderEndHeader(!!win,why);
       if(win)SND.win(); else SND.lose();
       finalizeScores(!!win);
       if(!G.simMode)renderEndTables();          /* 批量模拟不碰 DOM */
@@ -6356,6 +6724,8 @@
       if(G&&G.drag!=null)releaseDrag();
     };
     document.getElementById('e-r').onclick=()=>{newGame();};
+    const eLobby=document.getElementById('e-lobby');
+    if(eLobby)eLobby.onclick=()=>exitToMenu();
     document.getElementById('e-rep').onclick=()=>{
       if(global.SKReplay)global.SKReplay.open(replayData());
     };
