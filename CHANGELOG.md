@@ -3,12 +3,21 @@
 > **架构节点**（2026-11-04 · 按根 `ARCHITECTURE.md` 贴标）：本文件属 **第 3 层 T3 验收层 · 增量台账**；`flag: F`。
 > 每条批次固定三段：**本批改动 → 读数变化 → 下一批立项依据（用户裁定后填）**。台账只记录「改了什么 → 读数怎么变」，不写「某读数 > 0 算通过」；历史条目只标注不删除。
 
-本文件记录《新返航录》正式版的所有可见变更。版本口径：**返航录V3.5**。
+本文件记录《新返航录》正式版的所有可见变更。版本口径：**返航录V3.6**。
 格式参考 Keep a Changelog；日期使用本地时间（Asia/Shanghai）。
 
 > **分卷（2026-11-13）**：本文件只保留**最新 6 批 + 索引**；2026-11 其余批次 → `docs/changelog-history-2026-11.md`；
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
+
+## [返航录V3.6 · 版本号升级与全端（网页 / Windows EXE / Android APK）重新发布] — 2026-12-29
+
+- **本批改动**：
+  1. **版本号统一升至 返航录V3.6（3.6.0）**：`package.json` `version: 3.6.0` / `gameVersion: 返航录V3.6` / `description`；`js/config/version.js` `version: '返航录V3.6'`、`build: '2026-12-29'`；`index.html` 标题 `V3.6`、meta 描述与 `data-version`；`js/main.js` 版本回退值；`CHANGELOG.md` 版本口径同步（T3 C8 三处一致）。Windows 绿色 EXE 内嵌解压目录同步变为 `%LOCALAPPDATA%\\ReturnLog\\v3.6.0`，避免旧 `v3.5.0` 目录已存在导致老用户复用旧缓存文件。
+  2. **Android 安装包版本升级与重打包**（`android/AndroidManifest.xml`、`android/build.cmd`）：`versionCode` 5 → **6**，`versionName` 规范为 **3.6.0**（原本地改动写为 `V3.5` 且沿用旧标签，现统一为 `3.6.0`），同步修正 `build.cmd` `aapt2 link` 参数；`tools/build-apk-assets.cjs` 保留排除 `assets/fx/_raw/` 与 `assets/ui/_raw/` 白名单瘦身。APK 与 EXE 均从当前 V3.6 源码重新同步打包。
+  3. **下载分发链路收口**：`functions/download/[file].js` 白名单新增 `ReturnLog.exe`（此前已上传 R2 与 Release，但线上 `/download/ReturnLog.exe` 因函数未上线而返回 404），补齐 `onRequestHead`（修复此前 HEAD 请求绕过 `onRequestGet` 落到 HTML 兜底返回假 200 的问题），R2 边缘缓存 TTL 调整为 300s 与响应头 `max-age=300` 一致；新双端安装包上传 GitHub Release `returnlog-v3.6` 与 R2 `returnlog-assets`（`ReturnLog.apk` / `ReturnLog.exe`），公网 Pages 站点重新部署。
+- **读数变化**（2026-12-29 · 实跑）：版本真源 C8 三处一致（`返航录V3.6`），打包产物包内 `version.js` / APK badging `versionCode=6, versionName=3.6.0` 实测核对（详见本批发布校验记录）。未直接推送本地分歧 dev main。
+- **下一批立项依据**：后续打包流水线建议把 `tools/ship.cjs` 中硬编码的旧 `APK_TAG = 'returnlog-v3'` 与 EXE 上传纳入同一版本参数（读取 `package.json` 自动生成 tag `returnlog-v<major>.<minor>`），并同步覆盖 R2 分发桶与 `/download/` 函数白名单校验。
 
 ## [未发布 · 生化顶部 VS 栏让位：加分/击杀提示胶囊自动下移不重叠] — 2026-12-28
 
