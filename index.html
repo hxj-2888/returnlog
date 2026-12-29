@@ -88,21 +88,28 @@
       height:min(70vh,720px)}
   }
 
-  /* 设置面板 / 竖屏提示（硬边工业钢+暗铜金） */
-  #settings{position:fixed;inset:0;z-index:10010;display:flex;align-items:center;justify-content:center;
-    background:rgba(5,7,10,.88)}
-  #settings.hide{display:none}
-  #settings .sc{position:relative;background:linear-gradient(rgba(14,18,24,.86),rgba(10,13,18,.94)),url('assets/ui/panel-steel-bg.webp') repeat;
-    background-size:auto,256px 256px;border:1px solid #5C4321;border-radius:2px;padding:22px 26px;
-    min-width:min(420px,90vw);max-height:92dvh;overflow-y:auto;box-sizing:border-box;
-    color:#E5E7EB;font-family:system-ui,"Microsoft YaHei",sans-serif;
-    box-shadow:0 16px 48px rgba(0,0,0,.78)}
-  #settings .sc::before{content:"";display:block;height:10px;margin:-22px -26px 14px;
+  /* 设置面板：100% 真全屏视口布局（顶/中/底三段式） */
+  #settings{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;
+    border-radius:0;clip-path:none;box-sizing:border-box;z-index:10010;display:flex;align-items:stretch;justify-content:stretch;
+    background:#0A0E14}
+  #settings.hide,#settings[hidden]{display:none !important}
+  #settings .sc{position:relative;width:100%;height:100%;min-width:0;max-width:none;max-height:none;margin:0;padding:0;
+    display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
+    background:linear-gradient(rgba(14,18,24,.92),rgba(10,13,18,.98)),url('assets/ui/panel-steel-bg.webp') repeat;
+    background-size:auto,256px 256px;border:none;border-radius:0;clip-path:none;box-shadow:none;
+    color:#E5E7EB;font-family:system-ui,"Microsoft YaHei",sans-serif}
+  #settings .sc::before{content:"";display:block;flex:0 0 auto;height:8px;margin:0;
     background:url('assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid #5C4321}
-  #settings h2{margin:0 0 4px;font-size:16px;font-weight:500;color:#E5E7EB}
-  #settings .ss{color:#9CA3AF;font-size:12px;margin-bottom:16px}
-  #settings .sr{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #2B333E;font-size:13px}
-  #settings .sr span{width:72px;flex:0 0 72px;white-space:nowrap;color:#9CA3AF}
+  #settings .set-head{flex:0 0 auto;padding:16px clamp(16px,3vw,40px) 12px;border-bottom:1px solid #2B333E;
+    background:rgba(8,11,16,.72);box-sizing:border-box}
+  #settings h2{margin:0 0 4px;font-size:18px;font-weight:600;color:#E5E7EB;letter-spacing:1px}
+  #settings .ss{color:#9CA3AF;font-size:12px;margin:0}
+  #settings .set-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+    padding:20px clamp(16px,3vw,40px);box-sizing:border-box}
+  #settings .set-body-inner{width:100%;max-width:760px;margin:0 auto}
+  #settings .sr{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #2B333E;font-size:13px}
+  #settings .sr:first-child{border-top:none}
+  #settings .sr span{width:76px;flex:0 0 76px;white-space:nowrap;color:#9CA3AF}
   /* 内置意见反馈工单面板 */
   #feedback{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;
     background:rgba(5,7,10,.88)}
@@ -134,7 +141,8 @@
   #feedback .fhp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}
   #settings .sr input{flex:1;accent-color:#E2AE55}
   #settings .sr b{width:34px;text-align:right;color:#E0B66E;font-weight:500;font-variant-numeric:tabular-nums}
-  #settings .sbtns{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+  #settings .sbtns{flex:0 0 auto;margin:0;padding:14px clamp(16px,3vw,40px);border-top:1px solid #2B333E;
+    background:rgba(8,11,16,.92);display:flex;gap:10px;flex-wrap:wrap;box-sizing:border-box}
   #settings button{background:#151A22;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;
     padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
   #settings button:hover{background:#1E2530;border-color:#B88B4A}
@@ -158,7 +166,9 @@
 
   /* 手机竖屏 / 窄屏设置与复盘适配 */
   @media (orientation:portrait), (max-width:680px){
-    #settings .sc{min-width:0;width:min(420px,92vw);padding:18px 18px}
+    #settings .set-head{padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px}
+    #settings .set-body{padding:14px 16px}
+    #settings .sbtns{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
     #replay .rp-card{padding:14px 14px;width:96vw;max-height:92dvh}
     .rp-bar{flex-wrap:wrap;gap:8px}
   }
@@ -168,12 +178,12 @@
 </style>
 </head>
 <body>
-<!-- 真实资产预加载幕（静态飞船封面 + 底部硬边工业信息条，Tier 1 核心资源就绪后立即淡出） -->
+<!-- 极简实景资源预加载条（Tier 1 核心资源就绪后自动淡出，直接落地「返航号」大厅） -->
 <div id="boot-loader" aria-live="polite">
   <div class="boot-vignette"></div>
-  <div class="boot-box">
-    <div class="boot-kicker">RETURN LOG · DECK INITIALIZATION</div>
-    <div class="boot-title">正在同步「返航号」船体与船员档案</div>
+  <div class="boot-card">
+    <div class="boot-kicker">RETURN LOG · <span data-version>返航录V3.6</span></div>
+    <h2 class="boot-title">新返航录</h2>
     <div class="boot-track"><i id="boot-bar"></i></div>
     <div class="boot-meta">
       <span id="boot-stage">加载甲板结构与机械舱门…</span>
@@ -187,6 +197,8 @@
   <div id="stage-wrap">
     <canvas id="lobby-canvas"></canvas>
   </div>
+  <!-- 跨舰换乘隧道轻暗幕过渡层（~250ms） -->
+  <div id="lobby-tunnel-fade" class="tunnel-fade" aria-hidden="true"></div>
 
   <!-- 极简硬边边缘 HUD -->
   <div class="hud-layer">
@@ -251,13 +263,12 @@
           <li data-guide-step="holo"><i></i><span>点击全息沙盘瞬移或开启游览</span></li>
         </ul>
         <div class="guide-acts">
-          <button type="button" id="lobby-guide-train">1 分钟实战训练</button>
-          <button type="button" id="lobby-guide-tour">全船游览</button>
+          <button type="button" id="lobby-guide-tour">开启全船导览</button>
         </div>
       </div>
     </div>
 
-    <div class="hud-walk-hint">WASD / 点击地面走动 · E 交互 · H 回会议室</div>
+    <div class="hud-walk-hint">WASD / 点击地面走动 · E 交互/门禁 · M 舰船迷你图 · H 回会议室</div>
 
     <div class="hud-bottom-center">
       <div class="interact-tip" id="lobby-interact-tip" hidden>按 E 交互</div>
@@ -275,140 +286,6 @@
             </div>
             <p class="dlg-text" id="lobby-dlg-text"></p>
             <div class="dlg-acts" id="lobby-dlg-acts"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 1. 出征配置抽屉（直连 main.js 原生 mode / role / 时长 / 视野契约） -->
-      <div class="pop-frame" id="lobby-pop-config" hidden>
-        <div class="pop-inner">
-          <div class="pop-head">
-            <strong>对局模式与身份配置</strong>
-            <button type="button" class="pop-close" data-close-drawer>收起 [ESC]</button>
-          </div>
-          <div class="modebar" id="home-mode-groups">
-            <button type="button" class="mode sel" data-mode-group="social">
-              <b>社会推理</b><span>经典局 / 盲鬼局 · 15 人</span>
-            </button>
-            <button type="button" class="mode" data-mode-group="arcade">
-              <b>生化娱乐</b><span>生化感染爆发 · 15 人</span>
-            </button>
-            <button type="button" class="mode" data-mode-group="tactical">
-              <b>硬核战术</b><span>肉鸽 / 守卫 / 热点 / 护送 / 爆破</span>
-            </button>
-          </div>
-          <div id="home-mode">
-            <div class="modebar" data-group-panel="social">
-              <button type="button" class="mode sel" data-mode="trio">
-                <b>经 典 局</b><span>15 人 · 3 内鬼 · 互相认脸</span>
-              </button>
-              <button type="button" class="mode" data-mode="classic">
-                <b>盲 鬼 局</b><span>15 人 · 4 内鬼 · 互不相识</span>
-              </button>
-              <button type="button" class="mode mode-dev" data-mode="online" aria-disabled="true">
-                <b>联 机 模 式<i class="dev-pill">开发中</i></b><span>多人实时联机 · 筹备中</span>
-              </button>
-            </div>
-            <div id="home-brawl-dur" data-group-panel="arcade" hidden>
-              <div class="modebar">
-                <button type="button" class="mode sel" data-arcade-rule="bio" data-mode="bio">
-                  <b>生 化 模 式</b><span>15 人 · 10s 爆发 3 僵尸 · 终极人类</span>
-                </button>
-              </div>
-              <div class="modecap" id="home-brawl-dur-cap">生 化 模 式 · 存 活 时 长</div>
-              <div class="modebar modebar-4">
-                <button type="button" class="mode" data-brawl-dur="90"><b>90 秒</b><span>速战</span></button>
-                <button type="button" class="mode sel" data-brawl-dur="120"><b>120 秒</b><span>标准</span></button>
-                <button type="button" class="mode" data-brawl-dur="150"><b>150 秒</b><span>持久</span></button>
-                <button type="button" class="mode" data-brawl-dur="0"><b>无尽守卫</b><span>极限存活</span></button>
-              </div>
-              <div class="modecap">视 野 模 式</div>
-              <div class="modebar">
-                <button type="button" class="mode sel" data-brawl-fog="0"><b>明亮版</b><span>全图透视</span></button>
-                <button type="button" class="mode" data-brawl-fog="1"><b>正常版</b><span>经典视野</span></button>
-                <button type="button" class="mode" data-brawl-fog="2"><b>迷雾版</b><span>全船断电</span></button>
-              </div>
-            </div>
-            <div id="home-tactical-panel" data-group-panel="tactical" hidden>
-              <div class="modebar modebar-ext">
-                <button type="button" class="mode sel" data-mode="expedition">
-                  <b>探险模式</b><span>多幕飞船探索：暗舱搜刮构筑、断电突围与深空首领终战</span>
-                </button>
-                <button type="button" class="mode" data-mode="brawl">
-                  <b>人类守卫核心</b><span>守卫飞船核心 · 抵御波次内鬼进攻</span>
-                </button>
-                <button type="button" class="mode" data-mode="control">
-                  <b>热点争夺</b><span>4 个热点轮换 · 蓝红 5v5 / 6v6 / 7v7 · 先拿 150 分</span>
-                </button>
-                <button type="button" class="mode" data-mode="escort">
-                  <b>护送 VIP</b><span>4000 血博士环线巡检 · 200 治疗盾 · 手雷破盾与 ADS 博弈</span>
-                </button>
-                <button type="button" class="mode" data-mode="demolition">
-                  <b>爆破模式</b><span>5v5 / 6v6 / 7v7 攻防单命 · 安放/拆除 C4 · 先胜 4 局</span>
-                </button>
-              </div>
-              <!-- 竞技对抗（热点争夺 / 爆破）队伍规模：仅这两个模式显示，其余模式隐藏 -->
-              <div id="home-team-size" hidden>
-                <div class="modecap" id="home-team-size-cap">竞 技 对 抗 · 队 伍 规 模</div>
-                <div class="modebar modebar-3">
-                  <button type="button" class="mode" data-team-size="5" aria-pressed="false"><b>5 v 5</b><span>紧凑小队</span></button>
-                  <button type="button" class="mode" data-team-size="6" aria-pressed="false"><b>6 v 6</b><span>标准对抗</span></button>
-                  <button type="button" class="mode sel" data-team-size="7" aria-pressed="true"><b>7 v 7</b><span>满编战场 · 默认</span></button>
-                </div>
-              </div>
-              <div id="home-core-dur" hidden>
-                <div class="modecap">人 类 守 卫 核 心 · 守 卫 时 长</div>
-                <div class="modebar modebar-4">
-                  <button type="button" class="mode" data-core-dur="60"><b>60 秒</b><span>速战</span></button>
-                  <button type="button" class="mode sel" data-core-dur="90"><b>90 秒</b><span>标准</span></button>
-                  <button type="button" class="mode" data-core-dur="120"><b>120 秒</b><span>持久</span></button>
-                  <button type="button" class="mode" data-core-dur="0"><b>无尽守卫</b><span>极限存活</span></button>
-                </div>
-              </div>
-              <div id="home-ext-vis">
-                <div class="modecap" id="home-ext-vis-cap">战 术 视 野</div>
-                <div class="modebar">
-                  <button type="button" class="mode sel" data-ext-vis="1"><b>正常版</b><span>经典视野</span></button>
-                  <button type="button" class="mode" data-ext-vis="2"><b>迷雾版</b><span>全船断电</span></button>
-                  <button type="button" class="mode" data-ext-vis="0"><b>明亮版</b><span>全图透视</span></button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="rolecap">选 择 阵 营 身 份</div>
-          <div class="roles" id="home-roles">
-            <button type="button" class="role sel" data-role="human">
-              <i class="dot"></i>
-              <span><b>人 类</b><span>做任务推维修进度 · 搜尸取证 · 会议投票</span></span>
-              <span class="where">26 个任务点</span>
-            </button>
-            <button type="button" class="role" data-role="alien">
-              <i class="dot"></i>
-              <span><b>内 鬼</b><span>出刀 · 钻管道 · 破坏舱室 · 伪装发言</span></span>
-              <span class="where">10 个管道口</span>
-            </button>
-          </div>
-
-          <!-- AI 难度自由组合（紧凑两行工业风分段按钮，与设置面板共用同一存储键） -->
-          <div class="ai-diff-panel" id="home-ai-diff">
-            <div class="ai-diff-row">
-              <span class="ai-diff-lbl">敌方 AI</span>
-              <div class="ai-diff-seg" data-ai-diff-group="enemy" role="group" aria-label="敌方 AI 难度">
-                <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
-                <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
-                <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
-              </div>
-            </div>
-            <div class="ai-diff-row">
-              <span class="ai-diff-lbl">友方 AI</span>
-              <div class="ai-diff-seg" data-ai-diff-group="ally" role="group" aria-label="友方 AI 难度">
-                <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
-                <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
-                <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
-              </div>
-            </div>
-            <div class="ai-diff-note">射速与血量伤害三档平等；仅调反应、转身与准度</div>
           </div>
         </div>
       </div>
@@ -470,18 +347,6 @@
         </div>
       </div>
 
-      <!-- 底部唯一常驻切角控制台 -->
-      <div class="dock-frame">
-        <div class="dock-bar">
-          <button type="button" class="mode-trigger" id="lobby-mode-trigger" aria-expanded="false" title="当前选择摘要 · 走近圆桌旁船员对话可挑模式与配置">
-            <span class="cat" id="lobby-drawer-cat">社会推理</span>
-            <span class="sep">/</span>
-            <span class="sub" id="lobby-drawer-sub">经典局 · 人类</span>
-          </button>
-          <button type="button" class="cta-go" id="home-go" disabled>正在加载…</button>
-        </div>
-      </div>
-
       <div class="load" id="home-load" aria-live="polite">
         <div class="lbar"><i id="home-load-bar"></i></div>
         <span id="home-load-txt">准备加载素材…</span>
@@ -489,10 +354,45 @@
       </div>
     </div>
 
+    <!-- 右下角独立出击控制台（脱离底部居中黄条，保留 #home-go 与 #btn-go 契约） -->
+    <div class="hud-launch-dock" id="lobby-launch-dock">
+      <button type="button" class="launch-modes-btn" id="lobby-mode-trigger" data-lobby-action="allmodes" aria-expanded="false" title="打开全部模式指令台">
+        <span class="launch-modes-lbl">全部模式</span>
+        <span class="launch-modes-sub" id="lobby-drawer-sub">经典局 · 人类</span>
+      </button>
+      <button type="button" class="launch-cta" id="home-go" data-btn-id="btn-go" disabled>正在加载…</button>
+    </div>
+
+    <!-- M 键 11 舱室舰船迷你图（5 大功能终端导引，支持瞬移 / 自动寻路） -->
+    <div class="minimap-ov" id="lobby-minimap" role="dialog" aria-modal="true" aria-label="舰船导览迷你图" hidden>
+      <div class="minimap-panel">
+        <div class="minimap-head">
+          <div class="minimap-title">
+            <strong>返航号 · 11 舱室导览图</strong>
+            <span id="minimap-hover-tip">悬停舱室查看功能终端，点击舱室前往</span>
+          </div>
+          <div class="minimap-acts">
+            <button type="button" class="mm-mode-btn sel" data-mm-mode="tp">一键瞬移</button>
+            <button type="button" class="mm-mode-btn" data-mm-mode="walk">自动寻路</button>
+            <button type="button" class="mm-close-btn" id="minimap-close">关闭 [M]</button>
+          </div>
+        </div>
+        <div class="minimap-canvas-wrap">
+          <canvas id="lobby-minimap-canvas" width="760" height="520"></canvas>
+        </div>
+        <div class="minimap-legend">
+          <span><i class="lg-dot lg-term"></i>功能终端：医疗(教程) · 监控(回放) · 军械(战术) · 娱乐(名单) · 气闸(登船)</span>
+          <span><i class="lg-dot lg-me"></i>当前位置</span>
+        </div>
+      </div>
+    </div>
+
     <div class="lobby-toast" id="lobby-toast" role="status" aria-live="polite"></div>
 
     <!-- 兼容桥接节点（供 main.js / home.js / replay.js 静默绑定，不占视觉） -->
     <div hidden aria-hidden="true">
+      <button type="button" id="btn-go"></button>
+      <span id="lobby-drawer-cat">社会推理</span>
       <button type="button" id="btn-settings"></button>
       <button type="button" id="btn-feedback"></button>
       <a id="home-replay"></a>
@@ -503,20 +403,249 @@
       <div id="home-note"></div>
     </div>
   </div>
+
+  <!-- 全屏两栏战术指令台（#pick 直接子节点，脱离 .hud-bottom-center 避免 transform 包含块位移） -->
+  <div class="cfg-overlay" id="lobby-pop-config" role="dialog" aria-modal="true" aria-label="战术出征 · 全部模式" hidden>
+    <div class="cfg-shell">
+      <header class="cfg-header">
+        <div class="cfg-head-left">
+          <button type="button" class="cfg-back" data-close-drawer>← 返回大厅 [ESC]</button>
+          <div class="cfg-title">
+            <strong>战术出征 · 全部模式</strong>
+            <span>RETURN LOG · TACTICAL DEPLOYMENT</span>
+          </div>
+        </div>
+        <div class="cfg-head-right" id="cfg-header-status">
+          <span class="cfg-tag" id="cfg-cur-mode-tag">经典局</span>
+          <span class="cfg-tag cfg-tag-map" id="cfg-cur-map-tag">返航号</span>
+        </div>
+      </header>
+
+      <div class="cfg-body">
+        <!-- 左栏（65%）：分组平铺全部模式大卡 -->
+        <section class="cfg-left" aria-label="全部模式列表">
+          <div class="cfg-group-nav" id="home-mode-groups">
+            <button type="button" class="cfg-grp-btn sel" data-mode-group="social">
+              <b>社会推理</b><span>2 模式</span>
+            </button>
+            <button type="button" class="cfg-grp-btn" data-mode-group="arcade">
+              <b>生化娱乐</b><span>1 模式</span>
+            </button>
+            <button type="button" class="cfg-grp-btn" data-mode-group="tactical">
+              <b>硬核战术</b><span>5 模式</span>
+            </button>
+          </div>
+
+          <div id="home-mode" class="cfg-catalog">
+            <div class="cfg-group-sec" data-cfg-sec="social">
+              <div class="cfg-sec-head">
+                <h3>社会推理</h3>
+                <span>15 人社交博弈 · 搜证会议推理</span>
+              </div>
+              <div class="modebar cfg-grid" data-group-panel="social">
+                <button type="button" class="mode cfg-card sel" data-mode="trio">
+                  <div class="cfg-card-top"><em class="cfg-badge">推理</em><i class="cfg-pop">15人</i></div>
+                  <b>经典局</b>
+                  <span>3 名内鬼互相认脸 · 维修推进度或搜证投票驱逐</span>
+                </button>
+                <button type="button" class="mode cfg-card" data-mode="classic">
+                  <div class="cfg-card-top"><em class="cfg-badge">推理</em><i class="cfg-pop">15人</i></div>
+                  <b>盲鬼局</b>
+                  <span>4 名内鬼互不相识 · 全员猜疑链极限博弈</span>
+                </button>
+                <button type="button" class="mode cfg-card mode-dev" data-mode="online" aria-disabled="true">
+                  <div class="cfg-card-top"><em class="cfg-badge">联机</em><i class="dev-pill">开发中</i></div>
+                  <b>联机模式</b>
+                  <span>多人实时联机对战 · 筹备中</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="cfg-group-sec" data-cfg-sec="arcade">
+              <div class="cfg-sec-head">
+                <h3>生化娱乐</h3>
+                <span>感染爆发 · 商城强化 · 终极英雄</span>
+              </div>
+              <div class="modebar cfg-grid" data-group-panel="arcade">
+                <button type="button" class="mode cfg-card" data-arcade-rule="bio" data-mode="bio">
+                  <div class="cfg-card-top"><em class="cfg-badge cfg-badge-warn">生化</em><i class="cfg-pop">15人</i></div>
+                  <b>生化模式</b>
+                  <span>10s 爆发 3 僵尸 · 积分强化与终极人类英雄</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="cfg-group-sec" data-cfg-sec="tactical">
+              <div class="cfg-sec-head">
+                <h3>硬核战术</h3>
+                <span>PVE 探险 · 核心守卫 · 对称竞技 · 护送爆破</span>
+              </div>
+              <div class="modebar cfg-grid" data-group-panel="tactical">
+                <button type="button" class="mode cfg-card" data-mode="expedition">
+                  <div class="cfg-card-top"><em class="cfg-badge">PVE</em><i class="cfg-pop">单人多幕</i></div>
+                  <b>探险模式</b>
+                  <span>暗舱搜刮构筑遗物 · 断电突围与深空首领终战</span>
+                </button>
+                <button type="button" class="mode cfg-card" data-mode="brawl">
+                  <div class="cfg-card-top"><em class="cfg-badge cfg-badge-danger">守卫</em><i class="cfg-pop">3v12</i></div>
+                  <b>人类守卫核心</b>
+                  <span>死守飞船中央核心 · 抵御无限复活波次内鬼进攻</span>
+                </button>
+                <button type="button" class="mode cfg-card" data-mode="control">
+                  <div class="cfg-card-top"><em class="cfg-badge cfg-badge-tac">竞技</em><i class="cfg-pop">5v5~7v7</i></div>
+                  <b>热点争夺</b>
+                  <span>4 个热点轮换控点 · 纯枪战先拿 150 分获胜</span>
+                </button>
+                <button type="button" class="mode cfg-card" data-mode="escort">
+                  <div class="cfg-card-top"><em class="cfg-badge">护航</em><i class="cfg-pop">11v4</i></div>
+                  <b>护送 VIP</b>
+                  <span>4000 血博士环线巡检 · 200 治疗盾与 ADS 博弈</span>
+                </button>
+                <button type="button" class="mode cfg-card" data-mode="demolition">
+                  <div class="cfg-card-top"><em class="cfg-badge cfg-badge-warn">攻防</em><i class="cfg-pop">5v5~7v7</i></div>
+                  <b>爆破模式</b>
+                  <span>单命 BO7 回合制 · 安放/拆除 C4 先胜 4 局</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右栏（35%）：地图选择 + 实时任务简报 + 动态参数 + 固定出击键 -->
+        <aside class="cfg-right" aria-label="出征配置与简报">
+          <div class="cfg-map-box">
+            <div class="cfg-subcap">出征地图 · DEPLOYMENT MAP</div>
+            <div class="cfg-map-grid" id="cfg-map-list">
+              <button type="button" class="cfg-map-card sel" data-map-id="map1" aria-pressed="true">
+                <div class="cfg-map-top"><span>MAP 01</span><em>实景</em></div>
+                <b>返航号</b>
+                <small>11 舱室星舰 · 标准布局</small>
+              </button>
+              <button type="button" class="cfg-map-card" data-map-id="map2" aria-pressed="false">
+                <div class="cfg-map-top"><span>MAP 02</span><em>预览</em></div>
+                <b>同心圆环站</b>
+                <small>三环四向中继站 · 结构版</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="cfg-right-scroll">
+            <div class="cfg-brief">
+              <div class="cfg-brief-head">
+                <strong id="cfg-brief-title">经典局</strong>
+                <span class="cfg-brief-badge" id="cfg-brief-badge">社会推理 · 15 人</span>
+              </div>
+              <p class="cfg-brief-desc" id="cfg-brief-desc">15 名船员同船行动，3 名内鬼互相认脸。人类通过维修任务推进返航进度或搜证投票驱逐内鬼，内鬼通过隐蔽猎杀与破坏瓦解船员。</p>
+            </div>
+
+            <!-- 生化专属参数（仅生化模式显示） -->
+            <div id="home-brawl-dur" class="cfg-param-box" hidden>
+              <div class="modecap" id="home-brawl-dur-cap">生 化 模 式 · 存 活 时 长</div>
+              <div class="modebar modebar-4">
+                <button type="button" class="mode" data-brawl-dur="90"><b>90 秒</b><span>速战</span></button>
+                <button type="button" class="mode sel" data-brawl-dur="120"><b>120 秒</b><span>标准</span></button>
+                <button type="button" class="mode" data-brawl-dur="150"><b>150 秒</b><span>持久</span></button>
+                <button type="button" class="mode" data-brawl-dur="0"><b>无尽守卫</b><span>极限存活</span></button>
+              </div>
+              <div class="modecap">视 野 模 式</div>
+              <div class="modebar modebar-3">
+                <button type="button" class="mode sel" data-brawl-fog="0"><b>明亮版</b><span>全图透视</span></button>
+                <button type="button" class="mode" data-brawl-fog="1"><b>正常版</b><span>经典视野</span></button>
+                <button type="button" class="mode" data-brawl-fog="2"><b>迷雾版</b><span>全船断电</span></button>
+              </div>
+            </div>
+
+            <!-- 硬核战术专属参数（仅硬核战术分组显示，兼容 home.js 动态挂载 #home-ctrl-loadout） -->
+            <div id="home-tactical-panel" class="cfg-param-box" hidden>
+              <div id="home-team-size" hidden>
+                <div class="modecap" id="home-team-size-cap">竞 技 对 抗 · 队 伍 规 模</div>
+                <div class="modebar modebar-3">
+                  <button type="button" class="mode" data-team-size="5" aria-pressed="false"><b>5 v 5</b><span>紧凑小队</span></button>
+                  <button type="button" class="mode" data-team-size="6" aria-pressed="false"><b>6 v 6</b><span>标准对抗</span></button>
+                  <button type="button" class="mode sel" data-team-size="7" aria-pressed="true"><b>7 v 7</b><span>满编 · 默认</span></button>
+                </div>
+              </div>
+              <div id="home-core-dur" hidden>
+                <div class="modecap">人 类 守 卫 核 心 · 守 卫 时 长</div>
+                <div class="modebar modebar-4">
+                  <button type="button" class="mode" data-core-dur="60"><b>60 秒</b><span>速战</span></button>
+                  <button type="button" class="mode sel" data-core-dur="90"><b>90 秒</b><span>标准</span></button>
+                  <button type="button" class="mode" data-core-dur="120"><b>120 秒</b><span>持久</span></button>
+                  <button type="button" class="mode" data-core-dur="0"><b>无尽守卫</b><span>极限存活</span></button>
+                </div>
+              </div>
+              <div id="home-ext-vis">
+                <div class="modecap" id="home-ext-vis-cap">战 术 视 野</div>
+                <div class="modebar modebar-3">
+                  <button type="button" class="mode sel" data-ext-vis="1"><b>正常版</b><span>经典视野</span></button>
+                  <button type="button" class="mode" data-ext-vis="2"><b>迷雾版</b><span>全船断电</span></button>
+                  <button type="button" class="mode" data-ext-vis="0"><b>明亮版</b><span>全图透视</span></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="cfg-block">
+              <div class="rolecap">选 择 阵 营 身 份</div>
+              <div class="roles" id="home-roles">
+                <button type="button" class="role sel" data-role="human">
+                  <i class="dot"></i>
+                  <span><b>人 类</b><span>做任务推维修进度 · 搜尸取证 · 会议投票</span></span>
+                  <span class="where">26 个任务点</span>
+                </button>
+                <button type="button" class="role" data-role="alien">
+                  <i class="dot"></i>
+                  <span><b>内 鬼</b><span>出刀 · 钻管道 · 破坏舱室 · 伪装发言</span></span>
+                  <span class="where">10 个管道口</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="ai-diff-panel" id="home-ai-diff">
+              <div class="ai-diff-row">
+                <span class="ai-diff-lbl">敌方 AI</span>
+                <div class="ai-diff-seg" data-ai-diff-group="enemy" role="group" aria-label="敌方 AI 难度">
+                  <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
+                  <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
+                  <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
+                </div>
+              </div>
+              <div class="ai-diff-row">
+                <span class="ai-diff-lbl">友方 AI</span>
+                <div class="ai-diff-seg" data-ai-diff-group="ally" role="group" aria-label="友方 AI 难度">
+                  <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
+                  <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
+                  <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
+                </div>
+              </div>
+              <div class="ai-diff-note">射速与血量伤害三档平等；仅调反应、转身与准度</div>
+            </div>
+          </div>
+
+          <footer class="cfg-footer">
+            <button type="button" class="cfg-launch-btn" id="cfg-launch-btn">立 即 出 击</button>
+          </footer>
+        </aside>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="settings" class="hide"><div class="sc">
-  <h2>设置</h2><div class="ss">音量、显示与对局控制 · 自动保存在本机</div>
-  <div class="sr"><span>音乐开关</span><input id="set-music-on" type="checkbox" checked><b id="set-music-on-v">开</b></div>
-  <div class="sr"><span>音乐音量</span><input id="set-music" type="range" min="0" max="100" step="1" value="35"><b id="set-music-v">35</b></div>
-  <div class="sr"><span>音效开关</span><input id="set-sfx-on" type="checkbox" checked><b id="set-sfx-on-v">开</b></div>
-  <div class="sr"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
-  <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox"><b id="set-fps-v">关</b></div>
-  <div class="sr"><span>帧率上限</span><select id="set-fps-cap" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
-  <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
-  <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="click">鼠标点击式</option><option value="wasd">WASD 移动 + 鼠标瞄准</option></select><b id="set-control-mode-v">点击</b></div>
-  <div class="sr sr-ai"><span>敌方 AI</span><div class="set-ai-seg" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-enemy-v">中</b></div>
-  <div class="sr sr-ai"><span>友方 AI</span><div class="set-ai-seg" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-ally-v">中</b></div>
+  <div class="set-head">
+    <h2>设置</h2><div class="ss">音量、显示与对局控制 · 自动保存在本机</div>
+  </div>
+  <div class="set-body"><div class="set-body-inner">
+    <div class="sr"><span>音乐开关</span><input id="set-music-on" type="checkbox" checked><b id="set-music-on-v">开</b></div>
+    <div class="sr"><span>音乐音量</span><input id="set-music" type="range" min="0" max="100" step="1" value="35"><b id="set-music-v">35</b></div>
+    <div class="sr"><span>音效开关</span><input id="set-sfx-on" type="checkbox" checked><b id="set-sfx-on-v">开</b></div>
+    <div class="sr"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
+    <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox"><b id="set-fps-v">关</b></div>
+    <div class="sr"><span>帧率上限</span><select id="set-fps-cap" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
+    <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
+    <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="click">鼠标点击式</option><option value="wasd">WASD 移动 + 鼠标瞄准</option></select><b id="set-control-mode-v">点击</b></div>
+    <div class="sr sr-ai"><span>敌方 AI</span><div class="set-ai-seg" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-enemy-v">中</b></div>
+    <div class="sr sr-ai"><span>友方 AI</span><div class="set-ai-seg" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-ally-v">中</b></div>
+  </div></div>
   <div class="sbtns">
     <button class="p" id="set-close">关闭</button>
     <button id="set-pause">暂停游戏</button>
@@ -652,6 +781,8 @@
 <script src="js/engine/pbr-light.js?v=20261229a"></script>
 <script src="js/view/hud.js?v=20261229a"></script>
 <script src="js/view/player-cd-rings.js?v=20261229a"></script>
+<script src="js/view/render-world-bg.js?v=20261229a"></script>
+<script src="js/view/render-fx.js?v=20261229a"></script>
 <script src="js/view/render.js?v=20261229c"></script>
 <script src="js/ui/mobile.js?v=20261229a"></script>
 <script src="js/modes/registry.js?v=20261229a"></script>

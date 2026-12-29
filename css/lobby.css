@@ -8,7 +8,7 @@
  *   · 全屏仅 #home-go 一处使用高饱和行动强调色（--cta-accent）
  * ============================================================= */
 
-/* 登船选图与真实资产预加载简报页（全屏双栏硬边工业风，复用仓库金属底纹资产） */
+/* 极简实景资源预加载条（Tier 1 核心资源就绪后立即自动淡出进大厅） */
 #boot-loader {
   position: fixed;
   inset: 0;
@@ -22,10 +22,10 @@
     max(16px, env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
   overflow: hidden;
-  background: radial-gradient(circle at 50% 24%, #141C29 0%, #090D14 58%, #05070B 100%);
+  background: radial-gradient(circle at 50% 42%, #131B28 0%, #090D14 58%, #05070B 100%);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  transition: opacity 0.28s ease;
+  transition: opacity 0.24s ease;
 }
 #boot-loader.done {
   opacity: 0;
@@ -36,270 +36,36 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at center, rgba(7, 10, 15, 0) 42%, rgba(4, 6, 10, 0.72) 100%),
-    linear-gradient(180deg, rgba(8, 12, 18, 0.26) 0%, rgba(8, 12, 18, 0.62) 100%);
+  background: radial-gradient(ellipse at center, rgba(7, 10, 15, 0) 40%, rgba(4, 6, 10, 0.78) 100%);
 }
-#boot-loader .boot-shell {
+#boot-loader .boot-card {
   position: relative;
   z-index: 2;
-  width: min(1280px, 94vw);
-  max-height: min(760px, 90dvh);
-  display: flex;
-  flex-direction: column;
+  width: min(440px, 90vw);
+  padding: 20px 24px 18px;
   background: linear-gradient(rgba(14, 18, 25, 0.92), rgba(9, 12, 18, 0.96)), url('../assets/ui/panel-steel-bg.webp') repeat;
   background-size: auto, 256px 256px;
   border: 1px solid var(--bronze-dark);
   border-top: 2px solid var(--bronze-bright);
   box-shadow: var(--shadow-panel);
-  overflow: hidden;
-}
-#boot-loader .boot-shell::before {
-  content: "";
-  display: block;
-  height: 6px;
-  flex-shrink: 0;
-  background: url('../assets/ui/frame-bronze-bar.webp') center / cover no-repeat;
-  border-bottom: 1px solid var(--bronze-dark);
-}
-#boot-loader .boot-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 22px 12px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: rgba(8, 11, 16, 0.65);
 }
 #boot-loader .boot-kicker {
   font-size: 10px;
   letter-spacing: 2.2px;
   color: var(--bronze-bright);
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   font-family: var(--font-mono);
 }
 #boot-loader .boot-title {
-  margin: 0;
-  font-size: 18px;
+  margin: 0 0 14px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: 1px;
-  color: var(--text-primary);
-}
-#boot-loader .boot-ver {
-  padding: 4px 10px;
-  font-size: 11px;
-  font-family: var(--font-mono);
-  letter-spacing: 1px;
-  color: var(--bronze-bright);
-  background: rgba(184, 139, 74, 0.12);
-  border: 1px solid var(--border-mid);
-  white-space: nowrap;
-}
-#boot-loader .boot-main {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
-  gap: 18px;
-  padding: 18px 22px 20px;
-  overflow: hidden;
-}
-#boot-loader .boot-maps {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  min-height: 0;
-}
-#boot-loader .boot-map-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  padding: 0;
-  margin: 0;
-  min-height: 0;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-  background: rgba(12, 16, 23, 0.88);
-  border: 1px solid var(--steel-dark);
-  transition: border-color 120ms ease, transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
-  overflow: hidden;
-}
-#boot-loader .boot-map-card:hover {
-  border-color: var(--border-active);
-  background: rgba(17, 23, 32, 0.94);
-  transform: translateY(-2px);
-}
-#boot-loader .boot-map-card:focus-visible {
-  outline: 2px solid var(--bronze-bright);
-  outline-offset: -2px;
-}
-#boot-loader .boot-map-card:active {
-  transform: translateY(0);
-}
-#boot-loader .boot-map-card.is-active {
-  border-color: var(--bronze-bright);
-  box-shadow: 0 0 0 1px rgba(224, 182, 110, 0.42), inset 0 0 24px rgba(84, 152, 224, 0.12);
-  background: rgba(18, 24, 34, 0.98);
-}
-#boot-loader .boot-map-thumb {
-  position: relative;
-  flex: 1;
-  min-height: 220px;
-  overflow: hidden;
-  border-bottom: 1px solid var(--border-subtle);
-}
-#boot-loader .boot-thumb-m1 {
-  background: linear-gradient(145deg, #1b2533 0%, #0e141d 55%, #19202a 100%);
-}
-#boot-loader .boot-thumb-m2 {
-  background: linear-gradient(145deg, #162434 0%, #0d1622 55%, #1a2230 100%);
-}
-#boot-loader .boot-map-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  filter: brightness(0.86) contrast(1.04);
-  transition: transform 120ms ease, filter 120ms ease;
-}
-#boot-loader .boot-map-card:hover .boot-map-thumb img,
-#boot-loader .boot-map-card.is-active .boot-map-thumb img {
-  transform: scale(1.03);
-  filter: brightness(0.98) contrast(1.06);
-}
-#boot-loader .boot-map-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 4px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  color: var(--cta-ink);
-  background: var(--bronze-bright);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity 120ms ease, transform 120ms ease;
-  pointer-events: none;
-}
-#boot-loader .boot-map-card.is-active .boot-map-badge {
-  opacity: 1;
-  transform: translateY(0);
-}
-#boot-loader .boot-map-info {
-  padding: 13px 14px 14px;
-  background: rgba(10, 14, 20, 0.92);
-}
-#boot-loader .boot-map-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-#boot-loader .boot-map-code {
-  font-size: 10px;
-  font-family: var(--font-mono);
-  letter-spacing: 1.4px;
-  color: var(--bronze-bright);
-}
-#boot-loader .boot-map-name {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-#boot-loader .boot-map-tags {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-#boot-loader .boot-brief {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  min-height: 0;
-  padding: 16px;
-  background: rgba(10, 14, 20, 0.84);
-  border: 1px solid var(--border-subtle);
-  border-left: 2px solid var(--bronze-mid);
-}
-#boot-loader .boot-sec-kicker {
-  font-size: 10px;
-  font-family: var(--font-mono);
-  letter-spacing: 1.8px;
-  color: var(--bronze-bright);
-  margin-bottom: 4px;
-}
-#boot-loader .boot-topo-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 6px;
-}
-#boot-loader .boot-topo-desc {
-  margin: 0 0 12px;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-}
-#boot-loader .boot-topo-specs {
-  margin: 0;
-  display: grid;
-  gap: 6px;
-}
-#boot-loader .boot-topo-specs > div {
-  display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
-  gap: 8px;
-  padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(154, 166, 180, 0.12);
-  font-size: 11.5px;
-  line-height: 1.4;
-}
-#boot-loader .boot-topo-specs dt {
-  color: var(--bronze-bright);
-  font-weight: 600;
-}
-#boot-loader .boot-topo-specs dd {
-  margin: 0;
-  color: var(--text-primary);
-}
-#boot-loader .boot-progress {
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-#boot-loader .boot-packs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 10px;
-}
-#boot-loader .boot-pack {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 7px;
-  font-size: 10.5px;
-  font-family: var(--font-mono);
-  color: var(--text-secondary);
-  background: rgba(21, 26, 34, 0.9);
-  border: 1px solid var(--steel-dark);
-}
-#boot-loader .boot-pack b {
-  color: var(--bronze-bright);
-  font-weight: 600;
-}
-#boot-loader .boot-pack.is-done {
-  border-color: var(--border-mid);
+  letter-spacing: 3px;
   color: var(--text-primary);
 }
 #boot-loader .boot-track {
   width: 100%;
-  height: 6px;
+  height: 5px;
   background: var(--steel-dark);
   overflow: hidden;
   margin-bottom: 8px;
@@ -309,7 +75,7 @@
   width: 0%;
   height: 100%;
   background: linear-gradient(90deg, var(--bronze-mid), var(--cta-accent));
-  transition: width 0.14s linear;
+  transition: width 0.12s linear;
 }
 #boot-loader .boot-meta {
   display: flex;
@@ -325,98 +91,13 @@
   font-weight: 700;
 }
 #boot-loader .boot-tip {
-  margin-top: 8px;
+  margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 11px;
   line-height: 1.45;
   color: var(--text-muted);
   letter-spacing: 0.2px;
-}
-#boot-loader .boot-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
-}
-#boot-loader .boot-enter {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 16px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: var(--text-muted);
-  background: rgba(34, 41, 52, 0.9);
-  border: 1px solid var(--steel-dark);
-  cursor: not-allowed;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
-}
-#boot-loader .boot-enter:not(:disabled) {
-  color: var(--cta-ink);
-  background: var(--cta-accent);
-  border-color: var(--bronze-bright);
-  box-shadow: 0 0 18px var(--cta-glow);
-  cursor: pointer;
-}
-#boot-loader .boot-enter:not(:disabled):hover {
-  background: #ecc06f;
-  transform: translateY(-1px);
-}
-#boot-loader .boot-enter:not(:disabled):active {
-  transform: translateY(0);
-}
-#boot-loader .boot-auto {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  user-select: none;
-}
-#boot-loader .boot-auto input {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-  accent-color: var(--cta-accent);
-  cursor: pointer;
-}
-@media (max-width: 900px) {
-  #boot-loader {
-    align-items: flex-start;
-    overflow-y: auto;
-  }
-  #boot-loader .boot-shell {
-    width: 100%;
-    max-height: none;
-    overflow: visible;
-  }
-  #boot-loader .boot-header {
-    padding: 12px 14px 10px;
-  }
-  #boot-loader .boot-title {
-    font-size: 15.5px;
-  }
-  #boot-loader .boot-main {
-    grid-template-columns: 1fr;
-    gap: 14px;
-    padding: 14px;
-    overflow: visible;
-  }
-  #boot-loader .boot-maps {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  #boot-loader .boot-map-thumb {
-    min-height: 132px;
-    max-height: 168px;
-  }
-  #boot-loader .boot-brief {
-    padding: 14px;
-  }
 }
 
 #pick {
@@ -457,6 +138,48 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* 跨舰换乘隧道轻暗幕过渡（~250ms）与空间铭牌 */
+#pick .tunnel-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  background: #06090E;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 125ms ease-in-out;
+}
+#pick .tunnel-fade.active {
+  opacity: 0.92;
+}
+#pick .tunnel-tag {
+  position: fixed;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: #E6F7FF;
+  background: rgba(8, 15, 24, 0.90);
+  border: 1px solid rgba(92, 225, 230, 0.65);
+  border-left: 3px solid var(--cta-accent);
+  box-shadow: 0 4px 16px rgba(4, 8, 14, 0.78), 0 0 12px rgba(92, 225, 230, 0.18);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+#pick .tunnel-tag.show {
+  opacity: 1;
+}
+#pick .tunnel-tag:hover {
+  border-color: var(--cta-accent);
+  background: rgba(14, 24, 38, 0.96);
+  color: #FFF4DC;
 }
 
 /* ---------------- 极简边缘 HUD 层 ---------------- */
@@ -812,7 +535,7 @@
   color: #E8EDF4;
   background: rgba(11, 15, 22, 0.92);
   border: 1px solid rgba(212, 168, 98, 0.58);
-  border-image: url('../assets/ui/bubble-bark-9slice.webp') 28 fill / 14px stretch;
+  border-image: url('../assets/ui/bubble-bark-9slice.webp') 22 / 11px stretch;
   clip-path: var(--clip-tag-l);
   box-shadow: 0 4px 14px rgba(4, 6, 10, 0.72);
   pointer-events: none;

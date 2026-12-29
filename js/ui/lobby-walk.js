@@ -137,6 +137,44 @@
   var HOLO = { x: 53.0, y: 32.98, r: 2.52 };
   var SPAWN = G.nearestFree(53.0, 38.4);
 
+  /* 双舰大厅空间预设（圆桌全息沙盘 / 出生点 / 跨舰换乘隧道安全空位 / 圆桌 NPC 安全落位） */
+  var LOBBY_MAP_PRESETS = {
+    map1: {
+      holo: { x: 53.0, y: 32.98, r: 2.52 },
+      spawn: [53.0, 38.4],
+      tunnel: { x: 63.6, y: 33.0, exitX: 61.2, exitY: 33.0, nextMapId: 'map2', targetName: '同心圆环站' },
+      seats: {
+        social:       { pos: [57.8, 28.2], waypoints: [[57.8, 28.2], [59.4, 29.8], [56.8, 27.8], [59.2, 28.2]] },
+        tactical_pvp: { pos: [57.8, 37.6], waypoints: [[57.8, 37.6], [59.4, 34.4], [59.2, 37.8], [56.8, 38.0]] },
+        expedition:   { pos: [48.2, 37.6], waypoints: [[48.2, 37.6], [46.8, 34.4], [47.2, 38.0], [49.2, 38.0]] },
+        core_bio:     { pos: [48.2, 28.2], waypoints: [[48.2, 28.2], [46.8, 29.8], [49.2, 27.8], [47.2, 28.2]] }
+      }
+    },
+    map2: {
+      holo: { x: 30.0, y: 30.0, r: 1.48 },
+      spawn: [30.0, 34.2],
+      tunnel: { x: 34.0, y: 28.2, exitX: 32.0, exitY: 28.8, nextMapId: 'map1', targetName: '返航号' },
+      seats: {
+        social:       { pos: [31.5, 25.8], waypoints: [[31.5, 25.8], [32.0, 26.0], [30.6, 25.6]] },
+        tactical_pvp: { pos: [33.8, 31.8], waypoints: [[33.8, 31.8], [34.0, 30.8], [33.2, 32.0]] },
+        expedition:   { pos: [26.2, 31.8], waypoints: [[26.2, 31.8], [25.8, 30.8], [26.8, 32.0]] },
+        core_bio:     { pos: [26.2, 28.2], waypoints: [[26.2, 28.2], [25.8, 29.2], [26.8, 28.0]] }
+      }
+    }
+  };
+  function currentMapId() {
+    if (M && M.id) return M.id;
+    var cur = (global.SKMaps && typeof global.SKMaps.current === 'function') ? global.SKMaps.current() : null;
+    return (cur && cur.id) || 'map1';
+  }
+  function getActivePreset(mapId) {
+    return LOBBY_MAP_PRESETS[mapId || currentMapId()] || LOBBY_MAP_PRESETS.map1;
+  }
+  function getActiveTunnel() {
+    var p = getActivePreset();
+    return p ? p.tunnel : null;
+  }
+
   /* 初始化 4 名剧情 NPC 的动态行走状态（走 A* 路径避开所有椅子与圆桌掩体） */
   SEATS.forEach(function (s, idx) {
     var p0 = G.nearestFree(s.pos[0], s.pos[1]);
@@ -202,10 +240,14 @@
     hoverRoomId: null,
     hoverSeatId: null,
     hoverTermId: null,
+    hoverTunnel: false,
     nearPrompt: null,
     activeSeatId: 'social',
     keys: {},
     toastTimer: 0,
+    tunnelBusy: false,
+    tunnelCooldownUntil: 0,
+    pendingTunnelTransfer: false,
     dlg: null,       /* { kind:'npc'|'tour', seatId, idx, fullText, shown, timer } */
     flow: null,      /* NPC 实时对话选模式状态：{ seatId, mode, qIdx } */
     tour: null,      /* { active, idx, guidePath, lastRoom } */
@@ -249,144 +291,36 @@
     }
   }
 
-  /* ---------------- Tier 1 核心资源预加载（驱动 #boot-loader 选图、分包进度与登船控制） ---------------- */
+  /* ---------------- Tier 1 核心资源预加载（极简进度条，100% 后立即自动淡出进大厅） ---------------- */
   var BOOT_TIPS = [
     '返航号档案 · 全船共 11 间连通舱室，善用监控室与配电室视野掌控局势',
     '操作提示 · 在大厅可按 WASD 或点击地面自由走动，按 E 与船员或终端交互',
-    '战术提示 · 爆破模式开局 6 秒准备期内可按 Z/X/C/V 快速采购枪械与投掷物',
+    '跨舰换乘 · 中央圆桌旁设有实体跨舰隧道，走近即可直达「同心圆环站」',
     '航行日志 · 遇到断电警报时，优先结伴前往配电室合闸并留意走廊盲区',
     '武器贴士 · 3/4/5 键可切换高爆雷、燃烧弹与烟雾弹，按住左键蓄力远投',
     '舰桥简报 · 点击中央全息沙盘可瞬移至任意舱室，或开启全船导览巡检'
   ];
-  var BOOT_MAP_BRIEFS = {
-    map1: {
-      name: '返航号 · 标准科研运输舰',
-      desc: '三层纵深舱室以南北双主廊贯通，配电室与监控室形成经典信息攻防枢纽。',
-      struct: '11 间连通舱室 · 双主走廊 + 管道捷径',
-      combat: '低矮掩体与舱门卡点均衡，适合中近距拉扯',
-      modes: '全模式支持（推理 / 竞技 / 爆破 / 探险）'
-    },
-    map2: {
-      name: '同心圆环站 · 轨道中枢空间站',
-      desc: '内外双环结构由四向气密主门串联，中央核心舱四面受敌且转点极快。',
-      struct: '同心双环拓扑 · 四门中枢 + 径向通道',
-      combat: '环廊长视线交叉火力密集，强依赖掩体架枪',
-      modes: '交战特化 / 预览（团竞 / 占点 / 护送 / 爆破）'
-    }
-  };
-  var BOOT_AUTO_KEY = 'sk.autoBoard';
-  var isBootTestMode = /[?&]test\b/i.test(global.location ? global.location.search : '');
-
-  function getAutoBoardPref() {
-    try {
-      return !!(global.localStorage && localStorage.getItem(BOOT_AUTO_KEY) === '1');
-    } catch (_) {
-      return false;
-    }
-  }
-  function setAutoBoardPref(val) {
-    try {
-      if (global.localStorage) localStorage.setItem(BOOT_AUTO_KEY, val ? '1' : '0');
-    } catch (_) {}
-  }
-
-  function applyBootMapUI(mapId, shouldSwitchMap) {
-    var id = BOOT_MAP_BRIEFS[mapId] ? mapId : 'map1';
-    var info = BOOT_MAP_BRIEFS[id];
-    var loader = document.getElementById('boot-loader');
-    if (loader) {
-      var cards = loader.querySelectorAll('[data-boot-map]');
-      for (var i = 0; i < cards.length; i++) {
-        var on = cards[i].getAttribute('data-boot-map') === id;
-        cards[i].classList.toggle('is-active', on);
-        cards[i].setAttribute('aria-pressed', on ? 'true' : 'false');
-      }
-    }
-    var nEl = document.getElementById('boot-topo-name');
-    var dEl = document.getElementById('boot-topo-desc');
-    var sEl = document.getElementById('boot-topo-struct');
-    var cEl = document.getElementById('boot-topo-combat');
-    var mEl = document.getElementById('boot-topo-modes');
-    if (nEl) nEl.textContent = info.name;
-    if (dEl) dEl.textContent = info.desc;
-    if (sEl) sEl.textContent = info.struct;
-    if (cEl) cEl.textContent = info.combat;
-    if (mEl) mEl.textContent = info.modes;
-    if (shouldSwitchMap && global.SKMaps && typeof global.SKMaps.use === 'function') {
-      global.SKMaps.use(id);
-    }
-  }
 
   (function initBootCover() {
     var tipEl = document.getElementById('boot-tip');
     if (tipEl) {
       tipEl.textContent = BOOT_TIPS[Math.floor(Math.random() * BOOT_TIPS.length)];
     }
-    var loader = document.getElementById('boot-loader');
-    if (loader) {
-      var cards = loader.querySelectorAll('[data-boot-map]');
-      for (var i = 0; i < cards.length; i++) {
-        cards[i].addEventListener('click', function () {
-          applyBootMapUI(this.getAttribute('data-boot-map'), true);
-        });
-      }
-    }
-    var initMapId = (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current())
-      ? global.SKMaps.current().id
-      : 'map1';
-    applyBootMapUI(initMapId, false);
-
-    var autoChk = document.getElementById('boot-auto-check');
-    if (autoChk) {
-      autoChk.checked = getAutoBoardPref();
-      autoChk.addEventListener('change', function () {
-        setAutoBoardPref(!!autoChk.checked);
-      });
-    }
   })();
 
   var bootReady = false;
   var bootDone = false;
   var bootTotal = 0, bootLoaded = 0;
-  var bootPacks = {
-    core: { loaded: 0, total: 0 },
-    lobby: { loaded: 0, total: 0 },
-    map: { loaded: 0, total: 0 }
-  };
-
-  function syncBootPackBadges(forceDone) {
-    var loader = document.getElementById('boot-loader');
-    if (!loader) return;
-    ['core', 'lobby', 'map'].forEach(function (k) {
-      var el = loader.querySelector('[data-boot-pack="' + k + '"]');
-      if (!el) return;
-      var pk = bootPacks[k];
-      var b = el.querySelector('b');
-      var pct = (forceDone || pk.total <= 0) ? 100 : Math.min(100, Math.round((pk.loaded / pk.total) * 100));
-      if (b) b.textContent = pct + '%';
-      el.classList.toggle('is-done', pct >= 100);
-    });
-  }
-
-  function onBootKeyDown(ev) {
-    if (!bootReady || bootDone) return;
-    if (ev.key === 'Enter' || ev.key === ' ' || ev.code === 'Space') {
-      ev.preventDefault();
-      ev.stopPropagation();
-      dismissBootLoader();
-    }
-  }
 
   function dismissBootLoader() {
     if (bootDone) return;
     bootDone = true;
-    global.removeEventListener('keydown', onBootKeyDown, true);
     var el = document.getElementById('boot-loader');
     if (el) {
       el.classList.add('done');
       setTimeout(function () {
         el.style.display = 'none';
-      }, 320);
+      }, 260);
     }
     /* 进入大厅后，通过空闲调度静默预加载 Tier 2 对局专用重资源，不阻塞走动交互 */
     if (global.SKAssets && typeof global.SKAssets.preloadTier2 === 'function') {
@@ -410,25 +344,8 @@
     var stEl = document.getElementById('boot-stage');
     if (bar) bar.style.width = '100%';
     if (pctEl) pctEl.textContent = '100%';
-    if (stEl) stEl.textContent = '甲板、大厅与航图数据已就绪';
-    syncBootPackBadges(true);
-
-    /* ?test 模式或用户已勾选自动登船：零阻塞立即淡出进大厅 */
-    if (isBootTestMode || getAutoBoardPref()) {
-      dismissBootLoader();
-      return;
-    }
-
-    var btn = document.getElementById('boot-enter');
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = '登船进入大厅 [Enter]';
-      btn.addEventListener('click', dismissBootLoader, { once: true });
-    } else {
-      dismissBootLoader();
-      return;
-    }
-    global.addEventListener('keydown', onBootKeyDown, true);
+    if (stEl) stEl.textContent = '甲板与舱门已就绪，正在进入大厅…';
+    dismissBootLoader();
   }
 
   function updateBootProgress(stageText) {
@@ -440,22 +357,18 @@
     if (bar) bar.style.width = pct + '%';
     if (pctEl) pctEl.textContent = pct + '%';
     if (stEl && stageText) stEl.textContent = stageText;
-    syncBootPackBadges(false);
     if (bootLoaded >= bootTotal && bootTotal > 0) finishBootLoader();
   }
 
-  function trackAsset(img, src, label, onOk, pack) {
-    var pkName = bootPacks[pack] ? pack : 'core';
+  function trackAsset(img, src, label, onOk) {
     bootTotal++;
-    bootPacks[pkName].total++;
     var settled = false;
     function done(ok) {
       if (settled) return;
       settled = true;
       if (ok && onOk) onOk();
       bootLoaded++;
-      bootPacks[pkName].loaded++;
-      updateBootProgress('[' + pkName + '] ' + label);
+      updateBootProgress(label);
     }
     img.onload = function () { done(true); };
     img.onerror = function () { done(false); };
@@ -464,10 +377,45 @@
 
   var baseImg = new Image();
   var baseReady = false;
-  trackAsset(baseImg, 'assets/scene/v4/base-lit.webp', '加载飞船实景甲板…', function () { baseReady = true; }, 'map');
+  var baseIsFallback = false;
+  var baseLoadSeq = 0;
+  function resolveLobbyBaseSrc(mapObj) {
+    var src = mapObj && mapObj.baseImg;
+    if (!src) return { src: 'assets/scene/v4/holo-ship-model.webp', fallback: true };
+    var full = /^(assets\/|https?:|file:)/.test(src) ? src : ('assets/scene/' + src);
+    return { src: full, fallback: false };
+  }
+  function loadLobbyBaseImg(mapObj) {
+    var seq = ++baseLoadSeq;
+    var info = resolveLobbyBaseSrc(mapObj);
+    baseIsFallback = info.fallback;
+    var im = new Image();
+    im.onload = function () {
+      if (seq !== baseLoadSeq) return;
+      baseImg = im;
+      baseReady = true;
+    };
+    im.onerror = function () {
+      if (seq !== baseLoadSeq) return;
+      if (!info.fallback) {
+        baseIsFallback = true;
+        var fb = new Image();
+        fb.onload = function () {
+          if (seq !== baseLoadSeq) return;
+          baseImg = fb;
+          baseReady = true;
+        };
+        fb.src = 'assets/scene/v4/holo-ship-model.webp';
+      }
+    };
+    im.src = info.src;
+  }
+  var _initBase = resolveLobbyBaseSrc(M);
+  baseIsFallback = _initBase.fallback;
+  trackAsset(baseImg, _initBase.src, '加载飞船实景甲板…', function () { baseReady = true; });
 
   var spaceBgPreload = new Image();
-  trackAsset(spaceBgPreload, 'assets/scene/v4/space-bg.webp', '同步深空星域背景…', null, 'map');
+  trackAsset(spaceBgPreload, 'assets/scene/v4/space-bg.webp', '同步深空星域背景…', null);
 
   var pipeImgs = {};
   (M.pipes || []).forEach(function (q) {
@@ -478,19 +426,19 @@
 
   var doorImg = new Image();
   var doorReady = false;
-  trackAsset(doorImg, 'assets/scene/v4/tex/door-panel.webp', '加载全船机械舱门…', function () { doorReady = true; }, 'core');
+  trackAsset(doorImg, 'assets/scene/v4/tex/door-panel.webp', '加载全船机械舱门…', function () { doorReady = true; });
 
   var holoModelImg = new Image();
   var holoModelReady = false;
-  trackAsset(holoModelImg, 'assets/scene/v4/holo-ship-model.webp', '加载 11 舱室全景沙盘…', function () { holoModelReady = true; }, 'core');
+  trackAsset(holoModelImg, 'assets/scene/v4/holo-ship-model.webp', '加载 11 舱室全景沙盘…', function () { holoModelReady = true; });
 
   var playerImg = new Image();
-  trackAsset(playerImg, 'assets/scene/crew/crew-01.webp', '同步主角船员档案…', null, 'lobby');
+  trackAsset(playerImg, 'assets/scene/crew/crew-01.webp', '同步主角船员档案…', null);
 
   var crewImgs = {};
   SEATS.forEach(function (s) {
     var im = new Image();
-    trackAsset(im, 'assets/scene/crew/' + s.crewFile, '加载舰桥值班船员…', function () { crewImgs[s.id] = im; }, 'lobby');
+    trackAsset(im, 'assets/scene/crew/' + s.crewFile, '加载舰桥值班船员…', function () { crewImgs[s.id] = im; });
   });
 
   /* 安全超时兜底，绝不卡死启动画面（BGM 与对局重资源已移至 Tier 2，不再阻塞首屏） */
@@ -1467,6 +1415,109 @@
     }
     return null;
   }
+  function hitTestTunnel(sx, sy) {
+    var tun = getActiveTunnel();
+    if (!tun) return null;
+    var w = screenToWx(sx, sy);
+    return Math.hypot(w[0] - tun.x, w[1] - tun.y) <= 1.55 ? tun : null;
+  }
+
+  /* ---------------- 跨舰换乘隧道：切图重建 + ~250ms 轻暗幕过渡 + 1.2s 冷却 ---------------- */
+  function applyLobbyMap(nextMap, opts) {
+    var map = nextMap || (global.SKMaps && typeof global.SKMaps.current === 'function' ? global.SKMaps.current() : null) || global.SKMapData;
+    if (!map) return;
+    M = map;
+    var preset = getActivePreset(M.id);
+    HOLO = { x: preset.holo.x, y: preset.holo.y, r: preset.holo.r };
+    SPAWN = G.nearestFree(preset.spawn[0], preset.spawn[1]);
+
+    resolveTerminals();
+    rebuildLobbyDoors(M);
+    loadLobbyBaseImg(M);
+
+    /* 重定位 4 位圆桌 NPC 至当前地图圆桌外围安全空位 */
+    SEATS.forEach(function (s, idx) {
+      var spCfg = preset.seats && preset.seats[s.id];
+      if (spCfg) {
+        s.pos = spCfg.pos.slice();
+        s.waypoints = spCfg.waypoints.map(function (pt) { return pt.slice(); });
+      }
+      var p0 = G.nearestFree(s.pos[0], s.pos[1]);
+      s.x = p0[0];
+      s.y = p0[1];
+      s.moving = false;
+      s.path = null;
+      s.wpIdx = 0;
+      s.wait = 1.2 + idx * 0.7;
+    });
+
+    /* 同步巡检船员至当前地图任务点 */
+    ambientCrew.forEach(function (amb, idx) {
+      var pts = pointsForRooms(amb.rooms);
+      amb.points = pts;
+      var firstPt = pts[0] || { x: SPAWN[0], y: SPAWN[1], label: '例行巡检', kind: 'normal', room: 'bridge' };
+      var p0 = standPosNear(firstPt.x, firstPt.y);
+      amb.x = p0[0];
+      amb.y = p0[1];
+      amb.ptIdx = 0;
+      amb.targetPt = firstPt;
+      amb.path = null;
+      amb.moving = false;
+      amb.working = true;
+      amb.workDur = 4.5 + idx * 0.5;
+      amb.workLeft = 2.8 + idx * 0.5;
+    });
+
+    /* 玩家落位：由隧道进入时落在目标地图隧道出口外侧，否则落在默认出生点 */
+    var tun = preset.tunnel;
+    var land = (opts && opts.fromTunnel && tun)
+      ? G.nearestFree(tun.exitX, tun.exitY)
+      : SPAWN;
+    state.px = land[0];
+    state.py = land[1];
+    state.camX = land[0];
+    state.camY = land[1];
+    state.path = null;
+    state.pathGoal = null;
+    state.teleportPulse = 1.0;
+
+    updateRoomHUD();
+    syncConfigPanel();
+    if (minimapState && minimapState.open) drawMinimap();
+  }
+
+  function triggerTunnelTransfer() {
+    var tun = getActiveTunnel();
+    if (!tun) return;
+    var nowMs = performance.now();
+    if (state.tunnelBusy || nowMs < state.tunnelCooldownUntil) return;
+    state.tunnelBusy = true;
+    state.tunnelCooldownUntil = nowMs + 1200;
+    state.keys = {};
+    state.path = null;
+    state.pathGoal = null;
+    closeAllDrawers();
+
+    var fadeEl = document.getElementById('lobby-tunnel-fade');
+    if (fadeEl) fadeEl.classList.add('active');
+    playDoorSfx('open');
+
+    setTimeout(function () {
+      state.pendingTunnelTransfer = true;
+      var switched = null;
+      if (global.SKMaps && typeof global.SKMaps.use === 'function') {
+        switched = global.SKMaps.use(tun.nextMapId);
+      }
+      if (!switched) {
+        state.pendingTunnelTransfer = false;
+      }
+      setTimeout(function () {
+        if (fadeEl) fadeEl.classList.remove('active');
+        state.tunnelBusy = false;
+        showToast('已抵达「' + tun.targetName + '」· 当前出征地图已同步');
+      }, 125);
+    }, 125);
+  }
 
   /* ---------------- 空间铭牌与情境气泡 DOM（4 位圆桌 NPC） ---------------- */
   var tagsHost = document.getElementById('lobby-seat-tags');
@@ -1490,6 +1541,16 @@
       seat.barkIdx = 0;
       seat.wasNearBark = false;
     });
+  }
+  var tunnelTagEl = null;
+  if (tagsHost) {
+    tunnelTagEl = document.createElement('button');
+    tunnelTagEl.type = 'button';
+    tunnelTagEl.id = 'lobby-tunnel-tag';
+    tunnelTagEl.className = 'tunnel-tag';
+    tunnelTagEl.style.display = 'none';
+    tunnelTagEl.addEventListener('click', function () { triggerTunnelTransfer(); });
+    tagsHost.appendChild(tunnelTagEl);
   }
 
   /* ---------------- M 键 11 舱室舰船迷你图（5 大终端导引 + 瞬移 / 自动寻路） ---------------- */
@@ -1721,7 +1782,8 @@
     if (k === 'e') {
       if (state.nearPrompt) {
         ev.preventDefault();
-        if (state.nearPrompt.type === 'seat') activateSeat(state.nearPrompt.item);
+        if (state.nearPrompt.type === 'tunnel') triggerTunnelTransfer();
+        else if (state.nearPrompt.type === 'seat') activateSeat(state.nearPrompt.item);
         else if (state.nearPrompt.type === 'term') triggerAction(state.nearPrompt.item.action);
         else if (state.nearPrompt.type === 'task') tryOpenTaskPreview(state.nearPrompt.item);
         else if (state.nearPrompt.type === 'door') {
@@ -1764,11 +1826,13 @@
     var sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
     var hr = hitTestHoloRoom(sx, sy);
     var hs = hr ? null : hitTestSeat(sx, sy);
-    var ht = (hr || hs) ? null : hitTestTerminal(sx, sy);
+    var htn = (hr || hs) ? null : hitTestTunnel(sx, sy);
+    var ht = (hr || hs || htn) ? null : hitTestTerminal(sx, sy);
     state.hoverRoomId = hr ? hr.id : null;
     state.hoverSeatId = hs ? hs.id : null;
+    state.hoverTunnel = !!htn;
     state.hoverTermId = ht ? ht.id : null;
-    canvas.style.cursor = (hr || hs || ht) ? 'pointer' : 'crosshair';
+    canvas.style.cursor = (hr || hs || htn || ht) ? 'pointer' : 'crosshair';
   });
 
   canvas.addEventListener('click', function (ev) {
@@ -1781,6 +1845,22 @@
 
     var hs = hitTestSeat(sx, sy);
     if (hs) { activateSeat(hs); return; }
+
+    var htn = hitTestTunnel(sx, sy);
+    if (htn) {
+      if (Math.hypot(state.px - htn.x, state.py - htn.y) <= 2.6) {
+        triggerTunnelTransfer();
+      } else {
+        var tpDst = G.nearestFree(htn.x, htn.y);
+        var tpPath = G.astar(state.px, state.py, tpDst[0], tpDst[1]);
+        if (tpPath && tpPath.length) {
+          state.path = G.smoothPath(tpPath);
+          state.pathGoal = tpDst;
+          state.pathPulse = 1.0;
+        }
+      }
+      return;
+    }
 
     var ht = hitTestTerminal(sx, sy);
     if (ht) { triggerAction(ht.action); return; }
@@ -1888,8 +1968,9 @@
   });
   global.addEventListener('sk:mapchange', function (ev) {
     var nextMap = (ev && ev.detail && ev.detail.map) || (global.SKMaps && typeof global.SKMaps.current === 'function' ? global.SKMaps.current() : null);
-    rebuildLobbyDoors(nextMap);
-    syncConfigPanel();
+    var fromTunnel = !!state.pendingTunnelTransfer;
+    state.pendingTunnelTransfer = false;
+    applyLobbyMap(nextMap, { fromTunnel: fromTunnel });
   });
   if (global.SKAssets && typeof SKAssets.onChange === 'function') {
     SKAssets.onChange(function () { syncConfigPanel(); });
@@ -2165,6 +2246,211 @@
       ctx.fillRect(len / 2 - 6, -dep / 2 - 2, 4, 2);
       ctx.restore();
     }
+  }
+
+  /* ---------------- 实体跨舰换乘隧道渲染（工业闸框 + 地面导流光带 + 冷青/琥珀呼吸灯） ---------------- */
+  function drawTransferTunnel(T, s) {
+    var tun = getActiveTunnel();
+    if (!tun) return;
+    var sp = wxToScreen(tun.x, tun.y);
+    var onScreen = sp[0] > -140 && sp[0] < global.innerWidth + 140 && sp[1] > -140 && sp[1] < global.innerHeight + 140;
+    var dist = Math.hypot(state.px - tun.x, state.py - tun.y);
+    var isNear = dist <= 2.4;
+    var isHover = !!state.hoverTunnel;
+    var active = isNear || isHover;
+    var pulse = 0.5 + 0.5 * Math.sin(T * (active ? 4.4 : 2.2));
+
+    if (onScreen) {
+      var cx = sp[0], cy = sp[1];
+      var fw = 2.05 * s, fh = 2.05 * s;
+      var hw = fw * 0.5, hh = fh * 0.5;
+      var dirX = tun.x - tun.exitX, dirY = tun.y - tun.exitY;
+      var dirLen = Math.hypot(dirX, dirY) || 1;
+      dirX /= dirLen; dirY /= dirLen;
+      var angle = Math.atan2(dirY, dirX);
+
+      ctx.save();
+      /* 1. 地面导流光带（从隧道出口外侧指向核心区，3 级脉动流光箭头） */
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      var laneLen = 2.15 * s, laneW = 1.15 * s;
+      var laneGrad = ctx.createLinearGradient(-hw - laneLen, 0, -hw * 0.4, 0);
+      laneGrad.addColorStop(0, 'rgba(92, 225, 230, 0)');
+      laneGrad.addColorStop(0.55, 'rgba(92, 225, 230, ' + (active ? 0.24 : 0.11).toFixed(3) + ')');
+      laneGrad.addColorStop(1, 'rgba(226, 174, 85, ' + (active ? 0.36 : 0.18).toFixed(3) + ')');
+      ctx.fillStyle = laneGrad;
+      ctx.fillRect(-hw - laneLen, -laneW * 0.5, laneLen + hw * 0.6, laneW);
+
+      for (var ci = 0; ci < 3; ci++) {
+        var phase = ((T * (active ? 2.4 : 1.3) + ci * 0.33) % 1);
+        var ax = -hw - laneLen * (1 - phase) + 0.15 * s;
+        var aAlpha = Math.sin(phase * Math.PI) * (active ? 0.90 : 0.42);
+        ctx.strokeStyle = ci % 2 === 0
+          ? ('rgba(92, 225, 230, ' + aAlpha.toFixed(3) + ')')
+          : ('rgba(226, 174, 85, ' + aAlpha.toFixed(3) + ')');
+        ctx.lineWidth = active ? 2.2 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ax - 0.22 * s, -0.32 * s);
+        ctx.lineTo(ax + 0.12 * s, 0);
+        ctx.lineTo(ax - 0.22 * s, 0.32 * s);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      /* 2. 工业闸框（暗钢外框 + 青铜切角护角 + 内部能量井） */
+      var rx = cx - hw, ry = cy - hh;
+      ctx.fillStyle = 'rgba(7, 11, 17, 0.94)';
+      ctx.fillRect(rx - 3, ry - 3, fw + 6, fh + 6);
+
+      /* 内部深邃能量井 */
+      var coreGrad = ctx.createRadialGradient(cx, cy, 0.08 * s, cx, cy, hw * 0.92);
+      coreGrad.addColorStop(0, 'rgba(130, 238, 245, ' + (active ? (0.48 + 0.26 * pulse) : (0.18 + 0.12 * pulse)).toFixed(3) + ')');
+      coreGrad.addColorStop(0.55, 'rgba(34, 96, 132, ' + (active ? 0.42 : 0.22).toFixed(3) + ')');
+      coreGrad.addColorStop(1, 'rgba(10, 16, 26, 0.94)');
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(rx + 4, ry + 4, fw - 8, fh - 8);
+
+      /* 同心旋转航道环 */
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(T * (active ? 0.9 : 0.32));
+      ctx.strokeStyle = 'rgba(92, 225, 230, ' + (active ? 0.78 : 0.38).toFixed(3) + ')';
+      ctx.lineWidth = active ? 1.8 : 1.2;
+      for (var ra = 0; ra < 4; ra++) {
+        var a0 = ra * Math.PI * 0.5 + 0.22;
+        ctx.beginPath();
+        ctx.arc(0, 0, hw * 0.56, a0, a0 + Math.PI * 0.28);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      /* 工业钢框描边 */
+      ctx.strokeStyle = active ? 'rgba(226, 174, 85, 0.95)' : 'rgba(134, 152, 174, 0.72)';
+      ctx.lineWidth = active ? 2.2 : 1.6;
+      ctx.strokeRect(rx + 0.5, ry + 0.5, fw - 1, fh - 1);
+
+      /* 四角青铜护角 + 冷青/琥珀呼吸灯柱 */
+      var ck = Math.max(6, Math.round(0.28 * s));
+      var corners = [
+        [rx, ry, 1, 1], [rx + fw, ry, -1, 1],
+        [rx, ry + fh, 1, -1], [rx + fw, ry + fh, -1, -1]
+      ];
+      for (var k = 0; k < corners.length; k++) {
+        var cn = corners[k];
+        ctx.strokeStyle = '#D4A862';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cn[0], cn[1] + cn[3] * ck);
+        ctx.lineTo(cn[0], cn[1]);
+        ctx.lineTo(cn[0] + cn[2] * ck, cn[1]);
+        ctx.stroke();
+
+        var lx = cn[0] + cn[2] * 5, ly = cn[1] + cn[3] * 5;
+        var isCyan = (k % 2 === 0);
+        var glowR = (active ? 0.52 : 0.30) * s;
+        var glowA = active ? (0.55 + 0.40 * pulse) : (0.18 + 0.22 * pulse);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        var lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, glowR);
+        lg.addColorStop(0, isCyan
+          ? ('rgba(120, 240, 248, ' + glowA.toFixed(3) + ')')
+          : ('rgba(255, 206, 118, ' + glowA.toFixed(3) + ')'));
+        lg.addColorStop(1, isCyan ? 'rgba(92, 225, 230, 0)' : 'rgba(226, 174, 85, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lx, ly, glowR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = isCyan ? '#7CEEF5' : '#F3CA7A';
+        ctx.fillRect(lx - 2, ly - 2, 4, 4);
+      }
+
+      /* 远距低调地标短标（走近 <= 2.4 格后由空间铭牌接管） */
+      if (!isNear) {
+        ctx.font = '600 10px system-ui,"Microsoft YaHei",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = isHover ? '#7CEEF5' : 'rgba(186, 212, 232, 0.78)';
+        ctx.fillText('跨舰隧道', Math.round(cx), Math.round(ry + fh + 5));
+      }
+      ctx.restore();
+    }
+
+    /* 走近 <= 2.4 格时浮现简洁空间铭牌 */
+    if (tunnelTagEl) {
+      var dlgOpen = !!(state.dlg || minimapState.open);
+      var showTag = onScreen && !dlgOpen && (isNear || isHover);
+      tunnelTagEl.textContent = '跨舰隧道 · 前往「' + tun.targetName + '」[E]';
+      tunnelTagEl.classList.toggle('show', showTag);
+      tunnelTagEl.style.display = showTag ? '' : 'none';
+      if (showTag) {
+        var tsp = wxToScreen(tun.x, tun.y - 1.35);
+        var tw = tunnelTagEl.offsetWidth || 180;
+        var th = tunnelTagEl.offsetHeight || 26;
+        var tx = Math.round(tsp[0] - tw * 0.5);
+        var ty = Math.round(tsp[1] - th - 6);
+        if (tunnelTagEl._tx !== tx || tunnelTagEl._ty !== ty) {
+          tunnelTagEl._tx = tx;
+          tunnelTagEl._ty = ty;
+          tunnelTagEl.style.transform = 'translate3d(' + tx + 'px, ' + ty + 'px, 0)';
+        }
+      }
+    }
+  }
+
+  /* Map 2 正式底图未出图时的工业几何甲板回退层（叠合 holo-ship-model.webp + 清晰舱室/走廊/掩体） */
+  function drawFallbackDeck(s) {
+    ctx.save();
+    /* 走廊地面 */
+    if (M.corridors && M.corridors.length) {
+      ctx.lineCap = 'square';
+      ctx.lineJoin = 'miter';
+      M.corridors.forEach(function (c) {
+        if (!c.pts || !c.pts.length) return;
+        ctx.beginPath();
+        c.pts.forEach(function (pt, idx) {
+          var p = wxToScreen(pt[0], pt[1]);
+          if (idx === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+        });
+        ctx.strokeStyle = '#18212E';
+        ctx.lineWidth = (M.scale && M.scale.corridor_w ? M.scale.corridor_w : 4) * s;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(130, 152, 178, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+    /* 舱室甲板与墙体边线 */
+    if (M.rooms && M.rooms.length) {
+      M.rooms.forEach(function (r) {
+        if (!r.poly || !r.poly.length) return;
+        ctx.beginPath();
+        r.poly.forEach(function (pt, idx) {
+          var p = wxToScreen(pt[0], pt[1]);
+          if (idx === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+        });
+        ctx.closePath();
+        ctx.fillStyle = r.id === 'bridge' ? 'rgba(26, 36, 49, 0.92)' : 'rgba(18, 25, 35, 0.90)';
+        ctx.fill();
+        ctx.strokeStyle = r.id === 'bridge' ? 'rgba(212, 168, 98, 0.65)' : 'rgba(116, 138, 162, 0.48)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+    }
+    /* 掩体与结构柱 */
+    if (M.cover && M.cover.length) {
+      M.cover.forEach(function (cov) {
+        var p0 = wxToScreen(cov.x, cov.y);
+        ctx.fillStyle = 'rgba(34, 44, 58, 0.92)';
+        ctx.strokeStyle = 'rgba(154, 172, 192, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(p0[0], p0[1], cov.w * s, cov.h * s);
+        ctx.strokeRect(p0[0] + 0.5, p0[1] + 0.5, Math.max(1, cov.w * s - 1), Math.max(1, cov.h * s - 1));
+      });
+    }
+    ctx.restore();
   }
 
   /* 中央会议室各出口地面与门楣 Wayfinding 功能标牌（预留 hub-icons-sheet.webp 图标位 + 矢量文字降级） */
@@ -2630,17 +2916,28 @@
 
     /* 镜头柔和跟随主角（在中央会议室时略偏向圆桌中心，让全息沙盘始终构图舒展） */
     var camTx = state.px, camTy = state.py;
-    if (Math.hypot(state.px - 53.0, state.py - 33.5) < 8.5) {
-      camTx = state.px * 0.45 + 53.0 * 0.55;
-      camTy = state.py * 0.45 + 33.2 * 0.55;
+    if (Math.hypot(state.px - HOLO.x, state.py - HOLO.y) < 8.5) {
+      camTx = state.px * 0.45 + HOLO.x * 0.55;
+      camTy = state.py * 0.45 + HOLO.y * 0.55;
     }
     var k = Math.min(1, dt * 6.5);
     state.camX += (camTx - state.camX) * k;
     state.camY += (camTy - state.camY) * k;
     state.camScale += (state.targetScale - state.camScale) * k;
 
+    /* 实体跨舰换乘隧道：直接走入核心区（<= 1.05 格）自动触发切图（带 1.2s 防抖冷却） */
+    var activeTun = getActiveTunnel();
+    var distTun = activeTun ? Math.hypot(state.px - activeTun.x, state.py - activeTun.y) : 999;
+    if (activeTun && distTun <= 1.05 && !state.tunnelBusy && performance.now() >= state.tunnelCooldownUntil) {
+      triggerTunnelTransfer();
+    }
+
     /* 探测最近交互实体 */
     var best = null, bestD = 2.6;
+    if (activeTun && distTun <= 2.4) {
+      bestD = distTun;
+      best = { type: 'tunnel', item: activeTun, label: '跨舰隧道 · 前往「' + activeTun.targetName + '」[E]' };
+    }
     SEATS.forEach(function (seat) {
       var d = Math.hypot(state.px - seat.x, state.py - seat.y);
       if (d < bestD) { bestD = d; best = { type: 'seat', item: seat, label: '按 E 与「' + seat.name + '」对话' }; }
@@ -2748,9 +3045,9 @@
       ctx.fillRect(0, 0, global.innerWidth, global.innerHeight);
     }
     var p0 = wxToScreen(0, 0);
-    if (baseReady) {
-      var _sx = function (x) { return wxToScreen(x, 0)[0]; };
-      var _sy = function (y) { return wxToScreen(0, y)[1]; };
+    var _sx = function (x) { return wxToScreen(x, 0)[0]; };
+    var _sy = function (y) { return wxToScreen(0, y)[1]; };
+    if (baseReady && !baseIsFallback) {
       /* 唯一真源：2.5D 船壳南向下沿 → 紧致裁剪 11 舱室+miter 走廊 → 底图 → 走廊内壁 AO 纵深 */
       if (global.SKHullBg && SKHullBg.drawShipUndercut) {
         SKHullBg.drawShipUndercut(ctx, M, _sx, _sy, s, false);
@@ -2768,13 +3065,27 @@
         SKHullBg.drawCorridorRealism(ctx, M, _sx, _sy, s, false);
       }
       ctx.restore();
-
-      drawLobbyPipes(T, s);
-      drawLobbyDoors(T, s);
-      drawBridgeWayfinding(T, s);
-      if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
-        SKPbrLight.drawRoomAtmosphere(ctx, M, null, false, _sx, _sy, s, T);
+    } else {
+      /* Map 2 正式底图未出图或底图加载中：先绘工业几何甲板 + 淡化全息回退底图 */
+      drawFallbackDeck(s);
+      if (baseReady && baseImg && baseImg.naturalWidth) {
+        ctx.save();
+        if (global.SKHullBg && SKHullBg.traceShipClipPath) {
+          SKHullBg.traceShipClipPath(ctx, M, _sx, _sy);
+          ctx.clip();
+        }
+        ctx.globalAlpha = 0.22;
+        ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
+        ctx.restore();
       }
+    }
+
+    drawLobbyPipes(T, s);
+    drawLobbyDoors(T, s);
+    drawBridgeWayfinding(T, s);
+    drawTransferTunnel(T, s);
+    if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
+      SKPbrLight.drawRoomAtmosphere(ctx, M, null, false, _sx, _sy, s, T);
     }
 
     /* 2. 绘制寻路落点、游览引导虚线与传送特效 */
