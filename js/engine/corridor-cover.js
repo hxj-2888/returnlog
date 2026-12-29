@@ -24,6 +24,86 @@
   'use strict';
 
   var _walls = [];
+  /* 空间哈希网格（业界空间索引方案）：把静态走廊掩体按 AABB 分桶到 4×4 格网格，
+     点碰撞/线段碰撞/推出只需检查查询包围盒覆盖的桶内候选，结果与遍历全表完全一致。 */
+  var SP_CELL = 4.0;
+  var _spGrid = null, _spWallsRef = null, _spWallsLen = -1, _qMark = new Int32Array(0), _spStamp = 1;
+  var _qList = new Int32Array(0), _qCount = 0;
+  function _obbAABB(w) {
+    if (!w) return null;
+    if (typeof w.cx === 'number' && typeof w.hx === 'number' && typeof w.cos === 'number') {
+      var ex = Math.abs(w.cos) * w.hx + Math.abs(w.sin) * w.hy;
+      var ey = Math.abs(w.sin) * w.hx + Math.abs(w.cos) * w.hy;
+      return [w.cx - ex, w.cy - ey, w.cx + ex, w.cy + ey];
+    }
+    if (typeof w.x === 'number' && typeof w.w === 'number') return [w.x, w.y, w.x + w.w, w.y + w.h];
+    return null;
+  }
+  function _spEnsure() {
+    if (_spGrid && _spWallsRef === _walls && _spWallsLen === _walls.length) return;
+    _spWallsRef = _walls; _spWallsLen = _walls.length;
+    _spGrid = new Map();
+    if (_qMark.length !== _walls.length) { _qMark = new Int32Array(_walls.length); _qList = new Int32Array(_walls.length); }
+    for (var i = 0; i < _walls.length; i++) {
+      var b = _obbAABB(_walls[i]);
+      if (!b) continue;
+      var gx0 = Math.floor(b[0] / SP_CELL), gx1 = Math.floor(b[2] / SP_CELL);
+      var gy0 = Math.floor(b[1] / SP_CELL), gy1 = Math.floor(b[3] / SP_CELL);
+      for (var gy = gy0; gy <= gy1; gy++) {
+        for (var gx = gx0; gx <= gx1; gx++) {
+          var key = gx * 100003 + gy;
+          var list = _spGrid.get(key);
+          if (!list) { list = []; _spGrid.set(key, list); }
+          list.push(i);
+        }
+      }
+    }
+  }
+  function _spMarkBox(minX, minY, maxX, maxY) {
+    _spEnsure();
+    _qCount = 0;
+    _spStamp++;
+    if (_spStamp >= 2000000000) { _qMark.fill(0); _spStamp = 1; }
+    var st = _spStamp;
+    var gx0 = Math.floor(minX / SP_CELL), gx1 = Math.floor(maxX / SP_CELL);
+    var gy0 = Math.floor(minY / SP_CELL), gy1 = Math.floor(maxY / SP_CELL);
+    for (var gy = gy0; gy <= gy1; gy++) {
+      for (var gx = gx0; gx <= gx1; gx++) {
+        var list = _spGrid.get(gx * 100003 + gy);
+        if (!list) continue;
+        for (var k = 0; k < list.length; k++) {
+          var wi = list[k];
+          if (_qMark[wi] !== st) { _qMark[wi] = st; _qList[_qCount++] = wi; }
+        }
+      }
+    }
+    /* 候选下标按原数组升序排列（插入排序，小候选集零分配），保证 pushOutAll 顺序敏感结算与全量遍历逐位一致 */
+    for (var a = 1; a < _qCount; a++) {
+      var v = _qList[a], b = a - 1;
+      while (b >= 0 && _qList[b] > v) { _qList[b + 1] = _qList[b]; b--; }
+      _qList[b + 1] = v;
+    }
+    return st;
+  }
+  function pointBlocked(px, py, pad) {
+    if (!_walls.length) return false;
+    var p = pad || 0;
+    _spMarkBox(px - p, py - p, px + p, py + p);
+    for (var k = 0; k < _qCount; k++) {
+      if (pointInWall(_walls[_qList[k]], px, py, p)) return true;
+    }
+    return false;
+  }
+  function pushOutAll(px, py, r) {
+    var rad = r || 0, x = px, y = py, hitAny = false;
+    if (!_walls.length) return { hit: false, x: x, y: y };
+    _spMarkBox(px - rad, py - rad, px + rad, py + rad);
+    for (var k = 0; k < _qCount; k++) {
+      var res = pushOutCircle(_walls[_qList[k]], x, y, rad);
+      if (res && res.hit) { x = res.x; y = res.y; hitAny = true; }
+    }
+    return { hit: hitAny, x: x, y: y };
+  }
   var _lastSeed = 0;
 
   /* Mulberry32 确定性 PRNG */
@@ -479,8 +559,11 @@
   function anySegHits(x0, y0, x1, y1, pad) {
     if (!_walls.length) return false;
     var p = pad || 0;
-    for (var i = 0; i < _walls.length; i++) {
-      if (segHitsWall(_walls[i], x0, y0, x1, y1, p)) return true;
+    var minX = (x0 < x1 ? x0 : x1) - p, maxX = (x0 > x1 ? x0 : x1) + p;
+    var minY = (y0 < y1 ? y0 : y1) - p, maxY = (y0 > y1 ? y0 : y1) + p;
+    _spMarkBox(minX, minY, maxX, maxY);
+    for (var k = 0; k < _qCount; k++) {
+      if (segHitsWall(_walls[_qList[k]], x0, y0, x1, y1, p)) return true;
     }
     return false;
   }
@@ -811,11 +894,17 @@
     if (!ctx || !_walls.length) return;
     var scale = s || 1;
     var extrudeH = Math.max(5, 0.36 * scale);
+    var W = global.innerWidth || 1280, H = global.innerHeight || 720;
 
     for (var i = 0; i < _walls.length; i++) {
       var w = _walls[i];
       var cx = SX(w.cx);
       var cy = SY(w.cy);
+      /* 视口外掩体整件剔除（屏幕外不产生任何像素，画面零差异） */
+      var bRad = (typeof w.hx === 'number' && typeof w.hy === 'number')
+        ? Math.hypot(w.hx, w.hy) * 2 * scale + extrudeH + 14
+        : (Math.max(w.w || 1, w.h || 1) * scale + extrudeH + 14);
+      if (cx + bRad < 0 || cx - bRad > W || cy + bRad < 0 || cy - bRad > H) continue;
       var im = resolveBulkheadSprite(imgs, w.orient);
 
       /* 1. 柔和地面 AO 接地投影 */
@@ -829,6 +918,8 @@
 
   global.SKCorridorCover = Object.freeze({
     generate: generate,
+    pointBlocked: pointBlocked,
+    pushOutAll: pushOutAll,
     getWalls: getWalls,
     clear: clear,
     draw: draw,

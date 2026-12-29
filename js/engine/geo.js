@@ -45,7 +45,18 @@
   const _WALKABLE_KINDS = {
     pond: 1, ecosys_pond: 1, rug: 1, floor_rug: 1, carpet: 1, airlock_vent: 1
   };
+  const _metaCache = new Map();
+  let _metaCacheOwner = null;
+  const _coverFlagCache = new WeakMap();
   function coverMeta(kind) {
+    const owner = (global.SKMaps && typeof global.SKMaps.current === 'function') ? global.SKMaps.current() : M;
+    if (owner !== _metaCacheOwner) { _metaCache.clear(); _metaCacheOwner = owner; }
+    if (kind && _metaCache.has(kind)) return _metaCache.get(kind);
+    const m = _coverMetaUncached(kind);
+    if (kind) _metaCache.set(kind, m);
+    return m;
+  }
+  function _coverMetaUncached(kind) {
     if (global.SKMaps && typeof global.SKMaps.coverMeta === 'function') {
       return global.SKMaps.coverMeta(kind);
     }
@@ -64,26 +75,29 @@
     }
     return DEFAULT_COVER_META;
   }
-  function coverBlocksMove(c) {
-    if (!c || c.walkable || c.passable || !(c.w > 0 && c.h > 0)) return false;
-    if (typeof c.blocksMove === 'boolean') return c.blocksMove;
-    const k = String(c.kind || '');
-    if (_WALKABLE_KINDS[k]) return false;
-    const meta = coverMeta(k);
-    return meta ? (meta.blocksMove !== false) : true;
+  function coverFlags(c) {
+    if (!c || typeof c !== 'object') return { m: false, s: false, b: false };
+    let f = _coverFlagCache.get(c);
+    if (f) return f;
+    let m = false, s = false, b = false;
+    if (!c.walkable && !c.passable && c.w > 0 && c.h > 0) {
+      if (typeof c.blocksMove === 'boolean') m = c.blocksMove;
+      else {
+        const k = String(c.kind || '');
+        if (!_WALKABLE_KINDS[k]) { const meta = coverMeta(k); m = meta ? (meta.blocksMove !== false) : true; }
+      }
+      if (typeof c.blocksSight === 'boolean') s = c.blocksSight;
+      else { const meta = coverMeta(c.kind); s = !!(meta && meta.blocksSight); }
+      if (typeof c.blocksBullet === 'boolean') b = c.blocksBullet;
+      else { const meta = coverMeta(c.kind); b = !!(meta && meta.blocksBullet); }
+    }
+    f = { m: m, s: s, b: b };
+    _coverFlagCache.set(c, f);
+    return f;
   }
-  function coverBlocksSight(c) {
-    if (!c || c.walkable || c.passable || !(c.w > 0 && c.h > 0)) return false;
-    if (typeof c.blocksSight === 'boolean') return c.blocksSight;
-    const meta = coverMeta(c.kind);
-    return !!(meta && meta.blocksSight);
-  }
-  function coverBlocksBullet(c) {
-    if (!c || c.walkable || c.passable || !(c.w > 0 && c.h > 0)) return false;
-    if (typeof c.blocksBullet === 'boolean') return c.blocksBullet;
-    const meta = coverMeta(c.kind);
-    return !!(meta && meta.blocksBullet);
-  }
+  function coverBlocksMove(c) { return coverFlags(c).m; }
+  function coverBlocksSight(c) { return coverFlags(c).s; }
+  function coverBlocksBullet(c) { return coverFlags(c).b; }
 
     function inPoly(x,y,p){let c=false;
       if(!p||p.length<3)return false;
@@ -163,6 +177,181 @@
         if(ok&&slanted.length) for(let si=0;si<slanted.length;si++) if(_wallBlocksPoint(x,y,slanted[si])){ok=false;break;}
         walk[gy*GW+gx]=ok?1:0;
       }
+      _corrGridRef=null;
+      _prebuildLosTables();
+    }
+    /* 预构建静态 LOS 加速表：墙段扁平 TypedArray + 按视野/弹道分层过滤后的掩体及包围盒。
+       只做包围盒超集粗筛，候选内仍走原精确判定，布尔结果逐位一致。 */
+    var _wallSegFlat=new Float64Array(0), _sightCoverList=[], _bulletCoverList=[], _allCoverList=[];
+    /* 静态几何空间桶索引（业界 broad-phase uniform grid）：把墙段与分层掩体按 AABB 归入 4 格边长的网格桶，
+       射线检测只遍历与射线包围盒相交桶内的候选对象，窄阶段判定函数保持原样，结果布尔逐位一致。 */
+    var _GEO_SP = 4.0;
+    var _wSegGrid=new Map(), _wSegQMark=new Uint32Array(0), _wSegQList=new Int32Array(0), _wSegStamp=1;
+    var _sightCovGrid=new Map(), _bulletCovGrid=new Map(), _covQMark=new Uint32Array(0), _covQList=new Int32Array(0), _covStamp=1;
+    function _fillGridForBoxes(grid, boxes, count, getBox){
+      for(let i=0;i<count;i++){
+        const b=getBox(boxes[i]); if(!b)continue;
+        const gx0=Math.floor(b[0]/_GEO_SP), gx1=Math.floor(b[2]/_GEO_SP);
+        const gy0=Math.floor(b[1]/_GEO_SP), gy1=Math.floor(b[3]/_GEO_SP);
+        for(let gy=gy0;gy<=gy1;gy++)for(let gx=gx0;gx<=gx1;gx++){
+          const key=gx*100003+gy;
+          let arr=grid.get(key); if(!arr){arr=[];grid.set(key,arr);}
+          arr.push(i);
+        }
+      }
+    }
+    function _markBoxIntoGrid(grid, qMark, qList, minX, minY, maxX, maxY, stamp){
+      let cnt=0;
+      const gx0=Math.floor(minX/_GEO_SP), gx1=Math.floor(maxX/_GEO_SP);
+      const gy0=Math.floor(minY/_GEO_SP), gy1=Math.floor(maxY/_GEO_SP);
+      for(let gy=gy0;gy<=gy1;gy++)for(let gx=gx0;gx<=gx1;gx++){
+        const arr=grid.get(gx*100003+gy); if(!arr)continue;
+        for(let k=0;k<arr.length;k++){
+          const id=arr[k];
+          if(qMark[id]!==stamp){ qMark[id]=stamp; qList[cnt++]=id; }
+        }
+      }
+      return cnt;
+    }
+    function _buildCoverEntry(c){
+      let bx0,by0,bx1,by1;
+      if(Array.isArray(c.poly)&&c.poly.length>=3){
+        bx0=1e9;by0=1e9;bx1=-1e9;by1=-1e9;
+        for(let i=0;i<c.poly.length;i++){
+          const px=c.poly[i][0],py=c.poly[i][1];
+          if(px<bx0)bx0=px; if(px>bx1)bx1=px; if(py<by0)by0=py; if(py>by1)by1=py;
+        }
+      }else{bx0=c.x;by0=c.y;bx1=c.x+c.w;by1=c.y+c.h;}
+      return {c:c,bx0:bx0,by0:by0,bx1:bx1,by1:by1,poly:(Array.isArray(c.poly)&&c.poly.length>=3)?c.poly:null};
+    }
+    function _prebuildLosTables(){
+      const walls=M.walls||[];
+      _wallSegFlat=new Float64Array(walls.length*4);
+      for(let i=0;i<walls.length;i++){
+        const w=walls[i];
+        _wallSegFlat[i*4]=w[0][0];_wallSegFlat[i*4+1]=w[0][1];
+        _wallSegFlat[i*4+2]=w[1][0];_wallSegFlat[i*4+3]=w[1][1];
+      }
+      _sightCoverList=[];_bulletCoverList=[];_allCoverList=[];
+      const raw=M.cover||[];
+      for(let i=0;i<raw.length;i++){
+        const c=raw[i];
+        if(!c)continue;
+        const e=_buildCoverEntry(c);
+        _allCoverList.push(e);
+        if(!(c.w>0&&c.h>0))continue;
+        if(coverBlocksSight(c))_sightCoverList.push(e);
+        if(coverBlocksBullet(c))_bulletCoverList.push(e);
+      }
+      /* 重建静态空间桶与清空射线精确结果缓存 */
+      _wSegGrid=new Map(); _sightCovGrid=new Map(); _bulletCovGrid=new Map();
+      const wN=walls.length;
+      if(_wSegQMark.length!==wN){ _wSegQMark=new Uint32Array(wN); _wSegQList=new Int32Array(wN); }
+      /* 按墙段扁平数组直接填充空间桶索引（零临时数组分配） */
+      const f=_wallSegFlat;
+      for(let i=0;i<wN;i++){
+        const ax=f[i*4],ay=f[i*4+1],bx=f[i*4+2],by=f[i*4+3];
+        const x0=ax<bx?ax:bx, x1=ax>bx?bx:ax, y0=ay<by?ay:by, y1=ay>by?by:ay;
+        const gx0=Math.floor(x0/_GEO_SP), gx1=Math.floor(x1/_GEO_SP), gy0=Math.floor(y0/_GEO_SP), gy1=Math.floor(y1/_GEO_SP);
+        for(let gy=gy0;gy<=gy1;gy++)for(let gx=gx0;gx<=gx1;gx++){
+          const key=gx*100003+gy; let arr=_wSegGrid.get(key); if(!arr){arr=[];_wSegGrid.set(key,arr);} arr.push(i);
+        }
+      }
+      const maxCov=Math.max(_sightCoverList.length, _bulletCoverList.length, 1);
+      if(_covQMark.length!==maxCov){ _covQMark=new Uint32Array(maxCov); _covQList=new Int32Array(maxCov); }
+      const covBox=function(e){ return [e.bx0,e.by0,e.bx1,e.by1]; };
+      _fillGridForBoxes(_sightCovGrid, _sightCoverList, _sightCoverList.length, covBox);
+      _fillGridForBoxes(_bulletCovGrid, _bulletCoverList, _bulletCoverList.length, covBox);
+      _rayLosWallsCache.fill(0); _rayLosSightCache.fill(0); _rayLosBulletCache.fill(0);
+    }
+    function _segNum(x1,y1,x2,y2,ax,ay,bx,by){
+      const r1=x2-x1,r2=y2-y1,s1=bx-ax,s2=by-ay;
+      const den=r1*s2-r2*s1; if(Math.abs(den)<1e-9)return false;
+      const t=((ax-x1)*s2-(ay-y1)*s1)/den;
+      const u=((ax-x1)*r2-(ay-y1)*r1)/den;
+      return t>0.001&&t<0.999&&u>=0&&u<=1;
+    }
+    /* 2D DDA 网格步进（Amanatides & Woo）：沿射线真实穿过的格子顺序前进、命中首堵墙立即退出，
+       避免长对角线射线按 AABB 拉筐导致全图候选桶被打满；世代戳去重跨格墙段，窄阶段仍为原 _segNum/_polyHitsFiltered。 */
+    function _walkDdaCells(x1,y1,x2,y2, onCell){
+      let gx=Math.floor(x1/_GEO_SP), gy=Math.floor(y1/_GEO_SP);
+      const ex=Math.floor(x2/_GEO_SP), ey=Math.floor(y2/_GEO_SP);
+      const dx=x2-x1, dy=y2-y1;
+      const stepX=dx>0?1:-1, stepY=dy>0?1:-1;
+      const tDeltaX=dx!==0?Math.abs(_GEO_SP/dx):Infinity;
+      const tDeltaY=dy!==0?Math.abs(_GEO_SP/dy):Infinity;
+      let tMaxX=dx>0?(((gx+1)*_GEO_SP)-x1)/dx:(dx<0?(((gx)*_GEO_SP)-x1)/dx:Infinity);
+      let tMaxY=dy>0?(((gy+1)*_GEO_SP)-y1)/dy:(dy<0?(((gy)*_GEO_SP)-y1)/dy:Infinity);
+      let guard=0;
+      while(guard++<512){
+        if(onCell(gx,gy))return true;
+        if(gx===ex&&gy===ey)break;
+        if(tMaxX<tMaxY){ if(tMaxX>1)break; tMaxX+=tDeltaX; gx+=stepX; }
+        else{ if(tMaxY>1)break; tMaxY+=tDeltaY; gy+=stepY; }
+      }
+      return false;
+    }
+    function _losWallsHit(x1,y1,x2,y2){
+      const f=_wallSegFlat;
+      if(!f.length)return false;
+      if(_wSegQMark.length!==(f.length>>2)){ _wSegQMark=new Uint32Array(f.length>>2); }
+      _wSegStamp=(_wSegStamp+1)|0; if(_wSegStamp<=0||_wSegStamp>=2000000000){_wSegQMark.fill(0);_wSegStamp=1;}
+      const st=_wSegStamp;
+      return _walkDdaCells(x1,y1,x2,y2,function(gx,gy){
+        const arr=_wSegGrid.get(gx*100003+gy); if(!arr)return false;
+        for(let k=0;k<arr.length;k++){
+          const id=arr[k]; if(_wSegQMark[id]===st)continue; _wSegQMark[id]=st;
+          const i=id*4, ax=f[i],ay=f[i+1],bx=f[i+2],by=f[i+3];
+          if(_segNum(x1,y1,x2,y2,ax,ay,bx,by))return true;
+        }
+        return false;
+      });
+    }
+    function _coverListHitsGrid(grid, list, x1, y1, x2, y2){
+      if(!list.length)return false;
+      if(_covQMark.length<list.length){ _covQMark=new Uint32Array(list.length); }
+      _covStamp=(_covStamp+1)|0; if(_covStamp<=0||_covStamp>=2000000000){_covQMark.fill(0);_covStamp=1;}
+      const st=_covStamp;
+      return _walkDdaCells(x1,y1,x2,y2,function(gx,gy){
+        const arr=grid.get(gx*100003+gy); if(!arr)return false;
+        for(let k=0;k<arr.length;k++){
+          const id=arr[k]; if(_covQMark[id]===st)continue; _covQMark[id]=st;
+          if(_polyHitsFiltered(list[id],x1,y1,x2,y2))return true;
+        }
+        return false;
+      });
+    }
+    /* 静态几何 LOS 精确坐标结果缓存：键为 4 个精确浮点，值域跨帧有效；仅在静态地图/走廊掩体版本变化时清空 */
+    const _rayLosWallsCache=new Float64Array(8192*6), _rayLosSightCache=new Float64Array(8192*6), _rayLosBulletCache=new Float64Array(8192*6);
+    let _rayCacheCwRef=null, _rayCacheCwSeed=-999;
+    function _rayCacheSync(){
+      const cc=global.SKCorridorCover;
+      const cw=(typeof _corrWalls==='function')?_corrWalls():null;
+      const seed=(cc&&typeof cc.getSeed==='function')?cc.getSeed():0;
+      if(cw!==_rayCacheCwRef||seed!==_rayCacheCwSeed){
+        _rayLosWallsCache.fill(0); _rayLosSightCache.fill(0); _rayLosBulletCache.fill(0);
+        _rayCacheCwRef=cw; _rayCacheCwSeed=seed;
+      }
+    }
+    function _rayCacheLookup(cache, x1, y1, x2, y2){
+      _rayCacheSync();
+      const slot=((Math.imul(Math.round(x1*4096),73856093)^Math.imul(Math.round(y1*4096),19349663)^
+                   Math.imul(Math.round(x2*4096),83492791)^Math.imul(Math.round(y2*4096),2654435761))>>>0)&8191;
+      const b=slot*6;
+      if(cache[b+5]===1&&cache[b]===x1&&cache[b+1]===y1&&cache[b+2]===x2&&cache[b+3]===y2)return cache[b+4]===1?true:false;
+      return -1;
+    }
+    function _rayCacheStore(cache, x1, y1, x2, y2, val){
+      const slot=((Math.imul(Math.round(x1*4096),73856093)^Math.imul(Math.round(y1*4096),19349663)^
+                   Math.imul(Math.round(x2*4096),83492791)^Math.imul(Math.round(y2*4096),2654435761))>>>0)&8191;
+      const b=slot*6;
+      cache[b]=x1;cache[b+1]=y1;cache[b+2]=x2;cache[b+3]=y2;cache[b+4]=val?1:0;cache[b+5]=1;
+    }
+    function _polyHitsFiltered(e,x1,y1,x2,y2){
+      const sMinX=x1<x2?x1:x2,sMaxX=x1>x2?x1:x2,sMinY=y1<y2?y1:y2,sMaxY=y1>y2?y1:y2;
+      if(sMaxX<e.bx0||sMinX>e.bx1||sMaxY<e.by0||sMinY>e.by1)return false;
+      if(e.poly)return segHitsPoly(x1,y1,x2,y2,e.poly);
+      return segHitsAABB(x1,y1,x2,y2,e.c.x,e.c.y,e.c.x+e.c.w,e.c.y+e.c.h);
     }
     build();
     const CORR_PAD = 0.12;
@@ -180,6 +369,7 @@
       if(!cw)return false;
       const cc=global.SKCorridorCover;
       const p=pad==null?CORR_PAD:pad;
+      if(cc&&typeof cc.pointBlocked==='function')return cc.pointBlocked(x,y,p);
       if(cc&&typeof cc.pointInWall==='function'){
         for(let i=0;i<cw.length;i++) if(cc.pointInWall(cw[i],x,y,p))return true;
         return false;
@@ -217,6 +407,7 @@
       const cw=_corrWalls();
       if(!cw)return {hit:false,x:px,y:py};
       const cc=global.SKCorridorCover;
+      if(cc&&typeof cc.pushOutAll==='function')return cc.pushOutAll(px,py,(r!=null&&r>0)?r:AGENT_R);
       if(!cc||typeof cc.pushOutCircle!=='function')return {hit:false,x:px,y:py};
       const rad=(r!=null&&r>0)?r:AGENT_R;
       let x=px,y=py,hitAny=false;
@@ -255,15 +446,40 @@
         if(free(nx,ny))return[nx,ny];}
       return[x,y];}
     
+    /* 细粒度可行走碰撞场惰性缓存（0.1 格分辨率，每格每局最多算一次 free()，之后纯 Uint8Array 读取） */
+    const FGS=0.1;
+    var _fgState=null,_fgW=0,_fgH=0,_fgRef=null,_fgLen=-1,_fgSeed=-1,_fgLastStep=-1;
+    function _fgEnsure(){
+      const step=(typeof global!=='undefined'&&global.__SK_LOGIC_STEP__)?global.__SK_LOGIC_STEP__:-1;
+      if(_fgState&&step>=0&&_fgLastStep===step)return;
+      _fgLastStep=step;
+      const cc=global.SKCorridorCover;
+      const cw=_corrWalls();
+      const ref=cw||null, len=cw?cw.length:0, seed=(cc&&typeof cc.getSeed==='function')?cc.getSeed():0;
+      if(_fgState&&_fgRef===ref&&_fgLen===len&&_fgSeed===seed&&_fgW===Math.ceil(M.bounds.w/FGS)+2)return;
+      _fgW=Math.ceil(M.bounds.w/FGS)+2;_fgH=Math.ceil(M.bounds.h/FGS)+2;
+      _fgState=new Uint8Array(_fgW*_fgH);
+      _fgRef=ref;_fgLen=len;_fgSeed=seed;
+    }
+    function _fineFree(x,y){
+      _fgEnsure();
+      const fx=Math.floor(x/FGS),fy=Math.floor(y/FGS);
+      if(fx<0||fy<0||fx>=_fgW||fy>=_fgH)return false;
+      const ii=fy*_fgW+fx,st=_fgState[ii];
+      if(st)return st===1;
+      const xc=(fx+0.5)*FGS,yc=(fy+0.5)*FGS;
+      const ok=_staticFree(xc,yc)&&!_corrPointBlocked(xc,yc,CORR_PAD);
+      _fgState[ii]=ok?1:2;
+      return ok;
+    }
     function pathClear(x1,y1,x2,y2){
       if(_corrSegBlocked(x1,y1,x2,y2,CORR_PAD))return false;
       const d=Math.hypot(x2-x1,y2-y1), n=Math.max(2,Math.ceil(d/0.12));
-      /* 平滑时留 0.16 格贴墙余量：只在采样点判 free() 会从墙角擦过去，
-         AI 贴着墙角走时容易被 next-cell 判成不可走而卡死。 */
+      /* 平滑时留 0.16 格贴墙余量：采样点走 0.1 格预缓存碰撞场，与原三点 free() 间距完全同公式 */
       const px=d?-(y2-y1)/d*0.16:0, py=d?(x2-x1)/d*0.16:0;
       for(let i=1;i<n;i++){
         const t=i/n, x=x1+(x2-x1)*t, y=y1+(y2-y1)*t;
-        if(!free(x,y)||!free(x+px,y+py)||!free(x-px,y-py))return false;
+        if(!_fineFree(x,y)||!_fineFree(x+px,y+py)||!_fineFree(x-px,y-py))return false;
       }
       return true;
     }
@@ -279,6 +495,21 @@
     }
     let ASTAR_N=0;   /* A* 调用计数：门禁 A10 用它盯"重排风暴"（每 0.2 秒一次是上限） */
     /* 零分配 A* 工作区（2026-12-20）：预分配定长缓冲区 + 世代戳（stamp），彻底消除每次寻路 403KB GC 与 O(N²) open 数组扫描 */
+    var _corrGrid=null, _corrGridRef=null, _corrGridLen=-1, _corrGridSeed=-999;
+    function _getCorrGrid(){
+      const cc=global.SKCorridorCover;
+      const cw=_corrWalls();
+      if(!cc||!cw)return null;
+      const seed=typeof cc.getSeed==='function'?cc.getSeed():0;
+      if(_corrGrid&&_corrGridRef===cw&&_corrGridLen===cw.length&&_corrGridSeed===seed&&_corrGrid.length===_AN)return _corrGrid;
+      const g=new Uint8Array(_AN);
+      for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+        const ni=gy*GW+gx;
+        g[ni]=walk[ni]===1&&!_corrPointBlocked((gx+.5)*GS,(gy+.5)*GS,CORR_PAD)?1:0;
+      }
+      _corrGrid=g;_corrGridRef=cw;_corrGridLen=cw.length;_corrGridSeed=seed;
+      return g;
+    }
     let _AN=GW*GH;
     let _aG=new Float32Array(_AN);
     let _aF=new Float32Array(_AN);
@@ -321,12 +552,10 @@
          t0x<0||t0y<0||t0x>=GW||t0y>=GH)return null;
       if(s0x===t0x&&s0y===t0y)return[[t[0],t[1]]];
       const gS=s0y*GW+s0x,gT=t0y*GW+t0x;
-      const hasCorr=!!_corrWalls();
+      const _cg=_getCorrGrid();
       const cellOk=(gx,gy)=>{
         const ni=gy*GW+gx;
-        if(!walk[ni])return false;
-        if(!hasCorr)return true;
-        return !_corrPointBlocked((gx+.5)*GS,(gy+.5)*GS,CORR_PAD);
+        return _cg?(_cg[ni]===1):(walk[ni]===1);
       };
       if(gS<0||gT<0||gS>=_AN||gT>=_AN||!cellOk(s0x,s0y)||!cellOk(t0x,t0y))return null;
       _aStamp=(_aStamp+1)|0;
@@ -478,48 +707,46 @@
       return segHitsAABB(x1,y1,x2,y2,c.x,c.y,c.x+c.w,c.y+c.h);
     }
     function los(x1,y1,x2,y2){
-      const a=[x1,y1],b=[x2,y2];
-      for(const w of (M.walls||[])) if(segX(a,b,w[0],w[1]))return false;
+      if(_losWallsHit(x1,y1,x2,y2))return false;
       if(rayHitsSlantedWalls(x1,y1,x2,y2))return false;
-      for(const c of (M.cover||[])){
-        if(Array.isArray(c.poly)&&c.poly.length>=3){
-          if(segHitsPoly(x1,y1,x2,y2,c.poly))return false;
-          continue;
-        }
-        const p=[[c.x,c.y],[c.x+c.w,c.y],[c.x+c.w,c.y+c.h],[c.x,c.y+c.h]];
-        for(let i=0;i<4;i++) if(segX(a,b,p[i],p[(i+1)%4]))return false;}
+      const sMinX=x1<x2?x1:x2,sMaxX=x1>x2?x1:x2,sMinY=y1<y2?y1:y2,sMaxY=y1>y2?y1:y2;
+      for(let i=0;i<_allCoverList.length;i++){
+        const e=_allCoverList[i];
+        if(sMaxX<e.bx0||sMinX>e.bx1||sMaxY<e.by0||sMinY>e.by1)continue;
+        if(e.poly){if(segHitsPoly(x1,y1,x2,y2,e.poly))return false;continue;}
+        const c=e.c, ax=c.x, ay=c.y, bx=c.x+c.w, by=c.y+c.h;
+        if(_segNum(x1,y1,x2,y2,ax,ay,bx,ay)||_segNum(x1,y1,x2,y2,bx,ay,bx,by)||
+           _segNum(x1,y1,x2,y2,bx,by,ax,by)||_segNum(x1,y1,x2,y2,ax,by,ax,ay))return false;
+      }
       if(_corrSegBlocked(x1,y1,x2,y2,0))return false;
       return true;
     }
     /* 分层视线/弹道判定：仅 high 掩体挡视野；high + glass 掩体截停子弹 */
     function losSight(x1,y1,x2,y2){
-      const a=[x1,y1],b=[x2,y2];
-      for(const w of (M.walls||[])) if(segX(a,b,w[0],w[1]))return false;
-      if(rayHitsSlantedWalls(x1,y1,x2,y2))return false;
-      for(const c of (M.cover||[])){
-        if(!coverBlocksSight(c))continue;
-        if(_coverHitsSeg(c,x1,y1,x2,y2))return false;
-      }
-      if(_corrSegBlocked(x1,y1,x2,y2,0))return false;
-      return true;
+      const hit=_rayCacheLookup(_rayLosSightCache,x1,y1,x2,y2);
+      if(hit!==-1)return hit;
+      const res=!(_losWallsHit(x1,y1,x2,y2))&&!rayHitsSlantedWalls(x1,y1,x2,y2)
+        &&!_coverListHitsGrid(_sightCovGrid,_sightCoverList,x1,y1,x2,y2)
+        &&!_corrSegBlocked(x1,y1,x2,y2,0);
+      _rayCacheStore(_rayLosSightCache,x1,y1,x2,y2,res);
+      return res;
     }
     function losBullet(x1,y1,x2,y2){
-      const a=[x1,y1],b=[x2,y2];
-      for(const w of (M.walls||[])) if(segX(a,b,w[0],w[1]))return false;
-      if(rayHitsSlantedWalls(x1,y1,x2,y2))return false;
-      for(const c of (M.cover||[])){
-        if(!coverBlocksBullet(c))continue;
-        if(_coverHitsSeg(c,x1,y1,x2,y2))return false;
-      }
-      if(_corrSegBlocked(x1,y1,x2,y2,0))return false;
-      return true;
+      const hit=_rayCacheLookup(_rayLosBulletCache,x1,y1,x2,y2);
+      if(hit!==-1)return hit;
+      const res=!(_losWallsHit(x1,y1,x2,y2))&&!rayHitsSlantedWalls(x1,y1,x2,y2)
+        &&!_coverListHitsGrid(_bulletCovGrid,_bulletCoverList,x1,y1,x2,y2)
+        &&!_corrSegBlocked(x1,y1,x2,y2,0);
+      _rayCacheStore(_rayLosBulletCache,x1,y1,x2,y2,res);
+      return res;
     }
     /* 只算墙体：保安机器人坐在安保位家具里，用 los() 会被自己的机位挡住 */
     function losWalls(x1,y1,x2,y2){
-      const a=[x1,y1],b=[x2,y2];
-      for(const w of (M.walls||[])) if(segX(a,b,w[0],w[1]))return false;
-      if(rayHitsSlantedWalls(x1,y1,x2,y2))return false;
-      return true;
+      const hit=_rayCacheLookup(_rayLosWallsCache,x1,y1,x2,y2);
+      if(hit!==-1)return hit;
+      const res=!(_losWallsHit(x1,y1,x2,y2))&&!rayHitsSlantedWalls(x1,y1,x2,y2);
+      _rayCacheStore(_rayLosWallsCache,x1,y1,x2,y2,res);
+      return res;
     }
     
     
@@ -553,7 +780,7 @@
     GS: GS,
     AGENT_R: AGENT_R, HIT_R: HIT_R,
     inPoly: inPoly, d2seg: d2seg, inCorr: inCorr, roomAt: roomAt,
-    free: free, canStand: canStand, inCover: inCover,
+    free: free, fineFree: _fineFree, canStand: canStand, inCover: inCover,
     pushOutCorridor: pushOutCorridor, resolveMove: resolveMove,
     nearestFree: nearestFree, pathClear: pathClear,
     smoothPath: smoothPath, astar: astar, idx: idx, segX: segX,

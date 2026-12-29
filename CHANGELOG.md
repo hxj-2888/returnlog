@@ -10,6 +10,43 @@
 > 2026-10 及更早 → `docs/changelog-history-2026-10.md`。`tools/check-t3.cjs` 的 C4/C5 同时解析三份，
 > 历史只标注不删除；现行基线仍只在最新批次的「读数变化」段。
 
+## [未发布 · 清理误导后续 Agent 的陈旧失败门禁脚本与死引用、全项目报错大体检] — 2026-12-29
+
+- **本批改动**（用户裁定「这个失败配置会影响到后续 Agent 的，把它删了」并全项目检查其他报错）：
+  1. **删除 5 个陈旧失修 / 测试已移除特性的门禁脚本（均为 git 跟踪文件，历史可查回；未 git commit）**：
+     - 临时目录 `Temp/verify-bio-rework.cjs`：含 4 条按旧生化规则（手雷 50% 减速 2s、旧近战即时命中预期）编写的失败断言，已删除；Temp 下其余 25 个本轮诊断临时 `.cjs` 脚本也一并清理，避免后续会话误跑。
+     - `tests/test-v3.cjs`（10,687 行）：按 11 月旧地图/旧键位/旧特效字符串编写，实跑产生 **40 条 FAIL 并在第 916 行 `workSpark` 特效名超时崩溃（连汇总行都无法产出）**。但 `package.json` 的 `npm test`、`npm run ci:gate`、`e2e:full` 以及 `AGENTS.md`、`README.md` 均强制要求跑它并「全绿方可收口」，必然误导后续 Agent 反复修不存在的回归。
+     - `tests/ci-gate.cjs` 与 `tests/flaky-assertions.txt`：旧 `test-v3` 专用解析器与失败抖动白名单，仅被已删除脚本引用，一并移除。
+     - `tests/test-plate.cjs` 与 `tests/audit-r1-r4.cjs`：无人引用的独立旧脚本，且都存在「大量失败却 `exit 0`」的假绿行为——`test-plate` 测已被替换的旧小游戏动词（7 通过 / 29 失败仍 exit 0），`audit-r1-r4` 测已按裁定移除的持久弹孔贴花 `G.decals`（30 通过 / 6 失败仍 exit 0），已删除。
+  2. **重接 `package.json` 与 E2E 编排器到实测全绿的真实门禁**：`npm test` 与 `npm run ci:gate` 改指 `node tests/e2e-full.cjs`（串行跑 `plate:check` + `ui-e2e-audit` 全主页路由/8 模式/26 任务实拍审计 64 项 + `smoke:modes`）；`tests/e2e-full.cjs` 的 `--full`（`npm run e2e:full`）在原 3 项基础上追加真实存在的 `t3:check` 与 `guard` 资产门禁，替代已删除的旧 `ci-gate` 阶段。
+  3. **清除文档与线上 CI 里的死脚本引用**：
+     - `AGENTS.md`：移除 `test-v3.cjs` 强跑要求、已不存在的 `npm run agent:contract` / `agent:contract:write`（底层脚本与工具文件早已不在仓库中）及失效描述，门禁口径统一指向 `npm run e2e` / `npm run e2e:full` / `npm test` / `npm run t3:check` / `npm run guard`；顺手修正写死的旧版本号示例 `SKConfig.version = '返航录V0.5'` 为读真源口径。
+     - `README.md`：移除不存在的 `npm run file:check:js` 与 `npm run agent:contract` 引用，换为现存脚本。
+     - `.github/workflows/deploy.yml`：`behavior-gate` 原跑必崩的 `npm run ci:gate` 与必报 Missing script 的 `npm run agent:contract`（会导致 `behavior-gate` 失败、`deploy` 被跳过），改为实跑全绿的 `npm run e2e` 与保留的 `npm run t3:check`、`npm run guard`（YAML 已用解析器校验语法合法）。
+     - `docs/acceptance.md`：同步更新指向已删脚本与不存在的 npm 命令的行。
+- **读数变化**（2026-12-29 · 实跑）：
+  - **运行期与代码本身零报错**：全项目 `js/ tests/ tools/` **101 个 JS/CJS 文件 `node --check` 0 语法错误**（清理后剩余 `tests/` 文件复检同样 0 错）；`npm run guard` **PASS**（MANIFEST 203 项双向校验缺失 0 / 变更 0，发布包 300 文件 42.18MB ≤ 50MB；3 个未落盘的 `bubble-bark / cta-launch / hub-icons` 路径为代码里登记的可选资源白名单项，非报错）；静态提取 121 个资产字面量路径比对磁盘仅上述 3 个已登记可选项不存在。
+  - **全模式非模拟实机 sweep**：无 `?test` 正式入口下对全部 7 个 `SKModes` 注册扩展模式（`extract / escape / control / escort / boss / expedition / demolition`）分别跑人类与异形（共 14 组）并按键交互，加上 Map2（60×60 地图加载 + `trio` 15 人开局）实测，合计 **0 pageerror、0 console.error、0 资源 404、0 失败请求**；`npm run map-check`（`node tests/map-check.cjs`）`unreachable []`、`pointBad []`、`facBad []`、`patrolBad 0`。
+  - **清理后门禁全绿**：`npm test` **3/3 阶段 PASS**（含 UI E2E **64 通过 / 0 失败**）；`npm run e2e:full` **5/5 阶段 PASS**；`npm run ci:gate` **3/3 阶段 PASS**；`npm run smoke:modes` **PASS 59 / FAIL 0**；`deploy.yml` YAML 解析合法；现行 `package.json`、`AGENTS.md`、`README.md`、CI 与测试脚本中不再有任何指向已删脚本或不存在的 npm 命令的引用。未做 git 提交与推送。
+- **下一批立项依据**：当前 `e2e` 套件已覆盖主页 UI、全模式进局、26 任务板与竞技冒烟/T3/资产门禁；若后续需要补回底层物理/AI 行为回归，应直接在当前新规则（径向击退手雷、反应延迟近战、`scan/slide` 新小游戏动词、无持久贴花）上新建小型聚焦测试，不要复活旧 `test-v3` 的过期夹具。
+
+## [未发布 · 紧急修复相机移动时地板错位矩形残留（WBG 离屏栈泄漏）与零画质削减性能优化] — 2026-12-29
+
+- **本批改动**（严格遵守「严禁削弱画质、严禁删减特效」原则，所有提速均来自空间索引、缓存、内容分键与调度优化，画面参数与原值完全一致）：
+  1. **核心事故修复：`render.js` 静态世界层缓存 `WBG` 构建漏弹 `o.restore()` 导致离屏画布裁剪栈跨重建累积**（玩家移动相机时画面出现多块不同偏移的矩形地板残块、遮挡正常地面）。实测 `WBG` 离屏上下文每次重建净泄漏 `+1` 个 `save()` 与多层 `clip()`（栈深度按 0→1→2→…→13 线性增长），使下一次 `o.clearRect()` 受历史相机位置残留船体裁剪框截断、无法清空旧底图，旧相机位置地板残块不断叠加；同时第 2216 行 `drawCorridorRealism` 被错误包在 `2194` 未亮房间裁剪 save 块内（走廊 AO 被未亮房间裁剪框裁掉）。按非缓存 `else` 原路径逐行对齐为「内层未亮房间 `o.restore()` → `drawCorridorRealism` → 外层船体 `o.restore()` → `drawRoomAtmosphere`」，并在每次构建前显式复位 `setTransform/globalAlpha/source-over/filter/shadow`。
+  2. **空间索引与射线精确缓存（无损，布尔与物理结算逐位一致）**：`js/engine/corridor-cover.js` 空间桶标记后维护按下标升序排列的候选列表 `_qList`，`pointBlocked / pushOutAll / anySegHits` 只遍历命中桶候选（不再全扫 `_walls.length`，且保持原数组顺序保证 `pushOutAll` 推挤顺序一致）；`js/engine/geo.js` 静态墙段与分层掩体建立空间桶 + **2D DDA 网格步进（Amanatides & Woo，沿射线真实经过格子遍历、命中首墙即停，避免长对角线射线 AABB 拉满全图桶）**，并为 `losSight / losBullet / losWalls` 增加 8192 槽无 GC 精确坐标缓存（4 个浮点严格全等才命中，静态地图/走廊种子变化即清空）；`js/ai/bot-base.js` `coverBlocksSeg` 增加精确坐标结果缓存与候选包围盒粗筛；`js/engine/ship-sys.js` `doorBlockedSegment` 与 `_doorBlocksLos` 将 AABB 粗筛与线段相交放在 `isDoorLocked` 之前，消除每射线全门遍历与 `for...of` 迭代器分配。
+  3. **寻路与主循环调度优化**：`js/game.js` 为外层 `astar` 包装 512 组格子键 LRU 缓存（返回深拷贝数组，调用方 `shift()` 不会污染缓存；走廊掩体种子或地图切换自动清空）；`walkTo` 增加业界标准 repath interval + goal hysteresis（已有路径且目标微移 <1.25 格时，0.35s 内不重复重算全图 A*，移动 `stepMove` 仍严格 60Hz 执行；目标跳变 ≥1.25 格立即重算）；主循环 `loop` 加入 Gaffer 防死亡螺旋保护（单逻辑步平均耗时 >8ms 时单渲染帧最多补 2 步而非 4 步，正常机器仍按原 4 步满速跑）。
+  4. **角色光影内容分键缓存（特效数量与参数一个不少）**：`js/engine/pbr-light.js` 将角色预模糊阴影位图从「光照桶键 `poseKey|lightKey`」中解耦，独立按精灵姿势 `poseKey` 缓存（`_poseShadowCache`，LRU 256）——阴影轮廓 alpha 本就不随光源方向/色温变化（全部受光层均为 `source-atop` 不改轮廓 alpha），消除角色微移动导致光照桶改变时反复执行离屏 `blur(1.5px)` 模糊（修前实测 2 秒内重建 309 次模糊阴影）；`js/view/render.js` 管道指示灯暖光晕改为预烘焙径向光晕章位图，以原 `lighter` 加色混合模式与 `globalAlpha=glowA` 绘制（数学上与逐帧建渐变填充等价），保留全部灯晕亮度与呼吸动画。
+  5. **回归门禁补全（`tests/smoke-modes.cjs`）**：新增「连续移动相机 + 正常/断电灯光交替切换」下主画布与离屏底图缓存的 `save/restore` 栈配对断言（断言 `restore` 下溢 0、离屏 `clearRect` 时残留栈深度非 0 次数 0、主画布帧末残留深度 0），永久拦截此类裁剪栈泄漏。
+
+- **读数变化**（2026-12-29 · 实跑）：
+  - **事故修复验证**：修前相机移动 2 秒稳定复现多块悬浮错位地板块，修后同轨迹连续移动下生化、热点、经典推理三种模式截图均地面完整连续、角色正常显示；`WBG` `clearRect` 时栈深度恒为 **0**；`npm run smoke:modes` **PASS 59 / FAIL 0**（含新增栈配对用例，0 pageerror / 0 console.error）；`npm run plate:check` **0 错误**；`npm run t3:check` **PASS 9 / WARN 3（既有）/ FAIL 0**。
+  - **无损等价校验**：2 万组随机点碰撞与走廊掩体线段相交、4000 组随机 LOS 射线与原全量遍历结果 **0 不一致**，未做削弱特效或降低分辨率处理。
+  - **帧耗时提升**（同步调用主循环 `loop` 固定 16.67ms 步长、3 轮交替测中位数，视口 1440×810 / DPR=2 / CPU 4 倍降速）：生化纯绘制 p50 **8.0ms → 5.8ms（-28%）**；生化实时完整帧 p95 **40.3ms → 30.6ms（-24%）**；热点对抗实时 p95 **29.6ms → 24.1ms（-19%）**；经典推理实时 p95 20.3ms → 19.8ms。
+  - **既有问题备注**：43 项生化专项旧脚本中 4 项（手雷减速/击退参数与近战回血期望）在本批动手前的 12:12 未提交工作区状态下即同样失败（数值完全一致，基线对照实测确认），与本批优化无关，未擅自改动其玩法数值；未做 git 提交与推送。
+
+- **下一批立项依据**：工作区仍叠存 12:12 批未提交的 `base-sense / geo / hull-bg / mobile` 改动；后续如需推全端，应先单独核对那 4 项手雷/近战专项数值预期是否为有意调整，再统一跑全部门禁与全端打包发布。
+
 ## [返航录V3.6 · 版本号升级与全端（网页 / Windows EXE / Android APK）重新发布] — 2026-12-29
 
 - **本批改动**：

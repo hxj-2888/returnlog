@@ -249,16 +249,26 @@
   const _LOW_FALLBACK={bridge_table:1,bridge_sideboard:1,bridge_navconsole:1,bridge_recorddesk:1,transit_diningtable:1,transit_servicecounter:1,transit_drinkbar:1,fun_gametable:1,med_bed:1,med_surgery:1,med_monitor:1,med_ventilator:1,armory_workbench:1,armory_ammocrate:1,armory_issuedesk:1,armory_vise:1,warehouse_pallet:1,warehouse_packbench:1,warehouse_receiving:1,warehouse_terminal:1,engine_toolbench:1,engine_fusepanel:1,power_gauge:1,cam_opsdesk:1,cam_codecrack:1,ecosys_irrigation:1,ecosys_climate:1,ecosys_shrub:1,airlock_console:1,airlock_console_e:1,airlock_panel:1,airlock_gauges:1,airlock_pump:1,airlock_pipebox:1};
   const _KNEE_FALLBACK={bridge_chair:1,fun_stool:1,med_supplycart:1,transit_platecart:1,transit_trayreturn:1,engine_partscart:1,cam_archivebox:1,ecosys_tree:1,airlock_vent:1};
   const _GLASS_FALLBACK={ecosys_tank:1,bridge_holoscreen:1,cam_screenwall:1};
+  const _cmoCache=new Map();
+  let _cmoOwner=null;
   function _coverMetaOf(kind){
+    const owner=(global.SKMaps&&typeof global.SKMaps.current==='function')?global.SKMaps.current():null;
+    if(owner!==_cmoOwner){_cmoCache.clear();_cmoOwner=owner;}
+    if(_cmoCache.has(kind))return _cmoCache.get(kind);
+    let out=null;
     if(global.SKMaps&&typeof global.SKMaps.coverMeta==='function'){
       const m=global.SKMaps.coverMeta(kind);
-      if(m)return m;
+      if(m)out=m;
     }
-    const mat=COVER_MATERIAL[kind]||'steel';
-    if(_LOW_FALLBACK[kind])return {tier:'low',blocksMove:true,blocksSight:false,blocksBullet:false,hitRMul:0.65,material:mat};
-    if(_KNEE_FALLBACK[kind])return {tier:'knee',blocksMove:kind!=='airlock_vent',blocksSight:false,blocksBullet:false,hitRMul:0.85,material:mat};
-    if(_GLASS_FALLBACK[kind])return {tier:'glass',blocksMove:true,blocksSight:false,blocksBullet:true,hitRMul:0,material:'glass'};
-    return {tier:'high',blocksMove:true,blocksSight:true,blocksBullet:true,hitRMul:0,material:mat};
+    if(!out){
+      const mat=COVER_MATERIAL[kind]||'steel';
+      if(_LOW_FALLBACK[kind])out={tier:'low',blocksMove:true,blocksSight:false,blocksBullet:false,hitRMul:0.65,material:mat};
+      else if(_KNEE_FALLBACK[kind])out={tier:'knee',blocksMove:kind!=='airlock_vent',blocksSight:false,blocksBullet:false,hitRMul:0.85,material:mat};
+      else if(_GLASS_FALLBACK[kind])out={tier:'glass',blocksMove:true,blocksSight:false,blocksBullet:true,hitRMul:0,material:'glass'};
+      else out={tier:'high',blocksMove:true,blocksSight:true,blocksBullet:true,hitRMul:0,material:mat};
+    }
+    _cmoCache.set(kind,out);
+    return out;
   }
   const furnSprite=k=>FURN_V2[k]||FURN[k]||'crate';
   let _sceneAssetsPreloaded = false;
@@ -400,10 +410,12 @@
     const segHitsAABB = SKGeo.segHitsAABB;
     function coverBlocksRay(x0,y0,x1,y1){
       if(M&&M.cover){
+        const sMinX=x0<x1?x0:x1,sMaxX=x0>x1?x0:x1,sMinY=y0<y1?y0:y1,sMaxY=y0>y1?y0:y1;
         for(let i=0;i<M.cover.length;i++){
           const c=M.cover[i];
           const blocks=SKGeo.coverBlocksBullet?SKGeo.coverBlocksBullet(c):(isSolidCover(c)&&!!_coverMetaOf(c.kind).blocksBullet);
           if(!blocks)continue;
+          if(c.w>0&&c.h>0&&(c.x>sMaxX||c.x+c.w<sMinX||c.y>sMaxY||c.y+c.h<sMinY))continue;
           if(Array.isArray(c.poly)&&c.poly.length>=3&&SKGeo.segHitsPoly){
             if(SKGeo.segHitsPoly(x0,y0,x1,y1,c.poly))return true;
             continue;
@@ -429,6 +441,7 @@
       if(!_geoFree(x,y))return false;
       if(!_hasCorrWalls)return true;
       const cc=global.SKCorridorCover;
+      if(cc&&typeof cc.pointBlocked==='function')return !cc.pointBlocked(x,y,CORR_PAD);
       const cw=getCorridorWalls();
       const hasOBBPoint=!!(cc&&typeof cc.pointInWall==='function');
       for(let i=0;i<cw.length;i++){
@@ -455,9 +468,10 @@
       if(!_hasCorrWalls)return _geoPathClear(x1,y1,x2,y2);
       const d=Math.hypot(x2-x1,y2-y1), n=Math.max(2,Math.ceil(d/0.12));
       const px=d?-(y2-y1)/d*0.16:0, py=d?(x2-x1)/d*0.16:0;
+      const ff=(SKGeo&&SKGeo.fineFree)?SKGeo.fineFree:free;
       for(let i=1;i<n;i++){
         const t=i/n, x=x1+(x2-x1)*t, y=y1+(y2-y1)*t;
-        if(!free(x,y)||!free(x+px,y+py)||!free(x-px,y-py))return false;
+        if(!ff(x,y)||!ff(x+px,y+py)||!ff(x-px,y-py))return false;
       }
       return true;
     }
@@ -486,9 +500,11 @@
       if(!cw.length)return false;
       const cc=global.SKCorridorCover;
       const hasOBBPoint=!!(cc&&typeof cc.pointInWall==='function');
+      const hasPointBlocked=!!(cc&&typeof cc.pointBlocked==='function');
       const hasOBBSeg=!!(cc&&typeof cc.anySegHits==='function');
       for(let k=0;k<pts.length;k++){
         const p=pts[k];
+        if(hasPointBlocked){ if(cc.pointBlocked(p[0],p[1],CORR_PAD))return true; continue; }
         for(let i=0;i<cw.length;i++){
           const c=cw[i];
           if(hasOBBPoint){
@@ -511,7 +527,36 @@
       }
       return false;
     }
+    const _astarCache=new Map();
+    let _astarCacheCw=null, _astarCacheSeed=-999, _astarCacheMap=null;
+    function _astarCacheSync(){
+      const cc=global.SKCorridorCover;
+      const cw=(cc&&typeof cc.getWalls==='function')?cc.getWalls():null;
+      const seed=(cc&&typeof cc.getSeed==='function')?cc.getSeed():0;
+      if(cw!==_astarCacheCw||seed!==_astarCacheSeed||M!==_astarCacheMap){
+        _astarCache.clear(); _astarCacheCw=cw; _astarCacheSeed=seed; _astarCacheMap=M;
+      }
+    }
     function astar(sx,sy,tx,ty){
+      if(!_hasCorrWalls)return _geoAstar(sx,sy,tx,ty);
+      _astarCacheSync();
+      const s0x=Math.floor(sx/GS), s0y=Math.floor(sy/GS), t0x=Math.floor(tx/GS), t0y=Math.floor(ty/GS);
+      const key=(s0y*GW+s0x)*4194304+(t0y*GW+t0x);
+      const hit=_astarCache.get(key);
+      if(hit){
+        _astarCache.delete(key); _astarCache.set(key,hit);
+        const out=new Array(hit.length);
+        for(let i=0;i<hit.length;i++)out[i]=[hit[i][0],hit[i][1]];
+        return out;
+      }
+      const res=_astarRaw(sx,sy,tx,ty);
+      if(res&&res.length){
+        _astarCache.set(key,res.map(p=>[p[0],p[1]]));
+        while(_astarCache.size>512)_astarCache.delete(_astarCache.keys().next().value);
+      }
+      return res;
+    }
+    function _astarRaw(sx,sy,tx,ty){
       if(!_hasCorrWalls)return _geoAstar(sx,sy,tx,ty);
       const fast=_geoAstar(sx,sy,tx,ty);
       if(fast&&!_pathHitsCorridorWalls([[sx,sy]].concat(fast)))return fast;
@@ -1745,6 +1790,15 @@
           a._pathCD=0;
         }
       }
+      /* 寻路目标滞后合并（业界 goal hysteresis + repath interval）：AI 目标微调 <0.6 格且已有路径时沿原路走；
+         且非跳变移动（<1.25 格）在 0.35s 重寻路冷却期内复用现有路径（移动步进仍每 1/60s 执行，动作不卡顿）。 */
+      if((a!==G.me||G.spectMode)&&a.path&&a.path.length&&a._lastGx!=null){
+        const gDx=x-a._lastGx, gDy=y-a._lastGy, gD2=gDx*gDx+gDy*gDy;
+        if(gD2<0.36)return;
+        const nowPT=(G.playT||0);
+        if(gD2<1.5625&&(nowPT-(a._lastPathAt||-99))<0.35)return;
+      }
+      a._lastGx=x;a._lastGy=y;a._lastPathAt=(G.playT||0);
       const p=astar(a.x,a.y,x,y);
       if(!p&&(a!==G.me||G.spectMode)){a._pathCD=1.2;a._failX=x;a._failY=y;}
       if(p){
@@ -2445,13 +2499,18 @@
       if(!G.paused&&!G.over&&!G.meet&&!G.inspect){
         acc+=frameDt;
         let steps=0;
-        while(acc>=FIXED_DT&&steps<4){
+        /* 防死亡螺旋（Gaffer「Fix Your Timestep」业界实践）：单步逻辑平均耗时 >8ms 时限制单渲染帧最多补 2 步，
+           避免掉帧 → 补 4 次重 AI 逻辑 → 更掉帧的正反馈雪崩；正常机器仍保持 60Hz 全速固定步长。 */
+        const maxSteps=(loop._updMs||0)>8?2:4;
+        const u0=performance.now();
+        while(acc>=FIXED_DT&&steps<maxSteps){
           _snapPrevPos();
           update(FIXED_DT);
           separateAgents(FIXED_DT);
           acc-=FIXED_DT;
           steps++;
         }
+        if(steps>0){ const us=(performance.now()-u0)/steps; loop._updMs=loop._updMs?(loop._updMs*0.8+us*0.2):us; }
         if(acc>=FIXED_DT)acc=0;
         G._interpAlpha=Math.max(0,Math.min(1,acc/FIXED_DT));
       }else{
@@ -2874,6 +2933,7 @@
       }
     }
     function update(dt){
+      global.__SK_LOGIC_STEP__=(global.__SK_LOGIC_STEP__||0)+1;
       /* 所有模式通用开局准备期（默认 3s）：世界、计时、夜钟、AI、翻页与结算全部冻结，原地待命；
          倒计时归零即开战。热点模式自己的 openT 准备期走 control.tick，这里不重复；仿真不演准备期。 */
       if(G.prepT>0){

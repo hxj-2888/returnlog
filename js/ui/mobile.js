@@ -36,9 +36,13 @@
   let touchMode = false;
   let joy = { active: false, id: -1, cx: 0, cy: 0, vx: 0, vy: 0, ang: 0 };
   let lastSync = 0, lastCtxKey = '';
+  let lastNegCheck = -9999;
 
   function isMobileDevice() {
     if (touchMode) return true;
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (now - lastNegCheck < 250) return false;
+    lastNegCheck = now;
     if (location && location.search && location.search.indexOf('mobile=1') >= 0) {
       touchMode = true;
       return true;

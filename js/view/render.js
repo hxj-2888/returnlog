@@ -46,6 +46,7 @@
     }
     let BREAKER_LEVER=0;
     let PAT={};
+    const WBG={c:null,key:'',mRef:null,ox0:0,oy0:0,Wo:0,Ho:0,margin:0};
     function patFor(r){
       const key=r.id+'|'+VIEW.s.toFixed(2);
       if(PAT[key])return PAT[key];
@@ -298,6 +299,8 @@
         /* 机器人按巡逻运行时坐标画，设施表里的 x/y 只是初始位 */
         const rp=(f.kind==='medbot'||f.kind==='secbot')?botPos(f.kind):null;
         const x=SX(rp?rp.x:f.x),y=SY(rp?rp.y:f.y);
+        const _fm=2.2*s+50;
+        if(x<-_fm||x>innerWidth+_fm||y<-_fm||y>innerHeight+_fm)continue;
         if(f.kind==='breaker')drawFacBreaker(f,x,y,s,T);
         else if(f.kind==='monitor')drawFacMonitor(f,x,y,s,T);
         else if(f.kind==='supply')drawFacSupply(f,x,y,s,T);
@@ -620,12 +623,27 @@
        这样食堂口是暖金、医疗口是冷青、引擎口是橙红，看起来长在房间里而不是贴上去的。
        颜色值与 tools/blender-ship.py 的 ROOM_THEME[].mark 对齐。 */
     /* 方案 A 第四批：ROW / PIPE_TINT 真源在 js/t2/space.js#SKT2Space；PIPE_TINT 本文件不再定义。 */
+    let _pipeGlowStamp=null;
+    function _getPipeGlowStamp(){
+      if(_pipeGlowStamp)return _pipeGlowStamp;
+      const c=document.createElement('canvas');c.width=128;c.height=128;
+      const o=c.getContext('2d');
+      /* 与逐帧 createRadialGradient 相同色标，预烘焙到 128x128 位图；lighter 加色混合下按 globalAlpha=glowA 缩放与逐点 alpha 乘法严格等价 */
+      const g=o.createRadialGradient(64,64,0,64,64,64);
+      g.addColorStop(0,'rgba(255,242,196,0.820)');
+      g.addColorStop(0.28,'rgba(255,190,96,0.380)');
+      g.addColorStop(1,'rgba(255,146,40,0)');
+      o.fillStyle=g;o.beginPath();o.arc(64,64,64,0,7);o.fill();
+      _pipeGlowStamp=c;return c;
+    }
     function drawPipes(T){      const s=VIEW.s;
+      const _pW=innerWidth, _pH=innerHeight;
       for(const q of M.pipes){
         const x=SX(q.x),y=SY(q.y);
         const tint=pipeTint(q.room);
         /* 写实通风口精灵（千问贴图 + Blender 渲染，边圈已按舱室染色）。 */
         const im=IMG['pipe_'+q.room], size=1.9*s;
+        if(x<-size-40||x>_pW+size+40||y<-size-40||y>_pH+size+40)continue;
         if(ready(im)){
           ctx.drawImage(im,x-size/2,y-size/2,size,size);
         }else{
@@ -639,12 +657,10 @@
         const glowA=0.22+0.78*pulse;
         ctx.save();
         ctx.globalCompositeOperation='lighter';
-        const glow=ctx.createRadialGradient(lx,ly,0,lx,ly,0.62*s);
-        glow.addColorStop(0,'rgba(255,242,196,'+(0.82*glowA).toFixed(3)+')');
-        glow.addColorStop(0.28,'rgba(255,190,96,'+(0.38*glowA).toFixed(3)+')');
-        glow.addColorStop(1,'rgba(255,146,40,0)');
-        ctx.fillStyle=glow;
-        ctx.beginPath();ctx.arc(lx,ly,0.62*s,0,7);ctx.fill();
+        ctx.globalAlpha=glowA;
+        const grRad=0.62*s, gst=_getPipeGlowStamp();
+        ctx.drawImage(gst,lx-grRad,ly-grRad,grRad*2,grRad*2);
+        ctx.globalAlpha=1;
         ctx.restore();
         ctx.save();
         ctx.fillStyle='rgba(12,12,10,.92)';
@@ -701,9 +717,12 @@
       if(!G||!G.doors)return;
       const s=VIEW.s, im=IMG['door'], readyIm=ready(im);
       const LIFT=0.24*s;              /* 与墙顶在 12° 俯视下的屏幕位移对齐 */
+      const _dW=innerWidth, _dH=innerHeight;
       for(const d of G.doors){
         const cx=SX(d.x), cy=SY(d.y), open=d.open;
         const len=d.w*s, dep=0.40*s;
+        const _dm=Math.max(len,dep)*1.4+40;
+        if(cx+_dm<0||cx-_dm>_dW||cy+_dm<0||cy-_dm>_dH)continue;
         /* 断电/破坏安检：门在有人等待时显示 2.5 秒红色扫描 */
         const scanActive=doorScanRule(d);
         const scanT=scanActive?
@@ -784,37 +803,74 @@
       drag:'224,169,75',power:'212,168,98',pipe:'168,150,255',robot:'255,138,101',
       /* 医疗无人机救援：橄榄铜，与 robot 的橙红（故障/停摆）分开。 */
       medbot:'143,168,107',alarm:'255,107,97'};
+    const _waveStampCache=new Map(), _waveFreePool=[];
+    function _getWaveStamp(col,isSelf,lwQ,rQ){
+      const key=(isSelf?'s':'n')+'|'+col+'|'+lwQ+'|'+rQ;
+      const hit=_waveStampCache.get(key);
+      if(hit){_waveStampCache.delete(key);_waveStampCache.set(key,hit);return hit;}
+      let obj=_waveFreePool.pop();
+      if(!obj){
+        obj={c:document.createElement('canvas')};
+        obj.c.width=416;obj.c.height=416;
+      }
+      const center=208, pad=18, R=rQ+pad, S=R*2;
+      const o=obj.c.getContext('2d');
+      o.save();
+      o.setTransform(1,0,0,1,0,0);
+      o.clearRect(center-R-2,center-R-2,S+4,S+4);
+      o.beginPath();o.rect(center-R,center-R,S,S);o.clip();
+      o.shadowColor='rgba('+col+',0.42)';
+      o.shadowBlur=isSelf?3:4;
+      o.strokeStyle='rgba('+col+',1)';
+      o.lineWidth=lwQ;
+      if(isSelf)o.setLineDash([5,4]);
+      o.beginPath();o.ellipse(center,center,rQ,rQ*0.6,0,0,7);o.stroke();
+      o.restore();
+      const rec={obj:obj,c:obj.c,sx:center-R,sy:center-R,sw:S,sh:S,R:R};
+      _waveStampCache.set(key,rec);
+      while(_waveStampCache.size>56){
+        const k0=_waveStampCache.keys().next().value, old=_waveStampCache.get(k0);
+        _waveStampCache.delete(k0);
+        if(old&&old.obj)_waveFreePool.push(old.obj);
+      }
+      return rec;
+    }
     function drawWaves(d){
       if(!G||!G.waves.length)return;
-      const s=VIEW.s;
+      const s=VIEW.s, W=innerWidth, H=innerHeight, pad=40;
       for(const w of G.waves){
         w.t=(w.t||0)+d;
         if(w.t>=w.dur)continue;
+        const sx=SX(w.x), sy=SY(w.y);
         const p=Math.max(0,Math.min(1,w.t/w.dur));
+        const rMax=(0.30+1.90)*s+pad;
+        if(sx+rMax<0||sx-rMax>W||sy+rMax<0||sy-rMax>H)continue;
         const a=Math.min(1,(1-p)*(w.str==null?0.85:Math.max(0.38,w.str)));
         const col=w.self?'240,198,116':(WAVE_COL[w.kind]||WAVE_COL.step);
-        const r=(0.30+1.90*p)*s;
+        const r=(0.30+1.90*p)*s, rQ=Math.max(4,Math.round(r/4)*4);
+        const lw=w.self?(1.7+0.8*(1-p)):(1.6+1.4*(1-p)), lwQ=Math.round(lw*4)/4;
+        const st1=_getWaveStamp(col,!!w.self,lwQ,rQ);
         ctx.save();
-        if(w.self)ctx.setLineDash([5,4]);
-        ctx.shadowColor='rgba('+col+',0.42)';
-        ctx.shadowBlur=w.self?3:4;
-        ctx.strokeStyle='rgba('+col+','+((w.self?0.72:0.74)*a).toFixed(2)+')';
-        ctx.lineWidth=w.self?(1.7+0.8*(1-p)):(1.6+1.4*(1-p));
-        ctx.beginPath();ctx.ellipse(SX(w.x),SY(w.y),r,r*0.6,0,0,7);ctx.stroke();
-        if(p>0.20){
-          const r2=(0.14+1.40*(p-0.20))*s;
-          ctx.strokeStyle='rgba('+col+','+(0.44*a).toFixed(2)+')';
-          ctx.lineWidth=1.1;
-          ctx.beginPath();ctx.ellipse(SX(w.x),SY(w.y),r2,r2*0.6,0,0,7);ctx.stroke();
-        }
+        ctx.globalAlpha=Math.max(0,Math.min(1,(w.self?0.72:0.74)*a));
+        ctx.drawImage(st1.c,st1.sx,st1.sy,st1.sw,st1.sh,sx-st1.R,sy-st1.R,st1.R*2,st1.R*2);
         ctx.restore();
+        if(p>0.20){
+          const r2=(0.14+1.40*(p-0.20))*s, r2Q=Math.max(4,Math.round(r2/4)*4);
+          const st2=_getWaveStamp(col,!!w.self,1.1,r2Q);
+          ctx.save();
+          ctx.globalAlpha=Math.max(0,Math.min(1,0.44*a));
+          ctx.drawImage(st2.c,st2.sx,st2.sy,st2.sw,st2.sh,sx-st2.R,sy-st2.R,st2.R*2,st2.R*2);
+          ctx.restore();
+        }
         const dot=Math.max(0,(w.self?2.4:4.4)*(1-p));
         if(dot>0.4){
           ctx.fillStyle='rgba('+col+','+((w.self?0.62:0.86)*a).toFixed(2)+')';
-          ctx.beginPath();ctx.arc(SX(w.x),SY(w.y),dot,0,7);ctx.fill();
+          ctx.beginPath();ctx.arc(sx,sy,dot,0,7);ctx.fill();
         }
       }
-      G.waves=G.waves.filter(w=>w.t<w.dur);
+      let wIdx=0;
+      for(let i=0;i<G.waves.length;i++){const w=G.waves[i];if(w.t<w.dur)G.waves[wIdx++]=w;}
+      G.waves.length=wIdx;
     }
     /* 全船监控：4×3 实时画面（10 个舱室；底图裁切 + 在场人员点位），断电时整屏雪花 */
     function drawCams(T){
@@ -2045,6 +2101,18 @@
       }catch(e){return null;}
     }
 
+    function drawImgCropped(c, img, dx, dy, dw, dh, vwW, vwH){
+      if(!img||dw<=0||dh<=0)return;
+      const iw=img.naturalWidth||img.width||0, ih=img.naturalHeight||img.height||0;
+      if(!iw||!ih)return;
+      /* 只采样目标可视范围内的源图像素（外扩 2px 保证亚像素平滑边界与整图缩放完全一致） */
+      const W=vwW||global.innerWidth||1280, H=vwH||global.innerHeight||720;
+      const cx0=Math.max(-2,dx), cy0=Math.max(-2,dy);
+      const cx1=Math.min(W+2,dx+dw), cy1=Math.min(H+2,dy+dh);
+      if(cx1<=cx0||cy1<=cy0)return;
+      const u0=(cx0-dx)/dw, v0=(cy0-dy)/dh, u1=(cx1-dx)/dw, v1=(cy1-dy)/dh;
+      c.drawImage(img,u0*iw,v0*ih,(u1-u0)*iw,(v1-v0)*ih,cx0,cy0,cx1-cx0,cy1-cy0);
+    }
     function draw(dt){
       G=R.getG(); if(!G)return;
       if(R.getDpr)dpr=R.getDpr();
@@ -2074,61 +2142,162 @@
       const me=G.me;
       const base=rtImg('base');
       if(mapReady(base)){
-        /* 唯一真源：先绘 2.5D 船壳南向下沿与深空落影 → 紧致裁剪 11 舱室+miter 走廊 → 底图 → 走廊内壁 AO 纵深 */
         const isBlackout=(G.lightState===2);
-        if(global.SKHullBg&&SKHullBg.drawShipUndercut){
-          SKHullBg.drawShipUndercut(ctx,M,SX,SY,VIEW.s,isBlackout);
-        }
-        ctx.save();
-        if(global.SKHullBg&&SKHullBg.traceShipClipPath){
-          SKHullBg.traceShipClipPath(ctx,M,SX,SY);
-          ctx.clip();
-        }
         const hasDark=!!(BASE_DARK_IMG&&BASE_DARK_IMG.complete&&BASE_DARK_IMG.naturalWidth>0);
-        if(isBlackout&&hasDark){
-          /* 断电时直接绘制高反差深黑暗舱底图，真正拉开明暗物理反差 */
-          ctx.drawImage(BASE_DARK_IMG,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
-        }else{
-          ctx.drawImage(base,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
-          /* 非全船断电但走廊熄灯：仅裁剪走廊区域绘制深暗底图 */
-          if(!G.corrLit&&global.SKHullBg&&SKHullBg.traceCorridorsPath){
-            ctx.save();
-            SKHullBg.traceCorridorsPath(ctx,M,SX,SY,0.26,0.85);
-            ctx.clip();
-            if(hasDark){
-              ctx.drawImage(BASE_DARK_IMG,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
-              ctx.fillStyle='rgba(2,5,11,.22)';
-              ctx.fillRect(SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
-            }else{
-              ctx.fillStyle='rgba(2,5,11,.68)';
-              ctx.fill();
-            }
-            ctx.restore();
+        /* 静态世界层位图缓存（业界 layered canvas / pre-render 方案）：
+           船壳下沿 + 裁剪底图 + 暗舱遮罩 + 走廊纵深 AO + 亮态色温光池 全部世界坐标锁定且不随时间动画，
+           以原生 dpr 离屏渲染后按整数设备像素 1:1 搬移贴回，零缩放插值、画质与光影分毫不少；
+           相机平移在缓存余量内直接贴图，灯光状态或平移超阈值才重建。断电红光呼吸动画不缓存，原样逐帧画。 */
+        let useBgCache=!isBlackout&&!global.__SK_NO_BG_CACHE__;
+        if(useBgCache){
+          const MARGIN=256, Wo=innerWidth+MARGIN*2, Ho=innerHeight+MARGIN*2;
+          const litSig=M.rooms.map(r=>G.lit[r.id]?1:0).join(',');
+          const key=[Wo,Ho,dpr.toFixed(3),VIEW.s.toFixed(3),G.corrLit?1:0,G.lightState,hasDark?1:0,litSig].join('|');
+          if(!WBG.c)WBG.c=document.createElement('canvas');
+          if(WBG.c.width!==Math.round(Wo*dpr)||WBG.c.height!==Math.round(Ho*dpr)){
+            WBG.c.width=Math.round(Wo*dpr);WBG.c.height=Math.round(Ho*dpr);WBG.key='';
           }
-          for(const r of M.rooms){
-            if(G.lit[r.id])continue;
+          let needBuild=(WBG.key!==key||WBG.mRef!==M||WBG.baseImg!==base);
+          let shiftDevX=0, shiftDevY=0;
+          if(!needBuild){
+            shiftDevX=Math.round((VIEW.ox-WBG.ox0)*dpr);
+            shiftDevY=Math.round((VIEW.oy-WBG.oy0)*dpr);
+            if(Math.abs(shiftDevX)>(MARGIN-48)*dpr||Math.abs(shiftDevY)>(MARGIN-48)*dpr)needBuild=true;
+          }
+          if(needBuild){
+            WBG.mRef=M;WBG.ox0=VIEW.ox;WBG.oy0=VIEW.oy;
+            const o=WBG.c.getContext('2d');
+            const SXo=x=>x*VIEW.s+WBG.ox0+MARGIN, SYo=y=>y*VIEW.s+WBG.oy0+MARGIN;
+            o.setTransform(dpr,0,0,dpr,0,0);
+            o.globalAlpha=1;o.globalCompositeOperation='source-over';o.filter='none';
+            o.shadowBlur=0;o.shadowOffsetX=0;o.shadowOffsetY=0;o.shadowColor='transparent';
+            o.clearRect(0,0,Wo,Ho);
+            if(global.SKHullBg&&SKHullBg.drawShipUndercut)SKHullBg.drawShipUndercut(o,M,SXo,SYo,VIEW.s,false);
+            o.save();
+            if(global.SKHullBg&&SKHullBg.traceShipClipPath){SKHullBg.traceShipClipPath(o,M,SXo,SYo);o.clip();}
+            const fullW=M.bounds.w*VIEW.s, fullH=M.bounds.h*VIEW.s, fullX=SXo(0), fullY=SYo(0);
+            drawImgCropped(o,base,fullX,fullY,fullW,fullH,Wo,Ho);
+            if(!G.corrLit&&global.SKHullBg&&SKHullBg.traceCorridorsPath){
+              o.save();
+              SKHullBg.traceCorridorsPath(o,M,SXo,SYo,0.26,0.85);
+              o.clip();
+              if(hasDark){
+                drawImgCropped(o,BASE_DARK_IMG,fullX,fullY,fullW,fullH,Wo,Ho);
+                o.fillStyle='rgba(2,5,11,.22)';
+                o.fillRect(fullX,fullY,fullW,fullH);
+              }else{
+                o.fillStyle='rgba(2,5,11,.68)';
+                o.fill();
+              }
+              o.restore();
+            }
+            const unlitList=[];
+            o.save();
+            o.beginPath();
+            for(const r of M.rooms){
+              if(G.lit[r.id])continue;
+              unlitList.push(r);
+              r.poly.forEach((p,i)=>i?o.lineTo(SXo(p[0]),SYo(p[1])):o.moveTo(SXo(p[0]),SYo(p[1])));
+              o.closePath();
+            }
+            if(unlitList.length){
+              o.clip();
+              if(hasDark){
+                drawImgCropped(o,BASE_DARK_IMG,fullX,fullY,fullW,fullH,Wo,Ho);
+                o.fillStyle='rgba(2,5,11,.28)';
+                for(let ui=0;ui<unlitList.length;ui++){
+                  const rr=unlitList[ui].rect;
+                  o.fillRect(SXo(rr[0]),SYo(rr[1]),rr[2]*VIEW.s,rr[3]*VIEW.s);
+                }
+              }else{
+                o.fillStyle='rgba(2,5,11,.72)';o.fill();
+              }
+            }
+            o.restore();
+            if(global.SKHullBg&&SKHullBg.drawCorridorRealism){
+              SKHullBg.drawCorridorRealism(o,M,SXo,SYo,VIEW.s,false);
+            }
+            o.restore();
+            if(global.SKPbrLight&&SKPbrLight.drawRoomAtmosphere){
+              SKPbrLight.drawRoomAtmosphere(o,M,G.lit,false,SXo,SYo,VIEW.s,T);
+            }
+            WBG.key=key;WBG.Wo=Wo;WBG.Ho=Ho;WBG.margin=Math.round(MARGIN*dpr);WBG.baseImg=base;
+            shiftDevX=0;shiftDevY=0;
+          }
+          const sxDev=WBG.margin-shiftDevX, syDev=WBG.margin-shiftDevY;
+          const swDev=cv.width, shDev=cv.height;
+          const prevSmooth=ctx.imageSmoothingEnabled, prevQ=ctx.imageSmoothingQuality;
+          ctx.imageSmoothingEnabled=false;
+          if(sxDev>=0&&syDev>=0&&sxDev+swDev<=WBG.c.width&&syDev+shDev<=WBG.c.height){
+            ctx.drawImage(WBG.c,sxDev,syDev,swDev,shDev,0,0,swDev/dpr,shDev/dpr);
+          }else{
+            ctx.drawImage(WBG.c,0,0,WBG.c.width,WBG.c.height,0,0,WBG.c.width/dpr,WBG.c.height/dpr);
+          }
+          ctx.imageSmoothingEnabled=prevSmooth;
+          if(prevQ!==undefined)ctx.imageSmoothingQuality=prevQ;
+          if(isBlackout&&global.SKPbrLight&&SKPbrLight.drawRoomAtmosphere){
+            SKPbrLight.drawRoomAtmosphere(ctx,M,G.lit,true,SX,SY,VIEW.s,T);
+          }
+        }else{
+          /* 断电态原路径（逐帧红光脉冲） */
+          if(global.SKHullBg&&SKHullBg.drawShipUndercut){
+            SKHullBg.drawShipUndercut(ctx,M,SX,SY,VIEW.s,isBlackout);
+          }
+          ctx.save();
+          if(global.SKHullBg&&SKHullBg.traceShipClipPath){
+            SKHullBg.traceShipClipPath(ctx,M,SX,SY);
+            ctx.clip();
+          }
+          const fullW=M.bounds.w*VIEW.s, fullH=M.bounds.h*VIEW.s, fullX=SX(0), fullY=SY(0);
+          if(isBlackout&&hasDark){
+            drawImgCropped(ctx,BASE_DARK_IMG,fullX,fullY,fullW,fullH);
+          }else{
+            drawImgCropped(ctx,base,fullX,fullY,fullW,fullH);
+            if(!G.corrLit&&global.SKHullBg&&SKHullBg.traceCorridorsPath){
+              ctx.save();
+              SKHullBg.traceCorridorsPath(ctx,M,SX,SY,0.26,0.85);
+              ctx.clip();
+              if(hasDark){
+                drawImgCropped(ctx,BASE_DARK_IMG,fullX,fullY,fullW,fullH);
+                ctx.fillStyle='rgba(2,5,11,.22)';
+                ctx.fillRect(fullX,fullY,fullW,fullH);
+              }else{
+                ctx.fillStyle='rgba(2,5,11,.68)';
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+            const unlitList=[];
             ctx.save();
             ctx.beginPath();
-            r.poly.forEach((p,i)=>i?ctx.lineTo(SX(p[0]),SY(p[1])):ctx.moveTo(SX(p[0]),SY(p[1])));
-            ctx.closePath();
-            ctx.clip();
-            if(hasDark){
-              ctx.drawImage(BASE_DARK_IMG,SX(0),SY(0),M.bounds.w*VIEW.s,M.bounds.h*VIEW.s);
-              ctx.fillStyle='rgba(2,5,11,.28)';
-              ctx.fillRect(SX(r.rect[0]),SY(r.rect[1]),r.rect[2]*VIEW.s,r.rect[3]*VIEW.s);
-            }else{
-              ctx.fillStyle='rgba(2,5,11,.72)';ctx.fill();
+            for(const r of M.rooms){
+              if(G.lit[r.id])continue;
+              unlitList.push(r);
+              r.poly.forEach((p,i)=>i?ctx.lineTo(SX(p[0]),SY(p[1])):ctx.moveTo(SX(p[0]),SY(p[1])));
+              ctx.closePath();
+            }
+            if(unlitList.length){
+              ctx.clip();
+              if(hasDark){
+                drawImgCropped(ctx,BASE_DARK_IMG,fullX,fullY,fullW,fullH);
+                ctx.fillStyle='rgba(2,5,11,.28)';
+                for(let ui=0;ui<unlitList.length;ui++){
+                  const rr=unlitList[ui].rect;
+                  ctx.fillRect(SX(rr[0]),SY(rr[1]),rr[2]*VIEW.s,rr[3]*VIEW.s);
+                }
+              }else{
+                ctx.fillStyle='rgba(2,5,11,.72)';ctx.fill();
+              }
             }
             ctx.restore();
           }
-        }
-        if(global.SKHullBg&&SKHullBg.drawCorridorRealism){
-          SKHullBg.drawCorridorRealism(ctx,M,SX,SY,VIEW.s,isBlackout);
-        }
-        ctx.restore();
-        /* 写实舱室专属色温顶光池 / 断电应急红光反光 */
-        if(global.SKPbrLight&&SKPbrLight.drawRoomAtmosphere){
-          SKPbrLight.drawRoomAtmosphere(ctx,M,G.lit,G.lightState===2,SX,SY,VIEW.s,T);
+          if(global.SKHullBg&&SKHullBg.drawCorridorRealism){
+            SKHullBg.drawCorridorRealism(ctx,M,SX,SY,VIEW.s,isBlackout);
+          }
+          ctx.restore();
+          if(global.SKPbrLight&&SKPbrLight.drawRoomAtmosphere){
+            SKPbrLight.drawRoomAtmosphere(ctx,M,G.lit,false,SX,SY,VIEW.s,T);
+          }
         }
       }else drawLegacyMap();
       drawCorridorLights(T);
@@ -2483,6 +2652,7 @@
               mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
               stride:_strideAmt, footFrac:0.90, shadowFootFrac:0.92,
               aoRadius:_agentR*1.08*VIEW.s, shadowAlpha:0.54, fireGlow:_fireGlow,
+              poseKey:'r4|' + rFr + '|' + safeRow + '|' + (a.moving ? Math.round(Math.sin(T*(a._ads?8.2:10.5)*((Math.cos(dirAng(a))*_rc+Math.sin(dirAng(a))*_rs)<-0.2?-1:1)+a.i*1.7)*4) : 0),
               hitFlash:(a._hitFlashT>0?Math.min(1,a._hitFlashT/0.14):0)
             });
           }else{
@@ -3980,7 +4150,7 @@
       drawFog: drawFog,
       drawMini: drawMini,
       botLabelText: botLabelText,
-      resetPat: function () { PAT = {}; }
+      resetPat: function () { PAT = {}; WBG.key=''; WBG.mRef=null; }
     };
   }
 

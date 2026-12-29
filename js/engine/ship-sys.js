@@ -75,15 +75,31 @@
     }
 
     const TUT_OPEN_ROOMS = { bridge: 1, transit: 1, med: 1, armory: 1, fun: 1, cam: 1 };
-    function isDoorLocked(G, d) {
+    const _doorPartsCache = new WeakMap();
+    function _doorParts(d) {
+      let o = d && typeof d === 'object' ? _doorPartsCache.get(d) : null;
+      if (o) return o;
       const parts = String((d && d.id) || '').split(':');
       const cid = parts[0], dRoom = parts[parts.length - 1];
-      if (G.terminator && dRoom !== 'bridge') return true;
+      const cor = M.corridors.find(q => q.id === cid) || null;
+      o = { cid: cid, dRoom: dRoom, cor: cor };
+      if (d && typeof d === 'object') _doorPartsCache.set(d, o);
+      return o;
+    }
+    function isDoorLocked(G, d) {
       if (G.tutorialMode) {
+        const dp = _doorParts(d);
+        if (dp.dRoom !== 'bridge' && G.terminator) return true;
+      } else if (G.terminator) {
+        const dp = _doorParts(d);
+        if (dp.dRoom !== 'bridge') return true;
+      }
+      if (G.tutorialMode) {
+        const dp = _doorParts(d);
         if (G.tutLockedDoors && d && G.tutLockedDoors[d.id]) return true;
         const openMap = G.tutOpenRooms || TUT_OPEN_ROOMS;
-        if (!openMap[dRoom]) return true;
-        const cor = M.corridors.find(q => q.id === cid);
+        if (!openMap[dp.dRoom]) return true;
+        const cor = dp.cor;
         if (cor && (!openMap[cor.a] || !openMap[cor.b])) return true;
       }
       return false;
@@ -121,11 +137,25 @@
       }
     }
 
+    function _segXNum(x1, y1, x2, y2, ax, ay, bx, by) {
+      const r1 = x2 - x1, r2 = y2 - y1, s1 = bx - ax, s2 = by - ay;
+      const den = r1 * s2 - r2 * s1;
+      if (Math.abs(den) < 1e-9) return false;
+      const t = ((ax - x1) * s2 - (ay - y1) * s1) / den;
+      const u = ((ax - x1) * r2 - (ay - y1) * r1) / den;
+      return t > 0.001 && t < 0.999 && u >= 0 && u <= 1;
+    }
     function doorBlockedSegment(x1, y1, x2, y2) {
       const G = getG();
       if (!G || !G.doors) return false;
-      for (const d of G.doors) {
-        if (!segX([x1, y1], [x2, y2], [d.x1, d.y1], [d.x2, d.y2])) continue;
+      const sMinX = x1 < x2 ? x1 : x2, sMaxX = x1 > x2 ? x1 : x2;
+      const sMinY = y1 < y2 ? y1 : y2, sMaxY = y1 > y2 ? y1 : y2;
+      const doors = G.doors;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        if ((d.x1 < d.x2 ? d.x2 : d.x1) < sMinX || (d.x1 > d.x2 ? d.x2 : d.x1) > sMaxX ||
+            (d.y1 < d.y2 ? d.y2 : d.y1) < sMinY || (d.y1 > d.y2 ? d.y2 : d.y1) > sMaxY) continue;
+        if (!_segXNum(x1, y1, x2, y2, d.x1, d.y1, d.x2, d.y2)) continue;
         if (isDoorLocked(G, d)) return true;
         if (doorScanRule(d) && (d.scanT || 0) < DOOR_SCAN_TIME) return true;
         if (d.open > DOOR_PASS) continue;
@@ -137,10 +167,15 @@
     function _doorBlocksLos(x1, y1, x2, y2) {
       const G = getG();
       if (!G || !G.doors) return false;
-      for (const d of G.doors) {
-        const locked = isDoorLocked(G, d);
-        if (!locked && d.open > DOOR_PASS) continue;
-        if (segX([x1, y1], [x2, y2], [d.x1, d.y1], [d.x2, d.y2])) return true;
+      const sMinX = x1 < x2 ? x1 : x2, sMaxX = x1 > x2 ? x1 : x2;
+      const sMinY = y1 < y2 ? y1 : y2, sMaxY = y1 > y2 ? y1 : y2;
+      const doors = G.doors;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        if ((d.x1 < d.x2 ? d.x2 : d.x1) < sMinX || (d.x1 > d.x2 ? d.x2 : d.x1) > sMaxX ||
+            (d.y1 < d.y2 ? d.y2 : d.y1) < sMinY || (d.y1 > d.y2 ? d.y2 : d.y1) > sMaxY) continue;
+        if (d.open > DOOR_PASS && !isDoorLocked(G, d)) continue;
+        if (_segXNum(x1, y1, x2, y2, d.x1, d.y1, d.x2, d.y2)) return true;
       }
       return false;
     }

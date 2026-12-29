@@ -104,14 +104,39 @@
     return false;
   }
 
+  /* 弹道遮挡精确结果缓存（固定槽位零 GC，5 个输入坐标/pad 严格全等才命中，返回布尔与原函数 100% 一致） */
+  var _cbsCache = new Float64Array(8192 * 7);
+  var _cbsCoverRef = null, _cbsSeed = -999;
   function coverBlocksSeg(x0, y0, x1, y1, pad, M) {
     var p = pad != null ? pad : coverCfg().rayPad;
+    var cc = global.SKCorridorCover;
+    var seed = (cc && typeof cc.getSeed === 'function') ? cc.getSeed() : 0;
+    var cref = (M && M.cover) ? M.cover : null;
+    if (cref !== _cbsCoverRef || seed !== _cbsSeed) { _cbsCache.fill(0); _cbsCoverRef = cref; _cbsSeed = seed; }
+    var slot = ((Math.imul(Math.round(x0 * 4096), 73856093) ^ Math.imul(Math.round(y0 * 4096), 19349663) ^
+                 Math.imul(Math.round(x1 * 4096), 83492791) ^ Math.imul(Math.round(y1 * 4096), 2654435761) ^
+                 Math.imul(Math.round(p * 10000), 97531)) >>> 0) & 8191;
+    var b = slot * 7;
+    if (_cbsCache[b + 6] === 1 && _cbsCache[b] === x0 && _cbsCache[b + 1] === y0 &&
+        _cbsCache[b + 2] === x1 && _cbsCache[b + 3] === y1 && _cbsCache[b + 4] === p) {
+      return _cbsCache[b + 5] === 1;
+    }
+    var res = _coverBlocksSegUncached(x0, y0, x1, y1, p, M);
+    _cbsCache[b] = x0; _cbsCache[b + 1] = y0; _cbsCache[b + 2] = x1; _cbsCache[b + 3] = y1; _cbsCache[b + 4] = p;
+    _cbsCache[b + 5] = res ? 1 : 0; _cbsCache[b + 6] = 1;
+    return res;
+  }
+  function _coverBlocksSegUncached(x0, y0, x1, y1, p, M) {
     if (corrSegHits(x0, y0, x1, y1, p)) return true;
     if (typeof global.SKCoverBlocksRay === 'function' && global.SKCoverBlocksRay(x0, y0, x1, y1)) return true;
     if (M && M.cover) {
-      for (var i = 0; i < M.cover.length; i++) {
-        var c = M.cover[i];
+      var sMinX = (x0 < x1 ? x0 : x1) - p, sMaxX = (x0 > x1 ? x0 : x1) + p;
+      var sMinY = (y0 < y1 ? y0 : y1) - p, sMaxY = (y0 > y1 ? y0 : y1) + p;
+      var cov = M.cover;
+      for (var i = 0; i < cov.length; i++) {
+        var c = cov[i];
         if (!isSolidStaticCover(c)) continue;
+        if (c.x - p > sMaxX || c.x + c.w + p < sMinX || c.y - p > sMaxY || c.y + c.h + p < sMinY) continue;
         if (segHitsAABBLocal(x0, y0, x1, y1, c.x - p, c.y - p, c.x + c.w + p, c.y + c.h + p)) return true;
       }
     }
@@ -771,8 +796,19 @@
     return (v === 'low' || v === 'medium' || v === 'high') ? v : 'medium';
   }
 
+  var _aiDiffCache = { ally: '', enemy: '', ts: -1e9 };
   function readAiDiffSetting(kind) {
-    var key = kind === 'ally' ? 'allyAiDiff' : 'enemyAiDiff';
+    var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if ((kind === 'ally' || kind === 'enemy') && _aiDiffCache[kind] && (now - _aiDiffCache.ts) < 250) {
+      return kind === 'ally' ? _aiDiffCache.ally : _aiDiffCache.enemy;
+    }
+    var skey = kind === 'ally' ? 'allyAiDiff' : 'enemyAiDiff';
+    var result = _readAiDiffSettingUncached(kind, skey);
+    if (kind === 'ally') _aiDiffCache.ally = result; else _aiDiffCache.enemy = result;
+    _aiDiffCache.ts = now;
+    return result;
+  }
+  function _readAiDiffSettingUncached(kind, key) {
     try {
       if (typeof localStorage !== 'undefined' && localStorage.getItem) {
         var raw = JSON.parse(localStorage.getItem('sk.settings.v1') || '{}');

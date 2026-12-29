@@ -174,17 +174,22 @@
 
     function gunThreatFrom(a){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!G||!a||!a.alive||a.downed||a.detained||a.drag!=null)return null;
+      /* 同一逻辑步内结果确定（纯读取）：缓存复用消除单步内重复 3 次以上全量遍历 */
+      const step=global.__SK_LOGIC_STEP__||0;
+      if(a._gtStep===step&&a._gtValid&&a._gtX===a.x&&a._gtY===a.y)return a._gtBest;
       const maxR=(SKSanity.SHOT.range||8)+1.5;
       const mem=(a.mind&&a.mind.mem)||[];
       let best=null, bd=1e9;
+      const isLastAlien=lastAlienEvo(a);
       for(const o of G.agents){
         if(!o||o===a||!o.alive||o.downed||o.detained)continue;
         if(a.alien&&isMate(a,o.i))continue;
         const d=Math.hypot(o.x-a.x,o.y-a.y);
-        if(d>maxR||d<1.2||!losNow(o.x,o.y,a.x,a.y)||shotLineBlocked(o.x,o.y,a.x,a.y))continue;
-        if(!G.terminator&&!lastAlienEvo(a)&&!aiCanSee(a,o.x,o.y))continue;
+        if(d>maxR||d<1.2||d>=bd)continue;
+        /* 纯函数廉价过滤前置：朝向角、威胁线索、敌对概率均不产生副作用，
+           先过滤再跑昂贵的 LOS 射线与掩体遮挡，最终布尔交集与顺序无关、结果完全一致。 */
         let armedCue=false;
-        if(lastAlienEvo(a)){
+        if(isLastAlien){
           if((o.bullet|0)<1)continue;
           armedCue=true;
         }else if(G.terminator){
@@ -196,7 +201,6 @@
           if(a.alien){
             if(hp>=0.58)armedCue=true;
           }else{
-            /* 人类 AI 躲枪判据（不透视真值）：已确证 / 准-确证 / 当前锁定嫌疑人 / 敌对度或怀疑过线 / 被对方贴身尾随 */
             const kn=a.mind&&a.mind.known&&a.mind.known[o.i];
             const flw=a.mind&&a.mind._follow&&a.mind._follow[o.i]&&a.mind._follow[o.i].acc>=1.2;
             if(kn||almostFoeOf(a,o.i)||a.suspect===o.i||beliefOf(a,o.i)>=0.30||hp>=0.45||flw)armedCue=true;
@@ -213,14 +217,17 @@
           }
         }
         if(!armedCue)continue;
-        /* 对方朝向大致指向我（±40° 内触发，闪避保持期内放宽到 ±60° 防边界逐帧横跳）才躲避 */
         const angToMe=Math.atan2(a.y-o.y,a.x-o.x);
         const oAim=(o===G.me&&!G.spectMode&&G.aimX!=null&&G.aimY!=null)
           ?Math.atan2(G.aimY-o.y,G.aimX-o.x):agentAimAng(o);
         let dd=Math.abs(angToMe-oAim); if(dd>Math.PI)dd=2*Math.PI-dd;
         if(dd>Math.PI*((a._dodgeT||0)>0?0.34:0.22))continue;
-        if(d<bd){bd=d;best=o;}
+        /* 昂贵几何射线最后做，且只验 d<bd 的最近候选 */
+        if(!losNow(o.x,o.y,a.x,a.y)||shotLineBlocked(o.x,o.y,a.x,a.y))continue;
+        if(!G.terminator&&!isLastAlien&&!aiCanSee(a,o.x,o.y))continue;
+        bd=d;best=o;
       }
+      a._gtStep=step;a._gtBest=best;a._gtValid=true;a._gtX=a.x;a._gtY=a.y;
       return best;
     }
     /* 追击恐慌状态更新（人类 AI 与内鬼 AI 共用，仅基于视野内可观测朝向与移动） */

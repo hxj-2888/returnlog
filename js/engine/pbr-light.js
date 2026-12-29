@@ -15,32 +15,264 @@
 
   var _shC = null, _shCtx = null;
   var _litC = null, _litCtx = null;
+  /* 零画质削减预烘焙缓存（MDN offscreen pre-render / 业界 sprite cache 方案）：
+     光影效果、模糊强度、地面 AO、色温边缘光全部按原参数完整离屏渲染一次后缓存位图；
+     主画布每帧只做 drawImage 贴图与仿射变换，不再反复跑 ctx.filter 与多层 source-atop。 */
+  var _LIT_W = 176, _LIT_H = 264;
+  var _shBlurC = null, _shBlurCtx = null;
+  var _litSpriteCache = new Map();    /* poseKey|lightKey -> {cv,ctx} */
+  var _poseShadowCache = new Map();   /* poseKey -> {cv, _sw, _sh, _pad}：轮廓只取决于精灵帧，与光照角度无关 */
+  var _litFreePool = [];
+  var _imgIdMap = (typeof WeakMap === 'function') ? new WeakMap() : null;
+  var _imgIdSeq = 1;
+  var _aoSoftStamp = null, _aoCoreStamp = null;
 
-  function ensureBufs(w, h, fw, fh) {
-    var dpr = Math.min(global.devicePixelRatio || 1, 2);
-    /* 超清角色本体缓冲：绝不低于 192x288，尽量贴近原图分辨率避免缩小发糊 */
-    var litW = Math.min(Math.max(192, Math.ceil(w * dpr * 2)), Math.max(192, Math.ceil(fw)));
-    var litH = Math.min(Math.max(288, Math.ceil(h * dpr * 2)), Math.max(288, Math.ceil(fh)));
-    /* 投影轮廓缓冲：轻量即可，保持边缘柔和 */
-    var shW = Math.max(96, Math.min(192, Math.ceil(w * dpr * 1.4)));
-    var shH = Math.max(128, Math.min(256, Math.ceil(h * dpr * 1.4)));
-    if (!_shC) {
-      _shC = document.createElement('canvas');
-      _shCtx = _shC.getContext('2d');
-      _litC = document.createElement('canvas');
-      _litCtx = _litC.getContext('2d');
+  function _imgId(im) {
+    if (!_imgIdMap || !im || typeof im !== 'object') return 'static';
+    var id = _imgIdMap.get(im);
+    if (!id) { id = _imgIdSeq++; _imgIdMap.set(im, id); }
+    return id;
+  }
+  function _getAoStamps() {
+    if (_aoSoftStamp && _aoCoreStamp) return;
+    _aoSoftStamp = document.createElement('canvas');
+    _aoSoftStamp.width = 128; _aoSoftStamp.height = 128;
+    var sc = _aoSoftStamp.getContext('2d');
+    var sg = sc.createRadialGradient(64, 64, 64 * 0.08, 64, 64, 64);
+    sg.addColorStop(0, 'rgba(2, 5, 12, 0.40)');
+    sg.addColorStop(0.58, 'rgba(3, 7, 16, 0.16)');
+    sg.addColorStop(1, 'rgba(3, 7, 16, 0)');
+    sc.fillStyle = sg;
+    sc.beginPath(); sc.arc(64, 64, 64, 0, Math.PI * 2); sc.fill();
+
+    _aoCoreStamp = document.createElement('canvas');
+    _aoCoreStamp.width = 128; _aoCoreStamp.height = 128;
+    var cc = _aoCoreStamp.getContext('2d');
+    var cg = cc.createRadialGradient(64, 64, 64 * 0.05, 64, 64, 64);
+    cg.addColorStop(0, 'rgba(1, 3, 8, 0.80)');
+    cg.addColorStop(0.52, 'rgba(2, 6, 13, 0.38)');
+    cg.addColorStop(1, 'rgba(2, 6, 13, 0)');
+    cc.fillStyle = cg;
+    cc.beginPath(); cc.arc(64, 64, 64, 0, Math.PI * 2); cc.fill();
+  }
+  function _lruGet(map, key) {
+    var v = map.get(key);
+    if (v !== undefined) { map.delete(key); map.set(key, v); }
+    return v;
+  }
+  function _lruSet(map, key, val, maxN) {
+    map.set(key, val);
+    while (map.size > maxN) {
+      var first = map.keys().next().value;
+      map.delete(first);
     }
-    if (_litC.width !== litW || _litC.height !== litH) {
-      _litC.width = litW; _litC.height = litH;
+  }
+  /* 阴影轮廓与渐变衰减：与原版逐像素同参（离屏缓冲 128x192） */
+  function _acquireCanvas(poolFree, w, h) {
+    var obj = poolFree.pop();
+    if (!obj) {
+      obj = { cv: document.createElement('canvas'), ctx: null };
+      obj.cv.width = w; obj.cv.height = h;
+      obj.ctx = obj.cv.getContext('2d');
+      obj.ctx.imageSmoothingEnabled = true;
+      obj.ctx.imageSmoothingQuality = 'high';
     }
-    if (_shC.width !== shW || _shC.height !== shH) {
-      _shC.width = shW; _shC.height = shH;
+    return obj;
+  }
+  function _lruPutPooled(map, freeArr, key, obj, maxN) {
+    var prev = map.get(key);
+    if (prev && prev !== obj) { freeArr.push(prev); }
+    if (map.has(key)) map.delete(key);
+    map.set(key, obj);
+    while (map.size > maxN) {
+      var oldestKey = map.keys().next().value;
+      var oldObj = map.get(oldestKey);
+      map.delete(oldestKey);
+      if (oldObj !== obj) freeArr.push(oldObj);
     }
-    _litCtx.imageSmoothingEnabled = true;
-    _litCtx.imageSmoothingQuality = 'high';
-    _shCtx.imageSmoothingEnabled = true;
-    _shCtx.imageSmoothingQuality = 'high';
-    return { litW: litW, litH: litH, shW: shW, shH: shH };
+  }
+  /* 从已合成的 litC 提取原始轮廓 alpha 生成预模糊阴影（litC 全部 source-atop 不改轮廓 alpha），
+     无需重复执行 drawSourceFn 组合精灵；所有输出画布走对象池，稳态零 createElement。 */
+  function _buildShadowInto(litObj) {
+    if (!litObj || !litObj.cv || litObj._shReady) return litObj && litObj.shCv;
+    if (!litObj.shCv) {
+      litObj.shCv = document.createElement('canvas');
+      litObj.shCv.width = 128; litObj.shCv.height = 176;
+      litObj.shCtx = litObj.shCv.getContext('2d');
+      litObj.shCtx.imageSmoothingEnabled = true;
+      litObj.shCtx.imageSmoothingQuality = 'high';
+    }
+    var sw = 96, sh = 144, pad = 16;
+    if (!_shTmp) { _shTmp = document.createElement('canvas'); _shTmp.width = sw; _shTmp.height = sh; }
+    if (_shTmp.width !== sw) _shTmp.width = sw;
+    if (_shTmp.height !== sh) _shTmp.height = sh;
+    var tc = _shTmpCtx || (_shTmpCtx = _shTmp.getContext('2d'));
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.globalCompositeOperation = 'source-over';
+    tc.globalAlpha = 1;
+    tc.clearRect(0, 0, sw, sh);
+    tc.drawImage(litObj.cv, 0, 0, _LIT_W, _LIT_H, 0, 0, sw, sh);
+    tc.globalCompositeOperation = 'source-in';
+    tc.fillStyle = '#030711';
+    tc.fillRect(0, 0, sw, sh);
+    tc.globalCompositeOperation = 'destination-in';
+    var fadeG = tc.createLinearGradient(0, sh * 0.96, 0, sh * 0.04);
+    fadeG.addColorStop(0, 'rgba(0,0,0,0.94)');
+    fadeG.addColorStop(0.52, 'rgba(0,0,0,0.54)');
+    fadeG.addColorStop(1, 'rgba(0,0,0,0.06)');
+    tc.fillStyle = fadeG;
+    tc.fillRect(0, 0, sw, sh);
+    tc.globalCompositeOperation = 'source-over';
+
+    var o = litObj.shCtx;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.globalCompositeOperation = 'source-over';
+    o.globalAlpha = 1;
+    o.clearRect(0, 0, 128, 176);
+    try {
+      if (typeof o.filter === 'string') {
+        o.filter = 'blur(1.5px)';
+        o.drawImage(_shTmp, pad, pad, sw, sh);
+        o.filter = 'none';
+      } else {
+        o.drawImage(_shTmp, pad, pad, sw, sh);
+      }
+    } catch (e) {
+      o.filter = 'none';
+      o.drawImage(_shTmp, pad, pad, sw, sh);
+    }
+    litObj._sw = sw; litObj._sh = sh; litObj._pad = pad;
+    litObj._shReady = true;
+    return litObj.shCv;
+  }
+  var _shTmp = null, _shTmpCtx = null;
+  /* 业界 content-keyed cache：角色阴影轮廓只取决于精灵像素 alpha，不随光源方向/色温变化。
+     将阴影位图与 lightKey 解耦、独立按 poseKey 缓存后，角色走动时光线桶变化不再触发 blur(1.5px) 重建。 */
+  function _getPoseShadow(poseKey, litObj) {
+    if (!litObj) return null;
+    var ck = poseKey || ('anon|' + (_shTmpSeq++));
+    var hit = poseKey ? _lruGet(_poseShadowCache, ck) : null;
+    if (hit) return hit;
+    var holder = { cv: null, shCv: null, shCtx: null, _shReady: false };
+    /* 直接复用原 _buildShadowInto 的同参数像素管线，生成完全一致的预模糊阴影位图 */
+    var tmpLit = { cv: litObj.cv };
+    var sw = 96, sh = 144, pad = 16;
+    if (!_shTmp) { _shTmp = document.createElement('canvas'); _shTmp.width = sw; _shTmp.height = sh; }
+    if (!_shTmpCtx) _shTmpCtx = _shTmp.getContext('2d');
+    var tc = _shTmpCtx;
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.globalCompositeOperation = 'source-over';
+    tc.globalAlpha = 1;
+    tc.clearRect(0, 0, sw, sh);
+    tc.drawImage(litObj.cv, 0, 0, _LIT_W, _LIT_H, 0, 0, sw, sh);
+    tc.globalCompositeOperation = 'source-in';
+    tc.fillStyle = '#030711';
+    tc.fillRect(0, 0, sw, sh);
+    tc.globalCompositeOperation = 'destination-in';
+    var fadeG = tc.createLinearGradient(0, sh * 0.96, 0, sh * 0.04);
+    fadeG.addColorStop(0, 'rgba(0,0,0,0.94)');
+    fadeG.addColorStop(0.52, 'rgba(0,0,0,0.54)');
+    fadeG.addColorStop(1, 'rgba(0,0,0,0.06)');
+    tc.fillStyle = fadeG;
+    tc.fillRect(0, 0, sw, sh);
+    tc.globalCompositeOperation = 'source-over';
+
+    if (!holder.shCv) {
+      holder.shCv = document.createElement('canvas');
+      holder.shCv.width = 128; holder.shCv.height = 176;
+      holder.shCtx = holder.shCv.getContext('2d');
+      holder.shCtx.imageSmoothingEnabled = true;
+      holder.shCtx.imageSmoothingQuality = 'high';
+    }
+    var o = holder.shCtx;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.globalCompositeOperation = 'source-over';
+    o.globalAlpha = 1;
+    o.clearRect(0, 0, 128, 176);
+    try {
+      if (typeof o.filter === 'string') {
+        o.filter = 'blur(1.5px)';
+        o.drawImage(_shTmp, pad, pad, sw, sh);
+        o.filter = 'none';
+      } else {
+        o.drawImage(_shTmp, pad, pad, sw, sh);
+      }
+    } catch (e) {
+      o.filter = 'none';
+      o.drawImage(_shTmp, pad, pad, sw, sh);
+    }
+    holder.cv = holder.shCv; holder._sw = sw; holder._sh = sh; holder._pad = pad;
+    if (poseKey) {
+      _lruSet(_poseShadowCache, ck, holder, 256);
+      /* 限制总内存：超出容量的阴影画布宽高归 0 释放像素缓冲，交由 GC 回收 */
+      while (_poseShadowCache.size > 256) { _poseShadowCache.delete(_poseShadowCache.keys().next().value); }
+    }
+    return holder;
+  }
+  var _shTmpSeq = 1;
+  /* 完整受光层：保留 shadeG / footAoG / rimG / 火光 fireGlow / hitFlash 全部层，原参数绘制 */
+  function _getLitSprite(cacheKey, drawSourceFn, L, fireGlow, hitFlash) {
+    var cached = cacheKey ? _lruGet(_litSpriteCache, cacheKey) : null;
+    if (cached) return cached;
+    var obj = _acquireCanvas(_litFreePool, _LIT_W, _LIT_H);
+    obj._shReady = false;
+    var lctx = obj.ctx;
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.globalAlpha = 1;
+    lctx.imageSmoothingEnabled = true;
+    lctx.imageSmoothingQuality = 'high';
+    lctx.clearRect(0, 0, _LIT_W, _LIT_H);
+    lctx.globalCompositeOperation = 'source-over';
+    drawSourceFn(lctx, _LIT_W, _LIT_H);
+
+    lctx.globalCompositeOperation = 'source-atop';
+    var lx0 = _LIT_W * (0.5 - L.dirX * 0.45);
+    var ly0 = _LIT_H * (0.36 - L.dirY * 0.34);
+    var lx1 = _LIT_W * (0.5 + L.dirX * 0.50);
+    var ly1 = _LIT_H * (0.64 + L.dirY * 0.38);
+
+    var darkAmt = L.isDark ? 0.40 : (0.16 + 0.20 * L.intensity);
+    var shadeG = lctx.createLinearGradient(lx0, ly0, lx1, ly1);
+    shadeG.addColorStop(0, 'rgba(255,255,255,0)');
+    shadeG.addColorStop(0.52, 'rgba(8,16,30,' + (darkAmt * 0.44).toFixed(3) + ')');
+    shadeG.addColorStop(1, 'rgba(5,10,22,' + darkAmt.toFixed(3) + ')');
+    lctx.fillStyle = shadeG;
+    lctx.fillRect(0, 0, _LIT_W, _LIT_H);
+
+    var footAoG = lctx.createLinearGradient(0, _LIT_H, 0, _LIT_H * 0.72);
+    footAoG.addColorStop(0, 'rgba(4,9,18,' + (L.isDark ? '0.46' : '0.32') + ')');
+    footAoG.addColorStop(0.55, 'rgba(6,13,24,' + (L.isDark ? '0.20' : '0.13') + ')');
+    footAoG.addColorStop(1, 'rgba(6,13,24,0)');
+    lctx.fillStyle = footAoG;
+    lctx.fillRect(0, _LIT_H * 0.70, _LIT_W, _LIT_H * 0.30);
+
+    if (L.intensity > 0.12) {
+      var rimAmt = Math.min(0.30, 0.25 * L.intensity);
+      var rimG = lctx.createRadialGradient(lx0, ly0, _LIT_W * 0.04, lx0, ly0, _LIT_W * 0.68);
+      rimG.addColorStop(0, 'rgba(' + L.r + ',' + L.g + ',' + L.b + ',' + rimAmt.toFixed(3) + ')');
+      rimG.addColorStop(0.55, 'rgba(' + L.r + ',' + L.g + ',' + L.b + ',' + (rimAmt * 0.34).toFixed(3) + ')');
+      rimG.addColorStop(1, 'rgba(0,0,0,0)');
+      lctx.fillStyle = rimG;
+      lctx.fillRect(0, 0, _LIT_W, _LIT_H);
+    }
+
+    if (fireGlow > 0.05) {
+      var fg = lctx.createLinearGradient(0, _LIT_H, 0, _LIT_H * 0.35);
+      fg.addColorStop(0, 'rgba(255,132,48,' + (0.38 * fireGlow).toFixed(3) + ')');
+      fg.addColorStop(0.55, 'rgba(255,96,32,' + (0.14 * fireGlow).toFixed(3) + ')');
+      fg.addColorStop(1, 'rgba(255,80,20,0)');
+      lctx.fillStyle = fg;
+      lctx.fillRect(0, _LIT_H * 0.35, _LIT_W, _LIT_H * 0.65);
+    }
+
+    if (hitFlash > 0) {
+      lctx.globalCompositeOperation = 'source-atop';
+      lctx.fillStyle = 'rgba(255, 248, 232, ' + Math.min(0.9, hitFlash * 0.9).toFixed(3) + ')';
+      lctx.fillRect(0, 0, _LIT_W, _LIT_H);
+    }
+    lctx.globalCompositeOperation = 'source-over';
+    if (cacheKey) _lruPutPooled(_litSpriteCache, _litFreePool, cacheKey, obj, 192);
+    return obj;
   }
 
   /* 舱室真实顶灯色温定义 */
@@ -202,6 +434,9 @@
   /* 通用物理多光源体积合成内核（支持单帧精灵与持枪迈步组合精灵，零 getImageData） */
   function renderVolumetric(ctx, drawSourceFn, footX, footY, w, h, fw, fh, opts) {
     opts = opts || {};
+    if (opts.poseKey && !global.__SK_NO_PBR_CACHE__) {
+      return renderVolumetricCached(ctx, drawSourceFn, footX, footY, w, h, opts);
+    }
     var s = opts.scale || 36;
     var bob = opts.bob || 0;
     var stride = opts.stride || 0;
@@ -371,6 +606,92 @@
     ctx.restore();
   }
 
+  function renderVolumetricCached(ctx, drawSourceFn, footX, footY, w, h, opts) {
+    var s = opts.scale || 36;
+    var bob = opts.bob || 0;
+    var stride = opts.stride || 0;
+    var alpha = opts.alpha != null ? opts.alpha : 1;
+    var footFrac = opts.footFrac != null ? opts.footFrac : 0.86;
+    var shadowFootFrac = opts.shadowFootFrac != null ? opts.shadowFootFrac : (footFrac + 0.02);
+    var L = resolvePhysicalLight(opts);
+    var poseKey = opts.poseKey;
+    var fireGlow = Math.max(0, Math.min(1, opts.fireGlow || 0));
+    var hitFlash = Math.max(0, Math.min(1, opts.hitFlash || 0));
+    var lightKey = Math.round(L.dirX * 20) + ',' + Math.round(L.dirY * 20) + ',' + Math.round(L.intensity * 25) + ',' +
+      (L.isDark ? 1 : 0) + ',' + L.r + ',' + L.g + ',' + L.b + ',' + Math.round(fireGlow * 20) + ',' + Math.round(hitFlash * 20);
+    var fullKey = poseKey + '|' + lightKey;
+    var litObj = _getLitSprite(fullKey, drawSourceFn, L, fireGlow, hitFlash);
+
+    ctx.save();
+    /* 1. 物理方向投射阴影（预模糊位图 + 原仿射斜切矩阵 + 原透明度） */
+    if (L.hasCast) {
+      var shObj = _getPoseShadow(poseKey, litObj);
+      var shCv = shObj ? shObj.cv : null;
+      if (shCv) {
+        var lenPx = h * L.lenRatio;
+        var c = -(L.dirX * lenPx) / h;
+        var d = -(L.dirY * lenPx) / h;
+        if (Math.abs(d) < 0.18) d = (L.dirY >= 0 ? -0.18 : 0.18);
+        var castAlpha = Math.min(0.58, (opts.shadowAlpha || 0.52) * (0.42 + 0.58 * L.intensity));
+        var sw = shObj._sw, sh = shObj._sh, pad = shObj._pad;
+        var dw = w * (sw + pad * 2) / sw, dh = h * (sh + pad * 2) / sh;
+        ctx.save();
+        ctx.globalAlpha = alpha * castAlpha;
+        ctx.translate(footX, footY + 0.02 * s);
+        ctx.transform(1, 0, c, d, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(shCv, pad, pad, sw, sh, -dw * 0.5, -dh * shadowFootFrac, dw, dh);
+        ctx.restore();
+      }
+    }
+
+    /* 2. 双层写实接地阴影（预烘焙径向渐变位图，同位置/缩放/透明度） */
+    _getAoStamps();
+    var baseAoR = (opts.aoRadius || (w * 0.34)) * (1 - stride * 0.06);
+    var aoOx = L.hasCast ? (L.dirX * 0.06 * s) : 0;
+    var aoOy = L.hasCast ? (L.dirY * 0.04 * s) : (0.02 * s);
+    var softR = baseAoR * 1.55;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(footX + aoOx, footY + 0.03 * s + aoOy);
+    ctx.scale(1.24, 0.46);
+    ctx.drawImage(_aoSoftStamp, -softR, -softR, softR * 2, softR * 2);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(footX + aoOx * 0.45, footY + 0.015 * s + aoOy * 0.45);
+    ctx.scale(1.14, 0.38);
+    ctx.drawImage(_aoCoreStamp, -baseAoR, -baseAoR, baseAoR * 2, baseAoR * 2);
+    ctx.restore();
+
+    /* 3. 超清角色本体（高质滤波，与原版同一目标矩形） */
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(litObj.cv, 0, 0, _LIT_W, _LIT_H, footX - w * 0.5, footY - h * footFrac + bob, w, h);
+
+    if (hitFlash > 0.15) {
+      var burstR = 0.6 * s;
+      var burstCy = footY - h * 0.45 + bob;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha * Math.min(0.65, hitFlash * 0.65);
+      var bg = ctx.createRadialGradient(footX, burstCy, 0, footX, burstCy, burstR);
+      bg.addColorStop(0, 'rgba(255, 250, 232, 0.85)');
+      bg.addColorStop(0.45, 'rgba(255, 198, 120, 0.35)');
+      bg.addColorStop(1, 'rgba(255, 160, 80, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(footX, burstCy, burstR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   /* 1. 物理多光源实时投影 + 贴地 Contact AO + 超清角色受光立体绘制（标准 5 行精灵表） */
   function drawVolumetricCrew(ctx, im, col, row, footX, footY, w, h, opts) {
     if (!im || !im.complete || !im.naturalWidth) return;
@@ -378,9 +699,11 @@
     var cols = opts.cols || 4;
     var rows = opts.rows || 5;
     var fw = im.naturalWidth / cols, fh = im.naturalHeight / rows;
+    var o2 = Object.assign({}, opts);
+    if (!o2.poseKey) o2.poseKey = 'crew|' + _imgId(im) + '|' + cols + '|' + col + '|' + row;
     renderVolumetric(ctx, function (lctx, litW, litH) {
       lctx.drawImage(im, col * fw, row * fh, fw, fh, 0, 0, litW, litH);
-    }, footX, footY, w, h, fw, fh, opts);
+    }, footX, footY, w, h, fw, fh, o2);
   }
 
   /* 1.5 物理多光源实时投影 + 受光融合（自定义绘制回调，专供持枪迈步组合精灵复用） */
@@ -393,6 +716,48 @@
   }
 
   /* 2. 写实舱室顶光池与断电应急红光 */
+  var _roomGlowStamps = {};
+  var _corrGlowStamps = {};
+  function _makeGlowStamp(r, g, b, a1, a2) {
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    var x = c.getContext('2d');
+    var gr = x.createRadialGradient(64, 64, 1, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + a1.toFixed(3) + ')');
+    gr.addColorStop(0.45, 'rgba(' + r + ',' + g + ',' + b + ',' + (a1 * 0.375).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr;
+    x.beginPath(); x.arc(64, 64, 64, 0, Math.PI * 2); x.fill();
+    return c;
+  }
+  function _getRoomStamp(key, r, g, b, a) {
+    if (_roomGlowStamps[key]) return _roomGlowStamps[key];
+    var c = document.createElement('canvas');
+    c.width = 192; c.height = 192;
+    var x = c.getContext('2d');
+    var gr = x.createRadialGradient(96, 96, 96 * 0.05, 96, 96, 96);
+    gr.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')');
+    gr.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',' + (a * 0.35).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr;
+    x.beginPath(); x.arc(96, 96, 96, 0, Math.PI * 2); x.fill();
+    _roomGlowStamps[key] = c;
+    return c;
+  }
+  function _getWarmStamp(warm) {
+    var key = warm.join(',');
+    if (_roomGlowStamps['w' + key]) return _roomGlowStamps['w' + key];
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    var x = c.getContext('2d');
+    var gr = x.createRadialGradient(64, 64, 1, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(' + warm[0] + ',' + warm[1] + ',' + warm[2] + ',' + warm[3] + ')');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr;
+    x.beginPath(); x.arc(64, 64, 64, 0, Math.PI * 2); x.fill();
+    _roomGlowStamps['w' + key] = c;
+    return c;
+  }
   function drawRoomAtmosphere(ctx, mapData, litMap, isBlackout, sxFn, syFn, s, T) {
     if (!mapData || !mapData.rooms) return;
     var W = global.innerWidth, H = global.innerHeight;
@@ -402,29 +767,17 @@
       var cx = sxFn(r.rect[0] + r.rect[2] * 0.5);
       var cy = syFn(r.rect[1] + r.rect[3] * 0.5);
       var rad = Math.max(r.rect[2], r.rect[3]) * 0.62 * s;
-      if (cx + rad < 0 || cx - rad > W || cy + rad < 0 || cy - rad > H) continue;
+      if (cx + rad < -340 || cx - rad > W + 340 || cy + rad < -340 || cy - rad > H + 340) continue;
 
       var isLit = !isBlackout && (!litMap || !!litMap[r.id]);
       if (isLit) {
         var cfg = ROOM_LIGHTS[r.id] || { r: 160, g: 210, b: 245, a: 0.12 };
         ctx.globalCompositeOperation = 'screen';
-        var g = ctx.createRadialGradient(cx, cy, rad * 0.05, cx, cy, rad);
-        g.addColorStop(0, 'rgba(' + cfg.r + ',' + cfg.g + ',' + cfg.b + ',' + cfg.a.toFixed(3) + ')');
-        g.addColorStop(0.55, 'rgba(' + cfg.r + ',' + cfg.g + ',' + cfg.b + ',' + (cfg.a * 0.35).toFixed(3) + ')');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.fill();
-
+        ctx.globalAlpha = 1;
+        ctx.drawImage(_getRoomStamp(r.id, cfg.r, cfg.g, cfg.b, cfg.a), cx - rad, cy - rad, rad * 2, rad * 2);
         if (cfg.warm) {
-          var wg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad * 0.42);
-          wg.addColorStop(0, 'rgba(' + cfg.warm[0] + ',' + cfg.warm[1] + ',' + cfg.warm[2] + ',' + cfg.warm[3] + ')');
-          wg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = wg;
-          ctx.beginPath();
-          ctx.arc(cx, cy, rad * 0.42, 0, Math.PI * 2);
-          ctx.fill();
+          var ws = _getWarmStamp(cfg.warm);
+          ctx.drawImage(ws, cx - rad * 0.42, cy - rad * 0.42, rad * 0.84, rad * 0.84);
         }
       } else if (isBlackout) {
         var redPulse = 0.06 + 0.05 * Math.sin(T * 2.8 + i);
@@ -438,30 +791,41 @@
         ctx.fill();
       }
     }
-    /* 走廊两侧壁灯光池（让走廊两侧灯光真实亮起，断电时转为暗红应急闪烁） */
+    /* 走廊两侧壁灯光池（亮态预烘焙径向渐变贴图，screen 合成；断电保留原呼吸红光） */
     var cLights = getCorridorLights(mapData);
     for (var ci = 0; ci < cLights.length; ci++) {
       var cl = cLights[ci];
       var lx = sxFn(cl.x), ly = syFn(cl.y);
       var lrad = 2.4 * s;
-      if (lx + lrad < 0 || lx - lrad > W || ly + lrad < 0 || ly - lrad > H) continue;
+      if (lx + lrad < -340 || lx - lrad > W + 340 || ly + lrad < -340 || ly - lrad > H + 340) continue;
       ctx.globalCompositeOperation = 'screen';
-      var cg = ctx.createRadialGradient(lx, ly, 1, lx, ly, lrad);
       if (isBlackout) {
         var rp = 0.08 + 0.06 * Math.sin(T * 3.0 + ci);
-        cg.addColorStop(0, 'rgba(235, 56, 44,' + rp.toFixed(3) + ')');
-        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        var bg = ctx.createRadialGradient(lx, ly, 1, lx, ly, lrad);
+        bg.addColorStop(0, 'rgba(235, 56, 44,' + rp.toFixed(3) + ')');
+        bg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(lx, ly, lrad, 0, Math.PI * 2); ctx.fill();
       } else {
-        cg.addColorStop(0, 'rgba(155, 224, 255, 0.24)');
-        cg.addColorStop(0.45, 'rgba(115, 195, 240, 0.09)');
-        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = '#fff';
+        ctx.drawImage(_getCorrLitStamp(), lx - lrad, ly - lrad, lrad * 2, lrad * 2);
       }
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(lx, ly, lrad, 0, Math.PI * 2);
-      ctx.fill();
     }
     ctx.restore();
+  }
+  function _getCorrLitStamp() {
+    if (_corrGlowStamps.lit) return _corrGlowStamps.lit;
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    var x = c.getContext('2d');
+    var g = x.createRadialGradient(64, 64, 1, 64, 64, 64);
+    g.addColorStop(0, 'rgba(155, 224, 255, 0.24)');
+    g.addColorStop(0.45, 'rgba(115, 195, 240, 0.09)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(64, 64, 64, 0, Math.PI * 2); x.fill();
+    _corrGlowStamps.lit = c;
+    return c;
   }
 
   /* 3. 写实手电筒体积光锥 */

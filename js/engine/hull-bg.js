@@ -299,6 +299,7 @@
     var defCW = (M.scale && M.scale.corridor_w) || 3.2;
     var dimK = isBlackout ? 0.72 : 1.0;
 
+    var VW = global.innerWidth || 1280, VH = global.innerHeight || 720, VPAD = 340;
     ctx.save();
     traceCorridorsPath(ctx, M, SX, SY, 0, 0.45);
     ctx.clip();
@@ -322,6 +323,12 @@
         var padEnd = 0.12;
         var x1 = ax - ux * padEnd, y1 = ay - uy * padEnd;
         var x2 = bx + ux * padEnd, y2 = by + uy * padEnd;
+        /* 屏幕外走廊段直接跳过（裁剪区外零像素差异） */
+        var sxA = SX(x1), syA = SY(y1), sxB = SX(x2), syB = SY(y2);
+        var cHalf = cwHalf * scale + VPAD;
+        var minSX = Math.min(sxA, sxB) - cHalf, maxSX = Math.max(sxA, sxB) + cHalf;
+        var minSY = Math.min(syA, syB) - cHalf, maxSY = Math.max(syA, syB) + cHalf;
+        if (maxSX < 0 || minSX > VW || maxSY < 0 || minSY > VH) continue;
 
         /* 判定哪一侧墙根更靠北（Y 更小），北墙根 AO 峰值 0.36，南墙根 0.22 */
         var peakLeft, peakRight;
