@@ -185,9 +185,6 @@
       push('ui_status_hud', 'assets/ui/status-hud-plate.webp', false);
       push('ui_cd_ring', 'assets/ui/cd-ring-frame.webp', false);
       push('ui_rifle_icon', 'assets/ui/rifle-icon.webp', false);
-      push('ui_bubble_bark', 'assets/ui/bubble-bark-9slice.webp', true);
-      push('ui_cta_launch', 'assets/ui/cta-launch-states.webp', true);
-      push('ui_hub_icons', 'assets/ui/hub-icons-sheet.webp', true);
       push('icon_gun', 'assets/icon-gun.webp', false);
       push('icon_knife', 'assets/icon-knife.webp', false);
       push('grenade_sprite', 'assets/grenade-sprite.webp', false);
@@ -225,6 +222,19 @@
       push('cr_4', 'crew/crew-04.webp', false);
       push('cr_8', 'crew/crew-08.webp', false);
       push('cr_12', 'crew/crew-12.webp', false);
+      push('ui_cta_normal', 'assets/ui/cta-launch-normal.webp', true);
+      push('ui_cta_hover', 'assets/ui/cta-launch-hover.webp', true);
+      push('ui_cta_disabled', 'assets/ui/cta-launch-disabled.webp', true);
+      push('ui_bubble_bark', 'assets/ui/bubble-bark-9slice.webp', true);
+      push('ui_hub_tut', 'assets/ui/hub-ico-tut.webp', true);
+      push('ui_hub_replay', 'assets/ui/hub-ico-replay.webp', true);
+      push('ui_hub_tactical', 'assets/ui/hub-ico-tactical.webp', true);
+      push('ui_hub_roster', 'assets/ui/hub-ico-roster.webp', true);
+      push('ui_hub_airlock', 'assets/ui/hub-ico-airlock.webp', true);
+      var modeCovers = ['trio', 'classic', 'bio', 'expedition', 'brawl', 'control', 'escort', 'demolition'];
+      for (var mci = 0; mci < modeCovers.length; mci++) {
+        push('ui_mode_' + modeCovers[mci], 'assets/ui/modes/' + modeCovers[mci] + '.webp', true);
+      }
     } else if (packId === 'map1') {
       push('base', getMapBaseSrc('map1'), false);
       push('base_dark', getMapDarkSrc('map1'), true);
@@ -627,6 +637,11 @@
     });
     im.addEventListener('error', function () {
       if (SEQ[k] !== my) return;
+      /* Map 2 底图尚未出图时平滑回退至全息船体底图，避免阻塞或弹出错误条 */
+      if (k === 'base' && /map2\/base-lit/i.test(String(src || ''))) {
+        loadImg(k, 'v4/holo-ship-model.webp', 0);
+        return;
+      }
       if (n >= max) { ST[k].failed = true; banner(); notify(); return; }
       var wait = Math.min(4000, WAIT0 * Math.pow(2, n));
       setTimeout(function () {

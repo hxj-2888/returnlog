@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "generated": "2026-12-29T00:58:53.974Z",
+  "generated": "2026-12-29T07:00:07.000Z",
   "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
-  "count": 203,
-  "totalBytes": 36919771,
+  "count": 220,
+  "totalBytes": 37119779,
   "packs": {
     "core": {
       "lazy": false,
@@ -75,8 +75,8 @@
     },
     "lobby": {
       "lazy": false,
-      "count": 7,
-      "totalBytes": 837462,
+      "count": 24,
+      "totalBytes": 1037470,
       "files": [
         "assets/npc/npc-core.webp",
         "assets/npc/npc-expedition.webp",
@@ -84,7 +84,24 @@
         "assets/npc/npc-tactical.webp",
         "assets/scene/v4/holo-ship-model.webp",
         "assets/scene/v4/space-bg.webp",
-        "assets/scene/v4/tex/door-panel.webp"
+        "assets/scene/v4/tex/door-panel.webp",
+        "assets/ui/bubble-bark-9slice.webp",
+        "assets/ui/cta-launch-disabled.webp",
+        "assets/ui/cta-launch-hover.webp",
+        "assets/ui/cta-launch-normal.webp",
+        "assets/ui/hub-ico-airlock.webp",
+        "assets/ui/hub-ico-replay.webp",
+        "assets/ui/hub-ico-roster.webp",
+        "assets/ui/hub-ico-tactical.webp",
+        "assets/ui/hub-ico-tut.webp",
+        "assets/ui/modes/bio.webp",
+        "assets/ui/modes/brawl.webp",
+        "assets/ui/modes/classic.webp",
+        "assets/ui/modes/control.webp",
+        "assets/ui/modes/demolition.webp",
+        "assets/ui/modes/escort.webp",
+        "assets/ui/modes/expedition.webp",
+        "assets/ui/modes/trio.webp"
       ]
     },
     "map1": {
@@ -249,11 +266,7 @@
       "files": []
     }
   },
-  "optionalExpected": [
-    "assets/ui/bubble-bark-9slice.webp",
-    "assets/ui/cta-launch-states.webp",
-    "assets/ui/hub-icons-sheet.webp"
-  ],
+  "optionalExpected": [],
   "files": [
     {
       "path": "assets/fx/crew-rifle-01.webp",
@@ -772,6 +785,12 @@
       "pack": "lobby"
     },
     {
+      "path": "assets/scene/cozy/LICENSE.txt",
+      "bytes": 2764,
+      "sha256": "7944ac3c5d62b6582e5951a22c57c7114e3a803adeb5a313805196b1658b9272",
+      "pack": "map1"
+    },
+    {
       "path": "assets/scene/cozy/furniture/bed.webp",
       "bytes": 352,
       "sha256": "940d1ae103a3df420e02c524af9ec69c3f5b67c43d152d4eddf3319a5b1d3b0c",
@@ -880,12 +899,6 @@
       "pack": "map1"
     },
     {
-      "path": "assets/scene/cozy/LICENSE.txt",
-      "bytes": 2764,
-      "sha256": "7944ac3c5d62b6582e5951a22c57c7114e3a803adeb5a313805196b1658b9272",
-      "pack": "map1"
-    },
-    {
       "path": "assets/scene/cozy/tiles/floor-carpet-beige.webp",
       "bytes": 140,
       "sha256": "7ee873388bbc3813012ff1c76256adda2d25e64c48433dc25f54f5da4dcd20cc",
@@ -932,6 +945,12 @@
       "bytes": 108,
       "sha256": "c5c790a2a3e703fc680093033c8be1197ee022b97853dee0612c696dde5606cc",
       "pack": "map1"
+    },
+    {
+      "path": "assets/scene/crew/LICENSE.txt",
+      "bytes": 2999,
+      "sha256": "52666746796b6eaffb2adc43c441e67f005b6778ae1533ac4b6ae818a6e4eb4e",
+      "pack": "core"
     },
     {
       "path": "assets/scene/crew/crew-01.webp",
@@ -1021,12 +1040,6 @@
       "path": "assets/scene/crew/crew-15.webp",
       "bytes": 305960,
       "sha256": "8e4710d6b1fb06e1749496ad1c131805b23e5588c25ac56ac1d6b48fb09a03a8",
-      "pack": "core"
-    },
-    {
-      "path": "assets/scene/crew/LICENSE.txt",
-      "bytes": 2999,
-      "sha256": "52666746796b6eaffb2adc43c441e67f005b6778ae1533ac4b6ae818a6e4eb4e",
       "pack": "core"
     },
     {
@@ -1432,10 +1445,34 @@
       "pack": "core"
     },
     {
+      "path": "assets/ui/bubble-bark-9slice.webp",
+      "bytes": 1718,
+      "sha256": "abc4cd9127f43a5b17d74f89c27488e5216890d011626a8438b426faf7e70155",
+      "pack": "lobby"
+    },
+    {
       "path": "assets/ui/cd-ring-frame.webp",
       "bytes": 22176,
       "sha256": "594edeb3f6ebe1bf073df376905fb107421a3d2eafeb71ed5fe1597d7e340dfd",
       "pack": "core"
+    },
+    {
+      "path": "assets/ui/cta-launch-disabled.webp",
+      "bytes": 594,
+      "sha256": "39c4616cf500a966352020fe99c2070f61f4eaa49d763c340ef72e3d247f35d3",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/cta-launch-hover.webp",
+      "bytes": 1500,
+      "sha256": "027e48366ef4339aef1d57c0846932324cb52be3839bb481fddbb13f182b8581",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/cta-launch-normal.webp",
+      "bytes": 1106,
+      "sha256": "b8e86a736360b9c176ba9efd842c936ea026eb2c3728d8e7277f589ac9d41381",
+      "pack": "lobby"
     },
     {
       "path": "assets/ui/frame-bronze-bar.webp",
@@ -1450,10 +1487,88 @@
       "pack": "core"
     },
     {
+      "path": "assets/ui/hub-ico-airlock.webp",
+      "bytes": 3122,
+      "sha256": "691c78851bd74d2b403c41e7621bbfa9d3b200e0c16300e18426e13f955beded",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/hub-ico-replay.webp",
+      "bytes": 3240,
+      "sha256": "24c08cc3f181963a49075714e8508e65e377a01c6cde9f30f7f612d8f9bf4b8d",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/hub-ico-roster.webp",
+      "bytes": 2036,
+      "sha256": "d7d3b5c55d0aed87e8999d179a5a412ecaadfc5970d4b658f5747885f5c4947a",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/hub-ico-tactical.webp",
+      "bytes": 2976,
+      "sha256": "b1d41edf3e7519450b29d6bc514cf4b338a781531ad4be66a47bef722f43e4f4",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/hub-ico-tut.webp",
+      "bytes": 4258,
+      "sha256": "368b225c907d66f0a194458dd98772e39512ed3845c4cd4dc003b7794d88ed62",
+      "pack": "lobby"
+    },
+    {
       "path": "assets/ui/hud-dock-plate.webp",
       "bytes": 65286,
       "sha256": "f5f18381bdb0398c893615cda67b52a82e43c13ee95098bfd329e922ea291121",
       "pack": "core"
+    },
+    {
+      "path": "assets/ui/modes/bio.webp",
+      "bytes": 14348,
+      "sha256": "6b95a74572cfdaab85f743292f66974d562b477e417d4bcba4ff6a1010370e9e",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/modes/brawl.webp",
+      "bytes": 29746,
+      "sha256": "7bbde6a6ae6df2e9295bdd9d970721e3a90676e74093410839574d1580ade0c3",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/modes/classic.webp",
+      "bytes": 7102,
+      "sha256": "dca0fd020ebbc3bcfceeaa780b4539767a1d200dd91aa1f58c5c7242fee09902",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/modes/control.webp",
+      "bytes": 30304,
+      "sha256": "e968619ca212c430a7a073364886585ff637f1250e5c4efb6e71a35bccd3ae30",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/modes/demolition.webp",
+      "bytes": 28438,
+      "sha256": "e42d5c9c8fca6742c04c2be9e5e7a0d888352b5a5855ac9dfc153b0c32b837a1",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/modes/escort.webp",
+      "bytes": 29496,
+      "sha256": "ac78a683dac7dde61d12fc25960c700c1ce774935d1216aced7df7c3613e082f",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/modes/expedition.webp",
+      "bytes": 14884,
+      "sha256": "d74cf121a09d2e9414dd5b40db32be0653771e7686696658fe8649a763c20068",
+      "pack": "lobby"
+    },
+    {
+      "path": "assets/ui/modes/trio.webp",
+      "bytes": 25140,
+      "sha256": "939b5e1594f6d22cf737bd42a5c21f542576604e0c9727360d59ca97e2c0d842",
+      "pack": "lobby"
     },
     {
       "path": "assets/ui/panel-steel-bg.webp",
