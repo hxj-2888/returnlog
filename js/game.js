@@ -339,6 +339,26 @@
        一个夜大概够做完 2~3 个任务。
        2026-11-03：数值搬到 SKSanity.NIGHT.len（**没改数**），蒙特卡洛报告要从纯模块读配置。 */
     const M=MAP, NIGHT=SKSanity.NIGHT.len;
+    function roomByTag(tag,fallbackId){
+      if(global.SKMaps&&typeof global.SKMaps.roomByTag==='function'){
+        const r=global.SKMaps.roomByTag(tag);
+        if(r)return r;
+      }
+      const fid=fallbackId||tag;
+      return M.rooms.find(r=>r.id===fid)||null;
+    }
+    function isRoomTag(roomOrId,tag){
+      if(!roomOrId||!tag)return false;
+      if(typeof roomOrId==='object'){
+        if(roomOrId.id===tag)return true;
+        if(Array.isArray(roomOrId.tags)&&roomOrId.tags.indexOf(tag)>=0)return true;
+      }
+      const id=typeof roomOrId==='string'?roomOrId:roomOrId.id;
+      if(!id)return false;
+      if(id===tag)return true;
+      const tagged=roomByTag(tag);
+      return !!(tagged&&tagged.id===id);
+    }
     /* ?test / ?test&randomseat：门禁探针模式 —— 小游戏自动解题，不弹遮罩。
        ?test&mini：跳过开局会议但**保留**小游戏遮罩，用来试玩/验证接入路径。 */
     const TEST_RUN=/[?&]test\b/.test(location.search)&&!/[?&]mini\b/.test(location.search);
@@ -793,7 +813,7 @@
       /* 旁观局没有玩家席位，G.me 只是历史占位（0 号），不参与发言/投票。 */
       const me=agents[meIdx<0?0:meIdx];
       // 出生：15 人全部在中央会议室，异形混在人群里
-      const br=M.rooms.find(r=>r.id==='bridge');
+      const br=roomByTag('bridge');
       placeInBridge(br,agents,me);
       /* ---- 领袖型玩家（2026-11-01）----
          约 1/4~1/5 的对局里会出现一个"爱指挥"的人：给全队下指令、做总体安排。
@@ -873,7 +893,7 @@
         }
       }else if(isBrawl){
         const brSpots=bridgeSpawnSpots(br,3);
-        const otherRooms=M.rooms.filter(r=>r.id!=='bridge');
+        const otherRooms=M.rooms.filter(r=>!isRoomTag(r,'bridge'));
         let hIdx=0,aIdx=0;
         for(const ag of agents){
           ag.tasks=[];ag.tIdx=0;ag.qual=0;ag.qualPending=0;ag.medkit=0;
@@ -1779,7 +1799,7 @@
       if(G&&G.terminator&&!freeFly(a)){
         const tr=roomAt(x,y), cr=roomAt(a.x,a.y);
         if(cr!==tr){
-          const fb=cr||M.rooms.find(q=>q.id==='bridge')||M.rooms[0];
+          const fb=cr||roomByTag('bridge')||M.rooms[0];
           const sp=SKT2Space.idleSpot(fb); x=sp[0]; y=sp[1];
         }
       }
@@ -2009,7 +2029,7 @@
     function camMonitor(){ return M.facility.find(f=>f.kind==='monitor'); }
     /* 物资申请单：中央会议室圆桌领取；军械库/医疗间各有专用补给点 */
     function roundTableCover(){
-      return M.cover.find(c=>c.room==='bridge'&&c.label==='圆桌')||null;
+      return M.cover.find(c=>isRoomTag(c.room,'bridge')&&c.label==='圆桌')||null;
     }
     function roundTableClaimSpot(){
       const t=roundTableCover(); if(!t)return null;
@@ -2079,7 +2099,7 @@
       const m=camMonitor();
       return (m&&Math.hypot(m.x-a.x,m.y-a.y)<1.8)?m:null;
     }
-    function inCamRoom(a){const r=roomAt(a.x,a.y);return !!(r&&r.id==='cam');}
+    function inCamRoom(a){const r=roomAt(a.x,a.y);return !!(r&&isRoomTag(r,'cam'));}
     function openCams(){
       if(!G||G.over||G.meet||G.inspect||G.pipePick||G.sabPick)return false;
       const me=G.me;
@@ -2727,7 +2747,7 @@
           if(G.tutKilledWh){
             const pipe=M.pipes.find(q=>q.room==='warehouse');
             if(pipe)G.tutTarget={x:pipe.x,y:pipe.y,label:'钻进右侧管道逃往引擎！'};
-            if(roomIdAt(me.x,me.y)==='engine'){G.tutUsedPipe1=true;return;}
+            if(isRoomTag(roomIdAt(me.x,me.y),'engine')){G.tutUsedPipe1=true;return;}
             const seen=[n2,n3,n4].some(w=>w&&w.alive&&roomIdAt(w.x,w.y)==='warehouse'&&aiCanSee(w,me.x,me.y,12));
             if(seen){
               toast('还有船员留在仓库里看到了你！已重置回门口重来');
@@ -3832,7 +3852,7 @@
       if(gotQual&&actor){pulseHud('qp');SND.qual();}
       /* 修好配电室的「电路维修」⇒ 全船照明恢复（拉闸仍可再次断电，但再拉要 6 秒） */
       let powerFix=false;
-      if(p.room==='power'&&p.label==='电路维修'&&!G.powerFixed){
+      if(isRoomTag(p.room,'power')&&p.label==='电路维修'&&!G.powerFixed){
         G.powerFixed=true; powerFix=true;
         if(G.lightState!==2){G.lightState=1;refreshLight();}
         const br=M.facility.find(f=>f.kind==='breaker');
@@ -3861,7 +3881,7 @@
          与夜里的远程会议相反 —— 全员被刷新到中央会议室，并且**打断此前的一切任务流程**
          （清路径 / 站桩进度 / 动作 / 拖拽）。这是刻意的节奏差：夜里开会不打断，
          白天开会意味着"这一夜到此为止"。 */
-      const br=M.rooms.find(r=>r.id==='bridge');
+      const br=roomByTag('bridge');
       if(br){
         const alive=G.agents.filter(a=>a.alive);
         placeInBridge(br,alive,G.me);
@@ -7268,8 +7288,8 @@
             a.alive=false;a.exiled=true;a.bodyGone=true;a.deathCause='vote';a.downed=false;a.draggedBy=null;a._tutMove=null;
           }
         };
-        const medR=M.rooms.find(r=>r.id==='med'),armR=M.rooms.find(r=>r.id==='armory'),
-              camR=M.rooms.find(r=>r.id==='cam'),brR=M.rooms.find(r=>r.id==='bridge');
+        const medR=roomByTag('med'),armR=roomByTag('armory'),
+              camR=roomByTag('cam'),brR=roomByTag('bridge');
         const centerOf=r=>r?nearestFree(r.rect[0]+r.rect[2]/2,r.rect[1]+r.rect[3]/2):[me.x,me.y];
         const firstPt=(rid,kind)=>{
           let idx=M.points.findIndex(p=>p.room===rid&&(!kind||p.kind===kind));
@@ -7298,7 +7318,7 @@
             me.knife=0;me.knifeCD=45;me.sabUsed=false;
             if(fromNext){me.x=12.2;me.y=57.2;me.path=null;}
             parkRest([]);
-            const ep=centerOf(M.rooms.find(r=>r.id==='engine'));
+            const ep=centerOf(roomByTag('engine'));
             G.tutTarget={x:ep[0],y:ep[1],label:'引擎内刀在冷却：按 [Z] 触发舱室破坏'};
           }else if(stage===3){
             G.tutOpenRooms={engine:1,ecosys:1};

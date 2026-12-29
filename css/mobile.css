@@ -16,78 +16,40 @@ html[data-mobile="1"] #tip,
 html[data-mobile="1"] #fps-hud { display: none !important; }
 
 /* ============================================================
-   一、选角主页 (#pick) — 手机横屏双栏紧凑驾驶舱（一屏直达开始）
+   一、选角大厅 (#pick) — 手机竖屏/窄屏顶栏防重叠（严禁影响 >640px 桌面端）
    ============================================================ */
-html[data-mobile="1"][data-orient="landscape"] #pick {
-  display: grid;
-  grid-template-columns: minmax(0, 54%) minmax(0, 46%);
-  grid-template-rows: 1fr;
-  height: 100dvh;
-  overflow: hidden;
-}
-html[data-mobile="1"][data-orient="landscape"] #pick .panel {
-  justify-content: flex-start;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  gap: 7px;
-  padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 14px);
-  border-right: 1px solid #232C39;
-  border-bottom: none;
-  background: #080B11;
-}
-html[data-mobile="1"][data-orient="landscape"] #pick .brand { gap: 3px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .mark { font-size: 9px; letter-spacing: 2px; }
-html[data-mobile="1"][data-orient="landscape"] #pick h1 { font-size: 19px; letter-spacing: 5px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .sub { display: none; }
-html[data-mobile="1"][data-orient="landscape"] #pick .modecap { display: none; }
-html[data-mobile="1"][data-orient="landscape"] #pick .modebar { gap: 6px; margin: 0; }
-html[data-mobile="1"][data-orient="landscape"] #pick .mode { padding: 6px 8px; border-radius: 2px; min-height: 0; }
-html[data-mobile="1"][data-orient="landscape"] #pick .mode b { font-size: 11.5px; letter-spacing: 1px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .mode span { font-size: 9.5px; line-height: 1.3; }
-html[data-mobile="1"][data-orient="landscape"] #pick .roles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-}
-html[data-mobile="1"][data-orient="landscape"] #pick .rolecap { display: none; }
-html[data-mobile="1"][data-orient="landscape"] #pick .role {
-  grid-template-columns: 8px 1fr;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 2px;
-  min-height: 0;
-}
-html[data-mobile="1"][data-orient="landscape"] #pick .role:hover,
-html[data-mobile="1"][data-orient="landscape"] #pick .role.sel { transform: none; }
-html[data-mobile="1"][data-orient="landscape"] #pick .role .dot { width: 7px; height: 7px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .role b { font-size: 11.5px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .role span { font-size: 9px; line-height: 1.25; margin-top: 1px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .role .where { display: none; }
-html[data-mobile="1"][data-orient="landscape"] #pick .names summary { padding: 6px 10px; font-size: 10px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .cta {
-  position: sticky;
-  bottom: 0;
-  padding-top: 4px;
-  background: linear-gradient(180deg, rgba(8,11,17,0), #080B11 28%);
-  gap: 6px;
-}
-html[data-mobile="1"][data-orient="landscape"] #pick .go { padding: 9px 10px; font-size: 12.5px; letter-spacing: 2px; min-height: 36px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .ghost { padding: 9px 10px; font-size: 11px; min-height: 36px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .stats,
-html[data-mobile="1"][data-orient="landscape"] #pick .foot { display: none; }
-html[data-mobile="1"][data-orient="landscape"] #home-scene {
-  height: 100dvh;
-  min-height: 0;
-  padding-right: env(safe-area-inset-right, 0px);
-}
-html[data-mobile="1"][data-orient="landscape"] #home-ship-host { padding: 8px 10px; }
-html[data-mobile="1"][data-orient="landscape"] #pick .note {
-  font-size: 10px;
-  line-height: 1.5;
-  padding: 8px 10px;
-  left: 10px;
-  bottom: 10px;
-  max-width: calc(100% - 20px);
+@media (max-width: 640px) {
+  #pick .hud-brand {
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    max-width: calc(100vw - 24px);
+  }
+  #pick .hud-brand-sub {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+  #pick .hud-brand-title {
+    font-size: 18px;
+    letter-spacing: 3px;
+  }
+  #pick .hud-top-right {
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  #pick .hud-top-right .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  #pick .hud-loc {
+    top: calc(env(safe-area-inset-top, 0px) + 100px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+    flex-wrap: wrap;
+  }
 }
 
 /* ============================================================

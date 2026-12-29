@@ -22,6 +22,27 @@
     const _losSight = typeof losSight === 'function' ? losSight : los;
     const _losBullet = typeof losBullet === 'function' ? losBullet : los;
 
+    function roomByTag(tag, fallbackId) {
+      if (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') {
+        const r = global.SKMaps.roomByTag(tag);
+        if (r) return r;
+      }
+      const fid = fallbackId || tag;
+      return M.rooms.find(r => r.id === fid) || null;
+    }
+    function isRoomTag(roomOrId, tag) {
+      if (!roomOrId || !tag) return false;
+      if (typeof roomOrId === 'object') {
+        if (roomOrId.id === tag) return true;
+        if (Array.isArray(roomOrId.tags) && roomOrId.tags.indexOf(tag) >= 0) return true;
+      }
+      const id = typeof roomOrId === 'string' ? roomOrId : roomOrId.id;
+      if (!id) return false;
+      if (id === tag) return true;
+      const tagged = roomByTag(tag);
+      return !!(tagged && tagged.id === id);
+    }
+
     function buildDoors() {
       const out = [];
       for (const c of M.corridors) {
@@ -89,10 +110,10 @@
     function isDoorLocked(G, d) {
       if (G.tutorialMode) {
         const dp = _doorParts(d);
-        if (dp.dRoom !== 'bridge' && G.terminator) return true;
+        if (!isRoomTag(dp.dRoom, 'bridge') && G.terminator) return true;
       } else if (G.terminator) {
         const dp = _doorParts(d);
-        if (dp.dRoom !== 'bridge') return true;
+        if (!isRoomTag(dp.dRoom, 'bridge')) return true;
       }
       if (G.tutorialMode) {
         const dp = _doorParts(d);
@@ -204,10 +225,10 @@
       const st = G.lightState | 0;
       if (!G.litBase) G.litBase = {};
       for (const r of M.rooms) {
-        if (st === 2) G.litBase[r.id] = (r.id === 'bridge');
+        if (st === 2) G.litBase[r.id] = isRoomTag(r, 'bridge');
         else if (st === 1) G.litBase[r.id] = true;
         else G.litBase[r.id] = (r.light === 'bright') ||
-          (!!G.powerFixed && (r.id === 'engine' || r.id === 'power'));
+          (!!G.powerFixed && (isRoomTag(r, 'engine') || isRoomTag(r, 'power')));
       }
       applyRoomOut();
       G.corrLit = (st !== 2);
