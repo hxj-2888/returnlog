@@ -6,7 +6,7 @@
 #
 # 设计原则：
 #   - 本项目是零依赖前端，没有构建步骤，仓库树即站点；只暂存运行时真正会读的文件
-#     （index.html / js / assets / audio / _headers），docs/、AGENTS.md 等文档不进站点。
+#     （index.html / lobby-demo.html / css / js / assets / audio / functions / _headers），docs/、AGENTS.md 等文档不进站点。
 #   - 凭据走仓库级 secrets.CF_API_TOKEN / secrets.CF_ACCOUNT_ID（与 deploy-3d 共用）。
 #   - 缺凭据时不静默失败：发布步骤会直接报错，便于发现配置缺失。
 name: deploy-main
@@ -50,7 +50,7 @@ jobs:
           test -f index.html
           test -f _headers
           mkdir -p /tmp/site
-          cp -r index.html js assets audio _headers /tmp/site/
+          cp -r index.html lobby-demo.html css js assets audio functions _headers /tmp/site/
           echo "暂存 $(find /tmp/site -type f | wc -l) 个文件 · $(du -sh /tmp/site | cut -f1)"
 
       - name: 发布到 Pages
