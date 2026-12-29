@@ -165,15 +165,22 @@
         G.aimY = G.me.y;
       }
 
-      // 分层生成物资箱：高价值 / 中价值 / 普通
+      // 分层生成物资箱：高价值 / 中价值 / 普通（优先经 SKMaps.roomByTag 解析，未命中回退 roomById）
+      function resolveRoom(tagOrId) {
+        if (!tagOrId) return null;
+        if (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') {
+          var byTag = global.SKMaps.roomByTag(tagOrId);
+          if (byTag) return byTag;
+        }
+        return ctx.roomById ? ctx.roomById(tagOrId) : null;
+      }
       var highIds = cfg.highValueRooms || ['warehouse', 'armory', 'engine'];
       var midIds = cfg.midValueRooms || ['med', 'cam', 'power', 'ecosys'];
+      var highRooms = highIds.map(resolveRoom).filter(Boolean);
+      var midRooms = midIds.map(resolveRoom).filter(Boolean);
       var specialSet = Object.create(null);
-      for (var hi = 0; hi < highIds.length; hi++) specialSet[highIds[hi]] = true;
-      for (var mi = 0; mi < midIds.length; mi++) specialSet[midIds[mi]] = true;
-
-      var highRooms = highIds.map(function (id) { return ctx.roomById(id); }).filter(Boolean);
-      var midRooms = midIds.map(function (id) { return ctx.roomById(id); }).filter(Boolean);
+      for (var hi = 0; hi < highRooms.length; hi++) specialSet[highRooms[hi].id] = true;
+      for (var mi = 0; mi < midRooms.length; mi++) specialSet[midRooms[mi].id] = true;
       var lowRooms = M.rooms.filter(function (r) { return !specialSet[r.id]; });
       if (!highRooms.length) highRooms = M.rooms;
       if (!midRooms.length) midRooms = M.rooms;
@@ -408,14 +415,20 @@
       /* _aiFireCD 统一由母体 SKBotBase.tickCommon 递减（见 game.js AI 主循环） */
       a._pathCD = Math.max(0, (a._pathCD || 0) - dt);
 
-      // 1. 基座索敌交火（暗室衰减 + 统一射速冷却）
+      // 1. 基座索敌交火（暗室衰减 + 统一射速冷却 + 四级掩体防盲射）
       var inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
       var fireRange = inDark
         ? (prof.fireRangeDark != null ? prof.fireRangeDark : 4.8)
         : (prof.fireRangeLit != null ? prof.fireRangeLit : 7.0);
-      if (B) {
-        var scan = B.findNearestEnemy(ctx, a, fireRange, function (b) { return !b._extracted; });
-        if (scan.tgt) {
+      var scan = B
+        ? B.findNearestEnemy(ctx, a, fireRange, function (b) { return !b._extracted; })
+        : { tgt: null, dist: 1e9 };
+      if (B && B.manageWeaponState) {
+        B.manageWeaponState(ctx, a, scan.tgt, scan.tgt ? scan.dist : 1e9);
+      }
+      if (B && scan.tgt) {
+        var covBlocked = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, scan.tgt.x, scan.tgt.y, null, ctx.M));
+        if (!covBlocked && a._covPhase !== 'duck') {
           B.engage(ctx, a, scan.tgt, scan.dist, {
             allowKnife: false,
             fireRange: fireRange,
@@ -439,6 +452,27 @@
         (!hasUnpicked && (a._bagVal || 0) > 0) ||
         (st.extractActiveBy != null && (a._bagVal || 0) > 0);
 
+      /* 交火掩体走位：非紧急撤离读条圈内时优先依托四级掩体对枪/拉扯 */
+      var inExtractHold = !!(wantExtract && st.extractPt && Math.hypot(st.extractPt.x - a.x, st.extractPt.y - a.y) <= extR * 0.85);
+      if (B && scan.tgt && !inExtractHold && B.tickCoverCombat) {
+        var extAnchor = (wantExtract && st.extractPt) ? { x: st.extractPt.x, y: st.extractPt.y, maxR: Math.max(6.5, extR * 2.4) } : null;
+        var covRes = B.tickCoverCombat(ctx, a, dt, scan.tgt, {
+          anchor: extAnchor,
+          maxDist: 5.5,
+          allowRetreat: (a._bagN | 0) >= 2,
+          preferHalfCover: true
+        });
+        if (covRes && covRes.handled) return true;
+      }
+
+      function moveSafe(tx, ty) {
+        if (B && B.unstuckFromCover && B.unstuckFromCover(ctx, a, dt, tx, ty)) return;
+        if (B && B.avoidCorridorCover) B.avoidCorridorCover(ctx, a, dt, tx, ty);
+        if (B) B.pathTo(ctx, a, tx, ty, 0.55);
+        else setAiPath(ctx, a, tx, ty);
+        ctx.stepMove(a, dt, ctx.moveSpeed(a));
+      }
+
       if (wantExtract && st.extractPt) {
         var dExt = Math.hypot(st.extractPt.x - a.x, st.extractPt.y - a.y);
         if (dExt <= extR * 0.85) {
@@ -446,17 +480,13 @@
             startExtractCountdown(ctx, st, a, cfg);
           }
           if (dExt > 1.0) {
-            if (B) B.pathTo(ctx, a, st.extractPt.x, st.extractPt.y, 0.55);
-            else setAiPath(ctx, a, st.extractPt.x, st.extractPt.y);
-            ctx.stepMove(a, dt, ctx.moveSpeed(a));
+            moveSafe(st.extractPt.x, st.extractPt.y);
           } else {
             a.path = null;
             a.moving = false;
           }
         } else {
-          if (B) B.pathTo(ctx, a, st.extractPt.x, st.extractPt.y, 0.55);
-          else setAiPath(ctx, a, st.extractPt.x, st.extractPt.y);
-          ctx.stepMove(a, dt, ctx.moveSpeed(a));
+          moveSafe(st.extractPt.x, st.extractPt.y);
         }
         return true;
       }
@@ -491,9 +521,7 @@
             a.path = null;
             a.moving = false;
           } else {
-            if (B) B.pathTo(ctx, a, bestLoot.x, bestLoot.y, 0.55);
-            else setAiPath(ctx, a, bestLoot.x, bestLoot.y);
-            ctx.stepMove(a, dt, ctx.moveSpeed(a));
+            moveSafe(bestLoot.x, bestLoot.y);
           }
           return true;
         }
@@ -507,9 +535,7 @@
         }
       }
       if (a._roamPt) {
-        if (B) B.pathTo(ctx, a, a._roamPt[0], a._roamPt[1], 0.55);
-        else setAiPath(ctx, a, a._roamPt[0], a._roamPt[1]);
-        ctx.stepMove(a, dt, ctx.moveSpeed(a));
+        moveSafe(a._roamPt[0], a._roamPt[1]);
       }
       return true;
     },

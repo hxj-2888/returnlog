@@ -33,13 +33,23 @@
     return out;
   }
 
+  /* 优先经 SKMaps.roomByTag 解析语义舱室，未命中时回退 ctx.roomById */
+  function resolveRoom(ctx, tagOrId) {
+    if (!tagOrId) return null;
+    if (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') {
+      var byTag = global.SKMaps.roomByTag(tagOrId);
+      if (byTag) return byTag;
+    }
+    return (ctx && ctx.roomById) ? ctx.roomById(tagOrId) : null;
+  }
+
   function pickRoomSpot(ctx, rid) {
-    var rm = ctx.roomById(rid);
+    var rm = resolveRoom(ctx, rid);
     if (!rm) return null;
     var cx = rm.rect[0] + rm.rect[2] * 0.5;
     var cy = rm.rect[1] + rm.rect[3] * 0.5;
     var p = ctx.nearestFree(cx, cy);
-    if (p && ctx.free(p[0], p[1]) && ctx.roomIdAt(p[0], p[1]) === rid) {
+    if (p && ctx.free(p[0], p[1]) && ctx.roomIdAt(p[0], p[1]) === rm.id) {
       return [+p[0].toFixed(2), +p[1].toFixed(2)];
     }
     var rp = ctx.randIn(rm);
@@ -58,6 +68,9 @@
       a.moving = false;
       return true;
     }
+    var B = global.SKBotBase;
+    if (B && B.unstuckFromCover && B.unstuckFromCover(ctx, a, dt, tx, ty)) return false;
+    if (B && B.avoidCorridorCover) B.avoidCorridorCover(ctx, a, dt, tx, ty);
     a._escPathT = Math.max(0, (a._escPathT || 0) - dt);
     var tgtChanged = a._escGoalX == null || Math.hypot(tx - a._escGoalX, ty - a._escGoalY) > 1.0;
     if (!a.path || !a.path.length || a._escPathT <= 0 || tgtChanged) {
@@ -378,8 +391,9 @@
         hunters.add(pool[j].i);
       }
 
-      var br = ctx.roomById('bridge') || M.rooms[0];
-      var otherRooms = shuffle(M.rooms.filter(function (r) { return r.id !== 'bridge'; }));
+      var br = resolveRoom(ctx, 'bridge') || M.rooms[0];
+      var brId = br ? br.id : 'bridge';
+      var otherRooms = shuffle(M.rooms.filter(function (r) { return r.id !== brId; }));
       if (!otherRooms.length) otherRooms = M.rooms.slice();
       var survIdx = 0;
 
@@ -447,7 +461,7 @@
 
       var nonBridgeRooms = [];
       for (var ri = 0; ri < M.rooms.length; ri++) {
-        if (M.rooms[ri].id !== 'bridge') nonBridgeRooms.push(M.rooms[ri].id);
+        if (M.rooms[ri].id !== brId) nonBridgeRooms.push(M.rooms[ri].id);
       }
       var exitRoomId = (!cfg.exitRoom || cfg.exitRoom === 'random')
         ? (nonBridgeRooms.length ? nonBridgeRooms[Math.floor(Math.random() * nonBridgeRooms.length)] : 'transit')
@@ -727,12 +741,26 @@
 
       var sSpeed = ctx.moveSpeed(a);
       if (threat) {
-        if (B) {
+        if (B && B.manageWeaponState) B.manageWeaponState(ctx, a, threat, threatD);
+        var covBlocked = !!(B && B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, threat.x, threat.y, null, ctx.M));
+        if (B && !covBlocked && a._covPhase !== 'duck') {
           B.engage(ctx, a, threat, threatD, {
             allowKnife: false,
             fireRange: shootRange,
             fireCD: sp.fireCD != null ? sp.fireCD : 0.75
           });
+        }
+        /* 中远距持枪且非紧急撤离贴脸时接入四级掩体战术；极近距贴脸或无弹则优先逃生拉扯 */
+        var hasAmmo = ((a._rifleMag | 0) > 0 || (a._pistolAmmo | 0) > 0 || (a.bullet | 0) > 0);
+        if (B && B.tickCoverCombat && hasAmmo && threatD >= 3.2 && threatD <= shootRange + 1.5 && !(st.exitOpen && st.exitPt && Math.hypot(st.exitPt.x - a.x, st.exitPt.y - a.y) < 5.5)) {
+          var escAnchor = (st.exitOpen && st.exitPt) ? { x: st.exitPt.x, y: st.exitPt.y, maxR: 8.5 } : null;
+          var covRes = B.tickCoverCombat(ctx, a, dt, threat, {
+            anchor: escAnchor,
+            maxDist: 5.5,
+            allowRetreat: true,
+            preferHalfCover: true
+          });
+          if (covRes && covRes.handled) return true;
         }
         var fleePt = pickFleeSpot(ctx, a, threat);
         if (fleePt) moveToward(ctx, a, fleePt[0], fleePt[1], sSpeed, dt);

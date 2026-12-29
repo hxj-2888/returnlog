@@ -91,23 +91,39 @@
     return (ctx && ctx.cfg) || (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT.boss) || {};
   }
 
-  function roomLabel(ctx, rid) {
-    if (ctx && ctx.roomNameById) return ctx.roomNameById(rid);
+  /* 优先经 SKMaps.roomByTag 解析语义舱室，找不到回退 roomById / M.rooms */
+  function resolveRoom(ctx, tagOrId) {
+    if (!tagOrId) return null;
+    if (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') {
+      const byTag = global.SKMaps.roomByTag(tagOrId);
+      if (byTag) return byTag;
+    }
+    if (ctx && ctx.roomById) {
+      const byId = ctx.roomById(tagOrId);
+      if (byId) return byId;
+    }
     const rooms = (ctx && ctx.M && ctx.M.rooms) ? ctx.M.rooms : [];
-    const rm = rooms.find(function (r) { return r.id === rid; });
-    return rm ? (rm.name || rid) : String(rid || '');
+    return rooms.find(function (r) { return r && r.id === tagOrId; }) || null;
+  }
+
+  function roomLabel(ctx, rid) {
+    const rm = resolveRoom(ctx, rid);
+    if (rm) return rm.name || rm.id;
+    if (ctx && ctx.roomNameById) return ctx.roomNameById(rid);
+    return String(rid || '');
   }
 
   function roomCenter(M, rid) {
     const rooms = (M && M.rooms) ? M.rooms : [];
-    const rm = rooms.find(function (r) { return r.id === rid; });
+    const byTag = (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') ? global.SKMaps.roomByTag(rid) : null;
+    const rm = byTag || rooms.find(function (r) { return r.id === rid; });
     if (rm && rm.rect) return [rm.rect[0] + rm.rect[2] / 2, rm.rect[1] + rm.rect[3] / 2];
     if (rooms[0] && rooms[0].rect) return [rooms[0].rect[0] + rooms[0].rect[2] / 2, rooms[0].rect[1] + rooms[0].rect[3] / 2];
     return [56, 32];
   }
 
   function pickRoomSpot(ctx, rid, spread) {
-    const rm = ctx.roomById ? ctx.roomById(rid) : null;
+    const rm = resolveRoom(ctx, rid);
     if (rm && rm.rect) {
       const cx = rm.rect[0] + rm.rect[2] / 2;
       const cy = rm.rect[1] + rm.rect[3] / 2;
@@ -193,13 +209,15 @@
     const mobs = [];
     for (let i = 0; i < MOB_DEFS.length; i++) {
       const d = MOB_DEFS[i];
-      const pos = pickRoomSpot(ctx, d.room, d.tier === 'boss' ? 2.8 : 1.4);
+      const resolvedRm = resolveRoom(ctx, d.room);
+      const actualRoomId = resolvedRm ? resolvedRm.id : d.room;
+      const pos = pickRoomSpot(ctx, actualRoomId, d.tier === 'boss' ? 2.8 : 1.4);
       const scaledHp = d.tier === 'boss' ? bossHpCfg : Math.max(100, Math.round(d.hp * hpScale));
       mobs.push({
-        id: 'mob_' + d.room + '_' + i,
+        id: 'mob_' + actualRoomId + '_' + i,
         idx: i,
-        room: d.room,
-        roomName: roomLabel(ctx, d.room),
+        room: actualRoomId,
+        roomName: roomLabel(ctx, actualRoomId),
         tier: d.tier,
         isOverlord: !!d.isOverlord,
         name: d.name,
@@ -615,6 +633,9 @@
 
   function aiWalkTo(ctx, a, tx, ty, spd, dt) {
     if (!ctx.stepMove) return;
+    const B = global.SKBotBase;
+    if (B && B.unstuckFromCover && B.unstuckFromCover(ctx, a, dt, tx, ty)) return;
+    if (B && B.avoidCorridorCover) B.avoidCorridorCover(ctx, a, dt, tx, ty);
     if (!a.path || !a.path.length || (a._bossPathT || 0) <= 0) {
       if (ctx.findPath) {
         a.path = ctx.findPath(a.x, a.y, tx, ty) || [[tx, ty]];
@@ -624,7 +645,7 @@
       a._bossPathT = 0.8 + Math.random() * 0.4;
     }
     a._bossPathT = (a._bossPathT || 0) - dt;
-    ctx.stepMove(a, spd, dt);
+    ctx.stepMove(a, dt, spd);
   }
 
   function aiTick(ctx, a, dt) {
@@ -640,8 +661,10 @@
     const m = found.mob;
     const d = found.dist;
 
-    // 射击（适配 SKWeaponEcon 步枪 8 发/秒连射 + 副手枪切枪 + 换弹）
+    // 射击（适配 SKWeaponEcon 步枪 8 发/秒连射 + 副手枪切枪 + 换弹 + 四级掩体防盲射）
+    const B = global.SKBotBase;
     const see = !ctx.losNow || ctx.losNow(a.x, a.y, m.x, m.y);
+    const covBlocked = !!(B && B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, m.x, m.y, null, ctx.M));
     const econ = global.SKWeaponEcon;
     if (econ && typeof econ.isRifleMode === 'function' && econ.isRifleMode(G)) {
       if ((a._rifleMag | 0) <= 0) {
@@ -654,29 +677,36 @@
       } else if (a._weaponSlot === 2 && (a._rifleMag | 0) > 0 && d >= 5.5 && econ.switchSlot) {
         econ.switchSlot(G, a, 1);
       }
-      const B0 = global.SKBotBase;
-      if (B0 && B0.tickBackTurn && B0.tickBackTurn({ G: G, dt: dt, losNow: ctx.losNow }, a, m, B0.getDiffProfile(G, a), dt, 'bossTarget')) {
+      if (B && B.tickBackTurn && B.tickBackTurn({ G: G, dt: dt, losNow: ctx.losNow }, a, m, B.getDiffProfile(G, a), dt, 'bossTarget')) {
         return true;
       }
-      if (see && d <= 8.2 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet && econ.canFire && econ.canFire(G, a)) {
+      if (see && !covBlocked && a._covPhase !== 'duck' && d <= 8.2 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet && econ.canFire && econ.canFire(G, a)) {
         /* 共用母体难度瞄准角（aimLag + extraSpread + noHead 同源），再叠加本模式基础散布 */
         const baseA = Math.atan2(m.y - a.y, m.x - a.x) + (Math.random() - 0.5) * 0.08;
-        const aiAim = (B0 && B0.aimTargetAngle) ? B0.aimTargetAngle(G, a, m, baseA) : { ang: baseA, diff: null, noHead: false };
+        const aiAim = (B && B.aimTargetAngle) ? B.aimTargetAngle(G, a, m, baseA) : { ang: baseA, diff: null, noHead: false };
         const ex = (aiAim.diff && aiAim.diff.extraSpreadRad > 0) ? (Math.random() * 2 - 1) * aiAim.diff.extraSpreadRad : 0;
         ctx.spawnBullet(a, aiAim.ang + ex, false, { noHead: !!aiAim.noHead });
         a._aiFireCD = (a._weaponSlot === 2 ? 0.34 : 0.125);
       }
-    } else if (see && d <= 8.2 && (a.bullet | 0) > 0 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet) {
+    } else if (see && !covBlocked && a._covPhase !== 'duck' && d <= 8.2 && (a.bullet | 0) > 0 && (a._aiFireCD || 0) <= 0 && ctx.spawnBullet) {
       a.bullet--;
       const ang = Math.atan2(m.y - a.y, m.x - a.x) + (Math.random() - 0.5) * 0.08;
       ctx.spawnBullet(a, ang, false);
       a._aiFireCD = 0.72 + Math.random() * 0.3;
     }
 
-    // 走位：靠近至 4.2~6.8 格风筝，过近则后撤
-    const B = global.SKBotBase;
+    // 走位：躲弹幕优先；有效交火距离内接入 SKBotBase.tickCoverCombat 四级掩体架枪/探头，过远推进、过近后撤
     if (B && B.dodgeBullet && B.dodgeBullet(ctx, a, dt, { maxDist: 4.5 })) {
       return true;
+    }
+    if (B && B.tickCoverCombat && d >= 3.6 && d <= 8.2 && (see || covBlocked)) {
+      const covRes = B.tickCoverCombat(ctx, a, dt, m, {
+        anchor: { x: m.x, y: m.y, maxR: 8.8 },
+        maxDist: 5.5,
+        allowRetreat: true,
+        preferHalfCover: true
+      });
+      if (covRes && covRes.handled) return true;
     }
     if (!see || d > 6.6) {
       aiWalkTo(ctx, a, m.x, m.y, 3.35, dt);

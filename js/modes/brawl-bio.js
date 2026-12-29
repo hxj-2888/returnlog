@@ -660,7 +660,11 @@
           }
         }
       }
-      const otherRooms = M.rooms.filter(r => r.id !== 'bridge');
+      const bridgeRm = (global.SKMaps && typeof global.SKMaps.roomByTag === 'function')
+        ? global.SKMaps.roomByTag('bridge')
+        : null;
+      const bridgeId = bridgeRm ? bridgeRm.id : 'bridge';
+      const otherRooms = M.rooms.filter(r => r.id !== bridgeId);
       let aliveHumans = 0, respawningHumans = 0, lostHumans = 0;
       const frenzyAt = (BRW.frenzyAtSec != null) ? BRW.frenzyAtSec : 30;
       if (!G.brawlEndless && (G.brawlT || 0) <= frenzyAt && (!G.bioMode || G.bioInfected)) {
@@ -1146,6 +1150,9 @@
           }
         }
         const hadPath = !!(a.path && a.path.length);
+        if (hadPath && BB && BB.avoidCorridorCover) {
+          BB.avoidCorridorCover(covCtx, a, dt, a.path[0][0], a.path[0][1]);
+        }
         const ox = a.x, oy = a.y;
         stepMove(a, dt, moveSpeed(a));
         if ((didWalkTo || hadPath) && (a._doorWaitT || 0) <= 0 && Math.hypot(a.x - ox, a.y - oy) < 1e-4) {
@@ -1200,6 +1207,8 @@
         if (a._brawlFaceAng == null) a._brawlFaceAng = dirAng(a.dir || 'right');
         /* 背身转身延迟与首次反应延迟（复用 SKBotBase.tickBackTurn / tickAiReaction，无 tickAiReaction 时回退固定 aimDelay） */
         const BB = global.SKBotBase;
+        const covCtx = { G: G, M: M, free: free, losNow: losNow, stepMove: stepMove, moveSpeed: moveSpeed };
+        const covBlocked = !!(BB && BB.coverBlocksSeg && BB.coverBlocksSeg(a.x, a.y, nearest.x, nearest.y, null, M));
         const hasTickReact = !!(BB && typeof BB.tickAiReaction === 'function');
         const diffBt = (BB && typeof BB.getDiffProfile === 'function') ? BB.getDiffProfile(G, a) : null;
         const btCtx = {
@@ -1226,7 +1235,7 @@
           let aimErr = Math.atan2(nearest.y - a.y, nearest.x - a.x) - a._brawlFaceAng;
           while (aimErr > Math.PI) aimErr -= Math.PI * 2;
           while (aimErr < -Math.PI) aimErr += Math.PI * 2;
-          const aligned = hasLosToNearest && Math.abs(aimErr) <= 0.14;
+          const aligned = hasLosToNearest && !covBlocked && a._covPhase !== 'duck' && Math.abs(aimErr) <= 0.14;
           const inReact = hasTickReact ? BB.tickAiReaction(btCtx, a, nearest, diffBt, dt) : false;
           if (G.bioMode && a._brawlUlt) {
             if (!inReact && (a._bioHeroNadeCD || 0) <= 0 && bd >= 1.8 && bd <= 8.5 && hasLosToNearest) {
@@ -1284,12 +1293,23 @@
               a._brawlKiteT = 0.55;
               walkTo(a, mate.x, mate.y);
             }
+            if (BB && BB.avoidCorridorCover) BB.avoidCorridorCover(covCtx, a, dt, mate.x, mate.y);
             stepMove(a, dt, moveSpeed(a));
             return;
           }
         }
         const curRoom = roomIdAt(a.x, a.y);
         const dangerClose = bd < 5.5;
+        /* 人类枪手交火掩体战术：中距持弹且未贴脸时接入 SKBotBase.tickCoverCombat（半身架枪 / 高墙探头） */
+        const hasGunAmmo = ((a._rifleMag | 0) > 0 || (a._pistolAmmo | 0) > 0 || (a.bullet | 0) > 0);
+        if (BB && BB.tickCoverCombat && hasGunAmmo && !dangerClose && bd <= range + 2.0) {
+          const covRes = BB.tickCoverCombat(covCtx, a, dt, nearest, {
+            maxDist: 5.5,
+            allowRetreat: true,
+            preferHalfCover: true
+          });
+          if (covRes && covRes.handled) return;
+        }
         const safeR = (SKSanity.BRAWL && SKSanity.BRAWL.aiSupplyHumanSafeR) || 8.5;
         if (!dangerClose && bd >= safeR && (a._brawlSupplyCD || 0) <= 0) {
           const supVis = nearestBrawlSupply(a, !!G.brawlFog);
@@ -1327,6 +1347,9 @@
           a._brawlKiteT = dangerClose ? 0.65 : 1.25;
         }
         const hadPath = !!(a.path && a.path.length);
+        if (hadPath && BB && BB.avoidCorridorCover) {
+          BB.avoidCorridorCover(covCtx, a, dt, a.path[0][0], a.path[0][1]);
+        }
         const ox = a.x, oy = a.y;
         stepMove(a, dt, moveSpeed(a));
         if ((didWalkTo || hadPath) && (a._doorWaitT || 0) <= 0 && Math.hypot(a.x - ox, a.y - oy) < 1e-4) {

@@ -96,17 +96,28 @@
     return raw || { fireRangeLit: 8.0, fireRangeDark: 5.2, fireCD: 0.48 };
   }
 
+  /* 优先经 SKMaps.roomByTag 解析语义房间，找不到再回退 ctx.roomById（Map 1 零变化、Map 2 通用） */
+  function resolveRoom(ctx, tagOrId) {
+    if (!tagOrId) return null;
+    if (global.SKMaps && typeof global.SKMaps.roomByTag === 'function') {
+      var byTag = global.SKMaps.roomByTag(tagOrId);
+      if (byTag) return byTag;
+    }
+    return (ctx && ctx.roomById) ? ctx.roomById(tagOrId) : null;
+  }
+
   /* 为包点挑选该舱室内的核心实体掩体（依托掩体展开，不做虚空圆） */
   function pickSiteCover(ctx, roomId, preferKind) {
     var M = ctx && ctx.M;
     var covers = (M && M.cover) || [];
-    var rm = ctx && ctx.roomById ? ctx.roomById(roomId) : null;
+    var rm = resolveRoom(ctx, roomId);
+    var targetRoomId = rm ? rm.id : roomId;
     var rcx = rm ? (rm.rect[0] + rm.rect[2] * 0.5) : 0;
     var rcy = rm ? (rm.rect[1] + rm.rect[3] * 0.5) : 0;
     var best = null, bestSc = -1e9;
     for (var i = 0; i < covers.length; i++) {
       var cv = covers[i];
-      if (!cv || cv.room !== roomId) continue;
+      if (!cv || cv.room !== targetRoomId) continue;
       var cx = cv.x + cv.w * 0.5, cy = cv.y + cv.h * 0.5;
       var sc = (cv.w * cv.h) * 2.0 - Math.hypot(cx - rcx, cy - rcy) * 0.45;
       if (preferKind && cv.kind === preferKind) sc += 30;
@@ -151,7 +162,7 @@
   }
 
   function roomCenterFree(ctx, rid) {
-    var rm = ctx.roomById ? ctx.roomById(rid) : null;
+    var rm = resolveRoom(ctx, rid);
     if (!rm) return [45, 35];
     var cx = rm.rect[0] + rm.rect[2] * 0.5;
     var cy = rm.rect[1] + rm.rect[3] * 0.5;
@@ -162,7 +173,7 @@
   }
 
   function spawnInRoom(ctx, rid, used) {
-    var rm = ctx.roomById ? ctx.roomById(rid) : null;
+    var rm = resolveRoom(ctx, rid);
     if (!rm) return [45, 35];
     var best = null;
     var bestMinD = -1;
@@ -1043,16 +1054,20 @@
       if (reloadState === 'reload_cover') return true;
     }
     if (tgt && B && B.engage) {
-      B.engage(ctx, a, tgt, bd, {
-        allowKnife: false,
-        fireRange: fireRange,
-        rangedMax: rangedMax,
-        fireCD: prof.fireCD || 0.45
-      });
+      var covBlkTgt = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, null, ctx.M));
+      if (!covBlkTgt && a._covPhase !== 'duck') {
+        B.engage(ctx, a, tgt, bd, {
+          allowKnife: false,
+          fireRange: fireRange,
+          rangedMax: rangedMax,
+          fireCD: prof.fireCD || 0.45
+        });
+      }
     } else if (rangedTgt && B && B.engage) {
-      /* 远程目击敌人（12.5~19 格）：立刻朝向目标，在有效步枪压制距离内点射压制 */
+      /* 远程目击敌人（12.5~19 格）：立刻朝向目标，在有效步枪压制距离内点射压制（避开防弹玻璃/高掩体盲射） */
       B.updateFacing(a, rangedTgt.x, rangedTgt.y);
-      if (rangedDist <= rangedMax) {
+      var covBlkR = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, rangedTgt.x, rangedTgt.y, null, ctx.M));
+      if (rangedDist <= rangedMax && !covBlkR && a._covPhase !== 'duck') {
         B.engage(ctx, a, rangedTgt, rangedDist, {
           allowKnife: false,
           fireRange: fireRange,
@@ -1099,18 +1114,31 @@
     var isDefusingNow = (!atk && bomb.state === 'planted' && Math.hypot(a.x - bomb.x, a.y - bomb.y) <= cfg.siteRadius * 0.65);
 
     if (tgt && !isPlantingNow && !isDefusingNow) {
+      var combatAnchor = null;
+      if (bomb.state === 'planted') {
+        combatAnchor = { x: bomb.x, y: bomb.y, maxR: 8.5 };
+      } else if (st.sites && st.sites.length) {
+        var focusSite = atk
+          ? st.sites[st.atkTargetIdx % st.sites.length]
+          : (st.defAlertSite ? st.sites.find(function (s) { return s.key === st.defAlertSite; }) : null);
+        if (focusSite) combatAnchor = { x: focusSite.x, y: focusSite.y, maxR: 9.0 };
+      }
+      if (B && B.tickCoverCombat) {
+        var covRes = B.tickCoverCombat(ctx, a, dt, tgt, {
+          anchor: combatAnchor,
+          maxDist: 5.5,
+          preferHalfCover: true,
+          stayFn: function (x, y) { return !isInEnemyFire(st, a, x, y, 0.5); }
+        });
+        if (covRes && covRes.handled) return true;
+      }
       if (a._demoStrafeT <= 0) {
         a._demoStrafeT = 0.65 + Math.random() * 0.4;
-        var cov = (B && B.pickCoverPeekSpot) ? B.pickCoverPeekSpot(ctx, a, tgt, null, 5.2) : null;
-        if (cov && !isInEnemyFire(st, a, cov.x, cov.y, 0.5) && Math.hypot(cov.x - a.x, cov.y - a.y) > 0.6) {
-          a._demoCombatSpot = { x: cov.x, y: cov.y };
-        } else {
-          var sSign = ((a.i + Math.floor(st.liveElapsed)) % 2 === 0) ? 1 : -1;
-          var away = Math.atan2(a.y - tgt.y, a.x - tgt.x) + sSign * 1.2;
-          var sx = a.x + Math.cos(away) * 2.1, sy = a.y + Math.sin(away) * 2.1;
-          if ((!ctx.free || ctx.free(sx, sy)) && !isInEnemyFire(st, a, sx, sy, 0.5)) {
-            a._demoCombatSpot = { x: sx, y: sy };
-          }
+        var sSign = ((a.i + Math.floor(st.liveElapsed)) % 2 === 0) ? 1 : -1;
+        var away = Math.atan2(a.y - tgt.y, a.x - tgt.x) + sSign * 1.2;
+        var sx = a.x + Math.cos(away) * 2.1, sy = a.y + Math.sin(away) * 2.1;
+        if ((!ctx.free || ctx.free(sx, sy)) && !isInEnemyFire(st, a, sx, sy, 0.5)) {
+          a._demoCombatSpot = { x: sx, y: sy };
         }
       }
       if (a._demoCombatSpot && B) {

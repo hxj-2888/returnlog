@@ -68,13 +68,18 @@
     return [30, 30];
   }
 
-  /* 语义标签动态查舱：优先 SKMaps.roomsByTag（仅当激活地图与 M 一致），否则扫描 M.rooms */
+  /* 语义标签动态查舱：优先 SKMaps.roomsByTag / roomByTag（仅当激活地图与 M 一致），否则扫描 M.rooms */
   function findRoomsByTag(M, tag) {
     if (!M || !tag) return [];
-    if (global.SKMaps && typeof global.SKMaps.current === 'function' &&
-        typeof global.SKMaps.roomsByTag === 'function' && global.SKMaps.current() === M) {
-      var byReg = global.SKMaps.roomsByTag(tag);
-      if (Array.isArray(byReg) && byReg.length) return byReg;
+    if (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current() === M) {
+      if (typeof global.SKMaps.roomsByTag === 'function') {
+        var byReg = global.SKMaps.roomsByTag(tag);
+        if (Array.isArray(byReg) && byReg.length) return byReg;
+      }
+      if (typeof global.SKMaps.roomByTag === 'function') {
+        var one = global.SKMaps.roomByTag(tag);
+        if (one) return [one];
+      }
     }
     var rooms = Array.isArray(M.rooms) ? M.rooms : [];
     var out = [];
@@ -911,22 +916,28 @@
       var tgt = targetInfo.target;
       var dist = targetInfo.dist;
 
+      if (B && typeof B.manageWeaponState === 'function') {
+        B.manageWeaponState(ctx, a, tgt, dist);
+      }
       if (B && typeof B.handleReloadOrLowAmmo === 'function') {
         var actState = B.handleReloadOrLowAmmo(ctx, a, dSec, tgt, dist);
         if (actState === 'reload_cover' || actState === 'seek_ammo') return true;
       }
 
+      var covBlocked = !!(B && B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, null, ctx && ctx.M));
       if (B && typeof B.engage === 'function' && !tgt._skEntity) {
-        B.engage(ctx, a, tgt, dist, { dt: dSec, fireRange: 11.5, allowKnife: !!a.alien });
+        if (!covBlocked && a._covPhase !== 'duck') {
+          B.engage(ctx, a, tgt, dist, { dt: dSec, fireRange: 11.5, allowKnife: !!a.alien });
+        }
       } else {
-        /* 针对 PvE SKEntities 或无 SKBotBase 时的平等 R20 射击驱动 */
+        /* 针对 PvE SKEntities 或无 SKBotBase 时的平等 R20 射击驱动（避开防弹玻璃/高掩体盲射） */
         var diff = (B && typeof B.getDiffProfile === 'function') ? B.getDiffProfile(G, a) : null;
         if (B && typeof B.tickBackTurn === 'function' && B.tickBackTurn(ctx, a, tgt, diff, dSec, 'exp_' + (tgt.id || 't'))) {
           return true;
         }
         if (B && typeof B.updateFacing === 'function') B.updateFacing(a, tgt.x, tgt.y);
         if (!(B && typeof B.tickAiReaction === 'function' && B.tickAiReaction(ctx, a, tgt, diff, dSec, 'exp_' + (tgt.id || 't')))) {
-          var canShoot = (a._aiFireCD || 0) <= 0 && dist <= 12.0;
+          var canShoot = !covBlocked && a._covPhase !== 'duck' && (a._aiFireCD || 0) <= 0 && dist <= 12.0;
           if (canShoot && ctx && typeof ctx.fireShot === 'function') {
             a._aiFireCD = (a._weaponSlot === 2 ? 0.34 : 0.125);
             ctx.fireShot(a, tgt);
@@ -937,7 +948,22 @@
       if (B && typeof B.dodgeBullet === 'function' && B.dodgeBullet(ctx, a, dSec, { maxDist: 4.5 })) {
         return true;
       }
+      /* 交火掩体走位：有效射程内统一接入 SKBotBase.tickCoverCombat（四级掩体半身架枪 + 三态探头） */
+      if (B && typeof B.tickCoverCombat === 'function' && dist <= 11.5) {
+        var objGoal = EXPEDITION_ADAPTER.objectivePolicy(ctx, a, dSec);
+        var expAnchor = objGoal ? { x: objGoal.x, y: objGoal.y, maxR: 9.5 } : null;
+        var covRes = B.tickCoverCombat(ctx, a, dSec, tgt, {
+          anchor: expAnchor,
+          maxDist: 5.5,
+          allowRetreat: !a.alien,
+          preferHalfCover: true,
+          moveSpeedMul: spMul
+        });
+        if (covRes && covRes.handled) return true;
+      }
       if (dist > 7.0 && ctx && ctx.stepMove && ctx.moveSpeed) {
+        if (B && B.unstuckFromCover && B.unstuckFromCover(ctx, a, dSec, tgt.x, tgt.y)) return true;
+        if (B && B.avoidCorridorCover) B.avoidCorridorCover(ctx, a, dSec, tgt.x, tgt.y);
         if (B && typeof B.pathTo === 'function') B.pathTo(ctx, a, tgt.x, tgt.y, 0.45);
         else a.path = [[tgt.x, tgt.y]];
         ctx.stepMove(a, dSec, ctx.moveSpeed(a) * spMul);
@@ -957,6 +983,8 @@
     if (goal && ctx && ctx.stepMove && ctx.moveSpeed) {
       var dg = Math.hypot(goal.x - a.x, goal.y - a.y);
       if (dg > (goal.hold ? 1.1 : 0.6)) {
+        if (B && B.unstuckFromCover && B.unstuckFromCover(ctx, a, dSec, goal.x, goal.y)) return true;
+        if (B && B.avoidCorridorCover) B.avoidCorridorCover(ctx, a, dSec, goal.x, goal.y);
         if (B && typeof B.pathTo === 'function') B.pathTo(ctx, a, goal.x, goal.y, 0.55);
         else a.path = (ctx.findPath && ctx.findPath(a.x, a.y, goal.x, goal.y)) || [[goal.x, goal.y]];
         ctx.stepMove(a, dSec, ctx.moveSpeed(a) * spMul);
