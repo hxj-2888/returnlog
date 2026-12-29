@@ -1,50 +1,69 @@
 {
-  "note": "2.5D 真源文件图 + 拆分债务登记（不是行数配额）。2026-11-20 用户裁定：文件行数棘轮已从工程规范拔出 —— max_lines / default_max_lines / line_limit_exempt 全部删除，tools/filemap-js.cjs --check 不再判定文件行数，行数只在汇总行作信息展示。原基线（含各文件锁死值与欠账叙述）备份在本地 _backup/20261120_棘轮拔出/file-budgets-js.json（gitignored，可回滚）。保留的是另一套东西：rules.max_func_lines 单函数上限 + rules.max_func_lines_allow「超长函数待拆」登记（拆分台账），以及每个大文件的 role 说明。检查：node tools/filemap-js.cjs --check。",
+  "note": "V3.6 JS 文件预算与拆解台账：新增文件目标 <=600 行、硬上限 <=800 行，单函数建议 <=200 行；严禁向存量超大文件堆叠新功能，新增子功能必须外提独立模块。存量基线按 2026-12-29 实测行数登记，后续只拆不增。",
+  "new_file_target_lines": 600,
+  "new_file_max_lines": 800,
+  "max_func_lines": 200,
+  "line_limit_exempt": [
+    "js/data/lines.js"
+  ],
   "files": {
     "js/game.js": {
-      "role": "T2 跨域规则闭包：boot() 内含主循环 / 判定 / 动作结算"
+      "max_lines": 7487,
+      "role": "T2 主控闭包（状态机 / 主循环 / 命中与动作结算）；优先外提战斗结算、输入路由与状态机，严禁继续堆叠新系统"
     },
-    "js/t2/minigame.js": {
-      "role": "T2 小游戏交互原型（26 任务独立配置 + 3 个通用 builder：wire / place / lever）"
+    "js/view/render.js": {
+      "max_lines": 4111,
+      "role": "T3 2.5D Canvas 主渲染（底图缓存 WBG / 灯光 / 角色 / 特效 / 指示器）；优先按图层拆分为独立 painter 模块"
     },
-    "js/t2/plate-task.js": {
-      "role": "T2 图内任务通用引擎（六动词 tap / tapSeq / hold / holdBand / drag / aim"
+    "js/engine/meeting.js": {
+      "max_lines": 4041,
+      "role": "T2 会议系统（上下文组装 / 发言排期 / 投票计票）；后续按讨论与投票阶段切片"
     },
-    "js/t2/trust.js": {
-      "role": "T2 双分模型 P0 影子（只读派生 T/E，不写字段、不改决策）"
+    "js/modes/control.js": {
+      "max_lines": 3650,
+      "role": "T2 热点争夺模式（区域轮换 / 复活压力 / 模式特化 AI）；通用战斗与掩体能力收敛回 SKBotBase"
     },
-    "js/engine/body.js": {
-      "role": "T2 尸体 / 物资公共查询（2026-11-15 从 game.js 外提的 5 个零闭包依赖纯函数"
+    "js/modes/escort.js": {
+      "max_lines": 3062,
+      "role": "T2 护送 VIP 模式（博士路线 / 护卫与伏击特化）；通用战斗与掩体能力收敛回 SKBotBase"
     },
     "js/ai/sanity.js": {
-      "role": "T2 数值 / 语料真源（SKConfig 之上的全部可调参数）"
+      "max_lines": 2296,
+      "role": "T2 数值、R20 难度档位与模式参数唯一真源；新增模式参数优先独立数据表，不再无限膨胀"
+    },
+    "js/ui/lobby-walk.js": {
+      "max_lines": 1953,
+      "role": "T2 实景可漫步大厅（NPC 交互 / 场景漫步 / 登船配置入口）；后续拆分交互脚本与场景绘制"
+    },
+    "js/t2/plate-task.js": {
+      "max_lines": 1883,
+      "role": "T2 图内 26 任务板通用引擎（板数据只读 js/data/plates.js）"
+    },
+    "js/ai/bot-base.js": {
+      "max_lines": 1335,
+      "role": "T2 通用 AI 母底（tickCommon / R20 原语 / 掩体探头 / 武器经济 / 模式适配器注册）；后续按调度、掩体选位与经济切片"
+    },
+    "js/t2/minigame.js": {
+      "max_lines": 1188,
+      "role": "T2 小游戏交互原型与板分派外壳"
     },
     "js/t2/ai.js": {
-      "role": "T2 认知与身份轴（统一信念轴 / beliefOf / topSus）"
+      "max_lines": 1081,
+      "role": "T2 推理模式认知与信念轴"
     },
     "js/data/lines.js": {
-      "role": "台词语料库（纯数据"
+      "role": "纯语料数据表（豁免行数上限，仍受单函数 200 行约束）"
     }
   },
   "rules": {
     "max_func_lines_allow": {
-      "js/game.js:boot": "IIFE 主闭包装配入口；阶段 B 已按族外提至 ai/engine/view，剩余状态与主循环待续拆",
-      "js/ui/home.js:esc": "开始页 HTML 模板字符串（单函数内联大段 DOM）；表现层，阶段 C 迁模板",
-      "js/ai/cognition.js:create": "阶段 B 从 game.js 外提的认知/目击/信任工厂模块，待按子族续拆",
-      "js/ai/night-ai.js:create": "阶段 B 从 game.js 外提的夜间 AI 工厂模块，待按人类/异形续拆",
-      "js/ai/night-ai.js:aiHuman": "原 game.js:aiHuman 迁入；人类 AI 决策，待拆决策与执行两段",
-      "js/ai/night-ai.js:aiAlien": "原 game.js:aiAlien 迁入；异形 AI 决策，待拆 plan 与 execute 两段",
-      "js/engine/audio.js:create": "阶段 B 从 game.js 外提的音频合成工厂模块（213 行）",
-      "js/engine/bots.js:create": "阶段 B 从 game.js 外提的保安/医疗机器人工厂模块（297 行）",
-      "js/engine/meeting.js:create": "阶段 B 从 game.js 外提的会议/发言/投票工厂模块，待按子族续拆",
-      "js/engine/meeting.js:buildMeetCtx": "原 game.js:buildMeetCtx 迁入；会议上下文组装与时间线对质",
-      "js/engine/meeting.js:startChatter": "原 game.js:startChatter 迁入；会议发言排期与出句",
-      "js/engine/meeting.js:playerTalk": "原 game.js:playerTalk 迁入；玩家发言解析/模板/校验",
-      "js/engine/sabotage.js:create": "阶段 B 从 game.js 外提的破坏系统工厂模块（307 行）",
-      "js/engine/ship-sys.js:create": "阶段 B 从 game.js 外提的船体/门禁/管道工厂模块（256 行）",
-      "js/view/render.js:create": "阶段 B 从 game.js 外提的 Canvas 渲染工厂模块，待按 scene 续拆",
-      "js/view/render.js:draw": "原 game.js:draw 迁入；Canvas 主绘制，待按 scene 续拆"
-    },
-    "max_func_lines": 200
+      "js/game.js:boot": "主闭包入口，后续只保留装配与生命周期调度，内部子系统持续外提",
+      "js/view/render.js:draw": "主绘制调度，后续按世界层/角色层/特效层/HUD 层拆分独立模块",
+      "js/engine/meeting.js:startChatter": "会议发言排期与去重，后续拆为排期与出句两段",
+      "js/engine/meeting.js:buildMeetCtx": "会议上下文组装，后续拆为事件汇总与时间线对质两段",
+      "js/engine/meeting.js:startVote": "投票计票状态机，后续拆为票权计算与状态推进两段",
+      "js/modes/control.js:aiTick": "热点特化 AI，通用开火/掩体逻辑继续回收到 SKBotBase",
+      "js/modes/escort.js:aiTick": "护送特化 AI，通用开火/掩体逻辑继续回收到 SKBotBase"
+    }
   }
 }
