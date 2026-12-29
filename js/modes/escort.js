@@ -982,6 +982,7 @@
     const fRange = fireRange != null ? fireRange : (prof && prof.fireRangeLit != null ? prof.fireRangeLit : 10.5);
     if (dist > fRange) return false;
     if (ctx.losNow && !ctx.losNow(a.x, a.y, tgt.x, tgt.y)) return false;
+    if (B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, null, ctx.M)) return false;
     if (ctx.smokeBlocks && ctx.smokeBlocks(a.x, a.y, tgt.x, tgt.y)) return false;
     return B.engage(ctx, a, tgt, dist, {
       allowKnife: false, fireRange: fRange, rangedMax: fRange,
@@ -1205,8 +1206,13 @@
 
   function moveAiTo(ctx, a, tx, ty, dt, cdSec) {
     const B = global.SKBotBase;
-    if (B) B.pathTo(ctx, a, tx, ty, cdSec != null ? cdSec : 0.45);
-    else pathAgentTo(ctx, a, tx, ty, cdSec != null ? cdSec : 0.45);
+    if (B) {
+      if (B.avoidCorridorCover) B.avoidCorridorCover(ctx, a, dt, tx, ty);
+      B.pathTo(ctx, a, tx, ty, cdSec != null ? cdSec : 0.45);
+      if (B.unstuckFromCover) B.unstuckFromCover(ctx, a, dt, tx, ty);
+    } else {
+      pathAgentTo(ctx, a, tx, ty, cdSec != null ? cdSec : 0.45);
+    }
     if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
   }
 
@@ -2240,16 +2246,27 @@
         }
         if (!reloadingNow) a._reloadRetreatPt = null;
 
-        /* ---- 4. 步枪短点射（3~4 发 + 0.65~0.85s 停顿） ---- */
-        if (bestEnemy) {
-          aiBurstFire(ctx, a, bestEnemy, bestDist, gp, bestDistCap);
-        }
-
-        /* 无视线但敌人在射距内：先掩体侧移探头再回阵型 */
-        if (bestEnemy && bestDist <= bestDistCap && ctx.losNow && !ctx.losNow(a.x, a.y, bestEnemy.x, bestEnemy.y) && B && B.pickCoverPeekSpot) {
-          const pk = B.pickCoverPeekSpot(ctx, a, bestEnemy, null, 5.5);
-          if (pk && Math.hypot(pk.x - a.x, pk.y - a.y) > 0.4) {
-            moveAiTo(ctx, a, pk.x, pk.y, dStep, 0.35);
+        /* ---- 4. 交火掩体走位与步枪短点射（统一接母底 SKBotBase.tickCoverCombat，修掉隔 glass 瞎打） ---- */
+        if (bestEnemy && bestDist <= bestDistCap) {
+          const shotBlocked = !!(B && B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, bestEnemy.x, bestEnemy.y, null, ctx.M));
+          const noLos = !!(ctx.losNow && !ctx.losNow(a.x, a.y, bestEnemy.x, bestEnemy.y));
+          const auraRNow = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
+          const cartAnchor = (vip && vip.alive && !vip.downed)
+            ? { x: vip.x, y: vip.y, maxR: auraRNow + 1.2 }
+            : null;
+          const dVipNow = (vip && vip.alive && !vip.downed) ? Math.hypot(vip.x - a.x, vip.y - a.y) : 0;
+          let covRes = null;
+          if (B && B.tickCoverCombat && (shotBlocked || noLos || (!doorBlockedNow && dVipNow <= auraRNow * 1.15))) {
+            covRes = B.tickCoverCombat(ctx, a, dStep, bestEnemy, {
+              anchor: cartAnchor,
+              maxDist: 5.5,
+              preferHalfCover: true
+            });
+          }
+          if (!shotBlocked && (!covRes || covRes.canShoot !== false)) {
+            aiBurstFire(ctx, a, bestEnemy, bestDist, gp, bestDistCap);
+          }
+          if (covRes && covRes.handled && (shotBlocked || noLos || (!doorBlockedNow && dVipNow <= auraRNow * 1.15))) {
             return true;
           }
         }

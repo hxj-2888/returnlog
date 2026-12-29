@@ -1625,11 +1625,15 @@
     var tgt = res.tgt;
     var bd = res.dist;
     if (tgt && B) {
-      B.engage(ctx, a, tgt, bd, {
-        allowKnife: false,
-        fireRange: fireRange,
-        fireCD: prof.fireCD != null ? prof.fireCD : 0.68
-      });
+      if (B.manageWeaponState) B.manageWeaponState(ctx, a, tgt, bd);
+      var covShotBlocked = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, null, ctx.M));
+      if (!covShotBlocked && a._covPhase !== 'duck') {
+        B.engage(ctx, a, tgt, bd, {
+          allowKnife: false,
+          fireRange: fireRange,
+          fireCD: prof.fireCD != null ? prof.fireCD : 0.68
+        });
+      }
     }
 
     /* 1b) 躲子弹本能反应：发现朝自己飞来的敌方子弹时优先横移闪避（不死站原地挨打） */
@@ -1923,28 +1927,15 @@
         a._ctrlPathT = 0;
       }
     } else if (inZone && tgt && B) {
-      /* 交火中绝不呆站原地：优先借热点内掩体躲子弹，并按节奏左右探头横移 (strafe) */
-      a._ctrlStrafeT = Math.max(0, (a._ctrlStrafeT || 0) - dt);
-      if (a._ctrlStrafeT <= 0) {
-        a._ctrlStrafeT = 0.85 + Math.random() * 0.45;
-        var zoneStay = function (x, y) { return pointInPoly(x, y, hot.poly || []); };
-        var covSpot = B.pickCoverPeekSpot ? B.pickCoverPeekSpot(ctx, a, tgt, zoneStay, 5.5) : null;
-        if (covSpot && Math.hypot(covSpot.x - a.x, covSpot.y - a.y) > 0.7) {
-          a._ctrlSpot = { x: covSpot.x, y: covSpot.y, hot: hot.id };
-          a.path = null;
-          a._ctrlPathT = 0;
-        } else {
-          var sSign = ((a._ctrlSalt | 0) % 2 === 0) ? 1 : -1;
-          a._ctrlSalt = ((a._ctrlSalt | 0) + 1) % 7;
-          var sAng = Math.atan2(a.y - tgt.y, a.x - tgt.x) + sSign * 1.15;
-          var sx = a.x + Math.cos(sAng) * 1.9;
-          var sy = a.y + Math.sin(sAng) * 1.9;
-          if (zoneStay(sx, sy) && (!ctx.free || ctx.free(sx, sy))) {
-            a._ctrlSpot = { x: sx, y: sy, hot: hot.id };
-            a.path = null;
-            a._ctrlPathT = 0;
-          }
-        }
+      /* 交火中统一接入母底四级掩体状态机（low/knee 半身架枪 + high/glass 三态探头 + 防抖横移） */
+      var zoneStay = function (x, y) { return pointInPoly(x, y, hot.poly || []); };
+      if (B.manageWeaponState) B.manageWeaponState(ctx, a, tgt, bd);
+      var covRes = B.tickCoverCombat
+        ? B.tickCoverCombat(ctx, a, dt, tgt, { anchor: zoneStay, maxDist: 5.5, preferHalfCover: true })
+        : null;
+      if (covRes && covRes.handled) {
+        if (covRes.spot) a._ctrlSpot = { x: covRes.spot.x, y: covRes.spot.y, hot: hot.id };
+        return true;
       }
     } else {
       a._ctrlHoldT = 0;
@@ -1959,6 +1950,7 @@
     var nearDoor = B ? (B.nearestDoor(G, a.x, a.y).dist < 1.35) : false;
     var needMove = !inZone || dS > 1.05 || (nearDoor && dS > 0.6);
     if (needMove) {
+      if (B && B.avoidCorridorCover) B.avoidCorridorCover(ctx, a, dt, tg2.x, tg2.y);
       if (!a.path || !a.path.length || a._ctrlPathT <= 0 || a._ctrlPtId !== hot.id) {
         a._ctrlPtId = hot.id;
         a._ctrlPathT = 0.9 + Math.random() * 0.4;

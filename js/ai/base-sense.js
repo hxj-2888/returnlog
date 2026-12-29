@@ -49,10 +49,22 @@
       if (api && typeof api.anySegHits === 'function' && api.anySegHits(x0, y0, x1, y1, pad)) return true;
       if (typeof global.SKCoverBlocksRay === 'function' && global.SKCoverBlocksRay(x0, y0, x1, y1)) return true;
       if (M && M.cover) {
+        const geo = global.SKGeo;
         for (let i = 0; i < M.cover.length; i++) {
           const c = M.cover[i];
-          if (!c || !(c.w > 0) || !(c.h > 0) || c.passable || c.low || c.mat === 'glass') continue;
-          if (_segHitsAABB(x0, y0, x1, y1, c.x - pad, c.y - pad, c.x + c.w + pad, c.y + c.h + pad)) return true;
+          if (!c || c.passable || c.walkable) continue;
+          const hasPoly = Array.isArray(c.poly) && c.poly.length >= 3;
+          const hasRect = c.w > 0 && c.h > 0;
+          if (!hasPoly && !hasRect) continue;
+          const blocks = (geo && typeof geo.coverBlocksBullet === 'function' && hasRect)
+            ? !!geo.coverBlocksBullet(c)
+            : (!c.low && !c.knee);
+          if (!blocks) continue;
+          if (hasPoly && geo && typeof geo.segHitsPoly === 'function') {
+            if (geo.segHitsPoly(x0, y0, x1, y1, c.poly)) return true;
+          } else if (hasRect && _segHitsAABB(x0, y0, x1, y1, c.x - pad, c.y - pad, c.x + c.w + pad, c.y + c.h + pad)) {
+            return true;
+          }
         }
       }
       return false;

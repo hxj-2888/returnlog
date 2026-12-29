@@ -68,34 +68,83 @@
       return [nx * side, ny * side];
     }
 
-    /* 战术掩体背离威胁点：在 maxDist(默认4.5格)内找最近走廊掩体背离威胁一侧的掩护位（吃 70% 爆炸减伤 / 卡弹道） */
+    /* 战术掩体背离威胁点：同时覆盖走廊掩体与室内 M.cover（high/glass），无高掩体时回退 low/knee 半身掩体 */
     function findTacticalCoverSpot(a, threat, maxDist) {
       if (!a || !threat) return null;
       const cfg = _covCfg();
       const lim = maxDist != null ? maxDist : cfg.tacticalRange;
+      const backPad = cfg.coverBackPad != null ? cfg.coverBackPad : 0.65;
+      let best = null, bestD = 1e9;
+
+      const tryCoverCenter = (cx, cy, halfSpan) => {
+        const dx = threat.x - cx, dy = threat.y - cy;
+        const dl = Math.hypot(dx, dy);
+        if (dl < 0.35) return;
+        const dirX = dx / dl, dirY = dy / dl;
+        const pad = halfSpan + backPad;
+        const cands = [
+          [cx - dirX * pad, cy - dirY * pad],
+          [cx - dirX * (pad + 0.35), cy - dirY * (pad + 0.35)],
+          [cx - dirX * pad - dirY * 0.45, cy - dirY * pad + dirX * 0.45],
+          [cx - dirX * pad + dirY * 0.45, cy - dirY * pad - dirX * 0.45]
+        ];
+        for (let i = 0; i < cands.length; i++) {
+          const sx = cands[i][0], sy = cands[i][1];
+          const dm = Math.hypot(sx - a.x, sy - a.y);
+          if (dm >= bestD || dm > lim + 1.2) continue;
+          if (!free(sx, sy) || _pointInCorrWall(sx, sy, cfg.agentRadius)) continue;
+          if (peer.shotLineBlocked && !peer.shotLineBlocked(threat.x, threat.y, sx, sy)) continue;
+          bestD = dm;
+          best = [sx, sy];
+          break;
+        }
+      };
+
       const near = _nearestCorrWall(a.x, a.y, lim);
-      if (!near || !near.wall) return null;
-      const w = near.wall;
-      const cx = w.cx != null ? w.cx : (w.x + w.w * 0.5);
-      const cy = w.cy != null ? w.cy : (w.y + w.h * 0.5);
-      const dx = threat.x - cx, dy = threat.y - cy;
-      const dl = Math.hypot(dx, dy);
-      if (dl < 0.35) return null;
-      const dirX = dx / dl, dirY = dy / dl;
-      const hy = w.hy != null ? w.hy : Math.min(w.w || 0.6, w.h || 0.6) * 0.5;
-      const pad = hy + (cfg.coverBackPad != null ? cfg.coverBackPad : 0.65);
-      /* 主候选：严格按 cx - dirToThreat * (hy + 0.65)，再补充微偏移备选 */
-      const cands = [
-        [cx - dirX * pad, cy - dirY * pad],
-        [cx - dirX * (pad + 0.35), cy - dirY * (pad + 0.35)],
-        [cx - dirX * pad - dirY * 0.45, cy - dirY * pad + dirX * 0.45],
-        [cx - dirX * pad + dirY * 0.45, cy - dirY * pad - dirX * 0.45]
-      ];
-      for (let i = 0; i < cands.length; i++) {
-        const sx = cands[i][0], sy = cands[i][1];
-        if (!free(sx, sy) || _pointInCorrWall(sx, sy, cfg.agentRadius)) continue;
-        if (peer.shotLineBlocked && !peer.shotLineBlocked(threat.x, threat.y, sx, sy)) continue;
-        return [sx, sy];
+      if (near && near.wall) {
+        const w = near.wall;
+        const cx = w.cx != null ? w.cx : (w.x + w.w * 0.5);
+        const cy = w.cy != null ? w.cy : (w.y + w.h * 0.5);
+        const hy = w.hy != null ? w.hy : Math.min(w.w || 0.6, w.h || 0.6) * 0.5;
+        tryCoverCenter(cx, cy, hy);
+      }
+
+      /* 补充室内 M.cover 中的 high / glass 弹道阻挡掩体（支持矩形与 poly） */
+      const covers = (M && M.cover) ? M.cover : null;
+      if (covers && covers.length) {
+        const B = global.SKBotBase;
+        const geo = global.SKGeo;
+        for (let i = 0; i < covers.length; i++) {
+          const c = covers[i];
+          if (!c || c.passable || c.walkable) continue;
+          const isBlock = (B && typeof B.isBulletBlockingCover === 'function')
+            ? B.isBulletBlockingCover(c)
+            : (geo && typeof geo.coverBlocksBullet === 'function' && c.w > 0 && c.h > 0 ? !!geo.coverBlocksBullet(c) : (!c.low && !c.knee));
+          if (!isBlock) continue;
+          let cx, cy, halfSpan;
+          if (Array.isArray(c.poly) && c.poly.length >= 3) {
+            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            for (let pi = 0; pi < c.poly.length; pi++) {
+              const px = c.poly[pi][0], py = c.poly[pi][1];
+              if (px < x0) x0 = px; if (px > x1) x1 = px;
+              if (py < y0) y0 = py; if (py > y1) y1 = py;
+            }
+            cx = (x0 + x1) * 0.5; cy = (y0 + y1) * 0.5;
+            halfSpan = Math.max(x1 - x0, y1 - y0) * 0.5;
+          } else if (c.w > 0 && c.h > 0) {
+            cx = c.x + c.w * 0.5; cy = c.y + c.h * 0.5;
+            halfSpan = Math.max(c.w, c.h) * 0.5;
+          } else continue;
+          if (Math.hypot(cx - a.x, cy - a.y) > lim + halfSpan) continue;
+          tryCoverCenter(cx, cy, halfSpan);
+        }
+      }
+
+      if (best) return best;
+      /* 无高掩体时回退 low / knee 半身掩体贴背位 */
+      if (global.SKBotBase && typeof global.SKBotBase.pickHalfCoverSpot === 'function') {
+        const half = global.SKBotBase.pickHalfCoverSpot({ G: getG(), M, free, losNow }, a, threat, null, lim);
+        if (half) return [half.x, half.y];
       }
       return null;
     }
