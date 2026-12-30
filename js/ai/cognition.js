@@ -576,6 +576,18 @@
          ④ 手电锥：7 格、60°（半角 30°）→ 可见，要 LOS
        同一个函数同时服务玩家与 AI；AI 只是把"鼠标朝向"换成自己的
        目标 / 路径 / 动作朝向（agentAimAng）。谁也不能比谁多看一眼。 */
+    /* 无走廊直通门洞判定：读取当前地图导出的 sharedDoors（Map 2 的 16 处敞开门洞，
+       含 fun↔armory 45° 斜通口）。Map 1 无该字段，走原有 room↔corridor 判据。 */
+    function directDoorJoinsRoom(aId,bId){
+      const def=(global.SKMaps&&typeof global.SKMaps.current==='function'&&global.SKMaps.current())||M;
+      const sd=def&&def.sharedDoors;
+      if(!Array.isArray(sd)||!aId||!bId||aId===bId)return false;
+      for(let i=0;i<sd.length;i++){
+        const d=sd[i];
+        if(d&&((d.a===aId&&d.b===bId)||(d.a===bId&&d.b===aId)))return true;
+      }
+      return false;
+    }
     function observerVisionAt(ox,oy,alien,aimAng,x,y){ const G=getG();
       /* 烟雾弹视野遮蔽：玩家与 AI 共享同一判据（贴脸 ≤closeSeeR 格仍可互见） */
       if(smokeBlocksAt(G&&G.smokeClouds,ox,oy,x,y))return false;
@@ -593,6 +605,10 @@
         if(oz[0]==='r'&&tz&&tz[0]==='c'&&
           corrJoinsRoom(r,M.corridors[+tz.slice(2)])&&inView&&
           losNow(ox,oy,x,y))return true;
+        /* 无走廊直通门洞跨房直视（Map 2 等 corridors:[] 地图）：
+           两间都亮且由 sharedDoors 直通（含 45° 斜通口），视口内 + LOS 畅通（穿过门洞豁口）即可见。 */
+        if(oz[0]==='r'&&tz&&tz[0]==='r'&&directDoorJoinsRoom(oz.slice(2),tz.slice(2))&&
+          inView&&losNow(ox,oy,x,y))return true;
       }
       const d=Math.hypot(x-ox,y-oy);
       if(d<=(alien?ALIEN_DARK_R:HUMAN_DARK_R)&&losNow(ox,oy,x,y))return true;

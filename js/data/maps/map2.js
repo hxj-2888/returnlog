@@ -621,7 +621,7 @@
       [[95.2, 37.6], [97.0, 37.6], [97.0, 40.9], [95.2, 40.9], [94.7, 40.1], [94.7, 38.4]]),
     { room: 'fun', x: 94.5, y: 42.1, w: 2.5, h: 2.1, kind: 'fun_arcade',    label: '东壁绿色街机', tier: 'high' },
     { room: 'fun', x: 94.5, y: 44.6, w: 2.5, h: 2.2, kind: 'fun_arcade',    label: '东壁紫色街机', tier: 'high' },
-    rotRectCover('fun', 'fun_stool', '东南斜角沙发', 'knee', 95.3, 49.6, 3.8, 1.6, -45),
+    rotRectCover('fun', 'fun_stool', '东南斜角沙发', 'knee', 94.95, 49.25, 3.8, 1.6, -45),
     rotRectCover('fun', 'fun_stool', '东南斜茶几',   'knee', 94.0, 48.4, 1.8, 1.3, -45),
     polyCover('fun', 'fun_stool', '南壁沙发茶几组', 'knee',
       [[88.2, 49.6], [89.4, 49.6], [89.4, 49.0], [91.5, 49.0], [91.5, 49.6], [92.7, 49.6], [92.7, 51.2], [88.2, 51.2]]),
@@ -773,10 +773,10 @@
       },
       spawns: {
         bridge: {
-          good: { room: 'engine',  x: 19.6, y: 38.8, r: 2.2 },
+          good: { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 },
           bad:  { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
           pool: [
-            { room: 'engine',  x: 19.6, y: 38.8, r: 2.2 },
+            { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 },
             { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
             { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 },
             { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 }
@@ -809,7 +809,7 @@
             { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
             { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 },
             { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 },
-            { room: 'engine',  x: 19.6, y: 38.8, r: 2.2 }
+            { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 }
           ]
         },
         med: {
@@ -834,7 +834,7 @@
         }
       },
       openSpawns: {
-        bridge:    { A: { room: 'engine',  x: 19.6, y: 38.8, r: 2.2 }, B: { room: 'fun',    x: 85.2, y: 40.5, r: 2.0 } },
+        bridge:    { A: { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 }, B: { room: 'fun',    x: 85.2, y: 40.5, r: 2.0 } },
         warehouse: { A: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }, B: { room: 'armory', x: 71.0, y: 64.6, r: 2.4 } },
         transit:   { A: { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 }, B: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 } },
         armory:    { A: { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 }, B: { room: 'cam',    x: 79.6, y: 23.4, r: 2.2 } },
@@ -1162,6 +1162,7 @@
     rooms: rooms,
     corridors: corridors,
     doors: doors,
+    sharedDoors: sharedDoors,
     cover: cover,
     points: points,
     pipes: pipes,

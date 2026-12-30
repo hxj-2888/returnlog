@@ -13,7 +13,12 @@
       inPoly, inCorr, roomAt, free, nearestFree, pathClear, randIn, roomIdAt, doorBlockedSegment, losNow, outBlocksDoing, breakerOnTime, breakerOffTime, moveSpeed, walkTo, stepMove, nearPipe, roundTableClaimSpot, supplyPoints, nearSupply, supplyCoolLeft, supplyTargetFor, hear, sabRoomOk, sabSpot, damageRoom, startFix, logEvent, credAdd, topCred, obeyTrustMul, warmMate, credBroadcast, attention, observerVisionAt, agentAimAng, aiCanSee, aiHear, noticeTaskAbandon, noticeAction, witnessAlienAction, isMate, humanishOf, aiWantsLoot, observeBody, setAct, knifeLockLeft, knife, finishDoing, secbotWouldSee, botPos, openMeeting, targetDistMul, lastAlienEvo, startTask, inKnifeArc, fireShot, knifeBot, sabotageBot, secbotRaidOk, fireShotBot, toast, litZoneAt, topSus, bodyReported, markBodyReported, nightMeetLeft, ghostTaskAllowed, GHOST_TASK_CAP, botDead, evNow, mindReset, evPush, bestSusTarget, almostFoeOf, almostFriendOf, bestAlmostTarget, bestKnownTarget, affordableAlmostShot, audSusEstimate, publicHeat, publicInfluence, identityAxis, hostileProb, beliefOf, susAdd, bodyPos, bodyHasLoot, NIGHT, DOOR_SCAN_TIME, FIX_TIME, SUPPLY_AMMO_TIME, SUPPLY_MED_TIME, SUPPLY_QUAL_TIME, BREAKER_USE_R, EV_W, SGT, HUMAN_LIGHT_R, HUMAN_DARK_R, M, SKSanity, SKTrait, SKT2Space
     } = R;
 
-    const HIDE_SPOTS = {};
+    /* 当前生效地图：切图后 must 以 SKMaps.current() 为准，避免模块级缓存停在上一张图 */
+    function curMap(){
+      return (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current()) || M;
+    }
+    let HIDE_SPOTS = {};
+    let HIDE_SPOTS_MAP = null;
     const grudgeOf = (a, i) => ((a && a.mind && a.mind.grudge && a.mind.grudge[i]) || 0);
     function draggerOf(victim){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       if(!victim)return null;
@@ -46,9 +51,10 @@
         credBroadcast(a,'dragToMed',a.x,a.y);
       }
       /* 尸体被拖离医疗间 2.2 格以上：附近的活人目击一次“反常拖尸”，只加嫌疑 */
-      if(!v.alive&&MED_CENTER&&!a._dragAway){
-        const dm=Math.hypot(a.x-MED_CENTER[0],a.y-MED_CENTER[1]);
-        if(dm>(a._dragMedD0||dm)+2.2){
+      if(!v.alive&&!a._dragAway){
+        const mc=medCenter();
+        const dm=mc?Math.hypot(a.x-mc[0],a.y-mc[1]):0;
+        if(mc&&dm>(a._dragMedD0||dm)+2.2){
           a._dragAway=true;
           dragAwayNotice(a,v);
         }
@@ -62,7 +68,7 @@
       if(a.drag!=null)releaseDragBy(a,true);
       a.drag=v.i; v.draggedBy=a.i;
       a._dragAway=false;
-      a._dragMedD0=MED_CENTER?Math.hypot(a.x-MED_CENTER[0],a.y-MED_CENTER[1]):0;
+      { const mc0=medCenter(); a._dragMedD0=mc0?Math.hypot(a.x-mc0[0],a.y-mc0[1]):0; }
       const bp0=bodyPos(v);
       logEvent('drag_start',{actor:a.i,victim:v.i,downed:!!v.downed,
         room:bp0?roomIdAt(bp0[0],bp0[1]):null,
@@ -400,8 +406,9 @@
       }
       return !!(best&&startLootSearch(a,best,dt));
     }
-    /* 医疗间复活调度：AI 人类没有医疗包时，会把濒死者拖到医疗间交给医疗无人机 */
-    let MED_DROP=null;
+    /* 医疗间复活调度：AI 人类没有医疗包时，会把濒死者拖到医疗间交给医疗无人机。
+       MED_DROP 按当前地图对象作键缓存：切图后自动重算，避免沿用上一张图的房间中心。 */
+    let MED_DROP=null, MED_DROP_MAP=null;
 
     function medbotUsable(){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       return !!(G&&!G.medbotDead&&(G.medbotLeft==null?MEDBOT_CHARGES:G.medbotLeft)>0);
@@ -410,12 +417,27 @@
     function inMedRoom(x,y){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();const r=roomAt(x,y);return !!(r&&r.id==='med');}
     /* 拖拽目标点：无人机固定在医疗间正中央悬停，把人丢进医疗间任意位置它都会飞过来，
        所以目标点就是房间中心，不再追着巡逻中的机器人跑。 */
+    function medRoomOf(map){
+      const m=map||curMap();
+      if(!m||!Array.isArray(m.rooms))return null;
+      return m.rooms.find(r=>r.id==='med')||m.rooms.find(r=>Array.isArray(r.tags)&&r.tags.indexOf('med')>=0)||null;
+    }
 
     function medDropSpot(){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       const b=medbotUsable()?botPos('medbot'):null;
       if(b&&inMedRoom(b.x,b.y))return nearestFree(b.x,b.y);
-      if(!MED_DROP){const mr=M.rooms.find(r=>r.id==='med');MED_DROP=nearestFree(mr.rect[0]+mr.rect[2]/2,mr.rect[1]+mr.rect[3]/2);}
+      const cm=curMap();
+      if(!MED_DROP||MED_DROP_MAP!==cm){
+        const mr=medRoomOf(cm);
+        MED_DROP_MAP=cm;
+        MED_DROP=mr?nearestFree(mr.rect[0]+mr.rect[2]/2,mr.rect[1]+mr.rect[3]/2):null;
+      }
       return MED_DROP;
+    }
+    /* 医疗间中心：按当前地图实时解析（切图后不会再返回上一张图的坐标） */
+    function medCenter(){
+      const mr=medRoomOf(curMap());
+      return mr?[mr.rect[0]+mr.rect[2]/2,mr.rect[1]+mr.rect[3]/2]:null;
     }
     /* 只要在医疗间里就算到位：无人机会自己飞过来，不再要求贴近机器人 */
 
@@ -428,15 +450,17 @@
     /* 故障被别人修好后，正在站桩/赶路的人立即放弃，不浪费剩下的时间 */
 
     function hideSpotFor(rid){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
+      const cm=curMap();
+      if(HIDE_SPOTS_MAP!==cm){HIDE_SPOTS={};HIDE_SPOTS_MAP=cm;}
       if(Object.prototype.hasOwnProperty.call(HIDE_SPOTS,rid))return HIDE_SPOTS[rid];
-      const r=M.rooms.find(q=>q.id===rid);
+      const r=(cm.rooms||[]).find(q=>q.id===rid);
       if(!r){HIDE_SPOTS[rid]=null;return null;}
       const [x0,y0,w,h]=r.rect, cx=x0+w/2, cy=y0+h/2;
       let best=null,bestScore=-1e9;
       for(let y=y0+0.7;y<=y0+h-0.7;y+=0.6){
         for(let x=x0+0.7;x<=x0+w-0.7;x+=0.6){
           if(!free(x,y)||!inPoly(x,y,r.poly))continue;
-          if(M.cover.some(c=>x>=c.x-0.3&&x<=c.x+c.w+0.3&&y>=c.y-0.3&&y<=c.y+c.h+0.3))continue;
+          if((cm.cover||[]).some(c=>x>=c.x-0.3&&x<=c.x+c.w+0.3&&y>=c.y-0.3&&y<=c.y+c.h+0.3))continue;
           if(global.SKCorridorCover&&typeof global.SKCorridorCover.getWalls==='function'){
             const cw=global.SKCorridorCover.getWalls()||[];
             let inCw=false;
@@ -450,7 +474,7 @@
             if(d.x<x0-1||d.x>x0+w+1||d.y<y0-1||d.y>y0+h+1)continue;
             doorD=Math.min(doorD,Math.hypot(x-d.x,y-d.y));
           }
-          for(const p of M.points){
+          for(const p of (cm.points||[])){
             if(p.room!==rid)continue;
             pointD=Math.min(pointD,Math.hypot(x-p.x,y-p.y));
           }
@@ -469,10 +493,11 @@
        不再每局都把尸体固定拖去仓库（旧实现是纯确定性最高分，仓库离医疗间最远）。 */
 
     function hideRoomFor(rid,x,y){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
-      const med=M.rooms.find(r=>r.id==='med');
+      const cm=curMap();
+      const med=(cm.rooms||[]).find(r=>r.id==='med');
       const mc=med?nearestFree(med.rect[0]+med.rect[2]/2,med.rect[1]+med.rect[3]/2):null;
       const cands=[];
-      for(const r of M.rooms){
+      for(const r of (cm.rooms||[])){
         if(r.id==='med'||r.id==='bridge'||r.id===rid)continue;
         const c=nearestFree(r.rect[0]+r.rect[2]/2,r.rect[1]+r.rect[3]/2);
         const dBody=Math.hypot(c[0]-x,c[1]-y);
@@ -493,11 +518,6 @@
       const pool=(empty.length?empty:cands).sort((a,b)=>b.score-a.score).slice(0,3);
       return pool[Math.floor(Math.random()*pool.length)].id;
     }
-    /* 医疗间中心：判断“拖尸是不是在往医疗间走” */
-    const MED_CENTER=(function(){
-      const r=M.rooms.find(q=>q.id==='med');
-      return r?[r.rect[0]+r.rect[2]/2,r.rect[1]+r.rect[3]/2]:null;
-    })();
     /* 目击者看到“尸体被拖离医疗间” → 只加嫌疑，不写 known（拖尸人类也会做） */
 
     function dragAwayNotice(a,v){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
