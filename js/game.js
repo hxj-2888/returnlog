@@ -1340,7 +1340,7 @@
         banner, toast, logEvent, addStat, ensureStat,
         setRoomLit(rid, on){ if(G&&G.lit) G.lit[rid]=!!on; },
         roomById(rid){ return M.rooms.find(r=>r.id===rid)||null; },
-        roomIdAt, roomNameById, randIn, nearestFree, free, losNow, coverBlocksRay,
+        roomIdAt, roomNameById, randIn, nearestFree, free, losNow, coverBlocksRay, observerVisionAt, losBulletNow,
         /* 烟雾遮蔽判据（含实心掩体/走廊墙阻挡：烟雾不可隔掩体遮蔽另一侧视线） */
         smokeBlocks(ox,oy,x,y){ return smokeBlocksWithCover(ox,oy,x,y); },
         /* 2026-12-22 热点模式复活安全判定：复用 observerVisionAt 扫 24 个朝向取最坏情况（同源，不另写视野） */
@@ -5669,6 +5669,31 @@
     }
     /* 开枪的公共结算：玩家与 AI 共用一套射程 / 遮挡 / 声纹 / 目击逻辑，
        AI 开枪同样要留下 pendingCrime，保安机器人才能按规则抓人 */
+    function _segCrossRaw(ax,ay,bx,by,cx,cy,dx,dy){
+      const r1=bx-ax,r2=by-ay,s1=dx-cx,s2=dy-cy,den=r1*s2-r2*s1;
+      if(Math.abs(den)<1e-9)return false;
+      const t=((cx-ax)*s2-(cy-ay)*s1)/den,u=((cx-ax)*r2-(cy-ay)*r1)/den;
+      return t>=-1e-6&&t<=1+1e-6&&u>=-1e-6&&u<=1+1e-6;
+    }
+    /* 子弹单帧跨房：只允许穿过开启状态的门或地图声明的开放共享门洞 */
+    function _bulletCrossRoomAllowed(ox,oy,nx,ny,r0,r1){
+      const ds=(G&&G.doors)||[];
+      for(let i=0;i<ds.length;i++){
+        const d=ds[i]; if(!d)continue;
+        if((d.open||0)<=0.35)continue;
+        const x1=d.x1!=null?d.x1:d.x-(d.w||2)/2, y1=d.y1!=null?d.y1:d.y, x2=d.x2!=null?d.x2:d.x+(d.w||2)/2, y2=d.y2!=null?d.y2:d.y;
+        if(_segCrossRaw(ox,oy,nx,ny,x1,y1,x2,y2))return true;
+      }
+      const sd=(M&&M.sharedDoors)||[];
+      for(let i=0;i<sd.length;i++){
+        const d=sd[i]; if(!d)continue;
+        if(d.a&&d.b&&!((d.a===r0.id&&d.b===r1.id)||(d.a===r1.id&&d.b===r0.id)))continue;
+        const ang=(typeof d.angle==='number'&&isFinite(d.angle))?d.angle:(d.horiz?0:Math.PI/2);
+        const hw=(d.w||4.2)*0.5, ux=Math.cos(ang)*hw, uy=Math.sin(ang)*hw;
+        if(_segCrossRaw(ox,oy,nx,ny,d.x-ux,d.y-uy,d.x+ux,d.y+uy))return true;
+      }
+      return false;
+    }
     function tickBullets(dt){
       if(!G||!G.bullets||!G.bullets.length)return;
       const me=G.me;
@@ -5680,7 +5705,12 @@
         const stepDist=Math.hypot(nx-ox,ny-oy);
         bl.traveled=(bl.traveled||0)+stepDist;
         const overDist=bl.maxDist>0&&bl.traveled>=bl.maxDist;
-        const hitWall=!losBulletNow(ox,oy,nx,ny)||(!roomAt(nx,ny)&&!inCorr(nx,ny));
+        let hitWall=!losBulletNow(ox,oy,nx,ny)||(!roomAt(nx,ny)&&!inCorr(nx,ny));
+        /* 单帧跨房硬门禁：同帧从房间 A 跨入房间 B 必须穿过开启的共享门洞，否则按撞墙处理 */
+        if(!hitWall){
+          const _r0=roomAt(ox,oy), _r1=roomAt(nx,ny);
+          if(_r0&&_r1&&_r0.id!==_r1.id&&!_bulletCrossRoomAllowed(ox,oy,nx,ny,_r0,_r1)) hitWall=true;
+        }
         if(bl.t<=0||overDist||hitWall){
           if(hitWall)emitWallImpact(ox,oy,nx,ny,bl.ang);
           G.bullets.splice(i,1);
@@ -5703,6 +5733,8 @@
           const hitD=d2seg(tg.x,tg.y,ox,oy,nx,ny);
           const baseHitR=0.55;
           if(hitD<=baseHitR){
+            /* 命中前强制弹道墙体校验：目标与当前弹道起点之间不得隔墙/隔门 */
+            if(!losBulletNow(ox,oy,tg.x,tg.y)){ continue; }
             /* 检查是否有 low/knee 掩体夹在子弹来向与目标之间且距目标 <= 0.85 格 */
             let covHit=null;
             if(M&&M.cover&&M.cover.length){
@@ -6043,10 +6075,13 @@
       setAct(shooter,'shoot',isRifle?0.16:0.35,{ang});
       G.bullets=G.bullets||[];
       const mx=shooter.x+Math.cos(ang)*0.42, my=shooter.y+Math.sin(ang)*0.42;
+      /* 贴墙开火：枪口偏移点与射手之间被墙阻挡时，子弹起点回退到射手本体坐标 */
+      const muzzleBlocked=!losBulletNow(shooter.x,shooter.y,mx,my);
+      const bx=muzzleBlocked?shooter.x:mx, by=muzzleBlocked?shooter.y:my;
       G.bullets.push({
         owner:shooter.i,
-        sx:mx,sy:my,
-        x:shooter.x,y:shooter.y,
+        sx:bx,sy:by,
+        x:bx,y:by,
         vx:Math.cos(ang)*bSpd,vy:Math.sin(ang)*bSpd,
         spd:bSpd,ang,
         t:bDist/bSpd,

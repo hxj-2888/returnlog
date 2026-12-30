@@ -1,6 +1,6 @@
 # 新返航录（返航录V3.6）
 
-> **版本**：`返航录V3.6`（`3.6.0` · 真源：[js/config/version.js](js/config/version.js)） · **形态**：Web / Windows EXE / Android APK  
+> **版本**：`返航录V4.1`（`4.1.0` · 真源：[js/config/version.js](js/config/version.js)） · **形态**：Web / Windows EXE / Android APK  
 > **技术栈**：零依赖纯静态前端（HTML5 Canvas + 经典 `<script>`，无构建，`file://` 双击即玩）
 
 《新返航录》是一款 **15 人太空船社会推理与多模式实时战术对抗** 单机网页游戏。内置实景可漫步大厅、多地图切换、4 级物理掩体与拟人化认知 AI，支持扮演人类、内鬼/僵尸或旁观视角，并附带完整新手引导与结算回放。

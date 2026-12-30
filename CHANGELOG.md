@@ -1,7 +1,21 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.0**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.1 · 二图掩体/视野/动态光影与固定北向上战术雷达] — 2026-12-30
+
+- **本批改动**：
+  1. **版本升级 v4.1**：`js/config/version.js` → `返航录V4.1`（build 2026-12-30），`package.json` → `4.1.0`；`index.html` 标题/meta/版本占位同步；Android `versionCode 7 / versionName 4.1.0`。重新打包 `android/ReturnLog.apk` 与 `windows/ReturnLog.exe`。
+  2. **美术素材全量 WebP 化（无损）**：`assets/portfolio/` 残留的 PNG/JPG 全部转成无损 WebP（`returnlog-thumb.webp` / `returnlog-demo-poster.webp` / `icon-512.webp` / `returnlog-qr.webp`），逐像素校验与原图完全一致；运行期素材目录 `assets/` 下不再存在 PNG/JPG。作品集同步改用 WebP 缩略图、演示封面与二维码，并缓存刷新至 `v=20261230v41`。
+  3. **二图玩法收口**：热点复活池/开图锚点收紧至 2 跳圈；通用 `G.doors` + `sharedDoors` 跨门洞视野；医疗/藏尸坐标按当前地图动态解析；engine 复活点 `(21.0, 38.8)`、fun 东南斜角沙发内收；二图 80 个 low/knee 掩体升为 high（high+glass 占 71.4%）；隔墙射击封堵、四模式投掷可越内部隔墙/外船壳仍拦截。
+  4. **二图美术与表现**：WBG 离屏底图叠加 256×256 程序化金属微颗粒纹理；11 舱室 `lightFixtures` 分区动态光池/脉冲/断电应急红光；删除所有掩体建模方框与假横梁，改为从底图实时抠取仓库纵向天车像素做前景遮挡；16 处门洞顶梁保留。
+  5. **战术雷达**：保持 1/4 视野 `52×39` 格（2× 局部比例尺），地图北向上、仅平移不旋转，中心金色箭头与瞄准视锥随朝向转动，消除跟随旋转造成的晃动；边缘目标指向三角与固定指北标保留。
+  6. **AI 视野对齐**：`bot-base.findNearestEnemy` 与 `control.findHuntTarget` 强制走 `observerVisionAt` + 10.5×6.5 视口上限，各模式 `fireRange/awareRange` 收敛至同屏可见区间。
+- **读数变化**（2026-12-30 · 实跑）：
+  - 全量 `js/` 语法 0 失败；`node tests/e2e-full.cjs` 3/3 阶段 PASS（plate 0 错 / UI E2E 64 通过 0 失败 / smoke PASS）；`tests/smoke-modes.cjs` PASS 59 / FAIL 0。
+  - 素材：`assets/` 221 个图像文件中 217 个 WebP + 4 个 PNG/JPG 已全部转为无损 WebP（像素级一致），运行期目录 PNG/JPG 归零。
+- **下一批立项依据**：`assets/MANIFEST.json` 仍未登记 V4.0 新增二图底图与模式封面（历史存量），后续单独更新清单后 `npm run guard` 可全绿。
 
 ## [未发布 · 清理误导后续 Agent 的陈旧失败门禁脚本与死引用、全项目报错大体检] — 2026-12-29
 

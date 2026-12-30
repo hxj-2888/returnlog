@@ -269,7 +269,7 @@
       const den=r1*s2-r2*s1; if(Math.abs(den)<1e-9)return false;
       const t=((ax-x1)*s2-(ay-y1)*s1)/den;
       const u=((ax-x1)*r2-(ay-y1)*r1)/den;
-      return t>0.001&&t<0.999&&u>=0&&u<=1;
+      return t>=-1e-6&&t<=1+1e-6&&u>=-1e-6&&u<=1+1e-6;
     }
     /* 2D DDA 网格步进（Amanatides & Woo）：沿射线真实穿过的格子顺序前进、命中首堵墙立即退出，
        避免长对角线射线按 AABB 拉筐导致全图候选桶被打满；世代戳去重跨格墙段，窄阶段仍为原 _segNum/_polyHitsFiltered。 */

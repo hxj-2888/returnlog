@@ -464,7 +464,76 @@
     }
   })();
 
+  /* 由 rooms 多边形自动区分外船壳墙 outerWalls 与内部舱室隔墙 internalWalls：
+     把所有房间顶点投影到当前墙段作切分点，逐小段在两法线侧各采样 0.28 格；
+     两侧分别落在两个不同舱室内 → 内部共享隔墙；任一侧不在舱内（船外/中空）→ 外船壳墙。 */
+  var outerWalls = [], internalWalls = [];
+  (function classifyWalls() {
+    function _ptInPoly(x, y, poly) {
+      var inside = false;
+      for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+    function _roomAtPt(x, y) {
+      for (var i = 0; i < rooms.length; i++) {
+        if (rooms[i].poly && _ptInPoly(x, y, rooms[i].poly)) return rooms[i];
+      }
+      return null;
+    }
+    function _isInternal(x, y, nx, ny, eps) {
+      var rA = _roomAtPt(x + nx * eps, y + ny * eps);
+      var rB = _roomAtPt(x - nx * eps, y - ny * eps);
+      return !!(rA && rB && rA.id !== rB.id);
+    }
+    function _classify(seg) {
+      var ax = seg[0][0], ay = seg[0][1], bx = seg[1][0], by = seg[1][1];
+      var dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+      if (len < 1e-4) { outerWalls.push(seg); return; }
+      var ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+      var ts = [0, 1];
+      /* 收集所有房间顶点在该墙段上的投影切分点（仅保留落在线段内的） */
+      for (var ri = 0; ri < rooms.length; ri++) {
+        var poly = rooms[ri].poly || [];
+        for (var pi = 0; pi < poly.length; pi++) {
+          var vx = poly[pi][0] - ax, vy = poly[pi][1] - ay;
+          var perp = Math.abs(vx * nx + vy * ny);
+          if (perp > 0.03) continue;
+          var t = (vx * ux + vy * uy) / len;
+          if (t > 0.001 && t < 0.999) ts.push(t);
+        }
+      }
+      ts.sort(function (p1, p2) { return p1 - p2; });
+      var runs = [], curType = null, curStart = 0;
+      for (var i = 0; i < ts.length - 1; i++) {
+        if (ts[i + 1] - ts[i] < 1e-4) continue;
+        var tm = (ts[i] + ts[i + 1]) * 0.5;
+        var type = _isInternal(ax + dx * tm, ay + dy * tm, nx, ny, 0.28) ? 1 : 0;
+        if (curType === null) { curType = type; curStart = ts[i]; }
+        else if (type !== curType) {
+          runs.push([curStart, ts[i], curType]);
+          curType = type; curStart = ts[i];
+        }
+      }
+      if (curType !== null) runs.push([curStart, 1, curType]);
+      for (var r = 0; r < runs.length; r++) {
+        var t0 = runs[r][0], t1 = runs[r][1];
+        if (t1 - t0 < 1e-4) continue;
+        var outSeg = [
+          [Math.round((ax + dx * t0) * 1000) / 1000, Math.round((ay + dy * t0) * 1000) / 1000],
+          [Math.round((ax + dx * t1) * 1000) / 1000, Math.round((ay + dy * t1) * 1000) / 1000]
+        ];
+        if (runs[r][2] === 1) internalWalls.push(outSeg); else outerWalls.push(outSeg);
+      }
+    }
+    for (var i = 0; i < walls.length; i++) _classify(walls[i]);
+    for (var j = 0; j < slantedWalls.length; j++) _classify(slantedWalls[j]);
+  })();
+
   /* 高精度多边形实体建模（圆形用 10–12 边形，斜向/弧形用精确 poly，杜绝纯方块空气墙） */
+  var map2Meta = { highUpgraded: 0 };
   var cover = [
     /* 1. ecosys（生态舱 · Batch 1 全物体精确对齐，四档掩体 high/glass/low/knee） */
     polyCover('ecosys', 'ecosys_shrub', '西北弧形花槽', 'low',
@@ -689,6 +758,57 @@
     { room: 'armory', x: 77.5, y: 65.3, w: 1.7, h: 2.0, kind: 'armory_ammocrate', label: '南壁东绿弹药箱', tier: 'low' }
   ];
 
+  /* 2026-12-30 掩体高掩体化：按家具/设备体量批量升为 high（挡移动 + 挡视线 + 挡子弹）。
+     升级名单 = 用户逐类点名的 73 个低矮物件 + 7 个同族大件（沙发/茶几/纸箱/仪表盒），
+     共 80 个 low/knee → high，使 high=120 / glass=5 / low+knee=50（175 总数，high+glass 占 71.4%）。
+     显式写 blocksMove/blocksSight/blocksBullet，避免同 kind 其余矮件被 COVER_META 连带升级。 */
+  (function upgradeHighCovers() {
+    var highLabels = [
+      /* ecosys 6 */
+      '西北弧形花槽', '西侧弧形花槽', '北侧矩形种植槽', '中段弧形灌木带', '西南角灌木花槽', '南侧水培槽与管架',
+      /* warehouse 15（保留 北壁孤立木箱 / 北壁东木箱① 两个贴边矮箱作 low 探头位） */
+      '西北上层货箱组', '西壁北段货箱组', '北壁东木箱②', '北壁东双联货箱', '东北斜向双货箱', '东壁中段独立木箱',
+      '西南偏角木箱', '西南角大货箱', '南壁西矮货箱', '南壁西货箱', '南壁东木货箱', '南壁出库终端柜',
+      '东南偏角木箱', '东南内侧货箱', '东南角货箱',
+      /* cam 2 */
+      '中央斜置主控操作台', '南壁双联译码台',
+      /* engine 2 */
+      '西北辅冷管组', '西南辅冷管组',
+      /* power 4 */
+      '西壁北配电表箱', '西南壁低压辅柜', '东壁南接驳电箱', '东壁南仪表盒',
+      /* bridge 3（全息圆桌 + 两座弧形控制台；玻璃全息屏保持 glass 挡弹） */
+      '中央全息战术圆桌', '西北弧形控制台', '东北弧形控制台',
+      /* fun 12（台球桌/长沙发/斜角沙发/茶几组 + 西壁双沙发/三茶几） */
+      '北侧台球桌', '南侧台球桌', '西北长沙发', '东壁长沙发', '东北斜角沙发', '东南斜角沙发', '南壁沙发茶几组',
+      '西壁北沙发', '西壁南沙发', '西北茶几', '东北斜茶几', '东南斜茶几',
+      /* transit 7 */
+      '中央配餐吧台', '东北 L 型厨台', '东南 L 型厨台', '北排长餐桌', '南排长餐桌', '西北 L 型卡座', '西南 L 型卡座',
+      /* airlock 6（吊臂悬臂保留 low，不切碎主通道） */
+      '北壁西控制箱', '北壁东配电箱', '东壁北警示箱', '东壁南控制柜组', '西南重货箱①', '西南重货箱②',
+      /* med 9 */
+      '北壁诊疗化验台', '北壁斜置仪器柜', '西壁北医疗推车', '中央青白手术台', '手术台北监护仪',
+      '西侧休眠病床', '南壁医疗储物柜', '东侧休眠病床', '东南仪器推车',
+      /* armory 14 */
+      '北壁西长枪架台', '北壁中弹药陈列架', '北壁东双联保险箱', '中央武器拆装台', '东侧装配工作站',
+      '东南斜弹药箱①', '东南斜弹药箱②', '西南角矮弹药箱', '西南排弹药箱', '西南斜壁弹药箱',
+      '南壁西弹药箱组', '南壁中大型备件箱', '南壁东仪表箱', '南壁东绿弹药箱'
+    ];
+    var set = Object.create(null);
+    for (var i = 0; i < highLabels.length; i++) set[highLabels[i]] = 1;
+    var cnt = 0;
+    for (var ci = 0; ci < cover.length; ci++) {
+      var c = cover[ci];
+      if (!c || !set[c.label]) continue;
+      if (c.tier === 'high' || c.tier === 'glass') continue;
+      c.tier = 'high';
+      c.blocksMove = true;
+      c.blocksSight = true;
+      c.blocksBullet = true;
+      cnt++;
+    }
+    map2Meta.highUpgraded = cnt;
+  })();
+
   /* 22 个任务点（均贴近新底图对应设备且完全可站立） */
   var points = [
     { room: 'ecosys',    x: 22.0, y: 18.8, kind: 'hard',   label: '生物培养罐', dur: 11 },
@@ -797,19 +917,19 @@
           bad:  { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 },
           pool: [
             { room: 'power',   x: 33.8, y: 38.8, r: 2.2 },
-            { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 },
-            { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
-            { room: 'med',     x: 36.2, y: 60.4, r: 2.2 }
+            { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
+            { room: 'med',     x: 36.2, y: 60.4, r: 2.2 },
+            { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }
           ]
         },
         armory: {
           good: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
           bad:  { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 },
           pool: [
-            { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
             { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 },
-            { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 },
-            { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 }
+            { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
+            { room: 'bridge',  x: 49.0, y: 39.8, r: 2.0 },
+            { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }
           ]
         },
         med: {
@@ -817,9 +937,9 @@
           bad:  { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 },
           pool: [
             { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
-            { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 },
-            { room: 'cam',       x: 79.6, y: 23.4, r: 2.2 },
-            { room: 'ecosys',    x: 22.0, y: 18.8, r: 2.2 }
+            { room: 'ecosys',    x: 22.0, y: 18.8, r: 2.2 },
+            { room: 'transit',   x: 72.6, y: 39.2, r: 2.0 },
+            { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 }
           ]
         },
         engine: {
@@ -828,18 +948,18 @@
           pool: [
             { room: 'med',       x: 36.2, y: 60.4, r: 2.2 },
             { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
-            { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 },
-            { room: 'cam',       x: 79.6, y: 23.4, r: 2.2 }
+            { room: 'bridge',    x: 49.0, y: 39.8, r: 2.0 },
+            { room: 'transit',   x: 72.6, y: 39.2, r: 2.0 }
           ]
         }
       },
       openSpawns: {
         bridge:    { A: { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 }, B: { room: 'fun',    x: 85.2, y: 40.5, r: 2.0 } },
         warehouse: { A: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }, B: { room: 'armory', x: 71.0, y: 64.6, r: 2.4 } },
-        transit:   { A: { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 }, B: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 } },
-        armory:    { A: { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 }, B: { room: 'cam',    x: 79.6, y: 23.4, r: 2.2 } },
-        med:       { A: { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 }, B: { room: 'fun',    x: 85.2, y: 40.5, r: 2.0 } },
-        engine:    { A: { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 }, B: { room: 'armory', x: 71.0, y: 64.6, r: 2.4 } }
+        transit:   { A: { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 }, B: { room: 'med', x: 36.2, y: 60.4, r: 2.2 } },
+        armory:    { A: { room: 'cam',    x: 79.6, y: 23.4, r: 2.2 }, B: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 } },
+        med:       { A: { room: 'ecosys', x: 22.0, y: 18.8, r: 2.2 }, B: { room: 'transit', x: 72.6, y: 39.2, r: 2.0 } },
+        engine:    { A: { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 }, B: { room: 'med', x: 36.2, y: 60.4, r: 2.2 } }
       }
     },
     demolition: {
@@ -972,44 +1092,7 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    /* Layer A: 掩体分级 2.5D 多边形投影与顶面受光棱线 */
-    var covs = M.cover || [];
-    for (var ci = 0; ci < covs.length; ci++) {
-      var c = covs[ci];
-      if (!c || c.walkable) continue;
-      var cm = (M.COVER_META && M.COVER_META[c.kind]) || null;
-      var tier = cm ? cm.tier : 'low';
-
-      if (tier === 'high') {
-        var ox = 0.22 * s, oy = 0.34 * s;
-        ctx.fillStyle = 'rgba(2, 5, 11, ' + (0.38 * dimK).toFixed(3) + ')';
-        traceCoverShape(ctx, c, SX, SY, s, ox, oy);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(2, 5, 11, ' + (0.18 * dimK).toFixed(3) + ')';
-        traceCoverShape(ctx, c, SX, SY, s, ox * 1.45, oy * 1.45);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(170, 205, 238, ' + (0.13 * dimK).toFixed(3) + ')';
-        ctx.lineWidth = Math.max(1, 0.038 * s);
-        traceCoverShape(ctx, c, SX, SY, s, 0, 0);
-        ctx.stroke();
-      } else if (tier === 'glass') {
-        ctx.fillStyle = 'rgba(4, 14, 24, ' + (0.28 * dimK).toFixed(3) + ')';
-        traceCoverShape(ctx, c, SX, SY, s, 0.16 * s, 0.24 * s);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(128, 224, 255, ' + (0.20 * dimK).toFixed(3) + ')';
-        ctx.lineWidth = Math.max(1, 0.04 * s);
-        traceCoverShape(ctx, c, SX, SY, s, 0, 0);
-        ctx.stroke();
-      } else if (tier === 'low') {
-        ctx.fillStyle = 'rgba(2, 5, 11, ' + (0.25 * dimK).toFixed(3) + ')';
-        traceCoverShape(ctx, c, SX, SY, s, 0.12 * s, 0.18 * s);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = 'rgba(2, 6, 12, ' + (0.16 * dimK).toFixed(3) + ')';
-        traceCoverShape(ctx, c, SX, SY, s, 0.06 * s, 0.10 * s);
-        ctx.fill();
-      }
-    }
+    /* Layer A 已移除：不再对手绘底图上的掩体绘制任何建模方框/描边/几何填充块（仅保留物理碰撞）。 */
 
     /* Layer B: 墙体方向性投影 AO */
     ctx.strokeStyle = 'rgba(2, 5, 11, ' + (0.30 * dimK).toFixed(3) + ')';
@@ -1076,65 +1159,184 @@
     ctx.restore();
   }
 
-  /* 动态 2.5D 视差前景墙顶层（随镜头产生细微 2.5D 透视视差并自然遮挡墙后角色下沿） */
+  /* 动态 2.5D 前景层：
+     A) 从当前底图实时裁取仓库中轴真实纵向双轨天车+中央吊车头像素，用矢量蒙版抠出透明背景后按世界坐标叠加在角色之上（含 +0.20/+0.30 格柔和落影）；
+     B) 16 处门洞顶梁 lintel 与内侧微阴影；
+     严禁重新绘制任何掩体建模方框或手画假横梁。 */
+  var _craneFgCache = { img: null, cut: null, sil: null };
+  var CRANE_SRC = { x0: 43.0, y0: 7.7, x1: 48.0, y1: 27.1 };
+  var CRANE_MASK_RECTS = [
+    [43.20, 8.05, 4.55, 0.98],     /* 顶部端梁 */
+    [44.12, 8.85, 0.70, 17.20],    /* 左纵轨 */
+    [46.34, 8.85, 0.70, 17.20],    /* 右纵轨 */
+    [43.20, 25.65, 4.55, 1.15],    /* 底部端梁 */
+    [43.86, 16.50, 3.42, 2.25]     /* 中央吊车头 */
+  ];
+  function _craneBaseImg(isBlackout) {
+    var SA = global.SKAssets;
+    var im = null;
+    if (SA && typeof SA.rtImg === 'function') {
+      try { im = isBlackout ? (SA.rtImg('base_dark') || (SA.IMG && SA.IMG.base_dark)) : SA.rtImg('base'); } catch (_e) {}
+    }
+    if ((!im || !(im.naturalWidth || im.width)) && SA && SA.IMG) im = isBlackout ? SA.IMG.base_dark : SA.IMG.base;
+    return im || null;
+  }
+  function _buildCraneFg(img, M) {
+    if (!img || !(img.naturalWidth || img.width)) return null;
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    var sx = iw / M.bounds.w, sy = ih / M.bounds.h;
+    var srcX = Math.round(CRANE_SRC.x0 * sx), srcY = Math.round(CRANE_SRC.y0 * sy);
+    var srcW = Math.max(1, Math.round((CRANE_SRC.x1 - CRANE_SRC.x0) * sx));
+    var srcH = Math.max(1, Math.round((CRANE_SRC.y1 - CRANE_SRC.y0) * sy));
+    function makeCanvas(mode) {
+      var c = document.createElement('canvas');
+      c.width = srcW; c.height = srcH;
+      var g = c.getContext('2d');
+      if (mode === 'cut') {
+        g.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, srcW, srcH);
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = '#fff';
+      } else {
+        g.fillStyle = 'rgba(0,0,0,1)';
+      }
+      /* destination-in 必须合并为单次 path fill，逐矩形 fill 会把前面保留的区域擦掉 */
+      g.beginPath();
+      for (var i = 0; i < CRANE_MASK_RECTS.length; i++) {
+        var r = CRANE_MASK_RECTS[i];
+        var rx = (r[0] - CRANE_SRC.x0) * sx, ry = (r[1] - CRANE_SRC.y0) * sy;
+        g.rect(rx, ry, r[2] * sx, r[3] * sy);
+      }
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+      return c;
+    }
+    return { cut: makeCanvas('cut'), sil: makeCanvas('sil') };
+  }
+  function _drawRealCraneFg(ctx, M, SX, SY, s, isBlackout, padCull) {
+    var img = _craneBaseImg(isBlackout);
+    if (!img) return;
+    if (_craneFgCache.img !== img || !_craneFgCache.cut || !_craneFgCache.sil) {
+      var built = _buildCraneFg(img, M);
+      if (!built) return;
+      _craneFgCache.img = img; _craneFgCache.cut = built.cut; _craneFgCache.sil = built.sil;
+    }
+    var dx = SX(CRANE_SRC.x0), dy = SY(CRANE_SRC.y0);
+    var dw = (CRANE_SRC.x1 - CRANE_SRC.x0) * s, dh = (CRANE_SRC.y1 - CRANE_SRC.y0) * s;
+    if (dx + dw < -padCull || dx > ((typeof global.innerWidth === 'number') ? global.innerWidth : 1280) + padCull ||
+        dy + dh < -padCull || dy > ((typeof global.innerHeight === 'number') ? global.innerHeight : 720) + padCull) return;
+    /* 极柔和低透明落影：偏右下 (+0.20, +0.30) 格 */
+    ctx.save();
+    ctx.globalAlpha = isBlackout ? 0.14 : 0.20;
+    ctx.drawImage(_craneFgCache.sil, dx + 0.20 * s, dy + 0.30 * s, dw, dh);
+    ctx.restore();
+    /* 真实底图像素：与底图完全一致的世界坐标叠加于角色之上，形成从纵向天车下方走过的头顶遮挡 */
+    ctx.drawImage(_craneFgCache.cut, dx, dy, dw, dh);
+  }
+
   function drawDeck2Foreground(ctx, M, SX, SY, scale, isBlackout, camX, camY) {
     if (!ctx || !M || !SX || !SY) return;
     var s = scale || 24;
     var VW = (typeof global.innerWidth === 'number') ? global.innerWidth : 1280;
     var VH = (typeof global.innerHeight === 'number') ? global.innerHeight : 720;
-    var padPx = 48;
     var hasCam = (typeof camX === 'number' && typeof camY === 'number');
-    var pScale = 0.014;
-    var maxShift = 0.16;
-    var liftY = -0.18;
-    var allWalls = (M.walls || []).concat(M.slantedWalls || []);
+    var dimK = isBlackout ? 0.62 : 1.0;
 
-    function pxShift(wx, wy) {
+    function par(wx, wy, k, cap) {
       if (!hasCam) return [0, 0];
-      var dx = (wx - camX) * pScale;
-      var dy = (wy - camY) * pScale;
-      if (dx > maxShift) dx = maxShift; else if (dx < -maxShift) dx = -maxShift;
-      if (dy > maxShift) dy = maxShift; else if (dy < -maxShift) dy = -maxShift;
+      var dx = (wx - camX) * k, dy = (wy - camY) * k;
+      if (dx > cap) dx = cap; else if (dx < -cap) dx = -cap;
+      if (dy > cap) dy = cap; else if (dy < -cap) dy = -cap;
       return [dx, dy];
     }
 
     ctx.save();
-    ctx.lineCap = 'round';
+    ctx.lineCap = 'butt';
     ctx.lineJoin = 'round';
 
-    ctx.strokeStyle = isBlackout ? 'rgba(8, 12, 18, 0.58)' : 'rgba(16, 22, 32, 0.50)';
-    ctx.lineWidth = Math.max(2, 0.20 * s);
-    ctx.beginPath();
-    for (var i = 0; i < allWalls.length; i++) {
-      var w = allWalls[i];
-      var ax = w[0][0], ay = w[0][1], bx = w[1][0], by = w[1][1];
-      var sA = pxShift(ax, ay), sB = pxShift(bx, by);
-      var x0 = SX(ax + sA[0]), y0 = SY(ay + liftY + sA[1]);
-      var x1 = SX(bx + sB[0]), y1 = SY(by + liftY + sB[1]);
-      if (Math.max(x0, x1) < -padPx || Math.min(x0, x1) > VW + padPx ||
-          Math.max(y0, y1) < -padPx || Math.min(y0, y1) > VH + padPx) continue;
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-    }
-    ctx.stroke();
+    /* ---- A. 真实纵向天车前景遮挡（底图像素抠图，非手绘） ---- */
+    _drawRealCraneFg(ctx, M, SX, SY, s, isBlackout, 1.4 * s);
 
-    ctx.strokeStyle = isBlackout ? 'rgba(90, 118, 148, 0.14)' : 'rgba(176, 210, 240, 0.22)';
-    ctx.lineWidth = Math.max(0.8, 0.038 * s);
-    ctx.beginPath();
-    for (var j = 0; j < allWalls.length; j++) {
-      var w2 = allWalls[j];
-      var ax2 = w2[0][0], ay2 = w2[0][1], bx2 = w2[1][0], by2 = w2[1][1];
-      var sA2 = pxShift(ax2, ay2), sB2 = pxShift(bx2, by2);
-      var x02 = SX(ax2 + sA2[0]), y02 = SY(ay2 + liftY - 0.06 + sA2[1]);
-      var x12 = SX(bx2 + sB2[0]), y12 = SY(by2 + liftY - 0.06 + sB2[1]);
-      if (Math.max(x02, x12) < -padPx || Math.min(x02, x12) > VW + padPx ||
-          Math.max(y02, y12) < -padPx || Math.min(y02, y12) > VH + padPx) continue;
-      ctx.moveTo(x02, y02);
-      ctx.lineTo(x12, y12);
+    /* ---- B. 16 处门洞顶梁（lintel）+ 门框内侧微阴影（含 45° 斜通口） ---- */
+    var doors = (typeof sharedDoors !== 'undefined' && sharedDoors) ? sharedDoors : [];
+    for (var di = 0; di < doors.length; di++) {
+      var sd = doors[di];
+      if (!sd) continue;
+      var dAng = (typeof sd.angle === 'number' && isFinite(sd.angle)) ? sd.angle : (sd.horiz ? 0 : Math.PI / 2);
+      var dLen = ((sd.w || 4.2) + 0.44) * s;
+      var parD = par(sd.x, sd.y, 0.026, 0.26);
+      var dLift = -0.42 * s;
+      var dX = SX(sd.x) + parD[0], dY = SY(sd.y) + parD[1] + dLift;
+      var dPad = dLen * 0.6 + 1.0 * s;
+      if (dX + dPad < 0 || dX - dPad > VW || dY + dPad < 0 || dY - dPad > VH) continue;
+      var th = 0.26 * s;
+      ctx.save();
+      ctx.translate(dX, dY);
+      ctx.rotate(dAng);
+      var hl = dLen * 0.5;
+      var ig = ctx.createLinearGradient(0, th * 0.35, 0, th * 0.35 + 0.62 * s);
+      ig.addColorStop(0, 'rgba(2, 5, 10, ' + (0.46 * dimK).toFixed(3) + ')');
+      ig.addColorStop(0.55, 'rgba(2, 5, 10, ' + (0.20 * dimK).toFixed(3) + ')');
+      ig.addColorStop(1, 'rgba(2, 5, 10, 0)');
+      ctx.fillStyle = ig;
+      ctx.fillRect(-hl, th * 0.35, dLen, 0.62 * s);
+      var bg = ctx.createLinearGradient(0, -th * 0.5, 0, th * 0.5);
+      bg.addColorStop(0, isBlackout ? '#1B232E' : '#33404E');
+      bg.addColorStop(0.55, isBlackout ? '#121922' : '#232D39');
+      bg.addColorStop(1, isBlackout ? '#0B1017' : '#161E28');
+      ctx.fillStyle = bg;
+      ctx.fillRect(-hl, -th * 0.5, dLen, th);
+      ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.36 * dimK).toFixed(3) + ')';
+      ctx.fillRect(-hl, th * 0.5 - 0.075 * s, dLen, Math.max(1, 0.075 * s));
+      ctx.fillStyle = 'rgba(172, 208, 240, ' + (0.34 * dimK).toFixed(3) + ')';
+      ctx.fillRect(-hl, -th * 0.5, dLen, Math.max(1, 0.035 * s));
+      var capW = 0.18 * s;
+      ctx.fillStyle = isBlackout ? '#0D131B' : '#161D26';
+      ctx.fillRect(-hl, -th * 0.5 - 0.03 * s, capW, th + 0.06 * s);
+      ctx.fillRect(hl - capW, -th * 0.5 - 0.03 * s, capW, th + 0.06 * s);
+      ctx.fillStyle = 'rgba(196, 165, 108, ' + (0.55 * dimK).toFixed(3) + ')';
+      for (var rv = -hl + capW * 0.5; rv <= hl - capW * 0.5; rv += 1.15 * s) {
+        ctx.beginPath(); ctx.arc(rv, 0, Math.max(0.8, 0.022 * s), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(224, 166, 60, ' + (0.30 * dimK).toFixed(3) + ')';
+      ctx.fillRect(-hl + capW, th * 0.5 - 0.02 * s, dLen - capW * 2, Math.max(1, 0.018 * s));
+      ctx.restore();
     }
-    ctx.stroke();
+
     ctx.restore();
   }
+
+  /* 二图舱室物理光源表：供 SKPbrLight 光照探针（角色吃光）与地面动态光池共用。
+     字段：room 所属舱室 / kind 视觉类型 / x,y 世界坐标 / z 灯高 / r,g,b 色温 /
+           intensity 探针强度 / radius 探针半径 / poolR 地面光池半径(格) / alpha 光池浓度 /
+           pulseAmp,pulseSpeed 低频呼吸脉冲。 */
+  var lightFixtures = [
+    /* 引擎室：反应堆核心金橙呼吸光池 + 周边格栅暖高光 */
+    { id: 'engine_core', room: 'engine', kind: 'pulse', x: 11.7, y: 39.0, z: 3.0, r: 255, g: 156, b: 70, intensity: 0.80, radius: 14, poolR: 8.6, alpha: 0.22, pulseAmp: 0.30, pulseSpeed: 1.25 },
+    { id: 'engine_grille_n', room: 'engine', kind: 'grille', x: 15.8, y: 35.3, z: 2.4, r: 255, g: 180, b: 96, intensity: 0.78, radius: 9, poolR: 4.0, alpha: 0.12, pulseAmp: 0.14, pulseSpeed: 1.8 },
+    { id: 'engine_grille_s', room: 'engine', kind: 'grille', x: 15.8, y: 42.9, z: 2.4, r: 255, g: 180, b: 96, intensity: 0.78, radius: 9, poolR: 4.0, alpha: 0.12, pulseAmp: 0.14, pulseSpeed: 1.8 },
+    /* 主控大厅：中央全息台冷蓝旋转扫描光环 + 外圈 8 组蓝屏地面泛光 */
+    { id: 'bridge_holo', room: 'bridge', kind: 'holo', x: 51.9, y: 39.0, z: 3.2, r: 112, g: 208, b: 255, intensity: 0.92, radius: 15, poolR: 9.0, alpha: 0.18, pulseAmp: 0.10, pulseSpeed: 1.6 },
+    /* 生态舱：西北弧形玻璃冷青漫射天光 + 南侧培养罐绿液辉光 */
+    { id: 'ecosys_skylight', room: 'ecosys', kind: 'skylight', x: 15.8, y: 13.6, z: 4.5, r: 150, g: 232, b: 255, intensity: 0.88, radius: 14, poolR: 8.6, alpha: 0.17, pulseAmp: 0.04, pulseSpeed: 0.7 },
+    { id: 'ecosys_tank', room: 'ecosys', kind: 'pulse', x: 29.7, y: 25.0, z: 2.2, r: 116, g: 240, b: 160, intensity: 0.72, radius: 8, poolR: 4.6, alpha: 0.13, pulseAmp: 0.16, pulseSpeed: 1.1 },
+    /* 监控室：弧形监控蓝屏向地板投射方向性冷蓝光斑 */
+    { id: 'cam_screen', room: 'cam', kind: 'spot', x: 82.6, y: 16.2, z: 3.0, r: 108, g: 194, b: 255, intensity: 0.88, radius: 12, poolR: 8.0, alpha: 0.20, dir: Math.atan2(18.8 - 16.2, 78.5 - 82.6), pulseAmp: 0.05, pulseSpeed: 1.9 },
+    /* 医疗间：手术台上方冷白无影灯聚光圈 */
+    { id: 'med_surgical', room: 'med', kind: 'surgical', x: 43.0, y: 60.65, z: 3.4, r: 218, g: 246, b: 255, intensity: 0.96, radius: 10, poolR: 4.6, alpha: 0.22, pulseAmp: 0.04, pulseSpeed: 2.0 },
+    /* 娱乐室：台球桌上方暖黄吊灯池 + 东侧街机/点唱机微弱彩光 */
+    { id: 'fun_pendant_n', room: 'fun', kind: 'pendant', x: 89.7, y: 35.6, z: 2.8, r: 255, g: 214, b: 130, intensity: 0.95, radius: 8, poolR: 3.7, alpha: 0.20, pulseAmp: 0.05, pulseSpeed: 1.1 },
+    { id: 'fun_pendant_s', room: 'fun', kind: 'pendant', x: 89.7, y: 44.0, z: 2.8, r: 255, g: 214, b: 130, intensity: 0.95, radius: 8, poolR: 3.7, alpha: 0.20, pulseAmp: 0.05, pulseSpeed: 1.1 },
+    { id: 'fun_jukebox', room: 'fun', kind: 'pulse', x: 96.0, y: 39.2, z: 2.2, r: 236, g: 126, b: 255, intensity: 0.65, radius: 6, poolR: 2.8, alpha: 0.12, pulseAmp: 0.18, pulseSpeed: 2.2 },
+    { id: 'fun_arcade_g', room: 'fun', kind: 'pulse', x: 95.7, y: 43.1, z: 2.0, r: 120, g: 245, b: 190, intensity: 0.58, radius: 6, poolR: 2.5, alpha: 0.10, pulseAmp: 0.16, pulseSpeed: 2.5 },
+    { id: 'fun_arcade_p', room: 'fun', kind: 'pulse', x: 95.7, y: 45.6, z: 2.0, r: 192, g: 132, b: 255, intensity: 0.58, radius: 6, poolR: 2.5, alpha: 0.10, pulseAmp: 0.16, pulseSpeed: 2.3 },
+    /* 其余舱室：分区顶光/工作灯，保证 11 舱室均有局域色温 */
+    { id: 'warehouse_w', room: 'warehouse', kind: 'pulse', x: 45.5, y: 16.2, z: 4.0, r: 255, g: 206, b: 150, intensity: 0.72, radius: 13, poolR: 6.2, alpha: 0.09, pulseAmp: 0.04, pulseSpeed: 0.9 },
+    { id: 'warehouse_e', room: 'warehouse', kind: 'pulse', x: 58.5, y: 20.0, z: 4.0, r: 255, g: 206, b: 150, intensity: 0.72, radius: 13, poolR: 6.2, alpha: 0.09, pulseAmp: 0.04, pulseSpeed: 0.9 },
+    { id: 'transit_hall', room: 'transit', kind: 'diffuse', x: 72.4, y: 39.0, z: 3.6, r: 255, g: 224, b: 176, intensity: 0.80, radius: 13, poolR: 7.8, alpha: 0.10, pulseAmp: 0.03, pulseSpeed: 0.8 },
+    { id: 'power_breaker', room: 'power', kind: 'pulse', x: 33.6, y: 39.2, z: 2.8, r: 255, g: 176, b: 92, intensity: 0.85, radius: 11, poolR: 6.0, alpha: 0.12, pulseAmp: 0.10, pulseSpeed: 1.2 },
+    { id: 'armory_work', room: 'armory', kind: 'diffuse', x: 70.8, y: 61.0, z: 3.8, r: 178, g: 212, b: 245, intensity: 0.82, radius: 13, poolR: 7.0, alpha: 0.11, pulseAmp: 0.03, pulseSpeed: 0.9 },
+    { id: 'airlock_beacon', room: 'airlock', kind: 'pulse', x: 20.7, y: 60.9, z: 3.0, r: 130, g: 220, b: 255, intensity: 0.78, radius: 12, poolR: 7.8, alpha: 0.10, pulseAmp: 0.14, pulseSpeed: 1.4 }
+  ];
 
   var renderHooks = {
     traceClipPath: traceOuterHull,
@@ -1163,6 +1365,9 @@
     corridors: corridors,
     doors: doors,
     sharedDoors: sharedDoors,
+    throwablesCrossInternalWalls: true,
+    outerWalls: outerWalls,
+    internalWalls: internalWalls,
     cover: cover,
     points: points,
     pipes: pipes,
@@ -1171,6 +1376,7 @@
     slantedWalls: slantedWalls,
     decor: decor,
     modeAnchors: modeAnchors,
+    lightFixtures: lightFixtures,
     COVER_META: COVER_META,
     renderHooks: renderHooks
   };

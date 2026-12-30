@@ -80,6 +80,18 @@
     return (m && m.tickCoverCombat) ? m.tickCoverCombat(ctx, a, dt, threat, opts) : { handled: false, canShoot: true, phase: 'none', spot: null };
   }
 
+  /* R20 侦察朝向：_aimAng > 显式 aim > 动作朝向 > 下一段路径 > 移动方向 */
+  function _visionAimAng(a) {
+    if (a._aimAng != null) return a._aimAng;
+    if (a.act && Number.isFinite(a.act.ang)) return a.act.ang;
+    if (a.path && a.path.length) return Math.atan2(a.path[0][1] - a.y, a.path[0][0] - a.x);
+    if (a.dir === 'left') return Math.PI;
+    if (a.dir === 'right') return 0;
+    if (a.dir === 'up') return -Math.PI / 2;
+    if (a.dir === 'down') return Math.PI / 2;
+    if (a.aim != null) return a.aim;
+    return 0;
+  }
   function findNearestEnemy(ctx, a, maxRange, filterFn) {
     var G = ctx && ctx.G;
     if (!G || !G.agents) return { tgt: null, dist: 1e9 };
@@ -91,6 +103,16 @@
       if (!b || b === a || !b.alive || b.downed) continue;
       if (filterFn && !filterFn(b)) continue;
       var d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d <= bestD) {
+        /* R20：强制与玩家共用 observerVisionAt 视野（视口矩形 10.5×6.5 / 亮区 / 门口扇形 / 手电锥 / 暗处近身圆） */
+        var _SG = (global.SKSanity && global.SKSanity.SIGHT) || null;
+        if (_SG && (Math.abs(b.x - a.x) > _SG.litViewHalfW || Math.abs(b.y - a.y) > _SG.litViewHalfH)) continue;
+        if (ctx.observerVisionAt) {
+          var _Gv = ctx.G;
+          var _alVis = (_Gv && (_Gv.extMode === 'control' || _Gv.extMode === 'demolition')) ? false : !!(a.alien || (_Gv && _Gv.bioMode && a._brawlUlt));
+          if (!ctx.observerVisionAt(a.x, a.y, _alVis, _visionAimAng(a), b.x, b.y)) continue;
+        } else if (ctx.losNow && !ctx.losNow(a.x, a.y, b.x, b.y)) continue;
+      }
       if (d <= bestD && (!ctx.losNow || ctx.losNow(a.x, a.y, b.x, b.y))) {
         /* 烟雾遮蔽 AI 索敌（与 observerVisionAt 同源；closeSeeR 由 configuration 单一真源提供） */
         if (ctx.smokeBlocks) {
@@ -775,7 +797,7 @@
         }
         return 'reload';
       }
-      var rangedMax = (opts.rangedMax != null) ? opts.rangedMax : Math.max(fireRange, ws.slot === 1 ? 16.5 : 11.5);
+      var rangedMax = (opts.rangedMax != null) ? opts.rangedMax : Math.min(10.0, Math.max(fireRange, ws.slot === 1 ? 10.0 : 8.5));
       if (ws.canFire && dist <= rangedMax && (a._aiFireCD || 0) <= 0 && ctx.fireShot) {
         if (blockedByCover) {
           /* 弹道被走廊 OBB 掩体或实体掩体遮挡：禁止对墙空射打空 20 发弹匣，先向开放侧探头 */

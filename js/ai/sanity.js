@@ -1955,10 +1955,10 @@
     escort: {
       guard: {
         /* 步枪接敌射程（远程化）：常态照明 11.0 / 暗室 7.0；医疗间或受阻警报 13.5 / 暗室 8.5 */
-        fireRangeLit: 11.0,
-        fireRangeDark: 7.0,
-        alertRangeLit: 13.5,
-        alertRangeDark: 8.5,
+        fireRangeLit: 9.5,
+        fireRangeDark: 5.5,
+        alertRangeLit: 10.5,
+        alertRangeDark: 5.5,
         /* 步枪短点射：每次 3~4 发（沿用步枪射速），随后 0.65~0.85s 点射停顿 */
         burstMin: 3,
         burstMax: 4,
@@ -1982,8 +1982,10 @@
       },
       ambush: {
         /* 步枪射程与点射：照明 13.5 / 暗室 8.5；3~5 发点射 + 0.55~0.75s 停顿 */
-        fireRangeLit: 13.5,
-        fireRangeDark: 8.5,
+        fireRangeLit: 9.5,
+        fireRangeDark: 5.5,
+        alertRangeLit: 10.5,
+        alertRangeDark: 5.5,
         burstMin: 3,
         burstMax: 5,
         burstPauseMin: 0.55,
@@ -2022,8 +2024,8 @@
     control: {
       /* 蓝红两侧完全同值；步枪最大有效射程 20 格，亮处交火 11.0 格 + 远程感知 18.5 格 */
       human: {
-        fireRangeLit: 11.0,
-        fireRangeDark: 6.0,
+        fireRangeLit: 9.5,
+        fireRangeDark: 5.5,
         fireCD: 0.62,
         doorAvoidR: 1.6,
         crowdAvoidR: 1.5,
@@ -2033,13 +2035,13 @@
         rotateLeadSec: 14,
         pushMinDist: 6.5,
         pushMaxDist: 12.5,
-        awareRangeLit: 18.5,
+        awareRangeLit: 10.5,
         soloEnemyRadius: 6.5,
         huntOutnumberMin: 1,
       },
       alien: {
-        fireRangeLit: 11.0,
-        fireRangeDark: 6.0,
+        fireRangeLit: 9.5,
+        fireRangeDark: 5.5,
         fireCD: 0.62,
         doorAvoidR: 1.6,
         crowdAvoidR: 1.5,
@@ -2049,7 +2051,7 @@
         rotateLeadSec: 14,
         pushMinDist: 6.5,
         pushMaxDist: 12.5,
-        awareRangeLit: 18.5,
+        awareRangeLit: 10.5,
         soloEnemyRadius: 6.5,
         huntOutnumberMin: 1,
       },
@@ -2104,19 +2106,19 @@
     },
     demolition: {
       defender: {
-        fireRangeLit: 12.5,
-        fireRangeDark: 6.5,
-        awareRangeLit: 19.0,
-        awareRangeDark: 10.5,
-        rangedSuppressMax: 16.5,
+        fireRangeLit: 9.5,
+        fireRangeDark: 5.5,
+        awareRangeLit: 10.5,
+        awareRangeDark: 5.5,
+        rangedSuppressMax: 10.0,
         fireCD: 0.45,
       },
       attacker: {
-        fireRangeLit: 12.5,
-        fireRangeDark: 6.5,
-        awareRangeLit: 19.0,
-        awareRangeDark: 10.5,
-        rangedSuppressMax: 16.5,
+        fireRangeLit: 9.5,
+        fireRangeDark: 5.5,
+        awareRangeLit: 10.5,
+        awareRangeDark: 5.5,
+        rangedSuppressMax: 10.0,
         fireCD: 0.45,
       },
     },

@@ -693,8 +693,13 @@
         var hasPt = zoneHasSpawnPoint(ctx, cfg, pz, a, living);
         var pres = spawnPressureAt(ctx, pz, enemies);
         var sc = (hasPt ? 1.0 : -3.0) - pres;
-        if (ownHist.length > 0 && ownHist[ownHist.length - 1] === pz.room) sc -= 0.45;
-        else if (ownHist.length > 1 && ownHist[ownHist.length - 2] === pz.room) sc -= 0.25;
+        /* 距离衰减：近点无敌情时优先近点，避免池内被随机/噪声甩去跨图远点 */
+        sc -= Math.hypot(pz.x - hot.x, pz.y - hot.y) / 50;
+        /* 默认优活区亲和：当前队伍默认侧保留 +0.25 的稳定偏好 */
+        if (zBase && pz.room === zBase.room) sc += 0.25;
+        /* 同队最近刷点只做轻度轮散（-0.15 / -0.08），不再把下一名队友赶去远角 */
+        if (ownHist.length > 0 && ownHist[ownHist.length - 1] === pz.room) sc -= 0.15;
+        else if (ownHist.length > 1 && ownHist[ownHist.length - 2] === pz.room) sc -= 0.08;
         if (eneHist.length > 0 && eneHist[eneHist.length - 1] === pz.room) sc -= 0.65;
         else if (eneHist.length > 1 && eneHist[eneHist.length - 2] === pz.room) sc -= 0.30;
         sc += (Math.random() - 0.5) * 0.08;
@@ -743,7 +748,9 @@
     var G = ctx.G, agents = (G && G.agents) || [];
     var set = (cfg.spawns && cfg.spawns[hot.id]) || {};
     var good = set.good, bad = set.bad;
-    if (!good || !bad) { st.spawnTactics = null; return; }
+    /* 多复活池（3+ 活跃区）：护活/抢活压力评估读取整个池，不再只看 good/bad 双区 */
+    var pool = (Array.isArray(set.pool) && set.pool.length >= 3) ? set.pool : null;
+    if ((!good || !bad) && !pool) { st.spawnTactics = null; return; }
     var liveH = [], liveA = [];
     for (var i = 0; i < agents.length; i++) {
       var ag = agents[i];
@@ -762,6 +769,25 @@
       var enemyBase = (enemy === st.goodTeam) ? 'good' : 'bad';
       var baseP = p[team][base];
       var enemyBaseP = p[enemy][enemyBase];   /* 我方对“敌方默认侧”的逼近压力 */
+      var guardZone = (base === 'good') ? good : bad;
+      var weakZone = (enemyBase === 'good') ? good : bad;
+      if (pool) {
+        /* 我方复活池里被敌方压得最重的一区 = 护活目标；
+           敌方复活池里我方压得最轻的一区 = 逼抢（spawnFlip）目标 */
+        var enemiesOfTeam = (team === 'human') ? liveA : liveH;
+        var ours = (team === 'human') ? liveH : liveA;
+        var maxP = -1, minP = 1e9, maxZ = guardZone, minZ = weakZone;
+        for (var zi = 0; zi < pool.length; zi++) {
+          var pz = pool[zi];
+          if (!pz) continue;
+          var prT = spawnPressureAt(ctx, pz, enemiesOfTeam);
+          if (prT > maxP) { maxP = prT; maxZ = pz; }
+          var prO = spawnPressureAt(ctx, pz, ours);
+          if (prO < minP) { minP = prO; minZ = pz; }
+        }
+        if (maxP >= 0) { baseP = maxP; guardZone = maxZ; }
+        if (minP < 1e9) { enemyBaseP = minP; weakZone = minZ; }
+      }
       return {
         base: base,
         pGood: +p[team].good.toFixed(2), pBad: +p[team].bad.toFixed(2),
@@ -769,6 +795,9 @@
         threatened: baseP >= defP,
         enemyBasePressure: +enemyBaseP.toFixed(2),
         vulnerable: enemyBaseP <= vulnP,
+        zone: guardZone || null,
+        enemyZone: weakZone || null,
+        usingPool: !!pool
       };
     }
     st.spawnTactics = { hotId: hot.id, human: info('human', 'alien'), alien: info('alien', 'human') };
@@ -816,6 +845,27 @@
     var set = (cfg.spawns && cfg.spawns[hot.id]) || {};
     var baseRole = (team === st.goodTeam) ? 'good' : 'bad';
     var z = set[baseRole] || set.good || set.bad;
+    /* 多复活池：待机方向优先跟随队伍最近一次真实刷点所在的活跃池区，其次取离默认侧最近的池区 */
+    if (Array.isArray(set.pool) && set.pool.length >= 3) {
+      var poolZ = null;
+      var hist0 = st && st._lastSpawnRoom && st._lastSpawnRoom[team];
+      if (hist0 && hist0.length) {
+        var lastRoom = hist0[hist0.length - 1];
+        for (var pj = 0; pj < set.pool.length; pj++) {
+          if (set.pool[pj] && set.pool[pj].room === lastRoom) { poolZ = set.pool[pj]; break; }
+        }
+      }
+      if (!poolZ && z) {
+        var bestPoolD = 1e9;
+        for (var pk = 0; pk < set.pool.length; pk++) {
+          var pzk = set.pool[pk];
+          if (!pzk) continue;
+          var pd = Math.hypot(pzk.x - z.x, pzk.y - z.y);
+          if (pd < bestPoolD) { bestPoolD = pd; poolZ = pzk; }
+        }
+      }
+      if (poolZ) z = poolZ;
+    }
     if (!z || !hot.poly || !hot.poly.length) return { x: a.x, y: a.y };
     var dx = z.x - hot.x, dy = z.y - hot.y, L = Math.hypot(dx, dy) || 1;
     dx /= L; dy /= L;
@@ -891,7 +941,9 @@
     }
     if (best) return { x: best[0], y: best[1], room: zone.room };
 
-    /* 3) 换舱：按到热点的直线距离由近到远，找第一个有安全点的舱 */
+    /* 3) 换舱：按到热点的直线距离由近到远，找第一个有安全点的舱。
+       第一轮必须跳过当前热点房本身与距热点中心 < 18 格的紧邻房（防贴脸复活）；
+       只有全船无解时才放开限制做第二轮。 */
     var hx = hot.x, hy = hot.y;
     var rooms = (ctx.M && ctx.M.rooms ? ctx.M.rooms : []).slice();
     rooms.sort(function (r1, r2) {
@@ -899,19 +951,29 @@
       var c2x = r2.rect[0] + r2.rect[2] / 2, c2y = r2.rect[1] + r2.rect[3] / 2;
       return Math.hypot(c1x - hx, c1y - hy) - Math.hypot(c2x - hx, c2y - hy);
     });
-    for (var ri = 0; ri < rooms.length; ri++) {
-      var rm = rooms[ri];
-      if (rm.id === zone.room) continue;
-      var pts2 = roomPoints(ctx, rm, 0.8);
-      var rb = null, rbd = 1e9;
-      for (var j = 0; j < pts2.length; j++) {
-        if (!pointSafe(ctx, pts2[j][0], pts2[j][1], enemies, safeDist)) continue;
-        if (gapToLiving(a, living, pts2[j][0], pts2[j][1]) < 0.5) continue;
-        var dd = Math.hypot(pts2[j][0] - hx, pts2[j][1] - hy);
-        if (dd < rbd) { rbd = dd; rb = pts2[j]; }
+    function scanRoomsForSpawn(guardHot) {
+      for (var ri = 0; ri < rooms.length; ri++) {
+        var rm = rooms[ri];
+        if (rm.id === zone.room) continue;
+        if (guardHot) {
+          if (rm.id === hot.id) continue;
+          var rcx = rm.rect[0] + rm.rect[2] / 2, rcy = rm.rect[1] + rm.rect[3] / 2;
+          if (Math.hypot(rcx - hx, rcy - hy) < 18) continue;
+        }
+        var pts2 = roomPoints(ctx, rm, 0.8);
+        var rb = null, rbd = 1e9;
+        for (var j = 0; j < pts2.length; j++) {
+          if (!pointSafe(ctx, pts2[j][0], pts2[j][1], enemies, safeDist)) continue;
+          if (gapToLiving(a, living, pts2[j][0], pts2[j][1]) < 0.5) continue;
+          var dd = Math.hypot(pts2[j][0] - hx, pts2[j][1] - hy);
+          if (dd < rbd) { rbd = dd; rb = pts2[j]; }
+        }
+        if (rb) return { x: rb[0], y: rb[1], room: rm.id };
       }
-      if (rb) return { x: rb[0], y: rb[1], room: rm.id };
+      return null;
     }
+    var roomFallback = scanRoomsForSpawn(true) || scanRoomsForSpawn(false);
+    if (roomFallback) return roomFallback;
 
     /* 4) 同舱有安全点但都贴人 → 仍取同舱；否则全图取离最近敌人最远的点，保证不卡死 */
     if (bestAny) return { x: bestAny[0], y: bestAny[1], room: zone.room };
@@ -1918,7 +1980,7 @@
     var STc = cfg.spawnTactics || {};
     var guardSel = null;
     if (spT && spT.threatened) {
-      var gz = (cfg.spawns && cfg.spawns[hot.id]) ? cfg.spawns[hot.id][spT.base] : null;
+      var gz = (spT && spT.zone) || ((cfg.spawns && cfg.spawns[hot.id]) ? cfg.spawns[hot.id][spT.base] : null);
       if (gz) {
         var glist = [];
         for (var ggi = 0; ggi < agents.length; ggi++) {
@@ -2039,6 +2101,7 @@
       /* 抢活·逼抢：敌方默认优活区压力低且我方控点时，指定首位 push 前压到敌方复活区外环，逼其翻边 */
       var canFlipPush = !!(spT && spT.vulnerable && ownedByMe && (st.hotT || 0) > 8 && rank === anchorN);
       a._ctrlPushMode = canFlipPush ? 'spawnFlip' : null;
+      a._ctrlFlipZone = canFlipPush ? ((spT && spT.enemyZone) || null) : null;
       if (canFlipPush) a._ctrlSubRole = 'flipPush';
       a._ctrlPushCD = Math.max(0, (a._ctrlPushCD || 0) - dt);
       if (!a._ctrlPushSpot || a._ctrlPushSpot.hot !== hot.id || a._ctrlPushCD <= 0) {
@@ -2161,6 +2224,15 @@
       if (!ctx.isHostile || !ctx.isHostile(a, e)) continue;
       var d = Math.hypot(e.x - a.x, e.y - a.y);
       if (d > maxRange) continue;
+      /* R20：与玩家共用 observerVisionAt 与视口上限，禁止屏幕外/隔房未露头/暗处背身锁敌 */
+      var _SG = (global.SKSanity && global.SKSanity.SIGHT) || null;
+      if (_SG && (Math.abs(e.x - a.x) > _SG.litViewHalfW || Math.abs(e.y - a.y) > _SG.litViewHalfH)) continue;
+      if (ctx.observerVisionAt) {
+        var _aim0 = (a._aimAng != null) ? a._aimAng
+          : ((a.path && a.path.length) ? Math.atan2(a.path[0][1] - a.y, a.path[0][0] - a.x)
+            : ((a.aim != null) ? a.aim : 0));
+        if (!ctx.observerVisionAt(a.x, a.y, false, _aim0, e.x, e.y)) continue;
+      }
       /* 严格遵守合法视线：必须真实可见（亮舱/无墙遮挡），不穿墙开挂 */
       if (ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
       if (smokeBlocked(ctx, a.x, a.y, e.x, e.y)) continue;
@@ -2199,6 +2271,7 @@
     var B = global.SKBotBase;
     var myTeam = a.alien ? 'alien' : 'human';
     var spSet = (cfg.spawns && cfg.spawns[hot.id]) || {};
+    var mySpT = st.spawnTactics && st.spawnTactics[myTeam];
     var enemyRole = (myTeam === st.goodTeam) ? 'bad' : 'good';
     var enemyRoomId = spSet[enemyRole] || null;
     var tx = hot.x, ty = hot.y;
@@ -2228,8 +2301,9 @@
 
     /* 抢活·逼抢：目标点改到“敌方默认优活区朝热点方向的外环”（edge + 3.5~5.5 格），
        到位后以站位压力逼对方翻边；不直接读敌方复活后的实时落点。 */
-    if (a._ctrlPushMode === 'spawnFlip' && spSet[enemyRole]) {
-      var ezp = spSet[enemyRole];
+    var ezp = null;
+    if (a._ctrlPushMode === 'spawnFlip') ezp = a._ctrlFlipZone || (mySpT && mySpT.enemyZone) || spSet[enemyRole] || null;
+    if (a._ctrlPushMode === 'spawnFlip' && ezp) {
       var STp = cfg.spawnTactics || {};
       var apMin = STp.pushApproachMin != null ? STp.pushApproachMin : 3.5;
       var apMax = STp.pushApproachMax != null ? STp.pushApproachMax : 5.5;
@@ -2258,7 +2332,7 @@
 
     var STn = cfg.spawnTactics || {};
     var avoidR = STn.avoidR != null ? STn.avoidR : 8.0;
-    var enemyZone = spSet[enemyRole] || null;
+    var enemyZone = (mySpT && mySpT.enemyZone) || spSet[enemyRole] || null;
     var bestPt = null, bestSc = -1e9;
     for (var s = 0; s < 3; s++) {
       var dist = minD + (maxD - minD) * (s === 0 ? 0.55 : (s === 1 ? 0.25 : 0.85));
@@ -2615,10 +2689,16 @@
     return t >= 0 && t <= 1 && u >= 0 && u <= 1;
   }
 
-  /* 仅检测舱室结构墙（M.walls）与关闭的门（doorBlockedSegment），不阻挡室内矮掩体（M.cover） */
-  function wallOrDoorBlocked(ctx, x1, y1, x2, y2) {
+  /* 仅检测舱室结构墙（M.walls）与关闭的门（doorBlockedSegment），不阻挡室内矮掩体（M.cover）。
+     地图声明 throwablesCrossInternalWalls=true 时，投掷物轨迹（forThrow=true）只被外船壳墙 outerWalls 拦截，
+     内部舱室隔墙视作高掩体隔断可被高抛越过；爆炸伤害/火池/烟雾等其它调用不传 forThrow，仍按真实全墙遮挡。 */
+  function wallOrDoorBlocked(ctx, x1, y1, x2, y2, forThrow) {
     if (ctx && ctx.doorBlockedSegment && ctx.doorBlockedSegment(x1, y1, x2, y2)) return true;
-    var walls = (ctx && ctx.M && ctx.M.walls) || [];
+    var M = ctx && ctx.M;
+    var crossInternal = !!(forThrow && M && M.throwablesCrossInternalWalls === true);
+    var walls = crossInternal && Array.isArray(M.outerWalls) && M.outerWalls.length
+      ? M.outerWalls
+      : ((M && M.walls) || []);
     for (var i = 0; i < walls.length; i++) {
       var w = walls[i];
       if (!w || w.length < 2) continue;
@@ -2629,7 +2709,8 @@
 
   function calcNadeTargetAt(ctx, a, ang, wantDist, ratio) {
     var r = (ratio != null) ? Math.max(0, Math.min(1, ratio)) : Math.max(0, Math.min(1, (wantDist - NADE_MIN_DIST) / (NADE_MAX_DIST - NADE_MIN_DIST)));
-    var canLob = r >= 0.25; // 中高抛蓄力可越过房间内的矮掩体，但不能穿墙/关着的门
+    var crossInner = !!(ctx && ctx.M && ctx.M.throwablesCrossInternalWalls === true);
+    var canLob = crossInner || r >= 0.25; // 中高抛蓄力可越过房间内的矮掩体/内部隔墙，但不能穿外船壳墙/关着的门
     var tx = a.x, ty = a.y;
     var hitWall = false;
     var prevX = a.x, prevY = a.y;
@@ -2638,12 +2719,12 @@
       var ds = Math.min(s, wantDist);
       var nx = a.x + Math.cos(ang) * ds;
       var ny = a.y + Math.sin(ang) * ds;
-      // 严禁穿过舱室内壁/外墙或关闭的门
-      if (wallOrDoorBlocked(ctx, prevX, prevY, nx, ny)) {
+      // 外船壳墙/关闭的门必挡；内部隔墙仅在非跨墙模式算墙
+      if (wallOrDoorBlocked(ctx, prevX, prevY, nx, ny, true)) {
         hitWall = true;
         break;
       }
-      // 低抛（ratio < 0.25）额外会被室内矮掩体拦截
+      // 低抛（ratio < 0.25）额外会被室内矮掩体拦截；跨内墙地图统一按高抛落点回退处理
       if (!canLob && ctx.free && !ctx.free(nx, ny)) {
         break;
       }

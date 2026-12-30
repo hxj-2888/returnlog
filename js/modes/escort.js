@@ -608,6 +608,20 @@
   }
 
   /* ---------------- 伏击方自带手雷（复用 control 美术资产与爆炸逻辑） ---------------- */
+  /* 线段与墙段集合相交（投掷物外轮廓墙截断用） */
+  function _escortSegHitsWalls(x1, y1, x2, y2, walls) {
+    var rx = x2 - x1, ry = y2 - y1;
+    for (var i = 0; i < walls.length; i++) {
+      var w = walls[i]; if (!w || !w[0] || !w[1]) continue;
+      var ax = w[0][0], ay = w[0][1], bx = w[1][0], by = w[1][1];
+      var sx = bx - ax, sy = by - ay;
+      var den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
+      var t = ((ax - x1) * sy - (ay - y1) * sx) / den;
+      var u = ((ax - x1) * ry - (ay - y1) * rx) / den;
+      if (t >= -1e-6 && t <= 1 + 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) return true;
+    }
+    return false;
+  }
   function launchEscortGrenade(ctx, a, tx, ty) {
     const G = ctx && ctx.G;
     const st = G && G.modeState;
@@ -619,13 +633,29 @@
     const rawDist = Math.min(11.5, Math.max(1.2, Math.hypot(tx - a.x, ty - a.y)));
     const steps = Math.max(4, Math.ceil(rawDist / 0.35));
     let gx = a.x, gy = a.y;
+    const _M = ctx && ctx.M;
+    const _crossInner = !!(_M && _M.throwablesCrossInternalWalls === true);
+    const _outerWalls = (_crossInner && _M && Array.isArray(_M.outerWalls)) ? _M.outerWalls : null;
     for (let i = 1; i <= steps; i++) {
       const nx = a.x + Math.cos(rawAng) * (rawDist * (i / steps));
       const ny = a.y + Math.sin(rawAng) * (rawDist * (i / steps));
-      if ((ctx.free && !ctx.free(nx, ny)) || (ctx.doorBlockedSegment && ctx.doorBlockedSegment(gx, gy, nx, ny))) {
+      if (ctx.doorBlockedSegment && ctx.doorBlockedSegment(gx, gy, nx, ny)) break;
+      if (_crossInner) {
+        /* 二图：内部隔墙/高掩体可被高抛越过，只被外船壳墙截断 */
+        if (_outerWalls && _escortSegHitsWalls(gx, gy, nx, ny, _outerWalls)) break;
+      } else if (ctx.free && !ctx.free(nx, ny)) {
         break;
       }
       gx = nx; gy = ny;
+    }
+    if (_crossInner && ctx.free && !ctx.free(gx, gy)) {
+      /* 落点不在合法可站立区域：沿射线回退到最近合法 free 点 */
+      const curD = Math.hypot(gx - a.x, gy - a.y);
+      for (let bs = curD; bs >= 0; bs -= 0.2) {
+        const bx = Math.round((a.x + Math.cos(rawAng) * bs) * 1000) / 1000;
+        const by = Math.round((a.y + Math.sin(rawAng) * bs) * 1000) / 1000;
+        if (ctx.free(bx, by)) { gx = bx; gy = by; break; }
+      }
     }
     bag.grenade = (bag.grenade | 0) - 1;
     a._ctrlNades = bag.grenade;
@@ -722,6 +752,8 @@
           if ((!G.spectMode && tg === G.me && G.dev) || (tg._extInvulnT || 0) > 0) continue;
           const dist = Math.hypot(tg.x - txB, tg.y - tyB);
           if (dist > rad) continue;
+          /* 跨隔墙抛雷地图：爆炸伤害仍按真实墙体/高掩体遮挡，只在落点所在侧生效 */
+          if (ctx.M && ctx.M.throwablesCrossInternalWalls === true && ctx.losNow && !ctx.losNow(txB, tyB, tg.x, tg.y)) continue;
 
           const dmg = nadeDmgAt(dist);
           const hitAng = Math.atan2(tg.y - tyB, tg.x - txB);

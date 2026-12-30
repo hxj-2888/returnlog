@@ -407,8 +407,8 @@
       return !!(best&&startLootSearch(a,best,dt));
     }
     /* 医疗间复活调度：AI 人类没有医疗包时，会把濒死者拖到医疗间交给医疗无人机。
-       MED_DROP 按当前地图对象作键缓存：切图后自动重算，避免沿用上一张图的房间中心。 */
-    let MED_DROP=null, MED_DROP_MAP=null;
+       该模块不保留跨图坐标静态缓存：medDropSpot / medCenter 每次按当前地图现算，
+       SKMaps.onChange 时统一清空藏尸点等房间坐标缓存。 */
 
     function medbotUsable(){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       return !!(G&&!G.medbotDead&&(G.medbotLeft==null?MEDBOT_CHARGES:G.medbotLeft)>0);
@@ -418,26 +418,35 @@
     /* 拖拽目标点：无人机固定在医疗间正中央悬停，把人丢进医疗间任意位置它都会飞过来，
        所以目标点就是房间中心，不再追着巡逻中的机器人跑。 */
     function medRoomOf(map){
+      /* 优先按语义标签 medbay 解析（兼容切图后的新地图），回退旧版 id==='med' */
+      if(global.SKMaps && typeof global.SKMaps.roomByTag==='function'){
+        const tagged=global.SKMaps.roomByTag('medbay');
+        if(tagged)return tagged;
+      }
       const m=map||curMap();
-      if(!m||!Array.isArray(m.rooms))return null;
-      return m.rooms.find(r=>r.id==='med')||m.rooms.find(r=>Array.isArray(r.tags)&&r.tags.indexOf('med')>=0)||null;
+      if(m&&Array.isArray(m.rooms)){
+        return m.rooms.find(r=>r.id==='med')||m.rooms.find(r=>Array.isArray(r.tags)&&r.tags.indexOf('med')>=0)||null;
+      }
+      return null;
     }
 
     function medDropSpot(){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       const b=medbotUsable()?botPos('medbot'):null;
       if(b&&inMedRoom(b.x,b.y))return nearestFree(b.x,b.y);
-      const cm=curMap();
-      if(!MED_DROP||MED_DROP_MAP!==cm){
-        const mr=medRoomOf(cm);
-        MED_DROP_MAP=cm;
-        MED_DROP=mr?nearestFree(mr.rect[0]+mr.rect[2]/2,mr.rect[1]+mr.rect[3]/2):null;
-      }
-      return MED_DROP;
+      /* 每次按当前地图实时计算，不做跨图静态缓存 */
+      const mr=medRoomOf(curMap());
+      return mr?nearestFree(mr.rect[0]+mr.rect[2]/2,mr.rect[1]+mr.rect[3]/2):null;
     }
     /* 医疗间中心：按当前地图实时解析（切图后不会再返回上一张图的坐标） */
     function medCenter(){
       const mr=medRoomOf(curMap());
       return mr?[mr.rect[0]+mr.rect[2]/2,mr.rect[1]+mr.rect[3]/2]:null;
+    }
+    /* 切图信号：清空所有房间坐标缓存（藏尸点缓存；医疗点已改为无缓存实时计算） */
+    if(global.SKMaps && typeof global.SKMaps.onChange==='function'){
+      try{
+        global.SKMaps.onChange(function(){ HIDE_SPOTS={}; HIDE_SPOTS_MAP=null; });
+      }catch(_e){}
     }
     /* 只要在医疗间里就算到位：无人机会自己飞过来，不再要求贴近机器人 */
 

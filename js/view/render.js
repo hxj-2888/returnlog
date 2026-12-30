@@ -1613,6 +1613,10 @@
       }
       const me=G.me;
       worldBg.drawWorldBg({ G: G, T: T, dpr: dpr });
+      /* 二图分区动态地面光池（呼吸脉冲/旋转光环，每帧随 T 刷新，位于角色层之下） */
+      if(global.SKPbrLight && typeof SKPbrLight.drawZoneLights==='function'){
+        SKPbrLight.drawZoneLights(ctx, M, G.lit, G.lightState===2, SX, SY, VIEW.s, T);
+      }
       worldBg.drawCorridorLights(G, T);
       drawFacilities(T);
       drawPipes(T);
@@ -1962,10 +1966,10 @@
               drawRiflePose(lctx,0,0,lw,lh);
             },footX,footY,rw,rh,{
               scale:VIEW.s, srcW:rfw, srcH:rfh, wx:ax, wy:ay,
-              mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
+              mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj, T:T,
               stride:_strideAmt, footFrac:0.90, shadowFootFrac:0.92,
               aoRadius:_agentR*1.08*VIEW.s, shadowAlpha:0.54, fireGlow:_fireGlow,
-              poseKey:'r4|' + rFr + '|' + safeRow + '|' + (a.moving ? Math.round(Math.sin(T*(a._ads?8.2:10.5)*((Math.cos(dirAng(a))*_rc+Math.sin(dirAng(a))*_rs)<-0.2?-1:1)+a.i*1.7)*4) : 0),
+              poseKey:'r4|' + ((a.i % 15) + 1) + '|' + rFr + '|' + safeRow + '|' + (a.moving ? Math.round(Math.sin(T*(a._ads?8.2:10.5)*((Math.cos(dirAng(a))*_rc+Math.sin(dirAng(a))*_rs)<-0.2?-1:1)+a.i*1.7)*4) : 0),
               hitFlash:(a._hitFlashT>0?Math.min(1,a._hitFlashT/0.14):0)
             });
           }else{
@@ -1992,7 +1996,7 @@
             const flObj=(me&&me.alive&&!me.downed&&a!==me)?{x:_rx(me),y:_ry(me),ang:(me.aim!=null?me.aim:0),range:10.5,span:0.82}:null;
             SKPbrLight.drawVolumetricCrew(ctx,im,fr,row,footX,footY,w,h,{
               scale:VIEW.s, cols:cols, wx:ax, wy:ay,
-              mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj,
+              mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj, T:T,
               bob:bob, stride:walkStride, aoRadius:_agentR*VIEW.s, shadowAlpha:0.52,
               hitFlash:(a._hitFlashT>0?Math.min(1,a._hitFlashT/0.14):0)
             });
@@ -2620,7 +2624,7 @@
         }
       }
       /* 全图模式本身已展示完整船体，再叠小地图会盖住右上角的监控室 */
-      if(G.camMode!=='map') drawMini();
+      if(G.camMode!=='map') drawMini(d);
       /* 全模式通用命中/击杀反馈：屏幕中央 X 命中标记 + 顶部播报胶囊 */
       if(G.hitMarkT>0){
         G.hitMarkT=Math.max(0,G.hitMarkT-d);
@@ -3039,305 +3043,344 @@
        静态蓝图（面板/网格/走廊/房间轮廓+中文短名/管道/任务点）只在尺寸、灯光三态、
        自身任务变化时重建；脉冲、故障、机器人巡逻位、相机点等动态标记仍每帧画。
        只改表现层，不碰任何判定 / 数值 / 事件。 */
-    const MINI={key:'',c:null,w:0,h:0,_devEl:null,_devH:0,_devTs:0};
-    function drawMini(target){
-      const isMob=document.documentElement.dataset.mobile==='1';
-      if(isMob&&!target&&document.documentElement.dataset.mapOpen!=='1')return;
-      const w=isMob
-        ? Math.min(340,Math.max(200,Math.round(Math.min(innerWidth*0.56,(innerHeight-72)*M.bounds.w/M.bounds.h))))
-        : Math.min(300,Math.max(220,Math.round(innerWidth*0.19)));
-      const k=w/M.bounds.w, mh=M.bounds.h*k;
-      const padT=18, legH=22;
-      const h=mh+padT+legH;
-      const x=isMob?Math.round((innerWidth-w)/2):innerWidth-w-16;
-      const T=performance.now()/1000;
-      if(!isMob&&typeof document!=='undefined'&&(T-MINI._devTs>0.8||!MINI._devEl)){
-        MINI._devTs=T;
-        MINI._devEl=MINI._devEl&&MINI._devEl.isConnected?MINI._devEl:document.getElementById('dev');
-        MINI._devH=(MINI._devEl&&!MINI._devEl.classList.contains('hide'))?(MINI._devEl.offsetHeight||0):0;
+    /* ================= 右上角战术雷达（1/4 地图视野 · 北向上不旋转 · 仅箭头转向） =================
+       静态离屏缓存 MINI.c 按 2× 局部比例尺预渲染完整地图（仅灯光/模式/地图/任务变化时重建）；
+       视口显示世界 1/2 宽 × 1/2 高（约 52×39 格），地图层只随玩家平移、永不旋转，消除旋转晃动；
+       玩家固定在雷达中心，仅金色箭头与瞄准视锥随朝向转动。 */
+    const MINI={key:'',c:null,w:0,h:0,_devEl:null,_devH:0,_devTs:0,_mapId:''};
+    let _radarHeading = -Math.PI / 2;      /* 无瞄准角时的箭头朝向平滑（地图不旋转） */
+    let _radarPrev = { x: null, y: null, t: null };
+    /* 预渲染整张地图到离屏缓存（本地坐标 0..bounds*w/h 乘 kLocal） */
+    function paintRadarMap(o, M, G, mine, kLocal) {
+      const k = kLocal;
+      /* 走廊底面 */
+      for (const cor of (M.corridors || [])) {
+        const cw = cor.w || CW;
+        o.strokeStyle = G.corrLit ? 'rgba(56,70,88,.82)' : 'rgba(24,30,40,.88)';
+        o.lineWidth = Math.max(2.5, cw * k * 0.94); o.lineCap = 'butt'; o.lineJoin = 'round';
+        o.beginPath(); cor.pts.forEach((p, i) => i ? o.lineTo(p[0] * k, p[1] * k) : o.moveTo(p[0] * k, p[1] * k)); o.stroke();
+        o.strokeStyle = G.corrLit ? 'rgba(150,174,198,.26)' : 'rgba(90,104,120,.18)';
+        o.lineWidth = 0.7;
+        o.beginPath(); cor.pts.forEach((p, i) => i ? o.lineTo(p[0] * k, p[1] * k) : o.moveTo(p[0] * k, p[1] * k)); o.stroke();
       }
-      const _devH=isMob?0:MINI._devH;
-      const y=isMob?Math.max(12,Math.round((innerHeight-h)/2)):Math.max(16,_devH+14), my=y+padT;
-      const mine=G.spectMode?[]:G.me.tasks.slice(G.me.tIdx);
-      const c=target||ctx;
-      c.save();
-      if(target){
-      /* 面板（战术蓝图风格） */
-      c.fillStyle='rgba(11,15,21,.94)';c.strokeStyle='#4A5B70';c.lineWidth=1.2;
-      c.beginPath();drawCutRect(c,x-6,y-6,w+12,h+12,6);c.fill();c.stroke();
-      c.fillStyle='rgba(196,214,232,.78)';c.font='600 9.5px system-ui';
-      c.textAlign='left';c.textBaseline='middle';
-      /* 终结者时刻：小地图标题带上"你是谁"——身份已经公开，玩家不必再记
-         （这里只标自己的阵营，**不透视别人的位置**：亮身份 ≠ 开全图）。 */
-      const _myCamp=(G.extMode==='control'||G.extMode==='demolition')?(G.me.alien?'红队':'蓝队')
-        :(G.extMode==='escort'?(G.me._isVip?'博士':(G.me.alien?'伏击':'护卫'))
-          :(G.extMode==='boss'?'小队':(G.me.alien?(G.bioMode?'僵尸':'内鬼'):'人类')));
-      c.fillText('战术蓝图'+(G.spectMode?' · 旁观视角':(G.revealAll?(' · 你是'+_myCamp):'')),x,y+3);
-      c.textAlign='right';c.fillStyle='rgba(120,138,158,.75)';
-      c.fillText(M.bounds.w+' × '+M.bounds.h,x+w,y+3);
-      /* 蓝图网格 */
-      c.strokeStyle='rgba(110,145,180,.08)';c.lineWidth=.5;
-      for(let gx=10;gx<M.bounds.w;gx+=10){
-        c.beginPath();c.moveTo(x+gx*k,my);c.lineTo(x+gx*k,my+mh);c.stroke();
+      /* 舱室底面 */
+      for (const r of M.rooms) {
+        o.beginPath();
+        r.poly.forEach((p, i) => { const px = p[0] * k, py = p[1] * k; i ? o.lineTo(px, py) : o.moveTo(px, py); });
+        o.closePath();
+        const lit = G.lit[r.id];
+        o.fillStyle = lit ? 'rgba(56,71,90,.90)' : 'rgba(23,29,39,.94)';
+        o.fill();
+        o.strokeStyle = lit ? 'rgba(120,146,174,.30)' : 'rgba(70,84,102,.24)';
+        o.lineWidth = 0.55; o.stroke();
       }
-      for(let gy=10;gy<M.bounds.h;gy+=10){
-        c.beginPath();c.moveTo(x,my+gy*k);c.lineTo(x+w,my+gy*k);c.stroke();
+      /* 掩体（高/玻璃/低/膝分色） */
+      const _cMetaMap = (M.COVER_META || {}) || {};
+      const _covers = M.cover || [];
+      for (let ci = 0; ci < _covers.length; ci++) {
+        const cv = _covers[ci]; if (!cv) continue;
+        if (cv.walkable) {
+          o.save(); o.setLineDash([2, 2]); o.strokeStyle = 'rgba(240,198,116,.50)'; o.lineWidth = 0.7;
+          o.strokeRect(cv.x * k, cv.y * k, cv.w * k, cv.h * k); o.restore();
+          continue;
+        }
+        const _cm = cv.kind ? _cMetaMap[cv.kind] : null;
+        const tier = (cv.tier === 'high' || cv.tier === 'low' || cv.tier === 'knee' || cv.tier === 'glass')
+          ? cv.tier : ((_cm && _cm.tier) || 'low');
+        o.beginPath();
+        if (Array.isArray(cv.poly) && cv.poly.length >= 3) {
+          for (let pi = 0; pi < cv.poly.length; pi++) {
+            const px = cv.poly[pi][0] * k, py = cv.poly[pi][1] * k;
+            if (pi === 0) o.moveTo(px, py); else o.lineTo(px, py);
+          }
+          o.closePath();
+        } else if (cv.w > 0 && cv.h > 0) o.rect(cv.x * k, cv.y * k, cv.w * k, cv.h * k);
+        else continue;
+        if (tier === 'high') { o.fillStyle = 'rgba(20,28,38,.95)'; o.strokeStyle = 'rgba(176,200,226,.78)'; o.lineWidth = 0.7; }
+        else if (tier === 'glass') { o.fillStyle = 'rgba(72,188,236,.36)'; o.strokeStyle = 'rgba(130,218,252,.88)'; o.lineWidth = 0.65; }
+        else if (tier === 'low') { o.fillStyle = 'rgba(108,132,158,.64)'; o.strokeStyle = 'rgba(182,202,224,.62)'; o.lineWidth = 0.55; }
+        else { o.fillStyle = 'rgba(128,148,170,.32)'; o.strokeStyle = 'rgba(158,178,200,.36)'; o.lineWidth = 0.45; }
+        o.fill(); o.stroke();
       }
-      /* 走廊底面：先画走廊再画舱室底面，墙体统一后置以清晰露出全部通道口 */
-      for(const cor of M.corridors){
-        const cw=cor.w||CW;
-        c.strokeStyle=G.corrLit?'rgba(56,70,88,.82)':'rgba(24,30,40,.88)';
-        c.lineWidth=Math.max(3,cw*k*.94);c.lineCap='butt';c.lineJoin='round';
-        c.beginPath();cor.pts.forEach((p,i)=>i?c.lineTo(x+p[0]*k,my+p[1]*k):c.moveTo(x+p[0]*k,my+p[1]*k));c.stroke();
-        c.strokeStyle=G.corrLit?'rgba(150,174,198,.26)':'rgba(90,104,120,.18)';
-        c.lineWidth=.8;
-        c.beginPath();cor.pts.forEach((p,i)=>i?c.lineTo(x+p[0]*k,my+p[1]*k):c.moveTo(x+p[0]*k,my+p[1]*k));c.stroke();
+      /* 结构墙与斜墙 */
+      o.strokeStyle = 'rgba(218,232,246,.90)';
+      o.lineWidth = Math.max(1.05, k * 0.40); o.lineCap = 'round';
+      o.beginPath();
+      const _walls = M.walls || [];
+      for (let wi = 0; wi < _walls.length; wi++) { const sg = _walls[wi]; if (!sg || !sg[0] || !sg[1]) continue; o.moveTo(sg[0][0] * k, sg[0][1] * k); o.lineTo(sg[1][0] * k, sg[1][1] * k); }
+      const _swalls = M.slantedWalls || [];
+      for (let si = 0; si < _swalls.length; si++) { const sw = _swalls[si]; if (!sw || !sw[0] || !sw[1]) continue; o.moveTo(sw[0][0] * k, sw[0][1] * k); o.lineTo(sw[1][0] * k, sw[1][1] * k); }
+      o.stroke();
+      /* 房间短名 */
+      const SHORT = { bridge:(M.id === 'map2' ? '主控' : '会议室'), warehouse:'仓库', ecosys:'生态', engine:'引擎', power:'配电', transit:'食堂', cam:'监控', med:'医疗', armory:'军械', fun:'娱乐', airlock:'气闸' };
+      for (const r of M.rooms) {
+        const lit = G.lit[r.id];
+        const lx = (r.label ? r.label[0] : r.rect[0] + r.rect[2] / 2) * k;
+        const ly = (r.label ? r.label[1] : r.rect[1] + r.rect[3] / 2) * k;
+        const nm = SHORT[r.id] || r.name;
+        o.font = '600 ' + Math.max(7.5, Math.round(k * 2.1)) + 'px system-ui';
+        o.textAlign = 'center'; o.textBaseline = 'middle'; o.lineJoin = 'round';
+        o.strokeStyle = 'rgba(8,12,18,.92)'; o.lineWidth = 2.0; o.strokeText(nm, lx, ly);
+        o.fillStyle = lit ? 'rgba(232,241,250,.92)' : 'rgba(154,170,188,.78)';
+        o.fillText(nm, lx, ly);
       }
-      /* 1. 舱室底面（高对比深战术底色，突出掩体/墙口/敌我标记） */
-      for(const r of M.rooms){
-        c.beginPath();
-        r.poly.forEach((p,i)=>{const px=x+p[0]*k,py=my+p[1]*k; i?c.lineTo(px,py):c.moveTo(px,py);});
-        c.closePath();
-        const lit=G.lit[r.id];
-        c.fillStyle=lit?'rgba(56,71,90,.88)':'rgba(23,29,39,.92)';
-        c.fill();
-        c.strokeStyle=lit?'rgba(120,146,174,.28)':'rgba(70,84,102,.22)';
-        c.lineWidth=.6;
-        c.stroke();
+      /* 管道 / 静态设施 / 经典模式任务点 */
+      for (const q of (M.pipes || [])) {
+        o.save(); o.translate(q.x * k, q.y * k); o.rotate(Math.PI / 4);
+        o.fillStyle = '#B9A3FF'; o.strokeStyle = '#141124'; o.lineWidth = 0.8;
+        o.fillRect(-1.7, -1.7, 3.4, 3.4); o.strokeRect(-1.7, -1.7, 3.4, 3.4); o.restore();
       }
-      /* 2. FPS 战术掩体几何层（支持 poly 多边形与高/低/膝/玻璃四档分色） */
-      const _cMetaMap=(M.COVER_META||(global.SKMapData&&global.SKMapData.COVER_META))||{};
-      const _covers=M.cover||[];
-      for(let ci=0;ci<_covers.length;ci++){
-        const cv=_covers[ci];
-        if(!cv)continue;
-        if(cv.walkable){
-          if(cv.w>0&&cv.h>0){
-            c.save();c.setLineDash([2,2]);
-            c.strokeStyle='rgba(240,198,116,.50)';c.lineWidth=.8;
-            c.strokeRect(x+cv.x*k,my+cv.y*k,cv.w*k,cv.h*k);
-            c.restore();
+      for (const f of (M.facility || [])) {
+        if (f.kind === 'medbot' || f.kind === 'secbot') continue;
+        o.fillStyle = f.kind === 'breaker' ? '#D4A862' : '#8FA86B';
+        o.beginPath(); o.arc(f.x * k, f.y * k, 1.5, 0, 7); o.fill();
+      }
+      if (!G.extMode && !G.brawlMode && !G.bioMode) {
+        for (const p of (M.points || [])) {
+          const idx = M.points.indexOf(p), isMine = mine.indexOf(idx) >= 0;
+          const hard = p.kind === 'hard';
+          if (!isMine) { o.fillStyle = hard ? 'rgba(224,87,79,.34)' : 'rgba(77,143,209,.34)'; o.beginPath(); o.arc(p.x * k, p.y * k, 1.0, 0, 7); o.fill(); continue; }
+          o.fillStyle = hard ? '#E0574F' : '#5AA7EE'; o.beginPath(); o.arc(p.x * k, p.y * k, 1.8, 0, 7); o.fill();
+          o.strokeStyle = 'rgba(255,255,255,.85)'; o.lineWidth = 0.7; o.beginPath(); o.arc(p.x * k, p.y * k, 2.6, 0, 7); o.stroke();
+        }
+      }
+    }
+    function drawMini(dtArg) {
+      const isMob = document.documentElement.dataset.mobile === '1';
+      if (isMob && document.documentElement.dataset.mapOpen !== '1') return;
+      const T = performance.now() / 1000;
+      /* 面板尺寸：桌面 220×约209（头 22 + 1/4 视野 165 + 脚 22），移动端展开态等比适配 */
+      const RW = isMob ? Math.min(240, Math.max(200, Math.round(innerWidth - 24))) : 220;
+      const mh = Math.round(RW * M.bounds.h / M.bounds.w);
+      const headH = 22, footH = 22;
+      const totalH = headH + mh + footH;
+      if (!isMob && typeof document !== 'undefined' && (T - MINI._devTs > 0.8 || !MINI._devEl)) {
+        MINI._devTs = T;
+        MINI._devEl = MINI._devEl && MINI._devEl.isConnected ? MINI._devEl : document.getElementById('dev');
+        MINI._devH = (MINI._devEl && !MINI._devEl.classList.contains('hide')) ? (MINI._devEl.offsetHeight || 0) : 0;
+      }
+      const _devH = isMob ? 0 : MINI._devH;
+      const px0 = isMob ? Math.round((innerWidth - RW) / 2) : (innerWidth - RW - 16);
+      const py0 = isMob ? Math.max(12, Math.round((innerHeight - totalH) / 2)) : Math.max(14, _devH + 12);
+      const vx = px0, vy = py0 + headH, vw = RW, vh = mh;
+      const mine = G.spectMode ? [] : G.me.tasks.slice(G.me.tIdx);
+      const focus = camFocus() || { x: 0, y: 0 };
+      const fx = focus.x || 0, fy = focus.y || 0;
+      /* 仅平滑箭头朝向：位移速度 >0.15 格/秒时指向移动方向，静止保持；地图层只平移不旋转 */
+      let dt = (dtArg != null && dtArg > 0) ? dtArg : 0.016;
+      if (_radarPrev.t != null) dt = Math.min(0.1, Math.max(0.001, T - _radarPrev.t));
+      if (_radarPrev.x != null) {
+        const dx = fx - _radarPrev.x, dy = fy - _radarPrev.y;
+        const moved = Math.hypot(dx, dy);
+        const vxw = dx / dt, vyw = dy / dt;
+        if (moved < 4 && Math.hypot(vxw, vyw) > 0.15) {
+          const target = Math.atan2(vyw, vxw);
+          let diff = target - _radarHeading;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          _radarHeading += diff * Math.min(1, 10 * dt);
+        }
+      }
+      _radarPrev.x = fx; _radarPrev.y = fy; _radarPrev.t = T;
+      /* 局部比例尺 = 全图宽适配的 2 倍：视口正好覆盖世界 52×39 格（面积 1/4），保持原尺寸 */
+      const kLocal = (RW * 2) / M.bounds.w;
+      const kk = kLocal;
+      const cx = px0 + RW / 2, cy = vy + mh / 2;
+
+      /* 预渲染缓存（2× 局部比例尺）：仅地图/灯光/模式/任务/尺寸变化时重建 */
+      const key = [M.id || 'map1', RW, mh, dpr, G.extMode || '', G.brawlMode ? 1 : 0, G.bioMode ? 1 : 0, G.revealAll ? 1 : 0, G.corrLit ? 1 : 0,
+        M.rooms.map(r => G.lit[r.id] ? 1 : 0).join(''), G.spectMode ? 1 : 0, mine.join(',')].join('|');
+      if (MINI.key !== key || !MINI.c || MINI._mapId !== M.id) {
+        const cc = document.createElement('canvas');
+        const cw = Math.max(1, Math.ceil(M.bounds.w * kLocal)), ch = Math.max(1, Math.ceil(M.bounds.h * kLocal));
+        cc.width = Math.ceil(cw * dpr); cc.height = Math.ceil(ch * dpr);
+        const o = cc.getContext('2d');
+        o.setTransform(dpr, 0, 0, dpr, 0, 0);
+        paintRadarMap(o, M, G, mine, kLocal);
+        MINI.key = key; MINI.c = cc; MINI.w = cw; MINI.h = ch; MINI._mapId = M.id;
+      }
+
+      ctx.save();
+      /* 面板外框（切角战术框） */
+      ctx.fillStyle = 'rgba(10,14,20,.94)'; ctx.strokeStyle = '#4A5B70'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); drawCutRect(ctx, px0 - 6, py0 - 4, RW + 12, totalH + 8, 6); ctx.fill(); ctx.stroke();
+      /* 标题行 */
+      ctx.fillStyle = 'rgba(196,214,232,.82)'; ctx.font = '600 9.5px system-ui';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const _myCamp = (G.extMode === 'control' || G.extMode === 'demolition') ? (G.me.alien ? '红队' : '蓝队')
+        : (G.extMode === 'escort' ? (G.me._isVip ? '博士' : (G.me.alien ? '伏击' : '护卫'))
+          : (G.extMode === 'boss' ? '小队' : (G.me.alien ? (G.bioMode ? '僵尸' : '内鬼') : '人类')));
+      ctx.fillText('战术雷达' + (G.spectMode ? ' · 旁观' : (G.revealAll ? (' · ' + _myCamp) : '')), px0, py0 + 8);
+      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(120,138,158,.8)';
+      ctx.fillText(Math.round(M.bounds.w / 2) + ' × ' + Math.round(M.bounds.h / 2) + ' 格', px0 + RW, py0 + 8);
+
+      /* 雷达视口裁剪（切角矩形） */
+      ctx.save();
+      ctx.beginPath(); drawCutRect(ctx, vx, vy, vw, vh, 5); ctx.clip();
+      ctx.fillStyle = 'rgba(7,11,17,.94)'; ctx.fillRect(vx, vy, vw, vh);
+
+      /* 北向上地图层：以玩家为中心平移（不旋转），保持 1/4 视野尺寸 */
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.drawImage(MINI.c, -fx * kk, -fy * kk, M.bounds.w * kk, M.bounds.h * kk);
+      /* 动态标记（相对玩家的世界偏移，屏幕北向上） */
+      for (const f of (M.facility || [])) {
+        if (f.kind !== 'medbot' && f.kind !== 'secbot') continue;
+        const bp = botPos(f.kind);
+        const dead = (f.kind === 'medbot' ? !!G.medbotDead : !!G.secbotDead);
+        let col;
+        if (G.extMode === 'escort' && !dead) {
+          const isMeAmb = !!(!G.spectMode && G.me && G.me.alien);
+          col = isMeAmb ? '#F87171' : '#60A5FA';
+        } else col = dead ? 'rgba(148,163,184,.45)' : '#8FA86B';
+        const wx = bp ? bp.x : f.x, wy = bp ? bp.y : f.y;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc((wx - fx) * kk, (wy - fy) * kk, G.extMode === 'escort' ? 2.1 : 1.7, 0, 7); ctx.fill();
+      }
+      if (!G.spectMode && G.me.qualPending > 0) {
+        const q = roundTableClaimSpot();
+        if (q) {
+          const pu = 0.45 + 0.35 * (0.5 + 0.5 * Math.sin(T * 5));
+          const qx = (q.x - fx) * kk, qy = (q.y - fy) * kk;
+          ctx.strokeStyle = 'rgba(240,198,116,' + pu.toFixed(2) + ')'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.arc(qx, qy, 3.2 + 1.1 * Math.sin(T * 5), 0, 7); ctx.stroke();
+          ctx.fillStyle = '#F0C674'; ctx.beginPath(); ctx.arc(qx, qy, 1.6, 0, 7); ctx.fill();
+        }
+      }
+      for (const dm of (G.dmg || [])) {
+        const pu = 0.55 + 0.35 * (0.5 + 0.5 * Math.sin(T * 6));
+        const dx0 = (dm.x - fx) * kk, dy0 = (dm.y - fy) * kk;
+        ctx.fillStyle = 'rgba(255,90,78,' + pu.toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(dx0, dy0, 2.2, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,190,180,.9)'; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.arc(dx0, dy0, 3.3, 0, 7); ctx.stroke();
+      }
+      if ((G.dev || G.terminator || G.brawlMode || G.extMode || (!G.spectMode && lastAlienEvo(G.me))) && !G.designMode) {
+        const fogStrict = !!(((G.brawlMode && G.brawlFog) || (G.extMode && G.extVis >= 1)) && !G.dev && !G.spectMode);
+        for (const a of G.agents) {
+          if (a === G.me) continue;
+          const isHero = !!((G.bioMode && a._brawlUlt) || (G.extMode === 'escort' && a._isVip)) && a.alive && !a.downed;
+          const iff = iffOf(a);
+          const isAlly = !!(iff && iff.kind === 'ally');
+          if (fogStrict && !isHero && !isAlly && !canSee(a)) continue;
+          if (!G.dev && (!a.alive || a.downed)) continue;
+          const bp = bodyPos(a);
+          const wx = bp ? bp[0] : a.x, wy = bp ? bp[1] : a.y;
+          const mx = (wx - fx) * kk, my2 = (wy - fy) * kk;
+          if (isHero) {
+            const hp = 0.5 + 0.4 * Math.sin(T * 6);
+            ctx.strokeStyle = 'rgba(240,198,116,' + hp.toFixed(2) + ')'; ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.arc(mx, my2, 3.8, 0, 7); ctx.stroke();
+          }
+          const rDot = isHero ? 2.5 : ((G.brawlMode || G.extMode) ? 2.2 : 1.6);
+          ctx.fillStyle = isHero ? '#E0B66E' : (!a.alive ? 'rgba(154,166,180,.65)'
+            : (iff ? (iff.kind === 'foe' ? '#FF5252' : (iff.kind === 'ally' ? '#4DA3FF' : '#E0B66E')) : (a.alien ? '#E0574F' : '#DDE3EC')));
+          ctx.strokeStyle = 'rgba(8,12,18,.88)'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.arc(mx, my2, rDot, 0, 7); ctx.fill(); ctx.stroke();
+        }
+      }
+      /* 房间短名：地图不旋转，直接水平绘制 */
+      const SHORT = { bridge:(M.id === 'map2' ? '主控' : '会议室'), warehouse:'仓库', ecosys:'生态', engine:'引擎', power:'配电', transit:'食堂', cam:'监控', med:'医疗', armory:'军械', fun:'娱乐', airlock:'气闸' };
+      for (const r of M.rooms) {
+        const lx0 = r.label ? r.label[0] : r.rect[0] + r.rect[2] / 2;
+        const ly0 = r.label ? r.label[1] : r.rect[1] + r.rect[3] / 2;
+        const lx = (lx0 - fx) * kk, ly = (ly0 - fy) * kk;
+        if (Math.abs(lx) > RW * 0.75 || Math.abs(ly) > mh * 0.95) continue;
+        ctx.font = '600 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(8,12,18,.94)'; ctx.lineWidth = 2.0; ctx.strokeText(SHORT[r.id] || r.name, lx, ly);
+        ctx.fillStyle = G.lit[r.id] ? 'rgba(232,241,250,.92)' : 'rgba(154,170,188,.76)';
+        ctx.fillText(SHORT[r.id] || r.name, lx, ly);
+      }
+      ctx.restore();  /* 结束地图层 */
+
+      /* ---- 视口叠加层：中心箭头、瞄准视锥、边缘指向三角、指北针（屏幕坐标，北向上） ---- */
+      let facing = _radarHeading;
+      if (!G.spectMode && G.me && G.me.alive && Number.isFinite(G.me.ang)) facing = G.me.ang;
+      /* 瞄准视锥：地图北向上，世界角直接对应画布角（箭头朝上几何需 -PI/2 偏移） */
+      if (!G.spectMode && G.me && G.me.alive && Number.isFinite(G.me.ang)) {
+        const coneR = Math.max(30, Math.min(vw, vh) * 0.40), halfFov = 0.46;
+        const cg = ctx.createRadialGradient(cx, cy, 1.5, cx, cy, coneR);
+        cg.addColorStop(0, 'rgba(240,198,116,.44)');
+        cg.addColorStop(1, 'rgba(240,198,116,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, coneR, facing - halfFov, facing + halfFov); ctx.closePath(); ctx.fill();
+      }
+      /* 超界目标边缘指引三角：热点 / 任务点 / C4 / VIP / 故障 */
+      const targets = [];
+      if (G.extMode === 'control' && G.modeState && Array.isArray(G.modeState.points) && G.modeState.points.length) {
+        const hot = G.modeState.points[G.modeState.hotIdx || 0];
+        if (hot) {
+          const hcol = hot.contested ? '#F0C674' : (hot.controller === 'human' ? '#5AA7FF' : (hot.controller === 'alien' ? '#FF5252' : '#E0B66E'));
+          targets.push({ rx: (hot.x - fx) * kk, ry: (hot.y - fy) * kk, color: hcol, always: true });
+        }
+      }
+      if (G.modeState && G.modeState.bomb && G.modeState.bomb.x != null) {
+        targets.push({ rx: (G.modeState.bomb.x - fx) * kk, ry: (G.modeState.bomb.y - fy) * kk, color: '#FF5252' });
+      }
+      for (const a of (G.agents || [])) {
+        if (a && a._isVip && a.alive && !a.downed) {
+          targets.push({ rx: (a.x - fx) * kk, ry: (a.y - fy) * kk, color: '#F0C674' });
+        }
+      }
+      if (!G.spectMode && G.me && !G.extMode && !G.brawlMode && !G.bioMode) {
+        for (const idx of mine) {
+          const p = M.points[idx]; if (!p) continue;
+          targets.push({ rx: (p.x - fx) * kk, ry: (p.y - fy) * kk, color: p.kind === 'hard' ? '#E0574F' : '#5AA7EE' });
+        }
+      }
+      for (const dm of (G.dmg || [])) {
+        targets.push({ rx: (dm.x - fx) * kk, ry: (dm.y - fy) * kk, color: '#FF6B61' });
+      }
+      const hwIn = vw / 2 - 11, hhIn = vh / 2 - 11;
+      for (const tg of targets) {
+        const rx = tg.rx, ry = tg.ry;
+        const inside = Math.abs(rx) <= hwIn && Math.abs(ry) <= hhIn;
+        if (inside) {
+          if (tg.always) {
+            ctx.fillStyle = tg.color; ctx.strokeStyle = 'rgba(8,12,18,.9)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(cx + rx, cy + ry, 4.0, 0, 7); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx + rx, cy + ry, 7.0, 0, 7); ctx.strokeStyle = tg.color; ctx.lineWidth = 1.2; ctx.stroke();
           }
           continue;
         }
-        const _cm=cv.kind?_cMetaMap[cv.kind]:null;
-        const tier=(cv.tier==='high'||cv.tier==='low'||cv.tier==='knee'||cv.tier==='glass')
-          ?cv.tier:((_cm&&_cm.tier)||'low');
-        c.beginPath();
-        if(Array.isArray(cv.poly)&&cv.poly.length>=3){
-          for(let pi=0;pi<cv.poly.length;pi++){
-            const px=x+cv.poly[pi][0]*k, py=my+cv.poly[pi][1]*k;
-            if(pi===0)c.moveTo(px,py); else c.lineTo(px,py);
-          }
-          c.closePath();
-        }else if(cv.w>0&&cv.h>0){
-          c.rect(x+cv.x*k,my+cv.y*k,cv.w*k,cv.h*k);
-        }else continue;
-        if(tier==='high'){
-          c.fillStyle='rgba(20,28,38,.94)';
-          c.strokeStyle='rgba(176,200,226,.78)';
-          c.lineWidth=.85;
-        }else if(tier==='glass'){
-          c.fillStyle='rgba(72,188,236,.36)';
-          c.strokeStyle='rgba(130,218,252,.88)';
-          c.lineWidth=.8;
-        }else if(tier==='low'){
-          c.fillStyle='rgba(108,132,158,.64)';
-          c.strokeStyle='rgba(182,202,224,.62)';
-          c.lineWidth=.65;
-        }else{
-          c.fillStyle='rgba(128,148,170,.32)';
-          c.strokeStyle='rgba(158,178,200,.36)';
-          c.lineWidth=.5;
-        }
-        c.fill();
-        c.stroke();
+        const ax = Math.abs(rx) < 1e-6 ? 1e-6 : Math.abs(rx), ay = Math.abs(ry) < 1e-6 ? 1e-6 : Math.abs(ry);
+        const sc = Math.min(hwIn / ax, hhIn / ay);
+        const ex = cx + rx * sc, ey = cy + ry * sc;
+        const ang = Math.atan2(ry, rx);
+        ctx.save();
+        ctx.translate(ex, ey); ctx.rotate(ang);
+        ctx.fillStyle = tg.color; ctx.strokeStyle = 'rgba(8,12,18,.9)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(8.5, 0); ctx.lineTo(-4.5, -4.6); ctx.lineTo(-4.5, 4.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
       }
-      /* 3. 真实结构墙体与斜墙（天然留出所有门洞/通道豁口，FPS 平面图清晰可读） */
-      c.strokeStyle='rgba(218,232,246,.90)';
-      c.lineWidth=Math.max(1.25,k*0.42);
-      c.lineCap='round';
-      c.beginPath();
-      const _walls=M.walls||[];
-      for(let wi=0;wi<_walls.length;wi++){
-        const sg=_walls[wi];
-        if(!sg||!sg[0]||!sg[1])continue;
-        c.moveTo(x+sg[0][0]*k,my+sg[0][1]*k);
-        c.lineTo(x+sg[1][0]*k,my+sg[1][1]*k);
+      /* 固定指北标：地图北向上，恒在视口右上角 */
+      {
+        const pxN = vx + vw - 14, pyN = vy + 14;
+        ctx.fillStyle = 'rgba(9,13,19,.88)'; ctx.strokeStyle = 'rgba(196,214,232,.8)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(pxN, pyN, 8, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#E0B66E'; ctx.font = '700 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('N', pxN, pyN + 0.5);
       }
-      const _swalls=M.slantedWalls||[];
-      for(let si=0;si<_swalls.length;si++){
-        const sw=_swalls[si];
-        if(!sw||!sw[0]||!sw[1])continue;
-        c.moveTo(x+sw[0][0]*k,my+sw[0][1]*k);
-        c.lineTo(x+sw[1][0]*k,my+sw[1][1]*k);
-      }
-      c.stroke();
-      /* 4. 房间短名（置顶绘制于掩体之上，深色描边确保清晰） */
-      const SHORT={
-        bridge:(M.id==='map2'?'主控':'会议室'),
-        warehouse:'仓库',ecosys:'生态',engine:'引擎',power:'配电',
-        transit:'食堂',cam:'监控',med:'医疗',armory:'军械',fun:'娱乐',airlock:'气闸'
-      };
-      for(const r of M.rooms){
-        const lit=G.lit[r.id];
-        const lx=x+(r.label?r.label[0]:r.rect[0]+r.rect[2]/2)*k;
-        const ly=my+(r.label?r.label[1]:r.rect[1]+r.rect[3]/2)*k;
-        const nm=SHORT[r.id]||r.name;
-        c.font='600 '+Math.max(7.5,Math.round(k*2.45))+'px system-ui';
-        c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
-        c.strokeStyle='rgba(8,12,18,.92)';
-        c.lineWidth=2.1;c.strokeText(nm,lx,ly);
-        c.fillStyle=lit?'rgba(232,241,250,.92)':'rgba(154,170,188,.78)';
-        c.fillText(nm,lx,ly);
-      }
-      /* 5. 管道 / 静态设施 / 经典模式任务点 */
-      for(const q of M.pipes){
-        c.save();c.translate(x+q.x*k,my+q.y*k);c.rotate(Math.PI/4);
-        c.fillStyle='#B9A3FF';c.strokeStyle='#141124';c.lineWidth=1;
-        c.fillRect(-2.1,-2.1,4.2,4.2);c.strokeRect(-2.1,-2.1,4.2,4.2);c.restore();
-      }
-      for(const f of M.facility){
-        if(f.kind==='medbot'||f.kind==='secbot')continue;
-        c.fillStyle=f.kind==='breaker'?'#D4A862':'#8FA86B';
-        c.beginPath();c.arc(x+f.x*k,my+f.y*k,1.8,0,7);c.fill();
-      }
-      if(!G.extMode&&!G.brawlMode&&!G.bioMode){
-        for(const p of M.points){
-          const idx=M.points.indexOf(p), isMine=mine.indexOf(idx)>=0;
-          const hard=p.kind==='hard';
-          if(!isMine){
-            c.fillStyle=hard?'rgba(224,87,79,.28)':'rgba(77,143,209,.28)';
-            c.beginPath();c.arc(x+p.x*k,my+p.y*k,1.1,0,7);c.fill();
-            continue;
-          }
-          c.fillStyle=hard?'#E0574F':'#5AA7EE';
-          c.beginPath();c.arc(x+p.x*k,my+p.y*k,2.0,0,7);c.fill();
-          c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=.8;
-          c.beginPath();c.arc(x+p.x*k,my+p.y*k,2.9,0,7);c.stroke();
-        }
-      }
-      c.restore();return;
-      }
-      /* 每帧只贴缓存；key 变了才重建（地图切换 / 模式 / 灯光三态 / 自身任务 / 窗口尺寸 / dpr） */
-      const key=[M.id||'map1',w,dpr,G.extMode||'',G.brawlMode?1:0,G.bioMode?1:0,G.revealAll?1:0,G.corrLit?1:0,M.rooms.map(r=>G.lit[r.id]?1:0).join(''),G.spectMode?1:0,mine.join(',')].join('|');
-      if(MINI.key!==key||!MINI.c){
-        const cc=document.createElement('canvas'),cw=w+12,ch=h+12;
-        cc.width=Math.ceil(cw*dpr);cc.height=Math.ceil(ch*dpr);
-        const o=cc.getContext('2d');
-        o.setTransform(dpr,0,0,dpr,-(x-6)*dpr,-(y-6)*dpr);
-        drawMini(o);
-        MINI.key=key;MINI.c=cc;MINI.w=cw;MINI.h=ch;
-      }
-      ctx.drawImage(MINI.c,x-6,y-6,MINI.w,MINI.h);
-      /* 机器人巡逻位：坐标每帧变，不能进静态缓存 */
-      for(const f of M.facility){
-        if(f.kind!=='medbot'&&f.kind!=='secbot')continue;
-        const bp=botPos(f.kind);
-        const dead=(f.kind==='medbot'?!!G.medbotDead:!!G.secbotDead);
-        if(G.extMode==='escort'&&!dead){
-          const isMeAmb=!!(!G.spectMode&&G.me&&G.me.alien);
-          ctx.fillStyle=isMeAmb?'#F87171':'#60A5FA';
-        }else{
-          ctx.fillStyle=dead?'rgba(148,163,184,.45)':'#8FA86B';
-        }
-        ctx.beginPath();ctx.arc(x+(bp?bp.x:f.x)*k,my+(bp?bp.y:f.y)*k,G.extMode==='escort'?2.2:1.8,0,7);ctx.fill();
-      }
-      /* 待领申请单：小地图上给圆桌一个金色脉冲，跑图时不用找 */
-      if(!G.spectMode&&G.me.qualPending>0){
-        const q=roundTableClaimSpot();
-        if(q){
-          const pu=0.45+0.35*(0.5+0.5*Math.sin(T*5));
-          ctx.strokeStyle='rgba(240,198,116,'+pu.toFixed(2)+')';ctx.lineWidth=1.2;
-          ctx.beginPath();ctx.arc(x+q.x*k,my+q.y*k,3.4+1.2*Math.sin(T*5),0,7);ctx.stroke();
-          ctx.fillStyle='#F0C674';
-          ctx.beginPath();ctx.arc(x+q.x*k,my+q.y*k,1.7,0,7);ctx.fill();
-        }
-      }
-      /* 故障：小地图上也给红点，跑图时不用记房间 */
-      for(const dm of G.dmg){
-        const pu=0.55+0.35*(0.5+0.5*Math.sin(T*6));
-        ctx.fillStyle='rgba(255,90,78,'+pu.toFixed(2)+')';
-        ctx.beginPath();ctx.arc(x+dm.x*k,my+dm.y*k,2.4,0,7);ctx.fill();
-        ctx.strokeStyle='rgba(255,190,180,.9)';ctx.lineWidth=.8;
-        ctx.beginPath();ctx.arc(x+dm.x*k,my+dm.y*k,3.6,0,7);ctx.stroke();
-      }
-      /* DEV / 终结者时刻 / 人鬼大战 / 写实战术模式 / 经典局最后一名异形小地图敌我点位 */
-      if((G.dev||G.terminator||G.brawlMode||G.extMode||(!G.spectMode&&lastAlienEvo(G.me)))&&!G.designMode){
-        const fogStrict=!!(((G.brawlMode&&G.brawlFog)||(G.extMode&&G.extVis>=1))&&!G.dev&&!G.spectMode);
-        for(const a of G.agents){
-          if(a===G.me)continue;
-          const isHero=!!((G.bioMode&&a._brawlUlt)||(G.extMode==='escort'&&a._isVip))&&a.alive&&!a.downed;
-          const iff=iffOf(a);
-          const isAlly=!!(iff&&iff.kind==='ally');
-          if(fogStrict&&!isHero&&!isAlly&&!canSee(a))continue;
-          if(!G.dev&&(!a.alive||a.downed))continue;
-          const bp=bodyPos(a);
-          const mx=x+(bp?bp[0]:a.x)*k, my2=my+(bp?bp[1]:a.y)*k;
-          if(isHero){
-            const hp=0.5+0.4*Math.sin(T*6);
-            ctx.strokeStyle='rgba(240,198,116,'+hp.toFixed(2)+')';ctx.lineWidth=1.2;
-            ctx.beginPath();ctx.arc(mx,my2,4.2,0,7);ctx.stroke();
-          }
-          const rDot=isHero?2.8:((G.brawlMode||G.extMode)?2.4:1.8);
-          ctx.fillStyle=isHero?'#E0B66E':(!a.alive?'rgba(154,166,180,.65)'
-            :(iff?(iff.kind==='foe'?'#FF5252':(iff.kind==='ally'?'#4DA3FF':'#E0B66E')):(a.alien?'#E0574F':'#DDE3EC')));
-          ctx.strokeStyle='rgba(8,12,18,.88)';ctx.lineWidth=.9;
-          ctx.beginPath();ctx.arc(mx,my2,rDot,0,7);ctx.fill();ctx.stroke();
-        }
-      }
-      /* 扩展模式小地图叠加层（撤离点 / 应急电闸 / 毒圈 / VIP路线 / 热点归属） */
-      if(G.extMode&&global.SKModes){
-        const _mMini=global.SKModes.get(G.extMode);
-        if(_mMini&&_mMini.drawMiniOverlay){
-          try{
-            ctx.save();
-            ctx.beginPath();ctx.rect(x-4,my-2,w+8,mh+4);ctx.clip();
-            _mMini.drawMiniOverlay({G,M,ctx,x,y:my,k,w,mh,roomNameById},T);
-            ctx.restore();
-          }catch(_){}
-        }
-      }
-      /* 自己 / 旁观相机：朝向视锥 + 金色脉冲 */
-      const focus=camFocus();
-      const myx=x+focus.x*k, myy=my+focus.y*k;
-      if(!G.spectMode&&G.me&&G.me.alive&&Number.isFinite(G.me.ang)){
-        const ang=G.me.ang, coneR=13, halfFov=0.46;
-        const cg=ctx.createRadialGradient(myx,myy,1.5,myx,myy,coneR);
-        cg.addColorStop(0,'rgba(240,198,116,.44)');
-        cg.addColorStop(1,'rgba(240,198,116,0)');
-        ctx.fillStyle=cg;
-        ctx.beginPath();ctx.moveTo(myx,myy);
-        ctx.arc(myx,myy,coneR,ang-halfFov,ang+halfFov);
-        ctx.closePath();ctx.fill();
-      }
-      const pulse=0.45+0.3*(0.5+0.5*Math.sin(T*4.2));
-      ctx.strokeStyle='rgba(240,198,116,'+pulse.toFixed(2)+')';ctx.lineWidth=1;
-      ctx.beginPath();ctx.arc(myx,myy,5.4,0,7);ctx.stroke();
-      ctx.fillStyle=G.spectMode?'#9AA6B4':(G.me.alive?'#F0C674':'#9AA6B4');
-      ctx.strokeStyle='rgba(8,12,18,.92)';ctx.lineWidth=1;
-      ctx.beginPath();ctx.arc(myx,myy,2.7,0,7);ctx.fill();ctx.stroke();
-      /* 图例（按模式与地图自动适配，Map 2 零管道不显示管道项） */
-      const ly=y+h-7;
-      ctx.font='500 8.5px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';
-      let lx=x;
-      const dot=(col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx,ly,2,0,7);ctx.fill();lx+=6;};
-      const box=(fill,stroke)=>{ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=.8;ctx.fillRect(lx-2,ly-2.5,5,5);ctx.strokeRect(lx-2,ly-2.5,5,5);lx+=6.5;};
-      const label=(t)=>{ctx.fillStyle='rgba(176,192,210,.9)';ctx.fillText(t,lx,ly);lx+=ctx.measureText(t).width+9;};
-      if(G.extMode||G.brawlMode||G.bioMode){
-        box('rgba(20,28,38,.95)','rgba(176,200,226,.85)');label('高掩体');
-        box('rgba(108,132,158,.72)','rgba(182,202,224,.7)');label('半掩体');
-        box('rgba(72,188,236,.42)','rgba(130,218,252,.9)');label('玻璃');
-      }else{
-        dot('#E0574F');label('高难 2分');
-        dot('#5AA7EE');label('普通 1分');
-        if(M.pipes&&M.pipes.length){
-          ctx.save();ctx.translate(lx,ly);ctx.rotate(Math.PI/4);ctx.fillStyle='#A896FF';ctx.fillRect(-1.6,-1.6,3.2,3.2);ctx.restore();
-          lx+=6;ctx.fillStyle='rgba(176,192,210,.9)';ctx.fillText('管道',lx,ly);
-        }else{
-          box('rgba(20,28,38,.95)','rgba(176,200,226,.85)');label('掩体');
-        }
-      }
+      /* 中心固定金色方向箭头：仅箭头随朝向旋转，地图不动 */
+      const pulse = 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(T * 4.2));
+      ctx.strokeStyle = 'rgba(240,198,116,' + pulse.toFixed(2) + ')'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, 12.5, 0, 7); ctx.stroke();
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(facing + Math.PI / 2);    /* 箭头几何默认朝上，转为世界朝向 */
+      ctx.fillStyle = G.spectMode ? '#9AA6B4' : (G.me.alive ? '#F0C674' : '#9AA6B4');
+      ctx.strokeStyle = 'rgba(8,12,18,.94)'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -10.5); ctx.lineTo(-6.8, 7.2); ctx.lineTo(0, 3.6); ctx.lineTo(6.8, 7.2); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.restore();  /* 结束雷达视口裁剪 */
+
+      /* 脚注图例 */
+      ctx.fillStyle = 'rgba(120,138,158,.82)'; ctx.font = '500 8.5px system-ui';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('▲ 箭头随朝向旋转 · 地图不旋转', px0 + 2, vy + vh + footH * 0.5 + 1);
+      ctx.textAlign = 'right';
+      ctx.fillText('1/4 视图', px0 + RW, vy + vh + footH * 0.5 + 1);
       ctx.restore();
     }
 

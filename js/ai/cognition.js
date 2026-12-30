@@ -588,6 +588,30 @@
       }
       return false;
     }
+    /* 通用门洞契约：G.doors 中存在连接同两间房且处于开启（open>0.35）的门。
+       仅认显式携带两端房号的门对象（a/b、roomId+otherRoomId、room+otherRoom 等）；
+       走廊门（roomId + 走廊 id，无 otherRoomId）不在此列，Map 1 行为保持原样。 */
+    function _doorRoomPair(d){
+      if(!d)return null;
+      var a=(d.a!=null)?d.a:(d.roomA!=null?d.roomA:(d.from!=null?d.from:(d.roomId!=null?d.roomId:d.room)));
+      var b=(d.b!=null)?d.b:(d.roomB!=null?d.roomB:(d.to!=null?d.to:(d.otherRoomId!=null?d.otherRoomId:d.otherRoom)));
+      if(Array.isArray(d.rooms)&&d.rooms.length>=2){a=d.rooms[0];b=d.rooms[1];}
+      if(a==null||b==null)return null;
+      return {a:a,b:b};
+    }
+    function openDoorJoinsRooms(aId,bId){
+      const G=getG();
+      const ds=G&&G.doors;
+      if(!Array.isArray(ds)||!aId||!bId||aId===bId)return false;
+      for(let i=0;i<ds.length;i++){
+        const d=ds[i];
+        if(!d||!(d.open>0.35))continue;
+        const pr=_doorRoomPair(d);
+        if(!pr)continue;
+        if((pr.a===aId&&pr.b===bId)||(pr.a===bId&&pr.b===aId))return true;
+      }
+      return false;
+    }
     function observerVisionAt(ox,oy,alien,aimAng,x,y){ const G=getG();
       /* 烟雾弹视野遮蔽：玩家与 AI 共享同一判据（贴脸 ≤closeSeeR 格仍可互见） */
       if(smokeBlocksAt(G&&G.smokeClouds,ox,oy,x,y))return false;
@@ -606,8 +630,10 @@
           corrJoinsRoom(r,M.corridors[+tz.slice(2)])&&inView&&
           losNow(ox,oy,x,y))return true;
         /* 无走廊直通门洞跨房直视（Map 2 等 corridors:[] 地图）：
-           两间都亮且由 sharedDoors 直通（含 45° 斜通口），视口内 + LOS 畅通（穿过门洞豁口）即可见。 */
-        if(oz[0]==='r'&&tz&&tz[0]==='r'&&directDoorJoinsRoom(oz.slice(2),tz.slice(2))&&
+           两间都亮且由 sharedDoors 直通（含 45° 斜通口），或 G.doors 中存在连接两间房且已开启（open>0.35）
+           的门洞时，视口内 + LOS 畅通（穿过门洞豁口）即可见。 */
+        if(oz[0]==='r'&&tz&&tz[0]==='r'&&
+          (directDoorJoinsRoom(oz.slice(2),tz.slice(2))||openDoorJoinsRooms(oz.slice(2),tz.slice(2)))&&
           inView&&losNow(ox,oy,x,y))return true;
       }
       const d=Math.hypot(x-ox,y-oy);

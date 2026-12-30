@@ -26,6 +26,19 @@
       if (cc && typeof cc.anySegHits === 'function' && cc.anySegHits(x0, y0, x1, y1, 0)) return true;
       return false;
     };
+    function _bioSegHitsWalls(x1, y1, x2, y2, walls) {
+      var rx = x2 - x1, ry = y2 - y1;
+      for (var i = 0; i < walls.length; i++) {
+        var w = walls[i]; if (!w || !w[0] || !w[1]) continue;
+        var ax = w[0][0], ay = w[0][1], bx = w[1][0], by = w[1][1];
+        var sx = bx - ax, sy = by - ay;
+        var den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
+        var t = ((ax - x1) * sy - (ay - y1) * sx) / den;
+        var u = ((ax - x1) * ry - (ay - y1) * rx) / den;
+        if (t >= -1e-6 && t <= 1 + 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) return true;
+      }
+      return false;
+    }
     const applyBrawlKnifeHit = D.applyBrawlKnifeHit;
     const roomNameById = D.roomNameById, roomIdAt = D.roomIdAt;
     const endGame = D.endGame, aiCanSee = D.aiCanSee;
@@ -274,6 +287,7 @@
         if (!z.alien || !z.alive || z.downed) continue;
         const dist = Math.hypot(z.x - gr.tx, z.y - gr.ty);
         if (dist > rad) continue;
+        if (M && M.throwablesCrossInternalWalls === true && !losNow(gr.tx, gr.ty, z.x, z.y)) continue;
         let dmg;
         if (gr.innerDmg != null && gr.outerDmg != null) {
           /* THROWABLES 口径：中心 ≤ innerR 满伤，innerR → radius 线性衰减到 outerDmg */
@@ -366,6 +380,7 @@
           for (const z of G.agents) {
             if (!z.alien || !z.alive || z.downed) continue;
             if (Math.hypot(z.x - fp.x, z.y - fp.y) > (fp.r || 2.35)) continue;
+            if (M && M.throwablesCrossInternalWalls === true && !losNow(fp.x, fp.y, z.x, z.y)) continue;
             if (coverBlocksRay && coverBlocksRay(fp.x, fp.y, z.x, z.y)) continue;
             bioDamageZombie(ownerA, z, fp.dmgPerTick || 8, 'molotov', fp.x, fp.y);
           }
@@ -453,13 +468,26 @@
       /* 沿投掷方向做墙体/门/掩体射线截断，避免穿墙落入不可达区 */
       const steps = Math.max(4, Math.ceil(rawDist / 0.35));
       let tx = a.x, ty = a.y;
+      const _crossInner = !!(M && M.throwablesCrossInternalWalls === true);
+      const _outerWalls = (_crossInner && M && Array.isArray(M.outerWalls)) ? M.outerWalls : null;
       for (let i = 1; i <= steps; i++) {
         const nx = a.x + Math.cos(rawAng) * (rawDist * (i / steps));
         const ny = a.y + Math.sin(rawAng) * (rawDist * (i / steps));
-        if (!free(nx, ny) || doorBlockedSegment(tx, ty, nx, ny) || (coverBlocksRay && coverBlocksRay(tx, ty, nx, ny))) {
+        if (_crossInner) {
+          /* 跨隔墙地图：内部隔墙/高掩体可被高抛越过，只被外船壳墙/关门截断 */
+          if (doorBlockedSegment(tx, ty, nx, ny)) break;
+          if (_outerWalls && _bioSegHitsWalls(tx, ty, nx, ny, _outerWalls)) break;
+        } else if (!free(nx, ny) || doorBlockedSegment(tx, ty, nx, ny) || (coverBlocksRay && coverBlocksRay(tx, ty, nx, ny))) {
           break;
         }
         tx = nx; ty = ny;
+      }
+      if (_crossInner && !free(tx, ty)) {
+        const _curD = Math.hypot(tx - a.x, ty - a.y);
+        for (let _bs = _curD; _bs >= 0; _bs -= 0.2) {
+          const _bx = a.x + Math.cos(rawAng) * _bs, _by = a.y + Math.sin(rawAng) * _bs;
+          if (free(_bx, _by)) { tx = _bx; ty = _by; break; }
+        }
       }
       const dist = Math.hypot(tx - a.x, ty - a.y);
       const flightDur = Math.max(0.22, Math.min(0.58, dist / 14));

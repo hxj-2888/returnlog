@@ -329,6 +329,7 @@
   /* 物理光源解析：根据角色世界坐标 (wx, wy) 与实际场景光源列表 / 房间顶灯 / 走廊壁灯 / 手电筒光幕计算真实投影向量与受光色 */
   function resolvePhysicalLight(opts) {
     var wx = opts.wx, wy = opts.wy;
+    var tNow = (opts.T != null ? opts.T : (opts.t || 0));
     var best = null;
     var bestScore = 0;
 
@@ -367,6 +368,17 @@
           /* 房间顶灯高度约 5.2 格，站在中心正下方影子极短，走到角落沿背离中心方向自然拉出 */
           consider(cx, cy, 5.2, cfg.r, cfg.g, cfg.b, 0.92, rad);
         }
+        /* 2b. 地图声明的舱室物理光源（分区动态色温：呼吸脉冲/旋转光环随 T 实时变化） */
+        if (Array.isArray(opts.mapData.lightFixtures)) {
+          var fxs = opts.mapData.lightFixtures;
+          for (var fi = 0; fi < fxs.length; fi++) {
+            var fx = fxs[fi];
+            if (!fx) continue;
+            if (opts.litMap && !opts.litMap[fx.room]) continue;
+            var fPulse = 1 + (fx.pulseAmp || 0) * Math.sin(tNow * (fx.pulseSpeed || 1) + fi * 0.9);
+            consider(fx.x, fx.y, fx.z || 2.8, fx.r, fx.g, fx.b, (fx.intensity || 1) * fPulse, fx.radius || 12);
+          }
+        }
         /* 2.5 走廊两侧实体壁灯（仅走廊亮灯时生效，熄灯不穿帮） */
         if (opts.corrLit !== false) {
           var cLights = getCorridorLights(opts.mapData);
@@ -374,6 +386,18 @@
             var clt = cLights[cl];
             if (Math.abs(wx - clt.x) > 5.8 || Math.abs(wy - clt.y) > 5.8) continue;
             consider(clt.x, clt.y, clt.z, clt.r, clt.g, clt.b, 0.88, 5.6);
+          }
+        }
+      }
+      /* 2c. 断电应急红光：自动衰减为低强度红色，角色边缘与受光面切应急红 */
+      if (opts.isBlackout && opts.mapData && opts.mapData.rooms) {
+        var brms = opts.mapData.rooms;
+        for (var bi = 0; bi < brms.length; bi++) {
+          var brm = brms[bi], brc = brm.rect;
+          if (wx >= brc[0] - 1.8 && wx <= brc[0] + brc[2] + 1.8 && wy >= brc[1] - 1.8 && wy <= brc[1] + brc[3] + 1.8) {
+            var bpulse = 0.78 + 0.22 * Math.sin(tNow * 2.4 + bi * 1.7);
+            consider(brc[0] + brc[2] * 0.5, brc[1] + brc[3] * 0.5, 4.2, 236, 54, 42, 0.42 * bpulse, Math.max(brc[2], brc[3]) * 0.9);
+            break;
           }
         }
       }
@@ -828,6 +852,135 @@
     return c;
   }
 
+  /* 2.6 分区动态地面光池（读取 mapData.lightFixtures；每帧 screen 合成，视口外剔除） */
+  var _zoneStamps = {};
+  function _getZoneStamp(r, g, b) {
+    var key = r + ',' + g + ',' + b;
+    if (_zoneStamps[key]) return _zoneStamps[key];
+    var c = document.createElement('canvas');
+    c.width = 192; c.height = 192;
+    var x = c.getContext('2d');
+    var gr = x.createRadialGradient(96, 96, 96 * 0.04, 96, 96, 96);
+    gr.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.95)');
+    gr.addColorStop(0.42, 'rgba(' + r + ',' + g + ',' + b + ',0.38)');
+    gr.addColorStop(0.78, 'rgba(' + r + ',' + g + ',' + b + ',0.10)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr;
+    x.beginPath(); x.arc(96, 96, 96, 0, Math.PI * 2); x.fill();
+    _zoneStamps[key] = c;
+    return c;
+  }
+  function drawZoneLights(ctx, mapData, litMap, isBlackout, sxFn, syFn, s, T) {
+    if (!ctx || !mapData || !Array.isArray(mapData.lightFixtures)) return;
+    var W = (typeof global.innerWidth === 'number') ? global.innerWidth : 1280;
+    var H = (typeof global.innerHeight === 'number') ? global.innerHeight : 720;
+    var fx = mapData.lightFixtures;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (var i = 0; i < fx.length; i++) {
+      var f = fx[i];
+      if (!f) continue;
+      var px = sxFn(f.x), py = syFn(f.y);
+      var pr = (f.poolR || 4) * s;
+      var pad = pr * 2.2 + 60;
+      if (px + pad < 0 || px - pad > W || py + pad < 0 || py - pad > H) continue;
+      if (isBlackout) {
+        /* 断电：全部切低强度应急红光并随时间呼吸衰减 */
+        var em = 0.085 + 0.045 * Math.sin(T * 2.4 + i * 1.7);
+        ctx.globalAlpha = em;
+        ctx.drawImage(_getZoneStamp(236, 54, 42), px - pr * 0.85, py - pr * 0.85, pr * 1.7, pr * 1.7);
+        continue;
+      }
+      if (litMap && !litMap[f.room]) continue;
+      var pulse = 1 + (f.pulseAmp || 0) * Math.sin(T * (f.pulseSpeed || 1) + i * 0.9);
+      var a = (f.alpha != null ? f.alpha : 0.14) * pulse;
+      if (f.kind === 'holo') {
+        var st = _getZoneStamp(f.r, f.g, f.b);
+        ctx.globalAlpha = a;
+        ctx.drawImage(st, px - pr, py - pr, pr * 2, pr * 2);
+        /* 中央全息台冷蓝旋转扫描光环 */
+        var ringR = 3.25 * s;
+        ctx.globalAlpha = Math.min(1, 0.42 + 0.16 * pulse);
+        ctx.strokeStyle = 'rgba(126, 214, 255, 0.95)';
+        ctx.lineWidth = Math.max(1.2, 0.085 * s);
+        var spin = T * 0.85;
+        for (var arc = 0; arc < 3; arc++) {
+          ctx.beginPath();
+          ctx.arc(px, py, ringR, spin + arc * 2.094, spin + arc * 2.094 + 1.15);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = Math.min(1, 0.30 + 0.10 * pulse);
+        ctx.strokeStyle = 'rgba(150, 226, 255, 0.85)';
+        ctx.lineWidth = Math.max(1, 0.05 * s);
+        ctx.beginPath(); ctx.arc(px, py, 1.75 * s, 0, Math.PI * 2); ctx.stroke();
+        /* 外圈 8 组蓝屏地面微弱泛光 */
+        var sst = _getZoneStamp(108, 188, 255);
+        var orad = 2.3 * s;
+        for (var k = 0; k < 8; k++) {
+          var oa = Math.PI / 8 + k * Math.PI / 4;
+          var ox = sxFn(f.x + Math.cos(oa) * 7.4), oy = syFn(f.y + Math.sin(oa) * 7.4);
+          ctx.globalAlpha = 0.10 + 0.025 * Math.sin(T * 1.7 + k);
+          ctx.drawImage(sst, ox - orad, oy - orad, orad * 2, orad * 2);
+        }
+      } else if (f.kind === 'spot') {
+        /* 监控蓝屏方向性冷蓝光斑：朝房间中心方向拉长投射 */
+        var stS = _getZoneStamp(f.r, f.g, f.b);
+        var dir = (f.dir != null) ? f.dir : 0;
+        var sx0 = sxFn(f.x + Math.cos(dir) * (f.poolR || 6) * 0.30);
+        var sy0 = syFn(f.y + Math.sin(dir) * (f.poolR || 6) * 0.30);
+        ctx.save();
+        ctx.translate(sx0, sy0);
+        ctx.rotate(dir);
+        ctx.globalAlpha = a;
+        ctx.drawImage(stS, -pr * 1.55, -pr * 0.62, pr * 2.6, pr * 1.24);
+        ctx.restore();
+        ctx.globalAlpha = 0.24 + 0.06 * pulse;
+        ctx.drawImage(stS, px - 0.9 * s, py - 0.9 * s, 1.8 * s, 1.8 * s);
+      } else if (f.kind === 'surgical') {
+        /* 手术台冷白无影灯：中心高亮光池 + 双层冷白聚光圈 */
+        var stM = _getZoneStamp(f.r, f.g, f.b);
+        ctx.globalAlpha = a;
+        ctx.drawImage(stM, px - pr, py - pr, pr * 2, pr * 2);
+        ctx.globalAlpha = 0.40 + 0.10 * pulse;
+        ctx.strokeStyle = 'rgba(226, 248, 255, 0.92)';
+        ctx.lineWidth = Math.max(1, 0.07 * s);
+        ctx.beginPath(); ctx.arc(px, py, pr * 0.64, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 0.24;
+        ctx.lineWidth = Math.max(1, 0.045 * s);
+        ctx.beginPath(); ctx.arc(px, py, pr * 0.88, 0, Math.PI * 2); ctx.stroke();
+      } else if (f.kind === 'grille') {
+        /* 反应堆周边格栅暖高光：光池 + 格栅条状反光 */
+        var stG = _getZoneStamp(f.r, f.g, f.b);
+        ctx.globalAlpha = a * 0.9;
+        ctx.drawImage(stG, px - pr, py - pr, pr * 2, pr * 2);
+        ctx.globalAlpha = Math.min(0.5, a * 2.2);
+        ctx.strokeStyle = 'rgba(255, 208, 138, 0.85)';
+        ctx.lineWidth = Math.max(1, 0.045 * s);
+        var gs = 0.34 * s;
+        for (var gsi = -2; gsi <= 2; gsi++) {
+          ctx.beginPath(); ctx.moveTo(px + gsi * gs, py - pr * 0.34); ctx.lineTo(px + gsi * gs, py + pr * 0.34); ctx.stroke();
+        }
+      } else {
+        /* pulse / pendant / skylight / diffuse：径向地面光池 */
+        var stp = _getZoneStamp(f.r, f.g, f.b);
+        ctx.globalAlpha = a;
+        ctx.drawImage(stp, px - pr, py - pr, pr * 2, pr * 2);
+        if (f.kind === 'pendant') {
+          ctx.globalAlpha = a * 0.85;
+          ctx.drawImage(stp, px - pr * 0.42, py - pr * 0.42, pr * 0.84, pr * 0.84);
+        } else if (f.kind === 'skylight') {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(-0.62);
+          ctx.globalAlpha = a * 0.55;
+          ctx.drawImage(stp, -pr * 1.15, -pr * 0.62, pr * 2.3, pr * 1.24);
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   /* 3. 写实手电筒体积光锥 */
   function drawFlashlightBeam(ctx, sx, sy, aimAng, radPx, spanRad) {
     ctx.save();
@@ -865,6 +1018,7 @@
     drawVolumetricCrew: drawVolumetricCrew,
     drawVolumetricCustom: drawVolumetricCustom,
     drawRoomAtmosphere: drawRoomAtmosphere,
+    drawZoneLights: drawZoneLights,
     drawFlashlightBeam: drawFlashlightBeam,
     resolvePhysicalLight: resolvePhysicalLight
   });

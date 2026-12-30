@@ -52,6 +52,81 @@
     let _corrLampCache = null;
     let _corrLampMRef = null;
 
+    /* ---- 程序化 256×256 无缝工业金属微颗粒/细划痕纹理（仅生成一次，供 WBG 离屏构建叠加） ---- */
+    let _microTex = null;
+    function getMicroTexture() {
+      if (_microTex) return _microTex;
+      if (typeof document === 'undefined') return null;
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const g = c.getContext('2d');
+      if (!g) return null;
+      /* 中性灰底：overlay 合成下 128 为不改色，仅提供微对比 */
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, size, size);
+      const img = g.getImageData(0, 0, size, size);
+      const d = img.data;
+      let seed = 20261230;
+      const rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      for (let i = 0; i < d.length; i += 4) {
+        const grain = (rnd() - 0.5) * 34;
+        const v = Math.max(0, Math.min(255, 128 + grain));
+        d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      /* 细划痕：半透明亮/暗细线，跨边界时平移 3×3 平铺绘制保证无缝 */
+      g.save();
+      g.lineCap = 'round';
+      for (let n = 0; n < 28; n++) {
+        const x0 = rnd() * size, y0 = rnd() * size;
+        const len = 10 + rnd() * 52;
+        const ang = (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.85;
+        const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
+        const light = rnd() < 0.5;
+        g.strokeStyle = light
+          ? ('rgba(255,255,255,' + (0.10 + rnd() * 0.14).toFixed(3) + ')')
+          : ('rgba(0,0,0,' + (0.10 + rnd() * 0.16).toFixed(3) + ')');
+        g.lineWidth = 0.5 + rnd() * 0.9;
+        for (let ox = -size; ox <= size; ox += size) {
+          for (let oy = -size; oy <= size; oy += size) {
+            if (Math.max(x0, x1) + ox < -4 || Math.min(x0, x1) + ox > size + 4 ||
+                Math.max(y0, y1) + oy < -4 || Math.min(y0, y1) + oy > size + 4) continue;
+            g.beginPath(); g.moveTo(x0 + ox, y0 + oy); g.lineTo(x1 + ox, y1 + oy); g.stroke();
+          }
+        }
+      }
+      /* 极淡钢板拉丝横纹 */
+      g.strokeStyle = 'rgba(255,255,255,0.035)';
+      g.lineWidth = 0.6;
+      for (let y = 2; y < size; y += 5) {
+        g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(size, y + 0.5); g.stroke();
+      }
+      g.restore();
+      _microTex = c;
+      return c;
+    }
+    /* 在 WBG 离屏底图缓存内叠加一层细颗粒纹理：overlay 0.07，仅构建时绘制一次 */
+    function overlayMicroTexture(o, M, SXo, SYo, s, fullX, fullY, fullW, fullH) {
+      const tex = getMicroTexture();
+      if (!tex || !o || typeof o.createPattern !== 'function') return;
+      const pat = o.createPattern(tex, 'repeat');
+      if (!pat) return;
+      const k = (6 * s) / 256;   // 一张 256 纹理平铺约 6 格，随 VIEW.s 自适应底图分辨率
+      if (pat.setTransform && typeof DOMMatrix === 'function') {
+        try { pat.setTransform(new DOMMatrix([k, 0, 0, k, SXo(0), SYo(0)])); } catch (_e) {}
+      }
+      o.save();
+      o.beginPath();
+      o.rect(fullX, fullY, fullW, fullH);
+      o.clip();
+      o.globalCompositeOperation = 'overlay';
+      o.globalAlpha = 0.07;
+      o.fillStyle = pat;
+      o.fillRect(fullX, fullY, fullW, fullH);
+      o.restore();
+    }
+
     function patFor(r) {
       const key = r.id + '|' + VIEW.s.toFixed(2);
       if (PAT[key]) return PAT[key];
@@ -271,6 +346,8 @@
           if (hooks.traceClipPath) { hooks.traceClipPath(o, M, SXo, SYo); o.clip(); }
           const fullW = M.bounds.w * VIEW.s, fullH = M.bounds.h * VIEW.s, fullX = SXo(0), fullY = SYo(0);
           drawImgCropped(o, base, fullX, fullY, fullW, fullH, Wo, Ho);
+          /* 二图/通用底图微材质噪点层：按 M.bounds 自适应缩放的底图上叠一层 256 无缝金属细颗粒 */
+          overlayMicroTexture(o, M, SXo, SYo, VIEW.s, fullX, fullY, fullW, fullH);
           _paintDarkOverlays(o, M, G, hooks, SXo, SYo, fullX, fullY, fullW, fullH, Wo, Ho, darkImg);
           if (hooks.drawCorridorRealism) hooks.drawCorridorRealism(o, M, SXo, SYo, VIEW.s, false);
           o.restore();

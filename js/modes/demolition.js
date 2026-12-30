@@ -254,6 +254,19 @@
     }[tType] || { radius: 2.8, maxDmg: 65, fuseSec: 1.2, flightSec: 0.42 };
   }
 
+  function _demoSegHitsWalls(x1, y1, x2, y2, walls) {
+    var rx = x2 - x1, ry = y2 - y1;
+    for (var i = 0; i < walls.length; i++) {
+      var w = walls[i]; if (!w || !w[0] || !w[1]) continue;
+      var ax = w[0][0], ay = w[0][1], bx = w[1][0], by = w[1][1];
+      var sx = bx - ax, sy = by - ay;
+      var den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
+      var t = ((ax - x1) * sy - (ay - y1) * sx) / den;
+      var u = ((ax - x1) * ry - (ay - y1) * rx) / den;
+      if (t >= -1e-6 && t <= 1 + 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) return true;
+    }
+    return false;
+  }
   function launchThrow(ctx, a, tType, tx, ty) {
     var G = ctx.G;
     var st = G && G.modeState;
@@ -265,6 +278,29 @@
     if (d > maxRange) {
       tx = a.x + ((tx - a.x) / d) * maxRange;
       ty = a.y + ((ty - a.y) / d) * maxRange;
+    }
+    var _M = ctx && ctx.M;
+    if (_M && _M.throwablesCrossInternalWalls === true) {
+      /* 二图：跨内部隔墙抛入邻房；外船壳墙仍严格拦截，非法落点沿射线回退最近 free 点 */
+      var _ang = Math.atan2(ty - a.y, tx - a.x), _dist = Math.hypot(tx - a.x, ty - a.y);
+      var _steps = Math.max(4, Math.ceil(_dist / 0.2));
+      var _outer = Array.isArray(_M.outerWalls) ? _M.outerWalls : (_M.walls || []);
+      var _lx = a.x, _ly = a.y;
+      for (var _i = 1; _i <= _steps; _i++) {
+        var _nx = a.x + Math.cos(_ang) * (_dist * (_i / _steps));
+        var _ny = a.y + Math.sin(_ang) * (_dist * (_i / _steps));
+        if (ctx.doorBlockedSegment && ctx.doorBlockedSegment(_lx, _ly, _nx, _ny)) break;
+        if (_demoSegHitsWalls(_lx, _ly, _nx, _ny, _outer)) break;
+        _lx = _nx; _ly = _ny;
+      }
+      if (ctx.free && !ctx.free(_lx, _ly)) {
+        var _curD = Math.hypot(_lx - a.x, _ly - a.y);
+        for (var _bs = _curD; _bs >= 0; _bs -= 0.2) {
+          var _bx = a.x + Math.cos(_ang) * _bs, _by = a.y + Math.sin(_ang) * _bs;
+          if (ctx.free(_bx, _by)) { _lx = _bx; _ly = _by; break; }
+        }
+      }
+      tx = _lx; ty = _ly;
     }
     bag[tType] = (bag[tType] | 0) - 1;
     a._ctrlNades = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
@@ -429,6 +465,7 @@
             if (isDamageImmune(G, tg)) continue;
             var dist = Math.hypot(tg.x - gr.tx, tg.y - gr.ty);
             if (dist <= rad) {
+              if (ctx.M && ctx.M.throwablesCrossInternalWalls === true && ctx.losNow && !ctx.losNow(gr.tx, gr.ty, tg.x, tg.y)) continue;
               var falloff = 1 - (dist / rad) * 0.72;
               var dmg = Math.round((tc.maxDmg || 68) * falloff);
               var hRes = global.SKSanity.hpDamage(tg._extHp, dmg, tg._extHpMax || 100);
