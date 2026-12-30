@@ -1718,7 +1718,7 @@
       c.lineWidth = Math.max(4, M.scale.corridor_w * tf.sc);
       c.stroke();
     });
-    /* 11 舱室多边形 + 5 大功能终端标注 */
+    /* 11 舱室底面 */
     M.rooms.forEach(function (r) {
       var isHover = minimapState.hoverRoom && minimapState.hoverRoom.id === r.id;
       var isCur = state.curRoomId === r.id;
@@ -1730,18 +1730,90 @@
       });
       c.closePath();
       c.fillStyle = isHover ? 'rgba(226, 174, 85, 0.28)'
-        : isCur ? 'rgba(212, 168, 98, 0.16)'
-        : term ? 'rgba(59, 130, 246, 0.13)' : 'rgba(20, 27, 38, 0.88)';
-      c.strokeStyle = isHover ? '#E2AE55' : term ? '#60A5FA' : 'rgba(154, 166, 180, 0.45)';
-      c.lineWidth = isHover ? 2.2 : (term ? 1.6 : 1.1);
+        : isCur ? 'rgba(212, 168, 98, 0.18)'
+        : term ? 'rgba(59, 130, 246, 0.15)' : 'rgba(28, 37, 50, 0.90)';
+      c.fill();
+      if (isHover || term) {
+        c.strokeStyle = isHover ? '#E2AE55' : 'rgba(96, 165, 250, 0.55)';
+        c.lineWidth = isHover ? 2.2 : 1.3;
+        c.stroke();
+      }
+    });
+    /* 战术掩体几何层（高/低/膝/玻璃四档分色 + poly 精确轮廓） */
+    var cMetaMap = (M.COVER_META || (global.SKMapData && global.SKMapData.COVER_META)) || {};
+    (M.cover || []).forEach(function (cv) {
+      if (!cv) return;
+      if (cv.walkable) {
+        if (cv.w > 0 && cv.h > 0) {
+          c.save(); c.setLineDash([4, 3]);
+          c.strokeStyle = 'rgba(240, 198, 116, 0.55)'; c.lineWidth = 1.2;
+          c.strokeRect(tf.ox + cv.x * tf.sc, tf.oy + cv.y * tf.sc, cv.w * tf.sc, cv.h * tf.sc);
+          c.restore();
+        }
+        return;
+      }
+      var cm = cv.kind ? cMetaMap[cv.kind] : null;
+      var tier = (cv.tier === 'high' || cv.tier === 'low' || cv.tier === 'knee' || cv.tier === 'glass')
+        ? cv.tier : ((cm && cm.tier) || 'low');
+      c.beginPath();
+      if (Array.isArray(cv.poly) && cv.poly.length >= 3) {
+        for (var pi = 0; pi < cv.poly.length; pi++) {
+          var px = tf.ox + cv.poly[pi][0] * tf.sc, py = tf.oy + cv.poly[pi][1] * tf.sc;
+          if (pi === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+      } else if (cv.w > 0 && cv.h > 0) {
+        c.rect(tf.ox + cv.x * tf.sc, tf.oy + cv.y * tf.sc, cv.w * tf.sc, cv.h * tf.sc);
+      } else return;
+      if (tier === 'high') {
+        c.fillStyle = 'rgba(15, 22, 32, 0.92)';
+        c.strokeStyle = 'rgba(168, 194, 222, 0.72)';
+        c.lineWidth = 1.1;
+      } else if (tier === 'glass') {
+        c.fillStyle = 'rgba(72, 188, 236, 0.34)';
+        c.strokeStyle = 'rgba(130, 218, 252, 0.85)';
+        c.lineWidth = 1.0;
+      } else if (tier === 'low') {
+        c.fillStyle = 'rgba(104, 128, 154, 0.56)';
+        c.strokeStyle = 'rgba(176, 198, 220, 0.55)';
+        c.lineWidth = 0.85;
+      } else {
+        c.fillStyle = 'rgba(124, 144, 166, 0.28)';
+        c.strokeStyle = 'rgba(154, 174, 196, 0.32)';
+        c.lineWidth = 0.7;
+      }
       c.fill();
       c.stroke();
-
-      var cx = tf.ox + (r.rect[0] + r.rect[2] * 0.5) * tf.sc;
-      var cy = tf.oy + (r.rect[1] + r.rect[3] * 0.5) * tf.sc;
+    });
+    /* 真实结构墙体与斜墙（天然露出全部门洞通道） */
+    c.strokeStyle = 'rgba(216, 230, 245, 0.88)';
+    c.lineWidth = Math.max(1.8, tf.sc * 0.36);
+    c.lineCap = 'round';
+    c.beginPath();
+    (M.walls || []).forEach(function (sg) {
+      if (!sg || !sg[0] || !sg[1]) return;
+      c.moveTo(tf.ox + sg[0][0] * tf.sc, tf.oy + sg[0][1] * tf.sc);
+      c.lineTo(tf.ox + sg[1][0] * tf.sc, tf.oy + sg[1][1] * tf.sc);
+    });
+    (M.slantedWalls || []).forEach(function (sw) {
+      if (!sw || !sw[0] || !sw[1]) return;
+      c.moveTo(tf.ox + sw[0][0] * tf.sc, tf.oy + sw[0][1] * tf.sc);
+      c.lineTo(tf.ox + sw[1][0] * tf.sc, tf.oy + sw[1][1] * tf.sc);
+    });
+    c.stroke();
+    /* 舱室名称 + 5 大功能终端标注（置顶） */
+    M.rooms.forEach(function (r) {
+      var isHover = minimapState.hoverRoom && minimapState.hoverRoom.id === r.id;
+      var term = TERMINAL_BY_ROOM[r.id];
+      var cx = tf.ox + (r.label ? r.label[0] : (r.rect[0] + r.rect[2] * 0.5)) * tf.sc;
+      var cy = tf.oy + (r.label ? r.label[1] : (r.rect[1] + r.rect[3] * 0.5)) * tf.sc;
       c.font = '600 12px system-ui,"Microsoft YaHei",sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(7, 11, 18, 0.92)';
+      c.lineWidth = 3.0;
+      c.strokeText(r.name, cx, term ? cy - 8 : cy);
       c.fillStyle = isHover ? '#FFF4D8' : '#E5E7EB';
       c.fillText(r.name, cx, term ? cy - 8 : cy);
 
@@ -1767,8 +1839,19 @@
         }
       }
     });
-    /* 玩家实时位置光点 */
+    /* 玩家实时位置光点 + 朝向视锥 */
     var mx = tf.ox + state.px * tf.sc, my = tf.oy + state.py * tf.sc;
+    if (Number.isFinite(state.ang)) {
+      var cg = c.createRadialGradient(mx, my, 2, mx, my, 22);
+      cg.addColorStop(0, 'rgba(226, 174, 85, 0.45)');
+      cg.addColorStop(1, 'rgba(226, 174, 85, 0)');
+      c.fillStyle = cg;
+      c.beginPath();
+      c.moveTo(mx, my);
+      c.arc(mx, my, 22, state.ang - 0.46, state.ang + 0.46);
+      c.closePath();
+      c.fill();
+    }
     c.fillStyle = '#E2AE55';
     c.strokeStyle = '#07090C';
     c.lineWidth = 2;
@@ -3133,31 +3216,34 @@
     var p0 = wxToScreen(0, 0);
     var _sx = function (x) { return wxToScreen(x, 0)[0]; };
     var _sy = function (y) { return wxToScreen(0, y)[1]; };
+    var _mh = (M && M.renderHooks) || null;
+    var _drawUndercut = (_mh && typeof _mh.drawUndercut === 'function') ? _mh.drawUndercut
+      : (global.SKHullBg && SKHullBg.drawShipUndercut ? SKHullBg.drawShipUndercut : null);
+    var _traceClip = (_mh && typeof _mh.traceClipPath === 'function') ? _mh.traceClipPath
+      : (global.SKHullBg && SKHullBg.traceShipClipPath ? SKHullBg.traceShipClipPath : null);
+    var _drawRealism = (_mh && typeof _mh.drawCorridorRealism === 'function') ? _mh.drawCorridorRealism
+      : (global.SKHullBg && SKHullBg.drawCorridorRealism ? SKHullBg.drawCorridorRealism : null);
     if (baseReady && !baseIsFallback) {
-      /* 唯一真源：2.5D 船壳南向下沿 → 紧致裁剪 11 舱室+miter 走廊 → 底图 → 走廊内壁 AO 纵深 */
-      if (global.SKHullBg && SKHullBg.drawShipUndercut) {
-        SKHullBg.drawShipUndercut(ctx, M, _sx, _sy, s, false);
-      }
+      /* 唯一真源：2.5D 船壳南向下沿 → 紧致裁剪 → 底图 → 墙体/走廊 AO 纵深（优先走 M.renderHooks） */
+      if (_drawUndercut) _drawUndercut(ctx, M, _sx, _sy, s, false);
       ctx.save();
-      if (global.SKHullBg && SKHullBg.traceShipClipPath) {
-        SKHullBg.traceShipClipPath(ctx, M, _sx, _sy);
+      if (_traceClip) {
+        _traceClip(ctx, M, _sx, _sy);
         ctx.clip();
       }
       ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
       /* 适度压低大厅地板网格线对比度，突出人物、铭牌与情境气泡 */
       ctx.fillStyle = 'rgba(8, 12, 18, 0.14)';
       ctx.fillRect(p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
-      if (global.SKHullBg && SKHullBg.drawCorridorRealism) {
-        SKHullBg.drawCorridorRealism(ctx, M, _sx, _sy, s, false);
-      }
+      if (_drawRealism) _drawRealism(ctx, M, _sx, _sy, s, false);
       ctx.restore();
     } else {
       /* Map 2 正式底图未出图或底图加载中：先绘工业几何甲板 + 淡化全息回退底图 */
       drawFallbackDeck(s);
       if (baseReady && baseImg && baseImg.naturalWidth) {
         ctx.save();
-        if (global.SKHullBg && SKHullBg.traceShipClipPath) {
-          SKHullBg.traceShipClipPath(ctx, M, _sx, _sy);
+        if (_traceClip) {
+          _traceClip(ctx, M, _sx, _sy);
           ctx.clip();
         }
         ctx.globalAlpha = 0.22;
@@ -3224,6 +3310,11 @@
 
     /* 5. Z-sort 船员与主角 */
     drawActors(T, s);
+
+    /* 5.5 地图 2.5D 视差前景墙顶层（角色走过南墙北侧时自然产生立体遮挡与镜头视差） */
+    if (_mh && typeof _mh.drawForeground === 'function') {
+      _mh.drawForeground(ctx, M, _sx, _sy, s, false, state.camX, state.camY);
+    }
 
     /* 6. 极克制四周暗角 */
     var vig = ctx.createRadialGradient(

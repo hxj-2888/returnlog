@@ -5716,12 +5716,28 @@
                 const c=M.cover[ci];
                 if(!c||!(c.w>0)||!(c.h>0))continue;
                 const meta=_coverMetaOf(c.kind);
-                if(!meta||(meta.tier!=='low'&&meta.tier!=='knee'))continue;
-                const mul=meta.hitRMul;
+                const cTier=(c.tier==='low'||c.tier==='knee'||c.tier==='high'||c.tier==='glass')?c.tier:(meta&&meta.tier);
+                if(cTier!=='low'&&cTier!=='knee')continue;
+                const mul=(meta&&meta.tier===cTier&&meta.hitRMul>0&&meta.hitRMul<1)?meta.hitRMul:(cTier==='low'?0.65:0.85);
                 if(!(mul>0&&mul<1))continue;
-                const cx=Math.max(c.x,Math.min(c.x+c.w,tg.x));
-                const cy=Math.max(c.y,Math.min(c.y+c.h,tg.y));
-                const dx=cx-tg.x, dy=cy-tg.y;
+                /* 先用外接矩形快速剔除，再对 polyCover 求精确最近边界点，避免斜向/弧形空地误触减伤 */
+                let cx=Math.max(c.x,Math.min(c.x+c.w,tg.x));
+                let cy=Math.max(c.y,Math.min(c.y+c.h,tg.y));
+                let dx=cx-tg.x, dy=cy-tg.y;
+                if(dx*dx+dy*dy>0.7225)continue;
+                if(Array.isArray(c.poly)&&c.poly.length>=3){
+                  let bestD2=1e9, bcx=cx, bcy=cy;
+                  const poly=c.poly;
+                  for(let pi=0,pj=poly.length-1;pi<poly.length;pj=pi++){
+                    const ax=poly[pj][0], ay=poly[pj][1], ex=poly[pi][0]-ax, ey=poly[pi][1]-ay;
+                    const l2=ex*ex+ey*ey;
+                    const t=l2>1e-8?Math.max(0,Math.min(1,((tg.x-ax)*ex+(tg.y-ay)*ey)/l2)):0;
+                    const qx=ax+t*ex, qy=ay+t*ey;
+                    const d2=(qx-tg.x)*(qx-tg.x)+(qy-tg.y)*(qy-tg.y);
+                    if(d2<bestD2){bestD2=d2;bcx=qx;bcy=qy;}
+                  }
+                  cx=bcx; cy=bcy; dx=cx-tg.x; dy=cy-tg.y;
+                }
                 const distToCov=Math.hypot(dx,dy);
                 if(distToCov>0.85)continue;
                 const cosAng=distToCov>1e-4?((dx*inX+dy*inY)/distToCov):1;
@@ -5729,7 +5745,7 @@
                 /* 紧贴低掩体向外开火 / 射手在掩体同侧时不触发遮挡缩减 */
                 if(originAlong<=distToCov+0.05)continue;
                 if(!covHit||mul<covHit.mul){
-                  covHit={mul:mul,hx:cx,hy:cy,mat:meta.material||'steel'};
+                  covHit={mul:mul,hx:cx,hy:cy,mat:(meta&&meta.material)||'steel'};
                 }
               }
             }

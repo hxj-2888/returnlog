@@ -37,12 +37,13 @@
     return tmin <= tmax && tmax > 0.001 && tmin < 0.999;
   }
 
+  var _VALID_TIERS = { high: 1, glass: 1, low: 1, knee: 1 };
   function getCoverTier(c) {
     if (!c) return null;
-    if (typeof c.tier === 'string' && c.tier) return c.tier;
+    if (typeof c.tier === 'string' && _VALID_TIERS[c.tier]) return c.tier;
     if (global.SKGeo && typeof global.SKGeo.coverMeta === 'function') {
       var meta = global.SKGeo.coverMeta(c.kind || c);
-      if (meta && meta.tier) return meta.tier;
+      if (meta && meta.tier && _VALID_TIERS[meta.tier]) return meta.tier;
     }
     return (c.mat === 'glass' || c.material === 'glass') ? 'glass' : (c.knee ? 'knee' : (c.low ? 'low' : 'high'));
   }
@@ -69,6 +70,34 @@
     }
     if (!(c.w > 0) || !(c.h > 0)) return null;
     return { x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h, cx: c.x + c.w * 0.5, cy: c.y + c.h * 0.5, hx: c.w * 0.5, hy: c.h * 0.5, poly: null };
+  }
+
+  /* 沿射线 (ox, oy) + t*(ux, uy) 求穿出多边形边界的最大正距离 t，用于弧形/斜向 polyCover 精确贴边 */
+  function _polyRayExitDist(ox, oy, ux, uy, poly) {
+    if (!Array.isArray(poly) || poly.length < 3) return -1;
+    var maxT = -1;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var ax = poly[j][0], ay = poly[j][1];
+      var ex = poly[i][0] - ax, ey = poly[i][1] - ay;
+      var denom = ux * ey - uy * ex;
+      if (Math.abs(denom) < 1e-8) continue;
+      var qx = ax - ox, qy = ay - oy;
+      var t = (qx * ey - qy * ex) / denom;
+      var u = (qx * uy - qy * ux) / denom;
+      if (t >= 0 && u >= -1e-4 && u <= 1 + 1e-4 && t > maxT) maxT = t;
+    }
+    return maxT;
+  }
+
+  function _coverEdgeDist(b, ux, uy) {
+    if (b.poly) {
+      var pt = _polyRayExitDist(b.cx, b.cy, ux, uy, b.poly);
+      if (pt > 0.05) return pt;
+    }
+    return Math.min(
+      (Math.abs(ux) * b.hy > Math.abs(uy) * b.hx) ? (b.hx / Math.max(1e-4, Math.abs(ux))) : (b.hy / Math.max(1e-4, Math.abs(uy))),
+      Math.hypot(b.hx, b.hy)
+    );
   }
 
   function segHitsCoverItem(x0, y0, x1, y1, c, pad) {
@@ -175,7 +204,7 @@
     return [dx, dy];
   }
 
-  /* 弹道被高掩体/防弹玻璃/走廊掩体阻挡时，沿开放侧探出 0.85~1.4 格 */
+  /* 弹道被高掩体/防弹玻璃/走廊掩体阻挡时，沿开放侧探出 0.85~1.4 格（宽体高掩体自动追加端角探头位） */
   function computePeekSpot(ctx, a, tx, ty) {
     if (!a) return null;
     var api = getCorrCoverApi(), ws = getCorrWalls(), cfg = coverCfg(), pad = cfg.rayPad;
@@ -189,8 +218,20 @@
       if (d < bestD) { bestD = d; hitW = w; }
     }
     var freeFn = ctx && ctx.free, M = ctx && ctx.M, dirs = [];
+    var hitC = null;
+    if (!hitW && M && M.cover) {
+      var bestCD = 1e9;
+      for (var ci = 0; ci < M.cover.length; ci++) {
+        var cv = M.cover[ci];
+        if (!isBulletBlockingCover(cv) || !segHitsCoverItem(a.x, a.y, tx, ty, cv, pad)) continue;
+        var cb = coverBounds(cv); if (!cb) continue;
+        var cd = Math.hypot(cb.cx - a.x, cb.cy - a.y);
+        if (cd < bestCD) { bestCD = cd; hitC = cb; }
+      }
+    }
+    var ang = Math.atan2(ty - a.y, tx - a.x), px = -Math.sin(ang), py = Math.cos(ang);
     if (hitW) { var od = wallOpenDir(hitW, freeFn); dirs.push(od, [-od[0], -od[1]]); }
-    else { var ang = Math.atan2(ty - a.y, tx - a.x), px = -Math.sin(ang), py = Math.cos(ang); dirs.push([px, py], [-px, -py]); }
+    else { dirs.push([px, py], [-px, -py]); }
     var dists = cfg.peekDists || [0.85, 1.15, 1.4], fallbackOpen = null;
     for (var di = 0; di < dirs.length; di++) {
       for (var k = 0; k < dists.length; k++) {
@@ -198,6 +239,33 @@
         if ((freeFn && !freeFn(nx, ny)) || pointInCorrWall(nx, ny, cfg.agentRadius) || corrSegHits(a.x, a.y, nx, ny, cfg.agentRadius * 0.85)) continue;
         if (!fallbackOpen && di === 0) fallbackOpen = { x: nx, y: ny, wall: hitW, partial: true };
         if (!coverBlocksSeg(nx, ny, tx, ty, pad, M) && (!ctx || !ctx.losNow || ctx.losNow(nx, ny, tx, ty))) return { x: nx, y: ny, wall: hitW };
+      }
+    }
+    /* 宽体静态高掩体（如仓库重型货架）中段：沿垂直视线方向测算左右端角外 0.6 格探头位 */
+    if (hitC) {
+      var minProj = 1e9, maxProj = -1e9;
+      if (hitC.poly) {
+        for (var pi = 0; pi < hitC.poly.length; pi++) {
+          var pr = (hitC.poly[pi][0] - a.x) * px + (hitC.poly[pi][1] - a.y) * py;
+          if (pr < minProj) minProj = pr; if (pr > maxProj) maxProj = pr;
+        }
+      } else {
+        var cxs = [hitC.x0, hitC.x1], cys = [hitC.y0, hitC.y1];
+        for (var xi = 0; xi < 2; xi++) for (var yi = 0; yi < 2; yi++) {
+          var pr2 = (cxs[xi] - a.x) * px + (cys[yi] - a.y) * py;
+          if (pr2 < minProj) minProj = pr2; if (pr2 > maxProj) maxProj = pr2;
+        }
+      }
+      var edgeOffs = [maxProj + 0.6, minProj - 0.6];
+      if (Math.abs(edgeOffs[1]) < Math.abs(edgeOffs[0])) { var sw = edgeOffs[0]; edgeOffs[0] = edgeOffs[1]; edgeOffs[1] = sw; }
+      for (var ei = 0; ei < edgeOffs.length; ei++) {
+        var off = edgeOffs[ei];
+        if (Math.abs(off) <= 1.4 || Math.abs(off) > 4.2) continue;
+        var ex = a.x + px * off, ey = a.y + py * off;
+        if ((freeFn && !freeFn(ex, ey)) || pointInCorrWall(ex, ey, cfg.agentRadius)) continue;
+        if (!coverBlocksSeg(ex, ey, tx, ty, pad, M) && (!ctx || !ctx.losNow || ctx.losNow(ex, ey, tx, ty))) {
+          return { x: ex, y: ey, wall: null };
+        }
       }
     }
     return fallbackOpen;
@@ -267,10 +335,30 @@
     }
     if (a._covStuckT < cfg.stuckSec) return false;
     a._covStuckT = 0; a._covLastX = a.x; a._covLastY = a.y;
+    var ox0 = 0, oy0 = 0, hasNear = false;
     var near = nearestCorrWall(a.x, a.y, 2.4);
-    if (!near || !near.wall) return false;
-    var od = wallOpenDir(near.wall, ctx && ctx.free);
-    var ox0 = od[0], oy0 = od[1], tx0 = -oy0, ty0 = ox0, S2 = Math.SQRT1_2;
+    if (near && near.wall) {
+      var od = wallOpenDir(near.wall, ctx && ctx.free);
+      ox0 = od[0]; oy0 = od[1]; hasNear = true;
+    } else if (ctx && ctx.M && ctx.M.cover && ctx.M.cover.length) {
+      /* 无走廊掩体（如 Map 2）时，按最近室内静物掩体外推法线触发 0.35s 轻度侧滑脱困 */
+      var covs = ctx.M.cover, bestCD = 1.6, bestB = null;
+      for (var ci = 0; ci < covs.length; ci++) {
+        var cc = covs[ci];
+        if (!cc || cc.passable || cc.walkable) continue;
+        var cb = coverBounds(cc); if (!cb) continue;
+        var clx = Math.max(cb.x0, Math.min(cb.x1, a.x)), cly = Math.max(cb.y0, Math.min(cb.y1, a.y));
+        var cd = Math.hypot(a.x - clx, a.y - cly);
+        if (cd < bestCD) { bestCD = cd; bestB = cb; }
+      }
+      if (bestB) {
+        var ndx = a.x - bestB.cx, ndy = a.y - bestB.cy, ndl = Math.hypot(ndx, ndy);
+        if (ndl > 1e-4) { ox0 = ndx / ndl; oy0 = ndy / ndl; } else { ox0 = 1; oy0 = 0; }
+        hasNear = true;
+      }
+    }
+    if (!hasNear) return false;
+    var tx0 = -oy0, ty0 = ox0, S2 = Math.SQRT1_2;
     var dirs = [
       [ox0, oy0], [-ox0, -oy0], [tx0, ty0], [-tx0, -ty0],
       [(ox0 + tx0) * S2, (oy0 + ty0) * S2],
@@ -315,7 +403,9 @@
       var b = coverBounds(cv); if (!b) continue;
       var dx0 = b.cx - a.x, dy0 = b.cy - a.y;
       if (dx0 * dx0 + dy0 * dy0 > rCapSq) continue;
-      evalBack(b.cx, b.cy, Math.max(b.hx, b.hy) + 0.75, 3.5, { tier: getCoverTier(cv) });
+      var vx0 = b.cx - threat.x, vy0 = b.cy - threat.y, vl0 = Math.hypot(vx0, vy0);
+      var edgeSpan = vl0 > 0.4 ? _coverEdgeDist(b, vx0 / vl0, vy0 / vl0) : Math.max(b.hx, b.hy);
+      evalBack(b.cx, b.cy, edgeSpan + 0.72, 3.5, { tier: getCoverTier(cv) });
     }
     for (var j = 0; j < corrWalls.length; j++) {
       var cw = corrWalls[j]; if (!cw) continue;
@@ -347,7 +437,7 @@
       var vx = b.cx - threat.x, vy = b.cy - threat.y, vl = Math.hypot(vx, vy);
       if (vl < 0.6) continue;
       var ux = vx / vl, uy = vy / vl, px = -uy, py = ux;
-      var edgeD = Math.min((Math.abs(ux) * b.hy > Math.abs(uy) * b.hx) ? (b.hx / Math.max(1e-4, Math.abs(ux))) : (b.hy / Math.max(1e-4, Math.abs(uy))), Math.hypot(b.hx, b.hy));
+      var edgeD = _coverEdgeDist(b, ux, uy);
       for (var ep = 0; ep < edgePads.length; ep++) {
         var push = edgeD + edgePads[ep];
         for (var lo = 0; lo < latOffs.length; lo++) {
