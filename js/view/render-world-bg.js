@@ -179,13 +179,23 @@
       }
     }
 
-    function _paintDarkOverlays(tctx, M, G, hooks, SXt, SYt, fullX, fullY, fullW, fullH, vwW, vwH, hasDark) {
+    function _resolveDarkImg() {
+      const curMap = (global.SKMaps && typeof global.SKMaps.current === 'function')
+        ? global.SKMaps.current() : null;
+      const dynDark = (typeof rtImg === 'function' ? rtImg('base_dark') : null) || (IMG && IMG.base_dark) || null;
+      if (dynDark && (dynDark.naturalWidth > 0 || dynDark.width > 0)) return dynDark;
+      if (curMap && curMap.darkImg && curMap.id && curMap.id !== 'map1') return null;
+      return (BASE_DARK_IMG && BASE_DARK_IMG.complete && BASE_DARK_IMG.naturalWidth > 0) ? BASE_DARK_IMG : null;
+    }
+
+    function _paintDarkOverlays(tctx, M, G, hooks, SXt, SYt, fullX, fullY, fullW, fullH, vwW, vwH, darkImg) {
+      const hasDark = !!darkImg;
       if (!G.corrLit && hooks.traceCorridorsPath) {
         tctx.save();
         hooks.traceCorridorsPath(tctx, M, SXt, SYt, 0.26, 0.85);
         tctx.clip();
         if (hasDark) {
-          drawImgCropped(tctx, BASE_DARK_IMG, fullX, fullY, fullW, fullH, vwW, vwH);
+          drawImgCropped(tctx, darkImg, fullX, fullY, fullW, fullH, vwW, vwH);
           tctx.fillStyle = 'rgba(2,5,11,.22)';
           tctx.fillRect(fullX, fullY, fullW, fullH);
         } else {
@@ -206,7 +216,7 @@
       if (unlitList.length) {
         tctx.clip();
         if (hasDark) {
-          drawImgCropped(tctx, BASE_DARK_IMG, fullX, fullY, fullW, fullH, vwW, vwH);
+          drawImgCropped(tctx, darkImg, fullX, fullY, fullW, fullH, vwW, vwH);
           tctx.fillStyle = 'rgba(2,5,11,.28)';
           for (let ui = 0; ui < unlitList.length; ui++) {
             const rr = unlitList[ui].rect;
@@ -229,7 +239,8 @@
       const base = rtImg('base');
       if (!mapReady(base)) { drawLegacyMap(G); return; }
       const isBlackout = (G.lightState === 2);
-      const hasDark = !!(BASE_DARK_IMG && BASE_DARK_IMG.complete && BASE_DARK_IMG.naturalWidth > 0);
+      const darkImg = _resolveDarkImg();
+      const hasDark = !!darkImg;
       /* 静态世界层位图缓存：3 组 o.save()/o.restore() 严格平衡 + 暗房合并单次 clip */
       const useBgCache = !isBlackout && !global.__SK_NO_BG_CACHE__;
       if (useBgCache) {
@@ -260,7 +271,7 @@
           if (hooks.traceClipPath) { hooks.traceClipPath(o, M, SXo, SYo); o.clip(); }
           const fullW = M.bounds.w * VIEW.s, fullH = M.bounds.h * VIEW.s, fullX = SXo(0), fullY = SYo(0);
           drawImgCropped(o, base, fullX, fullY, fullW, fullH, Wo, Ho);
-          _paintDarkOverlays(o, M, G, hooks, SXo, SYo, fullX, fullY, fullW, fullH, Wo, Ho, hasDark);
+          _paintDarkOverlays(o, M, G, hooks, SXo, SYo, fullX, fullY, fullW, fullH, Wo, Ho, darkImg);
           if (hooks.drawCorridorRealism) hooks.drawCorridorRealism(o, M, SXo, SYo, VIEW.s, false);
           o.restore();
           if (global.SKPbrLight && SKPbrLight.drawRoomAtmosphere) {
@@ -292,10 +303,10 @@
       if (hooks.traceClipPath) { hooks.traceClipPath(ctx, M, SX, SY); ctx.clip(); }
       const fullW = M.bounds.w * VIEW.s, fullH = M.bounds.h * VIEW.s, fullX = SX(0), fullY = SY(0);
       if (isBlackout && hasDark) {
-        drawImgCropped(ctx, BASE_DARK_IMG, fullX, fullY, fullW, fullH);
+        drawImgCropped(ctx, darkImg, fullX, fullY, fullW, fullH);
       } else {
         drawImgCropped(ctx, base, fullX, fullY, fullW, fullH);
-        _paintDarkOverlays(ctx, M, G, hooks, SX, SY, fullX, fullY, fullW, fullH, undefined, undefined, hasDark);
+        _paintDarkOverlays(ctx, M, G, hooks, SX, SY, fullX, fullY, fullW, fullH, undefined, undefined, darkImg);
       }
       if (hooks.drawCorridorRealism) hooks.drawCorridorRealism(ctx, M, SX, SY, VIEW.s, isBlackout);
       ctx.restore();

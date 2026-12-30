@@ -1,34 +1,26 @@
 /* =============================================================
- * SKMap2 · 「同心圆环站」地图定义（深空环轨中继站 · 结构预览版）
+ * SKMap2 · 「下层工业甲板（DECK 02）」地图定义（原图写实版）
  * -------------------------------------------------------------
- * 职责：   1. 定义 Map 2 同心圆环站几何拓扑（60×60，中心 30,30）：
- *             - 三层同心环带：core(0..6) / mid(10..16) / outer(20..26)
- *             - 四向主径向通道：spokes [0, 90, 180, 270]
- *             - 11 个全语义舱室（覆盖 hub/bridge/reactor/medbay/comms/
- *               cargo/armory/dock/engine/quarters/corridor 及 Map1 兼容标签）
- *          2. 生成无死锁正交墙体 walls 与 45° 斜向隔墙 slantedWalls；
- *          3. 声明结构化 modeAnchors 与四档掩体元数据 COVER_META；
- *          4. 纯几何底图渲染（baseImg: null, darkImg: null），零 404。
- * 依赖：   无硬依赖；优先复用 SKMapData.COVER_META，否则内置四档元数据。
+ * 职责：   1. 严格按照参考图构建 104×78 非对称 11 舱室下层甲板：
+ *             - 底图直出 assets/scene/v4/map2-lit.webp 与 map2-dark.webp
+ *             - 彻底去走廊（corridors: []），11 舱室共享墙体直接贴合
+ *             - 15 扇原图精确门洞（含 fun↔armory 45° 斜门与 transit↔armory 南门，0 死胡同）
+ *             - 西南气闸舱内置 DECK 01↔02 重型垂直升降梯平台
+ *          2. 自动生成无重叠正交墙体 walls 与斜向切角墙 slantedWalls；
+ *          3. 紧凑写实版全家具/设备实体建模，完整复用 SKMapData.COVER_META
+ *             四档掩体、材质与弹孔资产，并补齐任务点/管道口/设施/modeAnchors。
+ * 依赖：   无硬依赖；优先复用 Map 1 的 COVER_META，否则内置同源四档元数据。
  * 对外：   挂载至 window._SKMapDefs，并在 window.SKMaps 就绪时立即注册。
  * ============================================================= */
 (function (global) {
   'use strict';
 
-  var W = 60;
-  var H = 60;
-  var CW = 4;
-  var CX = 30;
-  var CY = 30;
+  var W = 104;
+  var H = 78;
+  var CW = 4.2;
+  var CX = 51.8;
+  var CY = 38.5;
 
-  var rings = [
-    { id: 'core',  rIn: 0,  rOut: 6 },
-    { id: 'mid',   rIn: 10, rOut: 16 },
-    { id: 'outer', rIn: 20, rOut: 26 }
-  ];
-  var spokes = [0, 90, 180, 270];
-
-  /* 四档掩体元数据（与 Map 1 完全同源对齐） */
   function meta(tier, blocksMove, blocksSight, blocksBullet, hitRMul, material) {
     return Object.freeze({
       tier: tier,
@@ -51,283 +43,277 @@
   }
 
   var COVER_META = (map1Def && map1Def.COVER_META) || Object.freeze({
-    corridor_wall:       meta('high',  true,  true,  true,  0,    'armor'),
-    bridge_column:       meta('high',  true,  true,  true,  0,    'steel'),
-    bridge_table:        meta('low',   true,  false, false, 0.65, 'wood'),
-    bridge_chair:        meta('knee',  true,  false, false, 0.85, 'wood'),
-    bridge_navconsole:   meta('low',   true,  false, false, 0.65, 'glass'),
-    bridge_holoscreen:   meta('glass', true,  false, true,  0,    'glass'),
-    power_switchgear:    meta('high',  true,  true,  true,  0,    'steel'),
-    power_transformer:   meta('high',  true,  true,  true,  0,    'steel'),
-    power_breakerbank:   meta('high',  true,  true,  true,  0,    'steel'),
-    power_gauge:         meta('low',   true,  false, false, 0.65, 'glass'),
-    cam_screenwall:      meta('glass', true,  false, true,  0,    'glass'),
-    cam_servercab:       meta('high',  true,  true,  true,  0,    'glass'),
-    cam_opsdesk:         meta('low',   true,  false, false, 0.65, 'glass'),
-    cam_codecrack:       meta('low',   true,  false, false, 0.65, 'glass'),
-    med_surgery:         meta('low',   true,  false, false, 0.65, 'steel'),
-    med_bed:             meta('low',   true,  false, false, 0.65, 'steel'),
-    med_medcab:          meta('high',  true,  true,  true,  0,    'glass'),
-    med_sterilizer:      meta('high',  true,  true,  true,  0,    'steel'),
-    transit_servicecounter: meta('low', true, false, false, 0.65, 'steel'),
-    transit_diningtable: meta('low',   true,  false, false, 0.65, 'wood'),
-    transit_drinkbar:    meta('low',   true,  false, false, 0.65, 'glass'),
-    transit_platecart:   meta('knee',  true,  false, false, 0.85, 'steel'),
-    warehouse_rack_west: meta('high',  true,  true,  true,  0,    'armor'),
-    warehouse_rack_east: meta('high',  true,  true,  true,  0,    'armor'),
-    warehouse_terminal:  meta('low',   true,  false, false, 0.65, 'glass'),
-    warehouse_pallet:    meta('low',   true,  false, false, 0.65, 'wood'),
-    armory_gunrack:      meta('high',  true,  true,  true,  0,    'armor'),
-    armory_workbench:    meta('low',   true,  false, false, 0.65, 'armor'),
-    armory_ammocrate:    meta('low',   true,  false, false, 0.65, 'wood'),
-    armory_issuedesk:    meta('low',   true,  false, false, 0.65, 'wood'),
-    engine_reactor:      meta('high',  true,  true,  true,  0,    'armor'),
-    engine_cylinder:     meta('high',  true,  true,  true,  0,    'steel'),
-    engine_toolbench:    meta('low',   true,  false, false, 0.65, 'steel'),
-    engine_fusepanel:    meta('low',   true,  false, false, 0.65, 'steel'),
-    airlock_hatch:       meta('high',  true,  true,  true,  0,    'armor'),
-    airlock_manifold:    meta('high',  true,  true,  true,  0,    'armor'),
-    airlock_tank:        meta('high',  true,  true,  true,  0,    'steel'),
-    airlock_console:     meta('low',   true,  false, false, 0.65, 'glass'),
-    airlock_vent:        meta('knee',  false, false, false, 0.85, 'steel'),
-    ecosys_tree:         meta('knee',  true,  false, false, 0.85, 'wood'),
-    ecosys_tank:         meta('glass', true,  false, true,  0,    'glass'),
-    ecosys_growrack:     meta('high',  true,  true,  true,  0,    'wood'),
-    ecosys_oxygen:       meta('high',  true,  true,  true,  0,    'steel'),
-    fun_gametable:       meta('low',   true,  false, false, 0.65, 'wood'),
-    fun_arcade:          meta('high',  true,  true,  true,  0,    'glass'),
-    fun_jukebox:         meta('high',  true,  true,  true,  0,    'glass'),
-    fun_stool:           meta('knee',  true,  false, false, 0.85, 'wood')
+    corridor_wall:          meta('high',  true,  true,  true,  0,    'armor'),
+    bridge_column:          meta('high',  true,  true,  true,  0,    'steel'),
+    bridge_table:           meta('low',   true,  false, false, 0.65, 'wood'),
+    bridge_chair:           meta('knee',  true,  false, false, 0.85, 'wood'),
+    bridge_navconsole:      meta('low',   true,  false, false, 0.65, 'glass'),
+    bridge_holoscreen:      meta('glass', true,  false, true,  0,    'glass'),
+    power_switchgear:       meta('high',  true,  true,  true,  0,    'steel'),
+    power_transformer:      meta('high',  true,  true,  true,  0,    'steel'),
+    power_breakerbank:      meta('high',  true,  true,  true,  0,    'steel'),
+    power_gauge:            meta('low',   true,  false, false, 0.65, 'glass'),
+    cam_screenwall:         meta('glass', true,  false, true,  0,    'glass'),
+    cam_servercab:          meta('high',  true,  true,  true,  0,    'glass'),
+    cam_opsdesk:            meta('low',   true,  false, false, 0.65, 'glass'),
+    cam_codecrack:          meta('low',   true,  false, false, 0.65, 'glass'),
+    med_surgery:            meta('low',   true,  false, false, 0.65, 'steel'),
+    med_bed:                meta('low',   true,  false, false, 0.65, 'steel'),
+    med_medcab:             meta('high',  true,  true,  true,  0,    'glass'),
+    med_sterilizer:         meta('high',  true,  true,  true,  0,    'steel'),
+    transit_servicecounter: meta('low',   true,  false, false, 0.65, 'steel'),
+    transit_diningtable:    meta('low',   true,  false, false, 0.65, 'wood'),
+    transit_drinkbar:       meta('low',   true,  false, false, 0.65, 'glass'),
+    transit_platecart:      meta('knee',  true,  false, false, 0.85, 'steel'),
+    warehouse_rack_west:    meta('high',  true,  true,  true,  0,    'armor'),
+    warehouse_rack_east:    meta('high',  true,  true,  true,  0,    'armor'),
+    warehouse_terminal:     meta('low',   true,  false, false, 0.65, 'glass'),
+    warehouse_pallet:       meta('low',   true,  false, false, 0.65, 'wood'),
+    armory_gunrack:         meta('high',  true,  true,  true,  0,    'armor'),
+    armory_workbench:       meta('low',   true,  false, false, 0.65, 'armor'),
+    armory_ammocrate:       meta('low',   true,  false, false, 0.65, 'wood'),
+    armory_issuedesk:       meta('low',   true,  false, false, 0.65, 'wood'),
+    engine_reactor:         meta('high',  true,  true,  true,  0,    'armor'),
+    engine_cylinder:        meta('high',  true,  true,  true,  0,    'steel'),
+    engine_toolbench:       meta('low',   true,  false, false, 0.65, 'steel'),
+    engine_fusepanel:       meta('low',   true,  false, false, 0.65, 'steel'),
+    airlock_hatch:          meta('high',  true,  true,  true,  0,    'armor'),
+    airlock_manifold:       meta('high',  true,  true,  true,  0,    'armor'),
+    airlock_tank:           meta('high',  true,  true,  true,  0,    'steel'),
+    airlock_console:        meta('low',   true,  false, false, 0.65, 'glass'),
+    airlock_vent:           meta('knee',  false, false, false, 0.85, 'steel'),
+    ecosys_tree:            meta('knee',  true,  false, false, 0.85, 'wood'),
+    ecosys_tank:            meta('glass', true,  false, true,  0,    'glass'),
+    ecosys_growrack:        meta('high',  true,  true,  true,  0,    'wood'),
+    ecosys_oxygen:          meta('high',  true,  true,  true,  0,    'steel'),
+    fun_gametable:          meta('low',   true,  false, false, 0.65, 'wood'),
+    fun_arcade:             meta('high',  true,  true,  true,  0,    'glass'),
+    fun_jukebox:            meta('high',  true,  true,  true,  0,    'glass'),
+    fun_stool:              meta('knee',  true,  false, false, 0.85, 'wood')
   });
 
-  /* 11 舱室定义：Core (1) + Mid Ring (4) + Outer Ring (6) */
+  /* 11 舱室多边形（精确贴合 map2-lit.webp 墙线，零走廊直连，100% 忠实原图 16 扇门） */
   var rooms = [
+    /* ---- 北排（y ≤ 27.0，3 间） ---- */
     {
-      id: 'bridge',
-      name: '核心反应枢纽',
-      ring: 'core',
-      cls: '超大',
+      id: 'ecosys',
+      name: '生态舱',
+      cls: '大',
       light: 'bright',
-      cut: 3,
-      tags: ['hub', 'bridge', 'core'],
-      rect: [24, 24, 12, 12],
-      doors: [['t', 30], ['r', 30], ['b', 30], ['l', 30]],
-      poly: [[27, 24], [33, 24], [36, 27], [36, 33], [33, 36], [27, 36], [24, 33], [24, 27]],
-      area: 126,
-      label: [30, 30]
-    },
-    {
-      id: 'power',
-      name: '主反应堆室',
-      ring: 'mid',
-      cls: '中',
-      light: 'dark',
-      cut: 2,
-      tags: ['reactor', 'power'],
-      rect: [16, 16, 9, 9],
-      doors: [['r', 19], ['b', 19]],
-      poly: [[19, 16], [25, 16], [25, 22], [22, 25], [16, 25], [16, 19]],
-      area: 72,
-      label: [20.5, 20.5]
-    },
-    {
-      id: 'cam',
-      name: '深空通讯中枢',
-      ring: 'mid',
-      cls: '中',
-      light: 'bright',
-      cut: 2,
-      tags: ['comms', 'cam'],
-      rect: [35, 16, 9, 9],
-      doors: [['l', 19], ['b', 41]],
-      poly: [[35, 16], [41, 16], [44, 19], [44, 25], [38, 25], [35, 22]],
-      area: 72,
-      label: [39.5, 20.5]
-    },
-    {
-      id: 'med',
-      name: '环形医疗舱',
-      ring: 'mid',
-      cls: '中',
-      light: 'bright',
-      cut: 2,
-      tags: ['medbay', 'med'],
-      rect: [35, 35, 9, 9],
-      doors: [['l', 41], ['t', 41]],
-      poly: [[38, 35], [44, 35], [44, 41], [41, 44], [35, 44], [35, 38]],
-      area: 72,
-      label: [39.5, 39.5]
-    },
-    {
-      id: 'transit',
-      name: '环廊中转厅',
-      ring: 'mid',
-      cls: '中',
-      light: 'bright',
-      cut: 2,
-      tags: ['corridor', 'transit'],
-      rect: [16, 35, 9, 9],
-      doors: [['r', 41], ['t', 19]],
-      poly: [[16, 35], [22, 35], [25, 38], [25, 44], [19, 44], [16, 41]],
-      area: 72,
-      label: [20.5, 39.5]
+      cut: 5,
+      tags: ['ecosys'],
+      rect: [10.2, 6.2, 24.2, 20.8],
+      doors: [['r', 17.6, 4.0], ['b', 19.3, 4.2]],
+      poly: [
+        [24.0, 6.2], [34.4, 6.2], [34.4, 27.0], [10.2, 27.0],
+        [10.2, 21.0], [11.6, 16.0], [14.4, 11.4], [18.6, 8.0]
+      ],
+      area: 435,
+      label: [22.6, 18.2]
     },
     {
       id: 'warehouse',
-      name: '外环货运甲板',
-      ring: 'outer',
-      cls: '大',
+      name: '仓库',
+      cls: '超大',
       light: 'bright',
-      cut: 2,
+      cut: 0,
       tags: ['cargo', 'warehouse'],
-      rect: [22, 4, 16, 7],
-      doors: [['b', 30], ['l', 8.5], ['r', 8.5]],
-      poly: [[24, 4], [36, 4], [38, 6], [38, 11], [22, 11], [22, 6]],
-      area: 108,
-      label: [30, 7.5]
+      rect: [34.4, 7.4, 35.6, 19.6],
+      doors: [['l', 17.6, 4.0], ['b', 51.9, 4.2], ['r', 22.0, 4.4]],
+      poly: [[34.4, 7.4], [70.0, 7.4], [70.0, 27.0], [34.4, 27.0]],
+      area: 698,
+      label: [52.0, 16.0]
     },
     {
-      id: 'armory',
-      name: '外环军械库',
-      ring: 'outer',
-      cls: '大',
+      id: 'cam',
+      name: '监控室',
+      cls: '中',
       light: 'bright',
-      cut: 2,
-      tags: ['armory'],
-      rect: [49, 22, 7, 16],
-      doors: [['l', 30], ['t', 51.5], ['b', 51.5]],
-      poly: [[49, 22], [54, 22], [56, 24], [56, 36], [54, 38], [49, 38]],
-      area: 108,
-      label: [52.5, 30]
+      cut: 4,
+      tags: ['comms', 'cam'],
+      rect: [70.0, 10.2, 19.0, 16.8],
+      doors: [['l', 22.0, 4.4], ['b', 73.5, 3.8]],
+      poly: [[70.0, 10.2], [79.8, 10.2], [89.0, 19.4], [89.0, 27.0], [70.0, 27.0]],
+      area: 274,
+      label: [76.5, 22.8]
     },
+
+    /* ---- 中排（27.0 ≤ y ≤ 51.2，5 间） ---- */
     {
       id: 'engine',
-      name: '环轨推进引擎',
-      ring: 'outer',
+      name: '引擎室',
       cls: '大',
       light: 'dark',
       cut: 2,
       tags: ['engine'],
-      rect: [22, 49, 16, 7],
-      doors: [['t', 30], ['l', 51.5], ['r', 51.5]],
-      poly: [[22, 49], [38, 49], [38, 54], [36, 56], [24, 56], [22, 54]],
-      area: 108,
-      label: [30, 52.5]
+      rect: [6.2, 27.0, 20.4, 23.0],
+      doors: [['t', 19.3, 4.2], ['r', 38.2, 4.0], ['b', 19.7, 4.2]],
+      poly: [[8.4, 27.0], [26.6, 27.0], [26.6, 50.0], [8.4, 50.0], [6.2, 47.8], [6.2, 29.2]],
+      area: 463,
+      label: [19.4, 38.5]
     },
     {
-      id: 'airlock',
-      name: '轨道对接气闸',
-      ring: 'outer',
+      id: 'power',
+      name: '配电室',
+      cls: '中',
+      light: 'dark',
+      cut: 0,
+      tags: ['reactor', 'power'],
+      rect: [26.6, 27.0, 14.2, 24.2],
+      doors: [['l', 38.2, 4.0], ['r', 38.4, 4.0], ['b', 38.2, 4.0]],
+      poly: [[26.6, 27.0], [40.8, 27.0], [40.8, 51.2], [26.6, 51.2]],
+      area: 344,
+      label: [34.0, 38.5]
+    },
+    {
+      id: 'bridge',
+      name: '中央主控大厅',
+      cls: '超大',
+      light: 'bright',
+      cut: 6.8,
+      tags: ['hub', 'bridge', 'core'],
+      rect: [40.8, 27.0, 22.2, 24.2],
+      doors: [['t', 51.9, 4.2], ['l', 38.4, 4.0], ['r', 38.4, 4.0], ['b', 52.4, 4.0]],
+      poly: [
+        [47.4, 27.0], [56.4, 27.0], [63.0, 33.6], [63.0, 44.6],
+        [56.4, 51.2], [47.4, 51.2], [40.8, 44.6], [40.8, 33.6]
+      ],
+      area: 451,
+      label: [51.9, 38.8]
+    },
+    {
+      id: 'transit',
+      name: '食堂',
       cls: '大',
       light: 'bright',
-      cut: 2,
-      tags: ['dock', 'airlock'],
-      rect: [4, 22, 7, 16],
-      doors: [['r', 30], ['t', 8.5], ['b', 8.5]],
-      poly: [[6, 22], [11, 22], [11, 38], [6, 38], [4, 36], [4, 24]],
-      area: 108,
-      label: [7.5, 30]
-    },
-    {
-      id: 'ecosys',
-      name: '生态维生环舱',
-      ring: 'outer',
-      cls: '中',
-      light: 'bright',
-      cut: 2,
-      tags: ['ecosys'],
-      rect: [8, 8, 10, 10],
-      doors: [['r', 11], ['b', 11]],
-      poly: [[12, 8], [18, 8], [18, 14], [14, 18], [8, 18], [8, 12]],
-      area: 84,
-      label: [12.5, 12.5]
+      cut: 0,
+      tags: ['corridor', 'transit'],
+      rect: [63.0, 27.0, 18.8, 24.2],
+      doors: [['t', 73.5, 3.8], ['l', 38.4, 4.0], ['r', 38.4, 4.0], ['b', 77.2, 4.0]],
+      poly: [[63.0, 27.0], [81.8, 27.0], [81.8, 51.2], [63.0, 51.2]],
+      area: 455,
+      label: [72.0, 38.5]
     },
     {
       id: 'fun',
-      name: '船员休整舱',
-      ring: 'outer',
-      cls: '中',
+      name: '娱乐室',
+      cls: '大',
       light: 'bright',
-      cut: 2,
+      cut: 3.6,
       tags: ['quarters', 'fun'],
-      rect: [42, 42, 10, 10],
-      doors: [['t', 49], ['l', 49]],
-      poly: [[46, 42], [52, 42], [52, 48], [48, 52], [42, 52], [42, 46]],
-      area: 84,
-      label: [47.5, 47.5]
+      rect: [81.8, 27.0, 16.4, 28.2],
+      doors: [['l', 38.4, 4.0]],
+      poly: [
+        [81.8, 27.0], [94.6, 27.0], [98.2, 30.6], [98.2, 47.4],
+        [94.6, 51.0], [89.8, 55.2], [85.8, 51.2], [81.8, 51.2]
+      ],
+      area: 405,
+      label: [88.4, 38.5]
+    },
+
+    /* ---- 南排（y ≥ 50.0/51.2，3 间） ---- */
+    {
+      id: 'airlock',
+      name: '重型升降梯与气闸舱',
+      cls: '大',
+      light: 'bright',
+      cut: 3,
+      tags: ['dock', 'airlock'],
+      rect: [9.2, 50.0, 25.0, 22.2],
+      doors: [['t', 19.7, 4.2], ['r', 62.4, 4.6]],
+      poly: [
+        [9.2, 50.0], [34.2, 50.0], [34.2, 70.2], [32.2, 72.2],
+        [12.2, 72.2], [9.2, 69.2]
+      ],
+      area: 538,
+      label: [20.4, 62.0]
+    },
+    {
+      id: 'med',
+      name: '医疗间',
+      cls: '大',
+      light: 'bright',
+      cut: 0,
+      tags: ['medbay', 'med'],
+      rect: [34.2, 51.2, 21.8, 21.0],
+      doors: [['l', 62.4, 4.6], ['t', 38.2, 4.0], ['t', 52.4, 4.0], ['r', 62.4, 4.6]],
+      poly: [[34.2, 51.2], [56.0, 51.2], [56.0, 72.2], [34.2, 72.2]],
+      area: 458,
+      label: [40.0, 61.5]
+    },
+    {
+      id: 'armory',
+      name: '军械库',
+      cls: '超大',
+      light: 'bright',
+      cut: 5,
+      tags: ['armory'],
+      rect: [56.0, 51.2, 33.8, 20.0],
+      doors: [['l', 62.4, 4.6], ['t', 77.2, 4.0]],
+      poly: [
+        [56.0, 51.2], [85.8, 51.2], [89.8, 55.2], [89.8, 60.4],
+        [79.0, 71.2], [56.0, 71.2]
+      ],
+      area: 626,
+      label: [74.0, 66.2]
     }
   ];
 
-  /* 14 条走廊：4 条径向主干道 + 4 条中环连廊 + 6 条外环连廊 */
-  var corridors = [
-    /* 4 主径向通道（spokes: 270, 0, 90, 180） */
-    { id: 'sp_n', a: 'bridge', b: 'warehouse', pts: [[30, 24], [30, 11]], w: 4 },
-    { id: 'sp_e', a: 'bridge', b: 'armory',    pts: [[36, 30], [49, 30]], w: 4 },
-    { id: 'sp_s', a: 'bridge', b: 'engine',    pts: [[30, 36], [30, 49]], w: 4 },
-    { id: 'sp_w', a: 'bridge', b: 'airlock',   pts: [[24, 30], [11, 30]], w: 4 },
+  /* 彻底去走廊 */
+  var corridors = [];
 
-    /* 中环连廊（与 4 条主干道在 (30,19), (41,30), (30,41), (19,30) 十字贯通） */
-    { id: 'mid_n', a: 'power',   b: 'cam',     pts: [[25, 19], [35, 19]], w: 3.6 },
-    { id: 'mid_e', a: 'cam',     b: 'med',     pts: [[41, 25], [41, 35]], w: 3.6 },
-    { id: 'mid_s', a: 'med',     b: 'transit', pts: [[35, 41], [25, 41]], w: 3.6 },
-    { id: 'mid_w', a: 'transit', b: 'power',   pts: [[19, 35], [19, 25]], w: 3.6 },
-
-    /* 外环连廊（含 NW / SE 短折连接与 NE / SW 45° 八边形环廊） */
-    { id: 'out_nw1', a: 'warehouse', b: 'ecosys',  pts: [[22, 8.5], [20.5, 8.5], [19.5, 11], [18, 11]], w: 3.2 },
-    { id: 'out_nw2', a: 'ecosys',    b: 'airlock', pts: [[11, 18], [11, 19.5], [8.5, 20.5], [8.5, 22]], w: 3.2 },
-    { id: 'out_ne',  a: 'warehouse', b: 'armory',  pts: [[38, 8.5], [44, 8.5], [51.5, 16], [51.5, 22]], w: 3.4 },
-    { id: 'out_se1', a: 'armory',    b: 'fun',     pts: [[51.5, 38], [51.5, 39.5], [49, 40.5], [49, 42]], w: 3.2 },
-    { id: 'out_se2', a: 'fun',       b: 'engine',  pts: [[42, 49], [40.5, 49], [39.5, 51.5], [38, 51.5]], w: 3.2 },
-    { id: 'out_sw',  a: 'airlock',   b: 'engine',  pts: [[8.5, 38], [8.5, 44], [16, 51.5], [22, 51.5]], w: 3.4 }
+  /* 16 扇 5K 原图精确共享墙直通门洞（含 power↔med 通道、transit↔armory 南门与 fun↔armory 45° 斜门） */
+  var sharedDoors = [
+    { id: 'eco_wh',  a: 'ecosys',    b: 'warehouse', x: 34.4, y: 17.6, horiz: false, w: 4.0 },
+    { id: 'wh_cam',  a: 'warehouse', b: 'cam',       x: 70.0, y: 22.0, horiz: false, w: 4.4 },
+    { id: 'eco_eng', a: 'ecosys',    b: 'engine',    x: 19.3, y: 27.0, horiz: true,  w: 4.2 },
+    { id: 'wh_br',   a: 'warehouse', b: 'bridge',    x: 51.9, y: 27.0, horiz: true,  w: 4.2 },
+    { id: 'cam_tr',  a: 'cam',       b: 'transit',   x: 73.5, y: 27.0, horiz: true,  w: 3.8 },
+    { id: 'eng_pwr', a: 'engine',    b: 'power',     x: 26.6, y: 38.2, horiz: false, w: 4.0 },
+    { id: 'pwr_br',  a: 'power',     b: 'bridge',    x: 40.8, y: 38.4, horiz: false, w: 4.0 },
+    { id: 'br_tr',   a: 'bridge',    b: 'transit',   x: 63.0, y: 38.4, horiz: false, w: 4.0 },
+    { id: 'tr_fun',  a: 'transit',   b: 'fun',       x: 81.8, y: 38.4, horiz: false, w: 4.0 },
+    { id: 'eng_air', a: 'engine',    b: 'airlock',   x: 19.7, y: 50.0, horiz: true,  w: 4.2 },
+    { id: 'pwr_med', a: 'power',     b: 'med',       x: 38.2, y: 51.2, horiz: true,  w: 4.0 },
+    { id: 'br_med',  a: 'bridge',    b: 'med',       x: 52.4, y: 51.2, horiz: true,  w: 4.0 },
+    { id: 'tr_arm',  a: 'transit',   b: 'armory',    x: 77.2, y: 51.2, horiz: true,  w: 4.0 },
+    { id: 'fun_arm', a: 'fun',       b: 'armory',    x: 87.8, y: 53.2, horiz: true,  w: 4.2, angle: Math.PI / 4 },
+    { id: 'air_med', a: 'airlock',   b: 'med',       x: 34.2, y: 62.4, horiz: false, w: 4.6 },
+    { id: 'med_arm', a: 'med',       b: 'armory',    x: 56.0, y: 62.4, horiz: false, w: 4.6 }
   ];
 
-  /* 门位清单（与 SKShipSys.buildDoors 1:1 对齐） */
-  var doors = [];
-  (function buildDoorList() {
-    for (var ci = 0; ci < corridors.length; ci++) {
-      var c = corridors[ci];
-      var ends = [[0, c.a], [c.pts.length - 1, c.b]];
-      for (var ei = 0; ei < ends.length; ei++) {
-        var idx = ends[ei][0], rid = ends[ei][1];
-        var rm = null;
-        for (var ri = 0; ri < rooms.length; ri++) {
-          if (rooms[ri].id === rid) { rm = rooms[ri]; break; }
-        }
-        if (!rm) continue;
-        var p = c.pts[idx];
-        var best = null, bd = 1e9;
-        for (var di = 0; di < rm.doors.length; di++) {
-          var d = rm.doors[di];
-          var horiz = (d[0] === 't' || d[0] === 'b');
-          var dd = horiz
-            ? (Math.abs(p[1] - (d[0] === 't' ? rm.rect[1] : rm.rect[1] + rm.rect[3])) < 0.02 ? Math.abs(d[1] - p[0]) : 1e9)
-            : (Math.abs(p[0] - (d[0] === 'l' ? rm.rect[0] : rm.rect[0] + rm.rect[2])) < 0.02 ? Math.abs(d[1] - p[1]) : 1e9);
-          if (dd < bd) { bd = dd; best = d; }
-        }
-        if (!best) continue;
-        var isH = (best[0] === 't' || best[0] === 'b');
-        var dx = isH ? best[1] : (best[0] === 'l' ? rm.rect[0] : rm.rect[0] + rm.rect[2]);
-        var dy = isH ? (best[0] === 't' ? rm.rect[1] : rm.rect[1] + rm.rect[3]) : best[1];
-        doors.push({ id: c.id + ':' + rid, corridor: c.id, room: rid, x: dx, y: dy, horiz: isH, w: 1.8 });
-      }
-    }
-  })();
+  var doors = sharedDoors.map(function (d) {
+    var rec = {
+      id: d.id,
+      corridor: null,
+      room: d.a,
+      roomId: d.a,
+      otherRoomId: d.b,
+      axis: d.horiz ? 'b' : 'r',
+      x: d.x,
+      y: d.y,
+      horiz: d.horiz,
+      w: d.w
+    };
+    if (typeof d.angle === 'number' && isFinite(d.angle)) rec.angle = d.angle;
+    return rec;
+  });
 
-  /* 由舱室边界（扣开门洞 ±0.9 格）与走廊外缘（扣开十字交叉口）生成 walls 与 45° slantedWalls */
+  /* 由 11 舱室共享多边形自动生成引擎标准线段格式 walls / slantedWalls（去重合并无重影） */
   var walls = [];
   var slantedWalls = [];
   (function buildWalls() {
-    var DOOR_HALF = 0.9;
     var r3 = function (v) { return Math.round(v * 1000) / 1000; };
+    var hLines = {};
+    var vLines = {};
+    var slantedSeen = {};
 
-    function pushWallSeg(ax, ay, bx, by) {
-      if (Math.hypot(bx - ax, by - ay) < 0.05) return;
-      var seg = [[r3(ax), r3(ay)], [r3(bx), r3(by)]];
-      if (Math.abs(ax - bx) > 1e-4 && Math.abs(ay - by) > 1e-4) {
-        slantedWalls.push(seg);
-      } else {
-        walls.push(seg);
-      }
+    function addLineSeg(bucket, coord, s0, s1) {
+      var lo = Math.min(s0, s1), hi = Math.max(s0, s1);
+      if (hi - lo < 0.05) return;
+      var k = String(r3(coord));
+      if (!bucket[k]) bucket[k] = { c: r3(coord), segs: [] };
+      bucket[k].segs.push([r3(lo), r3(hi)]);
     }
 
     function splitByGaps(start, end, gaps, emit) {
@@ -343,7 +329,21 @@
       if (hi > cur + 0.02) emit(cur, hi);
     }
 
-    /* 1. 舱室四壁与 45° 斜向切角壁 */
+    function mergeIntervals(segs) {
+      if (!segs.length) return [];
+      var sorted = segs.slice().sort(function (u, v) { return u[0] - v[0]; });
+      var out = [sorted[0].slice()];
+      for (var i = 1; i < sorted.length; i++) {
+        var last = out[out.length - 1];
+        if (sorted[i][0] <= last[1] + 0.02) {
+          if (sorted[i][1] > last[1]) last[1] = sorted[i][1];
+        } else {
+          out.push(sorted[i].slice());
+        }
+      }
+      return out;
+    }
+
     for (var ri = 0; ri < rooms.length; ri++) {
       var r = rooms[ri];
       var poly = r.poly;
@@ -354,236 +354,204 @@
           var gapsH = [];
           for (var di = 0; di < r.doors.length; di++) {
             var d = r.doors[di];
+            var hw = (d[2] || 4.0) * 0.5;
             if ((d[0] === 't' && Math.abs(ay - r.rect[1]) < 0.02) ||
                 (d[0] === 'b' && Math.abs(ay - (r.rect[1] + r.rect[3])) < 0.02)) {
-              gapsH.push([d[1] - DOOR_HALF, d[1] + DOOR_HALF]);
+              gapsH.push([d[1] - hw, d[1] + hw]);
             }
           }
-          splitByGaps(ax, bx, gapsH, function (s0, s1) { pushWallSeg(s0, ay, s1, ay); });
+          splitByGaps(ax, bx, gapsH, function (s0, s1) { addLineSeg(hLines, ay, s0, s1); });
         } else if (Math.abs(ax - bx) < 1e-4) {
           var gapsV = [];
           for (var dj = 0; dj < r.doors.length; dj++) {
             var dv = r.doors[dj];
+            var hvw = (dv[2] || 4.0) * 0.5;
             if ((dv[0] === 'l' && Math.abs(ax - r.rect[0]) < 0.02) ||
                 (dv[0] === 'r' && Math.abs(ax - (r.rect[0] + r.rect[2])) < 0.02)) {
-              gapsV.push([dv[1] - DOOR_HALF, dv[1] + DOOR_HALF]);
+              gapsV.push([dv[1] - hvw, dv[1] + hvw]);
             }
           }
-          splitByGaps(ay, by, gapsV, function (s0, s1) { pushWallSeg(ax, s0, ax, s1); });
+          splitByGaps(ay, by, gapsV, function (s0, s1) { addLineSeg(vLines, ax, s0, s1); });
         } else {
-          pushWallSeg(ax, ay, bx, by);
-        }
-      }
-    }
-
-    /* 2. 走廊侧壁（含斜接转角与中环-主干十字路口开窗） */
-    function miterEnd(sA, sB, sign, hw) {
-      var px = sA.b[0], py = sA.b[1];
-      var ax = px + sA.nx * hw * sign, ay = py + sA.ny * hw * sign;
-      var bx = px + sB.nx * hw * sign, by = py + sB.ny * hw * sign;
-      var det = sA.ux * sB.uy - sA.uy * sB.ux;
-      if (Math.abs(det) < 1e-6) return [px + sA.nx * hw * sign, py + sA.ny * hw * sign];
-      var t = ((bx - ax) * sB.uy - (by - ay) * sB.ux) / det;
-      return [ax + t * sA.ux, ay + t * sA.uy];
-    }
-
-    var crossGaps = {
-      sp_n: [[17.2, 20.8]], sp_s: [[39.2, 42.8]],
-      sp_e: [[39.2, 42.8]], sp_w: [[17.2, 20.8]],
-      mid_n: [[28, 32]], mid_s: [[28, 32]],
-      mid_e: [[28, 32]], mid_w: [[28, 32]]
-    };
-
-    for (var ci = 0; ci < corridors.length; ci++) {
-      var c = corridors[ci];
-      var hw = (c.w || CW) * 0.5;
-      var segs = [];
-      for (var pi = 0; pi < c.pts.length - 1; pi++) {
-        var pa = c.pts[pi], pb = c.pts[pi + 1];
-        var dx = pb[0] - pa[0], dy = pb[1] - pa[1];
-        var len = Math.hypot(dx, dy) || 1;
-        segs.push({ a: pa, b: pb, ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len });
-      }
-      var leftPts = [[segs[0].a[0] - segs[0].nx * hw, segs[0].a[1] - segs[0].ny * hw]];
-      var rightPts = [[segs[0].a[0] + segs[0].nx * hw, segs[0].a[1] + segs[0].ny * hw]];
-      for (var si = 0; si < segs.length - 1; si++) {
-        leftPts.push(miterEnd(segs[si], segs[si + 1], -1, hw));
-        rightPts.push(miterEnd(segs[si], segs[si + 1], 1, hw));
-      }
-      var sLast = segs[segs.length - 1];
-      leftPts.push([sLast.b[0] - sLast.nx * hw, sLast.b[1] - sLast.ny * hw]);
-      rightPts.push([sLast.b[0] + sLast.nx * hw, sLast.b[1] + sLast.ny * hw]);
-
-      var gaps = crossGaps[c.id] || [];
-      var sides = [leftPts, rightPts];
-      for (var sideIdx = 0; sideIdx < sides.length; sideIdx++) {
-        var chain = sides[sideIdx];
-        for (var ki = 0; ki < chain.length - 1; ki++) {
-          var q1 = chain[ki], q2 = chain[ki + 1];
-          if (gaps.length && Math.abs(q1[1] - q2[1]) < 1e-4) {
-            splitByGaps(q1[0], q2[0], gaps, function (s0, s1) { pushWallSeg(s0, q1[1], s1, q1[1]); });
-          } else if (gaps.length && Math.abs(q1[0] - q2[0]) < 1e-4) {
-            splitByGaps(q1[1], q2[1], gaps, function (s0, s1) { pushWallSeg(q1[0], s0, q1[0], s1); });
-          } else {
-            pushWallSeg(q1[0], q1[1], q2[0], q2[1]);
+          var k1 = r3(ax) + ',' + r3(ay) + '|' + r3(bx) + ',' + r3(by);
+          var k2 = r3(bx) + ',' + r3(by) + '|' + r3(ax) + ',' + r3(ay);
+          if (!slantedSeen[k1] && !slantedSeen[k2]) {
+            slantedSeen[k1] = true;
+            var segLen = Math.hypot(bx - ax, by - ay);
+            var ux = (bx - ax) / segLen, uy = (by - ay) / segLen;
+            var gapsS = [];
+            for (var sdi = 0; sdi < sharedDoors.length; sdi++) {
+              var sd = sharedDoors[sdi];
+              if (typeof sd.angle !== 'number' || !isFinite(sd.angle)) continue;
+              var perp = Math.abs((sd.x - ax) * (-uy) + (sd.y - ay) * ux);
+              var cross = Math.abs(Math.cos(sd.angle) * uy - Math.sin(sd.angle) * ux);
+              if (perp < 0.08 && cross < 0.08) {
+                var proj = (sd.x - ax) * ux + (sd.y - ay) * uy;
+                var shw = (sd.w || 4.0) * 0.5;
+                gapsS.push([proj - shw, proj + shw]);
+              }
+            }
+            if (gapsS.length) {
+              splitByGaps(0, segLen, gapsS, function (s0, s1) {
+                slantedWalls.push([
+                  [r3(ax + ux * s0), r3(ay + uy * s0)],
+                  [r3(ax + ux * s1), r3(ay + uy * s1)]
+                ]);
+              });
+            } else {
+              slantedWalls.push([[r3(ax), r3(ay)], [r3(bx), r3(by)]]);
+            }
           }
         }
       }
     }
 
-    /* 3. 中枢核心防线 45° 斜向战术掩体墙（适配 SKGeo.rayHitsSlantedWalls 掩体视线测试） */
-    slantedWalls.push([[25.2, 27.6], [26.4, 26.4]]);
-    slantedWalls.push([[33.6, 26.4], [34.8, 27.6]]);
-    slantedWalls.push([[34.8, 32.4], [33.6, 33.6]]);
-    slantedWalls.push([[26.4, 33.6], [25.2, 32.4]]);
+    var hKeys = Object.keys(hLines);
+    for (var hi = 0; hi < hKeys.length; hi++) {
+      var hEnt = hLines[hKeys[hi]];
+      var hMerged = mergeIntervals(hEnt.segs);
+      for (var hj = 0; hj < hMerged.length; hj++) {
+        walls.push([[hMerged[hj][0], hEnt.c], [hMerged[hj][1], hEnt.c]]);
+      }
+    }
+    var vKeys = Object.keys(vLines);
+    for (var vi = 0; vi < vKeys.length; vi++) {
+      var vEnt = vLines[vKeys[vi]];
+      var vMerged = mergeIntervals(vEnt.segs);
+      for (var vj = 0; vj < vMerged.length; vj++) {
+        walls.push([[vEnt.c, vMerged[vj][0]], [vEnt.c, vMerged[vj][1]]]);
+      }
+    }
   })();
 
-  /* 掩体布局：四档实体家具与核心圆桌，保证门道畅通 */
+  /* 紧凑写实版实体建模（精准贴合 map2-lit.webp 每一件家具/设备，全部复用 COVER_META 材质与四档掩体） */
   var cover = [
-    /* bridge（核心反应枢纽） */
-    { room: 'bridge', x: 28.6, y: 28.6, w: 2.8, h: 2.8, kind: 'bridge_table', label: '核心圆桌', tier: 'anchor' },
-    { room: 'bridge', x: 26.6, y: 26.6, w: 1.0, h: 1.0, kind: 'bridge_column', label: '结构柱', tier: 'mid' },
-    { room: 'bridge', x: 32.4, y: 26.6, w: 1.0, h: 1.0, kind: 'bridge_column', label: '结构柱', tier: 'mid' },
-    { room: 'bridge', x: 26.6, y: 32.4, w: 1.0, h: 1.0, kind: 'bridge_column', label: '结构柱', tier: 'mid' },
-    { room: 'bridge', x: 32.4, y: 32.4, w: 1.0, h: 1.0, kind: 'bridge_column', label: '结构柱', tier: 'mid' },
-    { room: 'bridge', x: 29.6, y: 27.4, w: 0.8, h: 0.8, kind: 'bridge_chair', label: '议席', tier: 'accent' },
-    { room: 'bridge', x: 31.8, y: 29.6, w: 0.8, h: 0.8, kind: 'bridge_chair', label: '议席', tier: 'accent' },
-    { room: 'bridge', x: 29.6, y: 31.8, w: 0.8, h: 0.8, kind: 'bridge_chair', label: '议席', tier: 'accent' },
-    { room: 'bridge', x: 27.4, y: 29.6, w: 0.8, h: 0.8, kind: 'bridge_chair', label: '议席', tier: 'accent' },
-    { room: 'bridge', x: 26.6, y: 24.4, w: 1.8, h: 0.9, kind: 'bridge_navconsole', label: '导航台', tier: 'mid' },
-    { room: 'bridge', x: 31.6, y: 34.7, w: 1.8, h: 0.9, kind: 'bridge_holoscreen', label: '全息屏', tier: 'mid' },
+    /* 1. ecosys（生态舱 · 西北弧形玻璃） */
+    { room: 'ecosys', x: 24.4, y: 7.8,  w: 5.4,  h: 2.8, kind: 'ecosys_growrack', label: '北侧种植槽', tier: 'mid' },
+    { room: 'ecosys', x: 19.6, y: 12.6, w: 10.0, h: 3.0, kind: 'ecosys_tree',     label: '中段弧形灌木带', tier: 'anchor' },
+    { room: 'ecosys', x: 17.0, y: 15.6, w: 3.0,  h: 5.2, kind: 'ecosys_tree',     label: '西侧弯曲花坛', tier: 'mid' },
+    { room: 'ecosys', x: 30.8, y: 8.6,  w: 2.6,  h: 5.2, kind: 'ecosys_tank',     label: '东侧生物培养罐', tier: 'mid' },
+    { room: 'ecosys', x: 24.4, y: 21.8, w: 8.6,  h: 3.6, kind: 'ecosys_tank',     label: '南侧绿液培养罐', tier: 'anchor' },
 
-    /* power（主反应堆室） */
-    { room: 'power', x: 19.4, y: 16.4, w: 2.4, h: 1.4, kind: 'power_switchgear', label: '反应电控柜', tier: 'anchor' },
-    { room: 'power', x: 16.4, y: 19.6, w: 1.6, h: 1.8, kind: 'power_transformer', label: '主变压器', tier: 'mid' },
-    { room: 'power', x: 20.2, y: 21.6, w: 2.0, h: 1.3, kind: 'power_breakerbank', label: '电闸组', tier: 'mid' },
-    { room: 'power', x: 18.2, y: 19.8, w: 1.0, h: 0.8, kind: 'power_gauge', label: '巡检仪表', tier: 'accent' },
+    /* 2. warehouse（仓库 · 双排重型货架 + 四角货箱，中央十字宽道） */
+    { room: 'warehouse', x: 36.2, y: 8.6,  w: 3.0, h: 6.2, kind: 'warehouse_pallet',    label: '西北货箱堆', tier: 'mid' },
+    { room: 'warehouse', x: 36.2, y: 21.4, w: 3.0, h: 3.8, kind: 'warehouse_pallet',    label: '西南货箱堆', tier: 'accent' },
+    { room: 'warehouse', x: 41.8, y: 8.2,  w: 3.0, h: 5.2, kind: 'warehouse_pallet',    label: '西北内侧货箱', tier: 'accent' },
+    { room: 'warehouse', x: 46.2, y: 12.2, w: 8.2, h: 2.2, kind: 'warehouse_rack_west', label: '西区北货架', tier: 'anchor' },
+    { room: 'warehouse', x: 55.0, y: 12.2, w: 8.4, h: 2.2, kind: 'warehouse_rack_east', label: '东区北货架', tier: 'anchor' },
+    { room: 'warehouse', x: 46.2, y: 17.6, w: 8.2, h: 2.2, kind: 'warehouse_rack_west', label: '西区南货架', tier: 'anchor' },
+    { room: 'warehouse', x: 55.0, y: 17.6, w: 8.4, h: 2.2, kind: 'warehouse_rack_east', label: '东区南货架', tier: 'anchor' },
+    { room: 'warehouse', x: 64.2, y: 21.6, w: 3.2, h: 3.0, kind: 'warehouse_pallet',    label: '东南货箱堆', tier: 'accent' },
 
-    /* cam（深空通讯中枢） */
-    { room: 'cam', x: 37.5, y: 16.4, w: 3.0, h: 1.2, kind: 'cam_screenwall', label: '监控墙', tier: 'anchor' },
-    { room: 'cam', x: 42.2, y: 19.6, w: 1.4, h: 2.0, kind: 'cam_servercab', label: '通讯机柜', tier: 'mid' },
-    { room: 'cam', x: 38.6, y: 20.4, w: 2.4, h: 1.4, kind: 'cam_opsdesk', label: '通讯主控台', tier: 'mid' },
-    { room: 'cam', x: 35.5, y: 16.5, w: 1.5, h: 1.2, kind: 'cam_codecrack', label: '译码柜', tier: 'accent' },
+    /* 3. cam（监控室 · 北服务器柜 + 弧形蓝屏监控墙 + 中央副台 + 东机柜） */
+    { room: 'cam', x: 72.2, y: 10.6, w: 6.0, h: 2.2, kind: 'cam_servercab',  label: '北壁阵列机柜', tier: 'mid' },
+    { room: 'cam', x: 79.0, y: 11.8, w: 7.4, h: 6.4, kind: 'cam_screenwall', label: '弧形监控大屏', tier: 'anchor' },
+    { room: 'cam', x: 74.8, y: 16.4, w: 5.2, h: 4.4, kind: 'cam_opsdesk',    label: '中央主控操作台', tier: 'mid' },
+    { room: 'cam', x: 86.2, y: 19.6, w: 2.0, h: 4.8, kind: 'cam_servercab',  label: '东壁数据机柜', tier: 'mid' },
 
-    /* med（环形医疗舱） */
-    { room: 'med', x: 38.6, y: 38.6, w: 2.8, h: 1.6, kind: 'med_surgery', label: '手术台', tier: 'anchor' },
-    { room: 'med', x: 41.8, y: 36.2, w: 1.8, h: 2.2, kind: 'med_bed', label: '医疗床', tier: 'mid' },
-    { room: 'med', x: 36.0, y: 42.4, w: 2.2, h: 1.2, kind: 'med_medcab', label: '药柜', tier: 'mid' },
-    { room: 'med', x: 39.0, y: 42.4, w: 1.8, h: 1.2, kind: 'med_sterilizer', label: '消毒柜', tier: 'mid' },
+    /* 4. engine（引擎室 · 金色反应堆核心 + 上下弯管 + 东壁电容柱） */
+    { room: 'engine', x: 8.6,  y: 34.4, w: 7.4, h: 8.2, kind: 'engine_reactor',  label: '主聚变反应堆', tier: 'anchor' },
+    { room: 'engine', x: 10.6, y: 29.8, w: 5.4, h: 3.2, kind: 'engine_cylinder', label: '北侧冷却弯管', tier: 'mid' },
+    { room: 'engine', x: 10.6, y: 44.0, w: 5.4, h: 3.4, kind: 'engine_cylinder', label: '南侧冷却弯管', tier: 'mid' },
+    { room: 'engine', x: 23.4, y: 31.4, w: 2.2, h: 3.8, kind: 'engine_cylinder', label: '东北电容缸组', tier: 'mid' },
+    { room: 'engine', x: 23.4, y: 42.2, w: 2.2, h: 3.8, kind: 'engine_cylinder', label: '东南电容缸组', tier: 'mid' },
 
-    /* transit（环廊中转厅） */
-    { room: 'transit', x: 16.5, y: 38.2, w: 1.6, h: 2.2, kind: 'transit_servicecounter', label: '中转补给台', tier: 'mid' },
-    { room: 'transit', x: 20.2, y: 38.6, w: 2.4, h: 1.6, kind: 'transit_diningtable', label: '休整餐桌', tier: 'mid' },
-    { room: 'transit', x: 19.2, y: 42.2, w: 1.6, h: 1.3, kind: 'transit_drinkbar', label: '饮料机', tier: 'anchor' },
-    { room: 'transit', x: 22.2, y: 42.2, w: 1.4, h: 1.2, kind: 'transit_platecart', label: '物资推车', tier: 'accent' },
+    /* 5. power（配电室 · 南北配电柜 + 西墙开关箱） */
+    { room: 'power', x: 29.6, y: 28.4, w: 7.2, h: 2.6, kind: 'power_switchgear',  label: '北壁高压配电柜', tier: 'anchor' },
+    { room: 'power', x: 27.8, y: 32.0, w: 2.0, h: 3.2, kind: 'power_transformer', label: '西北变压器', tier: 'mid' },
+    { room: 'power', x: 27.8, y: 42.0, w: 2.0, h: 3.4, kind: 'power_breakerbank', label: '西南电闸箱', tier: 'mid' },
+    { room: 'power', x: 29.2, y: 46.2, w: 5.2, h: 2.4, kind: 'power_breakerbank', label: '南壁配电控制台', tier: 'mid' },
 
-    /* warehouse（外环货运甲板） */
-    { room: 'warehouse', x: 24.5, y: 4.6, w: 1.4, h: 4.2, kind: 'warehouse_rack_west', label: '西区货架①', tier: 'anchor' },
-    { room: 'warehouse', x: 27.2, y: 4.6, w: 1.4, h: 4.2, kind: 'warehouse_rack_west', label: '西区货架②', tier: 'anchor' },
-    { room: 'warehouse', x: 31.4, y: 4.6, w: 1.4, h: 4.2, kind: 'warehouse_rack_east', label: '东区货架③', tier: 'anchor' },
-    { room: 'warehouse', x: 34.1, y: 4.6, w: 1.4, h: 4.2, kind: 'warehouse_rack_east', label: '东区货架④', tier: 'anchor' },
-    { room: 'warehouse', x: 29.0, y: 4.6, w: 2.0, h: 1.2, kind: 'warehouse_terminal', label: '货运终端', tier: 'mid' },
-    { room: 'warehouse', x: 23.0, y: 6.6, w: 1.0, h: 1.0, kind: 'warehouse_pallet', label: '货盘', tier: 'accent' },
-    { room: 'warehouse', x: 36.0, y: 6.6, w: 1.0, h: 1.0, kind: 'warehouse_pallet', label: '货盘', tier: 'accent' },
+    /* 6. bridge（中央主控大厅 · 蓝色圆形全息核心台 + 中心立柱截断跨图穿堂枪线） */
+    { room: 'bridge', x: 48.8, y: 35.5, w: 6.0, h: 6.0, kind: 'bridge_table',  label: '中央全息核心台', tier: 'anchor' },
+    { room: 'bridge', x: 50.6, y: 37.3, w: 2.4, h: 2.4, kind: 'bridge_column', label: '主控全息核心柱', tier: 'anchor' },
 
-    /* armory（外环军械库） */
-    { room: 'armory', x: 54.0, y: 24.8, w: 1.4, h: 3.6, kind: 'armory_gunrack', label: '北侧枪架', tier: 'anchor' },
-    { room: 'armory', x: 54.0, y: 31.6, w: 1.4, h: 3.6, kind: 'armory_gunrack', label: '南侧枪架', tier: 'anchor' },
-    { room: 'armory', x: 51.0, y: 26.0, w: 1.6, h: 2.0, kind: 'armory_workbench', label: '整备台', tier: 'anchor' },
-    { room: 'armory', x: 51.0, y: 32.0, w: 1.6, h: 2.0, kind: 'armory_ammocrate', label: '弹药箱', tier: 'mid' },
-    { room: 'armory', x: 49.5, y: 24.4, w: 1.3, h: 1.6, kind: 'armory_issuedesk', label: '发放台', tier: 'mid' },
+    /* 7. transit（食堂 · 双组长餐桌 + 中央回形吧台 + 东壁厨台） */
+    { room: 'transit', x: 66.8, y: 31.2, w: 4.4, h: 4.2, kind: 'transit_diningtable',    label: '北排餐桌', tier: 'mid' },
+    { room: 'transit', x: 66.8, y: 41.2, w: 4.4, h: 4.2, kind: 'transit_diningtable',    label: '南排餐桌', tier: 'mid' },
+    { room: 'transit', x: 73.8, y: 32.4, w: 2.8, h: 10.6, kind: 'transit_servicecounter', label: '中央配餐吧台', tier: 'anchor' },
+    { room: 'transit', x: 78.2, y: 29.6, w: 2.2, h: 5.4, kind: 'transit_servicecounter', label: '东北厨台', tier: 'mid' },
+    { room: 'transit', x: 78.2, y: 42.0, w: 2.2, h: 5.4, kind: 'transit_servicecounter', label: '东南厨台', tier: 'mid' },
 
-    /* engine（环轨推进引擎） */
-    { room: 'engine', x: 28.6, y: 52.8, w: 2.8, h: 2.4, kind: 'engine_reactor', label: '主推进核', tier: 'anchor' },
-    { room: 'engine', x: 24.5, y: 51.8, w: 2.2, h: 2.4, kind: 'engine_cylinder', label: '左推进缸', tier: 'mid' },
-    { room: 'engine', x: 33.3, y: 51.8, w: 2.2, h: 2.4, kind: 'engine_cylinder', label: '右推进缸', tier: 'mid' },
-    { room: 'engine', x: 26.2, y: 49.5, w: 2.0, h: 1.2, kind: 'engine_toolbench', label: '工具台', tier: 'accent' },
-    { room: 'engine', x: 32.0, y: 49.5, w: 1.6, h: 1.1, kind: 'engine_fusepanel', label: '保险盘', tier: 'accent' },
+    /* 8. fun（娱乐室 · 双台球桌 + 北街机 + 东点唱机 + 西北沙发） */
+    { room: 'fun', x: 89.6, y: 32.8, w: 3.4, h: 5.2, kind: 'fun_gametable', label: '北侧台球桌', tier: 'anchor' },
+    { room: 'fun', x: 89.6, y: 40.6, w: 3.4, h: 5.2, kind: 'fun_gametable', label: '南侧台球桌', tier: 'anchor' },
+    { room: 'fun', x: 90.2, y: 27.8, w: 4.2, h: 2.4, kind: 'fun_arcade',    label: '北壁双联街机', tier: 'mid' },
+    { room: 'fun', x: 95.4, y: 37.2, w: 2.2, h: 7.6, kind: 'fun_jukebox',   label: '点唱机与东街机', tier: 'mid' },
+    { room: 'fun', x: 85.4, y: 30.2, w: 2.4, h: 4.2, kind: 'fun_stool',     label: '西北角沙发', tier: 'accent' },
 
-    /* airlock（轨道对接气闸） */
-    { room: 'airlock', x: 4.4, y: 28.4, w: 0.8, h: 3.2, kind: 'airlock_hatch', label: '对接外门', tier: 'anchor' },
-    { room: 'airlock', x: 6.4, y: 24.8, w: 2.6, h: 1.6, kind: 'airlock_manifold', label: '气压罐组', tier: 'anchor' },
-    { room: 'airlock', x: 6.4, y: 33.6, w: 2.4, h: 1.6, kind: 'airlock_tank', label: '缓冲罐', tier: 'mid' },
-    { room: 'airlock', x: 6.4, y: 29.3, w: 1.2, h: 1.4, kind: 'airlock_console', label: '值班台', tier: 'accent' },
-    { room: 'airlock', x: 9.4, y: 26.2, w: 1.0, h: 1.0, kind: 'airlock_vent', label: '地栅格', tier: 'accent' },
+    /* 9. airlock（重型升降梯与气闸舱 · 中央可站立升降梯平台 + 三台吊臂 + 货箱） */
+    { room: 'airlock', x: 15.8, y: 57.6, w: 9.2, h: 8.6, kind: 'airlock_vent',     label: 'DECK 01↔02 重型升降梯平台', tier: 'anchor', walkable: true },
+    { room: 'airlock', x: 9.6,  y: 52.8, w: 6.8, h: 2.4, kind: 'airlock_manifold', label: '西北工业吊臂', tier: 'anchor' },
+    { room: 'airlock', x: 26.8, y: 53.2, w: 3.8, h: 3.4, kind: 'airlock_tank',     label: '东北工业吊臂', tier: 'mid' },
+    { room: 'airlock', x: 26.4, y: 65.6, w: 4.0, h: 5.2, kind: 'airlock_console',  label: '东南工业吊臂', tier: 'mid' },
+    { room: 'airlock', x: 9.4,  y: 66.2, w: 4.6, h: 4.0, kind: 'airlock_hatch',    label: '西南重型货箱', tier: 'mid' },
 
-    /* ecosys（生态维生环舱） */
-    { room: 'ecosys', x: 11.8, y: 11.8, w: 2.2, h: 2.2, kind: 'ecosys_tree', label: '生态巨树', tier: 'anchor' },
-    { room: 'ecosys', x: 14.8, y: 8.6,  w: 2.0, h: 1.6, kind: 'ecosys_tank', label: '培养罐', tier: 'mid' },
-    { room: 'ecosys', x: 8.6,  y: 14.4, w: 1.6, h: 2.2, kind: 'ecosys_growrack', label: '育苗架', tier: 'mid' },
-    { room: 'ecosys', x: 10.2, y: 10.0, w: 1.2, h: 1.2, kind: 'ecosys_oxygen', label: '氧气循环柱', tier: 'mid' },
+    /* 10. med（医疗间 · 北化验台 + 中央手术台 + 南双病床 + 东医疗柜） */
+    { room: 'med', x: 41.2, y: 53.8, w: 7.2, h: 2.6, kind: 'med_medcab',     label: '北壁诊疗化验台', tier: 'mid' },
+    { room: 'med', x: 41.8, y: 61.2, w: 6.2, h: 3.2, kind: 'med_surgery',    label: '中央青白手术台', tier: 'anchor' },
+    { room: 'med', x: 40.4, y: 67.6, w: 2.6, h: 4.2, kind: 'med_bed',        label: '西侧休眠病床', tier: 'mid' },
+    { room: 'med', x: 46.8, y: 67.6, w: 2.6, h: 4.2, kind: 'med_bed',        label: '东侧休眠病床', tier: 'mid' },
+    { room: 'med', x: 51.0, y: 65.2, w: 2.2, h: 4.0, kind: 'med_sterilizer', label: '东侧器械消毒柜', tier: 'mid' },
 
-    /* fun（船员休整舱） */
-    { room: 'fun', x: 46.2, y: 46.2, w: 2.4, h: 1.6, kind: 'fun_gametable', label: '休闲桌', tier: 'mid' },
-    { room: 'fun', x: 49.6, y: 44.6, w: 1.8, h: 2.0, kind: 'fun_arcade', label: '模拟舱', tier: 'mid' },
-    { room: 'fun', x: 43.8, y: 49.4, w: 1.6, h: 1.6, kind: 'fun_jukebox', label: '点唱机', tier: 'anchor' },
-    { room: 'fun', x: 45.2, y: 46.5, w: 0.8, h: 0.8, kind: 'fun_stool', label: '座椅', tier: 'accent' },
-    { room: 'fun', x: 48.8, y: 46.5, w: 0.8, h: 0.8, kind: 'fun_stool', label: '座椅', tier: 'accent' }
+    /* 11. armory（军械库 · 北武器柜 + 左双面枪架 + 中央装配长桌 + 右工作站） */
+    { room: 'armory', x: 64.0, y: 53.8, w: 9.0, h: 2.2, kind: 'armory_issuedesk', label: '北壁武器发放柜', tier: 'mid' },
+    { room: 'armory', x: 67.0, y: 59.0, w: 3.0, h: 6.6, kind: 'armory_gunrack',   label: '西侧双面枪架', tier: 'anchor' },
+    { room: 'armory', x: 72.8, y: 58.6, w: 6.4, h: 4.2, kind: 'armory_workbench', label: '中央武器拆装台', tier: 'anchor' },
+    { room: 'armory', x: 81.2, y: 58.6, w: 2.8, h: 5.4, kind: 'armory_ammocrate', label: '东侧装配工作站', tier: 'mid' }
   ];
 
-  /* 22 个任务点（覆盖 10 个非中枢舱室，含 hard 与 normal） */
+  /* 22 个任务点（均贴近原图对应设备且完全可站立） */
   var points = [
-    { room: 'power',     x: 20.6, y: 18.4, kind: 'hard',   label: '堆芯稳压', dur: 12 },
-    { room: 'power',     x: 18.5, y: 22.2, kind: 'normal', label: '辅路巡检', dur: 6 },
-    { room: 'cam',       x: 39.0, y: 18.3, kind: 'hard',   label: '深空阵列校准', dur: 11 },
-    { room: 'cam',       x: 41.4, y: 22.6, kind: 'normal', label: '信道译码', dur: 7 },
-    { room: 'med',       x: 40.0, y: 37.6, kind: 'hard',   label: '手术台自检', dur: 9 },
-    { room: 'med',       x: 37.2, y: 41.6, kind: 'normal', label: '药剂补充', dur: 5 },
-    { room: 'transit',   x: 18.6, y: 39.4, kind: 'normal', label: '中转物资清点', dur: 6 },
-    { room: 'transit',   x: 21.4, y: 41.2, kind: 'normal', label: '环廊配餐', dur: 5 },
-    { room: 'warehouse', x: 26.4, y: 8.8,  kind: 'normal', label: '西区盘点', dur: 6 },
-    { room: 'warehouse', x: 33.4, y: 8.8,  kind: 'normal', label: '东区封条', dur: 6 },
-    { room: 'warehouse', x: 30.0, y: 6.8,  kind: 'hard',   label: '出库核验', dur: 10 },
-    { room: 'armory',    x: 53.2, y: 26.8, kind: 'hard',   label: '武器架校准', dur: 11 },
-    { room: 'armory',    x: 50.2, y: 34.4, kind: 'normal', label: '弹药装箱', dur: 6 },
-    { room: 'engine',    x: 27.4, y: 53.0, kind: 'hard',   label: '推进核同步', dur: 12 },
-    { room: 'engine',    x: 32.8, y: 52.4, kind: 'normal', label: '缸体泄压', dur: 7 },
-    { room: 'airlock',   x: 5.8,  y: 30.0, kind: 'normal', label: '外门气密', dur: 6 },
-    { room: 'airlock',   x: 8.2,  y: 32.4, kind: 'hard',   label: '舱压均衡', dur: 10 },
-    { room: 'ecosys',    x: 14.4, y: 12.2, kind: 'hard',   label: '氧气循环', dur: 10 },
-    { room: 'ecosys',    x: 11.2, y: 15.8, kind: 'normal', label: '育苗补液', dur: 6 },
-    { room: 'fun',       x: 46.8, y: 44.4, kind: 'normal', label: '休整调度板', dur: 6 },
-    { room: 'fun',       x: 46.8, y: 49.4, kind: 'normal', label: '声学终端', dur: 7 }
+    { room: 'ecosys',    x: 22.0, y: 18.2, kind: 'hard',   label: '生物培养罐', dur: 11 },
+    { room: 'ecosys',    x: 14.2, y: 23.0, kind: 'normal', label: '水培滤网维护', dur: 6 },
+    { room: 'warehouse', x: 45.6, y: 10.6, kind: 'hard',   label: '天车吊装校准', dur: 10 },
+    { room: 'warehouse', x: 57.0, y: 15.8, kind: 'normal', label: '东区货架盘点', dur: 6 },
+    { room: 'warehouse', x: 46.0, y: 24.4, kind: 'normal', label: '冷链货箱封条', dur: 6 },
+    { room: 'cam',       x: 72.4, y: 15.6, kind: 'hard',   label: '监控阵列重连', dur: 11 },
+    { room: 'cam',       x: 81.4, y: 22.4, kind: 'normal', label: '黑匣情报译码', dur: 7 },
+    { room: 'engine',    x: 19.2, y: 34.4, kind: 'hard',   label: '反应堆稳压', dur: 12 },
+    { room: 'engine',    x: 19.2, y: 42.6, kind: 'normal', label: '冷却线圈检修', dur: 6 },
+    { room: 'power',     x: 33.4, y: 33.2, kind: 'hard',   label: '高压稳压柜', dur: 12 },
+    { room: 'power',     x: 33.4, y: 43.2, kind: 'normal', label: '主缆接地巡检', dur: 6 },
+    { room: 'transit',   x: 72.4, y: 34.2, kind: 'normal', label: '配餐吧台补给', dur: 6 },
+    { room: 'transit',   x: 72.4, y: 46.8, kind: 'normal', label: '食堂餐区清洁', dur: 5 },
+    { room: 'fun',       x: 85.6, y: 35.4, kind: 'normal', label: '台球桌整备', dur: 6 },
+    { room: 'fun',       x: 94.2, y: 35.6, kind: 'normal', label: '点唱机调试', dur: 7 },
+    { room: 'airlock',   x: 14.4, y: 58.4, kind: 'hard',   label: '升降梯液压自检', dur: 10 },
+    { room: 'airlock',   x: 24.4, y: 66.8, kind: 'normal', label: '气闸外门气密', dur: 6 },
+    { room: 'med',       x: 36.2, y: 55.6, kind: 'hard',   label: '手术台校准', dur: 9 },
+    { room: 'med',       x: 50.2, y: 55.8, kind: 'normal', label: '药剂冷柜补库', dur: 5 },
+    { room: 'armory',    x: 58.4, y: 64.4, kind: 'hard',   label: '军械整备校准', dur: 11 },
+    { room: 'armory',    x: 71.6, y: 64.6, kind: 'normal', label: '弹药装箱清点', dur: 6 },
+    { room: 'armory',    x: 83.2, y: 57.6, kind: 'normal', label: '装配台校验', dur: 6 }
   ];
 
-  /* 11 舱室地道管道口 */
-  var pipes = [
-    { room: 'bridge',    x: 33.8, y: 30.0 },
-    { room: 'power',     x: 17.6, y: 23.4 },
-    { room: 'cam',       x: 42.4, y: 23.4 },
-    { room: 'med',       x: 42.4, y: 41.6 },
-    { room: 'transit',   x: 17.2, y: 36.2 },
-    { room: 'warehouse', x: 36.4, y: 5.6 },
-    { room: 'armory',    x: 52.4, y: 23.6 },
-    { room: 'engine',    x: 23.6, y: 54.4 },
-    { room: 'airlock',   x: 9.6,  y: 23.6 },
-    { room: 'ecosys',    x: 16.4, y: 12.4 },
-    { room: 'fun',       x: 50.2, y: 48.8 }
-  ];
+  /* 零管道下层甲板：彻底关闭 Map 2 管道节点，专注正面与侧翼多向推进 */
+  var pipes = [];
 
-  /* 船载设施（电闸 / 医疗机 / 保安巡逻 / 补给 / 监控） */
+  /* 船载交互设施（标准数组格式，复用 assets/scene/v4/facility/* 贴图） */
   var facility = [
-    { kind: 'breaker', room: 'power', x: 21.2, y: 20.6, label: '电闸' },
-    { kind: 'medbot',  room: 'med',   x: 37.0, y: 39.2, label: '医疗无人机' },
+    { kind: 'breaker', room: 'power',  x: 34.0, y: 31.8, label: '电闸' },
+    { kind: 'medbot',  room: 'med',    x: 44.6, y: 58.6, label: '医疗无人机' },
     {
-      kind: 'secbot', room: 'armory', x: 52.8, y: 30.0, label: '保安机器人',
-      patrol: [[50.2, 23.6], [53.4, 23.6], [53.4, 36.4], [50.2, 36.4]]
+      kind: 'secbot', room: 'armory', x: 66.2, y: 64.6, label: '保安机器人',
+      patrol: [[58.4, 55.0], [83.2, 55.0], [74.6, 65.6], [58.4, 65.6]]
     },
-    { kind: 'supply', item: 'ammo', room: 'armory', x: 53.2, y: 29.2, label: '军械补给点' },
-    { kind: 'supply', item: 'med',  room: 'med',    x: 41.6, y: 41.8, label: '医疗补给点' },
-    { kind: 'monitor', room: 'cam', x: 39.8, y: 22.4, label: '监控台' }
+    { kind: 'supply', item: 'ammo', room: 'armory', x: 59.2, y: 54.8, label: '军械补给点' },
+    { kind: 'supply', item: 'med',  room: 'med',    x: 36.2, y: 54.8, label: '医疗补给点' },
+    { kind: 'monitor', room: 'cam', x: 74.2, y: 15.8, label: '监控台' }
   ];
 
   var decor = [
-    { room: 'bridge', x: 24.8, y: 28.0, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
-    { room: 'power',  x: 16.6, y: 18.6, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
-    { room: 'cam',    x: 43.2, y: 18.6, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
-    { room: 'med',    x: 43.2, y: 35.6, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
-    { room: 'ecosys', x: 13.0, y: 9.2,  w: 1.2, h: 0.8, kind: 'seedtray', label: '育苗盘' },
-    { room: 'fun',    x: 48.2, y: 49.4, w: 1.2, h: 0.8, kind: 'plate_stack', label: '补给盘' }
+    { room: 'bridge',    x: 42.4, y: 34.2, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
+    { room: 'warehouse', x: 36.0, y: 8.2,  w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
+    { room: 'cam',       x: 70.0, y: 11.2, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
+    { room: 'med',       x: 33.0, y: 51.0, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' },
+    { room: 'armory',    x: 56.0, y: 51.0, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' }
   ];
 
-  /* 结构化模式语义锚点（全部模式零硬编码） */
+  /* 全模式语义锚点（覆盖 control / brawl / expedition / demolition / escort / classic / bio / trio） */
   var modeAnchors = {
     expedition: {
       zoneCenter: [CX, CY],
@@ -596,58 +564,131 @@
       ]
     },
     control: {
-      hotspotPool: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
+      /* 6 核心多出口舱室热点池（每局抽 4 点循环，禁止相邻 1 跳房连续刷点） */
+      hotspotPool: ['bridge', 'warehouse', 'transit', 'armory', 'med', 'engine'],
+      hotspotPick: 4,
       routeBans: [
-        ['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'],
-        ['warehouse', 'bridge'], ['fun', 'armory'], ['airlock', 'ecosys'], ['airlock', 'med']
+        ['bridge', 'warehouse'], ['warehouse', 'bridge'],
+        ['bridge', 'transit'],   ['transit', 'bridge'],
+        ['bridge', 'med'],       ['med', 'bridge'],
+        ['bridge', 'armory'],    ['armory', 'bridge'],
+        ['med', 'armory'],       ['armory', 'med'],
+        ['transit', 'armory'],   ['armory', 'transit']
       ],
-      seCluster: ['med', 'armory', 'fun'],
+      seCluster: ['med', 'armory', 'transit'],
       zones: {
-        bridge:    { poly: [[25.6, 25.6], [34.4, 25.6], [34.4, 34.4], [25.6, 34.4]] },
-        armory:    { poly: [[49.6, 23.2], [55.2, 23.2], [55.2, 36.8], [49.6, 36.8]] },
-        med:       { poly: [[35.6, 35.6], [43.4, 35.6], [43.4, 43.4], [35.6, 43.4]] },
-        fun:       { poly: [[42.8, 42.8], [51.2, 42.8], [51.2, 51.2], [42.8, 51.2]] },
-        ecosys:    { poly: [[8.8,  8.8],  [17.2, 8.8],  [17.2, 17.2], [8.8,  17.2]] },
-        warehouse: { poly: [[23.2, 4.6],  [36.8, 4.6],  [36.8, 10.4], [23.2, 10.4]] },
-        airlock:   { poly: [[4.8,  23.2], [10.4, 23.2], [10.4, 36.8], [4.8,  36.8]] }
+        bridge:    { poly: [[46.8, 29.2], [56.8, 29.2], [61.4, 33.8], [61.4, 43.2], [56.8, 47.8], [46.8, 47.8], [42.2, 43.2], [42.2, 33.8]] },
+        warehouse: { poly: [[37.2, 9.0],  [66.8, 9.0],  [66.8, 25.0], [37.2, 25.0]] },
+        transit:   { poly: [[65.8, 29.2], [79.0, 29.2], [79.0, 48.2], [65.8, 48.2]] },
+        armory:    { poly: [[57.2, 52.0], [80.2, 52.0], [85.4, 57.2], [85.4, 58.6], [76.4, 67.8], [57.2, 67.8]] },
+        med:       { poly: [[34.2, 52.2], [52.8, 52.2], [52.8, 68.4], [34.2, 68.4]] },
+        engine:    { poly: [[8.4,  29.0], [25.0, 29.0], [25.0, 48.0], [8.4,  48.0]] }
       },
+      /* 每热点保留 good/bad + 4 活跃复活点池 pool（均距当前热点 ≥2 跳，避开掩体） */
       spawns: {
-        bridge:    { good: { room: 'transit',   x: 19.6, y: 37.2, r: 2.0 }, bad: { room: 'warehouse', x: 30.0, y: 7.4,  r: 2.0 } },
-        armory:    { good: { room: 'med',       x: 37.4, y: 37.4, r: 2.0 }, bad: { room: 'cam',       x: 40.6, y: 18.6, r: 2.0 } },
-        med:       { good: { room: 'transit',   x: 22.8, y: 40.4, r: 2.0 }, bad: { room: 'armory',    x: 50.2, y: 30.0, r: 2.0 } },
-        fun:       { good: { room: 'armory',    x: 50.2, y: 34.8, r: 2.0 }, bad: { room: 'cam',       x: 40.6, y: 18.6, r: 2.0 } },
-        ecosys:    { good: { room: 'power',     x: 22.8, y: 18.4, r: 2.0 }, bad: { room: 'engine',    x: 27.6, y: 51.0, r: 2.0 } },
-        warehouse: { good: { room: 'warehouse', x: 36.2, y: 8.8,  r: 2.0 }, bad: { room: 'bridge',    x: 26.0, y: 30.0, r: 2.0 } },
-        airlock:   { good: { room: 'ecosys',    x: 14.4, y: 11.4, r: 2.0 }, bad: { room: 'med',       x: 37.4, y: 40.8, r: 2.0 } }
+        bridge: {
+          good: { room: 'engine',  x: 19.6, y: 38.5, r: 2.2 },
+          bad:  { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
+          pool: [
+            { room: 'engine',  x: 19.6, y: 38.5, r: 2.2 },
+            { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
+            { room: 'ecosys',  x: 22.0, y: 18.6, r: 2.2 },
+            { room: 'cam',     x: 80.2, y: 23.6, r: 2.2 }
+          ]
+        },
+        warehouse: {
+          good: { room: 'med',     x: 35.6, y: 60.4, r: 2.2 },
+          bad:  { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
+          pool: [
+            { room: 'med',     x: 35.6, y: 60.4, r: 2.2 },
+            { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
+            { room: 'airlock', x: 20.4, y: 61.0, r: 2.6 },
+            { room: 'armory',  x: 71.4, y: 65.2, r: 2.4 }
+          ]
+        },
+        transit: {
+          good: { room: 'power',   x: 34.4, y: 38.5, r: 2.2 },
+          bad:  { room: 'ecosys',  x: 22.0, y: 18.6, r: 2.2 },
+          pool: [
+            { room: 'power',   x: 34.4, y: 38.5, r: 2.2 },
+            { room: 'ecosys',  x: 22.0, y: 18.6, r: 2.2 },
+            { room: 'airlock', x: 20.4, y: 61.0, r: 2.6 },
+            { room: 'med',     x: 35.6, y: 60.4, r: 2.2 }
+          ]
+        },
+        armory: {
+          good: { room: 'airlock', x: 20.4, y: 61.0, r: 2.6 },
+          bad:  { room: 'cam',     x: 80.2, y: 23.6, r: 2.2 },
+          pool: [
+            { room: 'airlock', x: 20.4, y: 61.0, r: 2.6 },
+            { room: 'cam',     x: 80.2, y: 23.6, r: 2.2 },
+            { room: 'ecosys',  x: 22.0, y: 18.6, r: 2.2 },
+            { room: 'engine',  x: 19.6, y: 38.5, r: 2.2 }
+          ]
+        },
+        med: {
+          good: { room: 'warehouse', x: 51.8, y: 10.4, r: 2.0 },
+          bad:  { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 },
+          pool: [
+            { room: 'warehouse', x: 51.8, y: 10.4, r: 2.0 },
+            { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 },
+            { room: 'cam',       x: 80.2, y: 23.6, r: 2.2 },
+            { room: 'ecosys',    x: 22.0, y: 18.6, r: 2.2 }
+          ]
+        },
+        engine: {
+          good: { room: 'med',       x: 35.6, y: 60.4, r: 2.2 },
+          bad:  { room: 'warehouse', x: 51.8, y: 10.4, r: 2.0 },
+          pool: [
+            { room: 'med',       x: 35.6, y: 60.4, r: 2.2 },
+            { room: 'warehouse', x: 51.8, y: 10.4, r: 2.0 },
+            { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 },
+            { room: 'cam',       x: 80.2, y: 23.6, r: 2.2 }
+          ]
+        }
       },
       openSpawns: {
-        bridge:    { A: { room: 'warehouse', x: 26.6, y: 9.2,  r: 2.2 }, B: { room: 'transit', x: 22.8, y: 40.4, r: 2.2 } },
-        armory:    { A: { room: 'fun',       x: 47.4, y: 44.4, r: 2.2 }, B: { room: 'med',     x: 37.4, y: 37.4, r: 2.2 } },
-        med:       { A: { room: 'transit',   x: 22.8, y: 40.4, r: 2.2 }, B: { room: 'armory',  x: 50.2, y: 30.0, r: 2.2 } },
-        fun:       { A: { room: 'cam',       x: 41.0, y: 22.6, r: 2.2 }, B: { room: 'armory',  x: 50.2, y: 34.8, r: 2.2 } },
-        ecosys:    { A: { room: 'engine',    x: 27.6, y: 51.0, r: 2.2 }, B: { room: 'power',   x: 22.8, y: 18.4, r: 2.2 } },
-        warehouse: { A: { room: 'warehouse', x: 36.2, y: 8.8,  r: 2.2 }, B: { room: 'bridge',  x: 26.0, y: 30.0, r: 2.2 } },
-        airlock:   { A: { room: 'med',       x: 37.4, y: 40.8, r: 2.2 }, B: { room: 'ecosys',  x: 14.4, y: 11.4, r: 2.2 } }
+        bridge:    { A: { room: 'engine',  x: 19.6, y: 38.5, r: 2.2 }, B: { room: 'fun',    x: 85.2, y: 40.5, r: 2.0 } },
+        warehouse: { A: { room: 'airlock', x: 20.4, y: 61.0, r: 2.6 }, B: { room: 'armory', x: 71.4, y: 65.2, r: 2.4 } },
+        transit:   { A: { room: 'ecosys',  x: 22.0, y: 18.6, r: 2.2 }, B: { room: 'airlock', x: 20.4, y: 61.0, r: 2.6 } },
+        armory:    { A: { room: 'ecosys',  x: 22.0, y: 18.6, r: 2.2 }, B: { room: 'cam',    x: 80.2, y: 23.6, r: 2.2 } },
+        med:       { A: { room: 'ecosys',  x: 22.0, y: 18.6, r: 2.2 }, B: { room: 'fun',    x: 85.2, y: 40.5, r: 2.0 } },
+        engine:    { A: { room: 'cam',     x: 80.2, y: 23.6, r: 2.2 }, B: { room: 'armory', x: 71.4, y: 65.2, r: 2.4 } }
       }
     },
     demolition: {
       sites: [
-        { key: 'A', room: 'ecosys', roomTag: 'ecosys', label: 'A 点 · 生态维生环舱', coverKind: 'ecosys_tree' },
-        { key: 'B', room: 'cam',    roomTag: 'comms',  label: 'B 点 · 深空通讯中枢', coverKind: 'cam_screenwall' }
+        { key: 'A', room: 'ecosys', roomTag: 'ecosys', label: 'A 点 · 生态舱', coverKind: 'ecosys_tree' },
+        { key: 'B', room: 'cam',    roomTag: 'comms',  label: 'B 点 · 监控室', coverKind: 'cam_screenwall' }
       ],
       defSpawnRoom: 'warehouse',
       atkSpawnRoom: 'armory',
-      midRoom: 'transit'
+      midRoom: 'bridge'
+    },
+    brawl: {
+      coreRoom: 'bridge',
+      coreCenter: [CX, CY],
+      humanSpawn: { room: 'bridge', x: 51.8, y: 44.6, r: 2.2 },
+      alienSpawns: [
+        { room: 'ecosys',  x: 21.8, y: 18.6 },
+        { room: 'cam',     x: 72.6, y: 23.2 },
+        { room: 'airlock', x: 20.4, y: 61.0 },
+        { room: 'armory',  x: 71.8, y: 64.6 }
+      ]
+    },
+    classic: {
+      hubRoom: 'bridge',
+      spawnCenter: [51.8, 44.6]
     },
     spawn: {
       hubRoom: 'bridge',
-      blue: { room: 'warehouse', roomTag: 'cargo',  x: 30.0, y: 7.4,  r: 2.2 },
-      red:  { room: 'armory',    roomTag: 'armory', x: 50.2, y: 30.0, r: 2.2 },
+      blue: { room: 'warehouse', roomTag: 'cargo',  x: 51.4, y: 10.6, r: 2.4 },
+      red:  { room: 'armory',    roomTag: 'armory', x: 71.8, y: 64.6, r: 2.4 },
       escort: {
         startRoom: 'bridge',
-        startPoint: { x: 26.0, y: 30.0 },
-        ambushPoint: { room: 'warehouse', x: 26.4, y: 9.2 },
-        waypoints: ['bridge', 'warehouse', 'cam', 'armory', 'fun', 'engine', 'airlock', 'ecosys', 'power', 'bridge']
+        startPoint: { x: 46.2, y: 38.5 },
+        ambushPoint: { room: 'warehouse', x: 46.2, y: 17.6 },
+        waypoints: ['bridge', 'warehouse', 'cam', 'transit', 'fun', 'armory', 'med', 'airlock', 'engine', 'ecosys', 'power', 'bridge']
       },
       extractDefault: 'transit'
     }
@@ -655,19 +696,18 @@
 
   var map2Def = {
     id: 'map2',
-    name: '同心圆环站',
-    subtitle: '深空环轨中继站（结构预览版）',
-    baseImg: null,
-    darkImg: null,
-    previewImg: null,
+    name: '下层工业甲板',
+    subtitle: 'DECK 02 · 原图写实 11 舱室直连甲板',
+    baseImg: 'v4/map2-lit.webp',
+    darkImg: 'v4/map2-dark.webp',
+    previewImg: 'v4/map2-lit.webp',
     packId: 'map2',
     W: W,
     H: H,
     CW: CW,
     cx: CX,
     cy: CY,
-    rings: rings,
-    spokes: spokes,
+    elevatorPad: { room: 'airlock', x: 20.4, y: 61.0, w: 8.4, h: 8.4 },
     scale: { px_per_tile: 56, corridor_w: CW },
     bounds: { w: W, h: H },
     rooms: rooms,

@@ -139,6 +139,7 @@
   };
   var TIER2_IMGS = (function () {
     var m = {
+      door_map2: 'v4/tex/map2-door-panel.webp',
       corr_bulkhead: 'assets/scene/v4/facility/corr-bulkhead.webp',
       fx_nade_blast: 'assets/grenade-blast-sheet.webp',
       fx_molotov_fire: 'assets/molotov-fire-sheet.webp',
@@ -476,7 +477,7 @@
       loadImg('base', nextBase, 0);
     }
     var nextDark = getMapDarkSrc();
-    if (forceReload && SRC.base_dark && SRC.base_dark !== nextDark) {
+    if (forceReload && SRC.base_dark !== nextDark) {
       loadOptional('base_dark', nextDark);
     }
   }

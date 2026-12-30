@@ -148,16 +148,18 @@
   .row span:first-child{color:#9CA3AF}
   .row b{color:#E0B66E;font-weight:500}
   .btns{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
-  /* 结算页全屏工业战报：100% 真全屏视口 + 顶边零黑条 + 顶/中/底三段式 + 下半区战后战报与复盘 */
+  /* 结算页全屏工业战报：100% 真全屏视口 + 顶边零黑条 + 顶/中/底三段式 + 压过 #fps-hud + 预留背景图槽位 */
+  body:has(#end:not(.hide):not([hidden])) #fps-hud{display:none !important}
   #end{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;
     display:flex;flex-direction:column;overflow:hidden;
-    border-radius:0;clip-path:none;box-sizing:border-box;z-index:20;background:#0A0E14}
+    border-radius:0;clip-path:none;box-sizing:border-box;z-index:10006;background:#0A0E14}
   #end[hidden],#end.hide{display:none !important}
   #end .card{flex:1 1 auto;width:100%;height:100%;max-width:none;max-height:none;min-width:0;margin:0;padding:0;
     display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
+    --end-bg-img:none; /* 预留背景图槽位：放置 assets/ui/end-bg.webp 后设 url('assets/ui/end-bg.webp')，缺失时零 404 平滑回退 */
     background:#0A0E14;
-    background-image:linear-gradient(180deg,rgba(14,19,27,.92) 0%,rgba(8,11,16,.96) 100%),url('assets/ui/panel-steel-bg.webp');
-    background-repeat:no-repeat,repeat;background-size:auto,256px 256px;
+    background-image:linear-gradient(180deg,rgba(14,19,27,.92) 0%,rgba(8,11,16,.96) 100%),var(--end-bg-img),url('assets/ui/panel-steel-bg.webp');
+    background-repeat:no-repeat,no-repeat,repeat;background-size:auto,cover,256px 256px;background-position:center,center,0 0;
     border:none;border-radius:0;clip-path:none;box-shadow:none}
   #end .card::before{display:none;content:none}
   #end .card::after{content:"";position:absolute;top:6px;right:10px;width:44px;height:44px;pointer-events:none;opacity:.28;

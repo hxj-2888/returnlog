@@ -285,6 +285,7 @@
     ensureOpt('corr_wall_d1','v4/facility/corr-wall-d1.webp');
     ensureOpt('corr_wall_d2','v4/facility/corr-wall-d2.webp');
     ensure('door','v4/tex/door-panel.webp');
+    ensureOpt('door_map2','v4/tex/map2-door-panel.webp');
     for(const k in FLOOR) ensure('fl_'+k,FLOOR[k]);
     const FSET=new Set(Object.values(FURN));
     for(const f of FSET) ensure('fu_'+f,'cozy/furniture/'+f+'.webp');

@@ -781,9 +781,9 @@ if (arg('rereport', '0') === '1' || process.argv.indexOf('--rereport') >= 0) {
     if (m.type() === 'log' && m.text().startsWith('SIM ')) console.log(m.text());
   });
   await page.goto(URL);
-  /* 主页改成"先选身份再进入"：选中旁观者，再点「进入舱段」 */
-  await page.click('[data-role="spect"]');
-  await page.click('#home-go');
+  /* 大厅已改 NPC 对话流程（无 #home-go / data-role 按钮），直接以旁观者身份启动再由 --mode 切换模式 */
+  await page.waitForFunction(() => !!(window.SKV3 && window.SKV3.start), null, { timeout: 30000 });
+  await page.evaluate(() => { SKV3.start('spect', null, 'trio'); });
   await page.waitForFunction(() => window.SKV3 && SKV3._t && SKV3._t.assets().base,
     null, { timeout: 30000 });
   await page.waitForTimeout(400);

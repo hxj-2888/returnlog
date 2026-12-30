@@ -616,7 +616,7 @@
        横门 / 竖门只是旋转 90°，看上去始终是"门的最上面那一层"。 */
     function drawDoors(T){
       if(!G||!G.doors)return;
-      const s=VIEW.s, im=IMG['door'], readyIm=ready(im);
+      const s=VIEW.s, im=(M&&M.id==='map2'&&ready(IMG['door_map2']))?IMG['door_map2']:IMG['door'], readyIm=ready(im);
       const LIFT=0.24*s;              /* 与墙顶在 12° 俯视下的屏幕位移对齐 */
       const _dW=innerWidth, _dH=innerHeight;
       for(const d of G.doors){
@@ -630,10 +630,11 @@
           Math.max(0,Math.min(DOOR_SCAN_TIME,d.scanT||0)):0;
         const scanning=scanT>0&&scanT<DOOR_SCAN_TIME;
         const locked=scanActive&&scanT<DOOR_SCAN_TIME;
+        const ang=(typeof d.angle==='number'&&isFinite(d.angle))?d.angle:(d.horiz?0:Math.PI/2);
         /* 地面滑轨 / 门槛：贴地，给"这里能过去"的方向感 */
         ctx.save();
         ctx.translate(cx,cy);
-        if(!d.horiz)ctx.rotate(Math.PI/2);
+        if(ang)ctx.rotate(ang);
         ctx.fillStyle='rgba(6,9,13,.55)';
         ctx.fillRect(-len/2-0.06*s,-dep/2,len+0.12*s,dep);
         ctx.fillStyle='rgba(255,176,32,.10)';
@@ -642,7 +643,7 @@
         /* 门顶面 */
         ctx.save();
         ctx.translate(cx,cy-LIFT);
-        if(!d.horiz)ctx.rotate(Math.PI/2);
+        if(ang)ctx.rotate(ang);
         /* 侧面厚度：只留 2px 暗边，不画正立面 */
         ctx.fillStyle='rgba(0,0,0,.55)';
         ctx.fillRect(-len/2,-dep/2+2,len,dep);
@@ -3333,7 +3334,8 @@
           punchStrip(cs.cx,cs.cy,cs.len,cs.rot,1.45,0.58,0.20);
         }
         for(const d of (G.doors||[])){
-          punchStrip(d.x,d.y,d.w||2,d.horiz?0:Math.PI/2,1.65,0.68,0.23);
+          const ang=(typeof d.angle==='number'&&isFinite(d.angle))?d.angle:(d.horiz?0:Math.PI/2);
+          punchStrip(d.x,d.y,d.w||2,ang,1.65,0.68,0.23);
         }
       }
       const r=roomAt(me.x,me.y);

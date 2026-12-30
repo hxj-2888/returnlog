@@ -364,12 +364,13 @@
     var gsel = document.querySelector('#home-mode-groups [data-mode-group].sel');
     var grp = gsel ? gsel.getAttribute('data-mode-group') : 'social';
     if (grp === 'tactical') {
-      var te = document.querySelector('#home-tactical-panel [data-mode].sel');
-      return te ? te.getAttribute('data-mode') : 'extract';
+      var te = document.querySelector('#home-tactical-panel [data-mode].sel') ||
+        document.querySelector('[data-cfg-sec="tactical"] [data-mode].sel');
+      return te ? te.getAttribute('data-mode') : 'control';
     }
     if (grp === 'arcade') {
       var ae = document.querySelector('[data-arcade-rule].sel');
-      return ae ? ae.getAttribute('data-arcade-rule') : 'brawl';
+      return ae ? ae.getAttribute('data-arcade-rule') : 'bio';
     }
     var se = document.querySelector('.modebar[data-group-panel="social"] [data-mode].sel');
     return se ? se.getAttribute('data-mode') : 'trio';

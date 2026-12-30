@@ -43,25 +43,27 @@
   function getCfg(ctx) {
     var src = (ctx && ctx.cfg) ||
       (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT.control) || {};
+    var curMap = (global.SKMaps && typeof global.SKMaps.current === 'function' ? global.SKMaps.current() : null) || global.SKMapData || (ctx && ctx.M);
+    var ma = (curMap && curMap.id && curMap.id !== 'map1' && curMap.modeAnchors && curMap.modeAnchors.control) || null;
     return {
       teamSize: src.teamSize != null ? src.teamSize : 7,
       winScore: src.winScore != null ? src.winScore : 150,
       durSec: src.durSec != null ? src.durSec : 480,
-      hotspotPool: Array.isArray(src.hotspotPool) && src.hotspotPool.length ? src.hotspotPool : ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
-      hotspotPick: src.hotspotPick != null ? src.hotspotPick : 4,
+      hotspotPool: (ma && Array.isArray(ma.hotspotPool) && ma.hotspotPool.length) ? ma.hotspotPool : (Array.isArray(src.hotspotPool) && src.hotspotPool.length ? src.hotspotPool : ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock']),
+      hotspotPick: (ma && ma.hotspotPick != null) ? ma.hotspotPick : (src.hotspotPick != null ? src.hotspotPick : 4),
       hotspotSec: src.hotspotSec != null ? src.hotspotSec : 60,
       hotspotWarnSec: src.hotspotWarnSec != null ? src.hotspotWarnSec : 10,
-      routeBans: Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory'], ['airlock', 'ecosys'], ['airlock', 'med']],
-      seCluster: Array.isArray(src.seCluster) ? src.seCluster : ['med', 'armory', 'fun'],
-      zones: src.zones || {},
+      routeBans: (ma && Array.isArray(ma.routeBans)) ? ma.routeBans : (Array.isArray(src.routeBans) ? src.routeBans : [['bridge', 'transit'], ['armory', 'med'], ['med', 'armory'], ['warehouse', 'bridge'], ['fun', 'armory'], ['airlock', 'ecosys'], ['airlock', 'med']]),
+      seCluster: (ma && Array.isArray(ma.seCluster)) ? ma.seCluster : (Array.isArray(src.seCluster) ? src.seCluster : ['med', 'armory', 'fun']),
+      zones: (ma && ma.zones) ? ma.zones : (src.zones || {}),
       scorePerSec: src.scorePerSec != null ? src.scorePerSec : 1,
       siteScorePerTeamPoint: src.siteScorePerTeamPoint != null ? src.siteScorePerTeamPoint : 2,
       siteScoreStatPerPoint: src.siteScoreStatPerPoint != null ? src.siteScoreStatPerPoint : 1,
       holdBonusPts: src.holdBonusPts != null ? src.holdBonusPts : 4,
       respawnSec: src.respawnSec != null ? src.respawnSec : 5,
       respawnInvulnSec: src.respawnInvulnSec != null ? src.respawnInvulnSec : 0.5,
-      spawns: src.spawns || {},
-      openSpawns: src.openSpawns || {},
+      spawns: (ma && ma.spawns) ? ma.spawns : (src.spawns || {}),
+      openSpawns: (ma && ma.openSpawns) ? ma.openSpawns : (src.openSpawns || {}),
       openPrepSec: src.openPrepSec != null ? src.openPrepSec : 3.0,
       spawnTactics: src.spawnTactics || null,
       firstWave: src.firstWave || null,
@@ -174,35 +176,98 @@
     return false;
   }
 
+  function validPath(cfg, arr) {
+    var n = arr.length;
+    for (var i = 0; i < n - 1; i++) {
+      if (routeBanned(cfg, arr[i], arr[i + 1])) return false;
+    }
+    return true;
+  }
+
+  function findValidPath(arr, cfg) {
+    var n = arr.length;
+    var used = [];
+    var cur = [];
+    function rec() {
+      if (cur.length === n) return validPath(cfg, cur) ? cur.slice() : null;
+      for (var i = 0; i < n; i++) {
+        if (used[i]) continue;
+        if (cur.length > 0 && routeBanned(cfg, cur[cur.length - 1], arr[i])) continue;
+        used[i] = true;
+        cur.push(arr[i]);
+        var r = rec();
+        if (r) return r;
+        cur.pop();
+        used[i] = false;
+      }
+      return null;
+    }
+    return rec();
+  }
+
   function buildRoute(cfg) {
     var pickN = Math.min(cfg.hotspotPick || 4, cfg.hotspotPool.length);
     var picked = null;
-    /* 优先抽「东南角三点不全部扎堆」的组合；最多尝试 24 次，保证 100% 有解 */
+    var best = null;
+    var isCycle = false;
+    /* 优先抽「东南角三点不全部扎堆」且存在 0 冲突路线（闭合环或线性路径）的组合；最多尝试 36 次 */
     var se = cfg.seCluster || ['med', 'armory', 'fun'];
-    for (var t = 0; t < 24; t++) {
+    for (var t = 0; t < 36; t++) {
       var pool = cfg.hotspotPool.slice();
       shuffleArr(pool);
       var cand = pool.slice(0, pickN);
       var seCnt = 0;
       for (var si = 0; si < cand.length; si++) if (se.indexOf(cand[si]) >= 0) seCnt++;
       picked = cand;
-      if (seCnt <= 2) break;
-    }
-    var best = null;
-    for (var attempt = 0; attempt < 240; attempt++) {
-      shuffleArr(picked);
-      if (validCycle(cfg, picked) && !hasSeTripleCluster(cfg, picked)) { best = picked.slice(); break; }
+      if (seCnt > 2 && t < 24) continue;
+      var cyc = null;
+      for (var attempt = 0; attempt < 120; attempt++) {
+        shuffleArr(cand);
+        if (validCycle(cfg, cand) && !hasSeTripleCluster(cfg, cand)) { cyc = cand.slice(); break; }
+      }
+      if (!cyc) cyc = findValidPerm(cand, cfg);
+      if (cyc) { best = cyc; isCycle = true; break; }
+      var lin = findValidPath(cand, cfg);
+      if (lin) { best = lin; isCycle = false; break; }
     }
     if (!best) {
-      for (var attempt2 = 0; attempt2 < 120; attempt2++) {
-        shuffleArr(picked);
-        if (validCycle(cfg, picked)) { best = picked.slice(); break; }
-      }
+      best = findValidPerm(picked, cfg);
+      if (best) isCycle = true;
     }
-    if (!best) best = findValidPerm(picked, cfg) || picked.slice();
-    /* 环线任选起点（不改变相邻关系，只换 1 号位置） */
-    var rot = Math.floor(Math.random() * best.length);
-    return best.slice(rot).concat(best.slice(0, rot));
+    if (!best) {
+      best = findValidPath(picked, cfg);
+      isCycle = false;
+    }
+    if (!best) {
+      /* 若所抽子集因禁令过密不存在 0 冲突路径，回退为冲突边最少的排列 */
+      var minBans = 1e9, bestMin = null, usedM = [], curM = [];
+      (function recMin() {
+        if (curM.length === picked.length) {
+          var bc = 0;
+          for (var bi = 0; bi < curM.length - 1; bi++) {
+            if (routeBanned(cfg, curM[bi], curM[bi + 1])) bc++;
+          }
+          if (bc < minBans) { minBans = bc; bestMin = curM.slice(); }
+          return;
+        }
+        for (var mi = 0; mi < picked.length; mi++) {
+          if (usedM[mi]) continue;
+          usedM[mi] = true;
+          curM.push(picked[mi]);
+          recMin();
+          curM.pop();
+          usedM[mi] = false;
+        }
+      })();
+      best = bestMin || picked.slice();
+      isCycle = false;
+    }
+    /* 仅当闭合环 0 冲突时任选起点；线性路径保持首尾顺序避免把回环边转到中间 */
+    if (isCycle) {
+      var rot = Math.floor(Math.random() * best.length);
+      return best.slice(rot).concat(best.slice(0, rot));
+    }
+    return best;
   }
 
   /* ---------------- 基础工具 ---------------- */
@@ -429,6 +494,47 @@
       if (dx * dx + dy * dy < safeDist * safeDist) return false;
       if (ctx.seenBy && ctx.seenBy(e, x, y)) return false;
     }
+    /* 避让活跃燃烧瓶火圈与即将引爆手雷杀伤半径，防止复活在火里或雷上 */
+    var st = ctx && ctx.G && ctx.G.modeState;
+    if (st) {
+      var fires = st.firePools;
+      if (fires && fires.length) {
+        for (var fi = 0; fi < fires.length; fi++) {
+          var fp = fires[fi];
+          if (!fp || (fp.t != null && fp.t <= 0)) continue;
+          var fr = (fp.r || 2.35) + 0.55;
+          var fdx = x - fp.x, fdy = y - fp.y;
+          if (fdx * fdx + fdy * fdy <= fr * fr) return false;
+        }
+      }
+      var nades = st.grenades;
+      if (nades && nades.length) {
+        for (var gi = 0; gi < nades.length; gi++) {
+          var gr = nades[gi];
+          if (!gr || gr.tType === 'smoke') continue;
+          if (gr.phase !== 'fuse' && gr.phase !== 'fly') continue;
+          var gRad = (gr.r || 2.5) + 0.7;
+          var gx = gr.tx != null ? gr.tx : gr.x;
+          var gy = gr.ty != null ? gr.ty : gr.y;
+          var gdx = x - gx, gdy = y - gy;
+          if (gdx * gdx + gdy * gdy <= gRad * gRad) return false;
+          if (gr.x != null && gr.y != null && (gr.x !== gx || gr.y !== gy)) {
+            var gcx = x - gr.x, gcy = y - gr.y;
+            if (gcx * gcx + gcy * gcy <= gRad * gRad) return false;
+          }
+        }
+      }
+      var blasts = st.nadeBlasts;
+      if (blasts && blasts.length) {
+        for (var bi2 = 0; bi2 < blasts.length; bi2++) {
+          var nb = blasts[bi2];
+          if (!nb || (nb.t != null && nb.t <= 0)) continue;
+          var br = (nb.r || 2.5) + 0.5;
+          var bdx = x - nb.x, bdy = y - nb.y;
+          if (bdx * bdx + bdy * bdy <= br * br) return false;
+        }
+      }
+    }
     return true;
   }
 
@@ -571,6 +677,42 @@
     for (var i = 0; i < living.length; i++) {
       if (ctx.isHostile && ctx.isHostile(a, living[i])) enemies.push(living[i]);
     }
+    /* 多复活点池动态轮散（如 Map 2 配置了 3+ 活跃复活区）：
+       安全硬条件 + 敌方压制惩罚 + 同队最近 2 次刷点降温 + 避开敌方刚刷新的同一舱室；
+       未配置 set.pool（如 Map 1）时 100% 走原有双区逻辑。 */
+    if (Array.isArray(set.pool) && set.pool.length >= 3) {
+      var enemyTeam = team === 'human' ? 'alien' : 'human';
+      if (!st._lastSpawnRoom) st._lastSpawnRoom = { human: [], alien: [] };
+      var ownHist = st._lastSpawnRoom[team] || [];
+      var eneHist = st._lastSpawnRoom[enemyTeam] || [];
+      var bestIdx = 0;
+      var bestScore = -1e9;
+      for (var pi = 0; pi < set.pool.length; pi++) {
+        var pz = set.pool[pi];
+        if (!pz) continue;
+        var hasPt = zoneHasSpawnPoint(ctx, cfg, pz, a, living);
+        var pres = spawnPressureAt(ctx, pz, enemies);
+        var sc = (hasPt ? 1.0 : -3.0) - pres;
+        if (ownHist.length > 0 && ownHist[ownHist.length - 1] === pz.room) sc -= 0.45;
+        else if (ownHist.length > 1 && ownHist[ownHist.length - 2] === pz.room) sc -= 0.25;
+        if (eneHist.length > 0 && eneHist[eneHist.length - 1] === pz.room) sc -= 0.65;
+        else if (eneHist.length > 1 && eneHist[eneHist.length - 2] === pz.room) sc -= 0.30;
+        sc += (Math.random() - 0.5) * 0.08;
+        if (sc > bestScore) { bestScore = sc; bestIdx = pi; }
+      }
+      var chosenPoolZone = set.pool[bestIdx] || zBase;
+      var poolRole = 'pool:' + bestIdx;
+      if (chosenPoolZone.room === zoneGood.room) poolRole = 'good';
+      else if (chosenPoolZone.room === zoneBad.room) poolRole = 'bad';
+      return {
+        role: poolRole,
+        base: base,
+        poolZone: chosenPoolZone,
+        poolIdx: bestIdx,
+        pBase: spawnPressureAt(ctx, zBase, enemies),
+        pOther: spawnPressureAt(ctx, zOther, enemies)
+      };
+    }
     var pBase = spawnPressureAt(ctx, zBase, enemies);
     var pOther = spawnPressureAt(ctx, zOther, enemies);
     var sBase = (zoneHasSpawnPoint(ctx, cfg, zBase, a, living) ? 0.35 : -2.0) - pBase;
@@ -578,6 +720,15 @@
     /* 默认侧有 0.35 的守位偏好：只有另一侧明显更安全（压差 > 0.35）或默认侧已没有
        安全落点时才翻边；这就是“抢活”——把敌人从默认侧逼走/顶回另一侧。 */
     var role = (sOther > sBase + 0.35) ? other : base;
+    /* 三档复活防堵：仅当热点配置了可选 set.fallback 且主/副两侧均受高压或无安全落点时启用 */
+    if (set.fallback && sBase <= 0 && sOther <= 0) {
+      var pFallback = spawnPressureAt(ctx, set.fallback, enemies);
+      var hasFallback = zoneHasSpawnPoint(ctx, cfg, set.fallback, a, living);
+      var sFallback = (hasFallback ? 0.35 : -2.0) - pFallback;
+      if (hasFallback && sFallback > Math.max(sBase, sOther)) {
+        return { role: 'fallback', base: base, pBase: pBase, pOther: pOther, pFallback: pFallback };
+      }
+    }
     return { role: role, base: base, pBase: pBase, pOther: pOther };
   }
 
@@ -684,10 +835,15 @@
     return { x: x, y: y };
   }
 
-  function pickSpawnPoint(ctx, cfg, st, a, role, living) {
+  function pickSpawnPoint(ctx, cfg, st, a, role, living, overrideZone) {
     var hot = st.points[st.hotIdx] || st.points[0];
     var set = cfg.spawns[hot.id] || {};
-    var zone = set[role] || set.good || set.bad || { room: hot.id, x: hot.x, y: hot.y, r: 1.5 };
+    var poolZone = overrideZone || null;
+    if (!poolZone && typeof role === 'string' && role.indexOf('pool:') === 0 && Array.isArray(set.pool)) {
+      var pIdx = parseInt(role.slice(5), 10);
+      if (pIdx >= 0 && pIdx < set.pool.length) poolZone = set.pool[pIdx];
+    }
+    var zone = poolZone || set[role] || set.good || set.bad || { room: hot.id, x: hot.x, y: hot.y, r: 1.5 };
     var enemies = [];
     for (var i = 0; i < living.length; i++) {
       if (ctx.isHostile && ctx.isHostile(a, living[i])) enemies.push(living[i]);
@@ -1089,6 +1245,7 @@
       G.modeState.nadeBlasts = [];
       G.modeState.firePools = [];
       G.modeState.smokeClouds = [];
+      G.modeState._lastSpawnRoom = { human: [], alien: [] };
       G.smokeClouds = G.modeState.smokeClouds;
     }
 
@@ -1218,7 +1375,13 @@
             if (role === 'good') _rpT.good++; else _rpT.bad++;
             if (flipped) _rpT.flips++;
           }
-          var pt = pickSpawnPoint(ctx, cfg, st, a, role, living);
+          var pt = pickSpawnPoint(ctx, cfg, st, a, role, living, spInfo.poolZone);
+          if (pt && pt.room) {
+            if (!st._lastSpawnRoom) st._lastSpawnRoom = { human: [], alien: [] };
+            var _teamHist = st._lastSpawnRoom[a.alien ? 'alien' : 'human'];
+            _teamHist.push(pt.room);
+            if (_teamHist.length > 2) _teamHist.shift();
+          }
           placeAgent(ctx, a, pt);
           resetCombatStats(ctx, a, cfg, false);
           if (G.fx && (a._extInvulnT || 0) > 0) {

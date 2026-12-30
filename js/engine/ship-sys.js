@@ -45,7 +45,7 @@
 
     function buildDoors() {
       const out = [];
-      for (const c of M.corridors) {
+      for (const c of (M.corridors || [])) {
         const ends = [[0, c.a], [c.pts.length - 1, c.b]];
         for (const [ei, rid] of ends) {
           const r = M.rooms.find(q => q.id === rid); if (!r) continue;
@@ -76,6 +76,28 @@
           });
         }
       }
+      if (!out.length && Array.isArray(M.doors) && M.doors.length) {
+        for (let i = 0; i < M.doors.length; i++) {
+          const d = M.doors[i];
+          if (!d || typeof d.x !== 'number' || typeof d.y !== 'number') continue;
+          const horiz = !!d.horiz;
+          const w = (typeof d.w === 'number' && d.w > 0) ? d.w : DOOR_W;
+          const hasAngle = typeof d.angle === 'number' && isFinite(d.angle);
+          const ang = hasAngle ? d.angle : (horiz ? 0 : Math.PI / 2);
+          const hx = Math.cos(ang) * (w / 2), hy = Math.sin(ang) * (w / 2);
+          const roomA = d.roomId || d.room || d.a || null;
+          const roomB = d.otherRoomId || d.b || null;
+          const rec = {
+            id: d.id || ('door:' + i),
+            x: d.x, y: d.y, horiz, w, open: 0, target: 0, scanT: 0,
+            room: roomA, roomId: roomA, otherRoomId: roomB,
+            x1: d.x - hx, y1: d.y - hy,
+            x2: d.x + hx, y2: d.y + hy,
+          };
+          if (hasAngle) rec.angle = d.angle;
+          out.push(rec);
+        }
+      }
       return out;
     }
 
@@ -83,8 +105,11 @@
       const G = getG();
       if (!G) return false;
       if (G.lightState === 2) return true;
+      if (!G.roomOut) return false;
+      if (d.roomId && G.roomOut[d.roomId] > 0) return true;
+      if (d.otherRoomId && G.roomOut[d.otherRoomId] > 0) return true;
       const dRoom = String(d.id || '').split(':').pop();
-      return !!(G.roomOut && G.roomOut[dRoom] > 0);
+      return !!(dRoom && G.roomOut[dRoom] > 0);
     }
 
     function doorAutoSound(d) {
@@ -101,25 +126,25 @@
       let o = d && typeof d === 'object' ? _doorPartsCache.get(d) : null;
       if (o) return o;
       const parts = String((d && d.id) || '').split(':');
-      const cid = parts[0], dRoom = parts[parts.length - 1];
-      const cor = M.corridors.find(q => q.id === cid) || null;
-      o = { cid: cid, dRoom: dRoom, cor: cor };
+      const cid = parts[0], dRoom = (d && d.roomId) || parts[parts.length - 1];
+      const otherRoom = (d && d.otherRoomId) || null;
+      const cor = (M.corridors && M.corridors.find(q => q.id === cid)) || null;
+      o = { cid: cid, dRoom: dRoom, otherRoom: otherRoom, cor: cor };
       if (d && typeof d === 'object') _doorPartsCache.set(d, o);
       return o;
     }
     function isDoorLocked(G, d) {
-      if (G.tutorialMode) {
+      if (G.terminator) {
         const dp = _doorParts(d);
-        if (!isRoomTag(dp.dRoom, 'bridge') && G.terminator) return true;
-      } else if (G.terminator) {
-        const dp = _doorParts(d);
-        if (!isRoomTag(dp.dRoom, 'bridge')) return true;
+        const touchesBridge = isRoomTag(dp.dRoom, 'bridge') || (dp.otherRoom && isRoomTag(dp.otherRoom, 'bridge'));
+        if (!touchesBridge) return true;
       }
       if (G.tutorialMode) {
         const dp = _doorParts(d);
         if (G.tutLockedDoors && d && G.tutLockedDoors[d.id]) return true;
         const openMap = G.tutOpenRooms || TUT_OPEN_ROOMS;
-        if (!openMap[dp.dRoom]) return true;
+        if (dp.dRoom && !openMap[dp.dRoom]) return true;
+        if (dp.otherRoom && !openMap[dp.otherRoom]) return true;
         const cor = dp.cor;
         if (cor && (!openMap[cor.a] || !openMap[cor.b])) return true;
       }
@@ -136,9 +161,20 @@
           const scanRule = doorScanRule(d);
           let busy = false;
           const range = scanRule ? DOOR_CLOSE_R : (d.open > 0.02 ? DOOR_CLOSE_R : DOOR_OPEN_R);
+          const halfExtra = Math.max(0, ((d.w || DOOR_W) - DOOR_W) * 0.5);
+          const hasAngle = typeof d.angle === 'number' && isFinite(d.angle);
+          const ca = hasAngle ? Math.cos(d.angle) : (d.horiz ? 1 : 0);
+          const sa = hasAngle ? Math.sin(d.angle) : (d.horiz ? 0 : 1);
           for (const a of G.agents) {
             if (!a.alive || a.downed || a.detained) continue;
-            if (Math.hypot(a.x - d.x, a.y - d.y) < range) { busy = true; break; }
+            let dx = a.x - d.x, dy = a.y - d.y;
+            if (halfExtra > 0) {
+              const along = Math.abs(dx * ca + dy * sa);
+              const perp = Math.abs(-dx * sa + dy * ca);
+              dx = Math.max(0, along - halfExtra);
+              dy = perp;
+            }
+            if (Math.hypot(dx, dy) < range) { busy = true; break; }
           }
           if (!scanRule) {
             d.scanT = 0;
