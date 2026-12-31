@@ -1095,7 +1095,7 @@
         if(!G.simMode){
           const fogTag=G.brawlBlackout?' · 迷雾版（全船断电）':(G.brawlFog?' · 正常版':' · 明亮版');
           if(G.bioMode)banner('生化模式'+fogTag+' · 10 秒后爆发 3 名初始僵尸（'+(G.brawlEndless?'无尽守卫':('存活 '+(G.brawlDur||120)+' 秒即胜'))+'）',4.5);
-          else banner(G.brawlEndless?('人鬼大战'+fogTag+' · 无尽守卫（竭力存活，击倒内鬼进化 +1）'):('人鬼大战'+fogTag+' · 人类存活 '+(G.brawlDur||90)+' 秒即胜（内鬼无限复活/1s1刀）'),4.5);
+          else banner(G.brawlEndless?('人类守卫核心'+fogTag+' · 无尽守卫（竭力存活，击倒内鬼进化 +1）'):('人类守卫核心'+fogTag+' · 人类存活 '+(G.brawlDur||90)+' 秒即胜（内鬼无限复活/1s1刀）'),4.5);
         }
       }else if(G.extMode&&extImpl&&extImpl.noMeeting!==false){
         G.t=(extCfg&&extCfg.durSec)||150;
@@ -4053,7 +4053,7 @@
       const map={escort:'护送 VIP',extract:'武装撤离',escape:'黑夜逃生',br:'失压大乱斗',boss:'头目模式',expedition:'深空探险'};
       if(G.extMode)return map[G.extMode]||G.extMode;
       if(G.bioMode)return '生化模式';
-      if(G.brawlMode)return '人鬼大战';
+      if(G.brawlMode)return '人类守卫核心';
       if(G.mode==='trio')return '盲鬼推理';
       return '经典推理';
     }
@@ -5555,7 +5555,7 @@
       if(!me.alive||me.detained||(me.stunT||0)>0||me.doing>0)return;
       /* 濒死自救（2026-12-16）：拥有医疗包且未被拖拽时，按施救键 F 触发 12 秒自救（成功后瘫痪 6 秒） */
       if(me.downed){
-        if(G.brawlMode){toast('人鬼大战中倒地等待复活或队友施救');return;}
+        if(G.brawlMode){toast('人类守卫核心中倒地等待复活或队友施救');return;}
         if(me.medkit<1){toast('没有医疗包');return;}
         if(me.draggedBy!=null){toast('正在被拖拽 · 无法自救');return;}
         me.path=null;me.moving=false;
@@ -6711,7 +6711,7 @@
     /* 大横幅（2026-11-18）：给"终结者时刻"这类**全局状态切换**一个看得见的宣告。
        toast 只有 14px、2.6 秒、贴屏幕底部，玩家在跑图时根本不会注意；
        这里用屏幕中上方的大字 + 淡入淡出，不占 DOM、不影响布局。 */
-    function banner(text,dur){ G.banner={text:text,t:dur||3.2,dur:dur||3.2}; }
+    function banner(text,dur,title){ G.banner={text:text,t:dur||3.2,dur:dur||3.2,title:title||null}; }
     function pulseHud(id){
       const el=document.getElementById(id);
       if(!el)return;

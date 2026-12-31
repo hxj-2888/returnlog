@@ -2564,7 +2564,7 @@
         traceZone(c, nx.poly, toScreen);
         c.setLineDash([7, 5]);
         c.lineWidth = 2;
-        c.strokeStyle = 'rgba(240,198,116,' + (0.55 + 0.3 * Math.sin(T * 6)).toFixed(2) + ')';
+        c.strokeStyle = 'rgba(143,166,192,' + (0.45 + 0.22 * Math.sin(T * 6)).toFixed(2) + ')';
         c.stroke();
         c.setLineDash([]);
         c.font = '600 12px system-ui';
@@ -2574,7 +2574,7 @@
         c.strokeStyle = 'rgba(8,12,18,.88)';
         var ntag = '下一热点 · ' + (nx.name || nx.id) + ' · ' + Math.ceil(st.hotT) + 's';
         c.strokeText(ntag, ntx, nty);
-        c.fillStyle = '#F0C674';
+        c.fillStyle = '#9FB0C4';
         c.fillText(ntag, ntx, nty);
         c.restore();
       }
@@ -3876,15 +3876,15 @@
       var isHot = i === st.hotIdx;
       var isNext = i === ((st.hotIdx + 1) % n);
       var pc = isHot ? ctrlColor(p.controller || 'empty')
-        : (isNext ? '#F0C674' : 'rgba(143,166,192,.6)');
+        : (isNext ? 'rgba(143,166,192,.58)' : 'rgba(143,166,192,.30)');
       var pbg = isHot
         ? (p.controller === 'human' ? 'rgba(90,169,255,.20)'
           : (p.controller === 'alien' ? 'rgba(224,87,79,.20)'
             : (p.controller === 'contested' ? 'rgba(240,198,116,.20)' : 'rgba(255,255,255,.06)')))
-        : (isNext ? 'rgba(240,198,116,.08)' : 'rgba(255,255,255,.03)');
+        : (isNext ? 'rgba(143,166,192,.07)' : 'rgba(255,255,255,.03)');
       c.fillStyle = pbg;
       c.strokeStyle = pc;
-      c.lineWidth = isHot ? 1.5 : 1;
+      c.lineWidth = isHot ? 1.8 : 1;
       c.beginPath();
       c.rect(px, py, pw, ph);
       c.fill();
@@ -3898,7 +3898,7 @@
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       while (label.length > 2 && c.measureText(label).width > pw - 6) label = label.slice(0, -1);
-      c.fillStyle = isHot ? pc : (isNext ? '#F0C674' : '#9FB0C4');
+      c.fillStyle = isHot ? pc : (isNext ? '#9FB0C4' : '#7E8FA3');
       c.fillText(label, px + pw / 2, py + ph / 2 + 0.5);
     }
 
@@ -4000,11 +4000,13 @@
           c.font = '600 11px system-ui';
           c.textAlign = 'center';
           c.textBaseline = 'middle';
+          var _labW = c.measureText(lab).width;
+          var _labX = Math.max(_labW / 2 + 16, Math.min(cw - 16 - _labW / 2, ax));
           c.lineWidth = 3;
           c.strokeStyle = 'rgba(8,12,18,.85)';
-          c.strokeText(lab, ax, ay + 18);
+          c.strokeText(lab, _labX, ay + 18);
           c.fillStyle = '#F0C674';
-          c.fillText(lab, ax, ay + 18);
+          c.fillText(lab, _labX, ay + 18);
         }
       }
     }

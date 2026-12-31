@@ -122,6 +122,21 @@
         hudText('bio-vs-sub', subTxt);
       }
     }
+    /* 人类守卫核心（brawl，非生化）：顶部常驻倒计时/坚持时间 + 存活人类/击倒计数 */
+    const brawlCoreEl = hudEl('brawl-core-hud');
+    if (brawlCoreEl) {
+      const showBc = !!(G.brawlMode && !G.bioMode && !G.designMode);
+      const bcDisp = showBc ? 'flex' : 'none';
+      if (brawlCoreEl.style.display !== bcDisp) brawlCoreEl.style.display = bcDisp;
+      if (showBc) {
+        const _humAlive = G.agents.filter(a => a && !a.alien && a.alive && !a.downed).length;
+        const _kills = G.brawlKills | 0;
+        const _timeTxt = G.brawlEndless
+          ? ('无尽已坚持 ' + Math.floor(G.brawlT || 0) + 's')
+          : ('剩余 ' + Math.max(0, Math.ceil(G.brawlT != null ? G.brawlT : (G.brawlDur || 90))) + 's');
+        hudText('brawl-core-txt', _timeTxt + ' · 存活人类 ' + _humAlive + ' / 击倒 ' + _kills);
+      }
+    }
     if (hudRoot) {
       const firstRow = hudRoot.firstElementChild;
       if (firstRow && firstRow.tagName === 'DIV' && !firstRow.id) firstRow.style.display = hideProg ? 'none' : '';
@@ -309,7 +324,7 @@
                     + ' · 击杀回血 ' + Math.min(3, G.me._brawlKillProg | 0) + '/3'
                     + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '');
                 })())))
-          : (G.brawlMode ? ('人鬼大战 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+20%·管道无冷却' : '内鬼 · 无限复活·出刀冷却1.5s') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：血量上限+1·飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：血量上限+1）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 步枪 ' + (G.me._rifleMag | 0) + '/' + (G.me._rifleReserve | 0) + ' · 副枪 ' + (G.me._pistolAmmo | 0) + ' · 积分 ' + (G.me._credits | 0) + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? '已满' : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+40%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+20%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
+          : (G.brawlMode ? ('人类守卫核心 | ' + (G.brawlEndless ? ('无尽守卫 · 已坚持 ' + Math.floor(G.brawlT || 0) + 's · 击倒 ' + (G.brawlKills | 0)) : ('存活 ' + Math.max(0, Math.ceil(G.brawlT || 0)) + '/' + (G.brawlDur || 90) + 's')) + ' | 人类 ' + G.agents.filter(a => !a.alien && a.alive && !a.downed).length + '/3 | ' + (G.me.alien ? ((G.brawlFrenzy ? '内鬼 · 狂暴+20%·管道无冷却' : '内鬼 · 无限复活·出刀冷却1.5s') + ' · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪') + ((G.me._brawlShield | 0) > 0 ? (' · 护盾×' + G.me._brawlShield) : '') + ' · 冲刺 ' + ((G.me._brawlDashT || 0) > 0 ? ('加速' + Math.ceil(G.me._brawlDashT) + 's') : (((G.me._brawlDashCD || 0) > 0) ? (Math.ceil(G.me._brawlDashCD) + 's') : '就绪')) + ' · 进化 ' + Math.min(alienEvoNeedT2, G.me._brawlEvo | 0) + '/' + alienEvoNeedT2 + ((G.me._brawlEvo | 0) >= alienEvoNeedT2 ? '（已满：血量上限+1·飞刀无冷却·蓄力不减速·冲刺10s）' : ((G.me._brawlEvo | 0) >= alienEvoNeedT1 ? '（一档：血量上限+1）' : ''))) : (G.me.downed && (G.me._brawlRevivesLeft | 0) > 0 ? ('复活中 ' + Math.max(0, Math.ceil(G.me._brawlRespawnT || 0)) + 's') : ('人类 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1) + ' · 步枪 ' + (G.me._rifleMag | 0) + '/' + (G.me._rifleReserve | 0) + ' · 副枪 ' + (G.me._pistolAmmo | 0) + ' · 积分 ' + (G.me._credits | 0) + ' · 医疗包 ' + (G.me.medkit | 0) + '/2' + ((G.me.medkit | 0) < 2 ? ('(' + Math.max(0, Math.ceil(G.me._brawlMedT || 0)) + 's+1)') : '(满)') + ' · 击杀回血 ' + Math.min(healKills, G.me._brawlKillProg | 0) + '/' + healKills + ((G.me._brawlInvulnT || 0) > 0 ? (' · 无敌' + Math.ceil(G.me._brawlInvulnT) + 's') : '') + ' · 进化 ' + (G.me._brawlEvoDone ? '已满' : ((G.me._brawlEvo | 0) + '/' + humanEvoNeedT2 + (G.me._brawlEvoT1 ? '(一档)' : ''))) + ((G.brawlLostHumans | 0) >= 2 ? ' · 独存+40%' : ((G.brawlLostHumans | 0) === 1 ? ' · 独存+20%' : '')) + ' · 复活 ' + (G.me._brawlRevivesLeft | 0) + '/1')))) :
         (ctx.seatNo(G.me) + ' ' + G.me.name + ' · ' + (G.extMode === 'demolition'
           ? ((G.me.alien ? '反叛军' : '建制军') + ((G.modeState && (G.me.alien ? 'red' : 'blue') === G.modeState.atkSide) ? '进攻方' : '防守方'))
           : (G.me.alien ? '内鬼' : '人类')) +
@@ -428,6 +443,9 @@
     const isShopOn = !!(econ && typeof econ.isShopEnabled === 'function' ? econ.isShopEnabled(G) : (isRifleMode && !isEscort));
     /* 护送模式：护卫方与伏击方均使用步枪弹药读数与槽位（博士不持枪） */
     const useRifleHud = isRifleMode && !me._isVip && (isControl || isEscort || (!me.alien && !(G.bioMode && me._brawlUlt)));
+    const activeW = (me._activeSlot && me._activeSlot >= 3 && me._activeSlot <= 5)
+      ? me._activeSlot
+      : (me._weaponSlot === 2 ? 2 : 1);
     const isWasd = !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
     const kShot = isWasd ? 'LMB' : 'Space';
     const kAtk = isWasd ? 'RMB' : 'Q';
@@ -488,7 +506,18 @@
     if (G.bioMode && me._brawlUlt) {
       hudText('tac-ammo', (me._rifleMag | 0) + '/∞');
     } else if (useRifleHud) {
-      hudText('tac-ammo', (me._rifleMag | 0) + '/' + (me._rifleReserve | 0));
+      if (activeW === 2) {
+        hudText('tac-ammo', (me._pistolAmmo | 0) + '/4');
+      } else if (activeW >= 3 && activeW <= 5) {
+        const _tid = activeW === 3 ? 'grenade' : (activeW === 4 ? 'molotov' : 'smoke');
+        const _tnm = activeW === 3 ? '雷' : (activeW === 4 ? '火' : '烟');
+        const _bag = me._throwBag || {};
+        const _left = (_bag[_tid] != null) ? (_bag[_tid] | 0)
+          : ((me._throwType === _tid) ? ((me._nadeAmmo != null ? me._nadeAmmo : me._ctrlNades) | 0) : 0);
+        hudText('tac-ammo', _tnm + ' ' + _left);
+      } else {
+        hudText('tac-ammo', (me._rifleMag | 0) + '/' + (me._rifleReserve | 0));
+      }
     } else {
       hudText('tac-ammo', bMax > 0 ? (bCur + '/' + bMax) : bCur);
     }
@@ -512,9 +541,6 @@
       const rRelT = Math.max(0, me._rifleReloadT || 0);
       const rRelDur = Math.max(0.1, me._rifleReloadDur || rCfg.reloadSec || 1.6);
       const pAmmo = me._pistolAmmo | 0;
-      const activeW = (me._activeSlot && me._activeSlot >= 3 && me._activeSlot <= 5)
-        ? me._activeSlot
-        : (me._weaponSlot === 2 ? 2 : 1);
       const bag = me._throwBag || {};
       const heldT = me._throwType || 'grenade';
       const fallbackNade = me._nadeAmmo != null ? (me._nadeAmmo | 0) : (me._ctrlNades | 0);

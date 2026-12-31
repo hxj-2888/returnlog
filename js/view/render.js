@@ -22,6 +22,35 @@
       c.moveTo(x+k,y);c.lineTo(x+w,y);c.lineTo(x+w,y+h-k);
       c.lineTo(x+w-k,y+h);c.lineTo(x,y+h);c.lineTo(x,y+k);c.closePath();
     }
+    /* 大横幅标题：按当前模式/甲板动态生成，终结者时刻由调用方显式传入 TERMINATOR */
+    function bannerModeTitle(G){
+      if(!G) return '经典推理';
+      if(G.tutorialMode) return '新手训练';
+      if(G.bioMode){
+        const mid=(M&&M.id)||'map2';
+        return mid==='map1' ? '上层生化 · 内部扩散' : '下层生化 · 前线失控';
+      }
+      if(G.brawlMode) return '人类守卫核心';
+      if(G.extMode){
+        const map={control:'热点争夺',demolition:'爆破模式',escort:'护送 VIP',expedition:'探险模式',extract:'暗舱搜撤',escape:'黑夜逃生',boss:'头目围剿',br:'失压乱斗域'};
+        return map[G.extMode]||'经典推理';
+      }
+      return '经典推理';
+    }
+    /* 按最大像素宽度折行（中文逐字、保留显式换行） */
+    function wrapBannerLines(c, text, maxW){
+      const src=String(text==null?'':text);
+      const lines=[]; let cur='';
+      for(let i=0;i<src.length;i++){
+        const ch=src[i];
+        if(ch==='\n'){ lines.push(cur); cur=''; continue; }
+        const test=cur+ch;
+        if(cur && c.measureText(test).width>maxW){ lines.push(cur); cur=ch; }
+        else cur=test;
+      }
+      if(cur || !lines.length) lines.push(cur);
+      return lines;
+    }
     function ixOf(a){ if(!a) return 0; const al=_ia(); return (a._px!=null && a._py!=null && Math.hypot(a.x-a._px,a.y-a._py)<=2.5) ? (a._px+(a.x-a._px)*al) : a.x; }
     function iyOf(a){ if(!a) return 0; const al=_ia(); return (a._px!=null && a._py!=null && Math.hypot(a.x-a._px,a.y-a._py)<=2.5) ? (a._py+(a.y-a._py)*al) : a.y; }
     let dpr = R.getDpr ? R.getDpr() : (global.devicePixelRatio || 1);
@@ -2940,7 +2969,8 @@
         ctx.fillText(_ptxt,innerWidth/2,_pcy+0.5);
         ctx.restore();
       }
-      /* 大横幅：淡入 0.35s / 尾段 0.7s 淡出，中间实心可读 */
+      /* 大横幅：淡入 0.35s / 尾段 0.7s 淡出，中间实心可读；
+         宽度上限 min(86vw,760px) + 严格折行 + 1.5 行高，任何模式长文案都不溢出黑框 */
       if(G.banner&&G.banner.t>0){
         G.banner.t-=d;
         const b=G.banner;
@@ -2948,18 +2978,36 @@
         const fout=Math.min(1,Math.max(0,b.t)/0.7);
         const alpha=Math.max(0,Math.min(fin,fout));
         if(alpha>0.01){
-          const cx=innerWidth/2, cy=innerHeight*0.30;
+          const cx=innerWidth/2;
+          const maxW=Math.min(innerWidth*0.86,760);
+          const padX=24, padY=16, titleH=18, gap=8;
+          const bodySize=(b.text&&b.text.length>44)?16:((b.text&&b.text.length>20)?18:22);
+          const title=b.title||bannerModeTitle(G);
           ctx.save();
           ctx.globalAlpha=alpha;
           ctx.textAlign='center';ctx.textBaseline='middle';
-          const w=Math.min(innerWidth-80,560), h=86;
-          ctx.fillStyle='rgba(14,18,23,.92)';
+          ctx.font='600 13px system-ui';
+          const titleTxt=String(title);
+          const titleW=ctx.measureText(titleTxt).width;
+          ctx.font='600 '+bodySize+'px system-ui';
+          const lines=wrapBannerLines(ctx,b.text,maxW-padX*2);
+          const lineH=Math.round(bodySize*1.5);
+          let maxLineW=0;
+          for(let li=0;li<lines.length;li++){ const tw=ctx.measureText(lines[li]).width; if(tw>maxLineW) maxLineW=tw; }
+          const boxW=Math.min(maxW,Math.max(280,Math.ceil(Math.max(maxLineW,titleW)+padX*2)));
+          const boxH=padY+titleH+gap+lines.length*lineH+padY;
+          let cy=innerHeight*0.30;
+          let top=Math.max(12,Math.min(innerHeight-boxH-12,cy-boxH/2));
+          const left=Math.round(cx-boxW/2);
+          ctx.fillStyle='rgba(14,18,23,.94)';
           ctx.strokeStyle='rgba(212,168,98,.65)';ctx.lineWidth=1.2;
-          ctx.beginPath();drawCutRect(ctx,cx-w/2,cy-h/2,w,h,8);ctx.fill();ctx.stroke();
+          ctx.beginPath();drawCutRect(ctx,left,top,boxW,boxH,8);ctx.fill();ctx.stroke();
           ctx.fillStyle='#F0C674';ctx.font='600 13px system-ui';
-          ctx.fillText(G.bioMode?'生化模式':(G.brawlMode?'人鬼大战':(G.extMode==='control'?'热点争夺':(G.extMode==='demolition'?'爆破模式':(G.tutorialMode?'新手训练':'TERMINATOR')))),cx,cy-h/2+24);
-          ctx.fillStyle='#FFF3D0';ctx.font=(b.text&&b.text.length>14?'600 19px system-ui':'600 26px system-ui');
-          ctx.fillText(b.text,cx,cy+8);
+          ctx.fillText(titleTxt,cx,top+padY+titleH/2,boxW-padX*2);
+          ctx.fillStyle='#FFF3D0';ctx.font='600 '+bodySize+'px system-ui';
+          for(let li=0;li<lines.length;li++){
+            ctx.fillText(lines[li],cx,top+padY+titleH+gap+lineH*li+lineH/2,boxW-padX*2);
+          }
           ctx.restore();
         }
         if(b.t<=0)G.banner=null;
@@ -3005,13 +3053,15 @@
         rows.sort((x,y)=>(y.score-x.score)||(y.k-x.k)||(y.dmg-x.dmg));
         const myIdx=rows.findIndex(r=>r.isMe);
         const meRow=myIdx>=0?rows[myIdx]:null;
-        const modeTitle=G.extMode==='control'?'热点争夺'
-          :(G.extMode==='demolition'?'爆破模式'
-            :(G.extMode==='escort'?'护送 VIP'
-              :(G.extMode==='extract'?'暗舱搜打撤'
-                :(G.extMode==='escape'?'黑夜逃生'
-                  :(G.extMode==='boss'?'头目围剿'
-                    :(G.bioMode?'生化模式':(G.brawlMode?'人鬼大战':'经典推理')))))));
+        const modeTitle = G.extMode==='control' ? '热点争夺'
+          : G.extMode==='demolition' ? '爆破模式'
+          : G.extMode==='escort' ? '护送 VIP'
+          : G.extMode==='extract' ? '暗舱搜打撤'
+          : G.extMode==='escape' ? '黑夜逃生'
+          : G.extMode==='boss' ? '头目围剿'
+          : G.bioMode ? '生化模式'
+          : G.brawlMode ? '人类守卫核心'
+          : '经典推理';
 
         const pw=Math.min(W-40,700);
         const rowH=24;

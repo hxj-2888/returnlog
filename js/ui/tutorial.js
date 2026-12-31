@@ -91,10 +91,10 @@
       {
         tag: '对抗与娱乐',
         title: '内鬼能力、治安与双娱乐模式',
-        badge: N.knifeCD + 's 回刀 · ' + N.pipeCD + 's 管道 · 人鬼大战 / 生化',
+        badge: N.knifeCD + 's 回刀 · ' + N.pipeCD + 's 管道 · 人类守卫核心 / 生化',
         points: [
           '经典/盲鬼：内鬼每 ' + N.knifeCD + 's 回 1 刀，钻道冷却 ' + N.pipeCD + 's；破坏使舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分）。保安扇形区内行凶会被拘留 30s。',
-          '人鬼大战（60/90/120s）：明牌 3v12 无限复活，含医疗包救人、独存加速、飞刀蓄力、物资箱与进化（内鬼一档血量上限 +1）。',
+          '人类守卫核心（60/90/120s）：明牌 3v12 无限复活，含医疗包救人、独存加速、飞刀蓄力、物资箱与进化（内鬼一档血量上限 +1）。',
           '生化模式（90/120/150s）：3 僵尸开局感染传染，人类 3/6/9 档进化；剩 2 人触发终极人类（[Q] 3 格横扫 / 长按 [空格] 0.5s 8 发扫射）。',
         ],
       },
@@ -130,7 +130,7 @@
       '.tg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #2B333E}' +
       '.tg-btn{padding:7px 12px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;font-size:12px;cursor:pointer}' +
       '.tg-btn.pri{background:#E2AE55;color:#0C0E12;border-color:#E2AE55;font-weight:600}' +
-      '#tut-hud{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:10020;width:min(500px,88vw);' +
+      '#tut-hud{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:10020;width:min(500px,88vw);' +
       'pointer-events:none;font-family:inherit}' +
       '#tut-hud .th-box{pointer-events:auto;background:linear-gradient(rgba(14,18,24,.90),rgba(10,13,18,.95)),url(\'assets/ui/panel-steel-bg.webp\') repeat;background-size:auto,256px 256px;border:1px solid #5C4321;border-left:3px solid #D4A862;' +
       'border-radius:2px;padding:9px 13px;color:#E5E7EB;box-shadow:0 12px 30px rgba(0,0,0,.6)}' +
@@ -634,7 +634,7 @@
     onGameStop();
     if (!G || G.spectMode || G.designMode || G.simMode) return;
     /* 2026-12-23 文案分模式收口：经典新手引导（做任务/手电/报告）只在经典局与盲鬼局自动弹出；
-       热点/护送/暗舱/逃生/头目/人鬼大战/生化不再叠加「引导 1/4 移动与手电视野」等串台步骤 */
+       热点/护送/暗舱/逃生/头目/人类守卫核心/生化不再叠加「引导 1/4 移动与手电视野」等串台步骤 */
     if (G.extMode || G.brawlMode || G.bioMode) return;
     if (!G.me) return;
     var isTrain = !!G.tutorialMode;

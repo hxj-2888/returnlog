@@ -350,6 +350,41 @@
           + ' · 合闸耗时 ' + breakerOnTime() + ' 秒'));
     }
 
+    /* 暂停菜单进度：按当前模式分支生成，仅经典/盲鬼推理保留「第 X 夜 · 任务 A/B」 */
+    function pauseProgressText(G) {
+      if (!G) return '—';
+      const st = G.modeState || {};
+      const pulse = (v) => Math.max(0, Math.ceil(v || 0));
+      if (G.bioMode) {
+        const hN = G.agents.filter(a => a && !a.alien && a.alive && !a.downed).length;
+        const zN = G.agents.filter(a => a && a.alien).length;
+        const tTxt = G.brawlEndless ? ('无尽已坚持 ' + Math.floor(G.brawlT || 0) + 's')
+          : ('剩余 ' + pulse(G.brawlT != null ? G.brawlT : (G.brawlDur || 90)) + 's');
+        return '生化模式 · 人类 ' + hN + ' vs ' + zN + ' 僵尸 · ' + tTxt;
+      }
+      if (G.brawlMode) {
+        const tTxt = G.brawlEndless ? ('无尽已坚持 ' + Math.floor(G.brawlT || 0) + 's')
+          : ('剩余 ' + pulse(G.brawlT != null ? G.brawlT : (G.brawlDur || 90)) + 's');
+        return '人类守卫核心 · ' + tTxt;
+      }
+      if (G.extMode === 'demolition') {
+        return '爆破模式 · 第 ' + (st.round | 0) + ' 回合 · 建制军 ' + (st.blueScore | 0) + ' : ' + (st.redScore | 0) + ' 反叛军';
+      }
+      if (G.extMode === 'control') {
+        return '热点争夺 · 建制军 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 反叛军 · 剩余 ' + pulse(st.timeLeft) + 's';
+      }
+      if (G.extMode === 'escort') {
+        const vip = (st.vipIdx != null && G.agents && G.agents[st.vipIdx]) ? G.agents[st.vipIdx] : null;
+        const hp = vip ? Math.max(0, vip._extHp | 0) : 0;
+        return '护送 VIP · 进度 ' + Math.round((st.vipProg || 0) * 100) + '% · 博士 ' + hp + ' HP';
+      }
+      if (G.extMode) {
+        const map = { extract: '暗舱搜撤', escape: '黑夜逃生', boss: '头目围剿', expedition: '探险模式', br: '失压乱斗域' };
+        return (map[G.extMode] || G.extMode) + ' · 剩余 ' + pulse(st.timeLeft != null ? st.timeLeft : G.t) + 's';
+      }
+      return '第 ' + G.night + ' 夜 · 剩余 ' + Math.max(0, Math.round(G.t)) + ' 秒 · 任务 ' + G.me.tIdx + '/4';
+    }
+
     function togglePause() {
       const G = getG();
       if (!G || G.over || G.inspect || G.camView || G.pipePick || G.sabPick) return;
@@ -361,7 +396,7 @@
         const info = document.getElementById('p-info');
         if (info) info.textContent = G.designMode
           ? '设计者纯净模式 · 世界已冻结 · 26 个任务点全开放'
-          : ('第 ' + G.night + ' 夜 · 剩余 ' + Math.max(0, Math.round(G.t)) + ' 秒 · 任务 ' + G.me.tIdx + '/4');
+          : pauseProgressText(G);
         if (el) el.classList.remove('hide');
       } else {
         const d = performance.now() - (G.pauseAt || performance.now());

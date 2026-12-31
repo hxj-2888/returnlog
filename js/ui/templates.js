@@ -45,6 +45,14 @@
   #bio-vs .bv-zom{color:#FF7B72}
   #bio-vs .bv-vs{color:#F0C674;font-size:16px;font-weight:800;letter-spacing:1px}
   #bio-vs .bv-sub{margin-top:2px;font-size:11px;color:#A9B4C2;letter-spacing:.5px}
+  /* 人类守卫核心顶部常驻倒计时：与生化/爆破/护送顶部条同一套暗钢底板风格 */
+  #brawl-core-hud{display:none;position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:4;
+    align-items:center;justify-content:center;gap:10px;min-width:260px;padding:8px 22px 7px;
+    background:linear-gradient(var(--cfg-veil-strong),var(--cfg-veil-strong)),url('assets/ui/hud-dock-plate.webp') center/cover no-repeat;
+    border:1px solid var(--bronze-dark);border-top:2px solid var(--border-bright);border-radius:var(--radius-edge);
+    box-shadow:var(--shadow-panel);pointer-events:none;user-select:none;font-variant-numeric:tabular-nums}
+  #brawl-core-hud .bc-title{color:var(--bronze-bright);font-size:13px;font-weight:700;letter-spacing:1px}
+  #brawl-core-hud .bc-main{color:var(--text-primary);font-size:12.5px;font-weight:600}
   /* 底部居中工业战术技能与状态栏（挂载 status-hud-plate.webp 美术底板 + cd-ring-frame.webp 槽位环框） */
   #tac-hud{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;
     display:flex;align-items:stretch;gap:10px;padding:7px 12px;
@@ -54,7 +62,7 @@
     box-shadow:0 8px 24px rgba(5,7,10,.78);pointer-events:none;user-select:none}
   #tac-hud.hide{display:none}
   html[data-mobile="1"] #tac-hud{display:none !important}
-  .tac-vitals{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:118px;padding-right:2px}
+  .tac-vitals{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:118px;padding-right:2px}
   .tac-hp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;line-height:1}
   .tac-hp-lbl{color:#9AA6B4;letter-spacing:1px;font-weight:600;font-size:10px}
   .tac-hp-val{color:#E0B66E;font:700 11.5px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
@@ -63,7 +71,7 @@
   .tac-hp-pip{flex:1;min-width:10px;background:#2B333E;border:1px solid #3C4654}
   .tac-hp-pip.on{background:#C8A252;border-color:#E0B66E}
   .tac-hp-pip.low{background:#C9443A;border-color:#E06055}
-  .tac-res-row{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#9CA3AF;line-height:1}
+  .tac-res-row{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#9CA3AF;line-height:1;margin-top:4px}
   .tac-res-item{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
   .tac-res-item b{color:#E5E7EB;font:700 11px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
   .tac-res-item.ammo b{color:#E0B66E}
@@ -76,30 +84,33 @@
     background-size:100% 100%;
     border:1px solid #2B333E;border-radius:2px;overflow:hidden;
     display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .tac-slot.ready{border-color:#D4A862;box-shadow:inset 0 0 0 1px rgba(212,168,98,.22)}
-  .tac-slot.active{border-color:#F0C674;box-shadow:inset 0 0 0 1px rgba(240,198,116,.52),0 0 8px rgba(212,168,98,.28)}
+  .tac-slot.ready{border-color:var(--steel-mid);box-shadow:none}
+  .tac-slot.active{border-color:var(--bronze-bright);background-color:var(--holo-15);box-shadow:inset 0 0 0 1px var(--border-active)}
   .tac-slot.cooling{border-color:#5A6675}
   .tac-slot.empty{border-color:#2B333E;opacity:.52}
   .tac-key{position:absolute;left:2px;top:2px;z-index:4;padding:1px 3px;
     background:rgba(7,9,12,.88);border:1px solid #2B333E;border-radius:0;
     color:#9AA6B4;font:700 8.5px/1 ui-monospace,Consolas,monospace;letter-spacing:0}
-  .tac-slot.ready .tac-key,.tac-slot.active .tac-key{color:#E0B66E;border-color:#5C4321}
+  .tac-slot.ready .tac-key{color:var(--steel-light);border-color:var(--steel-dark)}
+  .tac-slot.active .tac-key{color:var(--bronze-bright);border-color:var(--bronze-dark)}
   .tac-cnt{position:absolute;right:2px;top:2px;z-index:4;padding:1px 3px;
     background:rgba(7,9,12,.88);color:#F3DFB8;
     font:700 8.5px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
   .tac-cnt.hide{display:none}
   .tac-ico{width:22px;height:22px;margin-top:5px;color:#CBD5E1;display:flex;align-items:center;justify-content:center}
-  .tac-slot.ready .tac-ico,.tac-slot.active .tac-ico{color:#F3DFB8}
+  .tac-slot.ready .tac-ico{color:var(--steel-light)}
+  .tac-slot.active .tac-ico{color:var(--text-bright)}
   .tac-ico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:square;stroke-linejoin:miter}
   .tac-ico img{width:22px;height:22px;object-fit:contain;display:block;pointer-events:none}
   .tac-lbl{margin-top:2px;font-size:9.5px;line-height:1;color:#9CA3AF;letter-spacing:.5px;white-space:nowrap}
   #tac-slots.z-slots .tac-slot{width:66px}
   #tac-slots.z-slots .tac-lbl{font-size:9.5px;letter-spacing:0}
-  .tac-slot.ready .tac-lbl,.tac-slot.active .tac-lbl{color:#E0B66E}
+  .tac-slot.ready .tac-lbl{color:var(--text-secondary)}
+  .tac-slot.active .tac-lbl{color:var(--bronze-bright)}
   /* 试点模式：右侧紧凑工业积分余额与一键快捷兑换微按钮 */
-  .tac-econ{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:168px;pointer-events:auto}
+  .tac-econ{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:168px;padding-top:5px;pointer-events:auto}
   .tac-econ.hide,.tac-sep.hide{display:none}
-  .tac-econ-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:10.5px;line-height:1}
+  .tac-econ-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:10.5px;line-height:1;padding-top:2px}
   .tac-econ-lbl{color:#9AA6B4;letter-spacing:.8px;font-weight:600}
   .tac-econ-val{color:#E0B66E;font:700 12.5px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
   .tac-econ-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
@@ -541,6 +552,10 @@
   <div id="aidiff-line" title="当前 AI 难度组合（设置面板可实时调整）">AI <b id="aidiff-val">敌中/友中</b></div>
 </div>
 <div id="tip" class="hide"></div>
+<div id="brawl-core-hud" aria-label="人类守卫核心状态">
+  <span class="bc-title">人类守卫核心</span>
+  <span class="bc-main" id="brawl-core-txt">剩余 90s · 存活人类 3 / 击倒 0</span>
+</div>
 <div id="bio-vs" aria-label="存活人类与僵尸人数对比">
   <div class="bv-main">
     <span class="bv-hum">人类<b id="bio-vs-hum">15</b></span>

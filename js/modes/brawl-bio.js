@@ -927,9 +927,9 @@
       }
       if ((!G.bioMode || G.bioInfected) && aliveHumans + respawningHumans <= 0) {
         if (G.brawlEndless) endGame(false, (G.bioMode ? '生化无尽结束' : '无尽守卫结束') + ' · 人类坚持了 ' + Math.floor(G.brawlT || 0) + ' 秒（击倒 ' + (G.brawlKills | 0) + ' 次）');
-        else endGame(false, G.bioMode ? '全员感染（生化模式 · 僵尸胜利）' : '人类全灭（人鬼大战 · 内鬼胜利）');
+        else endGame(false, G.bioMode ? '全员感染（生化模式 · 僵尸胜利）' : '人类全灭（人类守卫核心 · 内鬼胜利）');
       } else if (!G.brawlEndless && G.brawlT <= 0) {
-        endGame(true, '人类成功存活 ' + (G.brawlDur || 90) + ' 秒（' + (G.bioMode ? '生化模式' : '人鬼大战') + ' · 人类胜利）');
+        endGame(true, '人类成功存活 ' + (G.brawlDur || 90) + ' 秒（' + (G.bioMode ? '生化模式' : '人类守卫核心') + ' · 人类胜利）');
       }
     }
 

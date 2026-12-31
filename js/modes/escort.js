@@ -278,6 +278,41 @@
     return choose[Math.floor(Math.random() * choose.length)];
   }
 
+  /* 开局护卫小队环形/扇形散开：以博士为圆心逐环逐扇区取点，
+     每个候选必须 pointInRoom + ctx.free + SKGeo.canStand(x,y,0.30)，且与已落位成员间距 >= 1.2 格 */
+  function pickEscortSquadPoint(ctx, rm, cx, cy, seq, total, used) {
+    const usedArr = used || [];
+    const geo = global.SKGeo;
+    const START_ANG = -Math.PI / 2;
+    const rings = [1.55, 2.25, 2.95, 3.65, 4.35, 5.0];
+    function canStand(x, y) {
+      if (!pointInRoom(rm, x, y)) return false;
+      if (ctx.free && !ctx.free(x, y)) return false;
+      if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.30)) return false;
+      return true;
+    }
+    const slots = Math.max(8, total || 10);
+    for (let ri = 0; ri < rings.length; ri++) {
+      const r = rings[ri];
+      for (let k = 0; k < slots; k++) {
+        const idx = ((seq || 0) + k) % slots;
+        const ang = START_ANG + (idx / slots) * Math.PI * 2;
+        const x = Math.round((cx + Math.cos(ang) * r) * 100) / 100;
+        const y = Math.round((cy + Math.sin(ang) * r) * 100) / 100;
+        if (!canStand(x, y)) continue;
+        let ok = true;
+        for (let u = 0; u < usedArr.length; u++) {
+          if (Math.hypot(x - usedArr[u][0], y - usedArr[u][1]) < 1.2) { ok = false; break; }
+        }
+        if (ok) return [x, y];
+      }
+    }
+    const fb = pickSpreadPoint(ctx, rm, cx, cy, 6.0, usedArr, 1.2);
+    if (fb && canStand(fb[0], fb[1])) return fb;
+    const nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+    return [nf[0], nf[1]];
+  }
+
   /* 伏击后续复活点：同一复活舱内寻找离存活守卫/博士最远的落点（再在同档内随机，避免机械贴角） */
   function pickFarSpawnInRoom(ctx, a, rm, cfg) {
     const G = ctx.G;
@@ -1349,7 +1384,12 @@
       const resRegenSecG = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
       const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
 
+      /* 护卫散开以博士实际所在舱室为准（startPoint 可能落在 startRoom 之外的舱室，如 Map 2 配电室），
+         否则所有环绕点都会被 pointInRoom(startRoom) 过滤后回退到同一坐标造成叠点 */
+      const guardSpawnRm = (vip && ctx.roomIdAt && ctx.roomById ? ctx.roomById(ctx.roomIdAt(vip.x, vip.y)) : null) || startRm;
       const guardInitUsed = vip ? [[vip.x, vip.y]] : [];
+      const guardTotal = Math.max(1, escortPool.length - (vip ? 1 : 0));
+      let guardSeq = 0;
       for (let i = 0; i < escortPool.length; i++) {
         const g = escortPool[i];
         if (g === vip) continue;
@@ -1371,10 +1411,11 @@
         g._ctrlNades = 0;
         g._nadeAmmo = 0;
         g._nadeRegenT = 0;
-        if (startRm) {
-          const gcx = vip ? vip.x : startRm.rect[0] + startRm.rect[2] / 2;
-          const gcy = vip ? vip.y : startRm.rect[1] + startRm.rect[3] / 2;
-          const sp = pickSpreadPoint(ctx, startRm, gcx, gcy, 6.0, guardInitUsed, 1.5);
+        if (guardSpawnRm) {
+          const gcx = vip ? vip.x : guardSpawnRm.rect[0] + guardSpawnRm.rect[2] / 2;
+          const gcy = vip ? vip.y : guardSpawnRm.rect[1] + guardSpawnRm.rect[3] / 2;
+          const sp = pickEscortSquadPoint(ctx, guardSpawnRm, gcx, gcy, guardSeq, guardTotal, guardInitUsed);
+          guardSeq++;
           guardInitUsed.push(sp);
           g.x = sp[0];
           g.y = sp[1];

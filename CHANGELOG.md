@@ -3,6 +3,18 @@
 > 版本口径：**返航录V4.2**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.2 · 发布前终极抛光：8 模式 UI/文案/HUD 收口与 README 双战区同步] — 2026-12-31
+
+- **本批改动**：
+  1. **护送 VIP 开局弹窗与散开出生（`js/view/render.js`、`js/game.js`、`js/engine/meeting.js`、`js/modes/escort.js`）**：`banner(text,dur,title)` 支持显式标题；`render.js` 新增 `bannerModeTitle`（护送 VIP / 热点争夺 / 爆破模式 / 上层生化·内部扩散 / 下层生化·前线失控 / 人类守卫核心 / 经典推理），终结者时刻仅由 `meeting.js` 显式传 `TERMINATOR`；横幅绘制改为宽度上限 `min(86vw,760px)`、按像素折行、1.5 行高与动态框高；`escort.js` 新增 `pickEscortSquadPoint` 以博士实际所在舱室（修正 startPoint 不在 startRoom 导致所有护卫回退同点）做多环扇区散开，逐点校验 `SKGeo.canStand(x,y,0.30)` 且相邻 ≥1.2 格。
+  2. **HUD 可读性与交互（`js/view/hud.js`、`js/ui/templates.js`、`js/modes/control.js`、`js/ui/tutorial.js`）**：左下角弹药读数按当前槽位切换（步枪 `弹匣/备弹`、手枪 `X/4`、投掷物 `雷/火/烟 N`）；装备栏未选中槽位降为次级暗钢边框，仅当前激活槽位保留金色高亮与内衬；热点顶部进度条下一预告热点改冷灰暗边框与次级文字（世界预览同步冷灰），仅当前热点高亮；`G.brawlMode && !G.bioMode` 新增顶部居中 `#brawl-core-hud` 常驻倒计时/存活人类/击倒；经典新手引导 `#tut-hud` 底部上移至 `calc(100px + env(safe-area-inset-bottom))` 避让底栏。
+  3. **文案与暂停进度（`js/game.js`、`js/modes/brawl-bio.js`、`js/view/hud.js`、`js/ui/home.js`、`js/ui/tutorial.js`、`js/engine/ship-sys.js`、`js/engine/meeting.js`）**：面向玩家的「人鬼大战」全部改为「人类守卫核心」；`ship-sys.js` 新增 `pauseProgressText` 按模式输出爆破/热点/护送/生化/守卫核心专用进度，经典/盲鬼保留「第 X 夜 · 任务 A/B」；推理开局简报正文「跳过讨论」改为「跳过简报」。
+  4. **布局防裁切与 README（`js/ui/templates.js`、`css/lobby.css`、`README.md`）**：底部弹药行 `margin-top:4px`、积分区 `padding-top:5px`/标题 2px 消除贴顶挤压，热点离屏标签右缘保留 ≥16px 安全边距；登船指引头部 `padding-right:24px` 避开右上角装饰角标；阵营卡片简介取消单行省略号改为最多 2 行自然换行；右栏 `.cfg-right-scroll` 用 `justify-content:space-between` 弹性平衡高级参数收起时的中段留白；`README.md` 全量改写为双战区（DECK 02 默认首屏 / DECK 01 上层舰岛）、模式×地图硬切割、林默上层独占与探险 DLC 口径。
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run t3:check`：PASS 8 / WARN 4（既有 WARN）/ FAIL 0；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 83 通过 / 0 失败；smoke:modes PASS）；`npm run smoke:modes`：PASS 59 / FAIL 0，零 pageerror / 零 console.error。
+  - 实玩探针：护送横幅顶部标题为「护送 VIP」、长文案折 3 行完整收在黑框内；护送开局 10 护卫最小间距 1.35 格、距博士 1.55 格、`canStand` 违规 0；切手枪后 `#tac-ammo` 由 `20/20` 变 `4/4`、切手雷变 `雷 1`；槽位激活 1 个（边框 `rgb(224,182,110)`），未选中 `rgb(90,102,117)`；守卫核心顶部条 `display:flex` 文本「人类守卫核心 剩余 90s · 存活人类 3 / 击倒 0」且页面无「人鬼大战」；暂停进度实测「热点争夺 · 建制军 0 : 0 反叛军 · 剩余 480s」「护送 VIP · 进度 0% · 博士 4000 HP」「爆破模式 · 第 1 回合 · 建制军 0 : 0 反叛军」「人类守卫核心 · 剩余 90s」「生化模式 · 人类 15 vs 0 僵尸 · 剩余 120s」；新手引导与底栏间距在 1366×768 / 1920×1080 均为 17px 且零重叠；登船指引关闭按钮右缘 237 < 角标左缘 251。
+- **下一批立项依据**：本批未新增图片/SVG/裸色值；后续若调护送护卫 AI 中远距站位，可继续沿用 `pickEscortSquadPoint` 的间距约束，防止开局 2 秒后编队再次聚拢。
+
 ## [返航录V4.2 · 新玩家默认：WASD 操控 + 敌我 AI 均低难度，APK/EXE 重打包] — 2026-12-31
 
 - **本批改动**：

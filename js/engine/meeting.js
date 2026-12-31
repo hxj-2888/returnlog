@@ -35,7 +35,7 @@
        **在消耗报告额度之前**必须先问这一句，否则额度会被一次开不起来的报告吃掉。 */
     function tryReport(){ const G=getG(), SND=getSND(), DEAD=getDead(), SIM_RUN=getSimRun(), TEST_RUN=getTestRun(), SIM_NO_DISCUSS=getSimNoDiscuss(), GAME_MODE=getGameMode();
       if(!G.me.alive||G.me.downed||G.me.detained||(G.me.stunT||0)>0||G.meet||G.over)return;
-      if(G.brawlMode){toast('人鬼大战模式无会议阶段');return;}
+      if(G.brawlMode){toast('人类守卫核心模式无会议阶段');return;}
       if(G.terminator){toast('终结者时刻已取消会议，请直接决战');return;}
       /* 报告距离的唯一真源是 SKSanity.MEET.reportR（R10.1）。
          2026-11-18：这里原来写死 2.4，而 AI 的两条报案路径放行到 5.8 / 2.6 格 ——
@@ -2887,7 +2887,7 @@
       document.getElementById('m-title').textContent=
         kind==='pre'?'第 1 天 · 开局公开讨论':(kind==='day'?('第 '+G.night+' 天 · 全员会议'):'紧急会议');
       document.getElementById('m-sub').textContent=
-        kind==='pre'?('开局航行简报（'+discuss+' 秒）· 本轮不投票 · 点击「跳过讨论」立即进入第 1 夜')
+        kind==='pre'?('开局航行简报（'+discuss+' 秒）· 本轮不投票 · 点击「跳过简报」立即进入第 1 夜')
         :(kind==='day'&&G._overtime
           ?('讨论 '+discuss+' 秒 + 投票 '+voteT+' 秒 · 上一场会议拖到了天亮')
           :('讨论 '+discuss+' 秒 + 投票 '+voteT+' 秒'+
@@ -3888,7 +3888,7 @@
       /* 宣告（2026-11-18 补可见性）：状态切换必须有横幅 + 音效，否则玩家只看到
          名牌突然全亮、背包里多出一发子弹，不知道发生了什么。 */
       if(!G.simMode){
-        banner('终结者时刻 · 全场身份公开');
+        banner('终结者时刻 · 全场身份公开', 3.2, 'TERMINATOR');
         SND.alarm();
         toast('第 '+G.night+' 夜 · 终结者时刻：身份公开、取消会议、除中央会议室外舱门永久关闭、每夜人类补至 '+TC.bullets+' 发 / 内鬼补至 '+(TC.bullets+1)+' 发子弹');
       }
@@ -3953,7 +3953,7 @@
       /* 预告（2026-11-18 补可达性）：终结者时刻是硬转折，不预告就是突然死亡。
          提前一夜给一次大横幅，让玩家知道"这一夜要收束了"。 */
       if(!G.simMode&&!G.terminator&&G.night===SKSanity.TERMINATOR.night-1){
-        banner('下一夜 · 终结者时刻',3.6);
+        banner('下一夜 · 终结者时刻',3.6,'TERMINATOR');
         SND.interact();
         toast('下一夜进入终结者时刻：身份全公开、每人补发 '+SKSanity.TERMINATOR.bullets+' 发子弹');
       }
