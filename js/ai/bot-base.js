@@ -190,7 +190,7 @@
     var totalInBag = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
     function cnt(t) { return (bag[t] | 0); }
 
-    /* 1. 灭火优先：12 格内有敌方活跃火场且身上无烟 -> 买烟雾弹灭火 */
+    /* 1. 灭火优先：12 米内有敌方活跃火场且身上无烟 -> 买烟雾弹灭火 */
     var pools = G && G.modeState && G.modeState.firePools;
     var fireNear = false;
     if (Array.isArray(pools)) {
@@ -271,6 +271,14 @@
     if ((a._aiBurstPauseT || 0) > 0) a._aiBurstPauseT = Math.max(0, a._aiBurstPauseT - d);
     if (G && a.alive && !a.downed && !a.detained) {
       tickWeaponEconAI(ctx, a, d);
+    }
+    if (a._aiAds) {
+      var _adsNow = (G && G.playT != null) ? G.playT : 0;
+      var _adsStale = (aiAdsCfg().staleSec != null ? aiAdsCfg().staleSec : 0.4);
+      if (!a.alive || a.downed || a.detained ||
+          (a._aiAdsTouchT != null && _adsNow - a._aiAdsTouchT > _adsStale)) {
+        clearAiAds(a);
+      }
     }
     return null;
   }
@@ -754,6 +762,128 @@
     return { ang: ang, diff: diff, noHead: !diff.allowHeadshot };
   }
 
+  /* ---------------- AI 开镜（ADS）试点（2026-12-31，真源 SKSanity.AI_ADS） ----------------
+     · 仅远距离触发：步枪 > 7 米 / 手枪 > 5 米；
+     · 开镜期间 a._ads = a._aiAds = true：移速 ×0.78（game.js getMoveSpeed 统一生效，-22%），
+       散布在 SKWeaponEcon.getCurrentScatter 中按 AI 专属 ×0.5 削减（不套用玩家 0.28 收束与增长折扣）；
+     · 决策门槛：按 rollIntervalSec 周期掷 enterChance，命中后保持 holdMin~holdMax 秒，
+       长期开镜时间占比约 14%（目标 10%~20%）；近距离/换弹/脱战自动退出。 */
+  function aiAdsCfg() {
+    var C = (global.SKSanity && global.SKSanity.AI_ADS) || null;
+    return C || {
+      rifleMinDist: 7.0, pistolMinDist: 5.0, spreadMul: 0.5, moveMul: 0.78,
+      rollIntervalSec: 2.0, enterChance: 0.30, holdMinSec: 0.8, holdMaxSec: 1.4,
+      exitHysteresis: 1.0, staleSec: 0.4
+    };
+  }
+
+  function clearAiAds(a) {
+    if (!a) return;
+    if (a._aiAds) {
+      a._aiAds = false;
+      a._ads = false;
+    }
+    a._aiAdsTouchT = null;
+  }
+
+  function updateAiAds(G, a, dist, slot) {
+    if (!a) return false;
+    var C = aiAdsCfg();
+    var now = (G && G.playT != null) ? G.playT : 0;
+    var th = (slot === 2) ? C.pistolMinDist : C.rifleMinDist;
+    if (a._aiAds) {
+      a._aiAdsTouchT = now;
+      if (dist < th - (C.exitHysteresis || 0) || now >= (a._aiAdsUntil || 0)) {
+        clearAiAds(a);
+      } else {
+        return true;
+      }
+    }
+    if (dist <= th) return false;
+    if (a._aiAdsNextT == null) {
+      a._aiAdsNextT = now + (C.rollIntervalSec || 2.0) * (0.5 + Math.random() * 0.5);
+    }
+    if (now < a._aiAdsNextT) return false;
+    a._aiAdsNextT = now + (C.rollIntervalSec || 2.0);
+    if (Math.random() < (C.enterChance != null ? C.enterChance : 0.30)) {
+      var hMin = C.holdMinSec != null ? C.holdMinSec : 0.8;
+      var hMax = C.holdMaxSec != null ? C.holdMaxSec : 1.4;
+      var hold = hMin + Math.random() * Math.max(0, hMax - hMin);
+      a._aiAds = true;
+      a._ads = true;
+      a._aiAdsUntil = now + hold;
+      a._aiAdsTouchT = now;
+      a._aiAdsNextT = a._aiAdsUntil + (C.rollIntervalSec || 2.0);
+      return true;
+    }
+    return false;
+  }
+
+  /* 边移动边射击（2026-12-31）：交火/开火期间保持稳定侧移与距离拉扯，替代原地站桩。
+     · 方向每 1.05~1.70s 才切换一次，目标点取 1.45 米（带 0.9 米回退），避免逐帧改目标导致抖动；
+     · 支持 anchor（围绕点位/队友限半径）、stayFn、prefMin/prefMax 距离带；
+     · 走 pathTo + stepMove，与玩家同源移动/碰撞，不改任何伤害与散布规则。 */
+  function combatFootwork(ctx, a, tgt, dist, dt, opts) {
+    if (!a || !tgt || !ctx || !ctx.stepMove || !ctx.moveSpeed) return false;
+    opts = opts || {};
+    var dSec = dt > 0 ? dt : 0.05;
+    var G = ctx.G;
+    var now = (G && G.playT != null) ? G.playT : 0;
+    var cfgC = coverCfg();
+    var rPad = cfgC.agentRadius;
+    var anchor = opts.anchor || null;
+    var stayFn = opts.stayFn || null;
+    var prefMin = opts.prefMin != null ? opts.prefMin : 4.0;
+    var prefMax = opts.prefMax != null ? opts.prefMax : 7.2;
+    var radius = opts.radius != null ? opts.radius : 1.45;
+    var spMul = opts.speedMul != null ? opts.speedMul : 0.92;
+    var okPt = function (x, y) {
+      if (isNaN(x) || isNaN(y)) return false;
+      if (ctx.free && !ctx.free(x, y)) return false;
+      if (pointInCorrWall(x, y, rPad)) return false;
+      if (stayFn && !stayFn(x, y)) return false;
+      if (anchor && anchor.x != null) {
+        var maxR = anchor.maxR != null ? anchor.maxR : 6.0;
+        if (Math.hypot(x - anchor.x, y - anchor.y) > maxR) return false;
+      }
+      return true;
+    };
+    var goal = a._cfGoal;
+    var aliveGoal = !!(goal && now < (goal.until || 0) && Math.hypot(goal.x - a.x, goal.y - a.y) > 0.35 && okPt(goal.x, goal.y));
+    if (!aliveGoal) {
+      if (!(a._cfDirUntil > now)) {
+        a._cfDir = -(a._cfDir || 1);
+        a._cfDirUntil = now + 1.05 + Math.random() * 0.65;
+      }
+      var away = Math.atan2(a.y - tgt.y, a.x - tgt.x);
+      var toT = Math.atan2(tgt.y - a.y, tgt.x - a.x);
+      var dirs = [];
+      if (dist < prefMin) { dirs.push(away, away + 0.7 * a._cfDir, away - 0.7 * a._cfDir); }
+      else if (dist > prefMax) { dirs.push(toT, toT + 0.6 * a._cfDir, toT - 0.6 * a._cfDir); }
+      else { dirs.push(away + 1.30 * a._cfDir, away - 1.30 * a._cfDir, away + 0.75 * a._cfDir, away - 0.75 * a._cfDir); }
+      /* 兜底：若锚点边缘候选都不可用，朝锚点中心回缩一小步，避免原地停住 */
+      if (anchor && anchor.x != null) dirs.push(Math.atan2(anchor.y - a.y, anchor.x - a.x));
+      var picked = null;
+      for (var di = 0; di < dirs.length && !picked; di++) {
+        var ang = dirs[di];
+        for (var ri = 0; ri < 3; ri++) {
+          var rr = radius * (ri === 0 ? 1.0 : (ri === 1 ? 0.62 : 0.38));
+          var cx = a.x + Math.cos(ang) * rr, cy = a.y + Math.sin(ang) * rr;
+          if (!okPt(cx, cy)) continue;
+          if (corrSegHits(a.x, a.y, cx, cy, rPad)) continue;
+          picked = { x: cx, y: cy, until: now + 0.85 + Math.random() * 0.45 };
+          break;
+        }
+      }
+      if (!picked) { a._cfGoal = null; return false; }
+      a._cfGoal = picked;
+      goal = picked;
+    }
+    pathTo(ctx, a, goal.x, goal.y, opts.pathCD != null ? opts.pathCD : 0.35);
+    ctx.stepMove(a, dSec, ctx.moveSpeed(a) * spMul);
+    return true;
+  }
+
   function engage(ctx, a, tgt, dist, opts) {
     if (!a || !tgt) return 'none';
     opts = opts || {};
@@ -781,6 +911,9 @@
 
     if (isRifleMode(G)) {
       var ws = manageWeaponState(ctx, a, tgt, dist);
+      /* AI 开镜试点：仅在可开火且远距时按决策门槛进入；换弹/空匣/掩体后撤时立刻退出 */
+      if (!ws || !ws.canFire || ws.needsCover || ws.reloading) clearAiAds(a);
+      else updateAiAds(G, a, dist, ws.slot || 1);
       /* 护送模式已移除伏击方出刀：AI 全程以步枪/手枪交火（手雷由 escort.aiTick 决策），即使全空也不近战 */
       var noKnifeMode = !!(G && G.extMode === 'escort');
       var allowMelee = !noKnifeMode && (opts.allowKnife || ws.outOfAmmo);
@@ -828,7 +961,7 @@
     }
     if ((a.bullet | 0) > 0 && dist <= fireRange && (a._aiFireCD || 0) <= 0 && ctx.fireShot) {
       if (blockedByCover) {
-        /* 弹道被走廊 OBB 掩体或实体掩体遮挡：禁止对墙空射，先向掩体开放通道侧探头 0.85~1.4 格 */
+        /* 弹道被走廊 OBB 掩体或实体掩体遮挡：禁止对墙空射，先向掩体开放通道侧探头 0.85~1.4 米 */
         var peek = computePeekSpot(ctx, a, tgt.x, tgt.y);
         if (peek) {
           a.path = [[peek.x, peek.y]];
@@ -1020,6 +1153,18 @@
     var G = ctx && ctx.G;
     if (!G || !G.bullets || !G.bullets.length || !a || !ctx.stepMove || !ctx.moveSpeed) return false;
     opts = opts || {};
+    var dSec = dt > 0 ? dt : 0.05;
+    /* 防抖动（2026-12-31）：一次闪避锁定同一个横向目标点 0.30s，期间不再逐帧重选左右侧 */
+    if ((a._dodgeT || 0) > 0) {
+      a._dodgeT = Math.max(0, a._dodgeT - dSec);
+      if (a._dodgeGoal && Math.hypot(a._dodgeGoal[0] - a.x, a._dodgeGoal[1] - a.y) > 0.35) {
+        a.path = [[a._dodgeGoal[0], a._dodgeGoal[1]]];
+        a._pathCD = 0.2;
+        ctx.stepMove(a, dSec, ctx.moveSpeed(a));
+        return true;
+      }
+      a._dodgeT = 0; a._dodgeGoal = null;
+    }
     var maxD = opts.maxDist != null ? opts.maxDist : 6.5;
     var laneW = opts.laneW != null ? opts.laneW : 1.15;
     var stayFn = opts.stayFn || null;
@@ -1062,7 +1207,9 @@
     else return false;
     a.path = [[tx, ty]];
     a._pathCD = 0.25;
-    ctx.stepMove(a, dt, ctx.moveSpeed(a));
+    a._dodgeGoal = [tx, ty];
+    a._dodgeT = 0.30;
+    ctx.stepMove(a, dSec, ctx.moveSpeed(a));
     return true;
   }
 
@@ -1100,6 +1247,10 @@
     findNearestEnemy: findNearestEnemy,
     updateFacing: updateFacing,
     engage: engage,
+    combatFootwork: combatFootwork,
+    updateAiAds: updateAiAds,
+    clearAiAds: clearAiAds,
+    aiAdsCfg: aiAdsCfg,
     nearestDoor: nearestDoor,
     isCrowded: isCrowded,
     scoreSpot: scoreSpot,

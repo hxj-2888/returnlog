@@ -976,6 +976,9 @@
         ctx.stepMove(a, dSec, ctx.moveSpeed(a) * spMul);
         return true;
       }
+      if (B && typeof B.combatFootwork === 'function' && ctx && ctx.stepMove && ctx.moveSpeed) {
+        B.combatFootwork(ctx, a, tgt, dist, dSec, { prefMin: 4.2, prefMax: 7.2, speedMul: spMul });
+      }
       return true;
     }
 
@@ -1241,7 +1244,7 @@
         a.downed = false;
         a.exiled = false;
         a.bodyGone = false;
-        a._extInvulnT = 1.5;
+        a._extInvulnT = (SKSanity && SKSanity.RESPAWN_PROTECT_SEC != null) ? SKSanity.RESPAWN_PROTECT_SEC : 1.0;
         a._respawnT = 0;
         setAgentHp(a, HP_BASE, HP_BASE);
 
@@ -1334,7 +1337,7 @@
             a.alive = true;
             a.downed = false;
             a._respawnT = 0;
-            a._extInvulnT = 1.8;
+            a._extInvulnT = (SKSanity && SKSanity.RESPAWN_PROTECT_SEC != null) ? SKSanity.RESPAWN_PROTECT_SEC : 1.0;
             setAgentHp(a, getAgentMaxHp(a), getAgentMaxHp(a));
             if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
               global.SKWeaponEcon.initAgent(G, a);

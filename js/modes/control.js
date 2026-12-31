@@ -14,7 +14,7 @@
  *     站点分同时累加到个人结算总分（_stat.score 的 siteScore 项），参与结算榜排序。
  *   · 复活：热点区域内人数少的一方拿优活区，多的一方拿劣活区；只有开局抛一次硬币，
  *     之后人数相等沿用上一次归属。复活点按区采样并做三层安全过滤
- *     （最坏朝向不可见 / 离敌 ≥6 格 / 不叠人），永不卡死。
+ *     （最坏朝向不可见 / 离敌 ≥6 米 / 不叠人），永不卡死。
  *   · 每人 100 HP 连续血量（枪伤 34，3 枪倒）；连续 5s 未受伤后每 0.25s 回 3 HP（12 HP/s）；
  *     弹匣上限 4 发、每 4s 回充 1 发；靠近尸体按交互键读条 0.6s 搜刮 +2 发。
  *     投掷物为单槽三选一（手雷 / 燃烧弹 / 烟雾弹），按 3/4/5 切换或 G 快捷抛投。
@@ -62,7 +62,7 @@
       siteScoreStatPerPoint: src.siteScoreStatPerPoint != null ? src.siteScoreStatPerPoint : 1,
       holdBonusPts: src.holdBonusPts != null ? src.holdBonusPts : 4,
       respawnSec: src.respawnSec != null ? src.respawnSec : 5,
-      respawnInvulnSec: src.respawnInvulnSec != null ? src.respawnInvulnSec : 0.5,
+      respawnInvulnSec: src.respawnInvulnSec != null ? src.respawnInvulnSec : 1.5,
       spawns: (ma && ma.spawns) ? ma.spawns : (src.spawns || {}),
       openSpawns: (ma && ma.openSpawns) ? ma.openSpawns : (src.openSpawns || {}),
       openPrepSec: src.openPrepSec != null ? src.openPrepSec : 3.0,
@@ -457,7 +457,7 @@
     agent._ctrlHotIdx = -1;
     agent._ctrlPtId = null;
     agent._pipeGoal = null;
-    agent._extInvulnT = cfg.respawnInvulnSec != null ? cfg.respawnInvulnSec : 0.5;
+    agent._extInvulnT = cfg.respawnInvulnSec != null ? cfg.respawnInvulnSec : 1.5;
     agent._extShield = 0;
     agent.rushT = 0;
     agent.pipeRushT = 0;
@@ -634,9 +634,9 @@
        · 敌方踩在复活区附近 / 架住复活区出口时压力升高：谁推进到对方复活区，
          谁就把对方从这一侧“抢”走；被抢方退到另一侧，若另一侧也被压则取压力
          更低的一侧。
-       · 压力只是选侧依据；落点仍必须通过原有的离敌 ≥6 格、24 朝向不可见、
-         0.9 格间距过滤，不允许“抢活”把玩家/AI 生成在敌人脸上。 */
-  var SPAWN_PUSH_R = 11.0;   /* 敌方从复活区边缘量起 11 格内开始计入抢活压力 */
+       · 压力只是选侧依据；落点仍必须通过原有的离敌 ≥6 米、24 朝向不可见、
+         0.9 米间距过滤，不允许“抢活”把玩家/AI 生成在敌人脸上。 */
+  var SPAWN_PUSH_R = 11.0;   /* 敌方从复活区边缘量起 11 米内开始计入抢活压力 */
   function spawnPressureAt(ctx, zone, enemies) {
     if (!zone || !enemies || !enemies.length) return 0;
     var zr = zone.r != null ? zone.r : 1.0;
@@ -853,7 +853,7 @@
     return { x: x, y: y };
   }
 
-  /* 首轮错峰待机点：热点区外 3.5 格、朝己方复活区方向、按 lane 0/1/2 横向错开 */
+  /* 首轮错峰待机点：热点区外 3.5 米、朝己方复活区方向、按 lane 0/1/2 横向错开 */
   function waveHoldSpot(ctx, cfg, st, hot, a, lane) {
     var team = a.alien ? 'alien' : 'human';
     var set = (cfg.spawns && cfg.spawns[hot.id]) || {};
@@ -928,7 +928,7 @@
     var arr = goodPts.length ? goodPts : okPts;
     if (arr.length) {
       /* 复活圈扩大（r=2.4）后按“铺开”选点：优先取与最近存活角色距离最大的一档；
-         距离超过 2.6 格后视为并列、从中随机取一个（既均匀又保留随机性）。 */
+         距离超过 2.6 米后视为并列、从中随机取一个（既均匀又保留随机性）。 */
       var cap = 2.6, spreadCands = [], bestGc = -1;
       for (var ai2 = 0; ai2 < arr.length; ai2++) {
         var gc = Math.min(gapToLiving(a, living, arr[ai2][0], arr[ai2][1]), cap);
@@ -956,7 +956,7 @@
     if (best) return { x: best[0], y: best[1], room: zone.room };
 
     /* 3) 换舱：按到热点的直线距离由近到远，找第一个有安全点的舱。
-       第一轮必须跳过当前热点房本身与距热点中心 < 18 格的紧邻房（防贴脸复活）；
+       第一轮必须跳过当前热点房本身与距热点中心 < 18 米的紧邻房（防贴脸复活）；
        只有全船无解时才放开限制做第二轮。 */
     var hx = hot.x, hy = hot.y;
     var rooms = (ctx.M && ctx.M.rooms ? ctx.M.rooms : []).slice();
@@ -1267,7 +1267,7 @@
     setRoomLit(ctx, points[0].id, true);
 
     /* 开局出生（2026-12-24）：首点双生点分侧 + 同队均匀铺开；3s 准备期原地待命
-       · 每侧出生区用最远点采样取 n 个落点（n = 该队本局参战人数），同队最小间距约 1.2~2.0 格；
+       · 每侧出生区用最远点采样取 n 个落点（n = 该队本局参战人数），同队最小间距约 1.2~2.0 米；
        · 未配 openSpawns 时回退到旧的优/劣分区落位（蓝优红劣）。 */
     var openSet0 = (cfg.openSpawns && cfg.openSpawns[points[0].id]) || null;
     var teamSlots = { human: [], alien: [] };
@@ -1416,7 +1416,7 @@
     /* 抢活 AI 队伍级压力档位（每 0.4s 刷新一次；只给档位/布尔，不给敌方坐标） */
     updateSpawnTactics(ctx, cfg, st, hot, dt);
 
-    /* 手雷蓄力、飞行与爆炸结算（每次复活 2 颗；2.5 格半径：中心 ≤1.0 格 2 伤，外围 1 伤） */
+    /* 手雷蓄力、飞行与爆炸结算（每次复活 2 颗；2.5 米半径：中心 ≤1.0 米 2 伤，外围 1 伤） */
     tickGrenades(ctx, st, dt);
 
     /* 3) 逐角色：复活 / 回弹 / 呼吸回血 / 搜刮读条 */
@@ -1504,10 +1504,13 @@
           a._regenAcc = (a._regenAcc || 0) + dt;
           while (a._regenAcc >= rTick - 1e-6) {
             a._regenAcc = Math.max(0, a._regenAcc - rTick);
+            var _hpPrevR = a._extHp;
             var hRes = (global.SKSanity && global.SKSanity.hpHeal)
               ? global.SKSanity.hpHeal(a._extHp, cfg.regenPerTick || 3, maxHp)
               : { hp: Math.min(maxHp, (a._extHp | 0) + (cfg.regenPerTick || 3)), gained: 0, full: false };
             a._extHp = hRes.hp;
+            var _regenGain = (hRes.gained != null ? hRes.gained : Math.max(0, a._extHp - _hpPrevR));
+            if (_regenGain > 0 && ctx.pushHealPopup) ctx.pushHealPopup(a, _regenGain, { winSec: 0.45 });
             if (hRes.full) { a._regenAcc = 0; break; }
           }
         }
@@ -1795,7 +1798,7 @@
     /* 克制使用手雷：≥2 敌聚集或热点内残血敌人时投掷（每人每命 1 颗） */
     aiTryThrowGrenade(ctx, st, a, hot, dt);
 
-    /* 优先规避脚下 3.2 格内的敌方手雷预警圈或敌方燃烧瓶火圈 */
+    /* 优先规避脚下 3.2 米内的敌方手雷预警圈或敌方燃烧瓶火圈 */
     if (st.grenades && st.grenades.length) {
       for (var gi = 0; gi < st.grenades.length; gi++) {
         var gr = st.grenades[gi];
@@ -1844,7 +1847,7 @@
       if (flankTick(ctx, cfg, st, a, hot, dt)) return true;
     }
 
-    /* 0) 正在读条搜刮：站定；3.2 格内出现敌人则放弃读条 */
+    /* 0) 正在读条搜刮：站定；3.2 米内出现敌人则放弃读条 */
     if (a._lootTarget != null) {
       var nearThreat = B ? B.findNearestEnemy(ctx, a, 3.2, function (b) {
         return !!(ctx.isHostile && ctx.isHostile(a, b));
@@ -1940,6 +1943,8 @@
       a._ctrlSpot = null;
       a._ctrlPushSpot = null;
       a._ctrlPushCD = 0;
+      a._ctrlHuntRef = null;
+      a._ctrlHuntTgt = null;
       a._ctrlSalt = 0;
       a._ctrlHoldT = 0;
     }
@@ -1985,7 +1990,12 @@
         else a.path = computePath(ctx, a.x, a.y, a._ctrlRotSpot.x, a._ctrlRotSpot.y);
         if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
       } else {
-        a.moving = false;
+        /* 转点到位后若已接敌：边横向移动边射击，不再原地站桩 */
+        if (tgt && B && B.combatFootwork) {
+          B.combatFootwork(ctx, a, tgt, bd, dt, { anchor: { x: a._ctrlRotSpot.x, y: a._ctrlRotSpot.y, maxR: 1.05 }, radius: 0.6, prefMin: 3.2, prefMax: 6.8 });
+        } else {
+          a.moving = false;
+        }
       }
       return true;
     }
@@ -2023,6 +2033,12 @@
       if (a._ctrlGuardLogKey !== _gkey) {
         a._ctrlGuardLogKey = _gkey;
         if (ctx.logEvent) ctx.logEvent('ctrl_guard_spawn', { actor: a.i, hot: hot.id, target: !!gTgt, idx: guardSel.idx });
+      }
+      var _gPtD = Math.hypot(gPt.x - a.x, gPt.y - a.y);
+      if (_gPtD <= 1.8 && !gTgt && tgt && B && B.combatFootwork) {
+        /* 护活到位接敌：围绕守位稳定横移射击 */
+        B.combatFootwork(ctx, a, tgt, bd, dt, { anchor: { x: gPt.x, y: gPt.y, maxR: 1.6 }, radius: 0.75, prefMin: 3.2, prefMax: 6.8 });
+        return true;
       }
       if (!a.path || !a.path.length || a._ctrlPathT <= 0) {
         a._ctrlPathT = 0.45;
@@ -2089,7 +2105,11 @@
             }
             if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
           } else {
-            a.moving = false;
+            if (tgt && B && B.combatFootwork) {
+              B.combatFootwork(ctx, a, tgt, bd, dt, { anchor: { x: wh.x, y: wh.y, maxR: 0.95 }, radius: 0.55, prefMin: 3.2, prefMax: 6.8 });
+            } else {
+              a.moving = false;
+            }
           }
           if ((a._ctrlWavePT || 0) > 0) a._ctrlWavePT = Math.max(0, a._ctrlWavePT - dt);
           return true;
@@ -2099,7 +2119,15 @@
 
     /* 4b) 前压逼退复活线（push）或人数压制下清点追击落单敌人 */
     var awareRange = inDark ? fireRange : (prof.awareRangeLit != null ? prof.awareRangeLit : 18.0);
-    var huntTgt = (!tgt && !wantRotate) ? findHuntTarget(ctx, a, hot, prof, awareRange) : null;
+    var huntTgt = null;
+    if (a._ctrlHuntRef && a._ctrlHuntRef.alive && !a._ctrlHuntRef.downed && !a._ctrlHuntRef.detained &&
+        Math.hypot(a._ctrlHuntRef.x - a.x, a._ctrlHuntRef.y - a.y) <= awareRange + 2 &&
+        (!ctx.isHostile || ctx.isHostile(a, a._ctrlHuntRef))) {
+      huntTgt = a._ctrlHuntRef;
+    } else if (!tgt && !wantRotate) {
+      huntTgt = findHuntTarget(ctx, a, hot, prof, awareRange);
+    }
+    a._ctrlHuntRef = huntTgt;
     if (huntTgt) {
       /* 在人数优势或敌人落单时，主动拉近到合法射程内清掉该目标以保证推进 */
       a._ctrlRole = ownedByMe ? 'push' : 'anchor';
@@ -2118,10 +2146,16 @@
       a._ctrlFlipZone = canFlipPush ? ((spT && spT.enemyZone) || null) : null;
       if (canFlipPush) a._ctrlSubRole = 'flipPush';
       a._ctrlPushCD = Math.max(0, (a._ctrlPushCD || 0) - dt);
-      if (!a._ctrlPushSpot || a._ctrlPushSpot.hot !== hot.id || a._ctrlPushCD <= 0) {
+      /* 前压点防抖（2026-12-31）：在途期间不重选落点，只有没有点位/换热点/换前压索引，
+         或已到位且停留计时到点时才重选（避免每 1.6s 改目标来回折返） */
+      var _pushOldD = (a._ctrlPushSpot && a._ctrlPushSpot.hot === hot.id && a._ctrlPushSpot.role === rank)
+        ? Math.hypot(a._ctrlPushSpot.x - a.x, a._ctrlPushSpot.y - a.y) : 1e9;
+      if (!a._ctrlPushSpot || a._ctrlPushSpot.hot !== hot.id || a._ctrlPushSpot.role !== rank ||
+          (_pushOldD <= 1.35 && a._ctrlPushCD <= 0)) {
         a._ctrlPushCD = 1.6 + Math.random() * 0.6;
         var pSp = pickPushSpot(ctx, cfg, st, hot, a, rank - anchorN, prof, tgt);
         pSp.hot = hot.id;
+        pSp.role = rank;
         a._ctrlPushSpot = pSp;
       }
       var ps = a._ctrlPushSpot;
@@ -2134,17 +2168,9 @@
         }
         if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
       } else {
-        /* 已就位前压卡点：有视野敌人则轻微横移对枪，无敌则稳守等待截杀 */
-        if (tgt && bd < 4.5 && ctx.stepMove && ctx.moveSpeed) {
-          var awayAng = Math.atan2(a.y - tgt.y, a.x - tgt.x) + ((rank % 2 === 0) ? 0.8 : -0.8);
-          var strafeX = a.x + Math.cos(awayAng) * 1.4;
-          var strafeY = a.y + Math.sin(awayAng) * 1.4;
-          if (!ctx.free || ctx.free(strafeX, strafeY)) {
-            if (B) B.pathTo(ctx, a, strafeX, strafeY, 0.35);
-            ctx.stepMove(a, dt, ctx.moveSpeed(a) * 0.7);
-          } else {
-            a.moving = false;
-          }
+        /* 已就位前压卡点：接敌时边横向移动边射击（稳定目标点防抖），无敌人则稳守 */
+        if (tgt && bd <= fireRange + 1.5 && B && B.combatFootwork) {
+          B.combatFootwork(ctx, a, tgt, bd, dt, { anchor: { x: ps.x, y: ps.y, maxR: 1.2 }, radius: 0.7, prefMin: 3.2, prefMax: 6.8 });
         } else {
           a.moving = false;
         }
@@ -2156,15 +2182,22 @@
     a._ctrlRole = 'anchor';
     var inZone = inHotspot(ctx, hot, a);
     if (inZone && !tgt) {
-      a._ctrlHoldT = (a._ctrlHoldT || 0) + dt;
-      /* 区域内主动巡视换位：争点僵持时 0.7s 换位搜清；安全时每 2.0s 也在掩体间轻微走动戒备 */
-      var shiftSec = hot.contested ? 0.7 : 2.0;
-      if (a._ctrlHoldT >= shiftSec) {
+      /* 巡视换位防抖（2026-12-31）：只有真正站到当前驻守点才开始累计停留计时；
+         路途中的累计不再触发换点，杜绝「还没走到就换目标」式原地徘徊 */
+      var _atHoldSpot = !!(a._ctrlSpot && a._ctrlSpot.hot === hot.id &&
+        Math.hypot(a._ctrlSpot.x - a.x, a._ctrlSpot.y - a.y) <= 1.05);
+      if (_atHoldSpot) {
+        a._ctrlHoldT = (a._ctrlHoldT || 0) + dt;
+        var shiftSec = hot.contested ? 1.6 : 3.0;
+        if (a._ctrlHoldT >= shiftSec) {
+          a._ctrlHoldT = 0;
+          a._ctrlSalt = ((a._ctrlSalt | 0) + 1) % 7;
+          a._ctrlSpot = null;
+          a.path = null;
+          a._ctrlPathT = 0;
+        }
+      } else {
         a._ctrlHoldT = 0;
-        a._ctrlSalt = ((a._ctrlSalt | 0) + 1) % 7;
-        a._ctrlSpot = null;
-        a.path = null;
-        a._ctrlPathT = 0;
       }
     } else if (inZone && tgt && B) {
       /* 交火中统一接入母底四级掩体状态机（low/knee 半身架枪 + high/glass 三态探头 + 防抖横移） */
@@ -2199,7 +2232,16 @@
       }
       if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
     } else {
-      a.moving = false;
+      /* 驻守到位：接敌时围绕驻守点做稳定横向移动射击，不原地站桩 */
+      if (tgt && bd <= fireRange + 1.5 && B && B.combatFootwork) {
+        B.combatFootwork(ctx, a, tgt, bd, dt, {
+          anchor: { x: tg2.x, y: tg2.y, maxR: 0.95 }, radius: 0.55,
+          stayFn: function (x, y) { return pointInPoly(x, y, hot.poly || []); },
+          prefMin: 3.2, prefMax: 6.8
+        });
+      } else {
+        a.moving = false;
+      }
     }
     return true;
   }
@@ -2250,7 +2292,7 @@
       /* 严格遵守合法视线：必须真实可见（亮舱/无墙遮挡），不穿墙开挂 */
       if (ctx.losNow && !ctx.losNow(a.x, a.y, e.x, e.y)) continue;
       if (smokeBlocked(ctx, a.x, a.y, e.x, e.y)) continue;
-      /* 检查目标是否落单（周围 soloR 格内无其他敌方队友） */
+      /* 检查目标是否落单（周围 soloR 米内无其他敌方队友） */
       var eAllies = 0;
       for (var k = 0; k < agents.length; k++) {
         var e2 = agents[k];
@@ -2279,7 +2321,7 @@
     return rank;
   }
 
-  /* 前压逼退复活线选点：朝敌方本热点复活区方向推出 6.5–12.5 格，避门框防扎堆 */
+  /* 前压逼退复活线选点：朝敌方本热点复活区方向推出 6.5–12.5 米，避门框防扎堆 */
   function pickPushSpot(ctx, cfg, st, hot, a, pushIdx, prof, tgt) {
     var G = ctx.G;
     var B = global.SKBotBase;
@@ -2313,7 +2355,7 @@
       peers.push(p);
     }
 
-    /* 抢活·逼抢：目标点改到“敌方默认优活区朝热点方向的外环”（edge + 3.5~5.5 格），
+    /* 抢活·逼抢：目标点改到“敌方默认优活区朝热点方向的外环”（edge + 3.5~5.5 米），
        到位后以站位压力逼对方翻边；不直接读敌方复活后的实时落点。 */
     var ezp = null;
     if (a._ctrlPushMode === 'spawnFlip') ezp = a._ctrlFlipZone || (mySpT && mySpT.enemyZone) || spSet[enemyRole] || null;
@@ -2760,7 +2802,7 @@
       }
     }
 
-    var arcH = 0.85 + r * 1.45; // 随蓄力增加抛物线高度（0.85 ~ 2.30 格）
+    var arcH = 0.85 + r * 1.45; // 随蓄力增加抛物线高度（0.85 ~ 2.30 米）
     return { x: tx, y: ty, ang: ang, dist: Math.hypot(tx - a.x, ty - a.y), ratio: r, arcH: arcH, lobbed: canLob, hitWall: hitWall };
   }
 

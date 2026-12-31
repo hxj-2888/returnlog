@@ -97,7 +97,7 @@
   var TERMINAL_BY_ROOM = {};
   TERMINALS.forEach(function (t) { TERMINAL_BY_ROOM[t.room] = t; });
 
-  /* 4 位圆桌 NPC 走近（<= 3.5 格）情境短句气泡（双危机世界观口径） */
+  /* 4 位圆桌 NPC 走近（<= 3.5 米）情境短句气泡（双危机世界观口径） */
   var NPC_BARKS = {
     social: [
       '巨构已经被入侵了，上层混进了改造潜伏者。',
@@ -652,7 +652,7 @@
     });
   }
 
-  /* 自适应精灵表列数（同时兼容 4 帧旧表与 8/12 帧视频抽帧高刷步态表，单格宽高比固定 192:320 = 0.6） */
+  /* 自适应精灵表列数（同时兼容 4 帧旧表与 8/12 帧视频抽帧高刷步态表，单米宽高比固定 192:320 = 0.6） */
   function sheetCols(im) {
     if (!im || !im.naturalWidth || !im.naturalHeight) return 4;
     var cellH = im.naturalHeight / 5;
@@ -1514,7 +1514,7 @@
     state.path = null;
     state.pathGoal = null;
     state.teleportPulse = 1.0;
-    /* 更新大厅全部机械舱门开合动画（主角或巡逻船员靠近 2.6 格自动平滑滑开） */
+    /* 更新大厅全部机械舱门开合动画（主角或巡逻船员靠近 2.6 米自动平滑滑开） */
     for (var di = 0; di < lobbyDoors.length; di++) {
       var ld = lobbyDoors[di];
       var nearDoor = Math.hypot(state.px - ld.x, state.py - ld.y) < 2.6;
@@ -2672,7 +2672,7 @@
       ctx.restore();
     }
 
-    /* 走近 <= 2.6 格时浮现工业升降梯交互铭牌 */
+    /* 走近 <= 2.6 米时浮现工业升降梯交互铭牌 */
     if (tunnelTagEl) {
       var dlgOpen = !!(state.dlg || minimapState.open);
       var showTag = onScreen && !dlgOpen && (isNear || isHover);
@@ -3002,7 +3002,7 @@
             }
           }
         }
-        /* NPC 走近（<= 3.5 格）头顶弹出情境短句气泡（对话打开时自动避让隐藏） */
+        /* NPC 走近（<= 3.5 米）头顶弹出情境短句气泡（对话打开时自动避让隐藏） */
         var bk = barkEls[seat.id];
         if (bk) {
           var distBark = Math.hypot(state.px - seat.x, state.py - seat.y);
@@ -3107,7 +3107,7 @@
       markGuide('moved');
     }
 
-    /* 当前甲板生效的剧情 NPC 在圆桌外圈开阔通道经 A* 寻路自然踱步，玩家走近 <= 3.5 格或对话时立即停步转向 */
+    /* 当前甲板生效的剧情 NPC 在圆桌外圈开阔通道经 A* 寻路自然踱步，玩家走近 <= 3.5 米或对话时立即停步转向 */
     activeSeats().forEach(function (seat) {
       var distP = Math.hypot(state.px - seat.x, state.py - seat.y);
       var talkingToMe = state.dlg && state.dlg.seat && state.dlg.seat.id === seat.id;
@@ -3219,7 +3219,7 @@
     state.camY += (camTy - state.camY) * k;
     state.camScale += (state.targetScale - state.camScale) * k;
 
-    /* 实体跨舰换乘隧道：直接走入核心区（<= 1.05 格）自动触发切图（带 1.2s 防抖冷却） */
+    /* 实体跨舰换乘隧道：直接走入核心区（<= 1.05 米）自动触发切图（带 1.2s 防抖冷却） */
     var activeTun = getActiveTunnel();
     var distTun = activeTun ? Math.hypot(state.px - activeTun.x, state.py - activeTun.y) : 999;
     if (activeTun && distTun <= 1.05 && !state.tunnelBusy && performance.now() >= state.tunnelCooldownUntil) {

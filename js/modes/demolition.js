@@ -409,6 +409,9 @@
             var owner = G.agents[fp.owner];
             var res = global.SKSanity.hpDamage(ag._extHp, fp.dmg || 8, ag._extHpMax || 100);
             ag._extHp = res.hp;
+            if (res.dealt > 0 && ctx.pushDmgPopup) {
+              ctx.pushDmgPopup(ag, res.dead ? ('-' + res.dealt + ' 击倒!') : res.dealt, { crit: !!res.dead, color: res.dead ? '#FFD166' : '#FF7B72' });
+            }
             if (owner && ctx.addStat) ctx.addStat(owner, 1, 'dmg', res.dealt);
             if (res.dead) {
               if (owner && ctx.pushKillFeed) ctx.pushKillFeed(owner, ag, 'molotov', 10);
@@ -449,7 +452,7 @@
           /* 高爆手雷：复用原生 grenade-blast-sheet.webp 序列帧，遵守 DEV 无敌与 _extInvulnT 免疫 */
           var rad = tc.radius || 2.9;
           st.nadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: rad * 0.52, t: 0.65, dur: 0.65, alien: gr.alien });
-          /* 仅在玩家处于爆炸近距（≤10 格）时按距离衰减微震，杜绝屏幕外 AI 手雷引发全图莫名颤屏 */
+          /* 仅在玩家处于爆炸近距（≤10 米）时按距离衰减微震，杜绝屏幕外 AI 手雷引发全图莫名颤屏 */
           if (G.me && !G.spectMode) {
             var dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
             if (dMe <= 10) {
@@ -470,6 +473,9 @@
               var dmg = Math.round((tc.maxDmg || 68) * falloff);
               var hRes = global.SKSanity.hpDamage(tg._extHp, dmg, tg._extHpMax || 100);
               tg._extHp = hRes.hp;
+              if (hRes.dealt > 0 && ctx.pushDmgPopup) {
+                ctx.pushDmgPopup(tg, hRes.dead ? ('-' + hRes.dealt + ' 击倒!') : hRes.dealt, { crit: !!hRes.dead, color: hRes.dead ? '#FFD166' : '#FF7B72' });
+              }
               if (ownerA && ctx.addStat) ctx.addStat(ownerA, Math.max(1, Math.round(hRes.dealt / 25)), 'dmg', hRes.dealt);
               if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.55, dur: 0.55 });
               if (hRes.dead) {
@@ -571,7 +577,7 @@
       a._hpPrev = cfg.hpMax;
       a._hpTrail = cfg.hpMax;
       a._hpHitT = 0;
-      a._extInvulnT = 0;
+      a._extInvulnT = (SKSanity && SKSanity.RESPAWN_PROTECT_SEC != null) ? SKSanity.RESPAWN_PROTECT_SEC : 1.0; /* 每回合出生/重生统一 1 秒复活保护 */
 
       var survivedPrev = !!(st.prevAlive && st.prevAlive[a.i]);
       if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
@@ -1062,7 +1068,7 @@
       }
     }
 
-    /* 2. 合法视线索敌（遵守墙体/暗舱/烟雾遮蔽；支持中远程 12.5~19 格发现与主动访问） */
+    /* 2. 合法视线索敌（遵守墙体/暗舱/烟雾遮蔽；支持中远程 12.5~19 米发现与主动访问） */
     var inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
     var fireRange = inDark ? (prof.fireRangeDark || 6.5) : (prof.fireRangeLit || 12.5);
     var awareRange = inDark ? (prof.awareRangeDark || 10.5) : (prof.awareRangeLit || 19.0);
@@ -1101,7 +1107,7 @@
         });
       }
     } else if (rangedTgt && B && B.engage) {
-      /* 远程目击敌人（12.5~19 格）：立刻朝向目标，在有效步枪压制距离内点射压制（避开防弹玻璃/高掩体盲射） */
+      /* 远程目击敌人（12.5~19 米）：立刻朝向目标，在有效步枪压制距离内点射压制（避开防弹玻璃/高掩体盲射） */
       B.updateFacing(a, rangedTgt.x, rangedTgt.y);
       var covBlkR = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, rangedTgt.x, rangedTgt.y, null, ctx.M));
       if (rangedDist <= rangedMax && !covBlkR && a._covPhase !== 'duck') {
@@ -1179,13 +1185,25 @@
         }
       }
       if (a._demoCombatSpot && B) {
-        B.pathTo(ctx, a, a._demoCombatSpot.x, a._demoCombatSpot.y, 0.35);
-        stepMoveSafe(ctx, a, dt, spd, a._demoCombatSpot.x, a._demoCombatSpot.y);
+        const _dcD = Math.hypot(a._demoCombatSpot.x - a.x, a._demoCombatSpot.y - a.y);
+        if (_dcD > 2.1) {
+          B.pathTo(ctx, a, a._demoCombatSpot.x, a._demoCombatSpot.y, 0.35);
+          stepMoveSafe(ctx, a, dt, spd, a._demoCombatSpot.x, a._demoCombatSpot.y);
+        } else if (tgt && B.combatFootwork) {
+          /* 已到横移点仍处于交火：继续稳定横移射击，不原地站桩 */
+          B.combatFootwork(ctx, a, tgt, bd, dt, {
+            anchor: { x: a._demoCombatSpot.x, y: a._demoCombatSpot.y, maxR: 1.85 }, radius: 0.85,
+            prefMin: 4.0, prefMax: 7.5, speedMul: 0.95,
+            stayFn: function (x, y) { return !isInEnemyFire(st, a, x, y, 0.5); }
+          });
+        } else {
+          a.path = null; a.moving = false;
+        }
         return true;
       }
     }
 
-    /* 7. 远程敌人主动访问与受击记忆反制（不再对 9~19 格远程敌人视而不见或挨远枪发呆） */
+    /* 7. 远程敌人主动访问与受击记忆反制（不再对 9~19 米远程敌人视而不见或挨远枪发呆） */
     if (!tgt && !isPlantingNow && !isDefusingNow && B) {
       var recentThreat = B.getRecentThreat ? B.getRecentThreat(a, st.liveElapsed || 0, 4.5) : null;
       var visitTarget = null;
@@ -1193,7 +1211,7 @@
         /* 视野内已发现远程敌人：除非自己是正准备下包的带包手且已临近包点，否则主动推进访问拉近有效射程 */
         var skipForPlant = (atk && bomb.state === 'carried' && bomb.carrier === a.i && Math.hypot(a.x - st.sites[st.atkTargetIdx % st.sites.length].x, a.y - st.sites[st.atkTargetIdx % st.sites.length].y) < 7.0);
         if (!skipForPlant) {
-          /* 若远程敌人超过 12 格且自己带烟雾弹，先朝视线中段封烟掩护前压 */
+          /* 若远程敌人超过 12 米且自己带烟雾弹，先朝视线中段封烟掩护前压 */
           var bagR = a._throwBag || {};
           if (a._demoNadeCD <= 0 && rangedDist > 12.0 && (bagR.smoke | 0) > 0) {
             launchThrow(ctx, a, 'smoke', (a.x + rangedTgt.x) * 0.5, (a.y + rangedTgt.y) * 0.5);
@@ -1233,7 +1251,7 @@
         moveGoal = { x: bomb.x, y: bomb.y };
         goalKey = 'pickup';
       } else if (bomb.state === 'planted') {
-        /* 守包：分散到包点外 3.2~6.2 格交叉火力与门口位置，周期微调不扎堆 */
+        /* 守包：分散到包点外 3.2~6.2 米交叉火力与门口位置，周期微调不扎堆 */
         goalKey = 'guard-bomb';
         if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
           a._demoRepositionT = 4.2 + (a.i % 3) * 1.1;
@@ -1320,7 +1338,7 @@
     }
 
     if (moveGoal && B) {
-      /* 远距离转点（>14 格）且无交火目标时，调用 SKBotBase 管道快转 */
+      /* 远距离转点（>14 米）且无交火目标时，调用 SKBotBase 管道快转 */
       var dGoal = Math.hypot(moveGoal.x - a.x, moveGoal.y - a.y);
       if (!tgt && dGoal > 14 && (a._pipeCD || 0) <= 0 && B.pickBestPipe) {
         var pipePlan = B.pickBestPipe(ctx, a, moveGoal.x, moveGoal.y);

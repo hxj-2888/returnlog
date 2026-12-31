@@ -50,7 +50,7 @@
         a._credMed=true;
         credBroadcast(a,'dragToMed',a.x,a.y);
       }
-      /* 尸体被拖离医疗间 2.2 格以上：附近的活人目击一次“反常拖尸”，只加嫌疑 */
+      /* 尸体被拖离医疗间 2.2 米以上：附近的活人目击一次“反常拖尸”，只加嫌疑 */
       if(!v.alive&&!a._dragAway){
         const mc=medCenter();
         const dm=mc?Math.hypot(a.x-mc[0],a.y-mc[1]):0;
@@ -155,7 +155,7 @@
         if(a._reportT<=0){
           const v=a._reportBody;
           /* 犹豫结束 = 决定要报。**距离判定与拉铃都交给 aiReportApproach**（同一条代码），
-             这里不再自己 openMeeting —— 否则"扫描放行 5.8 格、拉铃在另一处"两套口径会再度分叉。 */
+             这里不再自己 openMeeting —— 否则"扫描放行 5.8 米、拉铃在另一处"两套口径会再度分叉。 */
           if(v&&bodyPos(v)&&!G.meet&&!G.over&&!bodyReported(v))a._reportGo=v.i;
           else{a._reportBody=null;a._reportGo=null;}
         }
@@ -240,7 +240,7 @@
       return Math.max(0,frame)*risk*seen*bias*scarce*meetScarce;
     }
     /* 贴到报告距离内再拉铃：AI 的"走过去 + 按 R"是同一条代码（2026-11-18）。
-       玩家必须走到 MEET.reportR(2.4) 格内按 R（R10.1），旧实现却允许 AI 在 5.8 格外
+       玩家必须走到 MEET.reportR(2.4) 米内按 R（R10.1），旧实现却允许 AI 在 5.8 米外
        隔空拉铃 —— 两边玩的不是同一个游戏。这里补上这一步，并且**不够近就走过去**，
        而不是取消报告，否则等于用"公平"的名义偷偷削弱 AI。
        ⚠ 迈步必须放在这里、不能放进 aiScanBodies：扫描跑在 aiHuman/aiAlien **之后**，
@@ -497,7 +497,7 @@
       return best;
     }
     /* 藏尸目的地：永远排除医疗间和会议室，并尽量把尸体拖离医疗间——
-       越远医疗间分越高，同时每多拖 1 格扣 0.55 分，避免为了藏尸横穿全图。 */
+       越远医疗间分越高，同时每多拖 1 米扣 0.55 分，避免为了藏尸横穿全图。 */
     /* 藏尸目的地：远离医疗间的方向 + 远离活人 + 随机挑选，
        不再每局都把尸体固定拖去仓库（旧实现是纯确定性最高分，仓库离医疗间最远）。 */
 

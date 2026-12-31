@@ -14,7 +14,7 @@
  * 职责：   多边形命中、走廊判定、房间查询、可行走网格（含家具硬掩体）、
  *          A* 寻路、视线遮挡。
  * 不变量： · 只读 SKMapData，不读写对局状态、不读 DOM、不掷随机；
- *          · 寻路网格在脚本加载时一次性烘焙（GS = 0.4 格，用连续 canStand 采样），
+ *          · 寻路网格在脚本加载时一次性烘焙（GS = 0.4 米，用连续 canStand 采样），
  *            仅用于 A* 与粗筛；实时移动判定（canStand / resolveMove / pushOutStatic）
  *            走连续几何精确碰撞（空间桶局部查询，无网格中心偏移）；
  *          · 家具/掩体是硬阻挡，A* 与行走都不能穿过；
@@ -33,10 +33,10 @@
   let M = (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current()) || global.SKMapData;
   if (!M) throw new Error('SKGeo: 缺少 SKMapData，请先加载 js/data/map.js');
   let CW = (M.scale && M.scale.corridor_w) || 3.2;
-  /* V4.2：寻路网格细化为 0.4 格并用连续 canStand 烘焙；实时移动不再读网格 */
+  /* V4.2：寻路网格细化为 0.4 米并用连续 canStand 烘焙；实时移动不再读网格 */
   const GS = 0.4;
   let GW = Math.ceil(M.bounds.w / GS), GH = Math.ceil(M.bounds.h / GS);
-  /* 角色物理碰撞半径（对齐视觉脚底占地半径 0.30 格）、子弹命中半径与墙沿安全余量 */
+  /* 角色物理碰撞半径（对齐视觉脚底占地半径 0.30 米）、子弹命中半径与墙沿安全余量 */
   const AGENT_R = 0.30;
   const HIT_R = 0.34;
   const CORR_NAV_PAD = AGENT_R + 0.04;
@@ -164,7 +164,7 @@
     /* 预构建静态 LOS 加速表：墙段扁平 TypedArray + 按视野/弹道分层过滤后的掩体及包围盒。
        只做包围盒超集粗筛，候选内仍走原精确判定，布尔结果逐位一致。 */
     var _wallSegFlat=new Float64Array(0), _wallPolyLOS=[], _sightCoverList=[], _bulletCoverList=[], _allCoverList=[];
-    /* 静态几何空间桶索引（业界 broad-phase uniform grid）：把墙段与分层掩体按 AABB 归入 4 格边长的网格桶，
+    /* 静态几何空间桶索引（业界 broad-phase uniform grid）：把墙段与分层掩体按 AABB 归入 4 米边长的网格桶，
        射线检测只遍历与射线包围盒相交桶内的候选对象，窄阶段判定函数保持原样，结果布尔逐位一致。 */
     var _GEO_SP = 4.0;
     var _wSegGrid=new Map(), _wSegQMark=new Uint32Array(0), _wSegQList=new Int32Array(0), _wSegStamp=1;
@@ -748,7 +748,7 @@
       if(canStand(x,y,rad))return[x,y];
       return[x,y];}
     
-    /* 细粒度可行走碰撞场惰性缓存（0.1 格分辨率，每格每局最多算一次 free()，之后纯 Uint8Array 读取） */
+    /* 细粒度可行走碰撞场惰性缓存（0.1 米分辨率，每格每局最多算一次 free()，之后纯 Uint8Array 读取） */
     const FGS=0.1;
     var _fgState=null,_fgW=0,_fgH=0,_fgRef=null,_fgLen=-1,_fgSeed=-1,_fgLastStep=-1;
     function _fgEnsure(){
@@ -777,7 +777,7 @@
     function pathClear(x1,y1,x2,y2){
       if(_corrSegBlocked(x1,y1,x2,y2,CORR_NAV_PAD))return false;
       const d=Math.hypot(x2-x1,y2-y1), n=Math.max(2,Math.ceil(d/0.12));
-      /* 平滑时留 0.16 格贴墙余量：采样点走 0.1 格预缓存碰撞场，与原三点 free() 间距完全同公式 */
+      /* 平滑时留 0.16 米贴墙余量：采样点走 0.1 米预缓存碰撞场，与原三点 free() 间距完全同公式 */
       const px=d?-(y2-y1)/d*0.16:0, py=d?(x2-x1)/d*0.16:0;
       for(let i=1;i<n;i++){
         const t=i/n, x=x1+(x2-x1)*t, y=y1+(y2-y1)*t;
@@ -798,7 +798,7 @@
     /* ---------------- 房间主连通域（2026-12-31）：复活/落点防“可站立口袋” ----------------
        掩体与厚墙会把舱室边角围成可站立却四面走不通的孤立小块（如生态舱花槽、引擎室反应堆侧沿）。
        仅用 canStand 过滤仍会把角色/真人放进这些“边缘口袋”导致原地卡死。
-       这里按 0.2 格栅格对每个房间做静态连通域（_staticCanStand + 房间多边形），
+       这里按 0.2 米栅格对每个房间做静态连通域（_staticCanStand + 房间多边形），
        只保留最大连通域作为合法复活/落点区；缓存随地图 rebuild 自动失效。 */
     const MAIN_STEP = 0.2;
     let _mainAreaOwner = null;

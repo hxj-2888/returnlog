@@ -1,7 +1,154 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.3.3**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.3.4**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.3.4 · 竞技平衡与 AI 机动大整合：步枪四段射程 / 战绩护盾拆分 / 护送光环与职责 / AI 开镜试点 / 全模式移动射击与复活保护 1.5s / 数字特效补齐 + 全端重打包] — 2026-12-31
+
+- **本批改动（自 V4.3.3 发布后累计）**：
+  1. **距离单位统一为米 + 步枪四段射程**：全仓库距离文案/提示由「格」统一为「米」；步枪基础单发 20 伤，`falloffBands` 为 `0~5 米 20 / 5~10 米 15 / 10~15 米 12 / 15 米外 10`（最大飞行 20 米，爆头衰减后 ×2），全模式通用；准星射程线按四段倍率着色。
+  2. **战绩伤害口径对齐**：Tab 实时战绩、结算双栏表与我的战报新增「对博士 / 对护卫」两列；`dmgVip/dmgGuard` 只计真实扣本体的有效伤害，护盾吸收单列 `dmgVipShield/dmgGuardShield`，界面以 `有效 (护盾吸收)` 展示；护送手雷护盾吸收不再计入总伤害 `dmg`。
+  3. **护送体系调整**：治疗护盾优先于跨档护盾结算（子弹/刀/手雷）；跨档（降档）奖励由 2 秒无敌改为 1000 点跨档护盾、20 秒均匀衰减（50 点/秒）；博士 4.5 米光环内连续停留 3 秒后每秒回 10 血，受击打断并重置连续计时；残血护卫（≤50% 且距博士 ≤10 米）切回血职责进圈、满血护卫外圈值守；博士因光环内缺护卫停滞时 9 米内最近健康护卫切护送职责进圈带路（行进优先于阵型）。
+  4. **伏击手节奏回调**：换弹 0.85 → 1.5 秒、备弹回复 2.0 → 3 秒且每次 +5（`ambushReserveRegenAmt` 10 → 5）。
+  5. **AI 开镜试点（`SKSanity.AI_ADS`）**：步枪 >7 米 / 手枪 >5 米按 2 秒周期 30% 概率进入开镜、保持 0.8~1.4 秒（长期占比约 14%，目标 10%~20%）；开镜期间移速 ×0.78（-22%）、当前散布 ×0.5（-50%，不套用玩家 0.28 收束与连射增长折扣）；近于阈值 -1 米、换弹、空匣、掩体后撤或脱战 0.4 秒自动退出。
+  6. **全模式复活保护 1.5 秒**：`SKSanity.RESPAWN_PROTECT_SEC = 1.5`，`BRAWL/control/escort` 独立配置同步 1.5；热点/护送/爆破/守卫/生化/首领/探险/经典医疗包自救与施救全部授予 1.5 秒保护；子弹、刀、飞刀对 `_extInvulnT > 0` 的免疫检查全局化。
+  7. **AI 移动射击与震动/徘徊修复**：母底新增 `SKBotBase.combatFootwork`（稳定侧移/距离拉扯，方向 1.05~1.70 秒才切换、目标点 0.85~1.30 秒防抖、支持锚点半径/距离带/可行走过滤），接入护送护卫与伏击、热点、爆破、首领、乱斗/生化持枪人类、撤离、探险等所有原「停步对枪」分支；修复热点驻守点未到位就累计停留计时、前压点/护送阵型槽位/防区/伏击射界/仓库堵截/避雷落点周期重选抖动、躲弹逐帧左右反转、乱斗游走与拉扯点频繁换目标等问题。
+  8. **博士路线卡死修复**：`vipPickPath` 不再在 A* 失败时走直线，先将非法起终点吸附到可站点再取 0.6~2.4 米中转点；推进接入 `avoidCorridorCover` 与 `unstuckFromCover`；新增 0.75 秒路线卡死看门狗 `vipRecoverStuck`（吸回非法位置 / 8 向前推脱困 / 连续 3 次失败跳过当前航点）；航点与巡检点补可站与主连通域校验。
+  9. **回血/扣血数字特效补齐**：`pushHealPopup/flushHealPopup` 统一绿色 `+N`（高频 tick 按 0.45s 聚合、低频即时弹出），接入热点呼吸回血、护送光环/医疗/伏击呼吸回血、首领医师回血、乱斗/生化进化与击杀回血、救起补血；爆破火池与手雷补 `-N`（击倒 `-N 击倒!`）。
+  10. **版本升级与全端重打包（发布批次）**：版本口径统一升至 `返航录V4.3.4` / `4.3.4`；Android `versionCode 12 → 13`、`versionName 4.3.3 → 4.3.4`；`node tools/build-apk-assets.cjs` 同步 `android/assets/www`（321 个文件 / 46.0 MB），重建 `android/ReturnLog.apk` 与 `windows/ReturnLog.exe`；公开仓经 `_public-release` 脱敏发布至 GitHub `main` 并创建 Release `returnlog-v4.3.4`。
+- **读数变化**（2026-12-31 · 实跑/无头探针/门禁）：
+  - 版本与打包：`aapt2 dump badging android/ReturnLog.apk` → `versionCode='13' versionName='4.3.4'`；APK 45,468,965 字节、EXE 45,433,344 字节；`android/assets/www/js/config/version.js` 为 `返航录V4.3.4`。
+  - 步枪四段射程实跑（基础 20）：0/5 米 20（1.0）、5.01/10 米 15（0.75）、10.01/15 米 12（0.6）、15.01/19.9 米 10（0.5）；手枪线性衰减未变。
+  - 护盾优先级与战绩：治疗护盾 200 + 跨档护盾 1000 同时存在时命中 1 枪 → 治疗护盾 200→185、跨档护盾保持 1000，`dmgVip=0 / dmgVipShield=15`；治疗护盾清空后命中 1 枪 → 跨档护盾 1000→985；双盾清空后命中 → 博士 HP −15、`dmgVip=15`；命中护卫 1 枪 → `dmgGuard=15`。
+  - 跨档护盾：2050→1990 跨 2000 线触发 `1→2`，护盾 1000/1000、`_extInvulnT=0`、ADS/受击还击冷却清零；1 秒后护盾约 956.7（≈50 点/秒）；护盾 4 时 0.3 秒内归零并清空上限。
+  - 光环/职责：护卫 40 血进圈 0.25 秒切 `heal` 职责，3 秒后首次 +10、之后每秒 +10；受击后 `_auraHealT/_auraHealAcc` 归零，约 3 秒后才恢复回血；博士停滞时 150ms 内仅 1 名护卫切 `escort` 职责，3.5 秒后博士推进约 5 米并交还职责。
+  - AI 开镜：步枪 8 米 / 7.1 米开镜时间占比 14.8%，手枪 6 米 14.9%，步枪 6.5 米 / 手枪 4.5 米为 0%；静止散布 0.016→0.008、移动 0.038→0.019（×0.5），玩家 ADS 仍 0.00448；移速 ×0.78。
+  - 复活保护：`RESPAWN_PROTECT_SEC=1.5`、`BRAWL/control/escort` 均为 1.5；热点/护送复活后 `_extInvulnT` 初始约 1.4、1.5 秒后归零。
+  - 移动射击/防抖（热点 16 秒采样）：AI 开火样本中移动占比 100%（84/84），存活样本总移动率 85.1%，连续位移方向 >120° 急反转占比 2.5%。
+  - 博士卡死：护送开局 2.5 秒推进 6.05 米（约 2.4 米/秒）、`wpIdx 0→1`、`stuckRecover=0/stuckSkips=0`；强制放入非行走点后 0.3 秒内自愈。
+  - 数字特效：热点呼吸回血捕获绿色 `+3/+6`（0.45s 聚合）；近距命中敌人捕获 `-20` 与 `-18 击倒!`。
+  - 门禁：全部改动 JS `node --check` 0 错误；`npm run t3:check` PASS 8 / WARN 4（既有）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（plate:check 0 错误、UI 审计 83/0、smoke:modes PASS）；无头探针页 0 pageerror。
+- **下一批立项依据**：本版集中整合平衡与 AI 机动，建议发布后重跑四竞技模式各 100 局蒙特卡洛复核胜率（步枪四段射程 + 光环回血 + AI 开镜叠加后尤其看 escort/control/brawl）；若 escort 博士过肉优先调 `vipAuraHealPerSec` / `vipTierCrossShieldHp` / `ambushBulletRegenSec`，若 AI 远距过准先降 `AI_ADS.enterChance` 或 `spreadMul` 回调。后续如需追加改动，继续在 `SKSanity` 真源调参，不再动伤害判定与视野判据。
+
+## [返航录V4.3.3 · 全模式回血/扣血数字特效补齐] — 2026-12-31
+
+- **本批改动**：
+  1. **统一回血数字入口（`js/game.js` 新增 `pushHealPopup / flushHealPopup`，经 `_extCtx()` 导出）**：所有回血走绿色 `+N` 浮动数字；高频 tick 默认按 `winSec`（0.45s）聚合成一次 `+N`（医疗 0.4s），低频/单次回血 `instant:true` 立即弹出；沿用 `pushDmgPopup` 的可见性过滤与 40 条上限，玩家自身始终可见。
+  2. **呼吸回血 / 治疗 / 进化回血接入**：
+     - 热点 `control`：呼吸回血每 0.25s tick +3 HP，按 0.45s 聚合显示 `+3 / +6`（绿）；
+     - 护送 `escort`：伏击手呼吸回血（每 3s +30）立即 `+N`（所有可见单位，不仅玩家）；护卫博士光环回血（每秒 +10）由仅玩家改为全护卫显示；博士医疗间每 0.2s 治疗 tick 按 0.4s 聚合显示 `+N`；
+     - 首领 `boss`：异变医师脱战回血（0.25s tick）按 0.5s 聚合显示 `+N`；
+     - 守卫/生化 `brawl-bio`：僵尸进化上限提升回血、人类进化二档回血、无尽模式补给箱回血、内鬼进化补给回血，以及 `game.js` 的人类击杀回血（killHeal）、生化三档嗜血命中回血、乱斗医疗包救起补满血，全部补 `+N` 绿色数字；
+  3. **扣血数字补齐**：爆破 `demolition` 火池灼烧 tick 与破片手雷爆炸此前只扣血无数字，现补 `-N`（击倒显示 `-N 击倒!` 黄字暴击样式）；其余模式（热点手雷/燃烧弹、护送手雷、子弹、刀、飞刀、首领怪、探险投掷物等）已走 `triggerHitFeedback` / `pushDmgPopup` 的同源数字路径，保持不变。
+- **读数变化**（2026-12-31 · 无头探针，热点模式）：
+  - 呼吸回血：把玩家血量设 20 后 1.3s 内捕获绿色数字 `+3`、`+6`（0.45s 聚合窗口），血量实际回复；
+  - 扣血：近距 `fireShot` 命中敌人捕获 `-20`（红 `#FF7B72`）与击倒 `-18 击倒!`（黄 `#FDE047`）；
+  - 探针页 0 pageerror；改动 JS `node --check` 0 错误；`npm run t3:check` PASS 8 / WARN 4（既有）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（plate:check 0 错误、UI 审计 83/0、smoke:modes PASS）。
+- **下一批立项依据**：若觉得高频回血数字太密，调 `pushHealPopup` 调用处 `winSec`（或改 `instant`）；新增回血/扣血逻辑时统一调用 `ctx.pushHealPopup` / `ctx.triggerHitFeedback`，不要直接改血量不弹数字。
+
+## [返航录V4.3.3 · 护送博士偶现路线卡死修复：稳健寻路 + 走廊避障/脱困 + 卡死看门狗] — 2026-12-31
+
+- **本批改动**（`js/modes/escort.js`）：
+  1. **稳健寻路 `vipPickPath`**：A* 返回空时不再退回 `[[wp.x, wp.y]]` 穿墙直线；先把非法起点、不可站终点吸附到最近可站点重试，再沿目标方向取 0.6~2.4 米可站且直线无墙的中转点接驳；仍失败返回 `null` 交卡死看门狗处理。原 `fallback 直线` 是博士卡在掩体/墙角动弹不得的直接原因。
+  2. **推进接入母体避障**：新增 `vipAdvance`，每次移动前走 `SKBotBase.avoidCorridorCover`（走廊 OBB 掩体预判绕行/侧滑）与 `unstuckFromCover`（角点停滞脱困），修复此前博士裸跑 `stepMove` 在掩体角点被擦挂卡死的问题；巡检绕圈路径同步改用 `vipPickPath` + `vipAdvance`。
+  3. **路线卡死看门狗**：行进阶段记录每帧位移，`_doorWaitT > 0.02`（等自动门）不计卡死；连续 0.75 秒几乎无位移触发 `vipRecoverStuck`：① 博士落进非行走格时小幅吸回最近可站点（≤1.4 米、不跨门）；② 8 向 0.6~1.8 米找可站、更接近目标、直线无墙的脱困点前移；③ 无前推点则清路径强制重寻路，连续 3 次失败跳过当前航点（`tel.vip.stuckSkips`，防软锁）。恢复/换航点/跳过时清零计数与 `_stuckT`。
+  4. **航点与巡检点可站校验**：`buildWaypoints` 对落在掩体边缘/口袋的航点做 0.6~2.4 米径向可站 + 主连通域搜索；换点后重置卡死计时。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 护送开局 2.5 秒推进：博士移动 6.05 米（约 2.4 米/秒），`vipMoving=true`、`wpIdx` 0→1、路径长度 14 点、`stuckRecover=0 / stuckSkips=0`；强制把博士放到非行走点后 0.3s 内自愈回到合法位置（free=true），探针页 0 pageerror。
+  - 门禁：`node --check js/modes/escort.js` 通过；`npm run t3:check` PASS 8 / WARN 4（既有）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（plate:check 0 错误、UI 审计 83/0、smoke:modes PASS）。
+- **下一批立项依据**：若仍有个别航点因地图布局不可达触发 `stuckSkips`，优先修 `buildWaypoints` 该舱中心/`map2.js` 掩体布局；不要恢复“A* 失败走直线”兜底。
+
+## [返航录V4.3.3 · 最终方案：AI 移动射击 + 全模式 AI 震动/徘徊排查修复 + 复活保护 1.5 秒] — 2026-12-31
+
+- **本批改动**：
+  1. **AI 边移动边射击（`js/ai/bot-base.js` 新增并导出 `combatFootwork`）**：交火期间维持稳定侧移/距离拉扯——方向每 1.05~1.70s 才切换、目标点 1.45 米（含 0.9/0.55 米回退与朝锚点回缩兜底）、持续时间 0.85~1.30s；支持 `anchor`（限半径）、`prefMin/prefMax` 距离带、`stayFn`、`speedMul`；走 `pathTo + stepMove` 与玩家同源，不改伤害/散布。接入：护送护卫（回血/护送随行、提前布防、阵型到位、防区到位、受袭警戒含反应期）、护送伏击（仓库堵截位、射界落点、打机器人中距位）、热点（转点/错峰待机/护活守位/前压位/占点锚点到位）、爆破（横移点到达后继续侧移）、首领（3.6~6.6 米无掩体接敌）、守卫/生化持枪人类（贴脸或无掩体可接时替代原 0.65s 随机换房间游走）、撤离（圈内接敌）、探险回退 AI（3.4~7.0 米）。
+  2. **AI 震动/徘徊排查修复**：
+     - 热点：占点锚点 `_ctrlHoldT` 仅在已抵达驻守点（≤1.05 米）时累计（此前路途中累计导致 0.7s/2.0s 不断换点、原地徘徊）；巡视周期改为争夺 1.6s / 安全 3.0s；前压点仅在无点/换热点/换索引或到位后 CD 到才重选（在途不再 1.6s 改目标）；猎杀目标 `_ctrlHuntRef` 粘滞；躲弹 `dodgeBullet` 锁定同一横向目标点 0.30s，不再逐帧左右反转。
+     - 护送：阵型槽位缓存防抖（仅无点/被门堵/博士移动 >1.35 米/槽位出光环/警戒切换/到位后 CD 才重算，CD 1.5~1.85s）；防区重算 0.55 → 1.0s 且对上一轮自己的防区点给 +2.2/米内黏性；提前布防点仅到位后刷新；避雷落点同一颗雷只选一次（去掉 0.25s 随机重选）；换弹后撤点/残血后撤点/仓库堵截点（在途不重选，到点后 1.6s 冷却）全部防抖；伏击射界点取消 0.45s 周期重选（仅无点/失效/换目标/站桩超时换位），目标在博士/护卫间加 0.7~0.9 米滞回。
+     - 乱斗/生化：`brawlRoam` 走到一半不再被 2.2s 计时改目标；人类拉扯点 `_brawlKitePt` 持久化（1.15~2.4s 才换，替代 0.65s 换房间中心）；持枪接敌统一走 `combatFootwork`。
+     - 爆破：横移点到达判定放宽到 2.1 米并围绕该点 1.85 米稳定侧移，消除点位边界来回折返。
+  3. **全模式复活保护 1.5 秒**：`SKSanity.RESPAWN_PROTECT_SEC` 1.0 → 1.5；`BRAWL.respawnInvulnSec`、`MODES_EXT.control.respawnInvulnSec`、`MODES_EXT.escort.respawnInvulnSec` 同步 1.5；`control.js` 两处与 `escort.js` 兜底默认值同步 1.5；爆破/首领/探险/经典救起等沿用 `RESPAWN_PROTECT_SEC` 自动变为 1.5 秒。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 配置：`RESPAWN_PROTECT_SEC=1.5`、`BRAWL.respawnInvulnSec=1.5`、`MODES_EXT.control.respawnInvulnSec=1.5`、`MODES_EXT.escort.respawnInvulnSec=1.5`。
+  - 热点实局 16 秒采样（修正 `openT` 进入实战）：AI 开火样本中处于移动状态占比 **100%**（84/84；另有 2127 个存活样本总移动率 85.1%）；连续位移方向 120° 以上急反转占比 **2.5%**（防抖后无高频左右抽搐）；探针页 0 pageerror。
+  - 门禁：全部改动 JS `node --check` 0 错误；`npm run t3:check` PASS 8 / WARN 4（既有）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（plate:check 0 错误、UI 审计 83/0、smoke:modes PASS）。
+- **下一批立项依据**：若某模式体感仍偏“站桩”，优先在该分支的停步处改调 `SKBotBase.combatFootwork`（不要新增逐帧随机点）；若某处仍有折返，按同口径检查“未到位就周期重选目标”的分支，改为到位/失效才重选。
+
+## [返航录V4.3.3 · 全模式统一 1 秒复活保护] — 2026-12-31
+
+- **本批改动**：
+  1. **统一保护时长真源（`js/ai/sanity.js`）**：新增 `RESPAWN_PROTECT_SEC: 1.0` 并导出；`BRAWL.respawnInvulnSec` 3 → 1.0；`MODES_EXT.control.respawnInvulnSec` 0.5 → 1.0；`MODES_EXT.escort` 新增 `respawnInvulnSec: 1.0`。`js/modes/control.js` 两处兜底默认值同步 1.0。
+  2. **各模式复活/重生/救起授予 1 秒保护**：
+     - `control`：复活点重置走 `resetCombatStats` 沿用 `respawnInvulnSec=1.0`（原 0.5s）；
+     - `escort`：`respawnEscortAgent` 在复活收尾置 `_extInvulnT = max(..., 1.0)` 并播放 1s 护盾特效，玩家重生 toast 附带保护提示；`tick` 循环为全部单位（含博士/护卫/伏击手）逐帧递减 `_extInvulnT`（原仅 VIP 递减）；
+     - `demolition`：每回合开局出生/重生 `_extInvulnT = RESPAWN_PROTECT_SEC`（1s，准备期不衰减，开战后开始计时）；
+     - `brawl / bio`：人类复活 `_brawlInvulnT` 由 3s 改为 1s；内鬼/僵尸重生新增 `_extInvulnT = 1.0`，并在 brawl tick 统一递减；
+     - `boss`：船员初始/重生保护 1.5s / 1.6s → 1.0s；
+     - `expedition`：初始/阵亡重生保护 1.5s / 1.8s → 1.0s；
+     - 经典/推理模式医疗包自救与施救复活（`game.js` `selfRevive` / `revive` 结算）新增 1 秒保护（`_extInvulnT = 1.0`；brawl 同时补 `_brawlInvulnT = 1.0`），并在 `tickActs` 为经典/推理模式统一递减 `_extInvulnT`（ext/brawl/bio 各自递减，避免双减）。
+  3. **伤害免疫判定全局化（`js/game.js`）**：子弹（`applyBrawlBulletHit`）、近战刀击循环、飞刀（`applyBrawlKnifeHit`）对 `_extInvulnT > 0` 的免疫检查移除 `G.extMode` 限制，改为任何模式统一生效（ext 模式的 `tel.bullet.blocked*` 遥测保持原样）；投掷物/火焰/控制与爆破手雷/护送手雷原本已检查 `_extInvulnT`，无需改动。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 配置：`RESPAWN_PROTECT_SEC=1`、`BRAWL.respawnInvulnSec=1`、`MODES_EXT.control.respawnInvulnSec=1`、`MODES_EXT.escort.respawnInvulnSec=1`。
+  - 热点复活：置阵亡并 120ms 后完成复活，`alive=true`、`_extInvulnT=0.88`；再等 1.1s 后归 0。
+  - 护送复活：置阵亡并 150ms 后完成复活，`alive=true`、`_extInvulnT=0.85`；再等 1.1s 后归 0；探针页 0 pageerror。
+  - 门禁：改动 JS `node --check` 0 错误；`npm run t3:check` PASS 8 / WARN 4（既有）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（plate:check 0 错误、UI 审计 83/0、smoke:modes PASS）。
+- **下一批立项依据**：保护时长统一读 `SKSanity.RESPAWN_PROTECT_SEC`；若某些模式需要单独更长/更短保护，优先在对应模式配置覆盖（如 `BRAWL.respawnInvulnSec`、`MODES_EXT.control.respawnInvulnSec`、`MODES_EXT.escort.respawnInvulnSec`），不要改伤害判定分支。
+
+## [返航录V4.3.3 · AI 开镜试点：远距触发（步枪 >7m / 手枪 >5m）、散布 -50%、移速 -22%、开镜频率 10%~20%] — 2026-12-31
+
+- **本批改动**：
+  1. **开镜参数真源（`js/ai/sanity.js` 新增并导出 `AI_ADS`）**：`rifleMinDist: 7.0`、`pistolMinDist: 5.0`、`spreadMul: 0.5`、`moveMul: 0.78`、`rollIntervalSec: 2.0`、`enterChance: 0.30`、`holdMinSec: 0.8`、`holdMaxSec: 1.4`、`exitHysteresis: 1.0`、`staleSec: 0.4`。
+  2. **AI 开镜决策门槛（`js/ai/bot-base.js` 新增 `updateAiAds/clearAiAds/aiAdsCfg`，在 `engage` 步枪模式分支与 `tickCommon` 接入并导出）**：仅当目标距离超过对应武器阈值（步枪 >7 米 / 手枪 >5 米）且当前可开火时参与掷骰；每 `rollIntervalSec`（2 秒）以 `enterChance`（0.30）进入开镜，保持 0.8~1.4 秒（均值 1.1 秒），结束后再等一个周期才掷下一次，长期开镜时间占比 ≈ p·hold/(interval+p·hold) ≈ 14%（落在 10%~20% 目标区间）。目标近于（阈值 − 1 米）、换弹/空匣/掩体后撤，或脱离交战 0.4 秒自动退出。进入后置 `a._aiAds = a._ads = true`。
+  3. **开镜收益（`js/engine/weapon-economy.js`、`js/game.js`）**：`getCurrentScatter` 优先识别 `a._aiAds`，当前散布（静止/移动同一口径）直接 ×0.5（-50%，clamp 到 `[0.5×defaultScatter, 0.5×maxScatter]`）；`consumeShot` 的连射增长 ×0.55 与后坐折扣仅保留给玩家（`_ads && !_aiAds`），AI 开镜不额外享受该折扣；移速由 `game.js moveSpeed()` 统一生效：`_ads` 时 ×0.78（AI 走 `AI_ADS.moveMul`，与玩家开镜 -22% 一致）。玩家 ADS 的 0.28 收束与 clamp、经典模式固定散布路径均未改动。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 频率/门槛（20Hz 模拟 3000 秒）：步枪 8 米与 7.1 米开镜时间占比 14.8% / 14.8%（403 / 396 次进入），10 米 12.9%；手枪 6 米 14.9%、5.1 米 14.8%；步枪 6.5 米与手枪 4.5 米为 0%。滞回退出：8 米进入后降至 6.2 米（步枪阈值 7−1=6）在 25 步×0.05 秒内退出；脱战 stale：`_aiAdsTouchT` 停滞 >0.4 秒由 `tickCommon` 清空。
+  - 散布（control 对局真 agent）：静止 0.016 → 开镜 0.008（×0.5）；移动 0.038 → 开镜 0.019（×0.5）；玩家 ADS 维持 0.00448 未变。连射增长：AI 开镜与非开镜均为 +0.025（`scatterGrow` 原值，无 0.55 折扣），首发 `spreadRad` 0.016 → 0.008。
+  - 实局（control 18 秒实时采样，13 名 AI）：观察到 3 次进入开镜（`_aiAds` 活跃），脱战/换弹自动退出，探针页 0 pageerror。
+- **下一批立项依据**：若要调开镜强度/频率，只改 `SKSanity.AI_ADS`：降 `enterChance` 或 `holdMaxSec` 降频率，调 `rifleMinDist/pistolMinDist` 控制触发区间，调 `spreadMul` 控制精度收益；若需按难度分档，可在 `AI_DIFFICULTY[*]` 增补 `adsChanceMul/adsHoldMul` 并在 `updateAiAds` 读取（本轮未加）。
+
+## [返航录V4.3.3 · 战绩伤害口径对齐：护盾吸收单列括号显示、不计入对博士/对护卫有效伤害] — 2026-12-31
+
+- **本批改动**：
+  1. **统计口径（`js/game.js`、`js/modes/escort.js`）**：`noteDmgDealt` 仅记录真实扣除本体血量的有效伤害（`dmgVip` / `dmgGuard`）；新增 `noteDmgAbsorbed` 单独记录护盾吸收（`dmgVipShield` / `dmgGuardShield`），在子弹、刀、手雷命中治疗护盾或跨档护盾时调用；移除了护送手雷路径此前把护盾吸收量计入总伤害 `dmg` 的 `addStat(...,'dmg',absorbed)` 两行，使子弹/刀/手雷口径一致：**总伤害 `dmg`、对博士 `dmgVip`、对护卫 `dmgGuard` 都只含有效伤害，护盾吸收仅进 `*Shield` 字段**。
+  2. **展示（`js/view/render.js` Tab 实时战绩面板、`js/game.js` 结算双栏表与我的战报 KPI）**：对博士 / 对护卫两列统一格式为 `有效伤害 (护盾吸收)`；护盾吸收 >0 时才附带括号（例如 `20 (40)`），为 0 时只显示有效伤害；Tab 实时榜、我的战绩行、结算表与 KPI 卡片全部使用同一格式化规则。
+  3. 同步 `js/ui/home.js` 与 `README.md` 说明。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 治疗护盾 + 跨档护盾同时存在时命中博士 1 枪（20 伤）：`dmg=0 / dmgVip=0 / dmgVipShield=20`，治疗护盾 200→180、跨档护盾未动、博士 HP 不变；
+  - 治疗护盾清空后命中博士 1 枪（跨档护盾吸收）：`dmg=0 / dmgVip=0 / dmgVipShield=40`，跨档护盾 100→80、博士 HP 不变；
+  - 双盾清空后命中博士 1 枪：`dmg=20 / dmgVip=20 / dmgVipShield=40`、博士 HP −20；
+  - 命中护卫 1 枪：护卫 HP 100→80、`dmg=20 / dmgGuard=20 / dmgGuardShield=0`。
+  - 门禁：改动 JS `node --check` 0 错误；`npm run t3:check` PASS 8 / WARN 4（既有）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS；探针页 0 pageerror。
+- **下一批立项依据**：当前 `dmg` 与对博士/对护卫有效伤害已同口径，如后续需要统计“对伏击伤害”可同法增加 `dmgAmbush`；护盾吸收仅作展示与平衡观测，不参与得分与 `scoreDmgFor`。
+
+## [返航录V4.3.3 · 护送体系调整：治疗护盾优先 / 光环回血与护卫职责切换 / 战绩伤害拆分 + 步枪四段射程 20-15-12-10] — 2026-12-31
+
+- **本批改动**：
+  1. **护盾承伤优先级（`js/game.js` 子弹与刀击分支、`js/modes/escort.js` 手雷爆炸分支）**：当 200 点治疗护盾与 1000 点跨档护盾同时存在时，伤害**先结算治疗护盾**（打穿即停治），治疗护盾不在或已空后才轮到跨档护盾，最后才扣博士本体血量；刀击分支补齐治疗护盾吸收。溢出伤害仍按原链路继续结算。
+  2. **博士光环治疗与受击打断（`js/modes/escort.js` tick、`js/ai/sanity.js`）**：新增 `vipAuraHealDelaySec: 3.0`、`vipAuraHealPerSec: 10`。存活护卫连续处于 4.5 米博士光环内满 3 秒后，之后每秒回复 10 HP（1 秒整数 tick，仅护卫；离开光环立即重置连续计时与累计）；`noteDmgDealt` 中对受击护卫重置 `_auraHealT/_auraHealAcc`，即**光环内受击打断回血并重新计 3 秒连续时间**。
+  3. **护卫职责切换与博士行进优先（`js/modes/escort.js` tick/护卫 aiTick/`assignGuardDefenseSlots`，`js/ai/sanity.js` 新增 `escortDutyRange: 9.0`、`guardHealHpFrac: 0.5`、`guardHealSeekRange: 10.0`）**：① 新增 `updateVipEscortDuty`：当博士在行进阶段因光环内没有护卫而停滞（`_vipStallNoGuard`，含在上一舱防区姿态中准备出发的情形）时，9 米内最近一名健康护卫切换 `_escDuty='escort'` 护送职责，穿墙寻路进入光环贴身随行，优先级高于阵型/防区；已有 ≥2 名护卫在光环内或博士转入治疗/巡检/抵达时自动交还职责，避免整队扎堆进圈。② 残血护卫（HP ≤50% 且距博士 ≤10 米）切换 `_escDuty='heal'` 回血职责进入光环贴近博士，满血（或超出范围）后交还职责；③ 满血护卫在常规阵型与防区点位中偏向外圈值守（`baseDist`/`baseR` 外移：常规 3.85~4.15 米、防区 3.6~4.05 米），给残血回血护卫让出内圈。④ 复活/开局重置 `_escDuty`、`_auraHealT/_auraHealAcc`。
+  4. **战绩计分拆分对博士伤害 / 对护卫伤害（`js/game.js`、`js/modes/escort.js`、`js/view/render.js`）**：`_stat` 新增 `dmgVip` / `dmgGuard`，新入口 `noteDmgDealt(attacker, victim, amt)` 在护送模式的子弹、刀、手雷（含治疗护盾/跨档护盾吸收量）结算时累计；Tab 实时战绩面板（护送加宽至 860，新增「对博士」「对护卫」列与我的战绩行）、结算双栏战绩表（新增两列，使用 colgroup 8 列布局）与我的战报 KPI 卡片均展示这两项；其余模式保持原表结构。
+  5. **步枪四段射程（`js/ai/sanity.js` `WEAPON_ECON.rifle`、`js/engine/weapon-economy.js` `DEFAULT_CFG.rifle` 同步）**：基础单发伤害 `dmg` 15 → **20**；`halfDmgDist` 8 → 5；`falloffBands` 改为 `[{upTo:5, ratio:1.0}, {upTo:10, ratio:0.75}, {upTo:15, ratio:0.6}, {upTo:9999, ratio:0.5}]`，即 **0~5 米 20 点 / 5~10 米 15 点 / 10~15 米 12 点 / 15 米外 10 点**（最大飞行距离 20 米；爆头在衰减后 ×2；生化英雄/强化伤害按同倍率缩放）。准星与射程线配色同步为四段（绿 ≤5 米 / 黄 5~10 米 / 橙 10~15 米 / 深橙 >15 米 / 红超距或遮挡）；README/首页护送说明同步。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 护盾优先级：治疗护盾 200 + 跨档护盾 1000 同时存在时命中一枪（15 伤），治疗护盾 200→185、跨档护盾保持 1000；治疗护盾清空后再命中一枪，跨档护盾 1000→985、博士 HP 不变；`dmgVip` 每次 +15。
+  - 战绩拆分：伏击手 1.4 米命中护卫一枪，护卫 HP 100→85、`dmgGuard` 0→15。
+  - 光环回血：护卫 40 血进入光环后 t=0.25s 切 `heal` 职责；3 秒连续计时满后首跳在 t≈4.06s +10，随后每秒 +10（5.07s→60、6.09s→70、7.12s→80）；受击探针：80→90（t=4.03s +10）后于 t≈4.83s 中枪掉至 50、`_auraHealT=0/_auraHealAcc=0`，之后 5.24~8.86s 无回血，约 3 秒后 t≈9.26s 恢复 +10（随后每秒 +10）。
+  - 护送职责：将博士置于 (33.6,32)、10 名护卫全部放到 6.2 米环上，150ms 内 `_vipStallNoGuard=true`、`_escortGuardIdx=7` 且仅 1 名护卫 `_escDuty='escort'`；3.5s 后 `guardsNear=3`、`vipMoving=true`、护送职责已交还，博士推进至 (36.4,35.8)；满血护卫常规阵型站位外移至约 3.77 米。
+  - 步枪四段射程（`evalDamageFalloff(20, d, 5, 20, 0.5, bands)`）：0/2.5/5 米 20（full）；5.01/7.5/10 米 15（0.75）；10.01/12.5/15 米 12（0.6）；15.01/19.9 米 10（0.5）。配置真源 `dmg=20、halfDmgDist=5、maxDist=20`，`SKWeaponEcon.getConfig()` 与 `SKSanity.WEAPON_ECON` 一致。
+  - 门禁：全部改动 JS `node --check` 0 错误；`npm run t3:check` PASS 8 / WARN 4（既有）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（`plate:check` 0 错误、UI 审计 83 通过 / 0 失败、`smoke:modes` PASS）；探针页 0 pageerror。
+- **下一批立项依据**：步枪 20 单发配合四段射程会显著提高中近距离 TTK，建议重跑 4 模式各 100 局蒙特卡洛复核 control/brawl/escort 胜率；若 escort 博士更易被击倒，优先调 `vipAuraHealPerSec`、`escortDutyRange`、伏击手备弹/换弹或 ADS 参数；若需要发布安装包，重新执行 `node tools/build-apk-assets.cjs` 同步 `android/assets/www` 并重打包。
+
+## [返航录V4.3.3 · 步枪伤害分段衰减（≤8 米 1.0 / 8~14 米 0.8 / >14 米 0.5，全模式通用）与距离单位统一为米] — 2026-12-31
+
+- **本批改动**：
+  1. **步枪伤害分段衰减（`js/ai/sanity.js` `WEAPON_ECON.rifle`、`js/engine/weapon-economy.js` `DEFAULT_CFG.rifle` 同步）**：`halfDmgDist` 10.5 → 8.0，`maxDist` 保持 20.0（子弹最大飞行距离），新增分段表 `falloffBands: [{upTo:8, ratio:1.0}, {upTo:14, ratio:0.8}, {upTo:9999, ratio:0.5}]`。`evalDamageFalloff(baseDmg, traveled, halfDmgDist, maxDist, minDmgRatio, falloffBands)` 新增可选第 6 参：传分段表时按所在段直接取倍率（≤8 米 1.0 倍 / 8~14 米 0.8 倍 / >14 米 0.5 倍，边界含 8 与 14），未传时保持旧线性衰减（手枪 `halfDmgDist 7.5 / maxDist 14.5 / minDmgRatio 0.5` 不变）。15 基础步枪伤对应 15 / 12 / 8（7.5 四舍五入）。
+  2. **分段表全链路透传（`weapon-economy.js`、`game.js`、`js/ai/bot-alert.js`）**：`getBallisticProfile` / `consumeShot` 返回 `falloffBands`；玩家开火（`game.js` 主射击入口）、AI `fireShot`、AI 盲射压制（`bot-alert.js blindBurst`）与 `spawnBullet` 均写入/携带 `falloffBands`；`applyBrawlBulletHit` 的两条命中分支（`_extHp` 模式与 `brawl` 模式）调用 `evalDamageFalloff` 时传入 `bulletObj.falloffBands`，全部模式（control / escort / demolition / brawl / bio / escape / expedition / boss 常规弹道等共用 `SKWeaponEcon` 的枪械）统一生效。
+  3. **准星射程配色同步（`js/view/render.js`）**：准星与射程线按实际倍率着色——绿=满伤（≤8 米）/ 黄=中距衰减（8~14 米，0.8 倍）/ 橙=远距衰减（>14 米，0.5 倍）/ 红=超距或遮挡；右下角距离数字仍以米显示。
+  4. **距离计量单位 格 → 米（全仓库 JS + index.html + README.md）**：按用户裁定将玩家可见/文档中的距离单位统一为「米」（数值口径不变，1 格 = 1 米）；覆盖 UI 文案、HUD、准星/标签距离、AI 提示文案、教程与 README，共 34 个文件批量替换 + 13 处动态拼接字符串手动修正；`CHANGELOG` 历史条目与 `tests/` 保持原样。README 增补「武器伤害口径（全模式通用）」说明。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 配置复核：`rifle.halfDmgDist=8`、`maxDist=20`、`minDmgRatio=0.5`、`falloffBands=[{upTo:8,ratio:1},{upTo:14,ratio:0.8},{upTo:9999,ratio:0.5}]`（`SKWeaponEcon.getConfig()` 与 `SKSanity.WEAPON_ECON` 一致）；槽位 1 弹道档案 `falloffBands` 长度 3。
+  - 步枪衰减实跑（基础 15 伤）：0 米 15（1.0 / full）、4 米 15、8 米 15（边界仍满伤）、8.0001 米 12（0.8 / half）、10 米 12、14 米 12（边界仍 0.8）、14.0001 米 8（0.5 / over）、19.99 米 8；手枪线性兜底未变（7.5 米 35 → 14.5 米 18 / 0.5）。
+  - 门禁：`node --check` 全部改动 JS 0 错误；`npm run t3:check` PASS 8 / WARN 4（既有 WARN）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（`plate:check` 0 错误、UI 审计 83 通过 / 0 失败、`smoke:modes` PASS）；探针页 0 pageerror。
+- **下一批立项依据**：步枪分段阈值与倍率集中在 `falloffBands`（改动只需两处同步或改为单一真源引用）；若后续调 8 / 14 米边界或 0.8 / 0.5 倍率，同时同步准星配色阈值（`render.js` 中 `aimRatio<0.6` 判橙、`<0.999` 判黄）与 README/CHANGELOG 描述即可。若要发布新安装包，需重新执行 `node tools/build-apk-assets.cjs` 同步 `android/assets/www`。
 
 ## [返航录V4.3.3 · 护送平衡三调：伏击手换弹 1.5s / 备弹 3s +5、博士跨档无敌改为 1000 点 20s 均匀衰减护盾] — 2026-12-31
 

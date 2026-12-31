@@ -27,7 +27,7 @@
   /* 方案 A · 薄委托收敛（2026-11-04）：以下 25 个是 T2 模块函数的**局部别名**，
      即同一个函数对象的直接引用，不是委托、没有额外调用层。
      原因：跨 script 的全局对象属性查找在渲染循环里会拖低帧率，
-     主循环 dt 被钳制后模拟时间落后墙钟（旁观者直线飞行断言会掉到 2.4 格）。
+     主循环 dt 被钳制后模拟时间落后墙钟（旁观者直线飞行断言会掉到 2.4 米）。
      真源仍是 js/t2/*.js；此处只做局部绑定。 */
   const susOf=SKT2AI.susOf, topSus=SKT2AI.topSus, crimeWindow=SKT2AI.crimeWindow;
   const bodyReported=SKT2Decision.bodyReported, markBodyReported=SKT2Decision.markBodyReported,
@@ -435,7 +435,7 @@
 
     const CORR_PAD = 0.12;
     const MOVE_R = (global.SKGeo && global.SKGeo.AGENT_R) || 0.30;
-    /* V4.2：实时移动/滑墙统一走连续几何精确碰撞（不再读 0.4 格寻路网格） */
+    /* V4.2：实时移动/滑墙统一走连续几何精确碰撞（不再读 0.4 米寻路网格） */
     function moveOk(x, y) { return _geoCanStand(x, y, MOVE_R); }
     const _corrBlockMask = new Uint8Array(GW * GH);
     let _hasCorrWalls = false;
@@ -1054,7 +1054,7 @@
         const p=(br&&bridgeSpawnSpots(br,1)[0])||randIn(br);
         me.x=p[0]; me.y=p[1]; me.path=null; me.moving=false;
         /* 默认铺满全船（与旁观/DEV 的「全知总览」同一镜头）：设计者是来验整张地图的，
-           21 格跟随近景一屏只装得下 1/5 船宽。C 仍可切回跟随近景。
+           21 米跟随近景一屏只装得下 1/5 船宽。C 仍可切回跟随近景。
            newGame 尾部本来不 resize，这里设完 camMode 必须补一次，否则 VIEW 不更新。 */
         G.camMode='map';
         resize();
@@ -1298,8 +1298,10 @@
       const cur=killer._brawlHp==null?mx:killer._brawlHp;
       if(cur>=mx)return;
       const heal=B.zombieEvo3HealOnHit!=null?B.zombieEvo3HealOnHit:100;
+      const healGain=Math.max(0,Math.min(mx,cur+heal)-cur);
       killer._brawlHp=Math.min(mx,cur+heal);
-      if(!G.simMode&&killer===G.me)toast('三档嗜血：命中回复 +'+Math.min(heal,mx-cur)+'（'+Math.round(killer._brawlHp)+'/'+mx+'）');
+      if(healGain>0)pushDmgPopup(killer,'+'+healGain,{color:'#86EFAC',dur:0.85});
+      if(!G.simMode&&killer===G.me)toast('三档嗜血：命中回复 +'+healGain+'（'+Math.round(killer._brawlHp)+'/'+mx+'）');
     }
     function pushDmgPopup(target,textOrDmg,opts){
       if(!G||G.simMode||SIM_RUN||!target)return;
@@ -1323,6 +1325,32 @@
         dur:dur
       });
       if(G.dmgPopups.length>40)G.dmgPopups.shift();
+    }
+    /* 回血数字特效统一入口（2026-12-31）：所有呼吸回血/光环/治疗/进化回血都走这里。
+       高频 tick（控制 0.25s、医疗 0.2s、医师回血等）默认按 winSec（0.45s）聚合一次弹出 +N，
+       避免数字叠满屏幕；低频/单次回血传 opts.instant=true 立即弹出。受 pushDmgPopup 可见性过滤约束。 */
+    function pushHealPopup(target, amt, opts){
+      if(!G||G.simMode||SIM_RUN||!target)return;
+      var gain=Math.round(Number(amt)||0);
+      if(gain<=0)return;
+      opts=opts||{};
+      var color=opts.color||'#86EFAC';
+      var dur=opts.dur||0.78;
+      if(opts.instant){ pushDmgPopup(target,'+'+gain,{color:color,dur:dur}); return; }
+      var win=opts.winSec!=null?opts.winSec:0.45;
+      var nowT=(G.playT!=null?G.playT:(G.t!=null?G.t:0));
+      if(target._healPopAt==null) target._healPopAt=-1e9;
+      target._healPopAcc=(target._healPopAcc||0)+gain;
+      if(nowT-target._healPopAt>=win){
+        pushDmgPopup(target,'+'+Math.round(target._healPopAcc),{color:color,dur:dur});
+        target._healPopAcc=0;
+        target._healPopAt=nowT;
+      }
+    }
+    function flushHealPopup(target){
+      if(!G||G.simMode||SIM_RUN||!target)return;
+      if(target._healPopAcc>0){ pushDmgPopup(target,'+'+Math.round(target._healPopAcc),{color:'#86EFAC',dur:0.78}); }
+      target._healPopAcc=0; target._healPopAt=null;
     }
     function markDownedVisual(victim,ang,knockDistOpt,knockDurOpt){
       if(!victim)return;
@@ -1401,7 +1429,7 @@
       const cfg=_resolveExtCfg(id);
       return {
         G, M, cfg,
-        banner, toast, logEvent, addStat, ensureStat,
+        banner, toast, logEvent, addStat, ensureStat, noteDmgDealt, noteDmgAbsorbed,
         setRoomLit(rid, on){ if(G&&G.lit) G.lit[rid]=!!on; },
         roomById(rid){ return M.rooms.find(r=>r.id===rid)||null; },
         roomIdAt, roomNameById, randIn, nearestFree, free, losNow, coverBlocksRay, observerVisionAt, losBulletNow,
@@ -1416,7 +1444,7 @@
           return false;
         },
         findPath:astar, stepMove, moveSpeed, fireShot, fireShotBot, spawnBullet, knife, knifeBot, damageBot, botPos, botDead, endGame, pushCombatFeedback, pushKillFeed, d2seg, SND, recordAssistDmg, grantAssists, scoreDmgFor, scoreKillFor, doorBlockedSegment,
-        applyKnockback, pushDmgPopup, markDownedVisual, triggerHitFeedback, resolveImpactMaterial, pushDecal, emitWallImpact,
+        applyKnockback, pushDmgPopup, pushHealPopup, flushHealPopup, markDownedVisual, triggerHitFeedback, resolveImpactMaterial, pushDecal, emitWallImpact,
         isHostile(a,b){
           if(!a||!b||a===b)return false;
           if(G&&G.ffaMode)return true;
@@ -1433,7 +1461,7 @@
     }
     function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
     function randIn(r){
-      /* 2026-11-19 A12：取点内缩 ≥2.2 格，不再把「贴墙 / 房间四角」当合法目标。
+      /* 2026-11-19 A12：取点内缩 ≥2.2 米，不再把「贴墙 / 房间四角」当合法目标。
          这是全仓所有空闲取点的公共入口，改这一处即可同时修掉出生点、
          幽灵游荡、避人反打点贴墙的老毛病。 */
       const x0=r.rect[0],y0=r.rect[1],w=r.rect[2],h=r.rect[3];
@@ -1553,7 +1581,7 @@
 
     /* ---------------- 自动门 ----------------
        每个房间门口一扇：房间 door 数据 + 走廊端点配对。没人时闭合，
-       有活人进入 3 格内自动滑开；关门后同时阻挡移动与视线。 */
+       有活人进入 3 米内自动滑开；关门后同时阻挡移动与视线。 */
     /* 方案 A 第一批：空间与资源域常量已外提到 js/t2/space.js（数值一个未改），
        此处保留同名局部别名，下游代码无需改动。 */
     /* 自动门与供电/电闸/暂停（已拆至 js/engine/ship-sys.js#SKShipSys） */
@@ -1590,7 +1618,7 @@
       for(let i=0;i<M.cover.length;i++)for(let j=i+1;j<M.cover.length;j++){
         const a=M.cover[i],b=M.cover[j]; if(a.room!==b.room)continue;
         const g=rectGap(a,b);
-        /* 2026-11-06：阈值从「>0」改为「≥0.55」。0.55 格以下在网格里根本站不下人
+        /* 2026-11-06：阈值从「>0」改为「≥0.55」。0.55 米以下在网格里根本站不下人
            （free() 是 GS 采样 + 掩体 0.12 内缩），属于**有意成组**（椅子贴桌、推车贴墙），
            不是“看着能过其实过不去”的陷阱；旧阈值是为散点布局写的。 */
         /* 同一功能分区（zone）里的两件道具是**成组摆放**（圆桌+议席、两连记录台），
@@ -1802,7 +1830,7 @@
        次序固定为 **拖尸 > 加速 > 基础**：拖着尸体还提速 50% 会直接毁掉藏尸的紧张感，
        也违背"AI 不许拖着尸体满速跑"那条教训。 */
     const MOVE_SPEED=SKT2Space.MOVE_SPEED;
-    /* 拖拽统一降速到 2.5 格/秒；AI 与玩家共用同一入口，避免出现"AI 拖着尸体跑得比人快" */
+    /* 拖拽统一降速到 2.5 米/秒；AI 与玩家共用同一入口，避免出现"AI 拖着尸体跑得比人快" */
     const DRAG_SPEED=SKT2Space.DRAG_SPEED;
     function moveSpeed(a){
       if(a&&a.drag!=null)return DRAG_SPEED;
@@ -1820,7 +1848,7 @@
         const _ecfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
         if(a._isVip){
           /* V4.3.3（仅 Map 2 护送）：博士分阶段血量移速统一在此结算
-             基础 = MOVE_SPEED × vipSpeedMul（2.5 格/秒）；二档（HP<=2000）再 +vipTier2SpeedAdd（+0.5 格/秒）；
+             基础 = MOVE_SPEED × vipSpeedMul（2.5 米/秒）；二档（HP<=2000）再 +vipTier2SpeedAdd（+0.5 米/秒）；
              随后乘减速系数：受击叠层减速与手雷减速合成后，三档（HP<=1000）按韧性把减速幅度减半。
              注意：escort.js 直接使用 moveSpeed(vip)，不再二次乘 vipSpeedMul */
           const _tier=a._vipTier|0||1;
@@ -1870,7 +1898,7 @@
           sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.alienDashSpeedMul)||1.4);
         }
       }
-      if(a&&a._ads)sp*=0.78;
+      if(a&&a._ads)sp*=((a._aiAds&&SKSanity.AI_ADS&&SKSanity.AI_ADS.moveMul!=null)?SKSanity.AI_ADS.moveMul:0.78);
       return sp;
     }
     /* 击杀加速的唯一授予入口：只由"把人放倒"的结算调用（knife / fireShot）。
@@ -1903,8 +1931,8 @@
           a._pathCD=0;
         }
       }
-      /* 寻路目标滞后合并（业界 goal hysteresis + repath interval）：AI 目标微调 <0.6 格且已有路径时沿原路走；
-         且非跳变移动（<1.25 格）在 0.35s 重寻路冷却期内复用现有路径（移动步进仍每 1/60s 执行，动作不卡顿）。 */
+      /* 寻路目标滞后合并（业界 goal hysteresis + repath interval）：AI 目标微调 <0.6 米且已有路径时沿原路走；
+         且非跳变移动（<1.25 米）在 0.35s 重寻路冷却期内复用现有路径（移动步进仍每 1/60s 执行，动作不卡顿）。 */
       if((a!==G.me||G.spectMode)&&a.path&&a.path.length&&a._lastGx!=null){
         const gDx=x-a._lastGx, gDy=y-a._lastGy, gD2=gDx*gDx+gDy*gDy;
         if(gD2<0.36)return;
@@ -1920,7 +1948,7 @@
         a.path=p;
       }
     }
-    /* 旁观者相机：不在对局里，直线穿墙、9 格/秒，不参与任何碰撞与判定 */
+    /* 旁观者相机：不在对局里，直线穿墙、9 米/秒，不参与任何碰撞与判定 */
     const SPECT_SPEED=SKT2Space.SPECT_SPEED;
     function stepSpect(dt){
       const sp=G&&G.spect; if(!sp)return;
@@ -2079,7 +2107,7 @@
       box.innerHTML=opts.map((o,n)=>{
         const nm=roomNameById(o.q.room),d=Math.hypot(o.q.x-me.x,o.q.y-me.y);
         return '<button data-pipe="'+o.i+'"><span class="pn">'+(n+1)+'</span>'
-          +'<span class="pr">'+nm+'</span><span class="pd">'+d.toFixed(0)+' 格</span></button>';
+          +'<span class="pr">'+nm+'</span><span class="pd">'+d.toFixed(0)+' 米</span></button>';
       }).join('');
       [...box.children].forEach(btn=>{btn.onclick=()=>pickPipe(+btn.dataset.pipe);});
       const mob=global.SKTouch&&SKTouch.isTouchMode();
@@ -2129,7 +2157,7 @@
     function roundTableClaimSpot(){
       const t=roundTableCover(); if(!t)return null;
       const cx=t.x+t.w/2, cy=t.y+t.h+1.2;
-      /* 2026-11-06 掩体重构：圆桌下方 1.2 格现在被一圈议席占住，
+      /* 2026-11-06 掩体重构：圆桌下方 1.2 米现在被一圈议席占住，
          领申请单的点必须落在**真的能站人**的位置，否则 AI 永远领不到。
          先试原口径，再沿圆桌外圈找最近的空格。 */
       if(free(cx,cy))return {x:cx,y:cy,label:'圆桌 · 物资申请单'};
@@ -2278,8 +2306,8 @@
        玩家与 AI 共用这两个常量，改这里即可，别在调用处再写死数字。 */
     const SUPPLY_AMMO_TIME=SKSanity.STAND.ammo, SUPPLY_MED_TIME=SKSanity.STAND.med,
       SUPPLY_QUAL_TIME=SKSanity.STAND.qual;
-    /* 电闸交互半径（2026-10-31）：锚点对齐到柜体中心后，柜体是 1.6×2.2 格的大件，
-       1.6 格时代玩家贴着正面都按不到。三处判定（玩家轮盘 / AI 合闸 / AI 拉闸）共用。 */
+    /* 电闸交互半径（2026-10-31）：锚点对齐到柜体中心后，柜体是 1.6×2.2 米的大件，
+       1.6 米时代玩家贴着正面都按不到。三处判定（玩家轮盘 / AI 合闸 / AI 拉闸）共用。 */
     const BREAKER_USE_R=2.0;
     /* ---------------- 异形破坏 / 故障维修（已拆至 js/engine/sabotage.js#SKSabotage） ---------------- */
     const { STAND_ACT, NO_MG_ACT } = global.SKSabotage;
@@ -2329,7 +2357,7 @@
       }
       if(!a.nSeen)a.nSeen={};
       if(!a.mind)mindReset(a);
-      /* 记忆范围也走实际视野：同亮舱整间 / 亮走廊整条 / 7 格手电锥 / 近身圆。
+      /* 记忆范围也走实际视野：同亮舱整间 / 亮走廊整条 / 7 米手电锥 / 近身圆。
          旧的 a.alien?8:5.5 是 AI 专属扫描半径，玩家能看见的人它却记不住，
          又是一处"AI 和玩家玩的不是同一个游戏"。 */
       const scanR=Math.max(HUMAN_LIGHT_R,sightRangeAt(a.x,a.y));
@@ -2381,7 +2409,7 @@
               a.mind.redSeen[w.i]=evNow();
               /* 同样的证据分级（2026-11-02）：红光也得**足够近**才算看清，
                  隔远了只记得"那边有个人发红"，只加嫌疑、不写确证。 */
-              /* 2026-11-21 用户裁定「视野+屏幕内即确证」：红光不再按 4.5 格分级；
+              /* 2026-11-21 用户裁定「视野+屏幕内即确证」：红光不再按 4.5 米分级；
                  2026-11-22 诊断旋钮 useDist=true 时恢复距离分级（与异形行为目击同一口径）。 */
               const RCF=SKSanity.CONFIRM||{};
               const near=RCF.useDist?(Math.hypot(a.x-w.x,a.y-w.y)<=(RCF.nearR||4.5)):true;
@@ -2598,7 +2626,7 @@
           let d=Math.hypot(dx,dy);
           if(d>=MIN_D)continue;
           /* 2026-12-31 护送：双方 AI 都在沿路径排队通过窄道时不做横向分离推挤，
-             避免在仓库货架 0.8 格窄缝互相顶偏挤出可行走格、堵死门口（玩家不参与该豁免） */
+             避免在仓库货架 0.8 米窄缝互相顶偏挤出可行走格、堵死门口（玩家不参与该豁免） */
           if(G.extMode==='escort'&&a!==G.me&&b!==G.me&&a.path&&a.path.length&&b.path&&b.path.length)continue;
           /* 隔着关闭的门或墙体时绝不互相推挤，杜绝门口/墙角挤穿模 */
           if(doorBlockedSegment(a.x,a.y,b.x,b.y)||!losWalls(a.x,a.y,b.x,b.y))continue;
@@ -2651,7 +2679,7 @@
       if(FPS.on)fpsTick(ts,performance.now()-t0);
     }
     
-    /* 被跟随恐慌感知：跟随判定 = 对方在本体 followRadius(5) 格内、且其移动朝向本体。
+    /* 被跟随恐慌感知：跟随判定 = 对方在本体 followRadius(5) 米内、且其移动朝向本体。
        连续积分（每秒 followE / followT，封顶 followCap），换目标即清零重来。 */
     function followSenseTick(dt){
       if(G.meet||G.over)return;
@@ -2727,8 +2755,36 @@
     /* 战绩统计通用入口（全模式共用） */
     function ensureStat(a){
       if(!a)return null;
-      if(!a._stat)a._stat={score:0,k:0,d:0,a:0,dmg:0,infect:0,revive:0,crate:0,task:0,search:0,sab:0,voteOk:0,voteBad:0,ult:0,survive:0};
+      if(!a._stat)a._stat={score:0,k:0,d:0,a:0,dmg:0,dmgVip:0,dmgGuard:0,dmgVipShield:0,dmgGuardShield:0,infect:0,revive:0,crate:0,task:0,search:0,sab:0,voteOk:0,voteBad:0,ult:0,survive:0};
       return a._stat;
+    }
+    /* 护送模式统一受击入口：1) 护卫在光环内回血时受击打断回血（重置 3 秒连续计时与每秒累计）；
+       2) 按目标类型记对博士伤害 / 对护卫伤害——仅真实扣除本体血量的有效伤害，护盾吸收不计入 */
+    function noteDmgDealt(attacker,victim,amt){
+      if(!attacker||!victim||!(amt>0))return;
+      if(!G||G.extMode!=='escort')return;
+      if(!victim.alien&&!victim._isVip){
+        victim._auraHealT=0;
+        victim._auraHealAcc=0;
+      }
+      if(attacker===victim||!!attacker.alien===!!victim.alien)return;
+      const st=ensureStat(attacker); if(!st)return;
+      if(victim._isVip)st.dmgVip=(st.dmgVip||0)+amt;
+      else if(!victim.alien)st.dmgGuard=(st.dmgGuard||0)+amt;
+    }
+    /* 护送模式护盾吸收独立记账：只记到 *Shield 字段（界面用括号展示），不计入 dmg/dmgVip/dmgGuard 有效伤害 */
+    function noteDmgAbsorbed(attacker,victim,amt){
+      if(!attacker||!victim||!(amt>0))return;
+      if(!G||G.extMode!=='escort')return;
+      if(attacker===victim||!!attacker.alien===!!victim.alien)return;
+      const st=ensureStat(attacker); if(!st)return;
+      if(victim._isVip)st.dmgVipShield=(st.dmgVipShield||0)+amt;
+      else if(!victim.alien)st.dmgGuardShield=(st.dmgGuardShield||0)+amt;
+    }
+    /* 战绩显示格式：有效伤害 + 括号内护盾吸收（护盾吸收不计入有效伤害；无吸收时不显示括号） */
+    function fmtEscDmg(eff,abs){
+      const e=Math.max(0,Math.floor(eff||0)), a=Math.max(0,Math.floor(abs||0));
+      return a>0?(e+' ('+a+')'):String(e);
     }
     function recordAssistDmg(attacker,victim){
       if(!attacker||!victim||attacker===victim)return;
@@ -3211,7 +3267,7 @@
       if(G.spectMode){
         stepSpect(dt);
       }else if(DZ){
-        /* 设计者走幽灵的飞行口径（6.5 格/秒 + 直线穿墙，见 clickAt / freeFly），
+        /* 设计者走幽灵的飞行口径（6.5 米/秒 + 直线穿墙，见 clickAt / freeFly），
            不然 A* 会把他卡在掩体外面，验不到贴着家具的任务点。 */
         if(me.path) stepMove(me,dt,6.5);
         tickDoing(me,dt);
@@ -3459,6 +3515,8 @@
         if(a.pipeRushT>0)a.pipeRushT=Math.max(0,a.pipeRushT-dt);
         if(a.stunT>0)a.stunT=Math.max(0,a.stunT-dt);
         if((a._escNadeSlowT||0)>0)a._escNadeSlowT=Math.max(0,a._escNadeSlowT-dt);
+        /* 全模式统一复活保护：经典/推理模式无独立 tick，统一在此递减（ext/brawl/bio 各自递减，避免双减） */
+        if((a._extInvulnT||0)>0 && !G.extMode && !G.brawlMode && !G.bioMode) a._extInvulnT=Math.max(0,a._extInvulnT-dt);
         /* 钻管道冷却：玩家与 AI 同一个计时（以前只有 AI 那条路递减，玩家根本不进这里） */
         if(a._pipeCD>0)a._pipeCD=Math.max(0,a._pipeCD-dt);
         /* 物理受击击退脉冲（玩家与 AI 完全同源，走 stepped collision 绝不穿墙） */
@@ -3561,6 +3619,12 @@
           toast('DEV 无敌：这一刀没有生效');
           continue;
         }
+        /* 全模式统一复活保护：_extInvulnT > 0 时免疫刀击/飞刀/一切近战 */
+        if((v._extInvulnT||0)>0){
+          G.fx.push({type:'shield',x:v.x,y:v.y,t:0.5,dur:0.5});
+          if(!G.spectMode&&killer===G.me)toast((v._isVip?'博士':'目标')+' 处于无敌保护中！');
+          continue;
+        }
         if(G.brawlMode&&!v.alien){
           const SC=SKSanity.SCORE||{};
           if((v._brawlInvulnT||0)>0){
@@ -3589,11 +3653,6 @@
             continue;
           }
         }
-        if(G.extMode&&(v._extInvulnT||0)>0){
-          G.fx.push({type:'shield',x:v.x,y:v.y,t:0.5,dur:0.5});
-          if(!G.spectMode&&killer===G.me)toast((v._isVip?'博士':'目标')+' 处于无敌保护中！');
-          continue;
-        }
         let _extKnifeDealt=0;
         if(G.extMode&&v._extHp!=null){
           const extCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT[G.extMode])||{};
@@ -3601,12 +3660,28 @@
           if(v.alien!==killer.alien) notifyExtHit(v,killer,'knife',vang);
           const kDmg=v._isVip?vipKDmg:(extCfg.knifeDmg!=null?extCfg.knifeDmg:50);
           let kDmgEff=kDmg;
-          /* 护送模式跨档护盾：优先吸收刀伤，溢出继续结算本体 */
-          if(v._isVip&&G.extMode==='escort'&&(v._vipTierShieldHp||0)>0){
+          /* 护送模式刀伤护盾优先级：治疗护盾先于跨档护盾 */
+          if(v._isVip&&G.extMode==='escort'&&kDmgEff>0){
+            const _escKM=_extImpl();
+            if(_escKM&&typeof _escKM.absorbMedShield==='function'){
+              const _kmR=_escKM.absorbMedShield(G,kDmgEff,{source:'knife',attacker:killer,x:v.x,y:v.y});
+              if(_kmR&&_kmR.absorbed>0){
+                noteDmgAbsorbed(killer,v,_kmR.absorbed);
+                kDmgEff=Math.max(0,kDmgEff-_kmR.absorbed);
+                if(!G.spectMode&&killer===G.me){
+                  pushCombatFeedback('hit','护盾吸收 -'+_kmR.absorbed+'（博士护盾 '+Math.max(0,_kmR.hp|0)+'）','#6FE3F2');
+                  toast('博士治疗护盾吸收 -'+_kmR.absorbed+'（剩余 '+Math.max(0,_kmR.hp|0)+'）');
+                }
+                if(kDmgEff<=0)continue;
+              }
+            }
+          }
+          if(v._isVip&&G.extMode==='escort'&&kDmgEff>0&&(v._vipTierShieldHp||0)>0){
             const _escKS=_extImpl();
             if(_escKS&&typeof _escKS.absorbVipTierShield==='function'){
-              const _ksR=_escKS.absorbVipTierShield(G,v,kDmg,{source:'knife',attacker:killer,x:v.x,y:v.y});
+              const _ksR=_escKS.absorbVipTierShield(G,v,kDmgEff,{source:'knife',attacker:killer,x:v.x,y:v.y});
               if(_ksR&&_ksR.absorbed>0){
+                noteDmgAbsorbed(killer,v,_ksR.absorbed);
                 kDmgEff=Math.max(0,_ksR.remain||0);
                 if(!G.spectMode&&killer===G.me){
                   pushCombatFeedback('hit','跨档护盾吸收 -'+_ksR.absorbed+'（博士护盾 '+Math.ceil(_ksR.hp)+'）','#7DD3FC');
@@ -3635,6 +3710,7 @@
               if(kRes.dead){ _telK.knife.kills[_kk]++; _telK.knife.killsOn[_vk]++; }
             }
           }
+          if(G.extMode)noteDmgDealt(killer,v,kRes.dealt);
           const _ptsK=scoreDmgFor(killer,v,kRes.dealt);
           addStat(killer,_ptsK,'dmg',kRes.dealt);
           G.fx.push({type:'slash',x:v.x,y:v.y,t:0.5,dur:0.5,ang:vang,by:killer.i});
@@ -3701,9 +3777,9 @@
     }
 
     /* 被击倒者喊叫：公开 CC0 人声采样。
-       可听半径 = SKSanity.SOUND.screamR（15 格，玩家与 AI 同一判据）。
-       以前玩家侧只挡到 16 格、且 volAt 有 0.14 底音，等于"隔半张图也听得见"；
-       现在超出 15 格直接不播，AI 听觉也读同一个数。 */
+       可听半径 = SKSanity.SOUND.screamR（15 米，玩家与 AI 同一判据）。
+       以前玩家侧只挡到 16 米、且 volAt 有 0.14 底音，等于"隔半张图也听得见"；
+       现在超出 15 米直接不播，AI 听觉也读同一个数。 */
     function screamFor(victim){
       if(!victim)return;
       const R=SKSanity.SOUND.screamR;
@@ -3869,6 +3945,8 @@
         if(a.downed&&a.alive&&!a.detained&&a.draggedBy==null&&a.medkit>0){
           const stun=(SKSanity.STAND&&SKSanity.STAND.reviveStun!=null)?SKSanity.STAND.reviveStun:6;
           a.downed=false;a.downAt=0;a.killedBy=null;a.medkit=0;
+          a._extInvulnT=Math.max(a._extInvulnT||0,(SKSanity.RESPAWN_PROTECT_SEC!=null?SKSanity.RESPAWN_PROTECT_SEC:1.0));
+          if(G.brawlMode)a._brawlInvulnT=Math.max(a._brawlInvulnT||0,(SKSanity.RESPAWN_PROTECT_SEC!=null?SKSanity.RESPAWN_PROTECT_SEC:1.0));
           a.stunT=stun;a.path=null;a.moving=false;
           a.woundCause=null;a.downRoom=null;a.downX=null;a.downY=null;a.searched=false;
           G.fx.push({type:'heal',x:a.x,y:a.y,t:1.2,dur:1.2});
@@ -3888,7 +3966,8 @@
         if(v&&v.downed&&v.alive&&v.draggedBy==null){
           const stun=(G.brawlMode)?0:((SKSanity.STAND&&SKSanity.STAND.reviveStun!=null)?SKSanity.STAND.reviveStun:6);
           v.downed=false;v.downAt=0;v.killedBy=null;a.medkit=Math.max(0,(a.medkit|0)-1);
-          if(G.brawlMode&&!v.alien)v._brawlHp=v._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);
+          v._extInvulnT=Math.max(v._extInvulnT||0,(SKSanity.RESPAWN_PROTECT_SEC!=null?SKSanity.RESPAWN_PROTECT_SEC:1.0));
+          if(G.brawlMode&&!v.alien){const _oldBhp=v._brawlHp==null?(v._brawlHpMax||100):v._brawlHp;v._brawlHp=v._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);v._brawlInvulnT=Math.max(v._brawlInvulnT||0,(SKSanity.RESPAWN_PROTECT_SEC!=null?SKSanity.RESPAWN_PROTECT_SEC:1.0));const _revGain=Math.max(0,Math.round(v._brawlHp-_oldBhp));if(_revGain>0&&!SIM_RUN)pushDmgPopup(v,'+'+_revGain,{color:'#86EFAC',dur:0.85});}
           v.stunT=stun;v.path=null;v.moving=false;
           v.woundCause=null;v.downRoom=null;v.downX=null;v.downY=null;v.searched=false;
           G.fx.push({type:'heal',x:v.x,y:v.y,t:1.2,dur:1.2});
@@ -4267,9 +4346,16 @@
             '<span class="end-team-stat">总击杀 '+sumK+' · 总分 '+sumScore+'</span></div>';
           const tbl=document.createElement('table');
           tbl.className='end-tbl';
-          /* 左右两栏严格保持相同从左到右列序：序号 → 成员 → 击杀 → 死/助 → 伤害 → 得分（严禁镜像） */
-          tbl.innerHTML='<thead><tr><th class="col-rank">#</th><th>成员</th><th class="col-r">击杀</th>'+
-            '<th class="col-c">死/助</th><th class="col-r">伤害</th><th class="col-r">得分</th></tr></thead>';
+          const isEscortTbl=(G.extMode==='escort');
+          /* 左右两栏严格保持相同从左到右列序：序号 → 成员 → 击杀 → 死/助 → 伤害 →（护送：对博士 → 对护卫）→ 得分（严禁镜像） */
+          if(isEscortTbl){
+            tbl.innerHTML='<colgroup><col style="width:5%"><col style="width:21%"><col style="width:8%"><col style="width:10%"><col style="width:11%"><col style="width:15%"><col style="width:15%"><col style="width:15%"></colgroup>'+
+              '<thead><tr><th class="col-rank">#</th><th>成员</th><th class="col-r">击杀</th>'+
+              '<th class="col-c">死/助</th><th class="col-r">伤害</th><th class="col-r">对博士</th><th class="col-r">对护卫</th><th class="col-r">得分</th></tr></thead>';
+          }else{
+            tbl.innerHTML='<thead><tr><th class="col-rank">#</th><th>成员</th><th class="col-r">击杀</th>'+
+              '<th class="col-c">死/助</th><th class="col-r">伤害</th><th class="col-r">得分</th></tr></thead>';
+          }
           const tb=document.createElement('tbody');
           teamList.forEach((it,tIdx)=>{
             const a=it.a, st=it.st;
@@ -4292,6 +4378,7 @@
               '<td class="col-r">'+(st.k|0)+'</td>'+
               '<td class="col-c">'+(st.d|0)+'/'+(st.a|0)+'</td>'+
               '<td class="col-r">'+(st.dmg|0)+'</td>'+
+              (isEscortTbl?('<td class="col-r">'+fmtEscDmg(st.dmgVip|0,st.dmgVipShield|0)+'</td><td class="col-r">'+fmtEscDmg(st.dmgGuard|0,st.dmgGuardShield|0)+'</td>'):'')+
               '<td class="col-r col-score">'+(st.score|0)+'</td>';
             tb.appendChild(tr);
           });
@@ -4412,10 +4499,11 @@
         const medalHtml=medals.length
           ? medals.map(x=>'<span class="end-medal">'+_escHtml(x)+'</span>').join('')
           : '<span class="end-medal end-medal-muted">常规出勤</span>';
-        myEl.innerHTML='<div class="end-my-grid">'+
+        myEl.innerHTML='<div class="end-my-grid"'+(G.extMode==='escort'?' style="grid-template-columns:repeat(7,minmax(0,1fr))"':'')+'>'+
           '<div class="end-kpi gold"><span>排名</span><b>#'+(myIdx+1)+'/'+list.length+'</b></div>'+
           '<div class="end-kpi"><span>K / D</span><b>'+kdStr+'</b></div>'+
           '<div class="end-kpi"><span>总伤害</span><b>'+(st.dmg|0)+'</b></div>'+
+          (G.extMode==='escort'?('<div class="end-kpi"><span>对博士伤害</span><b>'+fmtEscDmg(st.dmgVip|0,st.dmgVipShield|0)+'</b></div><div class="end-kpi"><span>对护卫伤害</span><b>'+fmtEscDmg(st.dmgGuard|0,st.dmgGuardShield|0)+'</b></div>'):'')+
           '<div class="end-kpi"><span>目标贡献</span><b>'+myObj+'</b></div>'+
           '<div class="end-kpi"><span>全队伤害占比</span><b>'+dmgShare+'%</b></div>'+
           '</div><div class="end-medals">'+medalHtml+'</div>';
@@ -4769,14 +4857,14 @@
        不能只在 mousemove 时把世界坐标存死 —— 相机跟随玩家移动后，旧世界点会相对角色转动，
        导致出刀/出枪范围指示器随移动自动偏转、与实际指向不符。 */
     let MOUSE_SX=null, MOUSE_SY=null;
-    /* 视窗：跟随模式只给 23 格宽，全图模式才铺满。
+    /* 视窗：跟随模式只给 23 米宽，全图模式才铺满。
        这是「保留相机跟随」这条要求的落点 —— 平时看不到全船，只锁自己周围一小块。
 
        **这里的数字就是"相机高度"**：引擎是纯 2D 正交投影（SX=x*s+ox，没有真正的
        高度轴），所以"镜头高低"等价于"一屏看多少格"——数字越小 = 镜头越近 =
        人和家具越大。2026-11-01 从 30 降到 23：用户反馈默认视角太高、地图和人
        都显小。想再调就只改这一个数，别去动 SX/SY。 */
-    /* 屏幕可视宽度（格）：19 → **21**（2026-11-02 用户体验调研：视野偏窄，
+    /* 屏幕可视宽度（米）：19 → **21**（2026-11-02 用户体验调研：视野偏窄，
        98×94 的船上只能看到 1/5 宽，找路全靠小地图）。只放宽镜头，不改视野规则。 */
     const VIEW_TILES=21;
     function resize(){
@@ -4944,7 +5032,7 @@
             SND.ammo();
             const bits=[];
             if(res.gained>0)bits.push('备弹 +'+res.gained);
-            if(res.throws>0)bits.push('投掷物补齐 '+res.throws+' 格');
+            if(res.throws>0)bits.push('投掷物补齐 '+res.throws+' 米');
             toast('补给包已到账：'+(bits.length?bits.join(' · '):'备弹与投掷物已满')+'（余 '+res.credits+' 积分）');
           }else if(res.reason==='no_credits'){
             SND.click();toast('积分不足：补给包需 50 积分（当前 '+res.credits+'）');
@@ -5519,7 +5607,7 @@
           if(d<bd){bd=d;bot=f;}
         }
         if(bot){
-          if(bot.kind==='secbot')toast(G.secbotDead?'保安机器人：今晚已停摆':(G.secbotUses>=SEC_USES_MAX?'保安机器人：本夜 '+SEC_USES_MAX+' 次擒拿已用完':('保安机器人：在线 · 本夜 '+((G.secbotUses||0))+'/'+SEC_USES_MAX+' · '+SEC_RANGE+' 格半圆内危险行为会被押送拘留 30s')));
+          if(bot.kind==='secbot')toast(G.secbotDead?'保安机器人：今晚已停摆':(G.secbotUses>=SEC_USES_MAX?'保安机器人：本夜 '+SEC_USES_MAX+' 次擒拿已用完':('保安机器人：在线 · 本夜 '+((G.secbotUses||0))+'/'+SEC_USES_MAX+' · '+SEC_RANGE+' 米半圆内危险行为会被押送拘留 30s')));
           else toast(G.medbotDead?'医疗无人机：今晚已停摆':(G.medbotLeft<=0?'医疗无人机：电量耗尽':(G.medbotCD>0?'医疗无人机：救援冷却中（'+Math.ceil(G.medbotCD)+'s） · 电量 '+G.medbotLeft+'/'+MEDBOT_CHARGES:(G.medbotUsed?'医疗无人机：电量 '+G.medbotLeft+'/'+MEDBOT_CHARGES:'医疗无人机：待命 · 电量 '+MEDBOT_CHARGES+'/'+MEDBOT_CHARGES+' · 待命于医疗间正中央，有人濒死会走过去近身治疗 '+MEDBOT_HEAL_TIME+' 秒'))));
           return;
         }
@@ -5642,6 +5730,12 @@
         toast('DEV 无敌：这一记飞刀没有生效');
         return false;
       }
+      /* 全模式统一复活保护 */
+      if((v._extInvulnT||0)>0){
+        G.fx.push({type:'shield',x:v.x,y:v.y,t:0.5,dur:0.5});
+        if(!G.spectMode&&v===G.me)toast('无敌保护中，免疫本次飞刀！');
+        return false;
+      }
       if((v._brawlInvulnT||0)>0){
         G.fx.push({type:'shield',x:v.x,y:v.y,t:0.5,dur:0.5});
         if(!G.spectMode&&v===G.me)toast('无敌中，免疫本次飞刀！');
@@ -5703,7 +5797,7 @@
       G.fx.push({type:'slash',x:thrower.x,y:thrower.y,t:0.35,dur:0.35,ang,by:thrower.i});
       setAct(thrower,'stab',0.34,{ang,lunge:0.35});
       if(playerAudibleAt(thrower.x,thrower.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(thrower.x,thrower.y,0.9));
-      if(!G.spectMode&&thrower===G.me)toast('掷出飞刀！（'+finalSpd+' 格/秒 · '+(cd>0?('冷却 '+cd+'s'):'已进化·无冷却')+'）');
+      if(!G.spectMode&&thrower===G.me)toast('掷出飞刀！（'+finalSpd+' 米/秒 · '+(cd>0?('冷却 '+cd+'s'):'已进化·无冷却')+'）');
       return true;
     }
     function attack(){
@@ -5728,8 +5822,8 @@
       if(lockLeft>0){toast('开局封锁：还要 '+lockLeft.toFixed(1)+' 秒才能出刀');return;}
       stab();
     }
-    /* 异形出刀判定：前方 1.5 格半径半圆（±90° + LOS），可选传入假想朝向 aimAng；
-       贴身重叠（≤0.45 格且无遮挡）免除朝向边界误差，避免贴脸挥空 */
+    /* 异形出刀判定：前方 1.5 米半径半圆（±90° + LOS），可选传入假想朝向 aimAng；
+       贴身重叠（≤0.45 米且无遮挡）免除朝向边界误差，避免贴脸挥空 */
     function inKnifeArc(attacker,tx,ty,rad,aimAng){
       if(!attacker)return false;
       const r=rad||SKSanity.REACH.knife||1.5;
@@ -5767,7 +5861,7 @@
           if(inKnifeArc(me,p.x,p.y,SKSanity.REACH.knife)&&d<bd){bd=d;best=null;botKind=kind;}
         }
       }
-      if(!best&&!botKind){toast('前方半圆内没有目标（'+SKSanity.REACH.knife+' 格、无遮挡）');return;}
+      if(!best&&!botKind){toast('前方半圆内没有目标（'+SKSanity.REACH.knife+' 米、无遮挡）');return;}
       if(botKind){
         if(botKind==='secbot'&&secbotWouldSee(me.x,me.y)&&!G.secCatch){
           knifeBot(me,botKind);
@@ -5853,7 +5947,7 @@
           if(hitD<=baseHitR){
             /* 命中前强制弹道墙体校验：目标与当前弹道起点之间不得隔墙/隔门 */
             if(!losBulletNow(ox,oy,tg.x,tg.y)){ continue; }
-            /* 检查是否有 low/knee 掩体夹在子弹来向与目标之间且距目标 <= 0.85 格 */
+            /* 检查是否有 low/knee 掩体夹在子弹来向与目标之间且距目标 <= 0.85 米 */
             let covHit=null;
             if(M&&M.cover&&M.cover.length){
               const sL=Math.hypot(nx-ox,ny-oy);
@@ -5928,7 +6022,7 @@
           }
         }
         if(hit){G.bullets.splice(i,1);continue;}
-        /* 借鉴 Duckov Projectile.UpdateFlyThroughSound：敌弹从玩家身侧 ≤1.45 格高速掠过时触发擦弹反馈 */
+        /* 借鉴 Duckov Projectile.UpdateFlyThroughSound：敌弹从玩家身侧 ≤1.45 米高速掠过时触发擦弹反馈 */
         if(!G.spectMode&&me&&me.alive&&!me.downed&&!bl.flyByPlayed&&owner!==me){
           const hostile=!(G.brawlMode||(G.extMode&&!G.ffaMode))||(owner.alien!==me.alien);
           if(hostile&&d2seg(me.x,me.y,ox,oy,nx,ny)<=1.45){
@@ -5980,9 +6074,10 @@
         else if(!G.spectMode&&shooter===G.me)toast(tg.name+' 的护盾抵挡了你的子弹！');
         return true;
       }
-      if(G.extMode&&(tg._extInvulnT||0)>0){
+      /* 全模式统一复活保护：任何模式只要 _extInvulnT > 0 即免疫子弹伤害 */
+      if((tg._extInvulnT||0)>0){
         G.fx.push({type:'shield',x:tg.x,y:tg.y,t:0.5,dur:0.5});
-        if(_extTel0 && _extTel0.bullet){ _extTel0.bullet.blocked[_extBulletTeam]++; _extTel0.bullet.blockedOn[_extBulletVictim]++; }
+        if(G.extMode&&_extTel0 && _extTel0.bullet){ _extTel0.bullet.blocked[_extBulletTeam]++; _extTel0.bullet.blockedOn[_extBulletVictim]++; }
         if(!G.spectMode&&shooter===G.me)toast((tg._isVip?'博士':tg.name)+' 处于无敌保护中！');
         return false;
       }
@@ -6009,17 +6104,39 @@
           : ((tg._isVip&&shooter.alien)?vipShotDmg:(extCfg.bulletDmg!=null?extCfg.bulletDmg:34));
         let _falloffBand='full';
         if(bulletObj&&bulletObj.halfDmgDist>0&&global.SKWeaponEcon&&SKWeaponEcon.evalDamageFalloff){
-          const _fo=SKWeaponEcon.evalDamageFalloff(bDmg,bulletObj.traveled||0,bulletObj.halfDmgDist,bulletObj.maxDist||0,bulletObj.minDmgRatio);
+          const _fo=SKWeaponEcon.evalDamageFalloff(bDmg,bulletObj.traveled||0,bulletObj.halfDmgDist,bulletObj.maxDist||0,bulletObj.minDmgRatio,bulletObj.falloffBands);
           bDmg=_fo.dmg;
           _falloffBand=_fo.band;
         }
         if(_isHead)bDmg=Math.max(1,Math.round(bDmg*2.0));
-        /* 护送模式跨档护盾（1000 点 / 20s 均匀衰减，替代旧 2s 无敌）：优先吸收子弹伤害，溢出继续结算治疗护盾 / 本体 */
+        /* 护送模式护盾优先级（2026-12-31）：200 治疗护盾优先于跨档护盾——两者同时存在时先打治疗护盾（破盾即停治），
+           治疗护盾不在或已被打空后才轮到跨档护盾吸收，最后才扣本体血量 */
+        if(tg._isVip&&G.extMode==='escort'){
+          const _escSh=_extImpl();
+          if(_escSh&&typeof _escSh.absorbMedShield==='function'){
+            const _abs=_escSh.absorbMedShield(G,bDmg,{source:'bullet',attacker:shooter,headshot:_isHead,x:tg.x,y:tg.y});
+            if(_abs&&_abs.absorbed>0){
+              noteDmgAbsorbed(shooter,tg,_abs.absorbed);
+              const _shMax=exEscCfg.medHealShieldHp!=null?exEscCfg.medHealShieldHp:200;
+              triggerHitFeedback(tg,tang,{shield:true,text:'护盾 -'+_abs.absorbed,knockDist:0.08,knockDur:0.08});
+              if(!G.spectMode&&shooter===G.me){
+                G._hitMarkerT=0.20;
+                G._hitMarkerFalloff=(_falloffBand!=='full');
+                G._hitMarkerHead=false;
+                pushCombatFeedback('hit','护盾吸收 -'+_abs.absorbed+'（博士护盾 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）','#6FE3F2');
+                toast('博士治疗护盾吸收 -'+_abs.absorbed+'（剩余 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）');
+              }
+              return true;
+            }
+          }
+        }
+        /* 护送模式跨档护盾（1000 点 / 20s 均匀衰减，替代旧 2s 无敌）：在治疗护盾之后吸收子弹伤害，溢出继续结算本体 */
         if(tg._isVip&&G.extMode==='escort'&&(tg._vipTierShieldHp||0)>0){
           const _escTS=_extImpl();
           if(_escTS&&typeof _escTS.absorbVipTierShield==='function'){
             const _tsR=_escTS.absorbVipTierShield(G,tg,bDmg,{source:'bullet',attacker:shooter,headshot:_isHead,x:tg.x,y:tg.y});
             if(_tsR&&_tsR.absorbed>0){
+              noteDmgAbsorbed(shooter,tg,_tsR.absorbed);
               bDmg=Math.max(0,_tsR.remain||0);
               triggerHitFeedback(tg,tang,{shield:true,text:'跨档护盾 -'+_tsR.absorbed,knockDist:0.08,knockDur:0.08});
               if(!G.spectMode&&shooter===G.me){
@@ -6031,25 +6148,6 @@
                 toast('博士跨档护盾吸收 -'+_tsR.absorbed+'（剩余 '+Math.ceil(_tsR.hp)+'/'+_tsMax+'）');
               }
               if(bDmg<=0)return true;
-            }
-          }
-        }
-        /* 护送模式医疗间 200 等效治疗护盾：博士受击时所有伤害优先由 st.medShieldHp 吸收（破盾即停治） */
-        if(tg._isVip&&G.extMode==='escort'){
-          const _escSh=_extImpl();
-          if(_escSh&&typeof _escSh.absorbMedShield==='function'){
-            const _abs=_escSh.absorbMedShield(G,bDmg,{source:'bullet',attacker:shooter,headshot:_isHead,x:tg.x,y:tg.y});
-            if(_abs&&_abs.absorbed>0){
-              const _shMax=exEscCfg.medHealShieldHp!=null?exEscCfg.medHealShieldHp:200;
-              triggerHitFeedback(tg,tang,{shield:true,text:'护盾 -'+_abs.absorbed,knockDist:0.08,knockDur:0.08});
-              if(!G.spectMode&&shooter===G.me){
-                G._hitMarkerT=0.20;
-                G._hitMarkerFalloff=(_falloffBand!=='full');
-                G._hitMarkerHead=false;
-                pushCombatFeedback('hit','护盾吸收 -'+_abs.absorbed+'（博士护盾 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）','#6FE3F2');
-                toast('博士治疗护盾吸收 -'+_abs.absorbed+'（剩余 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）');
-              }
-              return true;
             }
           }
         }
@@ -6082,6 +6180,7 @@
           _tb.hitsOn[_extBulletVictim]++; _tb.dmgOn[_extBulletVictim]+=sRes.dealt;
           if(sRes.dead)_tb.killsOn[_extBulletVictim]++;
         }
+        noteDmgDealt(shooter,tg,sRes.dealt);
         const _ptsS=scoreDmgFor(shooter,tg,sRes.dealt);
         addStat(shooter,_ptsS,'dmg',sRes.dealt);
         recordAssistDmg(shooter,tg);
@@ -6108,7 +6207,7 @@
           : ((SKSanity.BRAWL&&SKSanity.BRAWL.bulletDmg)||100);
         let _falloffBandB='full';
         if(bulletObj&&bulletObj.halfDmgDist>0&&global.SKWeaponEcon&&SKWeaponEcon.evalDamageFalloff){
-          const _foB=SKWeaponEcon.evalDamageFalloff(bDmgB,bulletObj.traveled||0,bulletObj.halfDmgDist,bulletObj.maxDist||0,bulletObj.minDmgRatio);
+          const _foB=SKWeaponEcon.evalDamageFalloff(bDmgB,bulletObj.traveled||0,bulletObj.halfDmgDist,bulletObj.maxDist||0,bulletObj.minDmgRatio,bulletObj.falloffBands);
           bDmgB=_foB.dmg;
           _falloffBandB=_foB.band;
         }
@@ -6185,6 +6284,7 @@
           if(hRes.gained>0){
             shooter._brawlKillProg-=healKills;
             shooter._brawlHp=hRes.hp;
+            pushDmgPopup(shooter,'+'+hRes.gained,{color:'#86EFAC',dur:0.85});
           }
         }
         if(!G.spectMode&&shooter===G.me&&!G.bioMode){
@@ -6211,6 +6311,7 @@
       const bDist=(opts&&opts.maxDist>0)?opts.maxDist:(BRW.bulletMaxDist||((BRW.knifeThrowSpeed||12)*4.5));
       const halfDmgDist=(opts&&opts.halfDmgDist>0)?opts.halfDmgDist:0;
       const minDmgRatio=(opts&&opts.minDmgRatio!=null)?opts.minDmgRatio:0.5;
+      const falloffBands=(opts&&Array.isArray(opts.falloffBands))?opts.falloffBands:null;
       const bDmg=(opts&&opts.dmg!=null)?opts.dmg:null;
       const wSlot=(opts&&opts.weaponSlot)||1;
       setAct(shooter,'shoot',isRifle?0.16:0.35,{ang});
@@ -6230,6 +6331,7 @@
         halfDmgDist,
         maxDist:bDist,
         minDmgRatio,
+        falloffBands,
         flyByPlayed:false,
         isBurst:!!isBurst,isRifle,dmg:bDmg,weaponSlot:wSlot,
         isAds:!!(opts&&opts.isAds),
@@ -6294,7 +6396,7 @@
         }
         return spawnBullet(shooter,ang,false,{
           isRifle:res.isRifle,dmg:res.dmg,weaponSlot:res.slot,noHead:noHeadFlag,
-          bulletSpeed:res.bulletSpeed,halfDmgDist:res.halfDmgDist,maxDist:res.maxDist,minDmgRatio:res.minDmgRatio
+          bulletSpeed:res.bulletSpeed,halfDmgDist:res.halfDmgDist,maxDist:res.maxDist,minDmgRatio:res.minDmgRatio,falloffBands:res.falloffBands
         });
       }
       if(shooter.bullet<1)return false;
@@ -6339,7 +6441,7 @@
         if(Math.hypot(m2.x-secPos.x,m2.y-secPos.y)<=8)mates++;
       }
       if(mates<2)return false;
-      /* 共同目标：保安 8 格内有活人（非队友），且至少一名队友也在朝他靠 */
+      /* 共同目标：保安 8 米内有活人（非队友），且至少一名队友也在朝他靠 */
       for(const v of G.agents){
         if(v===a||!v.alive||v.downed||v.detained||v.alien)continue;
         if(Math.hypot(v.x-secPos.x,v.y-secPos.y)>8)continue;
@@ -6565,7 +6667,7 @@
         }
         if(botKind){fireShotBot(me,botKind);return;}
       }
-      /* 2026-12-20：强辅助瞄准（去强锁）。±25° 或贴脸 ≤2.2 格（±70°）内强力吸附至最接近准星的目标，偏移过大则按真实鼠标方向自由发射 */
+      /* 2026-12-20：强辅助瞄准（去强锁）。±25° 或贴脸 ≤2.2 米（±70°）内强力吸附至最接近准星的目标，偏移过大则按真实鼠标方向自由发射 */
       const SH=SKSanity.SHOT;
       const isAds=!!me._ads;
       const hit=aimAssistTarget(me,rawAng);
@@ -6595,7 +6697,7 @@
       }
       spawnBullet(me,aimAng,false,shotMeta?{
         isRifle:shotMeta.isRifle,dmg:shotMeta.dmg,weaponSlot:shotMeta.slot,
-        bulletSpeed:shotMeta.bulletSpeed,halfDmgDist:shotMeta.halfDmgDist,maxDist:shotMeta.maxDist,minDmgRatio:shotMeta.minDmgRatio,
+        bulletSpeed:shotMeta.bulletSpeed,halfDmgDist:shotMeta.halfDmgDist,maxDist:shotMeta.maxDist,minDmgRatio:shotMeta.minDmgRatio,falloffBands:shotMeta.falloffBands,
         isAds,rawAng,fromX:me.x,fromY:me.y
       }:{isAds,rawAng,fromX:me.x,fromY:me.y});
       if(shotMeta&&shotMeta.autoReload){
@@ -7441,7 +7543,7 @@
       finishDoing:i=>{finishDoing(G.agents[i]);return {msg:G.msg,prog:G.prog,tIdx:G.agents[i].tIdx};},
       aiScan:(i,dt)=>{const a=G.agents[i];aiScanBodies(a,dt);
         /* 主循环里"扫描 + 贴到报告距离"是连着跑的（aiScanBodies 只登记意图，
-           迈步在 aiReportApproach）。探针只调前者的话，AI 永远走不到 2.4 格内，
+           迈步在 aiReportApproach）。探针只调前者的话，AI 永远走不到 2.4 米内，
            报告类夹具就会全部超时 —— 所以这里补上同一帧的迈步。 */
         aiReportApproach(a,dt);
         return {t:a._reportT,body:a._reportBody?a._reportBody.i:null,

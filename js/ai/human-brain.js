@@ -70,7 +70,7 @@
           }
         }
       }
-      /* 修复额度耗尽（或任务做完）→ 游荡：换个舱室继续飘（幽灵是 2.4 格/秒的慢速巡游） */
+      /* 修复额度耗尽（或任务做完）→ 游荡：换个舱室继续飘（幽灵是 2.4 米/秒的慢速巡游） */
       if(!a.path||!a.path.length){
         const r=M.rooms[Math.floor(Math.random()*M.rooms.length)];
         const p=randIn(r); a.path=[[p[0],p[1]]];
@@ -150,7 +150,7 @@
       return true;
     }
 
-    /* 拖拽：玩家与 AI 共用同一套双向标记；尸体跟在拖拽者身后 0.62 格。
+    /* 拖拽：玩家与 AI 共用同一套双向标记；尸体跟在拖拽者身后 0.62 米。
        被救活 / 放下 / 会议 / 死亡 / 拘留时自动松手。 */
 
     function dropStaleFix(a){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
@@ -196,7 +196,7 @@
         }
       }
       peer.updatePursuitPanic(a,dt);
-      /* 手雷/爆炸预警优先：附近 6.2 格内有手雷或爆炸物时，优先缩到 4.5 格内走廊掩体背离侧吃 70% 爆炸减伤 */
+      /* 手雷/爆炸预警优先：附近 6.2 米内有手雷或爆炸物时，优先缩到 4.5 米内走廊掩体背离侧吃 70% 爆炸减伤 */
       const blastTh=peer.nearbyBlastThreat?peer.nearbyBlastThreat(a):null;
       if(blastTh){
         const cov=peer.findTacticalCoverSpot?peer.findTacticalCoverSpot(a,blastTh,4.5):null;
@@ -206,7 +206,7 @@
           return;
         }
       }
-      /* 残血、换弹或无弹被追击时，优先缩到 4.5 格内走廊掩体后方卡住对方弹道 */
+      /* 残血、换弹或无弹被追击时，优先缩到 4.5 米内走廊掩体后方卡住对方弹道 */
       const lowHp=(a.hp!=null&&a.maxHp&&a.hp/a.maxHp<0.45);
       const isReloading=rifleMode&&(a._rifleReloadT||0)>0;
       const noAmmoNow=rifleMode?!(peer.canShootWeapon&&peer.canShootWeapon(a)):(a.bullet<=0);
@@ -431,7 +431,7 @@
                 return;
               }
             }else if(blocked){
-              /* 弹道被走廊 OBB 掩体或实体掩体挡住：禁止对墙空射，先向掩体开放通道侧探头 0.85~1.4 格 */
+              /* 弹道被走廊 OBB 掩体或实体掩体挡住：禁止对墙空射，先向掩体开放通道侧探头 0.85~1.4 米 */
               const pk=peer.computePeekSpot?peer.computePeekSpot(a,s.x,s.y):null;
               if(pk){
                 peer.repathToTarget(a,dt,pk.x,pk.y,'peek:'+si,0.35);
@@ -562,7 +562,7 @@
               a._stalkT=0;a._stalkTarget=null;a._stalkPos=null;a._stalkCD=H.stalkGap;   /* 到点没看见⇒线索用完 */
             }
             if(a._stalkT>0){
-              /* 保持 4.5~6.5 格随行观察距离，不原地木桩站定 */
+              /* 保持 4.5~6.5 米随行观察距离，不原地木桩站定 */
               const sd=Math.hypot(sx-a.x,sy-a.y);
               if(sd>5.5&&(!a.path||!a.path.length))walkTo(a,sx,sy);
               else if(!a.path||!a.path.length){

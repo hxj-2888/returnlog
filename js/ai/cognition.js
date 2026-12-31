@@ -257,7 +257,7 @@
       if(!a.mind.warm)a.mind.warm={};
       a.mind.warm[i]=Math.min(1,(a.mind.warm[i]||0)+w);
     }
-    /* 空闲时想找的人：14 格内、warm 最高的活人（没有就返回 null） */
+    /* 空闲时想找的人：14 米内、warm 最高的活人（没有就返回 null） */
     function warmMate(a){ const G=getG();
       if(!a||!a.mind||!a.mind.warm)return null;
       const W=SKSanity.WARM;
@@ -475,7 +475,7 @@
           emoAdd(w,tgt,SKSanity.EMOTE.lootBulletPanic||-20,'panic_loot');
         const v=w0*jit();
         /* 2026-11-21 平衡修（去透视）：假装做任务 / 假装维修对**远处目击者**就是"做任务"
-           （+15 表面分）；只有 2.5 格内才看得穿（−25，why='fakeWork'）。
+           （+15 表面分）；只有 2.5 米内才看得穿（−25，why='fakeWork'）。
            旧实现让所有目击者一律记 −25 —— 等于引擎替目击者判断"这是假的"，
            异形每晚 2~3 次假动作就被全场记死（100 局异形 0%）。 */
         if((kind==='fakeWork'||kind==='fakeRepair')&&Math.hypot(w.x-x,w.y-y)>2.5){
@@ -532,7 +532,7 @@
     /* 准-确证也能当开枪依据：sus 没到性格门槛，但「基本确定」可以推一把 */
     /* 视野：人类 = 亮房照明 + 手电锥 + 近身圆；异形拿同一只手电（锥形与距离完全一致），
        只有近身圆更长。数值全在 `SKSanity.SIGHT`（2026-11-03 外提）。
-       用户裁定：人类近身 **2.3 格**（2026-11-05 由 2.8 收窄）、异形暗区近身 **3.5 格**
+       用户裁定：人类近身 **2.3 米**（2026-11-05 由 2.8 收窄）、异形暗区近身 **3.5 米**
        （旧版只能写成 `HUMAN_DARK_R × 10/9 ≈ 3.11`，改一次要反推乘法，现在直接给数值）。
        异形不再有 360° 远视野，AI 的视距上限也与人类统一。 */
     const SGT=SKSanity.SIGHT;
@@ -567,13 +567,13 @@
       return attention(a)==='online';
     }
     /* ---- 唯一视野判据（2026-11-06 用户裁定）----
-       玩家 visibleAt 与 AI aiCanSee 必须走同一套规则，不再有"AI 暗处 8 格 /
+       玩家 visibleAt 与 AI aiCanSee 必须走同一套规则，不再有"AI 暗处 8 米 /
        从舱外看进亮房 / 全亮时无视朝向"这些玩家没有的视力。
        规则顺序与玩家完全一致：
          ① 同亮舱整间 / 同亮走廊整条 → 可见（不看距离、不看朝向）
          ② 亮舱看相连走廊 → 可见，但要 LOS
          ③ 近身圆（人类 2.3 / 异形 3.5）→ 可见，要 LOS
-         ④ 手电锥：7 格、60°（半角 30°）→ 可见，要 LOS
+         ④ 手电锥：7 米、60°（半角 30°）→ 可见，要 LOS
        同一个函数同时服务玩家与 AI；AI 只是把"鼠标朝向"换成自己的
        目标 / 路径 / 动作朝向（agentAimAng）。谁也不能比谁多看一眼。 */
     /* 无走廊直通门洞判定：读取当前地图导出的 sharedDoors（Map 2 的 16 处敞开门洞，
@@ -620,7 +620,7 @@
       if(oz){
         const tz=litZoneAt(x,y);
         /* 2026-11-18 用户裁定：亮区"整间可见"必须受**玩家视口**约束。
-           玩家屏幕只有 21 格宽（VIEW_TILES）、纵向约 13 格；42×16 的会议室
+           玩家屏幕只有 21 米宽（VIEW_TILES）、纵向约 13 米；42×16 的会议室
            隔着半间的人玩家根本看不见（实机截图确认），AI 也不能看 ——
            否则又回到"AI 和玩家玩的不是同一个游戏"。
            用矩形而不是圆：矩形正好贴合屏幕，玩家的屏幕四角不会无故变黑。 */
@@ -790,14 +790,14 @@
         }
         const dw=Math.hypot(w.x-x,w.y-y);
         /* 2026-11-06 用户裁定：人类 AI 的目击范围 = **它自己此刻的真实可见视野**，
-           与玩家 visibleAt 共用 observerVisionAt（亮区整片 / 近身圆 / 7 格手电锥 / LOS）。
+           与玩家 visibleAt 共用 observerVisionAt（亮区整片 / 近身圆 / 7 米手电锥 / LOS）。
            这里的 wr 只是"至少关心这么远"的预筛上界；能不能看见由 aiCanSee 决定。 */
         const wr=Math.max(rad,HUMAN_LIGHT_R,sightRangeAt(w.x,w.y));
         if(dw>wr)continue;
         if(!aiCanSee(w,x,y,wr))continue;
         /* 2026-11-21 用户裁定「抓现行率大幅度上升」：视野 + 屏幕内（aiCanSee 通过）
-           即写确证 —— 旧的 4.5 格贴脸线作废；隔墙/背光本来就进不了这层。
-           2026-11-22 诊断旋钮 CONFIRM.useDist=true 时恢复 11-19 的 4.5 格分级。 */
+           即写确证 —— 旧的 4.5 米贴脸线作废；隔墙/背光本来就进不了这层。
+           2026-11-22 诊断旋钮 CONFIRM.useDist=true 时恢复 11-19 的 4.5 米分级。 */
         const CF=SKSanity.CONFIRM||{};
         const near=CF.useDist?(dw<=(CF.nearR||4.5)):true;
         const ev={kind:'saw_'+kind,x,y,room:roomIdAt(x,y),subj:actor.i,
@@ -873,8 +873,8 @@
         for(const w of G.agents){
           if(w===actor||!w.alien||!w.alive||w.downed||w.detained)continue;
           /* 2026-11-18：删掉 `hypot>rad` 的固定格数截断 —— 队友识别只看"他此刻看得见吗"
-             （R5.3 同一条判据）。原来 6 格外即使在亮房整间可见也认不出队友，
-             而 5 格外背光站着反而算"看见了"。 */
+             （R5.3 同一条判据）。原来 6 米外即使在亮房整间可见也认不出队友，
+             而 5 米外背光站着反而算"看见了"。 */
           if(!aiCanSee(w,x,y))continue;
           markMate(w,actor,kind);
         }
@@ -979,7 +979,7 @@
       /* 2026-11-21 用户裁定「混淆系统」：
          同一舱室 ≥minPeople(2) 人时，base(15%) + 每人 perExtra(5%) 的认错概率；
          误认对象**仅限本舱室的所有成员之一**（排除目击者自己与真凶），
-         不再按 6 格半径任意挑人。 */
+         不再按 6 米半径任意挑人。 */
       const M=SKSanity.MISID||{};
       if(!G||!w||!w.mind)return null;
       const rid=roomIdAt(ex,ey);
@@ -1124,8 +1124,8 @@
         if(e===ev||e.night!==G.night||e.kind!=='saw_agent'||e.subj==null)continue;
         /* 2026-11-21 修两处口径缺陷（用户质疑「靠近尸体扣分」）：
            ① 受害者本人不算嫌疑人（他 8 秒前还活着，当然在同房间）；
-           ② 加距离判据：只有**尸体 5 格内**出现过的人才算"最后在现场附近"，
-              旧口径只判同房间 + 8 秒，房间对角 20 格做任务的人也被记一笔。 */
+           ② 加距离判据：只有**尸体 5 米内**出现过的人才算"最后在现场附近"，
+              旧口径只判同房间 + 8 秒，房间对角 20 米做任务的人也被记一笔。 */
         if(e.subj===v.i)continue;
         if(e.room!==bi.room)continue;
         if(Math.abs(e.t-ev.t)>SKSanity.ALIBI.core)continue;

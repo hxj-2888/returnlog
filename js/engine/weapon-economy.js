@@ -15,14 +15,20 @@
       reserveMax: 80,
       fireRate: 8,
       fireInterval: 0.125,
-      dmg: 15,
+      dmg: 20,
       reloadSec: 1.6,
       ammoPackGain: 20,
       spreadRad: 0.045,
       bulletSpeed: 42,
-      halfDmgDist: 10.5,
-      maxDist: 20.0,
+      halfDmgDist: 5.0,          /* 满伤上限 5 米（≤5 米 ×1.0 = 20 点） */
+      maxDist: 20.0,             /* 子弹最大射程 20 米（15 米以外 ×0.5 = 10 点） */
       minDmgRatio: 0.5,
+      falloffBands: [
+        { upTo: 5, ratio: 1.0 },
+        { upTo: 10, ratio: 0.75 },
+        { upTo: 15, ratio: 0.6 },
+        { upTo: 9999, ratio: 0.5 },
+      ],
       defaultScatter: 0.016,
       maxScatter: 0.12,
       scatterGrow: 0.025,
@@ -218,9 +224,10 @@
       slot: slot,
       isRifle: slot === 1,
       bulletSpeed: p.bulletSpeed || (slot === 2 ? 34 : 42),
-      halfDmgDist: p.halfDmgDist || (slot === 2 ? 7.5 : 10.5),
+      halfDmgDist: p.halfDmgDist || (slot === 2 ? 7.5 : 8.0),
       maxDist: p.maxDist || (slot === 2 ? 14.5 : 20.0),
       minDmgRatio: (p.minDmgRatio != null) ? p.minDmgRatio : 0.5,
+      falloffBands: Array.isArray(p.falloffBands) ? p.falloffBands : null,
       defaultScatter: (p.defaultScatter != null) ? p.defaultScatter : (slot === 2 ? 0.008 : 0.016),
       maxScatter: (p.maxScatter != null) ? p.maxScatter : (slot === 2 ? 0.065 : 0.115),
       scatterGrow: (p.scatterGrow != null) ? p.scatterGrow : (slot === 2 ? 0.026 : 0.022),
@@ -243,6 +250,15 @@
     if (base < prof.defaultScatter) base = prof.defaultScatter;
     var moving = (movingOverride != null) ? !!movingOverride : isAgentMoving(a);
     var total = base + (moving ? prof.moveScatterAdd : 0);
+    /* AI 开镜（2026-12-31 试点）：按 SKSanity.AI_ADS.spreadMul（默认 0.5）削减当前散布；
+       不套用玩家 ADS 的 0.28 收束与 clamp，增长/后坐折扣也仅限玩家（见 consumeShot） */
+    if (a._aiAds) {
+      var aiMul = (global.SKSanity && global.SKSanity.AI_ADS && global.SKSanity.AI_ADS.spreadMul != null)
+        ? Number(global.SKSanity.AI_ADS.spreadMul) : 0.5;
+      if (!(aiMul > 0 && aiMul <= 1)) aiMul = 0.5;
+      var aiTotal = total * aiMul;
+      return Math.min(prof.maxScatter * aiMul, Math.max(prof.defaultScatter * aiMul, aiTotal));
+    }
     if (a._ads) {
       total *= 0.28;
       return Math.min(prof.maxScatter * 0.35, Math.max(prof.defaultScatter * 0.25, total));
@@ -250,18 +266,37 @@
     return Math.min(prof.maxScatter + prof.moveScatterAdd, Math.max(prof.defaultScatter, total));
   }
 
-  function evalDamageFalloff(baseDmg, traveled, halfDmgDist, maxDist, minDmgRatio) {
+  /* 伤害距离衰减：
+     - 传入 falloffBands（分段表 [{upTo, ratio}]，如步枪 ≤8 米×1.0 / ≤14 米×0.8 / >14 米×0.5）时按所在段直接取倍率；
+     - 未传时沿用旧线性衰减（halfDmgDist → maxDist 线性降到 minDmgRatio，手枪走此路）。
+     返回 { dmg, ratio, band }；band：'full' 满伤 / 'half' 中间衰减 / 'over' 最低档或超距。 */
+  function evalDamageFalloff(baseDmg, traveled, halfDmgDist, maxDist, minDmgRatio, falloffBands) {
     var d = Math.max(0, Number(baseDmg) || 0);
     if (d <= 0) return { dmg: 0, ratio: 1, band: 'full' };
+    var dist = Math.max(0, Number(traveled) || 0);
+    if (Array.isArray(falloffBands) && falloffBands.length) {
+      var chosen = null;
+      var lastRatio = 1;
+      for (var i = 0; i < falloffBands.length; i++) {
+        var b = falloffBands[i];
+        if (!b) continue;
+        var up = (b.upTo != null && isFinite(Number(b.upTo))) ? Number(b.upTo) : Infinity;
+        lastRatio = Math.max(0.1, Math.min(1, Number(b.ratio != null ? b.ratio : 1)));
+        if (dist <= up + 1e-9) { chosen = lastRatio; break; }
+      }
+      var rB = (chosen != null) ? chosen : lastRatio;
+      var bandB = (rB >= 0.999) ? 'full' : ((rB <= 0.5 + 1e-9) ? 'over' : 'half');
+      return { dmg: Math.max(1, Math.round(d * rB)), ratio: rB, band: bandB };
+    }
     var hd = Number(halfDmgDist) || 0;
     var md = Number(maxDist) || 0;
-    if (hd <= 0 || md <= hd || !(traveled > hd)) {
+    if (hd <= 0 || md <= hd || !(dist > hd)) {
       return { dmg: d, ratio: 1, band: 'full' };
     }
     var minR = (minDmgRatio != null) ? Math.max(0.1, Math.min(1, Number(minDmgRatio))) : 0.5;
-    var t = Math.min(1, Math.max(0, (traveled - hd) / (md - hd)));
+    var t = Math.min(1, Math.max(0, (dist - hd) / (md - hd)));
     var ratio = 1 - (1 - minR) * t;
-    return { dmg: Math.max(1, Math.round(d * ratio)), ratio: ratio, band: (traveled >= md ? 'over' : 'half') };
+    return { dmg: Math.max(1, Math.round(d * ratio)), ratio: ratio, band: (dist >= md ? 'over' : 'half') };
   }
 
   function switchSlot(G, a, slot) {
@@ -390,9 +425,10 @@
       a._fireCD = heroSpec.fireInterval;
       var rProf = getBallisticProfile(G, a);
       var rSpread = getCurrentScatter(G, a);
-      var rGrowMul = a._ads ? 0.55 : 1.0;
+      var rAdsPlayer = !!a._ads && !a._aiAds;
+      var rGrowMul = rAdsPlayer ? 0.55 : 1.0;
       a._scatter = Math.min(rProf.maxScatter, Math.max(rProf.defaultScatter, (a._scatter != null ? a._scatter : rProf.defaultScatter)) + rProf.scatterGrow * rGrowMul);
-      a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (a._ads ? 0.33 : 0.55));
+      a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (rAdsPlayer ? 0.33 : 0.55));
       var autoReload = false;
       if (a._rifleMag <= 0 && (heroSpec.infiniteReserve || (a._rifleReserve | 0) > 0)) {
         autoReload = startReload(G, a);
@@ -411,6 +447,7 @@
         halfDmgDist: rProf.halfDmgDist,
         maxDist: rProf.maxDist,
         minDmgRatio: rProf.minDmgRatio,
+        falloffBands: rProf.falloffBands,
         magLeft: a._rifleMag,
         reserveLeft: a._rifleReserve | 0,
         autoReload: autoReload,
@@ -424,9 +461,10 @@
       a._fireCD = cfg.pistol.fireInterval;
       var pProf = getBallisticProfile(G, a);
       var pSpread = getCurrentScatter(G, a);
-      var pGrowMul = a._ads ? 0.55 : 1.0;
+      var pAdsPlayer = !!a._ads && !a._aiAds;
+      var pGrowMul = pAdsPlayer ? 0.55 : 1.0;
       a._scatter = Math.min(pProf.maxScatter, Math.max(pProf.defaultScatter, (a._scatter != null ? a._scatter : pProf.defaultScatter)) + pProf.scatterGrow * pGrowMul);
-      a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (a._ads ? 0.42 : 0.72));
+      a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (pAdsPlayer ? 0.42 : 0.72));
       syncLegacyAmmo(G, a);
       return {
         ok: true,
@@ -439,6 +477,7 @@
         halfDmgDist: pProf.halfDmgDist,
         maxDist: pProf.maxDist,
         minDmgRatio: pProf.minDmgRatio,
+        falloffBands: pProf.falloffBands,
         pistolLeft: a._pistolAmmo,
       };
     }

@@ -38,7 +38,7 @@
       if(G.brawlMode){toast('人类守卫核心模式无会议阶段');return;}
       if(G.terminator){toast('终结者时刻已取消会议，请直接决战');return;}
       /* 报告距离的唯一真源是 SKSanity.MEET.reportR（R10.1）。
-         2026-11-18：这里原来写死 2.4，而 AI 的两条报案路径放行到 5.8 / 2.6 格 ——
+         2026-11-18：这里原来写死 2.4，而 AI 的两条报案路径放行到 5.8 / 2.6 米 ——
          同一个"报告"动作两边判据不同，AI 能隔空拉铃。现在两侧读同一个数。 */
       const R=SKSanity.MEET.reportR;
       let best=null,bd=R;
@@ -48,7 +48,7 @@
         const d=Math.hypot(bp[0]-G.me.x,bp[1]-G.me.y);
         if(d<bd){bd=d;best=a;}
       }
-      if(!best){toast('附近没有可报告的发现（'+R+' 格内）—— 同一具尸体跨夜可重报，同一个还躺着的人一轮只报一次');return;}
+      if(!best){toast('附近没有可报告的发现（'+R+' 米内）—— 同一具尸体跨夜可重报，同一个还躺着的人一轮只报一次');return;}
       /* 报告是有限资源（2026-11-02）：全局 2 次 + 每夜最多 2 场会。
          先检查再消耗，避免"按了 R 但会开不起来"白掉一次额度。 */
       if((G.me.reportLeft|0)<=0){toast('报告额度已用完（全局 2 次）——只能靠别人拉铃');return;}

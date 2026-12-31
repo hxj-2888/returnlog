@@ -7,7 +7,7 @@
  *          · 短走廊 (len <= 8)：c10 = 0；c1/c4/c5 = 0–1；
  *          · 中走廊 (8 < len <= 15)：1–2；
  *          · 长走廊 (len > 15)：2–3；每条走廊严格 <= 3 堵；
- *          · 门端偏密分布：两端留 >= 1.6 格门框净空，靠近门端更密集；
+ *          · 门端偏密分布：两端留 >= 1.6 米门框净空，靠近门端更密集；
  *          · 一端锚固在走廊侧壁，伸出宽度 <= 0.46 * corrW（绝不超 1/2 走廊宽），
  *            左右侧壁交替伸出，保证 >= 54% 净通行宽度，永不堵门或卡死；
  *          · 纯 Canvas 2D 绘制，按 orient（h/v/d1/d2）匹配独立方向贴图，
@@ -24,7 +24,7 @@
   'use strict';
 
   var _walls = [];
-  /* 空间哈希网格（业界空间索引方案）：把静态走廊掩体按 AABB 分桶到 4×4 格网格，
+  /* 空间哈希网格（业界空间索引方案）：把静态走廊掩体按 AABB 分桶到 4×4 米网格，
      点碰撞/线段碰撞/推出只需检查查询包围盒覆盖的桶内候选，结果与遍历全表完全一致。 */
   var SP_CELL = 4.0;
   var _spGrid = null, _spWallsRef = null, _spWallsLen = -1, _qMark = new Int32Array(0), _spStamp = 1;
@@ -178,7 +178,7 @@
   }
 
   /* 门端偏密分布：在 [minD, maxD] 区间内采样 count 个中心位置，
-     使掩体更偏向两端的门框附近（同时保证距门 >= 1.6 格净空与彼此间距 >= minGap） */
+     使掩体更偏向两端的门框附近（同时保证距门 >= 1.6 米净空与彼此间距 >= minGap） */
   function sampleBiasedDistances(count, minD, maxD, minGap, rng) {
     var span = maxD - minD;
     if (count <= 0 || span < 0) return [];
@@ -308,7 +308,7 @@
       var maxProtrude = corrW * 0.46; /* 严格 <= 0.46 * corrW（绝不超 1/2 走廊宽） */
       var thicknessMax = 0.95;
 
-      /* 起止安全边距：确保距两扇门框至少 1.6 格，且折线走廊避开折角 */
+      /* 起止安全边距：确保距两扇门框至少 1.6 米，且折线走廊避开折角 */
       var cornerPad = seg.axisAligned ? 0 : 1.05;
       var startNeed = Math.max(0, DOOR_CLEARANCE - seg.startDoorDist) + cornerPad + thicknessMax * 0.5;
       var endNeed = Math.max(0, DOOR_CLEARANCE - seg.endDoorDist) + cornerPad + thicknessMax * 0.5;
@@ -330,7 +330,7 @@
         var hx = protrude * 0.5; /* 沿走廊法线 normalAng 的半长 */
         var hy = thick * 0.5;    /* 沿走廊切线方向的半厚 */
 
-        /* 掩体一端紧贴新走廊视觉内壁亮边（内收 0.12 格，绝不外溢也不悬空），向走廊内伸出 protrude = 2 * hx */
+        /* 掩体一端紧贴新走廊视觉内壁亮边（内收 0.12 米，绝不外溢也不悬空），向走廊内伸出 protrude = 2 * hx */
         var baseX = seg.ax + ux * dist;
         var baseY = seg.ay + uy * dist;
         var offset = Math.max(0, hw - 0.12 - hx);

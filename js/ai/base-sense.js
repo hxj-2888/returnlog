@@ -123,7 +123,7 @@
       if(!t||!t.alive||t.downed||t===a)return null;
       const d=Math.hypot(t.x-a.x,t.y-a.y);
       /* 2026-11-18：删掉 `d>7` 这条固定格数 —— "追我的人我察觉得到吗"走 R5.3 同一条
-         视野判据：亮舱整间可见时 20 格外逼近也看得见，暗处背对他时 6 格外也察觉不到。
+         视野判据：亮舱整间可见时 20 米外逼近也看得见，暗处背对他时 6 米外也察觉不到。
          下面的 `d>3.5` 保留：那是"他没在动但已经贴到跟前"的近身预警，属位移取舍不是感知。 */
       if(!aiCanSee(a,t.x,t.y))return null;
       const closing=!!(t.moving||(t.path&&t.path.length));
@@ -149,7 +149,7 @@
         const see=aiCanSee(w,tgt.x,tgt.y,R)||aiCanSee(w,a.x,a.y,R);
         if(!see)continue;
         const d=Math.hypot(px-tgt.x,py-tgt.y);
-        const wt=Math.max(0.3,Math.min(1,1.4-d/12));   /* 距离衰减：贴脸 1 → 12 格外 0.3 */
+        const wt=Math.max(0.3,Math.min(1,1.4-d/12));   /* 距离衰减：贴脸 1 → 12 米外 0.3 */
         if(isMate(a,w.i))mateVis+=wt; else { vis+=(1-+swept)*wt; if(!swept)nonMateN++; }
       }
       invis=Math.max(0,1-vis);              /* 全员看不见 → 1 */
@@ -325,19 +325,19 @@
     }
     /* 某个位置（通常是受害者脚下）除了受害者以外，还有哪些活人看得见。
        不按 alien 过滤：AI 不读取队友身份，异形同伴也会被当成"旁人"。
-       半径与 witnessAlienAction 的 6 格取证一致，避免"规则看不见、实际被看到"。 */
+       半径与 witnessAlienAction 的 6 米取证一致，避免"规则看不见、实际被看到"。 */
     /* ---- 出手隐蔽性（2026-11-01）----
-       理智层要的是"这一下有多显眼"，不是"几个人在 6 格内"。这里只负责把游戏状态
+       理智层要的是"这一下有多显眼"，不是"几个人在 6 米内"。这里只负责把游戏状态
        换成暴露度需要的输入，权重与汇总的数学全在 js/ai/sanity.js（纯函数、可单测）。
-       sightRangeAt 与玩家侧 visibleAt 同一口径：亮房整间、亮走廊 12 格、暗房 2.8 格 ——
-       以前 AI 一律按 6 格数人头，亮房里 10 格外的证人它根本看不见，
-       于是会当着人出刀而自以为没人发现（会议室对角线 44.9 格）。 */
+       sightRangeAt 与玩家侧 visibleAt 同一口径：亮房整间、亮走廊 12 米、暗房 2.8 米 ——
+       以前 AI 一律按 6 米数人头，亮房里 10 米外的证人它根本看不见，
+       于是会当着人出刀而自以为没人发现（会议室对角线 44.9 米）。 */
 
     function sightRangeAt(x,y){ const G=getG(), SND=getSND(), SHOOT_K=getShootK();
       const r=roomAt(x,y);
       if(r&&G.lit[r.id]){
         /* 与 observerVisionAt 同一条视口上限：预筛半径不大于"屏幕能看到的范围"
-           （42×16 的会议室不再返回 48 格，那是 AI 多看的根源）。 */
+           （42×16 的会议室不再返回 48 米，那是 AI 多看的根源）。 */
         return Math.min(Math.max(r.rect[2],r.rect[3])*SGT.litRoomMul,
           Math.max(SGT.litViewHalfW,SGT.litViewHalfH));
       }
@@ -375,8 +375,8 @@
        它的三处用途（出刀 / 破坏 / 拉闸的"在人群里就不干"）全部并入下面 watchersAt
        的"有几个人**能看见**"一条判据（R5.3）。见 docs/CORE_RULES.md R5.3「实现已对齐」。 */
     /* 数"有几个人能看见这一下"。
-       ⚠ 半径不能只调用方给多少就量多少：以前刀口那条固定 6 格，
-       而亮舱/亮走廊按 `sightRangeAt` 是**整间可见**（会议室对角 42 格）——
+       ⚠ 半径不能只调用方给多少就量多少：以前刀口那条固定 6 米，
+       而亮舱/亮走廊按 `sightRangeAt` 是**整间可见**（会议室对角 42 米）——
        于是异形会当着满屋子人出刀，还自以为没人看见。
        现在取两者的较大值：调用方的 `rad` 只是"我至少关心这么远"，
        真正的可见性判据仍然是那条全船统一的 `aiCanSee`（亮区整片、暗处近身圆）。 */
@@ -394,7 +394,7 @@
       }
       return out;
     }
-    /* 报告前的"不在场"落点：先去 6~24 格外的房间晃一圈，再回现场 */
+    /* 报告前的"不在场"落点：先去 6~24 米外的房间晃一圈，再回现场 */
 
     return {
       shotLineBlocked,

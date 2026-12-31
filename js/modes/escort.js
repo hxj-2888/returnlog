@@ -1,7 +1,7 @@
 /* =============================================================
  * SKModes · 护送博士模式（Escort VIP）
  * -------------------------------------------------------------
- * 职责：11 名护卫方（10 护卫 + 博士 3000 HP，方案 B：ADS 主动防御脉冲拦截 4.5 格手雷 + 3 发 25 伤定向点射，
+ * 职责：11 名护卫方（10 护卫 + 博士 3000 HP，方案 B：ADS 主动防御脉冲拦截 4.5 米手雷 + 3 发 25 伤定向点射，
  *       受击减速每次受击刷新 3 秒时长、-10%/层、最多 3 层，连续 3 秒未受击才清零）沿全船环线巡检 9 舱（中央会议室→仓库→监控室→军械库→
  *       医疗间→气闸→引擎→生态舱→配电室→中央会议室，全 11 舱）；医疗间停留 10s（前5s +100/s，后5s +200/s，
  *       共 +1500）并挂载 200 等效治疗护盾（打穿即停治）；激活军械库保安机器人；4 名伏击方自带手雷
@@ -50,6 +50,117 @@
     if (ctx && typeof ctx.findPath === 'function') return ctx.findPath(sx, sy, tx, ty);
     if (global.SKGeo && typeof global.SKGeo.astar === 'function') return global.SKGeo.astar(sx, sy, tx, ty);
     return [[tx, ty]];
+  }
+
+  /* 博士专用寻路（2026-12-31 卡死修复）：
+     A* 返回空时不再用 [[tx,ty]] 穿墙直线硬走 —— 先把非法起点/终点吸附到最近可站点重试，
+     再沿目标方向找 0.6~2.4 米可站中转点；仍失败则返回 null 交给卡死恢复逻辑。 */
+  function vipPickPath(ctx, sx, sy, tx, ty) {
+    const geo = global.SKGeo;
+    const freeOk = (x, y) => {
+      if (!isFinite(x) || !isFinite(y)) return false;
+      if (ctx.free && !ctx.free(x, y)) return false;
+      if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.30)) return false;
+      return true;
+    };
+    const go = (ax, ay, bx, by) => {
+      const p = calcPath(ctx, ax, ay, bx, by);
+      return (Array.isArray(p) && p.length) ? p : null;
+    };
+    let p = go(sx, sy, tx, ty);
+    if (p) return p;
+    let ax = sx, ay = sy;
+    if (!freeOk(ax, ay)) {
+      const nf = ctx.nearestFree ? ctx.nearestFree(ax, ay) : null;
+      if (nf && Math.hypot(nf[0] - ax, nf[1] - ay) <= 1.8 &&
+          (!ctx.doorBlockedSegment || !ctx.doorBlockedSegment(ax, ay, nf[0], nf[1]))) { ax = nf[0]; ay = nf[1]; }
+    }
+    let bx = tx, by = ty;
+    if (!freeOk(bx, by)) {
+      const nf = ctx.nearestFree ? ctx.nearestFree(bx, by) : null;
+      if (nf) { bx = nf[0]; by = nf[1]; }
+    }
+    if (ax !== sx || ay !== sy || bx !== tx || by !== ty) {
+      p = go(ax, ay, bx, by);
+      if (p) return p;
+    }
+    const ang = Math.atan2(by - ay, bx - ax);
+    const offs = [0, 0.5, -0.5, 1.0, -1.0];
+    for (let ri = 1; ri <= 4; ri++) {
+      const rr = 0.6 * ri;
+      for (let oi = 0; oi < offs.length; oi++) {
+        const nx = ax + Math.cos(ang + offs[oi]) * rr;
+        const ny = ay + Math.sin(ang + offs[oi]) * rr;
+        if (!freeOk(nx, ny)) continue;
+        if (ctx.doorBlockedSegment && ctx.doorBlockedSegment(ax, ay, nx, ny)) continue;
+        if (ctx.losNow && !ctx.losNow(ax, ay, nx, ny)) continue;
+        const p2 = go(nx, ny, bx, by);
+        if (p2) return [[nx, ny]].concat(p2);
+      }
+    }
+    return null;
+  }
+
+  /* 博士推进单步：复用母体走廊 OBB 避障 + 角点脱困（此前博士裸奔 stepMove，是偶现蹭角卡死的根因之一） */
+  function vipAdvance(ctx, vip, dt, spd, tx, ty) {
+    const B = global.SKBotBase;
+    if (B && B.avoidCorridorCover && tx != null && ty != null) B.avoidCorridorCover(ctx, vip, dt, tx, ty);
+    if (B && B.unstuckFromCover && tx != null && ty != null) B.unstuckFromCover(ctx, vip, dt, tx, ty);
+    if (ctx.stepMove) ctx.stepMove(vip, dt, spd);
+  }
+
+  /* 博士路线卡死恢复：① 非法位置拉回最近可站点；② 8 向 0.6~1.8 米找“可站 + 更接近目标 + 直线可达”的脱困点前移；
+     ③ 无前推点则清路径强制重寻路；连续 3 次仍无法脱困则跳过当前航点（保底不软锁，计入 tel.vip.stuckSkips）。 */
+  function vipRecoverStuck(ctx, G, vip, wp, wpIdx, wps, st) {
+    const geo = global.SKGeo;
+    const freeOk = (x, y) => {
+      if (ctx.free && !ctx.free(x, y)) return false;
+      if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.30)) return false;
+      return true;
+    };
+    /* ① 博士被击退/挤压到非行走格：先小幅吸回最近可站点（不跨门不穿墙） */
+    if (ctx.free && !ctx.free(vip.x, vip.y)) {
+      const nf = ctx.nearestFree ? ctx.nearestFree(vip.x, vip.y) : null;
+      if (nf && Math.hypot(nf[0] - vip.x, nf[1] - vip.y) <= 1.4 &&
+          (!ctx.doorBlockedSegment || !ctx.doorBlockedSegment(vip.x, vip.y, nf[0], nf[1]))) {
+        vip.x = nf[0]; vip.y = nf[1];
+      }
+    }
+    const tx = (wp && wp.x != null) ? wp.x : vip.x;
+    const ty = (wp && wp.y != null) ? wp.y : vip.y;
+    const baseAng = Math.atan2(ty - vip.y, tx - vip.x);
+    const curD = Math.hypot(tx - vip.x, ty - vip.y);
+    const offs = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, Math.PI];
+    let best = null, bestD = curD;
+    for (let ri = 0; ri < 3 && !best; ri++) {
+      const rr = 0.6 + ri * 0.55;
+      for (let oi = 0; oi < offs.length; oi++) {
+        const nx = vip.x + Math.cos(baseAng + offs[oi]) * rr;
+        const ny = vip.y + Math.sin(baseAng + offs[oi]) * rr;
+        if (!freeOk(nx, ny)) continue;
+        if (ctx.doorBlockedSegment && ctx.doorBlockedSegment(vip.x, vip.y, nx, ny)) continue;
+        if (ctx.losNow && !ctx.losNow(vip.x, vip.y, nx, ny)) continue;
+        const nd = Math.hypot(tx - nx, ty - ny);
+        if (nd < bestD - 0.12) { bestD = nd; best = [nx, ny]; }
+      }
+    }
+    if (best) {
+      vip.x = best[0]; vip.y = best[1];
+      vip.path = null; vip._wpTargetIdx = -1; vip._pathCD = 0; vip._stuckT = 0;
+      if (G && G.fx) G.fx.push({ type: 'impact', x: vip.x, y: vip.y, t: 0.35, dur: 0.35 });
+      return true;
+    }
+    /* ③ 清路径重寻路；连续失败则跳过当前航点 */
+    vip.path = null; vip._wpTargetIdx = -1; vip._pathCD = 0; vip._stuckT = 0;
+    st._vipRecoverN = (st._vipRecoverN || 0) + 1;
+    if (st._vipRecoverN >= 3 && wp && Array.isArray(wps) && wpIdx < wps.length - 1) {
+      st.wpIdx = wpIdx + 1;
+      st._vipRecoverN = 0;
+      vip._wpTargetIdx = -1; vip._pathCD = 0; vip.path = null;
+      if (st.tel && st.tel.vip) st.tel.vip.stuckSkips = (st.tel.vip.stuckSkips || 0) + 1;
+      if (G && !G.simMode && ctx.banner) ctx.banner('博士航点受阻，已自动改道前往下一舱！', 2.6);
+    }
+    return false;
   }
 
   function getVip(G) {
@@ -193,7 +304,7 @@
           }
           const tip = strong
             ? ('博士进入三档血线！韧性 ' + Math.round(tc.tenacity3 * 100) + '%（减速减半）· ADS 点射 +' + tc.extraShots3 + ' 发 · 冷却清零并 ' + _shTxt + '！')
-            : ('博士进入二档血线！ADS 冷却 ' + tc.adsCD2 + 's · 移速 +' + tc.speedAdd2 + ' 格/秒 · 冷却清零并 ' + _shTxt + '！');
+            : ('博士进入二档血线！ADS 冷却 ' + tc.adsCD2 + 's · 移速 +' + tc.speedAdd2 + ' 米/秒 · 冷却清零并 ' + _shTxt + '！');
           if (ctx.banner) ctx.banner(tip, strong ? 3.0 : 2.2);
           if (ctx.toast && nearMe) ctx.toast(tip);
         }
@@ -327,7 +438,22 @@
       const sp = cfg.startPoint;
       const cx = (i === 0 && sp && sp.x != null && sp.y != null) ? sp.x : (rm.rect[0] + rm.rect[2] / 2);
       const cy = (i === 0 && sp && sp.x != null && sp.y != null) ? sp.y : (rm.rect[1] + rm.rect[3] / 2);
-      const p = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+      let p = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+      /* 航点必须可站立且在主连通域内（避免把航点落在掩体边缘/口袋导致博士抵近时卡住） */
+      const _geoW = global.SKGeo;
+      if (_geoW && typeof _geoW.canStand === 'function' && !_geoW.canStand(p[0], p[1], 0.30)) {
+        const offsW = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI];
+        for (let rw = 0.6; rw <= 2.4 && !_geoW.canStand(p[0], p[1], 0.30); rw += 0.6) {
+          for (let ow = 0; ow < offsW.length; ow++) {
+            const nx = cx + Math.cos(offsW[ow]) * rw, ny = cy + Math.sin(offsW[ow]) * rw;
+            if (ctx.free && !ctx.free(nx, ny)) continue;
+            if (!_geoW.canStand(nx, ny, 0.30)) continue;
+            if (rm && _geoW.inRoomMain && !_geoW.inRoomMain(rm, nx, ny, 0.30)) continue;
+            p = [nx, ny];
+            break;
+          }
+        }
+      }
       wps.push({
         rid: rid,
         name: ctx.roomNameById ? ctx.roomNameById(rid) : rid,
@@ -467,7 +593,7 @@
   }
 
   /* 开局护卫小队环形/扇形散开：以博士为圆心逐环逐扇区取点，
-     每个候选必须 pointInRoom + ctx.free + SKGeo.canStand(x,y,0.30)，且与已落位成员间距 >= 1.2 格 */
+     每个候选必须 pointInRoom + ctx.free + SKGeo.canStand(x,y,0.30)，且与已落位成员间距 >= 1.2 米 */
   function pickEscortSquadPoint(ctx, rm, cx, cy, seq, total, used) {
     const usedArr = used || [];
     const geo = global.SKGeo;
@@ -788,6 +914,7 @@
     a._nadeCharge = null;
     a._escNadeSlowT = 0;
     a._knockT = 0; a._knockVx = 0; a._knockVy = 0;
+    a._escDuty = null; a._auraHealT = 0; a._auraHealAcc = 0;
     /* 2026-12-31：复活清空受袭还击状态，避免沿用上一轮线索 */
     if (global.SKBotAlert && global.SKBotAlert.clear) global.SKBotAlert.clear(a);
     a._alertSeenSeq = null;
@@ -831,11 +958,14 @@
       a._nadeAmmo = ambNadeStart;
       a._nadeRegenT = ambNadeRegen;
     }
-    if (G && G.fx) {
-      G.fx.push({ type: 'shield', x: a.x, y: a.y, t: 0.7, dur: 0.7 });
+    /* 全模式统一复活保护：重生后 1 秒内免疫一切伤害（与 SKSanity.RESPAWN_PROTECT_SEC 对齐） */
+    const rpSec = (cfg.respawnInvulnSec != null) ? cfg.respawnInvulnSec : 1.5;
+    if (rpSec > 0) a._extInvulnT = Math.max(a._extInvulnT || 0, rpSec);
+    if (G && G.fx && rpSec > 0) {
+      G.fx.push({ type: 'shield', x: a.x, y: a.y, t: rpSec, dur: rpSec });
     }
     if (G && !G.simMode && !G.spectMode && a === G.me && ctx.toast) {
-      ctx.toast('已重生返回战场！');
+      ctx.toast('已重生返回战场！' + (rpSec > 0 ? ('（' + rpSec.toFixed(1) + 's 复活保护）') : ''));
     }
   }
 
@@ -861,7 +991,7 @@
     const bag = a._throwBag || {};
     if ((bag.grenade | 0) <= 0) return false;
     const rawAng = Math.atan2(ty - a.y, tx - a.x);
-    /* 投掷距离上限 11.5 格（与 AI_PROFILES.escort.ambush.nadeMaxDist 一致），沿途墙体/关门截断 */
+    /* 投掷距离上限 11.5 米（与 AI_PROFILES.escort.ambush.nadeMaxDist 一致），沿途墙体/关门截断 */
     const rawDist = Math.min(11.5, Math.max(1.2, Math.hypot(tx - a.x, ty - a.y)));
     const steps = Math.max(4, Math.ceil(rawDist / 0.35));
     let gx = a.x, gy = a.y;
@@ -932,7 +1062,7 @@
     st.grenades = st.grenades || [];
     const th = (global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.grenade) || {};
     const rad = th.radius || 2.5;
-    /* 与 control 手雷同源伤害字段（innerR/innerDmg/outerDmg）：≤innerR(1.0) 格满伤 68，1.0~2.5 格线性衰减到 34 */
+    /* 与 control 手雷同源伤害字段（innerR/innerDmg/outerDmg）：≤innerR(1.0) 格满伤 68，1.0~2.5 米线性衰减到 34 */
     const innerR = th.innerR != null ? th.innerR : 1.0;
     const innerDmg = th.innerDmg != null ? th.innerDmg : 68;
     const outerDmg = th.outerDmg != null ? th.outerDmg : 34;
@@ -1001,38 +1131,38 @@
           tg._escNadeSlowT = Math.max(tg._escNadeSlowT || 0, nadeSlowSec);
           if (!tg._isVip && ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
 
-          /* 跨档护盾（1000 点 / 20s 均匀衰减，替代旧 2s 无敌）：优先吸收手雷伤害，溢出继续结算治疗护盾 / 本体 */
+          /* 治疗 200 护盾吸收（优先于跨档护盾）：青色护盾伤害浮动数字 + 护盾受击反馈 */
+          if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
+            const shRes = absorbMedShield(G, dmg, { source: 'grenade', attacker: ownerA, x: txB, y: tyB });
+            if (shRes && shRes.absorbed > 0) {
+              if (ctx.noteDmgAbsorbed) ctx.noteDmgAbsorbed(ownerA, tg, shRes.absorbed);
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, shRes.absorbed, { color: '#6FE3F2', dur: 0.85 });
+              if (!G.simMode && ctx.SND && ctx.SND.hit && ctx.SND.volAt) {
+                const hv = ctx.SND.volAt(tg.x, tg.y, 0.8, 20);
+                if (hv > 0.03) ctx.SND.hit(hv, true);
+              }
+              myShieldSum += shRes.absorbed;
+              vipShieldAbs += shRes.absorbed;
+              vipShieldAfter = Math.max(0, shRes.hp | 0);
+              continue;
+            }
+          }
+
+          /* 跨档护盾（1000 点 / 20s 均匀衰减，替代旧 2s 无敌）：在治疗护盾之后吸收手雷伤害，溢出继续结算本体 */
           if (tg._isVip && (tg._vipTierShieldHp || 0) > 0) {
             const tsRes = absorbVipTierShield(G, tg, dmg, { source: 'grenade', attacker: ownerA, x: txB, y: tyB });
             if (tsRes && tsRes.absorbed > 0) {
+              if (ctx.noteDmgAbsorbed) ctx.noteDmgAbsorbed(ownerA, tg, tsRes.absorbed);
               dmg = Math.max(0, tsRes.remain || 0);
               if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, tsRes.absorbed, { color: '#7DD3FC', dur: 0.85 });
               if (!G.simMode && ctx.SND && ctx.SND.hit && ctx.SND.volAt) {
                 const hv2 = ctx.SND.volAt(tg.x, tg.y, 0.8, 20);
                 if (hv2 > 0.03) ctx.SND.hit(hv2, true);
               }
-              if (ownerA && ctx.addStat) ctx.addStat(ownerA, 0, 'dmg', tsRes.absorbed);
               myShieldSum += tsRes.absorbed;
               vipShieldAbs += tsRes.absorbed;
               vipShieldAfter = Math.max(0, Math.ceil(tsRes.hp));
               if (dmg <= 0) continue;
-            }
-          }
-
-          /* 治疗 200 护盾吸收：青色护盾伤害浮动数字 + 护盾受击反馈（不再静默吸收） */
-          if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
-            const shRes = absorbMedShield(G, dmg, { source: 'grenade', attacker: ownerA, x: txB, y: tyB });
-            if (shRes && shRes.absorbed > 0) {
-              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, shRes.absorbed, { color: '#6FE3F2', dur: 0.85 });
-              if (!G.simMode && ctx.SND && ctx.SND.hit && ctx.SND.volAt) {
-                const hv = ctx.SND.volAt(tg.x, tg.y, 0.8, 20);
-                if (hv > 0.03) ctx.SND.hit(hv, true);
-              }
-              if (ownerA && ctx.addStat) ctx.addStat(ownerA, 0, 'dmg', shRes.absorbed);
-              myShieldSum += shRes.absorbed;
-              vipShieldAbs += shRes.absorbed;
-              vipShieldAfter = Math.max(0, shRes.hp | 0);
-              continue;
             }
           }
 
@@ -1044,6 +1174,7 @@
           /* 手雷的 50% 减速由 _escNadeSlowT 统一承载（不再叠加受击层数减速，保持雷伤减速精确 50%） */
 
           /* 计分与子弹统一：走 scoreDmgFor 分段计分，不再硬编码 /25 */
+          if (ownerA && ctx.noteDmgDealt) ctx.noteDmgDealt(ownerA, tg, hRes.dealt);
           const pts = (ownerA && ctx.scoreDmgFor) ? ctx.scoreDmgFor(ownerA, tg, hRes.dealt) : Math.max(1, Math.round(hRes.dealt / 25));
           if (ownerA && ctx.addStat) ctx.addStat(ownerA, pts, 'dmg', hRes.dealt);
           if (ownerA && ctx.recordAssistDmg) ctx.recordAssistDmg(ownerA, tg);
@@ -1313,7 +1444,7 @@
     return true;
   }
 
-  /* 残血撤退专用管道脱离：选「附近（≤12 格）」且出口落在安全圈（距威胁 safeDist ~ safeDist+6 格）的管道点，
+  /* 残血撤退专用管道脱离：选「附近（≤12 米）」且出口落在安全圈（距威胁 safeDist ~ safeDist+6 米）的管道点，
      避免把伏击方传送到半船之外导致再也不接敌 */
   function ambushEscapePipe(ctx, G, a, threat, cfg, ap, safeDist) {
     const pipes = (ctx.M && ctx.M.pipes) ? ctx.M.pipes : [];
@@ -1327,7 +1458,7 @@
       const dA = Math.hypot(p.x - a.x, p.y - a.y);
       if (dA > 12.0) continue; /* 附近的管道口 */
       const dNew = Math.hypot(p.x - threat.x, p.y - threat.y);
-      /* 出口必须比当前位置离威胁更远至少 3 格，且落在合理安全圈带内 */
+      /* 出口必须比当前位置离威胁更远至少 3 米，且落在合理安全圈带内 */
       if (dNew < Math.max(threatD + 3.0, safeR)) continue;
       if (dNew > safeR + 8.0) continue;
       const sc = -(Math.abs(dNew - (safeR + 2.0)) * 2.0) - dA * 0.5;
@@ -1378,7 +1509,7 @@
   }
 
   /* 伏击方手雷策略（复用 launchEscortGrenade 投掷/引信/爆炸）：
-     投掷距离 4.5~11.5 格、单 AI 间隔 nadeCD（默认 2.0s），按优先级命中高价值时机 */
+     投掷距离 4.5~11.5 米、单 AI 间隔 nadeCD（默认 2.0s），按优先级命中高价值时机 */
   function aiAmbushTryGrenade(ctx, G, a, vip, prof) {
     const st = G && G.modeState;
     if (!st || !a || !a.alien || !a.alive || a.downed || a.detained) return false;
@@ -1395,7 +1526,7 @@
       const dVip = Math.hypot(vip.x - a.x, vip.y - a.y);
       if (dVip >= nMin && dVip <= nMax) { tx = vip.x; ty = vip.y; }
     }
-    /* 2) 聚集压制：博士周围 3.5 格内 ≥2 名护卫，或任意 ≥2 名护卫聚集在 3.0 格内 */
+    /* 2) 聚集压制：博士周围 3.5 米内 ≥2 名护卫，或任意 ≥2 名护卫聚集在 3.0 米内 */
     if (tx == null) {
       const guards = [];
       for (let i = 0; i < G.agents.length; i++) {
@@ -1457,7 +1588,7 @@
     return true;
   }
 
-  /* 伏击方中远距站位候选筛选（scoreSpot：6.5~12.0 格 prefMin/prefMax + 视线优先 + 避门框/防扎堆） */
+  /* 伏击方中远距站位候选筛选（scoreSpot：6.5~12.0 米 prefMin/prefMax + 视线优先 + 避门框/防扎堆） */
   function aiAmbushPickSpot(ctx, G, a, atkTgt, prof) {
     const B = global.SKBotBase;
     if (!B || !atkTgt) return null;
@@ -1549,7 +1680,7 @@
   }
 
   /* 护卫防区站位（队伍级指派）：按威胁轴向给每名护卫分配不同扇区角与半径，
-     在同舱可站立栅格内贪心选点，逐个占领互不重叠的掩体/射界位（间距 ≥1.55 格，不足时放宽）。
+     在同舱可站立栅米内贪心选点，逐个占领互不重叠的掩体/射界位（间距 ≥1.55 米，不足时放宽）。
      仓库四排货架把光环内切成十字通道，纯环形槽位会被迫全挤到门外/博士身后；
      栅格 + 互斥指派让 10 名护卫在十字通道与南北侧通道内自然铺开。 */
   function assignGuardDefenseSlots(ctx, G, vip, gp, guards, threat, roomId) {
@@ -1563,8 +1694,8 @@
     const rmDef = roomId ? ((ctx.roomById ? ctx.roomById(roomId) : null) || (geo && geo.roomAt ? geo.roomAt(vip.x, vip.y) : null)) : null;
     const threatAng = (threat && threat.ang != null) ? threat.ang : 0;
     const cands = [];
-    /* 绝对 0.4 格网格（与 SKGeo 寻路格同相位 x=0.2+0.4k）：
-       能命中仓库两排货架间 0.8 格宽的中央竖缝（x=51.8），不再因以 VIP 为原点的粗格错过窄通道 */
+    /* 绝对 0.4 米网格（与 SKGeo 寻路格同相位 x=0.2+0.4k）：
+       能命中仓库两排货架间 0.8 米宽的中央竖缝（x=51.8），不再因以 VIP 为原点的粗格错过窄通道 */
     const GS = 0.4;
     const gx0 = Math.floor((vip.x - maxR) / GS), gx1 = Math.ceil((vip.x + maxR) / GS);
     const gy0 = Math.floor((vip.y - maxR) / GS), gy1 = Math.ceil((vip.y + maxR) / GS);
@@ -1590,7 +1721,8 @@
       }
     }
     const n = guards.length;
-    for (let gi = 0; gi < n; gi++) guards[gi]._defSpot = null;
+    const prevSpots = [];
+    for (let gi = 0; gi < n; gi++) { prevSpots[gi] = guards[gi]._defSpot || null; guards[gi]._defSpot = null; }
     if (!cands.length) return;
     const offsN = ESC_DEF_OFFS.length;
     const claimed = [];
@@ -1599,7 +1731,13 @@
       const g = guards[gi];
       const off = ESC_DEF_OFFS[gi % offsN];
       const baseAng = threatAng + off;
-      const baseR = Math.min(maxR - 0.3, minR + (gi % 3) * 0.85);
+      const _ghMax = (g._extHpMax | 0) || (cfg.guardHp != null ? cfg.guardHp : 100);
+      const _ghCur = g._extHp == null ? _ghMax : g._extHp;
+      const _gFull = _ghCur >= _ghMax - 0.5;
+      /* 满血护卫偏外侧值守，残血护卫偏内侧（留出光环内圈回血位） */
+      const baseR = _gFull
+        ? Math.min(maxR - 0.3, Math.max(auraR - 1.05, 3.6) + (gi % 2) * 0.45)
+        : Math.min(maxR - 0.3, minR + (gi % 2) * 0.5);
       let pick = null, pickSc = -1e9;
       for (let k = 0; k < minSepList.length && !pick; k++) {
         const minSep = minSepList[k];
@@ -1616,6 +1754,11 @@
           let sc = c.base + Math.max(0, 3.6 - Math.abs(offT) * 4.2);
           sc -= Math.abs(c.dVip - baseR) * 1.15;
           sc -= Math.hypot(c.x - g.x, c.y - g.y) * 0.16;
+          /* 防抖：上一轮自己在用的防区位给予 +2.2 偏好（1 米内），避免每次重算左右换位 */
+          if (prevSpots[gi]) {
+            const _pvd = Math.hypot(c.x - prevSpots[gi][0], c.y - prevSpots[gi][1]);
+            if (_pvd < 1.0) sc += 2.2 - _pvd * 0.8;
+          }
           /* 已有存活队友正停在该点附近（非本次指派）时轻微避让，防重叠站位 */
           for (let pi2 = 0; pi2 < guards.length; pi2++) {
             const o = guards[pi2];
@@ -1668,7 +1811,7 @@
 
   /* 伏击方仓库机动堵截选点：
      · 博士未进仓库：围绕仓库南入口内圈，按角色占侧翼/后侧射界位并盯住入口；
-     · 博士进仓库：围绕博士实时位置 5.2~11 格动态重选，优先有视线、贴掩体、侧翼包夹、避开正中；
+     · 博士进仓库：围绕博士实时位置 5.2~11 米动态重选，优先有视线、贴掩体、侧翼包夹、避开正中；
      · 同时避开队友过于贴近，并对上一落点施加惩罚以促成换位（不站桩）。 */
   function pickAmbushWhSpot(ctx, G, a, vip, st, cfg, ap, roleIdx, total, prevSpot, switchMode) {
     const geo = global.SKGeo;
@@ -1728,7 +1871,7 @@
           else if (dp < 4.2) sc -= (4.2 - dp) * 0.6;
         }
         /* 换位语义（2026-12-31）：常规刷新必须贴近上一落点（防左右横跳）；
-           站满/被压近后的 switchMode 才要求离开旧点位 ≥1.8 格换下一个掩体位 */
+           站满/被压近后的 switchMode 才要求离开旧点位 ≥1.8 米换下一个掩体位 */
         if (prevSpot) {
           const dPrev = Math.hypot(x - prevSpot[0], y - prevSpot[1]);
           if (switchMode) sc -= dPrev * 1.3;
@@ -1752,6 +1895,46 @@
       pathAgentTo(ctx, a, tx, ty, cdSec != null ? cdSec : 0.45);
     }
     if (ctx.stepMove && ctx.moveSpeed) ctx.stepMove(a, dt, ctx.moveSpeed(a));
+  }
+
+  /* 博士停滞时的护送职责指派：只选一名范围内最近的健康护卫（_escDuty='escort'），
+     由该护卫进入博士光环贴身随行；其余护卫维持阵型/防区。返回是否处于护送职责。 */
+  function updateVipEscortDuty(ctx, G, vip, st, cfg) {
+    if (!G || !vip || !st) return;
+    const range = cfg.escortDutyRange != null ? cfg.escortDutyRange : 9.0;
+    const prev = (st._escortGuardIdx != null && st._escortGuardIdx >= 0 && G.agents) ? G.agents[st._escortGuardIdx] : null;
+    const travelOk = !st.vipArrived && !st.medHealing && !((st.inspectT || 0) > 0);
+    const prevOk = !!(prev && prev.alive && !prev.downed && !prev.detained && !prev.alien && !prev._isVip
+      && prev._escDuty === 'escort' && travelOk);
+    if (!prevOk) {
+      if (prev && prev._escDuty === 'escort') prev._escDuty = null;
+      st._escortGuardIdx = -1;
+    }
+    /* 已有两名及以上护卫在光环内且博士不再缺护卫 → 护送职责交还，回阵型/防区 */
+    if (prevOk && !st._vipStallNoGuard && (st.guardsNear | 0) >= 2) {
+      prev._escDuty = null;
+      st._escortGuardIdx = -1;
+    }
+    if ((st._escortGuardIdx == null || st._escortGuardIdx < 0) && st._vipStallNoGuard) {
+      let best = null, bestSc = 1e9;
+      const guardMaxHp = cfg.guardHp != null ? cfg.guardHp : 100;
+      for (let i = 0; i < G.agents.length; i++) {
+        const g = G.agents[i];
+        if (!g || g === vip || g.alien || g._isVip || !g.alive || g.downed || g.detained) continue;
+        if ((g.stunT || 0) > 0) continue;
+        const d = Math.hypot(g.x - vip.x, g.y - vip.y);
+        if (d > range) continue;
+        const hMax = (g._extHpMax | 0) || guardMaxHp;
+        const hCur = g._extHp == null ? hMax : g._extHp;
+        const low = hCur < hMax * 0.999; /* 残血优先留在回血职责，不抢护送职责 */
+        const sc = d + (low ? range + 4 : 0);
+        if (sc < bestSc) { bestSc = sc; best = g; }
+      }
+      if (best) {
+        best._escDuty = 'escort';
+        st._escortGuardIdx = best.i;
+      }
+    }
   }
 
   global.SKModes.register('escort', {
@@ -1781,6 +1964,7 @@
         agents[i].mates = {};
         agents[i]._escNadeSlowT = 0;
         agents[i]._knockT = 0; agents[i]._knockVx = 0; agents[i]._knockVy = 0;
+        agents[i]._escDuty = null; agents[i]._auraHealT = 0; agents[i]._auraHealAcc = 0; agents[i]._auraHealTotal = 0;
         /* 2026-12-31：清空受袭还击线索/计时，避免跨局残留 */
         if (global.SKBotAlert && global.SKBotAlert.clear) global.SKBotAlert.clear(agents[i]);
         agents[i]._alertSeenSeq = null;
@@ -2037,6 +2221,8 @@
         botHoldT: { secbot: 0, medbot: 0 },
         guardsNear: 0,
         ambushNear: 0,
+        _vipStallNoGuard: false,
+        _escortGuardIdx: -1,
         grenades: [],
         nadeBlasts: [],
         firePools: [],
@@ -2060,7 +2246,7 @@
         const nadeMaxShown = cfg.ambushNadeMax != null ? cfg.ambushNadeMax : 2;
         const nadeRegenShown = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 4;
         if (!G.spectMode && G.me && G.me.alien) {
-          ctx.banner('护送博士 · 伏击方（4v11）：[1/2] 步枪/手枪 · [3/G] 手雷（每 ' + nadeRegenShown + 's 恢复 1 颗，上限 ' + nadeMaxShown + '）· 管道独立 25s 冷却、每人 1 次 [E] 破坏电源（熄灯 20s）；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 ADS 拦截 ' + adsR + ' 格手雷并还击 ' + adsShots + ' 发 ' + adsDmg + ' 伤点射！', 5.2);
+          ctx.banner('护送博士 · 伏击方（4v11）：[1/2] 步枪/手枪 · [3/G] 手雷（每 ' + nadeRegenShown + 's 恢复 1 颗，上限 ' + nadeMaxShown + '）· 管道独立 25s 冷却、每人 1 次 [E] 破坏电源（熄灯 20s）；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 ADS 拦截 ' + adsR + ' 米手雷并还击 ' + adsShots + ' 发 ' + adsDmg + ' 伤点射！', 5.2);
         } else {
           ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + vipHpShown + ' 血）：巡检全船 ' + Math.max(1, wps.length - 1) + ' 段航程返航；' + medNm + ' ' + healTotal + 's（前' + healP1 + 's+' + healP1Rate + '/s，后' + Math.max(0, healTotal - healP1) + 's+' + healP2Rate + '/s，共 +' + Math.round(healP1 * healP1Rate + Math.max(0, healTotal - healP1) * healP2Rate) + '）并获 ' + shieldHpShown + ' 等效治疗护盾（打穿即停治）；机器人博士临近后激活！', 5.2);
         }
@@ -2101,7 +2287,10 @@
 
       for (let i = 0; i < G.agents.length; i++) {
         const a = G.agents[i];
-        if (!a || a._isVip) continue;
+        if (!a) continue;
+        /* 全模式统一复活保护计时（含博士/护卫/伏击手，所有存活与待复活单位每帧递减） */
+        if ((a._extInvulnT || 0) > 0) a._extInvulnT = Math.max(0, a._extInvulnT - dt);
+        if (a._isVip) continue;
         if ((a._aiNadeCD || 0) > 0) a._aiNadeCD = Math.max(0, a._aiNadeCD - dt);
 
         if (!a.alive || a.downed) {
@@ -2152,6 +2341,7 @@
       }
 
       tickEscortThrowables(ctx, st, dt);
+      st._vipStallNoGuard = false;
 
       // VIP 护送推进判定
       const vip = getVip(G);
@@ -2162,7 +2352,6 @@
         return;
       }
 
-      if ((vip._extInvulnT || 0) > 0) vip._extInvulnT = Math.max(0, vip._extInvulnT - dt);
       /* 跨档护盾（替代旧 2s 无敌）：1000 点在 20 秒内均匀衰减（50 点/秒），归零即消失 */
       if ((vip._vipTierShieldHp || 0) > 0) {
         const _tsMax = vip._vipTierShieldMax || (cfg.vipTierCrossShieldHp != null ? cfg.vipTierCrossShieldHp : 1000);
@@ -2196,13 +2385,19 @@
       const auraScoreOn = !G.prepT && !G.paused && !G.over && !st.vipDead && auraScoreRate > 0;
       let guardsNear = 0;
       let ambushNear = 0;
+      const auraHealDelay = cfg.vipAuraHealDelaySec != null ? cfg.vipAuraHealDelaySec : 3.0;
+      const auraHealPerSec = cfg.vipAuraHealPerSec != null ? cfg.vipAuraHealPerSec : 10;
       for (let i = 0; i < G.agents.length; i++) {
         const a = G.agents[i];
         if (!a) continue;
         a._inVipAura = false;
-        if (!a.alive || a.downed || a.detained || a._isVip) continue;
+        if (!a.alive || a.downed || a.detained || a._isVip) {
+          a._auraHealT = 0; a._auraHealAcc = 0;
+          continue;
+        }
         // 伏击者呼吸回血（强化版）：连续 ambushRegenSec（默认 3s）未扣血即开始回复 ambushRegenAmt（默认 +30）滴血，每 3s 一跳
         if (a.alien) {
+          a._auraHealT = 0; a._auraHealAcc = 0;
           const hpCur = a._extHp | 0;
           const hpMax = (a._extHpMax | 0) || (cfg.ambushHp != null ? cfg.ambushHp : 100);
           const regenSec = cfg.ambushRegenSec != null ? cfg.ambushRegenSec : 3.0;
@@ -2215,11 +2410,17 @@
           if (hpCur > 0 && hpCur < hpMax) {
             a._escRegenT = (a._escRegenT != null ? a._escRegenT : regenSec) - dt;
             if (a._escRegenT <= 0) {
+              const _oldHpR = hpCur;
               a._extHp = Math.min(hpMax, hpCur + regenAmt);
               a._escLastHp = a._extHp;
               a._escRegenT = regenSec;
+              const _healGainR = Math.max(0, Math.round(a._extHp - _oldHpR));
+              if (_healGainR > 0) {
+                if (ctx.pushHealPopup) ctx.pushHealPopup(a, _healGainR, { instant: true, dur: 0.85 });
+                else if (ctx.pushDmgPopup) ctx.pushDmgPopup(a, '+' + _healGainR, { color: '#86EFAC', dur: 0.85 });
+              }
               if (!G.spectMode && a === G.me && ctx.toast) {
-                ctx.toast('呼吸回血 +' + regenAmt + '（' + a._extHp + '/' + hpMax + '）');
+                ctx.toast('呼吸回血 +' + _healGainR + '（' + a._extHp + '/' + hpMax + '）');
               }
             }
           } else {
@@ -2242,14 +2443,38 @@
                 ctx.addStat(a, pts, 'escortAura', pts);
               }
             }
+            /* 博士光环治疗：连续在光环内满 3 秒后，每秒回复 10 HP（仅护卫；离开光环重置连续计时） */
+            a._auraHealT = (a._auraHealT || 0) + dt;
+            if (auraHealPerSec > 0 && a._auraHealT >= auraHealDelay - 1e-6) {
+              const hpMaxH = (a._extHpMax | 0) || (cfg.guardHp != null ? cfg.guardHp : 100);
+              const hpCurH = a._extHp == null ? hpMaxH : a._extHp;
+              if (hpCurH < hpMaxH - 1e-6) {
+                a._auraHealAcc = (a._auraHealAcc || 0) + dt;
+                if (a._auraHealAcc >= 1 - 1e-9) {
+                  const ticks = Math.floor(a._auraHealAcc + 1e-9);
+                  a._auraHealAcc -= ticks;
+                  const healAmt = Math.min(hpMaxH - hpCurH, auraHealPerSec * ticks);
+                  a._extHp = hpCurH + healAmt;
+                  a._auraHealTotal = (a._auraHealTotal || 0) + healAmt;
+                  if (!G.simMode && !G.spectMode && healAmt > 0) {
+                    if (ctx.pushHealPopup) ctx.pushHealPopup(a, healAmt, { instant: true, dur: 0.75 });
+                    else if (ctx.pushDmgPopup) ctx.pushDmgPopup(a, '+' + Math.round(healAmt), { color: '#86EFAC', dur: 0.75 });
+                  }
+                }
+              } else {
+                a._auraHealAcc = 0;
+              }
+            }
           }
+        } else if (!a.alien) {
+          a._auraHealT = 0; a._auraHealAcc = 0;
         }
       }
       st.guardsNear = guardsNear;
       st.ambushNear = ambushNear;
 
-      /* 方案 B：博士 ADS 主动防御脉冲拦截手雷（4.5 格 / 基础 10s 冷却，二档 7s）+ 3 发 25 伤定向点射还击（三档 +3 发）
-         （彻底替换旧「圈内 ≥2 名伏击者触发 6.5 格全圆 8 发扫射」） */
+      /* 方案 B：博士 ADS 主动防御脉冲拦截手雷（4.5 米 / 基础 10s 冷却，二档 7s）+ 3 发 25 伤定向点射还击（三档 +3 发）
+         （彻底替换旧「圈内 ≥2 名伏击者触发 6.5 米全圆 8 发扫射」） */
       const vipTierNow = Math.max(1, Math.min(3, vip._vipTier | 0 || 1));
       const adsCD = (vipTierNow >= 2 && cfg.vipTier2AdsCD != null)
         ? cfg.vipTier2AdsCD
@@ -2513,12 +2738,15 @@
               st.medHealTickT = Math.max(0, st.medHealTickT - tickSec);
               const rateNow = (st.medHealElapsed <= p1Sec + 1e-6) ? p1Rate : p2Rate;
               const tickHeal = Math.max(1, Math.round(rateNow * tickSec));
+              const _hpPrevMed = vip._extHp | 0;
               const hRes = global.SKSanity && global.SKSanity.hpHeal
                 ? global.SKSanity.hpHeal(vip._extHp, tickHeal, fullHp)
                 : { hp: Math.min(fullHp, (vip._extHp | 0) + tickHeal), gained: Math.max(0, Math.min(fullHp, (vip._extHp | 0) + tickHeal) - (vip._extHp | 0)) };
               vip._extHp = hRes.hp;
               st.medHealLastHp = hRes.hp;
               st.medHealGained = (st.medHealGained | 0) + hRes.gained;
+              const _medGain = Math.max(0, (hRes.gained != null ? hRes.gained : ((vip._extHp | 0) - _hpPrevMed)));
+              if (_medGain > 0 && ctx.pushHealPopup) ctx.pushHealPopup(vip, _medGain, { winSec: 0.4 });
             }
             /* V4.3.3 分阶段血量：治疗回血升档时移除低档收益并重置跨档状态 */
             syncVipTier(G, vip);
@@ -2570,13 +2798,13 @@
               const cur = pts[Math.max(0, Math.min(pts.length - 1, st.inspectPtIdx | 0))];
               if (!vip.path || !vip.path.length || (vip._pathCD || 0) <= 0) {
                 vip._pathCD = 0.7;
-                const p = calcPath(ctx, vip.x, vip.y, cur[0], cur[1]);
-                vip.path = (p && p.length) ? p : [[cur[0], cur[1]]];
+                const p = vipPickPath(ctx, vip.x, vip.y, cur[0], cur[1]);
+                vip.path = (p && p.length) ? p : null;
               }
               st.vipMoving = true;
-              /* moveSpeed(vip) 已含 vipSpeedMul 与二档 +0.5 格/秒 / 三档韧性减速（见 game.js moveSpeed） */
+              /* moveSpeed(vip) 已含 vipSpeedMul 与二档 +0.5 米/秒 / 三档韧性减速（见 game.js moveSpeed） */
               const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * 0.72;
-              ctx.stepMove(vip, dt, spd);
+              vipAdvance(ctx, vip, dt, spd, cur[0], cur[1]);
             } else {
               st.vipMoving = false;
               vip.moving = false;
@@ -2598,15 +2826,31 @@
         } else {
           if (guardsNear > 0 && wp) {
             st.vipMoving = true;
-            if (!vip.path || !vip.path.length || vip._wpTargetIdx !== wpIdx || (vip._pathCD || 0) <= 0) {
+            const _wpChanged = vip._wpTargetIdx !== wpIdx;
+            if (_wpChanged) { st._vipStuckT = 0; st._vipRecoverN = 0; }
+            if (!vip.path || !vip.path.length || _wpChanged || (vip._pathCD || 0) <= 0) {
               vip._wpTargetIdx = wpIdx;
               vip._pathCD = 0.65;
-              const p = calcPath(ctx, vip.x, vip.y, wp.x, wp.y);
-              vip.path = (p && p.length) ? p : [[wp.x, wp.y]];
+              const p = vipPickPath(ctx, vip.x, vip.y, wp.x, wp.y);
+              vip.path = (p && p.length) ? p : null;
             }
-            /* moveSpeed(vip) 已含 vipSpeedMul 与二档 +0.5 格/秒 / 三档韧性减速（见 game.js moveSpeed） */
+            /* moveSpeed(vip) 已含 vipSpeedMul 与二档 +0.5 米/秒 / 三档韧性减速（见 game.js moveSpeed） */
             const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5);
-            if (ctx.stepMove) ctx.stepMove(vip, dt, spd);
+            const _vx0 = vip.x, _vy0 = vip.y;
+            if (ctx.stepMove) vipAdvance(ctx, vip, dt, spd, wp.x, wp.y);
+            /* 路线卡死看门狗：等自动门（_doorWaitT）不算卡死；连续 0.75s 几乎无位移才触发脱困 */
+            const _waitDoor = (vip._doorWaitT || 0) > 0.02;
+            const _mvD = Math.hypot(vip.x - _vx0, vip.y - _vy0);
+            if (_waitDoor || _mvD > 0.2 * dt * Math.max(1, spd)) {
+              st._vipStuckT = 0;
+            } else {
+              st._vipStuckT = (st._vipStuckT || 0) + dt;
+              if (st._vipStuckT >= 0.75) {
+                st._vipStuckT = 0;
+                if (st.tel && st.tel.vip) st.tel.vip.stuckRecover = (st.tel.vip.stuckRecover || 0) + 1;
+                vipRecoverStuck(ctx, G, vip, wp, wpIdx, wps, st);
+              }
+            }
           } else {
             st.vipMoving = false;
             vip.moving = false;
@@ -2695,10 +2939,15 @@
               }
             }
           }
+          /* 行进阶段因光环内没有护卫而停滞（含在上一舱防区姿态中博士试图离开的情形） */
+          st._vipStallNoGuard = !!(guardsNear <= 0 && wp && !st.vipArrived && !((st.inspectT || 0) > 0) && !st.medHealing);
         }
       } else {
         st.vipMoving = false;
       }
+
+      /* 博士停滞时指派「护送职责」：仅一名近处健康护卫切换职责进入光环带路（优先级高于阵型/防区） */
+      updateVipEscortDuty(ctx, G, vip, st, cfg);
 
       /* 巡检进度只增不减：路径中心/绕圈/短暂滑步都不回退 */
       st.vipProg = Math.max(st.vipProg || 0, computeVipProg(vip, st));
@@ -2768,18 +3017,25 @@
         const bestEnemy = scan.tgt;
         const bestDist = scan.dist;
 
-        /* ---- 1. 高优先级躲避手雷：落点/当前位置 ≤ nadeDodgeRadius 格时，沿反方向撤出 3.2~4.0 格 ---- */
+        /* ---- 1. 高优先级躲避手雷：落点/当前位置 ≤ nadeDodgeRadius 格时，沿反方向撤出 3.2~4.0 米 ---- */
         const nadeDodgeR = gp.nadeDodgeRadius != null ? gp.nadeDodgeRadius : 2.8;
         const threatNade = findGuardNadeThreat(G, a, nadeDodgeR);
         if (threatNade) {
           const dMin = gp.nadeDodgeDistMin != null ? gp.nadeDodgeDistMin : 3.2;
           const dMax = gp.nadeDodgeDistMax != null ? gp.nadeDodgeDistMax : 4.0;
           a._nadeDodgeT = 1.0;
-          a._nadeDodgeRecalcT = (a._nadeDodgeRecalcT || 0) - dStep;
-          if (!a._nadeDodgePt || a._nadeDodgeRecalcT <= 0 || a._nadeDodgeForG !== threatNade.g) {
-            a._nadeDodgeRecalcT = 0.25;
-            a._nadeDodgeForG = threatNade.g;
-            const gx = threatNade.x, gy = threatNade.y;
+          /* 避雷落点防抖（2026-12-31）：同一颗雷只选一次落点，抵达/落点失效/换雷才重选，不再 0.25s 随机换向抖动 */
+          {
+            a._nadeDodgeRecalcT = 0;
+            if (a._nadeDodgePt && a._nadeDodgeForG === threatNade.g) {
+              const _ndOk = (!ctx.free || ctx.free(a._nadeDodgePt[0], a._nadeDodgePt[1])) &&
+                Math.hypot(a._nadeDodgePt[0] - threatNade.x, a._nadeDodgePt[1] - threatNade.y) >= dMin - 0.35;
+              if (_ndOk) { /* 保持当前落点 */ }
+              else a._nadeDodgePt = null;
+            }
+            if (!a._nadeDodgePt) {
+              a._nadeDodgeForG = threatNade.g;
+              const gx = threatNade.x, gy = threatNade.y;
             const away = Math.atan2(a.y - gy, a.x - gx);
             const wantD = dMin + Math.random() * Math.max(0, dMax - dMin);
             let pick = pickEscapePoint(ctx, a, away, wantD, [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1]);
@@ -2789,7 +3045,8 @@
               const nf = ctx.nearestFree ? ctx.nearestFree(fx, fy) : null;
               if (nf && Math.hypot(nf[0] - gx, nf[1] - gy) >= dMin - 0.2) pick = nf;
             }
-            a._nadeDodgePt = pick;
+              a._nadeDodgePt = pick;
+            }
           }
           const dp = a._nadeDodgePt;
           if (dp && Math.hypot(dp[0] - a.x, dp[1] - a.y) > 0.35) {
@@ -2821,6 +3078,35 @@
         }
         const ws = wsInit;
 
+        /* ---- 1.45 职责切换（2026-12-31）：残血护卫进光环回血 / 博士停滞时护送职责（优先级高于阵型/防区） ---- */
+        const hpMaxGD = (a._extHpMax | 0) || (cfg.guardHp != null ? cfg.guardHp : 100);
+        const hpCurGD = a._extHp == null ? hpMaxGD : a._extHp;
+        const lowHpGD = hpCurGD <= hpMaxGD * (cfg.guardHealHpFrac != null ? cfg.guardHealHpFrac : 0.5) + 1e-6;
+        const fullHpGD = hpCurGD >= hpMaxGD - 0.5;
+        const healSeekR = cfg.guardHealSeekRange != null ? cfg.guardHealSeekRange : 10.0;
+        const dVipDuty = (vip && vip.alive && !vip.downed) ? Math.hypot(vip.x - a.x, vip.y - a.y) : 1e9;
+        if (a._escDuty === 'heal') {
+          if (fullHpGD || !vip || !vip.alive || vip.downed || dVipDuty > healSeekR * 1.6) a._escDuty = null;
+        } else if (lowHpGD && dVipDuty <= healSeekR && vip && vip.alive && !vip.downed) {
+          a._escDuty = 'heal';
+        }
+        if ((a._escDuty === 'heal' || a._escDuty === 'escort') && vip && vip.alive && !vip.downed) {
+          const followR = a._escDuty === 'escort' ? 1.5 : 1.9;
+          if (dVipDuty > followR) {
+            moveAiTo(ctx, a, vip.x, vip.y, dStep, 0.3);
+          } else if (bestEnemy && bestDist <= bestDistCap && B && B.combatFootwork) {
+            /* 贴身随行/回血时若接敌：围绕博士小半径稳定横移射击 */
+            B.combatFootwork(ctx, a, bestEnemy, bestDist, dStep, {
+              anchor: { x: vip.x, y: vip.y, maxR: followR - 0.1 }, radius: 0.45, prefMin: 2.5, prefMax: 6.0
+            });
+          } else {
+            a.path = null;
+            a.moving = false;
+          }
+          if (bestEnemy && bestDist <= bestDistCap) aiBurstFire(ctx, a, bestEnemy, bestDist, gp, bestDistCap);
+          return true;
+        }
+
         /* ---- 1.5 受袭还击（2026-12-31）：线索 → 反应延迟 → 追兵推进/留队扫掠 → 真视野看见后还击 ----
            线索只提供带误差方位（SKBotAlert），精确开火仍走 findNearestEnemy（observerVisionAt）+ aiBurstFire；
            盲射压制只由追兵、线索新鲜时触发（大散布、耗弹、限频）。 */
@@ -2841,8 +3127,10 @@
           if (bp) {
             a._slotCD = Math.max(0, (a._slotCD || 0) - dStep);
             const peers = collectAliveGuards(G);
-            if (!a._preemptSpot || a._slotCD <= 0) {
-              a._slotCD = gp.slotRefreshSec != null ? gp.slotRefreshSec : 0.35;
+            const _preAtSpot = !!(a._preemptSpot && Math.hypot(a._preemptSpot[0] - a.x, a._preemptSpot[1] - a.y) <= 0.9);
+            if (!a._preemptSpot || a._preemptFor !== a._preemptBot || (a._slotCD <= 0 && _preAtSpot)) {
+              a._slotCD = 1.4;
+              a._preemptFor = a._preemptBot;
               const ringPts = [
                 [bp.x + 2.2, bp.y], [bp.x - 2.2, bp.y],
                 [bp.x, bp.y + 2.2], [bp.x, bp.y - 2.2],
@@ -2867,8 +3155,12 @@
               a._preemptSpot = pick || [bp.x, bp.y];
             }
             const dSpot = Math.hypot(a._preemptSpot[0] - a.x, a._preemptSpot[1] - a.y);
-            if (dSpot > 0.9) {
+            if (dSpot > 2.1) {
               moveAiTo(ctx, a, a._preemptSpot[0], a._preemptSpot[1], dStep, 0.45);
+            } else if (bestEnemy && bestDist <= bestDistCap && B && B.combatFootwork) {
+              B.combatFootwork(ctx, a, bestEnemy, bestDist, dStep, {
+                anchor: { x: a._preemptSpot[0], y: a._preemptSpot[1], maxR: 1.7 }, radius: 0.8, prefMin: 3.2, prefMax: 6.8
+              });
             } else {
               a.path = null;
               a.moving = false;
@@ -2880,13 +3172,16 @@
           a._preemptBot = null;
         }
 
-        /* ---- 3. 空匣换弹后撤：_rifleReloadT > 0 且距离最近可见伏击者 <8 格时，向博士后侧/远离敌方后撤 1.5~2.5 格 ---- */
+        /* ---- 3. 空匣换弹后撤：_rifleReloadT > 0 且距离最近可见伏击者 <8 米时，向博士后侧/远离敌方后撤 1.5~2.5 米 ---- */
         const reloadingNow = (a._rifleReloadT || 0) > 0 || !!(ws && ws.reloading && ws.slot === 1);
         const relThreatD = gp.reloadRetreatEnemyDist != null ? gp.reloadRetreatEnemyDist : 8.0;
         if (reloadingNow && bestEnemy && bestDist < relThreatD) {
           a._reloadRetreatCD = (a._reloadRetreatCD || 0) - dStep;
-          if (!a._reloadRetreatPt || a._reloadRetreatCD <= 0) {
-            a._reloadRetreatCD = 0.35;
+          const _rrOk = !!(a._reloadRetreatPt && (!ctx.free || ctx.free(a._reloadRetreatPt[0], a._reloadRetreatPt[1])));
+          const _rrMoved = !a._reloadRetreatFor || Math.hypot(bestEnemy.x - a._reloadRetreatFor[0], bestEnemy.y - a._reloadRetreatFor[1]) > 2.0;
+          if (!a._reloadRetreatPt || !_rrOk || (a._reloadRetreatCD <= 0 && _rrMoved)) {
+            a._reloadRetreatCD = 0.9;
+            a._reloadRetreatFor = [bestEnemy.x, bestEnemy.y];
             const rMin = gp.reloadRetreatMin != null ? gp.reloadRetreatMin : 1.5;
             const rMax = gp.reloadRetreatMax != null ? gp.reloadRetreatMax : 2.5;
             const awayAng = Math.atan2(a.y - bestEnemy.y, a.x - bestEnemy.x);
@@ -2903,6 +3198,8 @@
           const rp = a._reloadRetreatPt;
           if (rp && Math.hypot(rp[0] - a.x, rp[1] - a.y) > 0.3) {
             moveAiTo(ctx, a, rp[0], rp[1], dStep, 0.3);
+          } else if (ws && ws.slot === 2 && ws.canFire && bestEnemy && B && B.combatFootwork) {
+            B.combatFootwork(ctx, a, bestEnemy, bestDist, dStep, { prefMin: 3.2, prefMax: 6.5 });
           } else {
             a.path = null; a.moving = false;
           }
@@ -2961,7 +3258,7 @@
             const threatD = escortThreatInfo(ctx, G, vip, st, a, fallbackThreat);
             const sig = (vipRoomNow || '-') + '|' + guardPeers.length + '|' + Math.round(vip.x / 1.2) + ',' + Math.round(vip.y / 1.2) + '|' + Math.round(threatD.ang * 1.6);
             const nowT = (G.t != null ? G.t : 0);
-            if (st._defSig !== sig || st._defTickAt == null || Math.abs(nowT - st._defTickAt) > 0.55) {
+            if (st._defSig !== sig || st._defTickAt == null || Math.abs(nowT - st._defTickAt) > 1.0) {
               st._defSig = sig;
               st._defTickAt = nowT;
               assignGuardDefenseSlots(ctx, G, vip, gp, guardPeers, threatD, vipRoomNow);
@@ -2969,8 +3266,13 @@
             const dsp = a._defSpot;
             if (dsp) {
               const dSlotD = Math.hypot(dsp[0] - a.x, dsp[1] - a.y);
-              if (dSlotD > 0.75) {
+              if (dSlotD > 1.7) {
                 moveAiTo(ctx, a, dsp[0], dsp[1], dStep, 0.4);
+              } else if (bestEnemy && bestDist <= bestDistCap && B && B.combatFootwork) {
+                /* 防区到位接敌：围绕防区点稳定横移射击，不原地站桩 */
+                B.combatFootwork(ctx, a, bestEnemy, bestDist, dStep, {
+                  anchor: { x: dsp[0], y: dsp[1], maxR: 1.4 }, radius: 0.75, prefMin: 3.2, prefMax: 6.8
+                });
               } else {
                 a.path = null;
                 a.moving = false;
@@ -2981,8 +3283,15 @@
           st._defSig = null; st._defTickAt = null;
           a._defSpot = null;
 
-          if (!a._slotPt || a._slotCD <= 0 || doorBlockedNow) {
-            a._slotCD = gp.slotRefreshSec != null ? gp.slotRefreshSec : 0.35;
+          /* 阵型槽位防抖（2026-12-31）：在途/已在位不每帧重算槽位；只有没点位、被门堵、
+             博士移动超过 1.35 米、槽位越出光环或警戒/阵型切换、或到点后周期微调才重选 */
+          const _slotNowD = a._slotPt ? Math.hypot(a._slotPt[0] - a.x, a._slotPt[1] - a.y) : 1e9;
+          const _slotOut = !a._slotPt || Math.hypot(a._slotPt[0] - vip.x, a._slotPt[1] - vip.y) > auraR * 0.95;
+          const _vipMovedSlot = !a._slotFor || Math.hypot(vip.x - a._slotFor[0], vip.y - a._slotFor[1]) > 1.35;
+          if (!a._slotPt || doorBlockedNow || _slotOut || _vipMovedSlot || a._slotAlert !== stAlert || (a._slotCD <= 0 && _slotNowD > 1.25)) {
+            a._slotCD = 1.5 + Math.random() * 0.35;
+            a._slotFor = [vip.x, vip.y];
+            a._slotAlert = stAlert;
             const wps = st.wps || [];
             const nextWp = wps[Math.max(0, Math.min(wps.length - 1, st.wpIdx | 0))];
 
@@ -3024,7 +3333,13 @@
                 ];
             const slot = formation[roleIdx % formation.length];
             const baseAng = fwdAng + slot.angOff;
-            const baseDist = stAlert ? slot.dist : Math.min(auraR * 0.90, slot.dist);
+            /* 满血护卫偏外侧值守（让出内圈给残血回血护卫），非满血保持内圈站位 */
+            const _fmGD = (a._extHpMax | 0) || (cfg.guardHp != null ? cfg.guardHp : 100);
+            const _fcGD = a._extHp == null ? _fmGD : a._extHp;
+            const fullNowGD = _fcGD >= _fmGD - 0.5;
+            const baseDist = stAlert
+              ? (fullNowGD ? Math.min(auraR - 0.25, slot.dist + 0.7) : slot.dist)
+              : (fullNowGD ? Math.min(auraR - 0.30, slot.dist + 0.85) : Math.min(auraR * 0.90, slot.dist));
 
             const candidates = [];
             if (doorBlockedNow && nearDoorObj) {
@@ -3083,6 +3398,11 @@
 
           if (doorBlockedNow || nearDoorNow || crowdedNow || !inAura || dSlot > 1.5) {
             moveAiTo(ctx, a, pt[0], pt[1], dStep, 0.45);
+          } else if (bestEnemy && bestDist <= bestDistCap && B && B.combatFootwork) {
+            /* 已在阵型位且接敌：围绕站位点稳定横移射击，不原地站桩 */
+            B.combatFootwork(ctx, a, bestEnemy, bestDist, dStep, {
+              anchor: { x: pt[0], y: pt[1], maxR: 1.0 }, radius: 0.65, prefMin: 3.2, prefMax: 6.8
+            });
           } else {
             a.path = null;
             a.moving = false;
@@ -3091,7 +3411,7 @@
         return true;
       }
 
-      /* ================= 伏击方 AI：中远距游击（6.5~12 格） + 残血回血拉扯 + 手雷破盾/逼位 ================= */
+      /* ================= 伏击方 AI：中远距游击（6.5~12 米） + 残血回血拉扯 + 手雷破盾/逼位 ================= */
       const ap = B ? B.profile('escort', 'ambush') : {};
       const inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
       const fireRange = inDark
@@ -3140,9 +3460,14 @@
           return true;
         }
         a._aiRetreatRecalcT = (a._aiRetreatRecalcT || 0) - dStep;
-        if (!a._aiRetreatPt || a._aiRetreatRecalcT <= 0) {
-          a._aiRetreatRecalcT = 0.4;
+        /* 后撤落点防抖：同一威胁只选一次，抵达/落点失效/威胁移动超过 2.2 米才重选 */
+        const _retOk = !!(a._aiRetreatPt && (!ctx.free || ctx.free(a._aiRetreatPt[0], a._aiRetreatPt[1])) &&
+          (!threat || Math.hypot(a._aiRetreatPt[0] - threat.x, a._aiRetreatPt[1] - threat.y) >= safeDist * 0.8));
+        const _thMoved = !!(threat && a._aiRetreatFor && Math.hypot(threat.x - a._aiRetreatFor[0], threat.y - a._aiRetreatFor[1]) > 2.2);
+        if (!a._aiRetreatPt || !_retOk || (a._aiRetreatRecalcT <= 0 && _thMoved)) {
+          a._aiRetreatRecalcT = 0.9;
           a._aiRetreatPt = threat ? pickRetreatEscapePoint(ctx, G, a, threat, safeDist) : null;
+          a._aiRetreatFor = threat ? [threat.x, threat.y] : null;
         }
         const rp = a._aiRetreatPt;
         if (rp && Math.hypot(rp[0] - a.x, rp[1] - a.y) > 0.4) {
@@ -3155,7 +3480,7 @@
 
       /* ---- 1.5 开局仓库机动堵截（wpIdx <= 1）：不再在仓库正中呆站，改为
          · 博士未进仓库：按角色分侧翼占仓库内掩体/射界位并盯住南入口，待机定时换位；
-         · 博士进仓库：随博士位置动态刷新堵截点（5.2~11 格），有视线即短点射+手雷，
+         · 博士进仓库：随博士位置动态刷新堵截点（5.2~11 米），有视线即短点射+手雷，
            被压近则仓库内拉扯换位，打完一轮/无视线即换下一掩体位。 ---- */
       if ((st.wpIdx | 0) <= 1) {
         const whRm = (ctx.roomById ? ctx.roomById('warehouse') : null) || (ctx.M && ctx.M.rooms ? ctx.M.rooms.find(function (r) { return r.id === 'warehouse'; }) : null);
@@ -3169,18 +3494,20 @@
         const vipInWh = !!(vip && vip.alive && !vip.downed && ctx.roomIdAt && ctx.roomIdAt(vip.x, vip.y) === 'warehouse');
         const movedFocus = !!(vip && a._whForVip && Math.hypot(vip.x - a._whForVip[0], vip.y - a._whForVip[1]) > 2.2);
         const switchNow = !!a._whSwitch;
-        if (!a._whSpot || a._whCD <= 0 || movedFocus || a._whRoomWas !== vipInWh || switchNow) {
+        const _atWhSpot = !!(a._whSpot && Math.hypot(a._whSpot[0] - a.x, a._whSpot[1] - a.y) <= 0.9);
+        /* 仓库堵截点防抖：在途期间不重选，只有到点后才按冷却换位（或博士位移 >2.2m / 进出仓库 / 被压近换位） */
+        if (!a._whSpot || (_atWhSpot && a._whCD <= 0) || movedFocus || a._whRoomWas !== vipInWh || switchNow) {
           const ns = pickAmbushWhSpot(ctx, G, a, vip, st, cfg, ap, roleIdx, ambAlive.length, a._whSpot, switchNow);
           if (ns) {
             a._whPrev = a._whSpot;
             a._whSpot = ns;
             a._whForVip = vip ? [vip.x, vip.y] : null;
             a._whRoomWas = vipInWh;
-            a._whCD = ap.whRefreshSec != null ? ap.whRefreshSec : 0.9;
+            a._whCD = 1.6 + Math.random() * 0.4;
             a._whSwitch = false;
           } else if (switchNow) {
             a._whSwitch = false;
-            a._whCD = 0.4;
+            a._whCD = 0.5;
           }
         }
         const scanA = B ? B.findNearestEnemy(ctx, a, fireRange, function (h) { return !h.alien; }) : { tgt: null, dist: 1e9 };
@@ -3207,11 +3534,18 @@
           a._whSwitch = true;
           return true;
         }
-        if (spotA && dSpotA > 0.85) {
+        if (spotA && dSpotA > 2.1) {
           moveAiTo(ctx, a, spotA[0], spotA[1], dStep, 0.45);
           a._whStillT = 0;
         } else {
-          a.path = null; a.moving = false;
+          /* 已到仓库堵截位：接敌时围绕点位稳定横移射击（不停在原地对枪） */
+          if (spotA && tgtA && B && B.combatFootwork) {
+            B.combatFootwork(ctx, a, tgtA, dTgtA, dStep, {
+              anchor: { x: spotA[0], y: spotA[1], maxR: 1.8 }, radius: 0.85, prefMin: whMin, prefMax: Math.max(whMin + 5.5, 11.0)
+            });
+          } else {
+            a.path = null; a.moving = false;
+          }
           a._whStillT = (a._whStillT || 0) + dStep;
           const holdLim = tgtA ? (ap.whHoldSec != null ? ap.whHoldSec : 2.8) : (ap.whWaitHoldSec != null ? ap.whWaitHoldSec : 1.6);
           if (a._whStillT >= holdLim) {
@@ -3223,7 +3557,7 @@
         return true;
       }
 
-      /* ---- 2. 抢拆机器人分支（远程化：6.5~11.0 格步枪点射；<5.0 格护卫拦截先拉扯自卫；必要时补手雷） ---- */
+      /* ---- 2. 抢拆机器人分支（远程化：6.5~11.0 米步枪点射；<5.0 米护卫拦截先拉扯自卫；必要时补手雷） ---- */
       if (a._preemptBot && isPreemptWindow(ctx, G, vip, a._preemptBot)) {
         const bp = ctx.botPos ? ctx.botPos(a._preemptBot) : null;
         if (bp) {
@@ -3255,19 +3589,19 @@
               }
             }
             aiBurstFireBot(ctx, a, a._preemptBot, bp, dBot, ap, botMax);
-            a.path = null;
-            a.moving = false;
+            if (B && B.combatFootwork) B.combatFootwork(ctx, a, bp, dBot, dStep, { prefMin: botMin, prefMax: botMax });
+            else { a.path = null; a.moving = false; }
             return true;
           }
           if (dBot < botMin) {
-            /* 贴得过近：后退到中远距射界 6.5~11.0 格 */
+            /* 贴得过近：后退到中远距射界 6.5~11.0 米 */
             const awayB = Math.atan2(a.y - bp.y, a.x - bp.x);
             const rp = pickEscapePoint(ctx, a, awayB, Math.max(2.2, botMin - dBot + 1.5), [0, 0.5, -0.5, 1.0, -1.0]);
             if (rp) moveAiTo(ctx, a, rp[0], rp[1], dStep, 0.35);
             aiBurstFireBot(ctx, a, a._preemptBot, bp, dBot, ap, botMax);
             return true;
           }
-          /* 拆机器人不主动跳管近身，保持 6.5~11.0 格远程推进 */
+          /* 拆机器人不主动跳管近身，保持 6.5~11.0 米远程推进 */
           moveAiTo(ctx, a, bp.x, bp.y, dStep, 0.55);
           return true;
         }
@@ -3296,7 +3630,7 @@
         }
       }
 
-      /* ---- 4. 选取袭击目标：优先博士；护卫贴身威胁 <4.5 格或挡线时优先还击护卫 ---- */
+      /* ---- 4. 选取袭击目标：优先博士；护卫贴身威胁 <4.5 米或挡线时优先还击护卫 ---- */
       let nearGuard = null;
       let nearGuardD = 1e9;
       for (let i = 0; i < G.agents.length; i++) {
@@ -3316,8 +3650,15 @@
           atkTgt = nearGuard;
         }
       }
+      /* 目标粘滞（2026-12-31）：在威胁距离阈值附近加 0.7~0.9 米滞回，避免护卫擦边时目标每帧在博士/护卫间抖动 */
+      if (a._ambTgt && a._ambTgt.alive && !a._ambTgt.downed && !a._ambTgt.detained && a._ambTgt !== atkTgt && nearGuard) {
+        const _swD = ap.guardSwitchDist != null ? ap.guardSwitchDist : 4.5;
+        if (a._ambTgt === vip) { if (nearGuardD > _swD - 0.9) atkTgt = vip; }
+        else if (nearGuardD < _swD + 0.7) atkTgt = a._ambTgt;
+      }
+      if (atkTgt) a._ambTgt = atkTgt;
 
-      /* ---- 5. 中远距拉扯走位 + 短点射 + 手雷策略（彻底删除贴脸 1.05 格寻路） ---- */
+      /* ---- 5. 中远距拉扯走位 + 短点射 + 手雷策略（彻底删除贴脸 1.05 米寻路） ---- */
       if (atkTgt) {
         const dTgt = Math.hypot(atkTgt.x - a.x, atkTgt.y - a.y);
         const hasLos = (!ctx.losNow || ctx.losNow(a.x, a.y, atkTgt.x, atkTgt.y)) &&
@@ -3338,19 +3679,24 @@
         const retD = ap.retreatDist != null ? ap.retreatDist : 5.5;
 
         if (dTgt < retD) {
-          /* 被护卫/目标压进 5.5 格：主动向反方向拉扯后撤 */
+          /* 被护卫/目标压进 5.5 米：主动向反方向拉扯后撤 */
           const away = Math.atan2(a.y - atkTgt.y, a.x - atkTgt.x);
           const rp = pickEscapePoint(ctx, a, away, Math.max(2.2, retD - dTgt + 2.2), [0, 0.5, -0.5, 1.0, -1.0]);
           if (rp) moveAiTo(ctx, a, rp[0], rp[1], dStep, 0.35);
           else { a.path = null; a.moving = false; }
         } else if (!hasLos || dTgt > advD) {
-          /* 距离 >12.5 格或无视线：正常推进 / 掩体绕行 */
+          /* 距离 >12.5 米或无视线：正常推进 / 掩体绕行 */
           moveAiTo(ctx, a, atkTgt.x, atkTgt.y, dStep, 0.55);
         } else {
-          /* 处于 5.5~12.5 格射界内：scoreSpot 选 6.5~12.0 格射界点，停步或横向微调 */
+          /* 处于 5.5~12.5 米射界内：scoreSpot 选 6.5~12.0 米射界点，停步或横向微调 */
           a._ambSlotCD = Math.max(0, (a._ambSlotCD || 0) - dStep);
-          if (!a._ambSlotPt || a._ambSlotCD <= 0 || a._ambSlotFor !== atkTgt) {
-            a._ambSlotCD = 0.45;
+          /* 射界落点防抖（2026-12-31）：在途期间不每 0.45s 重选，只有无点位/落点失效/目标更换/
+             站桩计时触发换位才重选，避免折返徘徊 */
+          const _ambSlotBad = !a._ambSlotPt ||
+            (ctx.free && !ctx.free(a._ambSlotPt[0], a._ambSlotPt[1])) ||
+            Math.hypot(a._ambSlotPt[0] - atkTgt.x, a._ambSlotPt[1] - atkTgt.y) > (ap.prefRangeMax != null ? ap.prefRangeMax : 12.0) + 2.5;
+          if (_ambSlotBad || a._ambSlotFor !== atkTgt) {
+            a._ambSlotCD = 0.6;
             a._ambSlotFor = atkTgt;
             const sp = aiAmbushPickSpot(ctx, G, a, atkTgt, ap);
             if (sp) a._ambSlotPt = sp;
@@ -3358,13 +3704,22 @@
           const pt = a._ambSlotPt;
           if (pt) {
             const dSpot = Math.hypot(pt[0] - a.x, pt[1] - a.y);
-            if (dSpot > 1.1) {
+            if (dSpot > 2.15) {
               moveAiTo(ctx, a, pt[0], pt[1], dStep, 0.45);
               a._ambStandT = 0;
             } else {
-              a.path = null;
-              a.moving = false;
-              /* 2026-12-31：射界内站桩超时则换侧翼掩体位（避免固定点对枪僵住） */
+              /* 射界内到达落点：保持围绕点位稳定横移射击（不再原地站桩） */
+              if (B && B.combatFootwork) {
+                B.combatFootwork(ctx, a, atkTgt, dTgt, dStep, {
+                  anchor: { x: pt[0], y: pt[1], maxR: 1.85 }, radius: 0.9,
+                  prefMin: ap.prefRangeMin != null ? ap.prefRangeMin : 6.5,
+                  prefMax: ap.prefRangeMax != null ? ap.prefRangeMax : 12.0
+                });
+              } else {
+                a.path = null;
+                a.moving = false;
+              }
+              /* 2026-12-31：射界内停留超时则换侧翼掩体位（避免固定点对枪僵住） */
               a._ambStandT = (a._ambStandT || 0) + dStep;
               const standLim = ap.standRepositionSec != null ? ap.standRepositionSec : 2.6;
               if (a._ambStandT >= standLim) {
@@ -3510,7 +3865,7 @@
           + ' · ' + statusText,
         tip: !G.spectMode && G.me
           ? (G.me.alien
-            ? '伏击方：[1/2] 步枪/手枪（右键 ADS）· [3/G] 手雷（5s 回 1 颗·上限 2·小心博士 4.5 格 ADS 拦截，抓 ADS 冷却补雷：一档 10s / 二档起 7s）· [E] 管道(25s)/断电 · 3 秒不扣血即开始回血（每 3s +30）'
+            ? '伏击方：[1/2] 步枪/手枪（右键 ADS）· [3/G] 手雷（5s 回 1 颗·上限 2·小心博士 4.5 米 ADS 拦截，抓 ADS 冷却补雷：一档 10s / 二档起 7s）· [E] 管道(25s)/断电 · 3 秒不扣血即开始回血（每 3s +30）'
             : '护卫方：护送博士走完环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程 · [1/2] 步枪/手枪（右键 ADS）· [E] 交互 · 贴身光环推进得分 · 医疗间回血 10s 挂治疗护盾（打穿即停治）')
           : '护送博士完成全船环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程并安全返航 · 双方步枪/手枪无刀无商店无尸体交互',
         downedTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生',
@@ -4013,7 +4368,7 @@
               const refY = _meRef ? (_meRef._py != null ? (_meRef._py + (_meRef.y - _meRef._py) * _alpha) : _meRef.y) : vry;
               const distTiles = Math.round(Math.hypot(vrx - refX, vry - refY));
               const curRoom = roomNameAtPos(rc.M, rc.roomNameById, vip.x, vip.y);
-              const pillTxt = '★ 博士 · ' + curRoom + ' ' + distTiles + '格';
+              const pillTxt = '★ 博士 · ' + curRoom + ' ' + distTiles + '米';
 
               ctx.font = '700 11.5px system-ui';
               const tw = ctx.measureText(pillTxt).width + 18;

@@ -430,7 +430,7 @@
       a.med = cfg.medStart != null ? cfg.medStart : 1;
       a._respawnT = 0;
       a._bulletRegenT = 0;
-      a._extInvulnT = 1.5;
+      a._extInvulnT = (SKSanity && SKSanity.RESPAWN_PROTECT_SEC != null) ? SKSanity.RESPAWN_PROTECT_SEC : 1.0;
       a._aiFireCD = 0;
       a._hpPrev = crewHp;
       a._hpTrail = crewHp;
@@ -489,12 +489,19 @@
       // 异变医师：脱战 3 秒后固定 0.25s 整数 tick 回血（杜绝浮点尾数）
       if (m.regenPerSec > 0 && m.hp < m.hpMax && (st.elapsed - (m.lastHitAt || -99)) > 3.0) {
         m.regenTickT = (m.regenTickT || 0) + dt;
+        let _regenGainM = 0;
         while (m.regenTickT >= 0.25 - 1e-6) {
           m.regenTickT = Math.max(0, m.regenTickT - 0.25);
           const stepH = Math.max(1, Math.round(m.regenPerSec * 0.25));
+          const _hpPrevMob = m.hp;
           m.hp = (global.SKSanity && global.SKSanity.hpHeal)
             ? global.SKSanity.hpHeal(m.hp, stepH, m.hpMax).hp
             : Math.min(m.hpMax, m.hp + stepH);
+          _regenGainM += Math.max(0, m.hp - _hpPrevMob);
+        }
+        if (_regenGainM > 0) {
+          if (ctx.pushHealPopup) ctx.pushHealPopup(m, _regenGainM, { winSec: 0.5 });
+          else if (ctx.pushDmgPopup) ctx.pushDmgPopup(m, '+' + Math.round(_regenGainM), { color: '#86EFAC', dur: 0.75 });
         }
       } else {
         m.regenTickT = 0;
@@ -520,7 +527,7 @@
           damageCrewByMob(ctx, m, target, m.tier === 'boss' ? 2 : 1, ang);
           m.meleeCD = 1.4;
         }
-        // 距离过远时逼近，但限制在驻守房间周边 10 格内
+        // 距离过远时逼近，但限制在驻守房间周边 10 米内
         const distHome = Math.hypot(m.x - m.homeX, m.y - m.homeY);
         if (bestD > Math.max(2.2, m.radius + 1.4) && distHome < (m.tier === 'boss' ? 11.5 : 8.5)) {
           moveMobStep(ctx, m, target.x, target.y, m.speed, dt);
@@ -578,7 +585,7 @@
           } else {
             a.bullet = cfg.bulletMax != null ? cfg.bulletMax : 3;
           }
-          a._extInvulnT = 1.6;
+          a._extInvulnT = (SKSanity && SKSanity.RESPAWN_PROTECT_SEC != null) ? SKSanity.RESPAWN_PROTECT_SEC : 1.0;
         }
       }
     }
@@ -722,6 +729,9 @@
       const dx = a.x - m.x, dy = a.y - m.y;
       const len = Math.max(0.01, Math.hypot(dx, dy));
       aiWalkTo(ctx, a, a.x + (dx / len) * 2.5, a.y + (dy / len) * 2.5, 2.9, dt);
+    } else if (B && B.combatFootwork) {
+      /* 3.6~6.6 米无掩体可接时保持稳定侧移射击（不再原地站桩） */
+      B.combatFootwork(ctx, a, m, d, dt, { prefMin: 4.0, prefMax: 6.6 });
     }
     return true;
   }

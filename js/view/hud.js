@@ -291,7 +291,7 @@
                   const evoTxt = evo >= zn3 ? '（已满：300血·免控·命中回血·飞刀追踪）'
                     : (evo >= zn2 ? ('（下档' + zn3 + '：300血·免控·命中回血·追踪）')
                     : (evo >= zn1 ? ('（下档' + zn2 + '：200血·飞刀5s·冲刺10s·蓄力不减速）')
-                    : ('（下档' + zn1 + '：移速+10%·飞刀' + (_BIO.zombieEvo1KnifeSpeed || 20) + '格/秒）')));
+                    : ('（下档' + zn1 + '：移速+10%·飞刀' + (_BIO.zombieEvo1KnifeSpeed || 20) + '米/秒）')));
                   return '僵尸 · 生命 ' + (G.me._brawlHp | 0) + '/' + (G.me._brawlHpMax || 1)
                     + (G.brawlFrenzy ? ' · 狂暴+20%' : '')
                     + ' · 飞刀 ' + ((G.me._brawlThrowCD || 0) > 0 ? (Math.ceil(G.me._brawlThrowCD) + 's') : '就绪')

@@ -270,7 +270,8 @@
       bulletSpeed: res.bulletSpeed,
       halfDmgDist: res.halfDmgDist,
       maxDist: res.maxDist,
-      minDmgRatio: res.minDmgRatio
+      minDmgRatio: res.minDmgRatio,
+      falloffBands: res.falloffBands
     });
     a._aiFireCD = res.interval || (res.isRifle ? 0.125 : 0.34);
     G._aiBlindShots = (G._aiBlindShots || 0) + 1;
@@ -317,6 +318,12 @@
     if (info.reacting) {
       if (bestEnemy && bestDist <= bestDistCap && !shotBlocked && typeof opts.burst === 'function') {
         opts.burst(bestEnemy, bestDist, bestDistCap);
+        if (B && B.combatFootwork && vip && vip.alive && !vip.downed) {
+          B.combatFootwork(ctx, a, bestEnemy, bestDist, dt, {
+            anchor: { x: vip.x, y: vip.y, maxR: (C.leashR != null ? C.leashR : 7.0) },
+            prefMin: 3.5, prefMax: 8.0
+          });
+        }
       }
       return true;
     }
@@ -326,6 +333,13 @@
       if (B && B.updateFacing) B.updateFacing(a, bestEnemy.x, bestEnemy.y);
       if (!shotBlocked) {
         if (typeof opts.burst === 'function') opts.burst(bestEnemy, bestDist, bestDistCap);
+        /* 2026-12-31：警戒接敌同样边移动边射击（围绕博士 leash 内稳定横移），不原地站桩 */
+        if (B && B.combatFootwork && vip && vip.alive && !vip.downed) {
+          B.combatFootwork(ctx, a, bestEnemy, bestDist, dt, {
+            anchor: { x: vip.x, y: vip.y, maxR: (C.leashR != null ? C.leashR : 7.0) },
+            prefMin: 3.5, prefMax: 8.0
+          });
+        }
         return true;
       }
     }

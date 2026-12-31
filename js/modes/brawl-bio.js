@@ -123,16 +123,18 @@
       if (nm > curMax) {
         const diff = nm - curMax;
         a._brawlHpMax = nm;
-        a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? curMax : a._brawlHp, diff, nm).hp;
+        const _hResEvo = SKSanity.hpHeal(a._brawlHp == null ? curMax : a._brawlHp, diff, nm);
+        a._brawlHp = _hResEvo.hp;
+        if (_hResEvo.gained > 0 && pushDmgPopup) pushDmgPopup(a, '+' + _hResEvo.gained, { color: '#86EFAC', dur: 0.8 });
       }
       if (!G.spectMode && a === G.me) {
-        if (prev < n1 && a._brawlEvo >= n1) toast('僵尸进化 ' + n1 + ' 档：移速 +10% · 飞刀提速至 ' + (B.zombieEvo1KnifeSpeed || 20) + ' 格/秒！');
+        if (prev < n1 && a._brawlEvo >= n1) toast('僵尸进化 ' + n1 + ' 档：移速 +10% · 飞刀提速至 ' + (B.zombieEvo1KnifeSpeed || 20) + ' 米/秒！');
         if (prev < n2 && a._brawlEvo >= n2) toast('僵尸进化 ' + n2 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 飞刀冷却 ' + (B.zombieEvo2KnifeThrowCD || 5) + 's · 冲刺 ' + (B.zombieEvo2DashCD || 10) + 's · 蓄力不减速！');
         if (prev < n3 && a._brawlEvo >= n3) toast('僵尸进化 ' + n3 + ' 档：血量上限 +' + (B.hpEvoStep || 100) + ' · 免疫控制 · 命中回血 · 飞刀追踪！');
       }
     }
 
-    /* 烟雾遮挡：仅拦截僵尸 AI 的索敌视线（人类阵营烟雾，贴近 ≤1.35 格仍可见） */
+    /* 烟雾遮挡：仅拦截僵尸 AI 的索敌视线（人类阵营烟雾，贴近 ≤1.35 米仍可见） */
     function bioSmokeBlocks(x1, y1, x2, y2) {
       const G = getG();
       const clouds = (G && G.bioSmokeClouds) || [];
@@ -537,7 +539,9 @@
         a._brawlEvoDone = true;
         const baseH = BRW.hpBase || 100, stepH = BRW.hpEvoStep || 100;
         a._brawlHpMax = baseH + stepH;
-        a._brawlHp = SKSanity.hpHeal(a._brawlHp == null ? baseH : a._brawlHp, stepH, a._brawlHpMax).hp;
+        const _hResT2 = SKSanity.hpHeal(a._brawlHp == null ? baseH : a._brawlHp, stepH, a._brawlHpMax);
+        a._brawlHp = _hResT2.hp;
+        if (_hResT2.gained > 0 && pushDmgPopup) pushDmgPopup(a, '+' + _hResT2.gained, { color: '#86EFAC', dur: 0.8 });
         out.t2 = true;
       }
       return out;
@@ -599,6 +603,7 @@
         if ((ag._brawlDashCD || 0) > 0) ag._brawlDashCD = Math.max(0, ag._brawlDashCD - dt);
         if ((ag._brawlDashT || 0) > 0) ag._brawlDashT = Math.max(0, ag._brawlDashT - dt);
         if ((ag._brawlInvulnT || 0) > 0) ag._brawlInvulnT = Math.max(0, ag._brawlInvulnT - dt);
+        if ((ag._extInvulnT || 0) > 0) ag._extInvulnT = Math.max(0, ag._extInvulnT - dt);
         if ((ag._bioThrowT || 0) > 0) ag._bioThrowT = Math.max(0, ag._bioThrowT - dt);
       }
       G.brawlSupplyT = (G.brawlSupplyT == null ? supInt : G.brawlSupplyT - dt);
@@ -628,6 +633,7 @@
             const hRes = SKSanity.hpHeal(picker._brawlHp == null ? hpMax : picker._brawlHp, (BRW.hpEvoStep || 100) * 2, hpMax);
             picker._brawlHp = hRes.hp;
             endlessHeal = hRes.gained;
+            if (hRes.gained > 0 && pushDmgPopup) pushDmgPopup(picker, '+' + hRes.gained, { color: '#86EFAC', dur: 0.85 });
           }
           const eHealTag = G.brawlEndless ? (endlessHeal > 0 ? (' · 生命 +' + endlessHeal + '（' + picker._brawlHp + '/' + picker._brawlHpMax + '）') : ' · 生命已满') : '';
           G.brawlSupplies.splice(si, 1);
@@ -678,7 +684,9 @@
               if (prevEvo < alienEvoT1 && picker._brawlEvo >= alienEvoT1) {
                 const baseH = BRW.hpBase || 100, stepH = BRW.hpEvoStep || 100;
                 picker._brawlHpMax = Math.max(picker._brawlHpMax || baseH, baseH + stepH);
-                picker._brawlHp = SKSanity.hpHeal(picker._brawlHp == null ? baseH : picker._brawlHp, stepH, picker._brawlHpMax).hp;
+                const _hResAli = SKSanity.hpHeal(picker._brawlHp == null ? baseH : picker._brawlHp, stepH, picker._brawlHpMax);
+                picker._brawlHp = _hResAli.hp;
+                if (_hResAli.gained > 0 && pushDmgPopup) pushDmgPopup(picker, '+' + _hResAli.gained, { color: '#86EFAC', dur: 0.8 });
               }
               if (picker === G.me && !G.spectMode) {
                 const tierTag = picker._brawlEvo >= alienEvoT2 ? '（二档：血量上限+1·飞刀无冷却·蓄力不减速）' : (picker._brawlEvo >= alienEvoT1 ? '（一档：血量上限+1）' : '');
@@ -780,7 +788,7 @@
               a._brawlBulletT = 0;
               a._brawlMedT = medRegen;
               a._brawlHp = a._brawlHpMax || (BRW.hpBase || 100);
-              a._brawlInvulnT = (BRW.respawnInvulnSec != null) ? BRW.respawnInvulnSec : 3;
+              a._brawlInvulnT = (BRW.respawnInvulnSec != null) ? BRW.respawnInvulnSec : 1.0;
               a._brawlRespawnT = null;
               G.fx.push({ type: 'pipefx', x: sp[0], y: sp[1], t: 0.8, dur: 0.8 });
               if (a === G.me && !G.spectMode) toast('触发复活！已随机传送至 ' + roomNameById(rm.id) + ' · 获得 ' + a._brawlInvulnT + 's 无敌（剩余复活 0 次）');
@@ -809,6 +817,8 @@
               a.draggedBy = null; a.drag = null; a.stunT = 0; a.knife = 1; a.knifeCD = 0;
               a._brawlRespawnT = null; a.path = null; a.moving = false;
               a.x = sp.x; a.y = sp.y;
+              /* 2026-12-31 全模式统一：内鬼/僵尸重生后同样获得 1 秒复活保护 */
+              a._extInvulnT = (BRW.respawnInvulnSec != null) ? BRW.respawnInvulnSec : 1.0;
               if (G.bioMode) { a._brawlHpMax = _bioZombieHpMax(a); a._brawlHp = a._brawlHpMax; }
               else if (_brawlAlienTier1(a)) {
                 const baseH = BRW.hpBase || 100, stepH = BRW.hpEvoStep || 100;
@@ -973,11 +983,12 @@
       const backoffKey = timerKey + 'Backoff';
       if ((a[backoffKey] || 0) > 0) a[backoffKey] = Math.max(0, a[backoffKey] - dt);
       let didWalkTo = false;
-      if ((a[backoffKey] || 0) <= 0 && (a[timerKey] <= 0 || !a.path || !a.path.length)) {
+      /* 游走目标防抖（2026-12-31）：只在无路径且等待期已过时换新目标，走到一半不再被 2.2s 计时提前改点 */
+      if ((a[backoffKey] || 0) <= 0 && (a[timerKey] || 0) <= 0 && (!a.path || !a.path.length)) {
         const rm = M.rooms[Math.floor(Math.random() * M.rooms.length)];
         const sp = randIn(rm);
         walkTo(a, sp[0], sp[1]);
-        a[timerKey] = 2.2;
+        a[timerKey] = 1.6 + Math.random() * 1.2;
         didWalkTo = true;
       }
       const hadPath = !!(a.path && a.path.length);
@@ -1340,6 +1351,11 @@
           });
           if (covRes && covRes.handled) return;
         }
+        /* 贴脸或无掩体可接时：持枪人类边稳定横移/后撤边射击（替代原地站桩与每 0.65s 随机换房间的徘徊） */
+        if (hasGunAmmo && bd <= range + 2.0 && BB && BB.combatFootwork) {
+          BB.combatFootwork(covCtx, a, nearest, bd, dt, { prefMin: 4.2, prefMax: 7.6, speedMul: 0.95 });
+          return;
+        }
         const safeR = (SKSanity.BRAWL && SKSanity.BRAWL.aiSupplyHumanSafeR) || 8.5;
         if (!dangerClose && bd >= safeR && (a._brawlSupplyCD || 0) <= 0) {
           const supVis = nearestBrawlSupply(a, !!G.brawlFog);
@@ -1347,7 +1363,11 @@
         }
         a._brawlKiteT = (a._brawlKiteT || 0) - dt;
         let didWalkTo = false;
-        if ((a._brawlKiteTBackoff || 0) <= 0 && (a._brawlKiteT <= 0 || !a.path || !a.path.length || (dangerClose && a._brawlKiteT < 0.6))) {
+        /* 拉扯点防抖（2026-12-31）：持久保存 _brawlKitePt，只在计时到/抵达/无点时重选，避免 0.65s 换一次房间中心折返 */
+        const _kiteNeedNew = !a._brawlKitePt ||
+          Math.hypot(a._brawlKitePt[0] - a.x, a._brawlKitePt[1] - a.y) < 1.0 ||
+          a._brawlKiteT <= 0;
+        if ((a._brawlKiteTBackoff || 0) <= 0 && _kiteNeedNew) {
           let bestPt = null, bestScore = -1e9;
           for (const rm of M.rooms) {
             const cx = rm.rect[0] + rm.rect[2] / 2, cy = rm.rect[1] + rm.rect[3] / 2;
@@ -1371,10 +1391,14 @@
             if (sc > bestScore) { bestScore = sc; bestPt = randIn(rm); }
           }
           if (bestPt) {
+            a._brawlKitePt = bestPt;
             walkTo(a, bestPt[0], bestPt[1]);
             didWalkTo = true;
           }
-          a._brawlKiteT = dangerClose ? 0.65 : 1.25;
+          a._brawlKiteT = dangerClose ? 1.15 : 1.8;
+        } else if ((a._brawlKiteTBackoff || 0) <= 0 && a._brawlKitePt && (!a.path || !a.path.length)) {
+          walkTo(a, a._brawlKitePt[0], a._brawlKitePt[1]);
+          didWalkTo = true;
         }
         const hadPath = !!(a.path && a.path.length);
         if (hadPath && BB && BB.avoidCorridorCover) {

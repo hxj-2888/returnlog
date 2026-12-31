@@ -304,7 +304,7 @@
       var k = useKey();
       var bagCap = cfg.bagCap != null ? cfg.bagCap : 5;
 
-      // 附近未拾取物资箱（< 1.8 格）
+      // 附近未拾取物资箱（< 1.8 米）
       if ((me._bagN | 0) < bagCap && Array.isArray(st.loots)) {
         for (var i = 0; i < st.loots.length; i++) {
           var l = st.loots[i];
@@ -481,6 +481,11 @@
           }
           if (dExt > 1.0) {
             moveSafe(st.extractPt.x, st.extractPt.y);
+          } else if (scan.tgt && B && B.combatFootwork) {
+            /* 撤离圈内接敌：围绕撤离点小半径横移射击 */
+            B.combatFootwork(ctx, a, scan.tgt, scan.dist, dt, {
+              anchor: { x: st.extractPt.x, y: st.extractPt.y, maxR: 0.9 }, radius: 0.5, prefMin: 3.2, prefMax: 6.8
+            });
           } else {
             a.path = null;
             a.moving = false;
@@ -777,7 +782,7 @@
             c.fill();
             c.stroke();
 
-            var tagTxt = '▲ 撤离点 · ' + roomLabel + ' (' + dist + '格)';
+            var tagTxt = '▲ 撤离点 · ' + roomLabel + ' (' + dist + '米)';
             c.font = '700 11.5px system-ui';
             var tagW = c.measureText(tagTxt).width + 18;
             var tagH = 22;
@@ -836,7 +841,7 @@
             c.restore();
 
             // 紧贴箭头内侧的胶囊标签（防止超出屏幕）
-            var pillTxt = '撤离点 · ' + roomLabel + ' ' + dist + '格';
+            var pillTxt = '撤离点 · ' + roomLabel + ' ' + dist + '米';
             c.font = '700 11.5px system-ui';
             var pillW = c.measureText(pillTxt).width + 20;
             var pillH = 24;

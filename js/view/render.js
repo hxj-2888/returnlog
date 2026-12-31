@@ -88,12 +88,12 @@
       SX: SX, SY: SY, VIEW: VIEW, IMG: IMG,
       ready: ready, visibleAt: visibleAt, gunZFor: gunZFor, k1: k1, drawIcon: drawIcon
     });
-    /* 人形机器人：脚在 (x,y)，总高约 1.15 格（与船员视觉同高）。
+    /* 人形机器人：脚在 (x,y)，总高约 1.15 米（与船员视觉同高）。
        自绘而不用船员素材：设施要能随时改配色/停摆态，且机器人没有 4 向行走图。 */
     function drawRobotBody(T,x,y,s,o){
       const dead=!!o.dead, face=o.face<0?-1:1, moving=!dead&&!!o.moving;
       const swing=moving?Math.sin(T*8):0;
-      /* 身体颠簸 0.03 格；停摆时头部下沉 0.1 格，腿不摆 */
+      /* 身体颠簸 0.03 米；停摆时头部下沉 0.1 米，腿不摆 */
       const bob=moving?Math.abs(Math.sin(T*8))*0.03*s:0;
       const sink=dead?0.1*s:0;
       const base=dead?'#5B6572':o.base;
@@ -223,7 +223,7 @@
       ctx.lineWidth=1;ctx.stroke();
       ctx.fillStyle=prot?'#E0B66E':(isEscFriend?'#93C5FD':(isEscEnemy?'#FCA5A5':(dead?'rgba(170,180,195,.75)':(exhausted?'rgba(230,190,120,.9)':'rgba(229,231,235,.92)'))));
       ctx.fillText(text,sx,ly);
-      /* 激活态机器人 2 格装甲条：区分受损 1/2 与击毁 0/2 */
+      /* 激活态机器人 2 米装甲条：区分受损 1/2 与击毁 0/2 */
       if(!dead&&!prot&&(f.kind==='medbot'||f.kind==='secbot')){
         const hpMax=(G.botHpMax&&G.botHpMax[f.kind])||((SKSanity.BOT&&(f.kind==='secbot'?SKSanity.BOT.secbotHp:SKSanity.BOT.medbotHp))||2);
         const hpRaw=(G.botHp&&G.botHp[f.kind]!=null)?G.botHp[f.kind]:hpMax;
@@ -430,7 +430,7 @@
           ctx.save();
           if(!dead&&!exhausted&&!prot){
             /* 覆盖范围显化：整间医疗间（呼吸虚线沿房间轮廓）。
-               改成无人机后不再有「以机器人为圆心的 6 格圆」——它会自己飞过去，
+               改成无人机后不再有「以机器人为圆心的 6 米圆」——它会自己飞过去，
                玩家只要记住一条规则：人落在医疗间里就有人来救。 */
             const mr=M.rooms.find(r=>r.id==='med');
             if(mr){
@@ -1071,7 +1071,7 @@
         ctx.translate(hx,hy);ctx.rotate(leverAng);
         const lim=IMG['tool_breaker_lever'];
         if(ready(lim)){
-          /* 贴图 768²，枢轴约在底部中央 (0.5, 0.86)。按 1.9 格高绘制，
+          /* 贴图 768²，枢轴约在底部中央 (0.5, 0.86)。按 1.9 米高绘制，
              把枢轴点 (0.5W,0.86H) 落在握持点；整杆向上竖起，旋转即"扳闸"。 */
           const lw=1.9*VIEW.s, lh=lw;
           ctx.drawImage(lim,-0.5*lw,-0.86*lh,lw,lh);
@@ -1840,8 +1840,8 @@
           ctx.font='600 10.5px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
           ctx.strokeStyle='rgba(8,10,16,.9)';ctx.lineWidth=3;
           const dtx=Math.round(ax), dty=Math.round(ay+13);
-          ctx.strokeText(dist.toFixed(1)+'格',dtx,dty);
-          ctx.fillStyle='#FFE0A3';ctx.fillText(dist.toFixed(1)+'格',dtx,dty);
+          ctx.strokeText(dist.toFixed(1)+'米',dtx,dty);
+          ctx.fillStyle='#FFE0A3';ctx.fillText(dist.toFixed(1)+'米',dtx,dty);
         }
       }
       // 靠近可交互物：W 收集所有选项，多项时提示打开交互轮盘
@@ -2010,7 +2010,7 @@
         const im=IMG['cr_'+((a.i%15)+1)];
         const off=actOffset(a);
         const acting=a.act&&(a.act.kind==='stab'||a.act.kind==='shoot');
-        /* 阵营/敌我脚底光环（严格对齐物理碰撞半径 R = 0.30 格，脚底中心与物理坐标 (ax, ay) 精准重合） */
+        /* 阵营/敌我脚底光环（严格对齐物理碰撞半径 R = 0.30 米，脚底中心与物理坐标 (ax, ay) 精准重合） */
         const _agentR=(global.SKGeo&&global.SKGeo.AGENT_R)||0.30;
         ctx.save();
         if(!(global.SKPbrLight&&SKPbrLight.drawVolumetricCrew)){
@@ -2590,13 +2590,21 @@
         }
         const ex=mwx+Math.cos(a0)*midT, ey=mwy+Math.sin(a0)*midT;
         const gz=gunZFor(a0)*VIEW.s;
-        /* Duckov 三色射程色：绿=满伤有效射程 / 黄=衰减带 / 红=超距或遮挡 */
+        /* Duckov 射程色：绿=满伤（≤5 米 20 伤） / 黄=5~10 米 15 伤 / 橙=10~15 米 12 伤 / 深橙=>15 米 10 伤 / 红=超距或遮挡 */
         const overMax=!midBlocked&&aimWorldDist>maxDist;
-        const inHalf=!midBlocked&&!overMax&&aimWorldDist>halfDist;
-        const rangeCol=(midBlocked||overMax)?'#F87171':(inHalf?'#FACC15':'#4ADE80');
+        let aimRatio=1;
+        if(!midBlocked&&!overMax&&global.SKWeaponEcon&&SKWeaponEcon.evalDamageFalloff){
+          const _aimFo=SKWeaponEcon.evalDamageFalloff(1,aimWorldDist,halfDist,maxDist,bProf&&bProf.minDmgRatio!=null?bProf.minDmgRatio:0.5,bProf?bProf.falloffBands:null);
+          aimRatio=(_aimFo&&_aimFo.ratio!=null)?_aimFo.ratio:1;
+        }
+        const inHalf=!midBlocked&&!overMax&&aimRatio<0.999;
+        const inFar=!midBlocked&&!overMax&&aimRatio<0.7;
+        const inLowest=!midBlocked&&!overMax&&aimRatio<0.55;
+        const rangeCol=(midBlocked||overMax)?'#F87171':(inLowest?'#F97316':(inFar?'#FB923C':(inHalf?'#FACC15':'#4ADE80')));
+        const rangeStroke=midBlocked?'rgba(248,113,113,.55)':(inLowest?'rgba(249,115,22,.55)':(inFar?'rgba(251,146,60,.55)':(inHalf?'rgba(250,204,21,.55)':(_adsBlend>0.25?'rgba(74,222,128,.62)':'rgba(74,222,128,.38)'))));
         ctx.setLineDash(_adsBlend>0.25?[]:[6,5]);
         ctx.beginPath();ctx.moveTo(SX(mwx),SY(mwy)-gz);ctx.lineTo(SX(ex),SY(ey)-gz);
-        ctx.strokeStyle=midBlocked?'rgba(248,113,113,.55)':(inHalf?'rgba(250,204,21,.55)':(_adsBlend>0.25?'rgba(74,222,128,.62)':'rgba(74,222,128,.38)'));
+        ctx.strokeStyle=rangeStroke;
         ctx.lineWidth=_adsBlend>0.25?1.6:1.25;
         ctx.stroke();
         ctx.setLineDash([]);
@@ -2678,7 +2686,7 @@
           }
           ctx.restore();
         }
-        /* Duckov 准星右下角实时距离数字（绿=满伤 / 黄=衰减 / 红=超距或阻挡） */
+        /* Duckov 准星右下角实时距离数字（米；绿=≤5 米 / 黄=5~10 米 / 橙=10~15 米 / 深橙=>15 米 / 红=超距或阻挡） */
         if(isRifleEcon){
           const distLabel=(midBlocked?'✕ ':'')+aimWorldDist.toFixed(1)+'m'+(_adsBlend>0.35?' · ADS':'');
           ctx.font='600 10.5px ui-monospace,Consolas,monospace';
@@ -3026,10 +3034,13 @@
         }
         if(b.t<=0)G.banner=null;
       }
+      /* 战绩伤害显示：有效伤害（括号内为护盾吸收，不计入有效伤害） */
+      const fmtEscDmgCell=(eff,abs)=>{const e=Math.max(0,Math.floor(eff||0)),a=Math.max(0,Math.floor(abs||0));return a>0?(e+' ('+a+')'):String(e);};
       /* 按住 Tab 实时战绩面板（全模式通用：顶部我的战绩卡片 + 下方全局实时排行） */
       if(G.tabBoard&&G.agents&&G.agents.length){
         const W=innerWidth, H=innerHeight;
         const rows=[];
+        const isEscortMode=(G.extMode==='escort');
         for(let i=0;i<G.agents.length;i++){
           const ag=G.agents[i];
           if(!ag||ag._ctrlBench)continue;
@@ -3060,6 +3071,10 @@
             credits:isEcon?Math.max(0,Math.round(ag._credits||0)):null,
             k:st.k|0, d:st.d|0, a:st.a|0, kd,
             dmg:Math.floor(st.dmg||0),
+            dmgVip:Math.floor(st.dmgVip||0),
+            dmgGuard:Math.floor(st.dmgGuard||0),
+            dmgVipShield:Math.floor(st.dmgVipShield||0),
+            dmgGuardShield:Math.floor(st.dmgGuardShield||0),
             alive:!!(ag.alive&&!ag.downed),
             aliveTxt
           });
@@ -3077,7 +3092,7 @@
           : G.brawlMode ? '人类守卫核心'
           : '经典推理';
 
-        const pw=Math.min(W-40,700);
+        const pw=Math.min(W-40,isEscortMode?860:700);
         const rowH=24;
         const headerH=meRow?116:70;
         const ph=Math.min(H-60,headerH+rows.length*rowH+18);
@@ -3113,14 +3128,18 @@
           ctx.textAlign='right';ctx.font='600 12px system-ui';
           ctx.fillStyle='#F8FAFC';
           ctx.fillText(
-            '总分 '+meRow.score+(meRow.credits!=null?(' (可用 '+meRow.credits+')'):'')+'   |   K/D/A '+meRow.k+'/'+meRow.d+'/'+meRow.a+'   |   KD '+meRow.kd+'   |   伤害 '+meRow.dmg,
+            '总分 '+meRow.score+(meRow.credits!=null?(' (可用 '+meRow.credits+')'):'')+'   |   K/D/A '+meRow.k+'/'+meRow.d+'/'+meRow.a+'   |   KD '+meRow.kd+'   |   伤害 '+meRow.dmg
+            +(isEscortMode?('   |   对博士 '+fmtEscDmgCell(meRow.dmgVip,meRow.dmgVipShield)+' · 对护卫 '+fmtEscDmgCell(meRow.dmgGuard,meRow.dmgGuardShield)):''),
             px+pw-28,curY+19
           );
           curY+=48;
         }
 
         // 表头
-        const cRank=px+28, cName=px+56, cCamp=px+230, cScore=px+pw-255, cKda=px+pw-182, cKd=px+pw-118, cDmg=px+pw-68, cSt=px+pw-22;
+        const cRank=isEscortMode?px+22:px+28, cName=isEscortMode?px+44:px+56, cCamp=isEscortMode?px+196:px+230;
+        const cScore=isEscortMode?px+306:px+pw-255, cKda=isEscortMode?px+358:px+pw-182, cKd=isEscortMode?px+404:px+pw-118;
+        const cDmg=isEscortMode?px+470:px+pw-68, cSt=isEscortMode?px+pw-18:px+pw-22;
+        const cVip=px+556, cGuard=px+646;
         ctx.font='600 11px system-ui';ctx.fillStyle='#8EA0B5';
         ctx.textAlign='center';ctx.fillText('#',cRank,curY+10);
         ctx.textAlign='left';ctx.fillText('角色',cName,curY+10);
@@ -3131,6 +3150,7 @@
         ctx.textAlign='right';
         ctx.fillText('KD',cKd,curY+10);
         ctx.fillText('伤害',cDmg,curY+10);
+        if(isEscortMode){ctx.fillText('对博士',cVip,curY+10);ctx.fillText('对护卫',cGuard,curY+10);}
         ctx.fillText('状态',cSt,curY+10);
         ctx.strokeStyle='rgba(143,166,192,.25)';ctx.lineWidth=1;
         ctx.beginPath();ctx.moveTo(px+16,curY+21);ctx.lineTo(px+pw-16,curY+21);ctx.stroke();
@@ -3162,6 +3182,12 @@
           ctx.textAlign='right';ctx.fillStyle='#CBD5E1';
           ctx.fillText(r.kd,cKd,ry+rowH/2);
           ctx.fillText(String(r.dmg),cDmg,ry+rowH/2);
+          if(isEscortMode){
+            ctx.fillStyle=(r.dmgVip>0||r.dmgVipShield>0)?'#C4B5FD':'#CBD5E1';
+            ctx.fillText(fmtEscDmgCell(r.dmgVip,r.dmgVipShield),cVip,ry+rowH/2);
+            ctx.fillStyle=(r.dmgGuard>0||r.dmgGuardShield>0)?'#FDBA74':'#CBD5E1';
+            ctx.fillText(fmtEscDmgCell(r.dmgGuard,r.dmgGuardShield),cGuard,ry+rowH/2);
+          }
           ctx.fillStyle=r.alive?'#4ADE80':'#94A3B8';
           ctx.fillText(r.aliveTxt,cSt,ry+rowH/2);
         }
@@ -3223,7 +3249,7 @@
        只改表现层，不碰任何判定 / 数值 / 事件。 */
     /* ================= 右上角战术雷达（1/4 地图视野 · 北向上不旋转 · 仅箭头转向） =================
        静态离屏缓存 MINI.c 按 2× 局部比例尺预渲染完整地图（仅灯光/模式/地图/任务变化时重建）；
-       视口显示世界 1/2 宽 × 1/2 高（约 52×39 格），地图层只随玩家平移、永不旋转，消除旋转晃动；
+       视口显示世界 1/2 宽 × 1/2 高（约 52×39 米），地图层只随玩家平移、永不旋转，消除旋转晃动；
        玩家固定在雷达中心，仅金色箭头与瞄准视锥随朝向转动。 */
     const MINI={key:'',c:null,w:0,h:0,_devEl:null,_devH:0,_devTs:0,_mapId:''};
     let _radarHeading = -Math.PI / 2;      /* 无瞄准角时的箭头朝向平滑（地图不旋转） */
@@ -3344,7 +3370,7 @@
       const mine = G.spectMode ? [] : G.me.tasks.slice(G.me.tIdx);
       const focus = camFocus() || { x: 0, y: 0 };
       const fx = focus.x || 0, fy = focus.y || 0;
-      /* 仅平滑箭头朝向：位移速度 >0.15 格/秒时指向移动方向，静止保持；地图层只平移不旋转 */
+      /* 仅平滑箭头朝向：位移速度 >0.15 米/秒时指向移动方向，静止保持；地图层只平移不旋转 */
       let dt = (dtArg != null && dtArg > 0) ? dtArg : 0.016;
       if (_radarPrev.t != null) dt = Math.min(0.1, Math.max(0.001, T - _radarPrev.t));
       if (_radarPrev.x != null) {
@@ -3360,7 +3386,7 @@
         }
       }
       _radarPrev.x = fx; _radarPrev.y = fy; _radarPrev.t = T;
-      /* 局部比例尺 = 全图宽适配的 2 倍：视口正好覆盖世界 52×39 格（面积 1/4），保持原尺寸 */
+      /* 局部比例尺 = 全图宽适配的 2 倍：视口正好覆盖世界 52×39 米（面积 1/4），保持原尺寸 */
       const kLocal = (RW * 2) / M.bounds.w;
       const kk = kLocal;
       const cx = px0 + RW / 2, cy = vy + mh / 2;
@@ -3390,7 +3416,7 @@
           : (G.extMode === 'boss' ? '小队' : (G.me.alien ? (G.bioMode ? '僵尸' : '内鬼') : '人类')));
       ctx.fillText('战术雷达' + (G.spectMode ? ' · 旁观' : (G.revealAll ? (' · ' + _myCamp) : '')), px0, py0 + 8);
       ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(120,138,158,.8)';
-      ctx.fillText(Math.round(M.bounds.w / 2) + ' × ' + Math.round(M.bounds.h / 2) + ' 格', px0 + RW, py0 + 8);
+      ctx.fillText(Math.round(M.bounds.w / 2) + ' × ' + Math.round(M.bounds.h / 2) + ' 米', px0 + RW, py0 + 8);
 
       /* 雷达视口裁剪（切角矩形） */
       ctx.save();
@@ -3562,7 +3588,7 @@
       ctx.restore();
     }
 
-    /* 视野：幽灵/DEV 全知；活人 = 所在亮房 + 7 格手电锥 + 近身感知圈 */
+    /* 视野：幽灵/DEV 全知；活人 = 所在亮房 + 7 米手电锥 + 近身感知圈 */
 
     let FOG=null;
     function drawFog(){
@@ -3620,7 +3646,7 @@
       o.globalCompositeOperation='destination-out';
       /* 断电灯带真实发光（纯表现层，零多余贴图）：
          直接沿 blender-ship.py 烘焙的真实灯带（wall_lamp 124 / corr_glow 34 / 门缝门槛灯 24）
-         在黑幕上做两层柔和减雾：灯芯处透出原底图真实灯带（0.70），周边 1.5~1.9 格柔和透出
+         在黑幕上做两层柔和减雾：灯芯处透出原底图真实灯带（0.70），周边 1.5~1.9 米柔和透出
          墙体与家具轮廓（0.22~0.25）。不叠加任何额外假灯条，也不改 visibleAt / canSee。 */
       if(isBlackout){
         _ensureBlackoutStrips();
@@ -3675,14 +3701,14 @@
         }
       }
       /* 未断电时走廊默认有灯：站在亮走廊里整条揭开（与 visibleAt 的亮区规则一致），
-         不再只给自己脚下点一盏 4.6 格的小灯。 */
+         不再只给自己脚下点一盏 4.6 米的小灯。 */
       const meCorr=!r&&G.corrLit?inCorr(me.x,me.y):null;
       if(meCorr){
         o.strokeStyle='#000';o.lineWidth=(meCorr.w||CW)*VIEW.s;o.lineCap='butt';
         o.beginPath();meCorr.pts.forEach((p,i)=>i?o.lineTo(SX(p[0]),SY(p[1])):o.moveTo(SX(p[0]),SY(p[1])));o.stroke();
       }
-      /* 视野孔：手电锥（人与异形同款 7 格 / 60°）+ 近身感知圈
-         （人类暗处 2.8 格，异形暗处 3.5 格）。异形不再有全向远视野。
+      /* 视野孔：手电锥（人与异形同款 7 米 / 60°）+ 近身感知圈
+         （人类暗处 2.8 米，异形暗处 3.5 米）。异形不再有全向远视野。
          站在亮舱/亮走廊里时整片已经揭开，不再叠自己的手电锥——那只会在门口拖出一块
          跟着鼠标转的亮楔形，是噪声不是信息。 */
       const ax=me.x,ay=me.y;

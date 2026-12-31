@@ -204,7 +204,7 @@
     return [dx, dy];
   }
 
-  /* 弹道被高掩体/防弹玻璃/走廊掩体阻挡时，沿开放侧探出 0.85~1.4 格（宽体高掩体自动追加端角探头位） */
+  /* 弹道被高掩体/防弹玻璃/走廊掩体阻挡时，沿开放侧探出 0.85~1.4 米（宽体高掩体自动追加端角探头位） */
   function computePeekSpot(ctx, a, tx, ty) {
     if (!a) return null;
     var api = getCorrCoverApi(), ws = getCorrWalls(), cfg = coverCfg(), pad = cfg.rayPad;
@@ -241,7 +241,7 @@
         if (!coverBlocksSeg(nx, ny, tx, ty, pad, M) && (!ctx || !ctx.losNow || ctx.losNow(nx, ny, tx, ty))) return { x: nx, y: ny, wall: hitW };
       }
     }
-    /* 宽体静态高掩体（如仓库重型货架）中段：沿垂直视线方向测算左右端角外 0.6 格探头位 */
+    /* 宽体静态高掩体（如仓库重型货架）中段：沿垂直视线方向测算左右端角外 0.6 米探头位 */
     if (hitC) {
       var minProj = 1e9, maxProj = -1e9;
       if (hitC.poly) {
@@ -418,7 +418,7 @@
     return best;
   }
 
-  /* 半身掩体（low / knee）贴背架枪选位：背离威胁贴边 0.45~0.75 格，确保越掩体可射且享受方向性 hitRMul */
+  /* 半身掩体（low / knee）贴背架枪选位：背离威胁贴边 0.45~0.75 米，确保越掩体可射且享受方向性 hitRMul */
   function pickHalfCoverSpot(ctx, a, threat, anchor, maxDist) {
     var M = ctx && ctx.M, covers = (M && M.cover) ? M.cover : null;
     if (!a || !threat || !covers || !covers.length) return null;
@@ -462,7 +462,7 @@
     return best;
   }
 
-  /* 内部防抖移动：校验 _pathCD 且目标点变化 >=0.45 格或无路径时才重算路径，结合避障与脱困 */
+  /* 内部防抖移动：校验 _pathCD 且目标点变化 >=0.45 米或无路径时才重算路径，结合避障与脱困 */
   function _moveCombatSpot(ctx, a, dt, spot, speedMul) {
     if (!a || !spot) return;
     var dSec = dt > 0 ? dt : 0.05;
@@ -485,7 +485,7 @@
   function _readAgentHp(a) { return !a ? 0 : (a._extHp != null ? a._extHp : (a._brawlHp != null ? a._brawlHp : (a.hp != null ? a.hp : 100))); }
 
   /* 统一交火掩体状态机（防抖、防鬼畜）：
-     场景 A：low/knee 半身掩体贴背架枪（每 1.0~1.5s 背面 ±0.35 格微调）
+     场景 A：low/knee 半身掩体贴背架枪（每 1.0~1.5s 背面 ±0.35 米微调）
      场景 B：high/glass/走廊掩体三态探头（hold 0.45~0.85s / peek 0.65~1.15s / duck 0.45~0.80s）
      场景 C：无掩体轻量战术横移（每 0.85~1.30s 切向） */
   function tickCoverCombat(ctx, a, dt, threat, opts) {

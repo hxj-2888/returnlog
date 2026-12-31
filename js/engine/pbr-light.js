@@ -290,7 +290,7 @@
     fun:       { r: 210, g: 140, b: 245, a: 0.14 }
   };
 
-  /* 走廊两侧真实壁灯缓存（按 M.corridors 几何每 4.2 格沿走廊两侧墙壁自动布灯） */
+  /* 走廊两侧真实壁灯缓存（按 M.corridors 几何每 4.2 米沿走廊两侧墙壁自动布灯） */
   var _corrLightsCache = null;
   var _corrLightsRef = null;
   function getCorridorLights(mapData) {
@@ -365,7 +365,7 @@
           if (!inRoom) continue;
           var cfg = ROOM_LIGHTS[rm.id] || { r: 185, g: 222, b: 250 };
           var rad = Math.max(rc[2], rc[3]) * 0.85;
-          /* 房间顶灯高度约 5.2 格，站在中心正下方影子极短，走到角落沿背离中心方向自然拉出 */
+          /* 房间顶灯高度约 5.2 米，站在中心正下方影子极短，走到角落沿背离中心方向自然拉出 */
           consider(cx, cy, 5.2, cfg.r, cfg.g, cfg.b, 0.92, rad);
         }
         /* 2b. 地图声明的舱室物理光源（分区动态色温：呼吸脉冲/旋转光环随 T 实时变化） */

@@ -115,7 +115,7 @@
       return Math.hypot(tx - b.x, ty - b.y);
     }
 
-    /* 巡逻推进：2 格/秒，到点 0.35 格换下一个航点，沿地面可行走路径行进。 */
+    /* 巡逻推进：2 米/秒，到点 0.35 米换下一个航点，沿地面可行走路径行进。 */
     function moveBot(b, dt, dead) {
       if (!b) return;
       b.moving = false;

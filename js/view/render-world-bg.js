@@ -112,7 +112,7 @@
       if (!tex || !o || typeof o.createPattern !== 'function') return;
       const pat = o.createPattern(tex, 'repeat');
       if (!pat) return;
-      const k = (6 * s) / 256;   // 一张 256 纹理平铺约 6 格，随 VIEW.s 自适应底图分辨率
+      const k = (6 * s) / 256;   // 一张 256 纹理平铺约 6 米，随 VIEW.s 自适应底图分辨率
       if (pat.setTransform && typeof DOMMatrix === 'function') {
         try { pat.setTransform(new DOMMatrix([k, 0, 0, k, SXo(0), SYo(0)])); } catch (_e) {}
       }

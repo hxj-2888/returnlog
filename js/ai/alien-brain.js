@@ -77,8 +77,8 @@
         /* 关键是"**他看得见我**"，不是"我看得见他"：信誉兑现走的是目击者的视野
            （credBroadcast 用 aiCanSee(w,x,y)），两处口径必须一致 ——
            否则异形会为一个根本没看见它的人白站 8 秒，而它自己看得见对方。
-           2026-11-18：删掉原来那句 `d>=audienceR(8 格)` 的硬截断（R5.3）——
-           站在亮会议室另一头（整间可见）的人明明看得见这场演出，却被 8 格砍掉，
+           2026-11-18：删掉原来那句 `d>=audienceR(8 米)` 的硬截断（R5.3）——
+           站在亮会议室另一头（整间可见）的人明明看得见这场演出，却被 8 米砍掉，
            于是异形以为"没观众"而不敢演，或者反过来为看不见它的人演。 */
         if(!aiCanSee(w,a.x,a.y))continue;
         n++;
@@ -245,7 +245,7 @@
     }
     /* ---- 异形行为效用表（2026-11-01）----
        取消「拉闸手 / 破坏手」的专属角色：每只异形都能拉闸、都能破坏，
-       具体做哪个由量化收益决定，不再由 if 顺序硬排、也不再被"5 格内有活人"卡死。
+       具体做哪个由量化收益决定，不再由 if 顺序硬排、也不再被"5 米内有活人"卡死。
        分数口径（初步量化表，后续按数据调）：
          breaker  = 断电价值(8) × 剩余夜比例 − 拉闸站桩秒×1.5 − 路程秒
          sabotage = 牵制价值(8) × 剩余夜比例 − 路程秒 − 下手 1 秒
@@ -321,7 +321,7 @@
          旧版伪装挂在 alienSupport 里的一个硬前置：
            if(!a._supportGoal && (a.knife<=0 || close>8) && !(a._fakeCD>0))
          而 close 与 aud 数的是同一批人，close>8 时 aud 恒为 0 —— 括号那半边是死代码，
-         伪装实际只剩"刀用完 + 8 格内有人"一条缝（fakeTasks 1.06 次/只/整局）。
+         伪装实际只剩"刀用完 + 8 米内有人"一条缝（fakeTasks 1.06 次/只/整局）。
          现在改成和 chase / breaker / sabotage 同台比分：
            scDis = DISGUISE.planValue × disguiseScore − 走到演出点的秒数
          三种演出（假装维修 / 假装做任务 / 当众合闸）都由 disguiseSpotFor 选点、
@@ -334,7 +334,7 @@
       /* 贴脸能杀的时候不演（2026-11-03 修）：伪装进了同一张表之后，
          加权观众 + valueMul 会把分数抬到压过 chase(12)，异形于是放着人不杀去站桩 ——
          这不是数值问题，是**次序**问题：与 alienSupport 开头那条"贴脸有人可杀时先处理人"
-         同一条规则（同一个 5 格），这里只是把它也应用到新入口上。
+         同一条规则（同一个 5 米），这里只是把它也应用到新入口上。
          a.drag==null：拖着尸体时唯一的任务是藏好它，不能被"演一下"打断
          （与 alienSupport 开头 `a.drag!=null return false` 同一条口径）。 */
       const killWindow=a.knife>0&&knifeLockLeft()<=0&&td<5;
@@ -479,7 +479,7 @@
       }
       /* 翻尸体拿子弹/医疗包/申请单 */
       if(peer.lootRun(a,dt))return true;
-      /* 伪装不在这里（2026-11-03 移走）：原两段硬排 if（close>8 与 8 格观众数恒互斥）
+      /* 伪装不在这里（2026-11-03 移走）：原两段硬排 if（close>8 与 8 米观众数恒互斥）
          和当众合闸每秒掷骰，现统一进 alienPlan 效用表按
          planValue×disguiseScore−路程秒 比分，风险走 SKSanity.disguiseRisk。 */
       /* 真做任务只为换申请单，是少数策略：每只异形整局最多 1 次；
@@ -670,7 +670,7 @@
            ② 只听到脚步、还没被看见 → 有概率提前收手，先躲开。
            两条都只读「谁看得见我 / 我听见谁」，不读心智真值。 */
         if(a._doing==='fake'&&!a._fakeReal){
-          /* 必须再按真实距离筛一次：watchersAt 的半径会被视野下限抬高到 7 格 */
+          /* 必须再按真实距离筛一次：watchersAt 的半径会被视野下限抬高到 7 米 */
           const near=peer.watchersAt(a,a.x,a.y,1.6).filter(w=>!isMate(a,w.i)&&
             Math.hypot(w.x-a.x,w.y-a.y)<=1.6).length;
           const seen=peer.watchersAt(a,a.x,a.y,5.5).filter(w=>!isMate(a,w.i)).length;
@@ -683,7 +683,7 @@
             /* 2026-11-21 用户裁定「大幅度削弱异形中断做任务的权重」：
                只有**别人视野范围内没有任何人看得见我**时，才可能选择中断；
                有人在看（seen>0）→ 一律把戏演完（不中断）。
-               半径 5.5 格搜索 = 任何可能看见我的视野；贴着的人（near>0）已走上面的转真做。
+               半径 5.5 米搜索 = 任何可能看见我的视野；贴着的人（near>0）已走上面的转真做。
                权重同时从 0.045 降到 0.012（-73%），听到脚步再 ×2 加成。 */
             const nz=a.mind&&a.mind.noise;
             const justHeard=!!(nz&&evNow()-nz.t<1.2&&Math.hypot(nz.x-a.x,nz.y-a.y)<7);
@@ -796,7 +796,7 @@
           const bp=bodyPos(v);
           const d=Math.hypot(bp[0]-a.x,bp[1]-a.y);
           const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
-          /* 与玩家同一条距离（旧写 2.6，比玩家松 0.2 格）：贴着尸体才准拉铃；搜尸必须走近到 sr(1.3) 圈内 */
+          /* 与玩家同一条距离（旧写 2.6，比玩家松 0.2 米）：贴着尸体才准拉铃；搜尸必须走近到 sr(1.3) 圈内 */
           if(d<=SKSanity.MEET.reportR&&losNow(a.x,a.y,bp[0],bp[1])){
             /* 回到自己做的尸体旁：四周没人且在搜尸圈内时先把死者身上的物资摸走，再拉铃报案 */
             if(d<=sr&&aiWantsLoot(a,v)&&!peer.watchersAt(a,bp[0],bp[1],7,v).length){
@@ -903,7 +903,7 @@
           const exp=peer.exposureAt(a,hx,hy,seenNow?h:null);
           const mateOnIt=G.agents.some(m=>m!==a&&m.alien&&isMate(a,m.i)&&m.alive&&
             m.target&&m.target.i===h.i);
-          /* 正在站桩做任务/维修/领取的人更值得下手：优先度按距离减 12 格 ——
+          /* 正在站桩做任务/维修/领取的人更值得下手：优先度按距离减 12 米 ——
              但**看不见就不知道他在站桩**（以前这里偷看了全图状态）。 */
           const busy=seenNow&&h.doing>0;
           /* 他干过正经事（合闸 / 任务目击，T 正端）→ 在异形眼里更像对手，
@@ -1102,7 +1102,7 @@
         }
       }
       /* 拉闸 / 破坏进入效用表（2026-11-01）：不再有拉闸手与破坏手，
-         也不再被「5 格内有活人」卡死 —— 是否跑图由 alienPlan 的量化收益决定。
+         也不再被「5 米内有活人」卡死 —— 是否跑图由 alienPlan 的量化收益决定。
          拉闸保留风险骰（站桩秒数越长越谨慎）；破坏与保安拘捕完全解耦
          （在军械库拆也照拆，被保安看见就是普通危险行为，走 pendingCrime 拘留链）。 */
       /* 效用表每 0.5 秒重算一次：用秒级 CD 而不是 evNow()——
@@ -1141,7 +1141,7 @@
               const B=SKSanity.BREAKER;
               const wc=peer.watchersAt(a,br.x,br.y,8,null).filter(w=>!isMate(a,w.i)).length;
               const conceal=1-peer.exposureAt(a,br.x,br.y);
-              /* 2026-11-18：删掉第三条 `crowdAt(...,crowdR)>=crowdN`（10 格内 ≥3 人）。
+              /* 2026-11-18：删掉第三条 `crowdAt(...,crowdR)>=crowdN`（10 米内 ≥3 人）。
                  "有人能看见这一下"已经由 wc（同一条视野判据）覆盖，且这条更严格（≥1 就不干）；
                  留着两份就是同一个概念两处定义（红线 14）。 */
               if(wc>=B.witnessCap||conceal<B.minConceal){
@@ -1258,7 +1258,7 @@
         const v=G.agents[a.drag];
         if(!v||!bodyPos(v))peer.releaseDragBy(a,true);
         else{
-          /* 拖尸尽量避开活人：有非队友在 6.5 格内且看得见，先松手走开，
+          /* 拖尸尽量避开活人：有非队友在 6.5 米内且看得见，先松手走开，
              过几秒再回来；比拖着尸体从人堆里穿过更安全。 */
           const seen=peer.watchersAt(a,a.x,a.y,6.5).filter(w=>!isMate(a,w.i));
           if(seen.length){
@@ -1282,7 +1282,7 @@
         }
       }
       /* 藏尸：附近没有活人、没有目击者时，把尸体拖到房间角落/远离门与任务点处。
-         濒死者还可能有救，只有确实没人可追（>12 格）才拖；每夜最多 2 次并有冷却；
+         濒死者还可能有救，只有确实没人可追（>12 米）才拖；每夜最多 2 次并有冷却；
          藏尸目的地永远排除医疗间/会议室，并尽量拖到离医疗间更远的舱室，
          降低尸体被医疗无人机/队友发现并复活的机会。 */
       if(!a.drag&&(a._hideCD||0)<=0&&(a._hides||0)<2&&!peer.recentWitness(a,25)){
@@ -1310,7 +1310,7 @@
       }
       const preReady=a.knife<=0&&(a.knifeCD||0)>0&&(a.knifeCD||0)<=((SKSanity.KNIFE&&SKSanity.KNIFE.preReadySec)||12);
       if(a.knife<=0&&!preReady&&alienSupport(a,dt))return;
-      /* 杀人优先、物资后置：有刀且附近 12 格内有目标时先追杀；仅当附近无可下手目标时才顺手领物资/装忙 */
+      /* 杀人优先、物资后置：有刀且附近 12 米内有目标时先追杀；仅当附近无可下手目标时才顺手领物资/装忙 */
       if(a.knife>0&&td>12&&alienSupport(a,dt))return;
       /* 管道排在补给/伪装之后、没刀游荡之前，否则刀用完永远走不到管道口 */
       if(peer.alienPipeMove(a,dt,pipeTgt,pipeD))return;
@@ -1374,7 +1374,7 @@
             return;
           }
           /* 理智兜底：两条与性格无关的硬线先过——① 目击者≥witnessCap(3)放弃；
-             ② 隐蔽度 1-exposure<minConceal 换时机（抓"亮房 10 格外有人"）。
+             ② 隐蔽度 1-exposure<minConceal 换时机（抓"亮房 10 米外有人"）。
              过后性格才在 0.34~0.66 浮动；与回头刀共用 knifeBlocked（2026-11-19）。 */
           if(peer.knifeBlocked(a,tgt)){
             if(!a._avoid)a._avoid={};
@@ -1390,7 +1390,7 @@
       /* 追击途中若正对敌方枪口锥（非贴脸出刀距离），先侧向走位躲避 */
       if(td>(SKTrait.C.knifeReach(a)+0.8)&&peer.gunDodgeStep(a,dt))return;
       /* 追击全程连续移动：没有随机停顿；A10（2026-11-20）路径绑定目标 +
-         判定点(tx/ty)移动 ≥0.8 格就每 0.2 秒重排一次 —— 只认实时可见点或最后目击快照，不读全图坐标 */
+         判定点(tx/ty)移动 ≥0.8 米就每 0.2 秒重排一次 —— 只认实时可见点或最后目击快照，不读全图坐标 */
       if(tgt)peer.repathToTarget(a,dt,tx,ty,tgt.i,0.8);
       else if(!a.path||!a.path.length)walkTo(a,tx,ty);
       peer.stepMoveSafe(a,dt,moveSpeed(a),tx,ty);

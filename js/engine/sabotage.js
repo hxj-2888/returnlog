@@ -86,7 +86,7 @@
       box.innerHTML = rooms.map((r, n) => {
         const sp = sabSpot(r.id), d = sp ? Math.hypot(sp.x - me.x, sp.y - me.y) : 0;
         return '<button data-room="' + r.id + '"><span class="pn">' + (n + 1) + '</span>'
-          + '<span class="pr">' + r.name + '</span><span class="pd">' + d.toFixed(0) + ' 格</span></button>';
+          + '<span class="pr">' + r.name + '</span><span class="pd">' + d.toFixed(0) + ' 米</span></button>';
       }).join('');
       [...box.children].forEach(btn => { btn.onclick = () => pickSabRoom(btn.dataset.room); });
       const sub = document.getElementById('sabot-sub');
@@ -124,7 +124,7 @@
       }
       G.sabTarget = sp;
       const d = Math.hypot(sp.x - G.me.x, sp.y - G.me.y);
-      toast('破坏目标：' + roomNameById(rid) + '「' + sp.label + '」· 进入舱室自动下手 · ' + d.toFixed(0) + ' 格');
+      toast('破坏目标：' + roomNameById(rid) + '「' + sp.label + '」· 进入舱室自动下手 · ' + d.toFixed(0) + ' 米');
       if (SND) SND.interact();
       return true;
     }

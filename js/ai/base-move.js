@@ -630,7 +630,7 @@
       return false;
     }
     /* 2026-11-21 用户裁定：人类 AI 也会跟踪 —— 尤其是**带子弹**的人。
-       对自己不信任的人（belief 高但没到确证）保持 4~8 格尾随，像异形那样穷追不舍。
+       对自己不信任的人（belief 高但没到确证）保持 4~8 米尾随，像异形那样穷追不舍。
        不改任何分值：跟踪只产生一个可见事实（对方会感到"被跟着"→ E 恐慌），
        双方都能做，所以"追人"不再是阵营特征。 */
 
@@ -651,7 +651,7 @@
           if(!a.path||!a.path.length)walkTo(a,bx,by);
           stepMove(a,dt,moveSpeed(a));return true;
         }
-        /* 保持在 4~8 格内随行，不原地木桩站定 */
+        /* 保持在 4~8 米内随行，不原地木桩站定 */
         if(!a.path||!a.path.length){
           const ang=Math.atan2(a.y-t.y,a.x-t.x)+(Math.random()-0.5)*1.2;
           const bx=t.x+Math.cos(ang)*5.5,by=t.y+Math.sin(ang)*5.5;
@@ -767,7 +767,7 @@
         const sc=clear*1.1+(vx*ax+vy*ay)*(isKnife?1.4:0.8)+(sd===side?0.4:0)+revPen;
         if(sc>bestScore){bestScore=sc;bestDir=[vx,vy,sd];bestClear=clear;}
       }
-      /* 已被逼入死角/贴墙（前方不足 0.75 格开阔）：切 A* 跨舱逃离点并长冷却，彻底避免原地转圈 */
+      /* 已被逼入死角/贴墙（前方不足 0.75 米开阔）：切 A* 跨舱逃离点并长冷却，彻底避免原地转圈 */
       if(!bestDir||bestClear<2){
         const esc=safeEscapeSpot(a,o);
         a._fleeT=Math.max(a._fleeT||0,2.4);
