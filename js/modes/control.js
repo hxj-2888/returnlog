@@ -2,7 +2,7 @@
  * SKModes['control'] · 热点争夺（Hotspot / Hardpoint Mode）
  * -------------------------------------------------------------
  * 规则（2026-12-22 用户裁定：据点夺电 → 热点争夺）：
- *   · 默认 7v7 + 1 替补（大厅竞技对抗可选 5v5 / 6v6 / 7v7）；蓝队 vs 红队（双方同为人类，视野/数值/计分完全对称，双方无刀）。
+ *   · 默认 7v7 + 1 替补（大厅竞技对抗可选 5v5 / 6v6 / 7v7）；建制军 vs 反叛军（双方同为人类，视野/数值/计分完全对称，双方无刀）。
  *   · 候选池 7 舱开局抽 4 间、排成一条固定路线（避开"复活舱紧跟"禁令），
  *     整局按 1→2→3→4→1 循环；每个热点 60s；同一时刻只有 1 个激活。
  *   · 纯血计分：热点 = 热点舱内一片手工摆好的"带掩体区域"（多边形，主流做法同 CoD Hardpoint 的
@@ -15,8 +15,9 @@
  *   · 复活：热点区域内人数少的一方拿优活区，多的一方拿劣活区；只有开局抛一次硬币，
  *     之后人数相等沿用上一次归属。复活点按区采样并做三层安全过滤
  *     （最坏朝向不可见 / 离敌 ≥6 格 / 不叠人），永不卡死。
- *   · 每人 3 血；连续 5s 未受伤后每 3s 回 1 格；子弹上限 4、4s/发回充；
- *     靠近尸体按交互键读条 0.6s 搜刮 +2 发。
+ *   · 每人 100 HP 连续血量（枪伤 34，3 枪倒）；连续 5s 未受伤后每 0.25s 回 3 HP（12 HP/s）；
+ *     弹匣上限 4 发、每 4s 回充 1 发；靠近尸体按交互键读条 0.6s 搜刮 +2 发。
+ *     投掷物为单槽三选一（手雷 / 燃烧弹 / 烟雾弹），按 3/4/5 切换或 G 快捷抛投。
  *   · 管道双方开放：每人 20s 冷却，不随复活重置；钻出无加速。
  * 数值真源：SKSanity.MODES_EXT.control（+ AI_PROFILES.control）
  * ============================================================= */
@@ -2397,13 +2398,13 @@
     if (!st) return null;
     var cfg = getCfg(ctx);
     var ws = cfg.winScore;
-    if (st.humScore >= ws) return { humanWin: true, reason: '蓝队率先拿到 ' + ws + ' 分！' };
-    if (st.aliScore >= ws) return { humanWin: false, reason: '红队率先拿到 ' + ws + ' 分！' };
+    if (st.humScore >= ws) return { humanWin: true, reason: '建制军率先拿到 ' + ws + ' 分！' };
+    if (st.aliScore >= ws) return { humanWin: false, reason: '反叛军率先拿到 ' + ws + ' 分！' };
     if (st.timeLeft <= 0 && st.humScore !== st.aliScore) {
       var hs = Math.floor(st.humScore), as = Math.floor(st.aliScore);
       return {
         humanWin: st.humScore > st.aliScore,
-        reason: (st.suddenDeath ? '加时骤死 · ' : '时间到 · ') + '蓝队 ' + hs + ' : ' + as + ' 红队'
+        reason: (st.suddenDeath ? '加时骤死 · ' : '时间到 · ') + '建制军 ' + hs + ' : ' + as + ' 反叛军'
       };
     }
     return null;
@@ -2416,9 +2417,9 @@
     var pts = st.points || [];
     return {
       title: '热点争夺',
-      humLabel: '蓝队',
-      aliLabel: '红队',
-      roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '红队' : '蓝队',
+      humLabel: '建制军',
+      aliLabel: '反叛军',
+      roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '反叛军' : '建制军',
       tip: '占住当前热点区域每秒 +1 分 · [1]步枪 [2]手枪 [3]手雷 [4]燃烧弹 [5]烟雾弹 · 左键开枪 · 右键开镜 · G 快捷扔雷 · E 钻管道',
       hideTip: true,
       downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',
@@ -2442,7 +2443,7 @@
           hot: p === pts[st.hotIdx]
         };
       }),
-      text: '蓝队 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 红队'
+      text: '建制军 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 反叛军'
     };
   }
 
@@ -2454,8 +2455,8 @@
     var hs = Math.floor(st.humScore || 0);
     var as = Math.floor(st.aliScore || 0);
     return {
-      title: win ? '蓝队胜利' : '红队胜利',
-      summary: (why ? (String(why) + ' · ') : '') + '蓝队 ' + hs + ' : ' + as + ' 红队 · 用时 ' + used + 's',
+      title: win ? '建制军胜利' : '反叛军胜利',
+      summary: (why ? (String(why) + ' · ') : '') + '建制军 ' + hs + ' : ' + as + ' 反叛军 · 用时 ' + used + 's',
       hideIdentity: true,
       hideVotes: true
     };
@@ -2475,7 +2476,7 @@
     var ex = ['站点分' + site];
     if (holds > 0) ex.push('控点' + holds);
     return {
-      camp: a.alien ? '红队' : '蓝队',
+      camp: a.alien ? '反叛军' : '建制军',
       campCol: a.alien ? '#E0574F' : '#5AA9FF',
       extra: ex.join(' · ')
     };
@@ -2609,8 +2610,8 @@
       var ly = Math.max(_tagMinY, Math.min(_tagMaxY, rc.SY(hbb.y0) + 16));
       var stateTxt = ctrl === 'contested'
         ? ('争夺中 ' + hN + ':' + aN)
-        : (ctrl === 'human' ? ('蓝队控制 ' + hN + ':' + aN)
-          : (ctrl === 'alien' ? ('红队控制 ' + hN + ':' + aN) : '无人控制'));
+        : (ctrl === 'human' ? ('建制军控制 ' + hN + ':' + aN)
+          : (ctrl === 'alien' ? ('反叛军控制 ' + hN + ':' + aN) : '无人控制'));
       var tag = '热点 · ' + (hot.name || hot.id) + ' · ' + stateTxt;
       c.font = '600 12px system-ui';
       c.textAlign = 'center';
@@ -2665,7 +2666,7 @@
     var a = global.SKSanity && global.SKSanity.THROWABLES && global.SKSanity.THROWABLES.molotov && global.SKSanity.THROWABLES.molotov.assets;
     return _lazyImg((a && a.allyEffectSheet) || 'assets/molotov-fire-blue-sheet.webp');
   }
-  /* 己方/蓝队燃烧弹判定：玩家局与 G.me 同阵营为蓝焰；旁观模式蓝队(!alien)为蓝焰、红队(alien)为橙黄焰 */
+  /* 己方/建制军燃烧弹判定：玩家局与 G.me 同阵营为蓝焰；旁观模式建制军(!alien)为蓝焰、反叛军(alien)为橙黄焰 */
   function _isAllyFire(G, alien) {
     if (G && G.me && !G.spectMode) return (!!alien === !!G.me.alien);
     return !alien;
@@ -3391,7 +3392,7 @@
     var c = rc.ctx;
     var S = rc.VIEW.s;
 
-    /* 1) 燃烧弹地面火圈（按敌我/蓝红队区分：己方/蓝队冰蓝冷焰 vs 敌方/红队橙黄烈焰，file:// 下直接加载原生蓝焰图集） */
+    /* 1) 燃烧弹地面火圈（按敌我/蓝反叛军区分：己方/建制军冰蓝冷焰 vs 敌方/反叛军橙黄烈焰，file:// 下直接加载原生蓝焰图集） */
     var fires = st.firePools || [];
     var fireImg = getMoloFireImg();
     var allyFireImg = getAllyMoloFireImg();
@@ -3834,15 +3835,15 @@
     c.fill();
     c.stroke();
 
-    /* 第一行：蓝队比分 / 热点进度与时间 / 红队比分 */
+    /* 第一行：建制军比分 / 热点进度与时间 / 反叛军比分 */
     c.font = '700 12.5px system-ui';
     c.textBaseline = 'middle';
     c.textAlign = 'left';
     c.fillStyle = '#5AA9FF';
-    c.fillText('蓝队 ' + humS, x0 + 12, y0 + 14);
+    c.fillText('建制军 ' + humS, x0 + 12, y0 + 14);
     c.textAlign = 'right';
     c.fillStyle = '#E0574F';
-    c.fillText(aliS + ' 红队', x0 + w - 12, y0 + 14);
+    c.fillText(aliS + ' 反叛军', x0 + w - 12, y0 + 14);
     c.textAlign = 'center';
     c.fillStyle = '#DDE3EC';
     c.font = '600 11.5px system-ui';
@@ -3935,10 +3936,10 @@
         stTxt = '◆ 热点争夺中（蓝 ' + hN + ' : ' + aN + ' 红）· 双方停分';
       } else if (hot.controller === 'human') {
         stCol = '#5AA9FF';
-        stTxt = '◆ 蓝队控点 +1/s（蓝 ' + hN + ' : 0 红）';
+        stTxt = '◆ 建制军控点 +1/s（蓝 ' + hN + ' : 0 红）';
       } else if (hot.controller === 'alien') {
         stCol = '#E0574F';
-        stTxt = '◆ 红队控点 +1/s（0 : ' + aN + ' 红）';
+        stTxt = '◆ 反叛军控点 +1/s（0 : ' + aN + ' 红）';
       }
       if (!G.spectMode && G.me && G.me.alive && !G.me.downed) {
         if (G.me._lootTarget != null) stTxt += ' · 搜刮中';

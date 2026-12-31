@@ -8,7 +8,9 @@
  *             - 西南气闸舱内置 DECK 01↔02 重型垂直升降梯平台
  *          2. 68 顶点实测外船壳裁剪轮廓 OUTER_HULL_POLY + 2.5D 立体纵深与视差前景；
  *          3. 非矩形设备全面采用多边形 poly 碰撞（圆形/弧形/斜向零空气墙），
- *             完整复用 SKMapData.COVER_META 四档掩体与 modeAnchors。
+ *             完整复用 SKMapData.COVER_META 四档掩体与 modeAnchors；
+ *          4. V4.2 起声明 excludedModes: ['trio','classic']（仅开放硬核战术/生化娱乐），
+ *             并移除任务点系统（points 为空）。
  * 依赖：   无硬依赖；优先复用 Map 1 的 COVER_META，否则内置同源四档元数据。
  * 对外：   挂载至 window._SKMapDefs，并在 window.SKMaps 就绪时立即注册。
  * ============================================================= */
@@ -809,31 +811,8 @@
     map2Meta.highUpgraded = cnt;
   })();
 
-  /* 22 个任务点（均贴近新底图对应设备且完全可站立） */
-  var points = [
-    { room: 'ecosys',    x: 22.0, y: 18.8, kind: 'hard',   label: '生物培养罐', dur: 11 },
-    { room: 'ecosys',    x: 18.6, y: 23.8, kind: 'normal', label: '水培滤网维护', dur: 6 },
-    { room: 'warehouse', x: 45.6, y: 10.6, kind: 'hard',   label: '天车吊装校准', dur: 10 },
-    { room: 'warehouse', x: 56.0, y: 16.8, kind: 'normal', label: '东区货架盘点', dur: 6 },
-    { room: 'warehouse', x: 46.0, y: 23.6, kind: 'normal', label: '冷链货箱封条', dur: 6 },
-    { room: 'cam',       x: 72.2, y: 15.6, kind: 'hard',   label: '监控阵列重连', dur: 11 },
-    { room: 'cam',       x: 81.0, y: 23.2, kind: 'normal', label: '黑匣情报译码', dur: 7 },
-    { room: 'engine',    x: 19.2, y: 34.4, kind: 'hard',   label: '反应堆稳压', dur: 12 },
-    { room: 'engine',    x: 19.2, y: 42.6, kind: 'normal', label: '冷却线圈检修', dur: 6 },
-    { room: 'power',     x: 33.4, y: 33.2, kind: 'hard',   label: '高压稳压柜', dur: 12 },
-    { room: 'power',     x: 33.4, y: 43.2, kind: 'normal', label: '主缆接地巡检', dur: 6 },
-    { room: 'transit',   x: 72.4, y: 34.2, kind: 'normal', label: '配餐吧台补给', dur: 6 },
-    { room: 'transit',   x: 72.4, y: 46.8, kind: 'normal', label: '食堂餐区清洁', dur: 5 },
-    { room: 'fun',       x: 86.2, y: 37.0, kind: 'normal', label: '台球桌整备', dur: 6 },
-    { room: 'fun',       x: 93.0, y: 39.2, kind: 'normal', label: '点唱机调试', dur: 7 },
-    { room: 'airlock',   x: 14.4, y: 59.0, kind: 'hard',   label: '升降梯液压自检', dur: 10 },
-    { room: 'airlock',   x: 24.4, y: 66.8, kind: 'normal', label: '气闸外门气密', dur: 6 },
-    { room: 'med',       x: 36.8, y: 55.8, kind: 'hard',   label: '手术台校准', dur: 9 },
-    { room: 'med',       x: 49.2, y: 56.0, kind: 'normal', label: '药剂冷柜补库', dur: 5 },
-    { room: 'armory',    x: 58.2, y: 62.6, kind: 'hard',   label: '军械整备校准', dur: 11 },
-    { room: 'armory',    x: 71.0, y: 63.6, kind: 'normal', label: '弹药装箱清点', dur: 6 },
-    { room: 'armory',    x: 82.6, y: 56.6, kind: 'normal', label: '装配台校验', dur: 6 }
-  ];
+  /* Map 2 仅开放硬核战术与生化娱乐，已移除任务点系统（原 22 个任务点仅服务于社会推理）。 */
+  var points = [];
 
   /* 零管道下层甲板：彻底关闭 Map 2 管道节点，专注正面与侧翼多向推进 */
   var pipes = [];
@@ -859,7 +838,7 @@
     { room: 'armory',    x: 56.2, y: 51.6, w: 0.4, h: 0.4, kind: 'camera', label: '监控摄像头' }
   ];
 
-  /* 全模式语义锚点（覆盖 control / brawl / expedition / demolition / escort / classic / bio / trio） */
+  /* 硬核战术 / 生化娱乐语义锚点（Map 2 不提供社会推理 classic / trio 支持） */
   var modeAnchors = {
     expedition: {
       zoneCenter: [CX, CY],
@@ -914,7 +893,7 @@
         },
         transit: {
           good: { room: 'power',   x: 33.8, y: 38.8, r: 2.2 },
-          bad:  { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 },
+          bad:  { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
           pool: [
             { room: 'power',   x: 33.8, y: 38.8, r: 2.2 },
             { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
@@ -954,12 +933,12 @@
         }
       },
       openSpawns: {
-        bridge:    { A: { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 }, B: { room: 'fun',    x: 85.2, y: 40.5, r: 2.0 } },
-        warehouse: { A: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }, B: { room: 'armory', x: 71.0, y: 64.6, r: 2.4 } },
-        transit:   { A: { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 }, B: { room: 'med', x: 36.2, y: 60.4, r: 2.2 } },
-        armory:    { A: { room: 'cam',    x: 79.6, y: 23.4, r: 2.2 }, B: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 } },
-        med:       { A: { room: 'ecosys', x: 22.0, y: 18.8, r: 2.2 }, B: { room: 'transit', x: 72.6, y: 39.2, r: 2.0 } },
-        engine:    { A: { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 }, B: { room: 'med', x: 36.2, y: 60.4, r: 2.2 } }
+        bridge:    { A: { room: 'engine',  x: 25.2, y: 41.2, r: 2.2 }, B: { room: 'transit', x: 79.2, y: 39.6, r: 2.0 } },
+        warehouse: { A: { room: 'airlock', x: 20.8, y: 61.0, r: 2.6 }, B: { room: 'armory',  x: 84.0, y: 58.0, r: 2.8 } },
+        transit:   { A: { room: 'ecosys',  x: 33.6, y: 15.4, r: 2.0 }, B: { room: 'med',     x: 33.7, y: 62.8, r: 2.2 } },
+        armory:    { A: { room: 'cam',     x: 79.0, y: 19.2, r: 2.6 }, B: { room: 'airlock', x: 22.4, y: 60.2, r: 2.6 } },
+        med:       { A: { room: 'ecosys',  x: 20.8, y: 22.6, r: 2.2 }, B: { room: 'transit', x: 79.2, y: 38.0, r: 2.0 } },
+        engine:    { A: { room: 'warehouse', x: 35.6, y: 14.8, r: 2.0 }, B: { room: 'med',   x: 32.9, y: 58.8, r: 2.2 } }
       }
     },
     demolition: {
@@ -981,10 +960,6 @@
         { room: 'airlock', x: 20.6, y: 60.8 },
         { room: 'armory',  x: 71.0, y: 64.6 }
       ]
-    },
-    classic: {
-      hubRoom: 'bridge',
-      spawnCenter: [51.9, 44.8]
     },
     spawn: {
       hubRoom: 'bridge',
@@ -1348,6 +1323,8 @@
   var map2Def = {
     id: 'map2',
     name: '下层工业甲板',
+    /* V4.2：Map 2 正式移除社会推理支持，仅对硬核战术与生化娱乐开放 */
+    excludedModes: ['trio', 'classic'],
     subtitle: 'DECK 02 · 4.7K 高精多边形 11 舱室直连甲板',
     baseImg: 'v4/map2-lit.webp',
     darkImg: 'v4/map2-dark.webp',

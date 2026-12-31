@@ -1,6 +1,6 @@
-# AGENTS.md — 新返航录（返航录V3.6）
+# AGENTS.md — 新返航录（返航录V4.2）
 
-> **版本口径**：`返航录V4.1`（唯一真源：`js/config/version.js#SKConfig.version`，同步 `package.json` `4.1.0`）。
+> **版本口径**：`返航录V4.2`（唯一真源：`js/config/version.js#SKConfig.version`，同步 `package.json` `4.2.0`）。
 > **定位**：2.5D 主仓跨会话工程契约；架构分层服从 [ARCHITECTURE.md](ARCHITECTURE.md)，实跑读数仅记于 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 一、默认读取边界

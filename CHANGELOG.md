@@ -1,7 +1,49 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.2**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.2 · 双战区大厅架构、Map 1/Map 2 模式硬切割与双危机世界观对齐] — 2026-12-31
+
+- **本批改动**：
+  1. **双战区大厅信息架构（`index.html`、`css/lobby.css`、`js/ui/lobby-walk.js`、`js/main.js`）**：`#home-mode-groups` 由旧玩法名词大类改为「下层战区 · DECK 02（默认 · 5 模式）」「上层舰岛 · DECK 01（3 模式）」2 个战区 Tab；左栏按战区互斥切换（deck2：上排热点争夺/爆破 2 大卡 + 下排核心守卫/护送 VIP/下层生化 3 小卡；deck1：2 张推理宽卡 + 上层生化横幅卡）；左栏底部共享置灰扩展区并列「跨层探险战役（独立 DLC）」「多人实时联机对战（联机模式）」两条 `.cfg-dev-bar.mode-dev`，点击由 `selectMode` 置灰拦截与大厅监听双层拦截，不切模式、不开局；右栏移除「选择地图」整块，改为模式简报（带 DECK 01/02 徽章）+ 动态参数（control/demolition 显示规模 5v5/6v6/7v7、阵营与高级战术参数；brawl/escort/bio/trio/classic 自动隐藏不适用项）+ 吸底实心 CTA，1080p 默认无需滚动即可点击「立即出击」。
+  2. **Map 1 / Map 2 模式硬切割（`js/data/maps/registry.js` 单一真源）**：`SKMaps.zonePolicy / zoneOrder / zoneForMap / zoneForMode / mapForMode / supportsMode` 统一约束战区 Tab ↔ 强制地图 ↔ 可玩模式；`map1` 排除 `control/demolition/brawl/escort`，`map2` 排除 `trio/classic`。`js/main.js` 的 `applyMode / selectGroup / selectMode / startRole / URL 参数` 全部经矩阵调度：`trio/classic` 强制 `map1`、`control/demolition/brawl/escort` 强制 `map2`、`bio` 由所在战区 Tab 决定并以 `data-map="map1|map2"` 区分两张 `data-mode="bio"` 卡片；切换时同步 `SKMaps.use` 并刷新 `#cfg-cur-map-tag`（`DECK 02 · 下层战区` / `DECK 01 · 上层舰岛`）；`js/game.js` 的 `_enforceMapSupportsMode` 与 `SKV3.start` 改为按 `mapForMode` 纠正；`js/modes/expedition.js` 与 `SKModes.get('expedition')` 原样保留，仅在大厅置灰预告；`js/ui/home.js` 移除 `#cfg-map-list` 反向切图，只留空值安全的旧页面兼容。
+  3. **林默上层独占（`js/ui/lobby-walk.js`）**：`LOBBY_MAP_PRESETS.map2.seats` 移除 `social`；新增 `seatAllowedOnMap / activeSeats`，在 NPC 落位与铭牌/气泡、渲染（`drawActors`）、A* 寻路更新、`hitTestSeat`、`E` 键交互提示、`talkTo` 调试入口全部跳过 `social`；切到 `map2` 时若 `activeSeatId==='social'` 自动回退 `tactical_pvp` 并清理悬停/对话焦点；重型垂梯往返切层时 `map1` 刷新 4 名 NPC（含林默），`map2` 仅刷新 3 名 NPC。
+  4. **NPC 交互与双危机世界观文案对齐（`js/ui/home.js`、`js/data/lobby-story.js`、`js/ui/lobby-walk.js`、`index.html`、`js/game.js`、`js/modes/control.js`、`js/modes/demolition.js`、`js/view/hud.js`、`js/view/render.js`）**：NPC 对话与简报统一把主角视为刚接驳进场的外部来客（外援 / 不速之客）；下层对抗展示名由「蓝队/红队」统一改为「建制军/反叛军」（底层 role key `human/alien` 与测试钩子不变），同步覆盖大厅、局内 HUD、结算与反馈快照；上层推理/生化改为巨构遭入侵、身体改造潜伏者混入上层舰岛 / 样本失控扩散，下层改为建制军 vs 反叛军正面拉锯、前线改造体全面失控；苏岚保留为 DLC 预告 NPC（「跳过 · 直接选模式」打开当前甲板对应战区 Tab，不选中 expedition）；陈骁 → deck2（control）；老周按当前甲板 map1→deck1（bio）/ map2→deck2（brawl）；`bio` 简报与标题按甲板拆为「上层生化 · 内部扩散 / 下层生化 · 前线失控」。
+  5. **Map 2 热点争夺锚点几何收口（`js/data/maps/map2.js`）**：`spawns.transit.bad` 由 `ecosys` 迁至 `warehouse(51.4, 10.6, r2.0)`（优劣活与热点中心夹角 21.6°→53.3°）；`openSpawns.armory.A` 半径 2.2→2.6；`openSpawns.warehouse.B` 由 `(79.5, 64.6, r2.4)` 迁至 `(84.0, 58.0, r2.8)`（开局 7 人同队最小间距 1.08→1.75 格，双生点对称判定保持 ≤2.5 格）。
+  6. **测试适配**：`tests/ui-e2e-audit.cjs` 改为 `deck2/deck1` 双战区遍历，新增模式卡唯一绑定、战区切图、置灰扩展点击拦截、1080p CTA 无滚屏、bio 双层锁图、垂梯切层 4/3 NPC 与零报错等断言；`tests/smoke-modes.cjs` 的 control 审计改为按当前地图 `modeAnchors.control` 合并读取，并同步战力对称标签。
+
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run t3:check`：PASS 8 / 4 WARN（C5、C7a、C7b、C10 为既有 WARN）/ 0 FAIL；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 82 通过 / 0 失败；smoke:modes PASS）；`npm run smoke:modes`（默认 2 局 × control/escort）：PASS 59 / FAIL 0，零 pageerror / 零 console.error。
+  - 双战区自动化实测：顶栏仅 2 个战区 Tab 且默认 deck2→map2；8 张可玩模式卡（含 deck1/deck2 两张 bio）均锁定正确地图并成功进局（control/demolition/brawl/escort/bio@map2 与 trio/classic/bio@map1）；点击 expedition / online 置灰条后选中态与地图不变且不进局；1080p 配置台右栏无滚动、`立即出击` 完整可见（56px 实心琥珀金）；切层 map1 4 NPC / map2 3 NPC（林默铭牌隐藏且不可对话），零控制台报错。
+
+- **下一批立项依据**：`map2` 热点争夺锚点已按新的双战区矩阵完成几何收口，后续如需增删热点池应继续同时跑 `smoke:modes` 的优劣活夹角与开局铺开门禁；`docs/` 下仍有旧入口描述引用三类玩法名词，可在下一批文档整理中统一为双战区口径。
+
+## [返航录V4.2 · 联合整改：连续几何碰撞/寻路细化/建模修正 + 出征页 UI 层级重构] — 2026-12-31
+
+- **本批改动**：
+  1. **引擎层连续几何碰撞（`js/engine/geo.js`、`js/game.js`）**：寻路网格细化为 `GS = 0.4` 并改用连续 `canStand` 采样烘焙，仅保留给 A* 与粗筛；实时移动改为连续几何精确判定——房间/走廊归属（含 `holes`）、`walls`/`slantedWalls` 精确点到线段距离（`r + WALL_MARGIN 0.06`）、掩体精确圆-AABB/圆-多边形（含 `inPoly` 与到各边最短距离）、`pushOutStatic` 连续推离并与 `pushOutCorridor` 串联、`resolveMove` 平滑滑墙；`game.js` 的 `stepMove`、玩家摇杆/WASD、击退与角色分离统一走连续 `moveOk`；`nearestFree` 返回点同时满足连续 `canStand` 与寻路格可走。
+  2. **数据层建模修正**：`js/data/map.js` 为 `bridge_table` 与两棵 `ecosys_tree` 补充 12/8 边形精确 `poly`，消除四角空气墙；关闭中央会议室导航台/记录台/全息屏、生态舱氧气柱/培养罐、引擎室缸体/反应堆/零件车、军械库工作台/台钳/枪架/发放台/弹药箱/靶道架、仓库货架与收货台/托盘、娱乐室街机/赛车机/娱乐桌/高凳、医疗间病床/消毒柜/推车/呼吸机/监护仪/药柜、监控室监控墙/机柜/编码机柜、配电室电控柜/变压器/仪表、食堂饮料机/配餐台/餐具车、气闸设备组等 0.5–0.7 格灰区（拼合设备贴合、过道保持 ≥0.75 格）；将落地式医疗监护仪、监控室回放屏、生态舱两个育苗盘并入 `cover` 并新增 `cam_holoscreen` / `ecosys_seedtray` 的 `COVER_META`；`map1.js` / `js/ai/sanity.js` 微调热点争夺 `openSpawns`（bridge、fun）与 `map2.js` 六个 `openSpawns` 以适配连续碰撞并保持双生点等距/可铺开。
+  3. **碰撞线框审查模式（`js/view/render.js`、`window.SKV3._t`）**：新增 `_t.setCollisionDebug(bool)` / `_t.collisionDebug()` 与 `Alt+C` 开关（不占用 F8 帧率键），默认关闭；开启后叠加墙体亮青中心线+阻挡带宽、掩体红/绿轮廓、玩家黄色碰撞圆与周边不可走边界。
+  4. **出征配置页 UI 重构（`css/tokens.css`、`css/lobby.css`、`index.html`、`js/ui/home.js`）**：新增 4 级暗色表面阶梯、冷钛钢白高亮、蓝队/红队低饱和语义色、背景/钢纹与状态 Token；`立即出击` 改为全屏唯一实心琥珀金 CTA（`--cta-accent` / `--cta-ink`，高 56px）；金色仅保留于 CTA、选中模式卡片外框与激活大类 Tab 下划线；返回大厅、地图卡、队伍规模/战术配置/AI 难度选中态统一冷钛钢白，清理 `.cfg-map-card.sel` / `.cfg-tag-map` / 徽标等亮蓝；阵营身份改蓝/红并排紧凑卡片（仅蓝红模式挂 `data-team` 使用阵营色）；`#lobby-pop-config` 复用 `boot-poster.webp` 与 `panel-steel-bg.webp`，背景由 `--cfg-backdrop-image` 控制；右栏收敛为「地图 → 简报（2 行）→ 阵营身份 → 立即出击」，队伍规模/战术视野/AI 难度等收入默认折叠的「高级战术参数」抽屉（单行摘要，展开时中段滚动、地图与 CTA 锁定）；`home.js` 热点战术道具行移除内联裸色改用 Token 类。
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run t3:check` 8 PASS / 4 WARN / 0 FAIL（C5/C7a/C7b/C10 既有 WARN）；`npm run ci:gate` 3/3 阶段 PASS（plate:check 0 错误 / ui-e2e-audit 64 通过 / 0 失败 / smoke:modes 59 PASS）；`npm run smoke:modes` 59 PASS / 0 FAIL。
+  - 碰撞自查：`node tests/map-check.cjs` `unreachable []` / `pointBad []` / `facBad []` / `patrolBad 0`；map1/map2 任务点/设施/出生点全部 `canStand` 可达；两图随机游走 11 舱室各 800 步 `canStand` 非法位置 0；map1 圆桌/巨树四角 `canStand` 恢复为真；map2 0.8 格货架通道 A* 贯通且路径点全部 `canStand`。
+  - UI 自查：无头浏览器 1366×768 与 1920×1080 下 37 PASS / 0 FAIL（CTA 完整可见且为唯一实心高亮、抽屉默认折叠且展开锁定地图/CTA、蓝/红与钛钢选中态正确、配置页 0 个内联 SVG、零 pageerror/console.error）；`css/lobby.css` 新增区块裸色值 0 / `backdrop-filter` 0 / 胶囊圆角 0，全部 51 个 `var(--*)` 均在 `css/tokens.css` 定义。
+- **下一批立项依据**：`3d/preview/data/map*.json` 与 `assets/MANIFEST.json` 仍为历史存量（C7 既有 WARN），如需 3D 预览与 2.5D 数据对账可单独同步导出；`map2.js` 其余非控制模式锚点已核查可达。
+
+## [返航录V4.2 · 模式重心重构：硬核战术第一顺位、Map 2 移除社会推理、版本统一 V4.2] — 2026-12-31
+
+- **本批改动**：
+  1. **版本单一真源推进 V4.2**：`js/config/version.js` → `返航录V4.2`（build 2026-12-31），`package.json` → `4.2.0` / `返航录V4.2` 并重写描述；`index.html` 标题改为 `新返航录 · V4.2（2.5D）`、`meta description` 改为「2.5D 太空船硬核战术对抗与多幕 PVE 探险（含经典社会推理备用模式）」、`data-version` 占位同步；`README.md` 顶部定位与模式排序改为「硬核战术（主推）→ 生化娱乐 → 社会推理（经典备用）」并注明 Map 2 仅支持战术/生化；`AGENTS.md` 版本口径同步。
+  2. **大厅模式排序与默认态切换硬核战术**：`index.html` 的 `#home-mode-groups` 顺序改为 tactical（默认 `sel` + `aria-selected="true"`）→ arcade → social（副标题「备用 · 经典社交博弈」）；`#home-mode` 三个 `.cfg-group-sec` 的 DOM 顺序同步为 tactical → arcade → social，`.cfg-sec-tactical` 默认可见且 `[data-mode="control"]` 默认 `sel`，`.cfg-sec-arcade` / `.cfg-sec-social` 默认 `hidden`，移除 `[data-mode="trio"]` 默认 `sel`；`#cfg-header-title` 默认「战术出征 · 硬核战术」、`#cfg-cur-mode-tag` 默认「热点争夺」，简报与快捷摘要默认同步。`js/main.js` 缺省大类/模式回退改为 `tactical` / `control`，`js/game.js` 缺省 `GAME_MODE` 改为 `control`，`js/ui/home.js` 与 `js/ui/lobby-walk.js` 的缺省回退同步；URL 参数与测试 API 显式传入 `trio` / `classic` 完全兼容。
+  3. **Map 2 移除社会推理支持**：`js/data/maps/map2.js` 声明 `excludedModes: ['trio', 'classic']`，移除任务点系统（`points` 置空，原 22 个任务点仅服务社会推理）与 `classic` 锚点；`js/data/maps/registry.js` 新增 `SKMaps.supportsMode(mapId, modeId)`（未声明 `excludedModes` 默认全支持）；`js/ui/home.js` 联动 `#cfg-map-list`：社会推理选中时 Map 2 置灰（`.is-disabled`）+ `aria-disabled="true"` + 角标「仅限战术/生化」，当前为 Map 2 时自动切回 Map 1，切回战术/生化恢复可选；`js/ui/lobby-walk.js` 增加选图点击拦截与分组内模式查询作用域修正（避免隐藏的生化 `sel` 在 DOM 重排后被误读为当前模式）；`js/main.js`、`js/game.js` 增加 URL 参数（`?mode=&map=`）与测试 API（`SKV3.start` / `_t.setMode`）兜底，`trio` / `classic` + `map2` 强制回退 `map1`。
+  4. **热点争夺过时数值文案清理**：`js/ui/home.js` 的 `MODE_ANCHOR.control` 与 `MODE_ROLE_COPY.control` 中「3 血、4 弹」改为与 `js/ai/sanity.js` 一致的 100 HP 连续血量（枪伤 34，3 枪倒）、4 发弹匣（每 4 秒回充 1 发）、5 秒脱战呼吸回血与单槽投掷物（手雷 / 燃烧弹 / 烟雾弹）；`js/modes/control.js` 顶部规则注释同步。
+  5. **门禁与测试适配**：`tests/` 现有多地图/冒烟脚本未包含对 map2 执行 trio/classic 的用例，无需删除；`tests/ui-e2e-audit.cjs` 按分组遍历在默认 tactical 下继续全绿。
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run ci:gate` 3/3 阶段 PASS（plate:check 0 错误 / ui-e2e-audit 64 通过 / 0 失败 / smoke:modes 59 PASS）；`npm run smoke:modes` 59 PASS / 0 FAIL；`npm run t3:check` 8 PASS / 4 WARN / 0 FAIL（C5/C7a/C7b/C10 为既有 WARN，C8 版本三处一致、C9 台账时效 PASS）。
+  - 独立无头浏览器核验 35 PASS / 0 FAIL：冷启动默认「硬核战术 → 热点争夺」且快捷出击直接进入 control@map1；切社会推理（trio / classic）Map 2 自动禁用并回退 Map 1、推理局 15 人正常开局；切回硬核战术 / 生化娱乐 Map 2 恢复可选并分别以 control@map2、bio@map2 正常开局；URL `?mode=trio&map=map2` 与 `_t.setMode('trio')` 在 map2 下均回退 map1；主页面 0 pageerror / 0 console.error。
+- **下一批立项依据**：`index.html` 版本占位、`README` / `AGENTS` 口径已与 V4.2 对齐；Windows EXE / Android APK 安装包与 `android/` 内版本号仍为 V4.1，待打包批次统一重出；`assets/MANIFEST.json` 未登记项仍为历史存量。
 
 ## [返航录V4.1 · 二图掩体/视野/动态光影与固定北向上战术雷达] — 2026-12-30
 

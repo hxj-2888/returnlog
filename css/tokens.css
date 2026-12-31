@@ -97,6 +97,59 @@
   --dot-sm: 6px;
   --dock-max-w: calc(100vw - 64px);
 
+  /* V4.2 出征配置页：4 级暗色表面明度阶梯（底层 → 容器层 → 抬升卡片层 → 选中高亮层） */
+  --surface-0: #080B10;
+  --surface-1: #0E131A;
+  --surface-2: #141A23;
+  --surface-3: #1B2430;
+  --surface-line: rgba(154, 166, 180, 0.20);
+  --surface-line-strong: rgba(196, 206, 218, 0.34);
+  --surface-hover: rgba(196, 208, 222, 0.06);
+  --surface-inset: rgba(6, 8, 12, 0.78);
+  --panel-tint: rgba(12, 16, 22, 0.86);
+  --cfg-veil-soft: rgba(10, 14, 20, 0.52);
+  --cfg-veil-strong: rgba(8, 11, 16, 0.88);
+  --cfg-vignette-clear: rgba(8, 11, 16, 0.02);
+  --cfg-vignette-dark: rgba(6, 8, 12, 0.94);
+
+  /* V4.2 次级选中态：冷钛钢白高亮 Token（替换原亮蓝/亮金边框） */
+  --titanium-hi: #E8EEF6;
+  --titanium-text: #F2F6FB;
+  --titanium-muted: #AAB6C5;
+  --titanium-bg: rgba(196, 208, 222, 0.10);
+  --titanium-bg-strong: rgba(196, 208, 222, 0.16);
+  --titanium-line: rgba(214, 224, 236, 0.66);
+  --titanium-edge: rgba(232, 238, 246, 0.86);
+
+  /* V4.2 克制阵营语义色：蓝队（深钢蓝）/ 红队（深铁锈红） */
+  --team-blue: #4C82B8;
+  --team-blue-bright: #9BC2E6;
+  --team-blue-bg: rgba(76, 130, 184, 0.14);
+  --team-blue-bg-sel: rgba(76, 130, 184, 0.26);
+  --team-blue-line: rgba(76, 130, 184, 0.78);
+  --team-red: #C25650;
+  --team-red-bright: #E9A39E;
+  --team-red-bg: rgba(194, 86, 80, 0.14);
+  --team-red-bg-sel: rgba(194, 86, 80, 0.26);
+  --team-red-line: rgba(194, 86, 80, 0.78);
+
+  /* V4.2 中性钢灰按钮与提示状态色 */
+  --steel-btn-bg: #1A212B;
+  --steel-btn-bg-hover: #222C39;
+  --steel-btn-line: rgba(154, 166, 180, 0.42);
+  --cta-accent-hi: #F0C273;
+  --cta-accent-ink: #1A1208;
+  --status-warn-bg: rgba(217, 119, 36, 0.15);
+  --status-warn-text: #FDBA74;
+  --status-danger-bg: rgba(201, 68, 58, 0.16);
+  --status-danger-text: #FCA5A5;
+  --text-bright: #FFFFFF;
+
+  /* V4.2 出征配置页背景与金属肌理（后续放入 assets/ui/deploy-bg.webp 时只替换 --cfg-backdrop-image） */
+  --cfg-backdrop-image: url('../assets/ui/boot-poster.webp');
+  --cfg-steel-image: url('../assets/ui/panel-steel-bg.webp');
+  --cfg-steel-size: 256px 256px;
+
   /* 动效曲线 */
   --ease-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-cam: 520ms cubic-bezier(0.22, 1, 0.36, 1);

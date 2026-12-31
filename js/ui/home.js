@@ -94,8 +94,9 @@
     },
     bio: {
       rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#D97724',
-      note: '<h4>生化模式 · 感染爆发</h4>' +
-        '开局 15 人全是人类，<b>10 秒后随机 3 人爆发为僵尸</b>。僵尸感染船员扩军；' +
+      note: '<h4>生化模式 · 感染失控</h4>' +
+        '<b>上层舰岛</b>为改造体样本失控扩散，<b>下层战区</b>为前线改造体全面失控、多路封锁线告急。' +
+        '开局 15 人全是人类，<b>10 秒后随机 3 人爆发为僵尸</b>；僵尸感染船员扩军，' +
         '最后幸存的人类将变身为<b>人类英雄</b>（装备 30 发无限备弹超级步枪与 3 秒冷却手雷）。' +
         '人类撑到结束或清空僵尸获胜。'
     },
@@ -116,10 +117,11 @@
     control: {
       rooms: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
       what: 'none', acc: '#5AA9FF',
-      note: '<h4>热点争夺 · 单点轮换（5v5 / 6v6 / 7v7 可选）</h4>' +
-        '<b>蓝队 vs 红队</b>纯枪战：开局从<b>中央会议室 / 军械库 / 医疗间 / 娱乐室 / 生态舱 / 仓库 / 气闸</b> 七间抽取 4 个热点并排成固定路线，' +
-        '同一时刻只有 1 个激活；<b>热点是舱内一片带掩体的区域</b>（矩形/多边形边界，按掩体群与出入口手工摆放，不强制居中），区域内只剩一方存活成员时每秒 +1 队伍分，争夺中双方停分，先到 150 分获胜（8 分钟保底，平分骤死）。' +
-        '复活按热点区域内人数分优/劣活区；队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分；全员 3 血、4 弹、呼吸回血、有手雷、可钻管道、走过自动拾取子弹包补弹（无尸体交互）。'
+      note: '<h4>热点争夺 · 下层战区（5v5 / 6v6 / 7v7 可选）</h4>' +
+        '<b>建制军（守备与控点）vs 反叛军（突击与夺点）</b>纯枪战：下层战区已陷入建制军与反叛军的正面拉锯，外部威胁同时逼近。' +
+        '开局从下层主控大厅 / 仓库 / 食堂 / 军械库 / 医疗间 / 引擎室等舱室抽取 4 个热点并排成固定路线，' +
+        '同一时刻只有 1 个激活；<b>热点是舱内一片带掩体的区域</b>，区域内只剩一方存活成员时每秒 +1 队伍分，争夺中双方停分，先到 150 分获胜（8 分钟保底，平分骤死）。' +
+        '全员 <b>100 HP 连续血量</b>（枪伤 34，3 枪倒）、<b>4 发弹匣</b>（每 4 秒回充 1 发，走过自动拾取子弹包补弹）、连续 5 秒未受伤后呼吸回血、单槽投掷物（手雷 / 燃烧弹 / 烟雾弹三选一，按 3/4/5 切换或 G 快捷抛投）、可钻管道（无尸体交互）。'
     },
     escort: {
       rooms: ['bridge', 'warehouse', 'cam', 'armory', 'med', 'airlock', 'ecosys', 'power', 'engine'],
@@ -138,9 +140,22 @@
     demolition: {
       rooms: ['ecosys', 'cam', 'warehouse', 'armory'],
       what: 'point', acc: '#F59E0B',
-      note: '<h4>爆破模式 · 硬核攻防（BO7 · 5v5 / 6v6 / 7v7 可选）</h4>' +
-        '<b>蓝队防守方（仓库）vs 红队进攻方（军械库）</b>单命回合制（先赢 4 回合胜，第 4 回合半场换边）：每回合 6 秒买枪准备期，进攻方携带 C4 突击依托掩体展开的 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 安放并守满引爆；' +
+      note: '<h4>爆破模式 · 下层战区硬核攻防（BO7 · 5v5 / 6v6 / 7v7 可选）</h4>' +
+        '<b>建制军防守方（仓库）vs 反叛军进攻方（军械库）</b>单命回合制（先赢 4 回合胜，第 4 回合半场换边）：每回合 6 秒买枪准备期，进攻方携带 C4 突击依托掩体展开的 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 安放并守满引爆；' +
         '防守方阻止下包、全歼进攻方或在引爆前拆除炸弹即胜该回合。'
+    },
+    trio: {
+      rooms: ['bridge', 'armory', 'med', 'cam', 'warehouse', 'ecosys', 'power', 'transit', 'fun', 'engine', 'airlock'],
+      what: 'point', acc: '#8FA6C0',
+      note: '<h4>经典局 · 上层舰岛社会推理</h4>' +
+        '<b>上层舰岛</b>表面维持运转，但巨构遭到入侵，已混入<b>吸收了身体改造、潜伏在人群中的内鬼</b>。' +
+        '本局 <b>3 名内鬼互相认脸</b>；人类阵营（含混入其中的外部来客）通过维修任务推进返航进度或搜证投票驱逐内鬼，内鬼通过隐蔽猎杀与破坏瓦解船员。'
+    },
+    classic: {
+      rooms: ['bridge', 'armory', 'med', 'cam', 'warehouse', 'ecosys', 'power', 'transit', 'fun', 'engine', 'airlock'],
+      what: 'point', acc: '#8FA6C0',
+      note: '<h4>盲鬼局 · 上层舰岛社会推理</h4>' +
+        '<b>上层舰岛</b>的 15 人中潜伏着 <b>4 名互不相识的改造内鬼</b>——他们吸收了身体改造、藏在人群里，同类之间也只能靠亲眼所见辨认。全员猜疑链极限博弈，人类需维修推进度或搜证投票清出全部内鬼。'
     }
   };
 
@@ -188,11 +203,11 @@
     },
     control: {
       label: '热点争夺', hideAlien: false,
-      human: { title: '蓝 队', desc: '抢占热点 · 清掉红队 · 守住区域拿分', where: '7 人 · 对称竞技',
-        note: '<h4>蓝队 · 抢点与守点</h4>纯枪战（5v5 / 6v6 / 7v7 可选）：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的蓝队队员各 +1 站点分（计入个人总分）。3 血、4 弹、呼吸回血、手雷、钻管道、走过自动拾取子弹包补弹（无尸体交互）。' },
-      alien: { title: '红 队', desc: '争夺热点 · 击杀蓝队 · 阻止对方控点', where: '7 人 · 对称竞技',
-        note: '<h4>红队 · 对抗蓝队</h4>与蓝队完全同配置的纯枪战：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的红队队员各 +1 站点分（计入个人总分）。先到 150 分或 8 分钟分高者胜。' },
-      rules: '<b>蓝队 vs 红队（5v5 / 6v6 / 7v7 可选，默认 7v7）</b>纯枪战：按住右键开镜精准爆头（2x 伤害）、[3/4/5] 切雷或按 G 快捷蓄力抛投、钻管道、走过自动拾取子弹包补弹（本模式无搜尸交互）。每局从 7 间舱室抽 4 个热点排成固定路线轮换；独占热点区域每秒 +1 队伍分，先到 150 分或 8 分钟保底分高者胜。队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分并计入个人总分。'
+      human: { title: '建 制 军', desc: '守备与控点 · 抢占热点 · 清掉反叛军 · 守住区域拿分', where: '7 人 · 对称竞技',
+        note: '<h4>建制军 · 守备与控点</h4>下层战区已陷入建制军与反叛军的正面拉锯。纯枪战（5v5 / 6v6 / 7v7 可选）：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的建制军队员各 +1 站点分（计入个人总分）。<b>100 HP 连续血量</b>（枪伤 34，3 枪倒）、<b>4 发弹匣</b>（每 4 秒回充 1 发）、连续 5 秒未受伤后呼吸回血、单槽投掷物（手雷 / 燃烧弹 / 烟雾弹）、钻管道、走过自动拾取子弹包补弹（无尸体交互）。' },
+      alien: { title: '反 叛 军', desc: '突击与夺点 · 争夺热点 · 击杀建制军 · 阻止对方控点', where: '7 人 · 对称竞技',
+        note: '<h4>反叛军 · 突击与夺点</h4>与建制军完全同配置的纯枪战：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的反叛军队员各 +1 站点分（计入个人总分）。先到 150 分或 8 分钟分高者胜。' },
+      rules: '<b>建制军 vs 反叛军（5v5 / 6v6 / 7v7 可选，默认 7v7）</b>下层战区纯枪战：按住右键开镜精准爆头（2x 伤害）、[3/4/5] 切雷或按 G 快捷蓄力抛投、钻管道、走过自动拾取子弹包补弹（本模式无搜尸交互）。每局从下层甲板舱室抽 4 个热点排成固定路线轮换；独占热点区域每秒 +1 队伍分，先到 150 分或 8 分钟保底分高者胜。队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分并计入个人总分。'
     },
     escort: {
       label: '护送 VIP', hideAlien: false,
@@ -210,11 +225,27 @@
     },
     demolition: {
       label: '爆破模式', hideAlien: false,
-      human: { title: '蓝队 · 防守方', desc: '守住 A/B 包点 · 阻止下包或拆除 C4', where: '7 人防守 · 单命',
-        note: '<h4>蓝队防守方 · 守点与拆包</h4>单命回合制（先赢 4 局胜）：防守 <b>A 点（生态舱）</b> 与 <b>B 点（监控室）</b>，阻止进攻方下包或全歼对手；若炸弹已安放，贴近包点按 <code>E</code>（或原地驻停）读条 4.5s 拆除 C4。' },
-      alien: { title: '红队 · 进攻方', desc: '携带 C4 突击 A/B 点 · 下包并守护引爆', where: '7 人进攻 · 单命',
-        note: '<h4>红队进攻方 · 突击与下包</h4>单命回合制（先赢 4 局胜）：持包队员进入 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 按 <code>E</code>（或原地驻停）读条 3.5s 安放 C4，并守满 35s 引爆；持包者阵亡后队友可拾回炸弹。' },
-      rules: '<b>硬核单命爆破（BO7 · 先胜 4 局 · 5v5 / 6v6 / 7v7 可选，默认 7v7）</b>：进攻方携带 C4 突击 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 下包（3.5s）并守护 35s 引爆；防守方阻止下包、全歼进攻方或拆除 C4（4.5s）赢下回合。'
+      human: { title: '建制军 · 防守方', desc: '守住 A/B 包点 · 阻止下包或拆除 C4', where: '7 人防守 · 单命',
+        note: '<h4>建制军 · 防守方</h4>下层战区单命回合制（先赢 4 局胜）：防守 <b>A 点（生态舱）</b> 与 <b>B 点（监控室）</b>，阻止反叛军下包或全歼对手；若炸弹已安放，贴近包点按 <code>E</code>（或原地驻停）读条 4.5s 拆除 C4。' },
+      alien: { title: '反叛军 · 进攻方', desc: '携带 C4 突击 A/B 点 · 下包并守护引爆', where: '7 人进攻 · 单命',
+        note: '<h4>反叛军 · 进攻方</h4>下层战区单命回合制（先赢 4 局胜）：持包队员进入 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 按 <code>E</code>（或原地驻停）读条 3.5s 安放 C4，并守满 35s 引爆；持包者阵亡后队友可拾回炸弹。' },
+      rules: '<b>下层战区硬核单命爆破（BO7 · 先胜 4 局 · 5v5 / 6v6 / 7v7 可选，默认 7v7）</b>：反叛军携带 C4 突击 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 下包（3.5s）并守护 35s 引爆；建制军阻止下包、全歼进攻方或拆除 C4（4.5s）赢下回合。'
+    },
+    trio: {
+      label: '经典局', hideAlien: false,
+      human: { title: '人 类', desc: '修满返航进度 · 搜证开会 · 投票驱逐潜伏内鬼', where: '15 人 · 3 明鬼',
+        note: '<h4>人类 · 上层舰岛</h4>巨构遭到入侵，上层舰岛已混入<b>吸收了身体改造、潜伏在人群中的内鬼</b>。本局 3 名内鬼互相认脸；人类（含刚接驳进场的外部来客）做任务推进维修进度、搜证取证、在会上投票驱逐内鬼。' },
+      alien: { title: '内 鬼', desc: '吸收身体改造 · 潜伏人群 · 出刀破坏与伪装', where: '3 名明鬼 · 互相认脸',
+        note: '<h4>内鬼 · 潜伏者</h4>开局即与同类互相认出（头顶标有 <b>◆同族</b>）。通过隐蔽猎杀、钻管道与破坏舱室瓦解上层舰岛，并在会议上伪装成人类。' },
+      rules: '上层舰岛 15 人社会推理：巨构遭入侵，3 名吸收身体改造的内鬼潜伏人群并互相认脸。人类通过维修任务推进返航进度或搜证投票驱逐内鬼；内鬼通过隐蔽猎杀与破坏获胜。'
+    },
+    classic: {
+      label: '盲鬼局', hideAlien: false,
+      human: { title: '人 类', desc: '修满返航进度 · 搜证开会 · 找出互不相识的 4 名内鬼', where: '15 人 · 4 盲鬼',
+        note: '<h4>人类 · 上层舰岛</h4>巨构遭到入侵，上层舰岛混入了 <b>4 名吸收了身体改造的潜伏内鬼</b>，且同类之间互不相识。人类需推进维修进度或通过搜证与会议投票清出全部内鬼。' },
+      alien: { title: '内 鬼', desc: '吸收身体改造 · 互不相识 · 靠亲眼所见认出同类', where: '4 名盲鬼 · 互不相识',
+        note: '<h4>内鬼 · 盲鬼局</h4>同类之间没有队友名单——只有亲眼看见对方出刀 / 钻管道 / 破坏，才会认出他是队友。' },
+      rules: '上层舰岛 15 人盲鬼高阶局：4 名内鬼互不相识，其中混入了吸收身体改造的潜伏者。全员猜疑链极限博弈，人类靠维修推进度或搜证投票清出全部内鬼。'
     }
   };
   var modeHighlightActive = false;
@@ -330,7 +361,7 @@
     return (n === 5 || n === 6 || n === 7) ? n : 7;
   }
   function teamSizeWhere(mode, role, n) {
-    if (mode === 'control') return n + ' 人 · 对称竞技';
+    if (mode === 'control') return n + ' 人 · 阵营对抗';
     if (mode === 'demolition') return n + ' 人' + (role === 'human' ? '防守' : '进攻') + ' · 单命';
     return null;
   }
@@ -341,7 +372,37 @@
     return { title: info.title, desc: info.desc, where: w, note: info.note };
   }
 
+  /* V4.2：仅下层对抗模式（热点 / 爆破）为阵营卡挂 data-team（建制军 / 反叛军，CSS 沿用 blue/red 语义令牌） */
+  function applyRoleTeamAttrs(mode) {
+    var blueRed = (mode === 'control' || mode === 'demolition');
+    var cards = document.querySelectorAll('#home-roles [data-role]');
+    for (var i = 0; i < cards.length; i++) {
+      var role = cards[i].getAttribute('data-role');
+      if (blueRed && role === 'human') cards[i].setAttribute('data-team', 'blue');
+      else if (blueRed && role === 'alien') cards[i].setAttribute('data-team', 'red');
+      else cards[i].removeAttribute('data-team');
+    }
+  }
+
+  /* 右栏阵营区小标题随模式切换（仅对抗模式使用建制军 / 反叛军口径） */
+  var ROLES_CAP_BY_MODE = {
+    control: '选 择 阵 营（建制军 / 反叛军）',
+    demolition: '选 择 阵 营（建制军 / 反叛军）',
+    brawl: '选 择 阵 营（人类 / 内鬼）',
+    trio: '选 择 阵 营（人类 / 内鬼）',
+    classic: '选 择 阵 营（人类 / 内鬼）',
+    bio: '选 择 阵 营（人类 / 僵尸）',
+    escort: '选 择 阵 营（护卫 / 伏击手）'
+  };
+  function syncRolesCap(mode) {
+    var cap = document.getElementById('home-roles-cap');
+    if (!cap) return;
+    cap.textContent = ROLES_CAP_BY_MODE[mode] || '选 择 阵 营';
+  }
+
   function applyModeCards(mode) {
+    applyRoleTeamAttrs(mode);
+    syncRolesCap(mode);
     var mc = mode && MODE_ROLE_COPY[mode];
     if (!mc) {
       setRoleCard('human', CLASSIC_CARDS.human);
@@ -360,20 +421,100 @@
     }
   }
 
+  /* 高级战术参数抽屉：默认折叠，摘要行实时反映当前生效的队伍规模/时长/视野/AI 难度 */
+  function syncAdvSummary() {
+    var sum = document.getElementById('cfg-adv-summary');
+    if (!sum) return;
+    var parts = [];
+    var tsBox = document.getElementById('home-team-size');
+    if (tsBox && !tsBox.hidden) {
+      var tsel = tsBox.querySelector('[data-team-size].sel');
+      if (tsel) { var n = tsel.getAttribute('data-team-size'); parts.push(n + 'v' + n); }
+    }
+    var bdur = document.getElementById('home-brawl-dur');
+    if (bdur && !bdur.hidden) {
+      var bd = bdur.querySelector('[data-brawl-dur].sel b');
+      if (bd) parts.push(bd.textContent.trim());
+      var bf = bdur.querySelector('[data-brawl-fog].sel b');
+      if (bf) parts.push(bf.textContent.trim());
+    }
+    var cd = document.getElementById('home-core-dur');
+    if (cd && !cd.hidden) {
+      var cdb = cd.querySelector('[data-core-dur].sel b');
+      if (cdb) parts.push(cdb.textContent.trim());
+    }
+    var tp = document.getElementById('home-tactical-panel');
+    var ev = document.getElementById('home-ext-vis');
+    if (tp && !tp.hidden && ev && !ev.hidden) {
+      var evb = ev.querySelector('[data-ext-vis].sel b');
+      if (evb) parts.push(evb.textContent.trim());
+    }
+    var en = document.querySelector('#home-ai-diff [data-ai-diff-group="enemy"] button.sel');
+    var al = document.querySelector('#home-ai-diff [data-ai-diff-group="ally"] button.sel');
+    parts.push('AI ' + (en ? en.textContent.trim() : '中') + '/' + (al ? al.textContent.trim() : '中'));
+    sum.textContent = parts.join(' · ');
+  }
+
+  function bindAdvDrawer() {
+    var btn = document.getElementById('cfg-adv-toggle');
+    var body = document.getElementById('cfg-adv-body');
+    if (!btn || !body || btn.__advBound) return;
+    btn.__advBound = true;
+    btn.addEventListener('click', function () {
+      var open = body.hidden;
+      body.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      syncAdvSummary();
+    });
+    syncAdvSummary();
+  }
+
   function pickedModeFromDom() {
+    /* 双战区：只读当前可见战区面板里的选中模式（bio 两张卡各属 deck2/deck1，用面板作用域区分） */
+    var secs = document.querySelectorAll('#home-mode [data-cfg-sec]');
+    for (var i = 0; i < secs.length; i++) {
+      if (secs[i].hidden) continue;
+      var b = secs[i].querySelector('[data-mode].sel:not(.mode-dev)');
+      if (b) return b.getAttribute('data-mode');
+    }
     var gsel = document.querySelector('#home-mode-groups [data-mode-group].sel');
-    var grp = gsel ? gsel.getAttribute('data-mode-group') : 'social';
-    if (grp === 'tactical') {
-      var te = document.querySelector('#home-tactical-panel [data-mode].sel') ||
-        document.querySelector('[data-cfg-sec="tactical"] [data-mode].sel');
-      return te ? te.getAttribute('data-mode') : 'control';
+    var grp = gsel ? gsel.getAttribute('data-mode-group') : 'deck2';
+    return grp === 'deck1' ? 'trio' : 'control';
+  }
+
+  /* 双战区硬切割：地图由战区 Tab / 模式卡唯一决定，右栏已无选图模块。
+     此处仅做旧页面兼容（若仍存在 #cfg-map-list 则同步置灰态），不再反向切换地图，避免与 main.js 的切图调度冲突。 */
+  function supportsMapMode(mapId, mode) {
+    if (global.SKMaps && typeof global.SKMaps.supportsMode === 'function') {
+      return global.SKMaps.supportsMode(mapId, mode);
     }
-    if (grp === 'arcade') {
-      var ae = document.querySelector('[data-arcade-rule].sel');
-      return ae ? ae.getAttribute('data-arcade-rule') : 'bio';
+    return true;
+  }
+
+  function syncMapAvailability(mode) {
+    var list = document.getElementById('cfg-map-list');
+    if (!list) return;
+    var m = mode || curMode || 'control';
+    var btns = list.querySelectorAll('[data-map-id]');
+    for (var i = 0; i < btns.length; i++) {
+      var btn = btns[i];
+      var id = btn.getAttribute('data-map-id');
+      var ok = supportsMapMode(id, m);
+      btn.classList.toggle('is-disabled', !ok);
+      btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+      var lock = btn.querySelector('.cfg-map-lock');
+      if (!ok) {
+        if (!lock) {
+          lock = document.createElement('i');
+          lock.className = 'cfg-map-lock';
+          lock.textContent = '当前模式不可用';
+          btn.appendChild(lock);
+        }
+        lock.hidden = false;
+      } else if (lock) {
+        lock.hidden = true;
+      }
     }
-    var se = document.querySelector('.modebar[data-group-panel="social"] [data-mode].sel');
-    return se ? se.getAttribute('data-mode') : 'trio';
   }
 
   function highlight(role) {
@@ -417,11 +558,11 @@
     if (!row) {
       row = document.createElement('div');
       row.id = 'home-ctrl-loadout';
-      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 8px;background:rgba(14,18,24,.88);border:1px solid rgba(184,139,74,.40);border-radius:2px;font-size:12px;color:#E5E7EB';
-      row.innerHTML = '<span style="color:#9CA3AF;font-size:11.5px">热点战术道具：</span>' +
-        '<button type="button" data-ctrl-pick="grenade" style="padding:3px 10px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;cursor:pointer">手雷</button>' +
-        '<button type="button" data-ctrl-pick="molotov" style="padding:3px 10px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;cursor:pointer">燃烧弹</button>' +
-        '<button type="button" data-ctrl-pick="smoke" style="padding:3px 10px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;cursor:pointer">烟雾弹</button>';
+      row.className = 'ctrl-loadout';
+      row.innerHTML = '<span class="ctrl-loadout-lbl">热点战术道具：</span>' +
+        '<button type="button" class="ctrl-loadout-btn" data-ctrl-pick="grenade">手雷</button>' +
+        '<button type="button" class="ctrl-loadout-btn" data-ctrl-pick="molotov">燃烧弹</button>' +
+        '<button type="button" class="ctrl-loadout-btn" data-ctrl-pick="smoke">烟雾弹</button>';
       row.addEventListener('click', function (ev) {
         var b = ev.target && ev.target.closest ? ev.target.closest('[data-ctrl-pick]') : null;
         if (!b) return;
@@ -435,10 +576,7 @@
     row.style.display = 'flex';
     var btns = row.querySelectorAll('[data-ctrl-pick]');
     for (var i = 0; i < btns.length; i++) {
-      var on = btns[i].getAttribute('data-ctrl-pick') === cur;
-      btns[i].style.borderColor = on ? '#D4A862' : '#2B333E';
-      btns[i].style.background = on ? 'rgba(212,168,98,.18)' : '#151A22';
-      btns[i].style.color = on ? '#E0B66E' : '#E5E7EB';
+      btns[i].classList.toggle('sel', btns[i].getAttribute('data-ctrl-pick') === cur);
     }
   }
 
@@ -447,6 +585,7 @@
       curMode = mode;
       applyModeCards(mode);
       syncControlLoadoutUi(mode);
+      syncMapAvailability(mode);
     }
     var ma = mode && MODE_ANCHOR[mode];
     if (ma) {
@@ -495,6 +634,7 @@
     if (!uiBound) {
       uiBound = true;
       document.addEventListener('click', function (e) {
+        setTimeout(syncAdvSummary, 0);
         var card = e.target.closest ? e.target.closest('[data-role]') : null;
         if (card) {
           highlight(card.getAttribute('data-role'));
@@ -502,6 +642,7 @@
         }
         var modeBtn = e.target.closest ? e.target.closest('[data-mode]') : null;
         if (modeBtn) {
+          if (modeBtn.getAttribute('aria-disabled') === 'true' || modeBtn.classList.contains('mode-dev')) return;
           var m = modeBtn.getAttribute('data-mode');
           if (m && MODE_ANCHOR[m]) {
             highlightMode(m);
@@ -548,9 +689,14 @@
       global.addEventListener('sk:mode', function (ev) {
         var m = ev && ev.detail && ev.detail.mode;
         if (m) highlightMode(m);
+        setTimeout(syncAdvSummary, 0);
       });
       global.addEventListener('sk:teamsize', function () {
         if (curMode === 'control' || curMode === 'demolition') applyModeCards(curMode);
+        setTimeout(syncAdvSummary, 0);
+      });
+      global.addEventListener('sk:mapchange', function () {
+        syncMapAvailability(curMode);
       });
       var initMode = pickedModeFromDom();
       if (initMode) {
@@ -698,7 +844,11 @@
     fillStats();
     bindUI();
     bindRoster();
+    bindAdvDrawer();
     highlight('human');
+    if (!curMode) curMode = pickedModeFromDom();
+    syncMapAvailability(curMode);
+    syncAdvSummary();
   }
 
   global.SKHome = {
@@ -707,6 +857,8 @@
     buildShip: buildShip,
     highlight: highlight,
     highlightMode: highlightMode,
+    syncMapAvailability: syncMapAvailability,
+    syncAdvSummary: syncAdvSummary,
     /* 对局入口取名单：返回 { me, ai:[14] }，已去重、已补位；不改对局状态 */
     roster: function () { return collectRoster(); },
     refresh: function () {

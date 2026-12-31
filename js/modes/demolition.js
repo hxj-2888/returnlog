@@ -1,7 +1,7 @@
 /* =============================================================
  * SKModes['demolition'] · 硬核战术 · 爆破模式（Search & Destroy · BO7）
  * -------------------------------------------------------------
- * 1. 完全对称纯枪战：默认 7v7（蓝队 vs 红队），可选队伍规模 5v5 / 6v6 / 7v7（替补席随人数变化），
+ * 1. 完全对称纯枪战：默认 7v7（建制军 vs 反叛军），可选队伍规模 5v5 / 6v6 / 7v7（替补席随人数变化），
  *    无推理任务/无故障/无破坏/无内鬼刀/无管道/无机器人/无异形夜视/无击杀加速，双方移速、视野、血量、
  *    武器、投掷物 100% 对称。
  * 2. BO7 多回合单命制 + 半场换边（Halftime Switch）：先赢 4 回合胜；
@@ -654,7 +654,7 @@
     G.sabTarget = null;
     G.t = cfg.roundSec;
     if (!G.simMode && ctx.banner) {
-      var sideHint = st.atkSide === 'red' ? '红队进攻 / 蓝队防守' : '蓝队进攻 / 红队防守';
+      var sideHint = st.atkSide === 'red' ? '反叛军进攻 / 建制军防守' : '建制军进攻 / 反叛军防守';
       var prefix = justSwitched ? '半场换边！' : '';
       ctx.banner(prefix + '爆破模式 · 第 ' + st.round + ' 回合（' + sideHint + ' · 比分 ' + st.blueScore + ':' + st.redScore + '）', 3.4);
     }
@@ -698,7 +698,7 @@
       }
     }
 
-    var winLabel = winnerTeam === 'blue' ? '蓝队' : '红队';
+    var winLabel = winnerTeam === 'blue' ? '建制军' : '反叛军';
     if (!G.simMode && ctx.banner) {
       ctx.banner(winLabel + '赢得第 ' + st.round + ' 回合 · ' + reason + '（蓝 ' + st.blueScore + ' : ' + st.redScore + ' 红）', 3.2);
     }
@@ -709,11 +709,11 @@
     if (st.blueScore >= cfg.winRounds || st.redScore >= cfg.winRounds) {
       var finalBlueWin = st.blueScore >= cfg.winRounds;
       if (ctx.endGame) {
-        ctx.endGame(finalBlueWin, (finalBlueWin ? '蓝队' : '红队') + '率先赢得 ' + cfg.winRounds + ' 回合（' + st.blueScore + ' : ' + st.redScore + '）');
+        ctx.endGame(finalBlueWin, (finalBlueWin ? '建制军' : '反叛军') + '率先赢得 ' + cfg.winRounds + ' 回合（' + st.blueScore + ' : ' + st.redScore + '）');
       } else {
         G.over = true;
         G.overWin = finalBlueWin;
-        G.overWhy = (finalBlueWin ? '蓝队' : '红队') + '获胜（' + st.blueScore + ' : ' + st.redScore + '）';
+        G.overWhy = (finalBlueWin ? '建制军' : '反叛军') + '获胜（' + st.blueScore + ' : ' + st.redScore + '）';
       }
     }
   }
@@ -1484,7 +1484,7 @@
 
   function hudMeta(ctx) {
     var st = ctx.G && ctx.G.modeState;
-    if (!st) return { title: '爆破模式', sub: '', hideProgress: true, hidePersonal: true, hideTimer: true, hideNight: true, humLabel: '蓝队', aliLabel: '红队' };
+    if (!st) return { title: '爆破模式', sub: '', hideProgress: true, hidePersonal: true, hideTimer: true, hideNight: true, humLabel: '建制军', aliLabel: '反叛军' };
     var b = st.bomb || {};
     var status = b.state === 'planted'
       ? ('C4 已安放(' + b.siteKey + ') · ' + Math.ceil(b.fuseT) + 's')
@@ -1496,8 +1496,8 @@
       hidePersonal: true,
       hideTimer: true,
       hideNight: true,
-      humLabel: '蓝队',
-      aliLabel: '红队'
+      humLabel: '建制军',
+      aliLabel: '反叛军'
     };
   }
 
@@ -1506,7 +1506,7 @@
     if (!st || !a) return null;
     var atk = isAttacker(st, a);
     return {
-      camp: (a.alien ? '红队' : '蓝队') + (atk ? '·攻' : '·守'),
+      camp: (a.alien ? '反叛军' : '建制军') + (atk ? '·攻' : '·守'),
       campCol: a.alien ? '#FF6B61' : '#5AA9FF'
     };
   }

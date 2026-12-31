@@ -1060,13 +1060,13 @@
 }
 
 #pick .minimap-legend .lg-term {
-  background: #60A5FA;
-  border: 1px solid #BFDBFE;
+  background: var(--titanium-hi);
+  border: 1px solid var(--titanium-line);
 }
 
 #pick .minimap-legend .lg-me {
   background: var(--cta-accent);
-  border: 1px solid #FFF4D8;
+  border: 1px solid var(--text-bright);
 }
 
 /* 控制台底部极细素材加载条 */
@@ -1518,8 +1518,8 @@
 }
 
 #pick #lobby-pop-config .cfg-tag-map {
-  border-color: rgba(90, 169, 255, 0.45);
-  color: #93C5FD;
+  border-color: var(--titanium-line);
+  color: var(--titanium-text);
 }
 
 /* 主体两栏（65% / 35%） */
@@ -1940,9 +1940,9 @@
 }
 
 #pick #lobby-pop-config .cfg-badge-tac {
-  border-color: rgba(90, 169, 255, 0.50);
-  background: rgba(90, 169, 255, 0.14);
-  color: #93C5FD;
+  border-color: var(--titanium-line);
+  background: var(--titanium-bg);
+  color: var(--titanium-text);
 }
 
 #pick #lobby-pop-config .cfg-badge-warn {
@@ -2030,9 +2030,9 @@
 }
 
 #pick #lobby-pop-config .cfg-map-card.sel {
-  border-color: #60A5FA;
-  background: linear-gradient(155deg, rgba(24, 42, 68, 0.86), rgba(14, 20, 30, 0.96));
-  box-shadow: inset 2px 0 0 #60A5FA;
+  border-color: var(--titanium-line);
+  background: linear-gradient(155deg, var(--titanium-bg-strong), var(--surface-2));
+  box-shadow: inset 2px 0 0 var(--titanium-hi);
 }
 
 #pick #lobby-pop-config .cfg-map-top {
@@ -2052,8 +2052,8 @@
 }
 
 #pick #lobby-pop-config .cfg-map-card.sel .cfg-map-top em {
-  border-color: rgba(96, 165, 250, 0.55);
-  color: #BFDBFE;
+  border-color: var(--titanium-line);
+  color: var(--titanium-text);
 }
 
 #pick #lobby-pop-config .cfg-map-card b {
@@ -2325,5 +2325,651 @@
     bottom: 0;
     z-index: 2;
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* =============================================================
+ * V4.2 出征配置页 UI 层级与去扁平化重构（全部颜色仅引用 tokens.css 变量）
+ * ============================================================= */
+#pick #lobby-pop-config {
+  background: var(--surface-0);
+}
+
+/* 背景氛围层：低不透明度 boot-poster + 径向暗角压暗，容器叠加 panel-steel 细微金属肌理 */
+#pick #lobby-pop-config .cfg-shell {
+  --cfg-bg-img: none;
+  background-color: var(--surface-0);
+  background-image:
+    radial-gradient(ellipse at 50% 42%, var(--cfg-vignette-clear) 0%, var(--cfg-vignette-dark) 88%),
+    linear-gradient(var(--cfg-veil-soft), var(--cfg-veil-strong)),
+    var(--cfg-backdrop-image),
+    var(--cfg-steel-image);
+  background-size: cover, cover, cover, var(--cfg-steel-size);
+  background-position: center, center, center, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+
+#pick #lobby-pop-config .cfg-shell::before {
+  height: 3px;
+  background: linear-gradient(90deg, var(--surface-1) 0%, var(--steel-light) 50%, var(--surface-1) 100%);
+  border-bottom: 1px solid var(--surface-line);
+}
+
+/* 顶栏降噪：中性钢灰底，金仅保留在大类激活 Tab 下划线 */
+#pick #lobby-pop-config .cfg-header {
+  background: linear-gradient(var(--cfg-veil-strong), var(--cfg-veil-strong)), var(--cfg-steel-image);
+  background-size: auto, var(--cfg-steel-size);
+  border-bottom: 1px solid var(--surface-line);
+}
+
+#pick #lobby-pop-config .cfg-back {
+  border: 1px solid var(--steel-btn-line);
+  background: var(--steel-btn-bg);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--surface-line);
+}
+
+#pick #lobby-pop-config .cfg-back:hover {
+  background: var(--steel-btn-bg-hover);
+  border-color: var(--titanium-line);
+  color: var(--titanium-text);
+}
+
+#pick #lobby-pop-config .cfg-tag {
+  border: 1px solid var(--surface-line-strong);
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+#pick #lobby-pop-config .cfg-tag-map {
+  border-color: var(--titanium-line);
+  background: var(--titanium-bg);
+  color: var(--titanium-text);
+}
+
+/* 大类 Tab：未选中中性钢，激活态仅下划线用金色 */
+#pick #lobby-pop-config .cfg-grp-btn {
+  border: 1px solid var(--surface-line);
+  background: var(--surface-2);
+}
+
+#pick #lobby-pop-config .cfg-grp-btn b {
+  color: var(--text-secondary);
+}
+
+#pick #lobby-pop-config .cfg-grp-btn span {
+  border-color: var(--surface-line-strong);
+  color: var(--text-muted);
+}
+
+#pick #lobby-pop-config .cfg-grp-btn:hover {
+  border-color: var(--surface-line-strong);
+  background: var(--surface-3);
+}
+
+#pick #lobby-pop-config .cfg-grp-btn:hover b {
+  color: var(--text-primary);
+}
+
+#pick #lobby-pop-config .cfg-grp-btn.sel {
+  border-color: var(--surface-line-strong);
+  background: var(--surface-3);
+  box-shadow: inset 0 -2px 0 var(--cta-accent);
+}
+
+#pick #lobby-pop-config .cfg-grp-btn.sel b {
+  color: var(--text-bright);
+}
+
+#pick #lobby-pop-config .cfg-grp-btn.sel span {
+  border-color: var(--surface-line-strong);
+  color: var(--titanium-muted);
+}
+
+/* 左栏分区标题与模式卡片：金色仅用于当前选中模式卡片外框 */
+#pick #lobby-pop-config .cfg-sec-head {
+  border-bottom: 1px solid var(--surface-line);
+}
+
+#pick #lobby-pop-config .cfg-sec-head h3 {
+  color: var(--text-primary);
+}
+
+#pick #lobby-pop-config .cfg-sec-head span {
+  color: var(--text-muted);
+}
+
+#pick #lobby-pop-config .cfg-card {
+  border: 1px solid var(--surface-line);
+  background: linear-gradient(160deg, var(--surface-2), var(--surface-1));
+}
+
+#pick #lobby-pop-config .cfg-card:not(.sel):not(.mode-dev) {
+  filter: brightness(0.86);
+}
+
+#pick #lobby-pop-config .cfg-card:not(.sel) b {
+  color: var(--text-secondary);
+}
+
+#pick #lobby-pop-config .cfg-card:not(.sel) span {
+  color: var(--text-muted);
+}
+
+#pick #lobby-pop-config .cfg-card:hover:not(.mode-dev) {
+  border-color: var(--surface-line-strong);
+  background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
+  box-shadow: none;
+  filter: brightness(0.96);
+}
+
+#pick #lobby-pop-config .cfg-card.sel {
+  border-color: var(--cta-accent);
+  background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
+  box-shadow: inset 3px 0 0 var(--cta-accent), 0 0 14px var(--cta-glow);
+  filter: none;
+}
+
+#pick #lobby-pop-config .cfg-card.sel::before {
+  border-bottom-color: var(--cta-accent);
+}
+
+#pick #lobby-pop-config .cfg-card.sel b {
+  color: var(--text-bright);
+}
+
+#pick #lobby-pop-config .cfg-card.sel span {
+  color: var(--text-secondary);
+}
+
+#pick #lobby-pop-config .cfg-badge {
+  border: 1px solid var(--surface-line-strong);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+}
+
+#pick #lobby-pop-config .cfg-badge-tac {
+  border-color: var(--titanium-line);
+  background: var(--titanium-bg);
+  color: var(--titanium-text);
+}
+
+#pick #lobby-pop-config .cfg-badge-warn {
+  border-color: var(--status-warn);
+  background: var(--status-warn-bg);
+  color: var(--status-warn-text);
+}
+
+#pick #lobby-pop-config .cfg-badge-danger {
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+
+#pick #lobby-pop-config .cfg-card-hero {
+  background-color: var(--surface-1);
+}
+
+#pick #lobby-pop-config .cfg-hero-tags i {
+  border-color: var(--surface-line-strong);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+}
+
+/* 右栏：容器层金属肌理 + 4 级明度 */
+#pick #lobby-pop-config .cfg-right {
+  border-left: 1px solid var(--surface-line);
+  background-color: var(--surface-1);
+  background-image: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--cfg-steel-image);
+  background-size: auto, var(--cfg-steel-size);
+}
+
+#pick #lobby-pop-config .cfg-map-box {
+  border-bottom: 1px solid var(--surface-line);
+  background: var(--surface-1);
+}
+
+#pick #lobby-pop-config .cfg-map-card {
+  border: 1px solid var(--surface-line);
+  background: var(--surface-2);
+}
+
+#pick #lobby-pop-config .cfg-map-card:hover {
+  border-color: var(--surface-line-strong);
+  background: var(--surface-3);
+}
+
+#pick #lobby-pop-config .cfg-map-card.sel {
+  border-color: var(--titanium-line);
+  background: linear-gradient(155deg, var(--titanium-bg-strong), var(--surface-2));
+  box-shadow: inset 2px 0 0 var(--titanium-hi);
+}
+
+#pick #lobby-pop-config .cfg-map-card.sel .cfg-map-top em {
+  border-color: var(--titanium-line);
+  color: var(--titanium-text);
+}
+
+#pick #lobby-pop-config .cfg-map-card.is-disabled {
+  opacity: 0.45;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+  border-color: var(--surface-line);
+  background: var(--surface-1);
+  box-shadow: none;
+}
+
+#pick #lobby-pop-config .cfg-map-card.is-disabled:hover {
+  border-color: var(--surface-line);
+  background: var(--surface-1);
+}
+
+#pick #lobby-pop-config .cfg-map-card .cfg-map-lock {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 6px;
+  font-style: normal;
+  font-size: 9.5px;
+  line-height: 1.5;
+  border: 1px solid var(--status-danger);
+  border-radius: var(--radius-sharp);
+  color: var(--status-danger-text);
+  background: var(--status-danger-bg);
+}
+
+#pick #lobby-pop-config .cfg-map-card .cfg-map-lock[hidden] {
+  display: none;
+}
+
+#pick #lobby-pop-config .cfg-right-scroll {
+  scrollbar-color: var(--surface-line-strong) var(--surface-1);
+}
+
+/* 模式简报：精简弱钢灰分隔，去掉左侧金线 */
+#pick #lobby-pop-config .cfg-brief {
+  padding: 9px 11px;
+  border: 1px solid var(--surface-line);
+  border-left: 1px solid var(--surface-line-strong);
+  background: var(--surface-2);
+}
+
+#pick #lobby-pop-config .cfg-brief-head {
+  margin-bottom: 4px;
+}
+
+#pick #lobby-pop-config .cfg-brief-head strong {
+  color: var(--text-primary);
+}
+
+#pick #lobby-pop-config .cfg-brief-badge {
+  border-color: var(--surface-line-strong);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+}
+
+#pick #lobby-pop-config .cfg-brief-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.5;
+}
+
+/* 阵营身份：蓝/红并排紧凑卡片；仅蓝队/红队选中态使用克制的阵营语义色 */
+#pick #lobby-pop-config .cfg-block {
+  gap: 6px;
+}
+
+#pick #lobby-pop-config #home-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#pick #lobby-pop-config #home-roles .role {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 58px;
+  padding: 8px 10px;
+  gap: 2px;
+  border: 1px solid var(--surface-line);
+  border-left: 2px solid var(--surface-line-strong);
+  background: linear-gradient(90deg, var(--surface-2), var(--surface-1));
+}
+
+#pick #lobby-pop-config #home-roles .role:hover {
+  border-color: var(--surface-line-strong);
+  background: linear-gradient(90deg, var(--surface-3), var(--surface-2));
+}
+
+#pick #lobby-pop-config #home-roles .role.sel {
+  border-color: var(--titanium-line);
+  border-left: 3px solid var(--titanium-hi);
+  background: linear-gradient(90deg, var(--titanium-bg-strong), var(--surface-1));
+}
+
+#pick #lobby-pop-config #home-roles .role.sel b {
+  color: var(--titanium-text);
+}
+
+#pick #lobby-pop-config #home-roles .role.sel[data-team="blue"] {
+  border-color: var(--team-blue-line);
+  border-left: 3px solid var(--team-blue);
+  background: linear-gradient(90deg, var(--team-blue-bg-sel), var(--surface-1));
+}
+
+#pick #lobby-pop-config #home-roles .role.sel[data-team="blue"] b {
+  color: var(--team-blue-bright);
+}
+
+#pick #lobby-pop-config #home-roles .role.sel[data-team="red"] {
+  border-color: var(--team-red-line);
+  border-left: 3px solid var(--team-red);
+  background: linear-gradient(90deg, var(--team-red-bg-sel), var(--surface-1));
+}
+
+#pick #lobby-pop-config #home-roles .role.sel[data-team="red"] b {
+  color: var(--team-red-bright);
+}
+
+#pick #lobby-pop-config #home-roles .role > span:first-of-type > span {
+  font-size: 10.5px;
+}
+
+/* 高级战术参数抽屉：默认折叠，单行摘要 */
+#pick #lobby-pop-config .cfg-adv {
+  border: 1px solid var(--surface-line);
+  background: var(--surface-1);
+}
+
+#pick #lobby-pop-config .cfg-adv-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+#pick #lobby-pop-config .cfg-adv-toggle:hover {
+  background: var(--surface-3);
+}
+
+#pick #lobby-pop-config .cfg-adv-title {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text-primary);
+}
+
+#pick #lobby-pop-config .cfg-adv-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+#pick #lobby-pop-config .cfg-adv-caret {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-muted);
+  transition: transform var(--ease-fast);
+}
+
+#pick #lobby-pop-config .cfg-adv-toggle[aria-expanded="true"] .cfg-adv-caret {
+  transform: rotate(180deg);
+}
+
+#pick #lobby-pop-config .cfg-adv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 11px 12px;
+  border-top: 1px solid var(--surface-line);
+  background: var(--surface-1);
+}
+
+#pick #lobby-pop-config .cfg-adv-body[hidden] {
+  display: none !important;
+}
+
+/* 队伍规模 / 战术配置 / 热点轮换 / AI 难度选中态：冷钛钢白，移除金色边框 */
+#pick #lobby-pop-config #home-brawl-dur .mode.sel,
+#pick #lobby-pop-config #home-tactical-panel .mode.sel,
+#pick #lobby-pop-config .ai-diff-seg button.sel {
+  border-color: var(--titanium-line);
+  background: var(--titanium-bg);
+  color: var(--titanium-text);
+  box-shadow: inset 2px 0 0 var(--titanium-hi);
+}
+
+#pick #lobby-pop-config #home-brawl-dur .mode.sel b,
+#pick #lobby-pop-config #home-tactical-panel .mode.sel b {
+  color: var(--titanium-text);
+}
+
+#pick #lobby-pop-config #home-brawl-dur .mode.sel span,
+#pick #lobby-pop-config #home-tactical-panel .mode.sel span {
+  color: var(--titanium-muted);
+}
+
+#pick #lobby-pop-config .ai-diff-panel {
+  padding-top: 8px;
+  border-top: 1px solid var(--surface-line);
+}
+
+#pick #lobby-pop-config .ai-diff-seg button {
+  background: var(--surface-2);
+  border-color: var(--surface-line);
+  color: var(--text-secondary);
+}
+
+#pick #lobby-pop-config .ai-diff-seg button:hover {
+  border-color: var(--surface-line-strong);
+  color: var(--text-primary);
+  background: var(--surface-3);
+}
+
+/* 底部固定 CTA：全屏唯一高饱和实心填充按钮 */
+#pick #lobby-pop-config .cfg-footer {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--surface-line);
+  background: linear-gradient(var(--cfg-veil-strong), var(--cfg-veil-strong)), var(--cfg-steel-image);
+  background-size: auto, var(--cfg-steel-size);
+}
+
+#pick #lobby-pop-config .cfg-launch-btn {
+  height: 56px;
+  color: var(--cta-ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  background-color: var(--cta-accent);
+  background-image: none;
+  border: 1px solid var(--cta-accent-hi);
+  box-shadow: 0 4px 14px var(--shadow-ink);
+  text-shadow: none;
+}
+
+#pick #lobby-pop-config .cfg-launch-btn:hover:not([disabled]) {
+  color: var(--cta-ink);
+  background-color: var(--cta-accent-hi);
+  background-image: none;
+  border-color: var(--titanium-hi);
+  box-shadow: 0 4px 16px var(--shadow-ink), inset 0 1px 0 var(--cta-sheen);
+}
+
+#pick #lobby-pop-config .cfg-launch-btn:active:not([disabled]) {
+  filter: brightness(0.94);
+}
+
+#pick #lobby-pop-config .cfg-launch-btn[disabled] {
+  background-color: var(--surface-2);
+  background-image: none;
+  border-color: var(--surface-line-strong);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+/* 右上功能栏降噪：统一冷钢 Token，去除亮金/亮蓝噪点 */
+#pick .hud-top-right {
+  background: var(--surface-1);
+  border: 1px solid var(--surface-line);
+  box-shadow: 0 4px 16px var(--shadow-ink);
+}
+
+#pick .icon-btn:hover {
+  color: var(--titanium-text);
+  background: var(--titanium-bg);
+  border-color: var(--surface-line-strong);
+}
+
+/* 移动端保持抽屉展开时中段可滚动 */
+@media (max-width: 900px) {
+  #pick #lobby-pop-config .cfg-right-scroll {
+    overflow: visible;
+  }
+}
+
+/* V4.2 热点战术道具行（home.js 动态挂载）：全部走 Token，无内联裸色 */
+#pick #lobby-pop-config .ctrl-loadout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--surface-line);
+  border-radius: var(--radius-sharp);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+#pick #lobby-pop-config .ctrl-loadout-lbl {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+#pick #lobby-pop-config .ctrl-loadout-btn {
+  padding: 3px 10px;
+  border-radius: var(--radius-sharp);
+  border: 1px solid var(--surface-line-strong);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: inherit;
+}
+#pick #lobby-pop-config .ctrl-loadout-btn:hover {
+  border-color: var(--titanium-line);
+  color: var(--text-primary);
+}
+#pick #lobby-pop-config .ctrl-loadout-btn.sel {
+  border-color: var(--titanium-line);
+  background: var(--titanium-bg);
+  color: var(--titanium-text);
+  box-shadow: inset 2px 0 0 var(--titanium-hi);
+}
+
+/* V4.2 双战区大厅布局：deck2 2 大卡 + 3 小卡；deck1 2 推理宽卡 + 1 上层生化横幅卡；底部共享扩展预告条 */
+#pick #lobby-pop-config .cfg-grid-deck2 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+#pick #lobby-pop-config .cfg-grid-deck2 .cfg-card:nth-child(1),
+#pick #lobby-pop-config .cfg-grid-deck2 .cfg-card:nth-child(2) {
+  grid-column: span 3;
+  min-height: 214px;
+}
+#pick #lobby-pop-config .cfg-grid-deck2 .cfg-card:nth-child(3),
+#pick #lobby-pop-config .cfg-grid-deck2 .cfg-card:nth-child(4),
+#pick #lobby-pop-config .cfg-grid-deck2 .cfg-card:nth-child(5) {
+  grid-column: span 2;
+  min-height: 204px;
+}
+#pick #lobby-pop-config .cfg-grid-deck1 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+#pick #lobby-pop-config .cfg-grid-deck1 .cfg-card-wide {
+  min-height: 252px;
+}
+#pick #lobby-pop-config .cfg-card-deck1-bio {
+  grid-column: 1 / -1;
+  min-height: 188px;
+}
+#pick #lobby-pop-config .cfg-card-deck1-bio::before {
+  aspect-ratio: auto;
+  height: 104px;
+}
+#pick #lobby-pop-config .cfg-card-deck1-bio b {
+  font-size: 16px;
+}
+#pick #lobby-pop-config .cfg-card-deck1-bio span {
+  max-width: 720px;
+  line-height: 1.5;
+}
+#pick #lobby-pop-config .cfg-ext-strip {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--surface-line);
+}
+#pick #lobby-pop-config .cfg-ext-strip .cfg-dev-bar {
+  margin-top: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 11px;
+  border-style: dashed;
+  border-color: var(--surface-line-strong);
+  background: var(--surface-1);
+  opacity: 0.62;
+}
+#pick #lobby-pop-config .cfg-ext-strip .cfg-dev-bar:hover {
+  border-color: var(--surface-line-strong);
+  background: var(--surface-1);
+}
+#pick #lobby-pop-config .cfg-ext-strip .cfg-dev-left {
+  gap: 8px;
+  min-width: 0;
+}
+#pick #lobby-pop-config .cfg-ext-strip .cfg-dev-left b {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#pick #lobby-pop-config .cfg-ext-strip .dev-pill {
+  border-color: var(--surface-line-strong);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  #pick #lobby-pop-config .cfg-grid-deck2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #pick #lobby-pop-config .cfg-grid-deck2 .cfg-card:nth-child(n) {
+    grid-column: span 1;
+    min-height: 156px;
+  }
+  #pick #lobby-pop-config .cfg-grid-deck1 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #pick #lobby-pop-config .cfg-ext-strip {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

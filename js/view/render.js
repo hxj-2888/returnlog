@@ -1594,6 +1594,102 @@
       }catch(e){return null;}
     }
 
+    /* V4.2 碰撞线框叠加审查：墙体亮青带 / 掩体红绿轮廓 / 玩家黄圈与周边不可走边界。
+       只在调试开关开启时执行，默认零开销；纯 Canvas 线框，不引入任何图片或 SVG。 */
+    function drawCollisionDebug(me){
+      const G_=G; if(!G_)return;
+      const geo=global.SKGeo; if(!geo)return;
+      const s=VIEW.s;
+      const rad=(geo.AGENT_R||0.30)*s;
+      const wallHalf=((geo.AGENT_R||0.30)+(geo.WALL_MARGIN||0.06))*s;
+      ctx.save();
+      /* 1) 墙体 / 斜墙：半透明阻挡带宽 + 亮青中心线 */
+      const segs=[];
+      const pushGeom=function(w){
+        if(!w)return;
+        if(Array.isArray(w)&&w.length===2&&Array.isArray(w[0])&&typeof w[0][0]==='number'&&Array.isArray(w[1])&&typeof w[1][0]==='number'){
+          segs.push([w[0][0],w[0][1],w[1][0],w[1][1]]); return;
+        }
+        if(typeof w==='object'&&!Array.isArray(w)){
+          if(typeof w.x1==='number'&&typeof w.y1==='number'&&typeof w.x2==='number'&&typeof w.y2==='number'){segs.push([w.x1,w.y1,w.x2,w.y2]);return;}
+          if(typeof w.ax==='number'&&typeof w.ay==='number'&&typeof w.bx==='number'&&typeof w.by==='number'){segs.push([w.ax,w.ay,w.bx,w.by]);return;}
+          if(Array.isArray(w.a)&&Array.isArray(w.b)){segs.push([w.a[0],w.a[1],w.b[0],w.b[1]]);return;}
+        }
+      };
+      for(const w of (M.walls||[])) pushGeom(w);
+      for(const w of (M.slantedWalls||[])) pushGeom(w);
+      ctx.lineCap='butt';
+      for(const g of segs){
+        const x1=SX(g[0]),y1=SY(g[1]),x2=SX(g[2]),y2=SY(g[3]);
+        ctx.strokeStyle='rgba(56,225,255,0.16)'; ctx.lineWidth=wallHalf*2;
+        ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+      }
+      for(const g of segs){
+        const x1=SX(g[0]),y1=SY(g[1]),x2=SX(g[2]),y2=SY(g[3]);
+        ctx.strokeStyle='rgba(120,245,255,0.92)'; ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+      }
+      /* 2) 掩体：blocksMove=true 红色半透明，false 绿色虚线 */
+      for(const c of (M.cover||[])){
+        const blocks=geo.coverBlocksMove?geo.coverBlocksMove(c):true;
+        ctx.beginPath();
+        if(Array.isArray(c.poly)&&c.poly.length>=3){
+          for(let i=0;i<c.poly.length;i++){
+            const px=SX(c.poly[i][0]),py=SY(c.poly[i][1]);
+            if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+          }
+          ctx.closePath();
+        }else if(c.w>0&&c.h>0){
+          ctx.rect(SX(c.x),SY(c.y),c.w*s,c.h*s);
+        }else continue;
+        if(blocks){
+          ctx.fillStyle='rgba(255,70,70,0.16)'; ctx.fill();
+          ctx.strokeStyle='rgba(255,105,105,0.92)'; ctx.lineWidth=1.3; ctx.setLineDash([]);
+        }else{
+          ctx.strokeStyle='rgba(110,225,130,0.92)'; ctx.lineWidth=1.2; ctx.setLineDash([5,4]);
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      /* 3) 玩家真实碰撞圆（黄色）与周边不可走边界采样 */
+      if(me&&!G_.spectMode){
+        const px=SX(me.x),py=SY(me.y);
+        ctx.strokeStyle='rgba(255,214,64,0.98)'; ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(px,py,rad,0,Math.PI*2);ctx.stroke();
+        ctx.fillStyle='rgba(255,214,64,0.95)';
+        ctx.beginPath();ctx.arc(px,py,2.2,0,Math.PI*2);ctx.fill();
+        for(let k=0;k<24;k++){
+          const a=k/24*Math.PI*2;
+          const bx=me.x+Math.cos(a)*(geo.AGENT_R||0.30), by=me.y+Math.sin(a)*(geo.AGENT_R||0.30);
+          if(!geo.canStand(bx,by,geo.AGENT_R||0.30)){
+            ctx.fillStyle='rgba(255,70,70,0.95)';
+            ctx.beginPath();ctx.arc(SX(bx),SY(by),2.4,0,Math.PI*2);ctx.fill();
+          }
+        }
+      }
+      /* 4) 玩家周边局部寻路网格不可走边界（红线） */
+      if(me){
+        const GS=geo.GS||0.4, R=6;
+        const gx0=Math.floor((me.x-R)/GS), gx1=Math.floor((me.x+R)/GS);
+        const gy0=Math.floor((me.y-R)/GS), gy1=Math.floor((me.y+R)/GS);
+        const freeCell=function(gx,gy){ return geo.free((gx+0.5)*GS,(gy+0.5)*GS); };
+        ctx.fillStyle='rgba(255,80,80,0.07)';
+        ctx.strokeStyle='rgba(255,120,120,0.55)'; ctx.lineWidth=1;
+        for(let gy=gy0;gy<=gy1;gy++)for(let gx=gx0;gx<=gx1;gx++){
+          if(freeCell(gx,gy))continue;
+          const x0=SX(gx*GS),y0=SY(gy*GS),w=GS*s;
+          ctx.fillRect(x0,y0,w,w);
+          ctx.beginPath();
+          if(freeCell(gx-1,gy)){ctx.moveTo(x0,y0);ctx.lineTo(x0,y0+w);}
+          if(freeCell(gx+1,gy)){ctx.moveTo(x0+w,y0);ctx.lineTo(x0+w,y0+w);}
+          if(freeCell(gx,gy-1)){ctx.moveTo(x0,y0);ctx.lineTo(x0+w,y0);}
+          if(freeCell(gx,gy+1)){ctx.moveTo(x0,y0+w);ctx.lineTo(x0+w,y0+w);}
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     function draw(dt){
       G=R.getG(); if(!G)return;
       if(R.getDpr)dpr=R.getDpr();
@@ -2397,6 +2493,8 @@
         }
       }
       drawFog();
+      /* V4.2 开发者碰撞线框审查模式：默认关闭（G.collisionDebug 仅在 Alt+C / _t.setCollisionDebug 开启时绘制） */
+      if (G.collisionDebug) drawCollisionDebug(me);
       /* R3 扣血数字飘字层（在迷雾之上渲染、按可见性过滤） */
       fxLayer.drawDmgPopups(d);
       // 扩展模式迷雾之上叠加（警报、指引箭头、失压边框等）
@@ -2603,7 +2701,7 @@
           const axL=(a.alive&&!a.downed)?ixOf(a):a.x;
           const ayL=(a.alive&&!a.downed)?iyOf(a):a.y;
           const y=SY(ayL)-(a.alive&&!a.downed?1.55:0.9)*VIEW.s;
-          const _roleLabel=(G.extMode==='control'||G.extMode==='demolition')?(a.alien?'红队':'蓝队')
+          const _roleLabel=(G.extMode==='control'||G.extMode==='demolition')?(a.alien?'反叛军':'建制军')
             :(G.extMode==='escort'?(a._isVip?'博士':(a.alien?'伏击':'护卫'))
               :(G.extMode==='boss'?'小队':(isHero?'人类英雄':(a.alien?(G.bioMode?'僵尸':'内鬼'):'人类'))));
           let txt=tagName(a)+' · '+_roleLabel;
@@ -2698,7 +2796,7 @@
         const _fi=global._skFeedIcons;
         if(!_fi.rifle)_fi.rifle=Object.assign(new Image(),{src:'assets/ui/rifle-icon.webp'});
         if(!_fi.molotov)_fi.molotov=Object.assign(new Image(),{src:'assets/molotov-sprite.webp'});
-        // 动态避让左上角 HUD / 蓝队框框底部，留 14px 呼吸间距
+        // 动态避让左上角 HUD / 建制军框框底部，留 14px 呼吸间距
         let fy0=152;
         try{
           const _hudEl=document.getElementById('hud')||document.querySelector('.hud')||document.querySelector('#top-left');
@@ -2861,7 +2959,7 @@
           const isMe=(!G.spectMode&&ag===G.me);
           let camp=G.bioMode
             ?(ag._bioMother?'母体':(ag._bioWasHero?'英雄':(ag.alien?'僵尸':'人类')))
-            :((G.extMode==='control'||G.extMode==='demolition')?(ag.alien?'红队':'蓝队')
+            :((G.extMode==='control'||G.extMode==='demolition')?(ag.alien?'反叛军':'建制军')
               :(G.extMode==='escort'?(ag._isVip?'博士':(ag.alien?'伏击':'护卫'))
                 :(G.extMode==='boss'?(ag._isBoss?'头目':'小队')
                   :(ag.alien?'内鬼':'人类'))));
@@ -3207,7 +3305,7 @@
       /* 标题行 */
       ctx.fillStyle = 'rgba(196,214,232,.82)'; ctx.font = '600 9.5px system-ui';
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      const _myCamp = (G.extMode === 'control' || G.extMode === 'demolition') ? (G.me.alien ? '红队' : '蓝队')
+      const _myCamp = (G.extMode === 'control' || G.extMode === 'demolition') ? (G.me.alien ? '反叛军' : '建制军')
         : (G.extMode === 'escort' ? (G.me._isVip ? '博士' : (G.me.alien ? '伏击' : '护卫'))
           : (G.extMode === 'boss' ? '小队' : (G.me.alien ? (G.bioMode ? '僵尸' : '内鬼') : '人类')));
       ctx.fillText('战术雷达' + (G.spectMode ? ' · 旁观' : (G.revealAll ? (' · ' + _myCamp) : '')), px0, py0 + 8);

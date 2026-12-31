@@ -283,23 +283,56 @@
   var picked = 'human';
   var EXT_MODES = ['expedition', 'extract', 'escape', 'control', 'escort', 'boss', 'demolition'];
   function isExtMode(m) { return EXT_MODES.indexOf(m) >= 0; }
-  function groupOfMode(m) {
-    if (m === 'bio') return 'arcade';
-    if (m === 'brawl' || isExtMode(m)) return 'tactical';
-    return 'social';
+
+  /* V4.2 双战区大厅：战区 Tab（deck2/deck1）↔ 强制地图 ↔ 可玩模式。
+     唯一真源读取 SKMaps.zonePolicy；main / home / lobby-walk / game 只读引用同一张矩阵。 */
+  var PLAYABLE_MODES = ['trio', 'classic', 'control', 'demolition', 'brawl', 'escort', 'bio'];
+  var ZONE_FALLBACK = {
+    deck2: { id: 'deck2', name: '下层战区', title: '下层战区 · DECK 02', mapId: 'map2', tag: 'DECK 02 · 下层战区', defaultMode: 'control', modes: ['control', 'demolition', 'brawl', 'escort', 'bio'] },
+    deck1: { id: 'deck1', name: '上层舰岛', title: '上层舰岛 · DECK 01', mapId: 'map1', tag: 'DECK 01 · 上层舰岛', defaultMode: 'trio', modes: ['trio', 'classic', 'bio'] }
+  };
+  function zonePolicyMap() {
+    var zp = (window.SKMaps && window.SKMaps.zonePolicy) ? window.SKMaps.zonePolicy : null;
+    return zp || ZONE_FALLBACK;
   }
-  /* 对局模式（2026-11-22：经典局=trio 三形互认；盲鬼局=classic 四形互不相识；2026-12-21 新增三大分组与写实战术模式） */
-  var pickedGroup = 'social';
-  var pickedSocialMode = 'trio';
-  var pickedArcadeRule = 'bio';
-  var pickedTacticalMode = 'expedition';
-  var pickedMode = 'trio';
+  function normZone(g) {
+    if (g === 'deck1' || g === 'deck2') return g;
+    if (g === 'social') return 'deck1';
+    return 'deck2';
+  }
+  function zoneForMapId(mapId) { return mapId === 'map1' ? 'deck1' : 'deck2'; }
+  function currentMapId() {
+    var cur = (window.SKMaps && typeof SKMaps.current === 'function') ? SKMaps.current() : null;
+    return (cur && cur.id) || 'map1';
+  }
+  function zoneOfMode(m, mapId) {
+    if (window.SKMaps && typeof SKMaps.zoneForMode === 'function') {
+      var z = SKMaps.zoneForMode(m, mapId || (m === 'bio' ? currentMapId() : null));
+      if (z) return z;
+    }
+    if (m === 'trio' || m === 'classic') return 'deck1';
+    return 'deck2';
+  }
+  /* 模式 → 绑定地图（硬矩阵）：社会推理仅上层 map1；战术对抗/防卫/护送仅下层 map2；生化随所在战区 */
+  function mapOfMode(m, zoneId) {
+    if (m === 'trio' || m === 'classic') return 'map1';
+    if (m === 'control' || m === 'demolition' || m === 'brawl' || m === 'escort') return 'map2';
+    if (m === 'bio') return normZone(zoneId) === 'deck1' ? 'map1' : 'map2';
+    return null;
+  }
+
+  /* 对局模式（V4.2：默认首屏 下层战区 DECK 02 → 热点争夺 control@map2；
+     上层舰岛 DECK 01 默认经典局 trio@map1；显式传入 trio/classic 等完全兼容） */
+  var pickedGroup = 'deck2';
+  var pickedMode = 'control';
+  var zoneMode = { deck2: 'control', deck1: 'trio' };
   var pickedBrawlDur = 120;
   var pickedCoreDur = 90;
   var pickedBrawlFog = 0;
   var pickedExtVis = 1;
   /* 竞技对抗模式（热点争夺 / 爆破）队伍规模：5v5 / 6v6 / 7v7，仅这两个模式生效 */
   var pickedTeamSize = 7;
+  var _uiMapSwitch = false;
 
   function emitModeEvent(m) {
     try {
@@ -320,6 +353,9 @@
   function syncExtVisUI() {
     var box = $('home-ext-vis');
     if (!box) return;
+    /* 仅 control / demolition / brawl / escort 使用战术视野；bio 用独立视野栏，trio/classic 无视野项 */
+    var visApplies = (pickedMode === 'control' || pickedMode === 'demolition' || pickedMode === 'brawl' || pickedMode === 'escort');
+    box.hidden = !visApplies;
     var locked = (pickedMode === 'escape');
     var want = locked ? 2 : pickedExtVis;
     var cap = $('home-ext-vis-cap');
@@ -394,63 +430,139 @@
     }
   }
 
-  function applyMode(m, silent) {
-    pickedMode = m;
-    var grp = groupOfMode(m);
-    pickedGroup = grp;
-    if (grp === 'social') pickedSocialMode = m;
-    else if (grp === 'arcade') pickedArcadeRule = m;
-    else if (grp === 'tactical') pickedTacticalMode = m;
+  function syncMapTag(zoneId) {
+    var tag = document.getElementById('cfg-cur-map-tag');
+    if (!tag) return;
+    var z = zonePolicyMap()[normZone(zoneId)];
+    tag.textContent = (z && (z.tag || z.title)) || (normZone(zoneId) === 'deck1' ? 'DECK 01 · 上层舰岛' : 'DECK 02 · 下层战区');
+  }
 
+  /* 切图调度：战区 Tab / 模式卡 / 开局前统一经由此处切换地图；
+     SKMaps.use 会经 SKAssets 的切图钩子按需拉取目标地图底图（base / base_dark），
+     底图未就绪时由大厅与渲染层按 mapReady() 门控走回退画法，不阻塞 UI 选择。 */
+  function applyMapForZone(mapId, zoneId) {
+    if (!mapId) return null;
+    syncMapTag(zoneId || zoneForMapId(mapId));
+    if (!window.SKMaps || typeof SKMaps.use !== 'function') return null;
+    var cur = (typeof SKMaps.current === 'function') ? SKMaps.current() : null;
+    if (!cur || cur.id !== mapId) {
+      _uiMapSwitch = true;
+      try { SKMaps.use(mapId); } catch (_) {}
+      _uiMapSwitch = false;
+    }
+    return mapId;
+  }
+
+  /* 旧版地图选择模块的兼容兜底（新 DOM 已移除 #cfg-map-list）：按矩阵把当前地图纠正到模式绑定地图 */
+  function ensureMapSupportsMode(m) {
+    var need = mapOfMode(m, pickedGroup);
+    if (!need) return;
+    if (currentMapId() !== need) applyMapForZone(need, zoneForMapId(need));
+  }
+
+  function ensureTacticalPanelVisibility() {
+    var panel = $('home-tactical-panel');
+    if (!panel) return;
+    var anyVisible = false;
+    ['home-team-size', 'home-core-dur', 'home-ext-vis'].forEach(function (id) {
+      var el = $(id);
+      if (el && !el.hidden) anyVisible = true;
+    });
+    panel.hidden = !anyVisible;
+  }
+
+  function syncModeCardSelection(m, targetMap) {
+    document.querySelectorAll('[data-mode]').forEach(function (x) {
+      var xm = x.getAttribute('data-mode');
+      var xmap = x.getAttribute('data-map');
+      var on = (xm === m) && (!xmap || xmap === targetMap) && !x.classList.contains('mode-dev');
+      x.classList.toggle('sel', on);
+      if (on) x.setAttribute('aria-pressed', 'true'); else x.removeAttribute('aria-pressed');
+    });
+  }
+
+  function syncUiForMode(m, zoneId) {
+    var grp = normZone(zoneId || zoneOfMode(m));
+    pickedGroup = grp;
+    pickedMode = m;
+    if (m && zonePolicyMap()[grp] && PLAYABLE_MODES.indexOf(m) >= 0) zoneMode[grp] = m;
+    var targetMap = mapOfMode(m, grp) || currentMapId();
     document.querySelectorAll('[data-mode-group]').forEach(function (x) {
-      x.classList.toggle('sel', x.getAttribute('data-mode-group') === grp);
+      var on = x.getAttribute('data-mode-group') === grp;
+      x.classList.toggle('sel', on);
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-cfg-sec]').forEach(function (sec) {
+      sec.hidden = sec.getAttribute('data-cfg-sec') !== grp;
     });
     document.querySelectorAll('[data-group-panel]').forEach(function (p) {
-      if (p.classList.contains('cfg-grid')) return;
-      p.hidden = (p.getAttribute('data-group-panel') !== grp);
+      p.hidden = p.getAttribute('data-group-panel') !== grp;
     });
-    var tacPanel = $('home-tactical-panel');
-    if (tacPanel) tacPanel.hidden = (grp !== 'tactical');
-    document.querySelectorAll('[data-mode]').forEach(function (x) {
-      x.classList.toggle('sel', x.getAttribute('data-mode') === m);
-    });
+    syncModeCardSelection(m, targetMap);
     document.querySelectorAll('[data-arcade-rule]').forEach(function (x) {
-      x.classList.toggle('sel', x.getAttribute('data-arcade-rule') === pickedArcadeRule);
+      x.classList.toggle('sel', x.getAttribute('data-arcade-rule') === m);
     });
     syncArcadeDurUI();
     syncCoreDurUI();
     syncExtVisUI();
     syncTeamSizeUI();
+    ensureTacticalPanelVisibility();
+  }
+
+  function applyMode(m, silent, opts) {
+    if (PLAYABLE_MODES.indexOf(m) < 0) return false;
+    opts = opts || {};
+    var mapId = opts.mapId || null;
+    var zone = opts.zoneId ? normZone(opts.zoneId) : null;
+    /* 底层强校验（防绕过）：trio/classic 强行纠正为 map1；control/demolition/brawl/escort 强行纠正为 map2；
+       bio 由所在战区决定 map1/map2，无法判定时沿用当前地图。 */
+    if (m === 'trio' || m === 'classic') { zone = 'deck1'; mapId = 'map1'; }
+    else if (m === 'control' || m === 'demolition' || m === 'brawl' || m === 'escort') { zone = 'deck2'; mapId = 'map2'; }
+    else if (m === 'bio') {
+      if (mapId !== 'map1' && mapId !== 'map2') {
+        var curId = currentMapId();
+        mapId = zone === 'deck1' ? 'map1' : (zone === 'deck2' ? 'map2' : (curId === 'map1' ? 'map1' : 'map2'));
+      }
+      zone = (mapId === 'map1') ? 'deck1' : 'deck2';
+    }
+    if (!zone) zone = zoneOfMode(m, mapId);
+    if (mapId) applyMapForZone(mapId, zone);
+    syncUiForMode(m, zone);
     if (!silent) emitModeEvent(m);
+    return true;
   }
 
   function selectGroup(group, silent) {
-    var g = (group === 'arcade' || group === 'tactical') ? group : 'social';
+    var g = normZone(group);
+    var zp = zonePolicyMap()[g] || ZONE_FALLBACK[g];
+    var allowed = (zp && zp.modes) || PLAYABLE_MODES;
+    var remembered = zoneMode[g];
+    var target = (remembered && allowed.indexOf(remembered) >= 0) ? remembered : ((zp && zp.defaultMode) || (g === 'deck1' ? 'trio' : 'control'));
+    var mapId = (target === 'bio') ? ((zp && zp.mapId) || (g === 'deck1' ? 'map1' : 'map2')) : undefined;
     pickedGroup = g;
-    var target = g === 'arcade' ? pickedArcadeRule : (g === 'tactical' ? pickedTacticalMode : pickedSocialMode);
-    applyMode(target, silent);
+    applyMode(target, silent, { zoneId: g, mapId: mapId });
+    if (silent) { syncMapTag(g); }
+  }
+
+  function isLockedModeEl(el) {
+    return el.getAttribute('aria-disabled') === 'true' || el.classList.contains('mode-dev');
   }
 
   function selectMode(el) {
+    /* 置灰的 expedition（独立 DLC）/ online（联机预告）点击一律拦截，不切模式、不开局 */
+    if (isLockedModeEl(el)) return;
     var m = el.getAttribute('data-mode');
-    if (!m) return;
-    if (m === 'online') {
-      var loadTxt = $('home-load-txt');
-      var loadBox = $('home-load');
-      if (loadBox && loadTxt) {
-        loadBox.hidden = false;
-        loadTxt.textContent = '联机模式正在开发中，敬请期待（当前请体验单人经典/盲鬼模式）';
-      }
-      return;
-    }
-    var valid = (m === 'trio' || m === 'brawl' || m === 'bio' || isExtMode(m)) ? m : 'classic';
-    applyMode(valid);
+    if (!m || PLAYABLE_MODES.indexOf(m) < 0) return;
+    var mapId = el.getAttribute('data-map') || null;
+    var sec = el.closest ? el.closest('[data-cfg-sec]') : null;
+    var zoneId = sec ? sec.getAttribute('data-cfg-sec') : null;
+    applyMode(m, false, { mapId: mapId, zoneId: zoneId });
   }
 
   function selectArcadeRule(el) {
     var r = el.getAttribute('data-arcade-rule');
     if (r !== 'brawl' && r !== 'bio') return;
-    applyMode(r);
+    applyMode(r, false, { zoneId: 'deck2', mapId: r === 'bio' ? 'map2' : undefined });
   }
 
   function selectCoreDur(el) {
@@ -558,6 +670,13 @@
     /* 模式与身份正交（2026-11-21）：mode 决定阵容（经典 4 形互不相识 / 结伴 3 形互认），
        role 决定玩家席位。旧入口 role='trio' 仍兼容（start 内部会兜成 trio 模式）。 */
     var md = mode || pickedMode || null;
+    /* 开局前按双战区硬矩阵再次校验地图：trio/classic→map1；control/demolition/brawl/escort→map2；bio 随当前战区甲板 */
+    if (md && PLAYABLE_MODES.indexOf(md) >= 0) {
+      var startZone = pickedGroup;
+      var startMap = (md === 'bio') ? currentMapId() : mapOfMode(md, startZone);
+      if (md === 'bio') startZone = (startMap === 'map1') ? 'deck1' : 'deck2';
+      if (startMap) applyMapForZone(startMap, startZone);
+    }
     if (window.SKV3 && window.SKV3.setBrawlDur) {
       window.SKV3.setBrawlDur(md === 'brawl' ? pickedCoreDur : pickedBrawlDur);
     }
@@ -630,8 +749,8 @@
     return '/api/feedback';
   }
   function getFeedbackMeta() {
-    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V3.6';
-    var mode = pickedMode || 'classic';
+    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V4.2';
+    var mode = pickedMode || 'control';
     var vision = '经典';
     if (mode === 'bio') {
       vision = pickedBrawlFog === 2 ? '迷雾版' : (pickedBrawlFog === 1 ? '正常版' : '明亮版');
@@ -747,10 +866,60 @@
     });
   }
 
+  function urlParam(name) {
+    try {
+      if (typeof URLSearchParams === 'function') {
+        var v = new URLSearchParams(location.search).get(name);
+        return v == null ? null : v;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  /* URL 参数兜底：?mode=trio|classic|control|...&map=map2 显式指定时同步到大厅状态；
+     双战区硬矩阵优先：trio/classic 恒为 map1，control/demolition/brawl/escort 恒为 map2，
+     仅 bio 允许由 map 参数决定上层（map1）/下层（map2）。 */
+  function applyUrlLaunchParams() {
+    var wantMode = urlParam('mode');
+    var wantMap = urlParam('map') || urlParam('mapId');
+    if (wantMode && PLAYABLE_MODES.indexOf(wantMode) >= 0) {
+      applyMode(wantMode, true, { mapId: (wantMode === 'bio' && (wantMap === 'map1' || wantMap === 'map2')) ? wantMap : undefined });
+      return;
+    }
+    if (wantMode && isExtMode(wantMode)) {
+      /* 旧链接显式请求扩展/探险模式：只记录模式名，不改战区与地图（探险已剥离为独立 DLC，UI 不启动） */
+      pickedMode = wantMode;
+    }
+    if (wantMap && (wantMap === 'map1' || wantMap === 'map2')) {
+      var need = mapOfMode(pickedMode, zoneForMapId(wantMap));
+      if (need === wantMap) applyMapForZone(wantMap, zoneForMapId(wantMap));
+    }
+  }
+
+  /* 外部切图（实景大厅重型垂梯 / 测试钩子直接调用 SKMaps.use）时，把战区 Tab 与模式对齐到新地图所属战区，
+     不反向再次切图，避免与切图方互相覆盖。 */
+  function alignZoneToMap(mapId) {
+    var zone = zoneForMapId(mapId);
+    var zp = zonePolicyMap()[zone] || ZONE_FALLBACK[zone];
+    var allowed = (zp && zp.modes) || PLAYABLE_MODES;
+    var remembered = zoneMode[zone];
+    var m = (remembered && allowed.indexOf(remembered) >= 0) ? remembered : ((zp && zp.defaultMode) || (zone === 'deck1' ? 'trio' : 'control'));
+    syncMapTag(zone);
+    syncUiForMode(m, zone);
+    emitModeEvent(m);
+  }
+  window.addEventListener('sk:mapchange', function (ev) {
+    if (_uiMapSwitch) return;
+    var id = ev && ev.detail && ev.detail.id;
+    if (!id || (id !== 'map1' && id !== 'map2')) return;
+    alignZoneToMap(id);
+  });
+
   function boot() {
     fillVersion();
     bindLoader();
     bindMode();
+    applyUrlLaunchParams();
     bindRoles();
     bindSettings();
     syncSettings();
@@ -783,18 +952,23 @@
     expedition: 'expedition', bio: 'core_bio', brawl: 'core_bio'
   };
   var LAST_PLAY_ROLE_LABELS = {
-    control: { human: '蓝队', alien: '红队' },
-    demolition: { human: '蓝队', alien: '红队' },
+    control: { human: '建制军', alien: '反叛军' },
+    demolition: { human: '建制军', alien: '反叛军' },
     escort: { human: '护卫', alien: '伏击手' },
     bio: { human: '人类', alien: '僵尸' },
     brawl: { human: '人类', alien: '内鬼' },
     trio: { human: '人类', alien: '内鬼' },
     classic: { human: '人类', alien: '内鬼' }
   };
+  function normMapForMode(mode, mapId) {
+    if (mode === 'bio') return (mapId === 'map1' || mapId === 'map2') ? mapId : 'map2';
+    var need = mapOfMode(mode, 'deck2');
+    return need || ((mapId === 'map1' || mapId === 'map2') ? mapId : 'map1');
+  }
 
   function lastPlayNorm(raw) {
     var r = (raw && typeof raw === 'object') ? raw : {};
-    var mode = LAST_PLAY_MODES.indexOf(r.mode) >= 0 ? r.mode : 'trio';
+    var mode = LAST_PLAY_MODES.indexOf(r.mode) >= 0 ? r.mode : 'control';
     var role = (r.role === 'alien' && mode !== 'expedition') ? 'alien' : 'human';
     var ts = parseInt(r.teamSize, 10);
     if (ts !== 5 && ts !== 6 && ts !== 7) ts = 7;
@@ -808,6 +982,7 @@
     if (bf !== 0 && bf !== 1 && bf !== 2) bf = 0;
     return {
       mode: mode, role: role, teamSize: ts, extVis: ev,
+      mapId: normMapForMode(mode, r.mapId),
       brawlDur: bd, coreDur: cd, brawlFog: bf,
       enemyAiDiff: normAiDiff(r.enemyAiDiff), allyAiDiff: normAiDiff(r.allyAiDiff),
       at: (typeof r.at === 'number' ? r.at : 0)
@@ -822,11 +997,12 @@
   }
 
   function currentPlaySnapshot() {
-    var mode = pickedMode || 'trio';
-    if (LAST_PLAY_MODES.indexOf(mode) < 0) mode = 'trio';
+    var mode = pickedMode || 'control';
+    if (LAST_PLAY_MODES.indexOf(mode) < 0) mode = 'control';
     var role = (picked === 'alien' && mode !== 'expedition') ? 'alien' : 'human';
     return lastPlayNorm({
       mode: mode, role: role, teamSize: pickedTeamSize,
+      mapId: (mode === 'bio') ? currentMapId() : normMapForMode(mode),
       extVis: (mode === 'escape' ? 2 : pickedExtVis),
       brawlDur: pickedBrawlDur, coreDur: pickedCoreDur, brawlFog: pickedBrawlFog,
       enemyAiDiff: S.enemyAiDiff, allyAiDiff: S.allyAiDiff, at: Date.now()
@@ -839,7 +1015,9 @@
       snap = lastPlayNorm({
         mode: modeArg,
         role: (roleArg === 'alien' ? 'alien' : 'human'),
-        teamSize: snap.teamSize, extVis: snap.extVis,
+        teamSize: snap.teamSize,
+        mapId: (modeArg === 'bio') ? currentMapId() : normMapForMode(modeArg),
+        extVis: snap.extVis,
         brawlDur: snap.brawlDur, coreDur: snap.coreDur, brawlFog: snap.brawlFog,
         enemyAiDiff: S.enemyAiDiff, allyAiDiff: S.allyAiDiff, at: Date.now()
       });
@@ -850,7 +1028,9 @@
 
   function describeLastPlay(snap) {
     var s = lastPlayNorm(snap);
-    var parts = [LAST_PLAY_MODE_LABELS[s.mode] || s.mode];
+    var modeLabel = LAST_PLAY_MODE_LABELS[s.mode] || s.mode;
+    if (s.mode === 'bio') modeLabel = (s.mapId === 'map1' ? '上层生化 · 内部扩散' : '下层生化 · 前线失控');
+    var parts = [modeLabel];
     if (s.mode === 'control' || s.mode === 'demolition') parts.push(s.teamSize + 'v' + s.teamSize);
     if (s.mode !== 'expedition') {
       var rl = LAST_PLAY_ROLE_LABELS[s.mode];
@@ -875,7 +1055,8 @@
   function applyPlaySnapshot(snap) {
     var s = lastPlayNorm(snap);
     function pick(sel) { return document.querySelector(sel); }
-    var mBtn = pick('#home-mode [data-mode="' + s.mode + '"]');
+    var modeSel = '#home-mode [data-mode="' + s.mode + '"]' + (s.mode === 'bio' ? '[data-map="' + s.mapId + '"]' : '');
+    var mBtn = pick(modeSel);
     if (mBtn) mBtn.click();
     if (s.mode !== 'expedition') {
       var rBtn = pick('#home-roles [data-role="' + s.role + '"]');
@@ -901,7 +1082,7 @@
 
   function applyLastPlay() {
     var had = readLastPlay();
-    var snap = had || lastPlayNorm({ mode: 'trio', role: 'human', enemyAiDiff: S.enemyAiDiff, allyAiDiff: S.allyAiDiff });
+    var snap = had || lastPlayNorm({ mode: 'control', role: 'human', enemyAiDiff: S.enemyAiDiff, allyAiDiff: S.allyAiDiff });
     applyPlaySnapshot(snap);
     return { snap: snap, fresh: !had, summary: describeLastPlay(snap), seat: LAST_PLAY_MODE_SEAT[snap.mode] || null };
   }

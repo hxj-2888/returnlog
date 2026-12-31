@@ -104,18 +104,73 @@
   let shutdown = null;
 
   let ROLE_WANT = 'human';
-  /* 对局模式（2026-11-21）：classic = 15 人 4 形不互认；trio = 15 人 3 形互认 */
-  let GAME_MODE = 'classic';
+  /* 对局模式（2026-11-21）：classic = 15 人 4 形不互认；trio = 15 人 3 形互认；
+     V4.2 起缺省模式改为硬核战术「热点争夺 control」，显式传入 trio/classic 完全兼容。 */
+  let GAME_MODE = 'control';
+  /* V4.2 碰撞线框审查模式：默认完全关闭，开启后仅在渲染层叠加半透明线框 */
+  let COLLISION_DEBUG = false;
   let MODE_OPTS_WANT = null;
   let BRAWL_DUR_WANT = 90;
   let BRAWL_FOG_WANT = 0; /* 0=明亮版(透视) 1=正常版(经典视野) 2=迷雾版(全船断电+经典视野) */
   /* 开始页传来的本局名单（玩家名 + 14 个 AI 名）。null = 用默认 15 名。 */
   let ROLE_ROSTER = null;
+  function _urlParam(name) {
+    try {
+      if (typeof URLSearchParams === 'function') {
+        var v = new URLSearchParams(location.search).get(name);
+        return v == null ? null : v;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /* 模式归一：扩展模式走 SKModes 注册表；显式 trio/classic 完整保留；缺省/未知回退硬核战术 control */
+  function _resolveStartMode(mode, role) {
+    if (mode && global.SKModes && global.SKModes.has(mode)) return mode;
+    if (mode === 'trio' || role === 'trio') return 'trio';
+    if (mode === 'classic') return 'classic';
+    if (mode === 'brawl') return 'brawl';
+    if (mode === 'bio') return 'bio';
+    return 'control';
+  }
+
+  /* 双战区硬校验：Map 1 仅上层社会推理/生化；Map 2 仅下层战术对抗/防卫/护送/生化。
+     命中不匹配时按 SKMaps.mapForMode 纠正到模式绑定地图（trio/classic→map1，control/demolition/brawl/escort→map2）。 */
+  function _enforceMapSupportsMode(mode) {
+    if (!global.SKMaps || typeof global.SKMaps.supportsMode !== 'function' || typeof global.SKMaps.use !== 'function') return;
+    var cur = (typeof global.SKMaps.current === 'function') ? global.SKMaps.current() : null;
+    var curId = cur && cur.id;
+    if (!curId || global.SKMaps.supportsMode(curId, mode)) return;
+    var zoneId = (curId === 'map1') ? 'deck1' : 'deck2';
+    var target = (typeof global.SKMaps.mapForMode === 'function') ? global.SKMaps.mapForMode(mode, zoneId) : null;
+    if (!target) {
+      if (mode === 'trio' || mode === 'classic') target = 'map1';
+      else if (mode === 'control' || mode === 'demolition' || mode === 'brawl' || mode === 'escort') target = 'map2';
+    }
+    if (target && target !== curId) {
+      try { global.SKMaps.use(target); } catch (_) {}
+    }
+  }
+
   function start(role, roster, mode, opts) {
     if (booted) return;
     MODE_OPTS_WANT = (opts && typeof opts === 'object') ? opts : null;
-    if (MODE_OPTS_WANT && MODE_OPTS_WANT.mapId && global.SKMaps && typeof global.SKMaps.use === 'function') {
-      try { global.SKMaps.use(MODE_OPTS_WANT.mapId); } catch (_) {}
+    /* URL 参数兜底：显式 mode / map 与测试 API 同源，先定模式再校验地图支持 */
+    var urlMode = _urlParam('mode');
+    var urlMap = _urlParam('map') || _urlParam('mapId');
+    var wantModeArg = (mode != null && mode !== '') ? mode : (urlMode || null);
+    GAME_MODE = _resolveStartMode(wantModeArg, role);
+    var wantMapId = (MODE_OPTS_WANT && MODE_OPTS_WANT.mapId) || urlMap || null;
+    if (wantMapId && global.SKMaps && typeof global.SKMaps.use === 'function') {
+      if (typeof global.SKMaps.supportsMode === 'function' && !global.SKMaps.supportsMode(wantMapId, GAME_MODE)) {
+        var _zoneWant = (wantMapId === 'map1') ? 'deck1' : 'deck2';
+        var _fixMap = (typeof global.SKMaps.mapForMode === 'function') ? global.SKMaps.mapForMode(GAME_MODE, _zoneWant) : null;
+        if (!_fixMap) _fixMap = (GAME_MODE === 'trio' || GAME_MODE === 'classic') ? 'map1' : 'map2';
+        wantMapId = _fixMap;
+      }
+      try { global.SKMaps.use(wantMapId); } catch (_) {}
+    } else {
+      _enforceMapSupportsMode(GAME_MODE);
     }
     const _curMap = (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current()) || global.SKMapData;
     if (_curMap && _curMap !== MAP) {
@@ -123,12 +178,6 @@
       if (global.SKGeo && typeof global.SKGeo.rebuild === 'function') {
         try { global.SKGeo.rebuild(MAP); } catch (_) {}
       }
-    }
-    /* 'trio' 作为一键入口：玩家固定异形 + trio 模式（互认只有异形侧能感知） */
-    if (mode && global.SKModes && global.SKModes.has(mode)) {
-      GAME_MODE = mode;
-    } else {
-      GAME_MODE = (mode === 'trio' || role === 'trio') ? 'trio' : (mode === 'brawl' ? 'brawl' : (mode === 'bio' ? 'bio' : 'classic'));
     }
     ROLE_WANT = (role === 'alien' || role === 'trio') ? 'alien'
       : (role === 'spect' ? 'spect' : (role === 'design' ? 'design' : (String(role || '').startsWith('tutorial') ? role : 'human')));
@@ -379,10 +428,14 @@
       inPoly, d2seg, inCorr, roomAt,
       free: _geoFree, nearestFree: _geoNearestFree,
       pathClear: _geoPathClear, smoothPath: _geoSmoothPath, astar: _geoAstar,
+      canStand: _geoCanStand, resolveMove: _geoResolveMove, pushOutStatic: _geoPushOutStatic,
       idx, segX, los: _geoLos, losWalls,
     } = global.SKGeo;
 
     const CORR_PAD = 0.12;
+    const MOVE_R = (global.SKGeo && global.SKGeo.AGENT_R) || 0.30;
+    /* V4.2：实时移动/滑墙统一走连续几何精确碰撞（不再读 0.4 格寻路网格） */
+    function moveOk(x, y) { return _geoCanStand(x, y, MOVE_R); }
     const _corrBlockMask = new Uint8Array(GW * GH);
     let _hasCorrWalls = false;
 
@@ -772,6 +825,8 @@
       const pts=M.points.map((p,i)=>i);
       const hardPts=pts.filter(i=>M.points[i].kind==='hard');
       const normalPts=pts.filter(i=>M.points[i].kind==='normal');
+      /* Map 2 已移除任务点系统（points 为空）：不再派发 undefined 任务索引 */
+      const makeTaskList=()=>hardPts.length?[hardPts[Math.floor(Math.random()*hardPts.length)]].concat(shuffle(normalPts.slice()).slice(0,3)):[];
       const agents=seatNames.map((n,i)=>({
         i,name:n,alien:aliens.has(i),x:0,y:0,path:null,sp:0,
         /* 性格轴（局内固定）：激进更敢出刀/开枪/投票，谨慎更爱弃权，社交更爱辩护跟票，
@@ -781,8 +836,7 @@
         trait:(()=>{const t=SKTrait.roll();if(aliens.has(i))t.aggr=Math.max(t.aggr,60);return t;})(),
         alive:true,downed:false,downAt:0,downSeq:0,reported:false,reportNight:0,reportSeq:-1,
         detained:false,detainedT:0,
-        tasks:[hardPts[Math.floor(Math.random()*hardPts.length)]]
-          .concat(shuffle(normalPts.slice()).slice(0,3)),
+        tasks:makeTaskList(),
         tIdx:0,doing:0,progress:0,qual:0,qualPending:0,_q3:false,_q5:false,bullet:0,medkit:0,
         knife:1,think:0,target:null,_tgtPos:null,_stalkPos:null,
         /* 幽灵 / 尸体 / 拖拽 / 搜查 */
@@ -933,7 +987,7 @@
           }
         }
       }
-      G={agents,me,mode:GAME_MODE,leader,leaderCharisma,night:1,t:NIGHT,prog:0,over:null,overWhy:'',meet:null,
+      G={agents,me,mode:GAME_MODE,collisionDebug:COLLISION_DEBUG,leader,leaderCharisma,night:1,t:NIGHT,prog:0,over:null,overWhy:'',meet:null,
          priorT:null,priorTPrev:null,
          /* pointDone：任务点 → 最近一次被完成的模拟时刻。异形"假装做任务"要避开
             已经被人做过的点（重复劳动本身就是破绽，见 SKSanity.DISGUISE.risk.donePoint）。 */
@@ -1852,6 +1906,12 @@
     /* 穿墙口径的唯一收口：真正的幽灵（死者）与设计者模式。
        门阻挡、围墙兜底、拐角重寻路三处都读它，不要在各分支里各写一遍条件。 */
     function freeFly(a){ return !!(G&&G.designMode)||(a.ghost&&!a.alive); }
+    function setCollisionDebug(on){
+      COLLISION_DEBUG=!!on;
+      if(G)G.collisionDebug=COLLISION_DEBUG;
+      if(typeof toast==='function')toast(COLLISION_DEBUG?'碰撞线框审查：开（Alt+C 关闭）':'碰撞线框审查：关');
+      return COLLISION_DEBUG;
+    }
     function stepMove(a,dt,sp){
       /* stunT：僵直计时，与保安拘留同样只挡移动（医疗包施救/自救/医疗无人机救起均为 6 秒） */
       if(a.detained||(a.stunT||0)>0){a.moving=false;return true;}
@@ -1877,22 +1937,18 @@
           return false;
         }
         a._doorWaitT=0;
-        if(fly||free(nx,ny)&&free((a.x+nx)/2,(a.y+ny)/2)){
+        if(fly||(moveOk(nx,ny)&&moveOk((a.x+nx)/2,(a.y+ny)/2))){
           a.x=nx;a.y=ny;left-=step;
           if(reach)a.path.shift();
         }else{
-          /* 前瞻防穿墙 + OBB 法线推挤 / 单轴贴墙滑行：适配斜向 OBB 掩体，彻底消除边缘卡顿与闪烁 */
+          /* V4.2 连续几何滑墙：resolveMove 内部先推离静态墙/斜墙/掩体，再串联走廊 OBB 推离，
+             最后做连续轴向贴墙滑行；门禁仍由 doorBlockedSegment 兜底。 */
           let slid=false;
-          if(_hasCorrWalls&&global.SKGeo&&typeof global.SKGeo.pushOutCorridor==='function'){
-            const po=global.SKGeo.pushOutCorridor(nx,ny,CORR_PAD+0.02);
-            if(po&&po.hit&&free(po.x,po.y)&&free((a.x+po.x)/2,(a.y+po.y)/2)&&!doorBlockedSegment(a.x,a.y,po.x,po.y)){
-              a.x=po.x; a.y=po.y; slid=true;
+          if(typeof _geoResolveMove==='function'){
+            const rm=_geoResolveMove(a.x,a.y,nx,ny,MOVE_R);
+            if(rm&&Math.hypot(rm.x-a.x,rm.y-a.y)>1e-5&&moveOk(rm.x,rm.y)&&!doorBlockedSegment(a.x,a.y,rm.x,rm.y)){
+              a.x=rm.x; a.y=rm.y; slid=true;
             }
-          }
-          if(!slid&&Math.abs(nx-a.x)>1e-4&&free(nx,a.y)&&free((a.x+nx)/2,a.y)&&!doorBlockedSegment(a.x,a.y,nx,a.y)){
-            a.x=nx; slid=true;
-          }else if(!slid&&Math.abs(ny-a.y)>1e-4&&free(a.x,ny)&&free(a.x,(a.y+ny)/2)&&!doorBlockedSegment(a.x,a.y,a.x,ny)){
-            a.y=ny; slid=true;
           }
           if(slid){
             left-=step;
@@ -1902,9 +1958,9 @@
           }
         }
       }
-      /* 第二层安全兜底（绝不穿模）：若意外落在非法格，优先退回移动前合法起点，其次才 nearestFree */
-      if(!fly&&!free(a.x,a.y)){
-        if(free(ox,oy)){ a.x=ox; a.y=oy; }
+      /* 第二层安全兜底（绝不穿模）：若意外落在非法位置，优先退回移动前合法起点，其次才 nearestFree */
+      if(!fly&&!moveOk(a.x,a.y)){
+        if(moveOk(ox,oy)){ a.x=ox; a.y=oy; }
         else { const f=nearestFree(a.x,a.y); a.x=f[0]; a.y=f[1]; }
       }
       if(blockedWall&&a===G.me&&a.path&&a.path.length===1)a.path=null;
@@ -1914,12 +1970,12 @@
         else a._stuckT=0;
         if(a._stuckT>0.7){
           const dest=a.path[a.path.length-1];
-          /* 仅在确实处于非法格时才脱困拉回，且禁止跨门/穿墙传送 */
-          if(!free(a.x,a.y)){
+          /* 仅在确实处于非法位置时才脱困拉回，且禁止跨门/穿墙传送 */
+          if(!moveOk(a.x,a.y)){
             const f=nearestFree(a.x,a.y);
             if(!doorBlockedSegment(a.x,a.y,f[0],f[1])&&losWalls(a.x,a.y,f[0],f[1])){
               a.x=f[0];a.y=f[1];
-            }else if(free(ox,oy)){
+            }else if(moveOk(ox,oy)){
               a.x=ox;a.y=oy;
             }
           }
@@ -2514,8 +2570,8 @@
           const ux=dx/d*push, uy=dy/d*push;
           const ax=a.x-ux, ay=a.y-uy;
           const bx=b.x+ux, by=b.y+uy;
-          if(free(ax,ay)&&free((a.x+ax)/2,(a.y+ay)/2)&&!doorBlockedSegment(a.x,a.y,ax,ay)&&losWalls(a.x,a.y,ax,ay)){ a.x=ax; a.y=ay; }
-          if(free(bx,by)&&free((b.x+bx)/2,(b.y+by)/2)&&!doorBlockedSegment(b.x,b.y,bx,by)&&losWalls(b.x,b.y,bx,by)){ b.x=bx; b.y=by; }
+          if(moveOk(ax,ay)&&moveOk((a.x+ax)/2,(a.y+ay)/2)&&!doorBlockedSegment(a.x,a.y,ax,ay)&&losWalls(a.x,a.y,ax,ay)){ a.x=ax; a.y=ay; }
+          if(moveOk(bx,by)&&moveOk((b.x+bx)/2,(b.y+by)/2)&&!doorBlockedSegment(b.x,b.y,bx,by)&&losWalls(b.x,b.y,bx,by)){ b.x=bx; b.y=by; }
         }
       }
     }
@@ -3051,16 +3107,16 @@
         let moved=false;
         for(const step of [0.44, 0.22, 0.10]){
           const tx=me.x+_tj.vx*step, ty=me.y+_tj.vy*step;
-          if(freeFly(me)||(free(tx,ty)&&free((me.x+tx)*0.5,(me.y+ty)*0.5))){ me.path=[[tx,ty]]; moved=true; break; }
-          if(Math.abs(_tj.vx)>0.15&&free(tx,me.y)&&free((me.x+tx)*0.5,me.y)){ me.path=[[tx,me.y]]; moved=true; break; }
-          if(Math.abs(_tj.vy)>0.15&&free(me.x,ty)&&free(me.x,(me.y+ty)*0.5)){ me.path=[[me.x,ty]]; moved=true; break; }
+          if(freeFly(me)||(moveOk(tx,ty)&&moveOk((me.x+tx)*0.5,(me.y+ty)*0.5))){ me.path=[[tx,ty]]; moved=true; break; }
+          if(Math.abs(_tj.vx)>0.15&&moveOk(tx,me.y)&&moveOk((me.x+tx)*0.5,me.y)){ me.path=[[tx,me.y]]; moved=true; break; }
+          if(Math.abs(_tj.vy)>0.15&&moveOk(me.x,ty)&&moveOk(me.x,(me.y+ty)*0.5)){ me.path=[[me.x,ty]]; moved=true; break; }
         }
         if(!moved&&!freeFly(me)){
           const baseAng=Math.atan2(_tj.vy,_tj.vx);
           const mag=Math.min(1,Math.hypot(_tj.vx,_tj.vy));
           for(const off of [0.49,-0.49,0.96,-0.96]){
             const a=baseAng+off, tx=me.x+Math.cos(a)*0.18*mag, ty=me.y+Math.sin(a)*0.18*mag;
-            if(free(tx,ty)){ me.path=[[tx,ty]]; moved=true; break; }
+            if(moveOk(tx,ty)){ me.path=[[tx,ty]]; moved=true; break; }
           }
         }
         if(!moved) me.path=null;
@@ -3075,9 +3131,9 @@
           let moved=false;
           for(const step of [0.44,0.22,0.10]){
             const tx=me.x+vx*step, ty=me.y+vy*step;
-            if(freeFly(me)||(free(tx,ty)&&free((me.x+tx)*0.5,(me.y+ty)*0.5))){me.path=[[tx,ty]];moved=true;break;}
-            if(Math.abs(vx)>0.15&&free(tx,me.y)&&free((me.x+tx)*0.5,me.y)){me.path=[[tx,me.y]];moved=true;break;}
-            if(Math.abs(vy)>0.15&&free(me.x,ty)&&free(me.x,(me.y+ty)*0.5)){me.path=[[me.x,ty]];moved=true;break;}
+            if(freeFly(me)||(moveOk(tx,ty)&&moveOk((me.x+tx)*0.5,(me.y+ty)*0.5))){me.path=[[tx,ty]];moved=true;break;}
+            if(Math.abs(vx)>0.15&&moveOk(tx,me.y)&&moveOk((me.x+tx)*0.5,me.y)){me.path=[[tx,me.y]];moved=true;break;}
+            if(Math.abs(vy)>0.15&&moveOk(me.x,ty)&&moveOk(me.x,(me.y+ty)*0.5)){me.path=[[me.x,ty]];moved=true;break;}
           }
           if(!moved&&!freeFly(me)){
             const baseAng=Math.atan2(vy,vx);
@@ -3279,7 +3335,7 @@
         }else a._fxT=0;
       }
       // 出刀冷却（2026-12-14）：knife < 1 时启动 60s 冷却，结束恢复 1 把刀（上限 1）
-      /* 2026-12-22 热点争夺（control）/ 爆破模式（demolition）/ 2026-12-28 护送模式（escort）无出刀：红队/伏击方不恢复刀，整段跳过 */
+      /* 2026-12-22 热点争夺（control）/ 爆破模式（demolition）/ 2026-12-28 护送模式（escort）无出刀：反叛军/伏击方不恢复刀，整段跳过 */
       if(!DZ&&G.extMode!=='control'&&G.extMode!=='demolition'&&G.extMode!=='escort'){
         const kCD=(SKSanity.KNIFE&&SKSanity.KNIFE.cooldown)||60;
         const kCap=(SKSanity.KNIFE&&SKSanity.KNIFE.regenCap)||1;
@@ -3376,11 +3432,11 @@
             const sdx=(a._knockVx||0)*kdt/steps, sdy=(a._knockVy||0)*kdt/steps;
             for(let ks=0;ks<steps;ks++){
               const nx=a.x+sdx, ny=a.y+sdy;
-              if(free(nx,ny)&&free((a.x+nx)*0.5,(a.y+ny)*0.5)&&!doorBlockedSegment(a.x,a.y,nx,ny)){
+              if(moveOk(nx,ny)&&moveOk((a.x+nx)*0.5,(a.y+ny)*0.5)&&!doorBlockedSegment(a.x,a.y,nx,ny)){
                 a.x=nx; a.y=ny;
-              }else if(Math.abs(sdx)>1e-5&&free(nx,a.y)&&free((a.x+nx)*0.5,a.y)&&!doorBlockedSegment(a.x,a.y,nx,a.y)){
+              }else if(Math.abs(sdx)>1e-5&&moveOk(nx,a.y)&&moveOk((a.x+nx)*0.5,a.y)&&!doorBlockedSegment(a.x,a.y,nx,a.y)){
                 a.x=nx;
-              }else if(Math.abs(sdy)>1e-5&&free(a.x,ny)&&free(a.x,(a.y+ny)*0.5)&&!doorBlockedSegment(a.x,a.y,a.x,ny)){
+              }else if(Math.abs(sdy)>1e-5&&moveOk(a.x,ny)&&moveOk(a.x,(a.y+ny)*0.5)&&!doorBlockedSegment(a.x,a.y,a.x,ny)){
                 a.y=ny;
               }else{
                 a._knockT=0; break;
@@ -4031,13 +4087,13 @@
       if(!heroEl)return;
       const st=G.modeState||{};
       if(G.extMode==='control'){
-        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">蓝队 <b>'+Math.floor(st.humScore||0)+'</b></span>'+
+        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">建制军 <b>'+Math.floor(st.humScore||0)+'</b></span>'+
           '<span class="end-sc-sep">:</span>'+
-          '<span class="end-sc-team end-sc-red"><b>'+Math.floor(st.aliScore||0)+'</b> 红队</span>';
+          '<span class="end-sc-team end-sc-red"><b>'+Math.floor(st.aliScore||0)+'</b> 反叛军</span>';
       }else if(G.extMode==='demolition'){
-        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">蓝队 <b>'+(st.blueScore|0)+'</b></span>'+
+        heroEl.innerHTML='<span class="end-sc-team end-sc-blue">建制军 <b>'+(st.blueScore|0)+'</b></span>'+
           '<span class="end-sc-sep">:</span>'+
-          '<span class="end-sc-team end-sc-red"><b>'+(st.redScore|0)+'</b> 红队</span>';
+          '<span class="end-sc-team end-sc-red"><b>'+(st.redScore|0)+'</b> 反叛军</span>';
       }else if(G.extMode==='escort'){
         let vip=null;
         for(let i=0;i<G.agents.length;i++)if(G.agents[i]&&G.agents[i]._isVip){vip=G.agents[i];break;}
@@ -4093,7 +4149,7 @@
         const a=it.a, st=it.st;
         let camp=G.bioMode
           ?(a._bioMother?'母体':(a._bioWasHero?'人类英雄':(a.alien?'僵尸':'人类')))
-          :((G.extMode==='control'||G.extMode==='demolition')?(a.alien?'红队':'蓝队')
+          :((G.extMode==='control'||G.extMode==='demolition')?(a.alien?'反叛军':'建制军')
             :(G.extMode==='escort'?(a._isVip?'博士':(a.alien?'伏击':'护卫'))
               :(G.extMode==='boss'?'小队'
                 :(a.alien?'内鬼':'人类'))));
@@ -4136,9 +4192,9 @@
       if(isDualTeam){
         const teamA=list.filter(it=>!it.a.alien);
         const teamB=list.filter(it=>!!it.a.alien);
-        const labelA=(G.extMode==='control'||G.extMode==='demolition')?'蓝队'
+        const labelA=(G.extMode==='control'||G.extMode==='demolition')?'建制军'
           :(G.extMode==='escort'?'护卫方':(G.extMode==='escape'?'幸存者':'人类方'));
-        const labelB=(G.extMode==='control'||G.extMode==='demolition')?'红队'
+        const labelB=(G.extMode==='control'||G.extMode==='demolition')?'反叛军'
           :(G.extMode==='escort'?'伏击方':(G.extMode==='escape'?'猎手':(G.bioMode?'僵尸方':'内鬼方')));
         const grid=document.createElement('div');
         grid.className='end-dual-grid';
@@ -4367,7 +4423,7 @@
           txt='热点轮换至 '+(ev.room?(roomNameById(ev.room)||ev.room):('#'+(ev.idx|0)));
         }else if(k==='demolition_round'){
           tag='回合'; cls='obj';
-          txt='第 '+(ev.round|0)+' 回合 '+(ev.winner==='blue'?'蓝队':'红队')+'胜（'+(ev.blue|0)+':'+(ev.red|0)+'）';
+          txt='第 '+(ev.round|0)+' 回合 '+(ev.winner==='blue'?'建制军':'反叛军')+'胜（'+(ev.blue|0)+':'+(ev.red|0)+'）';
         }else if(k==='escape_breaker'){
           tag='电闸'; cls='obj';
           txt='应急电闸启动（'+(ev.done|0)+'/'+(ev.need||2)+'）';
@@ -4497,7 +4553,7 @@
           if (em && em.title) return em.title;
         }
       }
-      if (G.extMode === 'control' || G.extMode === 'demolition') return win ? '蓝队胜利' : '红队胜利';
+      if (G.extMode === 'control' || G.extMode === 'demolition') return win ? '建制军胜利' : '反叛军胜利';
       if (G.extMode === 'escort') return win ? '护卫方胜利' : '伏击方胜利';
       if (G.extMode === 'extract') return win ? '撤离成功' : '撤离失败';
       if (G.extMode === 'escape') return win ? '幸存者胜利' : '猎手胜利';
@@ -4518,13 +4574,13 @@
       const st = G.modeState || {};
       const base = String(why || '');
       if (G.extMode === 'demolition') {
-        return base + ' · 蓝队 ' + (st.blueScore | 0) + ' : ' + (st.redScore | 0) + ' 红队 · 共 ' + (st.round | 0) + ' 回合';
+        return base + ' · 建制军 ' + (st.blueScore | 0) + ' : ' + (st.redScore | 0) + ' 反叛军 · 共 ' + (st.round | 0) + ' 回合';
       }
       if (G.extMode === 'control') {
         const c0 = (SKSanity.MODES_EXT && SKSanity.MODES_EXT.control) || {};
         const total = c0.durSec || 480;
         const used = Math.max(0, Math.round(total - (st.timeLeft || 0)));
-        return base + ' · 蓝队 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 红队 · 用时 ' + used + 's';
+        return base + ' · 建制军 ' + Math.floor(st.humScore || 0) + ' : ' + Math.floor(st.aliScore || 0) + ' 反叛军 · 用时 ' + used + 's';
       }
       if (G.extMode === 'escort') {
         const c0 = (SKSanity.MODES_EXT && SKSanity.MODES_EXT.escort) || {};
@@ -4987,6 +5043,8 @@
       }
       if(k==='f2'){e.preventDefault();toggleDev();return;}
       if(k==='f8'){e.preventDefault();fpsToggle();return;}
+      /* V4.2 碰撞线框审查：Alt+C 开关（默认关闭，不占 F8 帧率键） */
+      if(e.altKey&&k==='c'){e.preventDefault();setCollisionDebug(!COLLISION_DEBUG);return;}
       if(k==='tab'||e.code==='Tab'){
         e.preventDefault();
         G.tabBoard=true;
@@ -6964,7 +7022,9 @@
          保留形参只为 `_t.disguise(i)` 这个门禁探针的签名不动（红线 5）。 */
       roomOut:()=>Object.assign({},G.roomOut||{}),
       gameMode:()=>GAME_MODE,
-      setMode:m=>{if(global.SKModes&&global.SKModes.has&&global.SKModes.has(m))GAME_MODE=m;else GAME_MODE=(m==='trio')?'trio':(m==='brawl'?'brawl':(m==='bio'?'bio':'classic'));return GAME_MODE;},
+      setCollisionDebug:on=>{setCollisionDebug(!!on);return COLLISION_DEBUG;},
+      collisionDebug:()=>COLLISION_DEBUG,
+      setMode:m=>{if(global.SKModes&&global.SKModes.has&&global.SKModes.has(m))GAME_MODE=m;else GAME_MODE=(m==='trio')?'trio':(m==='classic')?'classic':(m==='brawl'?'brawl':(m==='bio'?'bio':'control'));_enforceMapSupportsMode(GAME_MODE);return GAME_MODE;},
       fixNow:i=>{const a=G.agents[i];if(a){const d=(G.dmg||[]).find(x=>x.room&&G.roomOut&&G.roomOut[x.room]>0);if(d){a._fix=d;finishFix(a);}}},
       tickOut:dt=>roomOutTick(dt==null?0.1:dt),
       followSense:dt=>followSenseTick(dt==null?0.1:dt),

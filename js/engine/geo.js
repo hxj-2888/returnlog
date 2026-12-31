@@ -14,15 +14,18 @@
  * 职责：   多边形命中、走廊判定、房间查询、可行走网格（含家具硬掩体）、
  *          A* 寻路、视线遮挡。
  * 不变量： · 只读 SKMapData，不读写对局状态、不读 DOM、不掷随机；
- *          · 网格在脚本加载时一次性烘焙（GS = 0.6 格），运行期零分配；
+ *          · 寻路网格在脚本加载时一次性烘焙（GS = 0.4 格，用连续 canStand 采样），
+ *            仅用于 A* 与粗筛；实时移动判定（canStand / resolveMove / pushOutStatic）
+ *            走连续几何精确碰撞（空间桶局部查询，无网格中心偏移）；
  *          · 家具/掩体是硬阻挡，A* 与行走都不能穿过；
  *          · 船体外不可达：free() 对越界/墙外一律返回 false。
  * 依赖：   js/data/map.js（window.SKMapData），可选 js/data/maps/registry.js（window.SKMaps）
  * 对外：   window.SKGeo = { CW, GS, GW, GH, inPoly, d2seg, inCorr,
- *            roomAt, free, nearestFree, pathClear, smoothPath,
+ *            roomAt, free, canStand, resolveMove, pushOutStatic, nearestFree, pathClear, smoothPath,
  *            astar, astarCalls/astarReset（A* 调用计数，门禁 A10）, idx, segX, los, losWalls,
  *            coverMeta, coverBlocksMove, coverBlocksSight, coverBlocksBullet,
- *            losSight, losBullet, segHitsPoly, rayHitsSlantedWalls, rebuild }
+ *            losSight, losBullet, segHitsPoly, rayHitsSlantedWalls, rebuild,
+ *            AGENT_R, WALL_MARGIN }
  * ============================================================= */
 (function (global) {
   'use strict';
@@ -30,8 +33,16 @@
   let M = (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current()) || global.SKMapData;
   if (!M) throw new Error('SKGeo: 缺少 SKMapData，请先加载 js/data/map.js');
   let CW = (M.scale && M.scale.corridor_w) || 3.2;
-  const GS = 0.6;
+  /* V4.2：寻路网格细化为 0.4 格并用连续 canStand 烘焙；实时移动不再读网格 */
+  const GS = 0.4;
   let GW = Math.ceil(M.bounds.w / GS), GH = Math.ceil(M.bounds.h / GS);
+  /* 角色物理碰撞半径（对齐视觉脚底占地半径 0.30 格）、子弹命中半径与墙沿安全余量 */
+  const AGENT_R = 0.30;
+  const HIT_R = 0.34;
+  const CORR_NAV_PAD = AGENT_R + 0.04;
+  const WALL_MARGIN = 0.06;
+  const MAX_MOVE_R = 0.60;
+  const CORR_PAD = 0.12;
 
   /* 四档掩体默认兜底（独立运行仅加载 map.js 时使用） */
   const DEFAULT_COVER_META = Object.freeze({
@@ -149,33 +160,10 @@
       return false;
     }
     function build(){
-      const cov=[];
-      const rawCov=M.cover||[];
-      for(let i=0;i<rawCov.length;i++){
-        const c=rawCov[i];
-        if(!coverBlocksMove(c))continue;
-        if(Array.isArray(c.poly)&&c.poly.length>=3){
-          cov.push({poly:c.poly,x0:c.x-.12,y0:c.y-.12,x1:c.x+c.w+.12,y1:c.y+c.h+.12});
-        }else{
-          cov.push({x0:c.x-.12,y0:c.y-.12,x1:c.x+c.w+.12,y1:c.y+c.h+.12});
-        }
-      }
-      const rooms=M.rooms||[];
-      const walls=M.walls||[];
-      const slanted=M.slantedWalls||[];
-      for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
-        const x=(gx+.5)*GS,y=(gy+.5)*GS; let ok=false;
-        for(let ri=0;ri<rooms.length;ri++) if(_inRoom(x,y,rooms[ri])){ok=true;break;}
-        if(!ok&&inCorr(x,y))ok=true;
-        if(ok) for(let ci=0;ci<cov.length;ci++){
-          const c=cov[ci];
-          if(x>c.x0&&x<c.x1&&y>c.y0&&y<c.y1){
-            if(!c.poly||inPoly(x,y,c.poly)){ok=false;break;}
-          }
-        }
-        if(ok) for(let wi=0;wi<walls.length;wi++) if(d2seg(x,y,walls[wi][0][0],walls[wi][0][1],walls[wi][1][0],walls[wi][1][1])<.36){ok=false;break;}
-        if(ok&&slanted.length) for(let si=0;si<slanted.length;si++) if(_wallBlocksPoint(x,y,slanted[si])){ok=false;break;}
-        walk[gy*GW+gx]=ok?1:0;
+      _buildMoveIndex();
+      for(var gy=0;gy<GH;gy++)for(var gx=0;gx<GW;gx++){
+        var x=(gx+.5)*GS,y=(gy+.5)*GS;
+        walk[gy*GW+gx]=_staticCanStand(x,y,AGENT_R)?1:0;
       }
       _corrGridRef=null;
       _prebuildLosTables();
@@ -353,12 +341,272 @@
       if(e.poly)return segHitsPoly(x1,y1,x2,y2,e.poly);
       return segHitsAABB(x1,y1,x2,y2,e.c.x,e.c.y,e.c.x+e.c.w,e.c.y+e.c.h);
     }
+    /* V4.2 连续几何精确碰撞：静态墙段 / 斜墙 / 掩体空间桶索引（_GEO_SP = 4.0），
+       实时移动只查点周边 3×3 桶，避免每帧全量遍历。 */
+    var _mvWallList = [], _mvCovList = [];
+    var _mvWallGrid = new Map(), _mvCovGrid = new Map();
+    var _mvWMark = new Uint32Array(0), _mvWQ = new Int32Array(0), _mvWStamp = 1;
+    var _mvCMark = new Uint32Array(0), _mvCQ = new Int32Array(0), _mvCStamp = 1;
+
+    function _segObj(ax, ay, bx, by) {
+      return { type: 0, ax: ax, ay: ay, bx: bx, by: by,
+        x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) };
+    }
+    function _polyObj(poly) {
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (var i = 0; i < poly.length; i++) {
+        var px = poly[i][0], py = poly[i][1];
+        if (px < x0) x0 = px; if (px > x1) x1 = px;
+        if (py < y0) y0 = py; if (py > y1) y1 = py;
+      }
+      return { type: 1, poly: poly, x0: x0, y0: y0, x1: x1, y1: y1 };
+    }
+    function _obbObj(w) {
+      var ex = Math.abs(w.cos) * w.hx + Math.abs(w.sin) * (w.hy || w.hx);
+      var ey = Math.abs(w.sin) * w.hx + Math.abs(w.cos) * (w.hy || w.hx);
+      return { type: 2, cx: w.cx, cy: w.cy, hx: w.hx, hy: (w.hy != null ? w.hy : w.hx),
+        cos: w.cos, sin: w.sin || 0, x0: w.cx - ex, y0: w.cy - ey, x1: w.cx + ex, y1: w.cy + ey };
+    }
+    function _wallToEntry(w) {
+      if (!w) return null;
+      if (Array.isArray(w)) {
+        if (w.length === 2 && Array.isArray(w[0]) && typeof w[0][0] === 'number' && Array.isArray(w[1]) && typeof w[1][0] === 'number') {
+          return _segObj(w[0][0], w[0][1], w[1][0], w[1][1]);
+        }
+        if (w.length >= 3 && Array.isArray(w[0])) return _polyObj(w);
+        return null;
+      }
+      if (typeof w === 'object') {
+        if (Array.isArray(w.poly) && w.poly.length >= 3) return _polyObj(w.poly);
+        if (typeof w.cx === 'number' && typeof w.hx === 'number' && typeof w.cos === 'number') return _obbObj(w);
+        if (typeof w.x1 === 'number' && typeof w.y1 === 'number' && typeof w.x2 === 'number' && typeof w.y2 === 'number') {
+          return _segObj(w.x1, w.y1, w.x2, w.y2);
+        }
+        if (typeof w.ax === 'number' && typeof w.ay === 'number' && typeof w.bx === 'number' && typeof w.by === 'number') {
+          return _segObj(w.ax, w.ay, w.bx, w.by);
+        }
+        if (Array.isArray(w.a) && Array.isArray(w.b)) return _segObj(w.a[0], w.a[1], w.b[0], w.b[1]);
+      }
+      return null;
+    }
+    function _fillMoveGrid(grid, list) {
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        var ex = (e.type === 3) ? MAX_MOVE_R : 0; /* 掩体按最大角色半径外扩分桶，点查单桶即可 */
+        var gx0 = Math.floor((e.x0 - ex) / _GEO_SP), gx1 = Math.floor((e.x1 + ex) / _GEO_SP);
+        var gy0 = Math.floor((e.y0 - ex) / _GEO_SP), gy1 = Math.floor((e.y1 + ex) / _GEO_SP);
+        for (var gy = gy0; gy <= gy1; gy++) for (var gx = gx0; gx <= gx1; gx++) {
+          var key = gx * 100003 + gy;
+          var arr = grid.get(key); if (!arr) { arr = []; grid.set(key, arr); }
+          arr.push(i);
+        }
+      }
+    }
+    function _buildMoveIndex() {
+      _mvWallList = []; _mvCovList = [];
+      _mvWallGrid = new Map(); _mvCovGrid = new Map();
+      var walls = M.walls || [], slanted = M.slantedWalls || [];
+      for (var i = 0; i < walls.length; i++) {
+        var e = _wallToEntry(walls[i]); if (e) _mvWallList.push(e);
+      }
+      for (var j = 0; j < slanted.length; j++) {
+        var e2 = _wallToEntry(slanted[j]); if (e2) _mvWallList.push(e2);
+      }
+      var raw = M.cover || [];
+      for (var k = 0; k < raw.length; k++) {
+        var c = raw[k];
+        if (!c || !coverBlocksMove(c)) continue;
+        var poly = (Array.isArray(c.poly) && c.poly.length >= 3) ? c.poly : null;
+        var x0, y0, x1, y1;
+        if (poly) {
+          x0 = 1e9; y0 = 1e9; x1 = -1e9; y1 = -1e9;
+          for (var pi = 0; pi < poly.length; pi++) {
+            var px = poly[pi][0], py = poly[pi][1];
+            if (px < x0) x0 = px; if (px > x1) x1 = px;
+            if (py < y0) y0 = py; if (py > y1) y1 = py;
+          }
+        } else {
+          if (!(c.w > 0 && c.h > 0)) continue;
+          x0 = c.x; y0 = c.y; x1 = c.x + c.w; y1 = c.y + c.h;
+        }
+        _mvCovList.push({ type: 3, c: c, poly: poly, x0: x0, y0: y0, x1: x1, y1: y1 });
+      }
+      if (_mvWMark.length !== _mvWallList.length) { _mvWMark = new Uint32Array(_mvWallList.length); _mvWQ = new Int32Array(_mvWallList.length); }
+      if (_mvCMark.length !== _mvCovList.length) { _mvCMark = new Uint32Array(_mvCovList.length); _mvCQ = new Int32Array(_mvCovList.length); }
+      _fillMoveGrid(_mvWallGrid, _mvWallList);
+      _fillMoveGrid(_mvCovGrid, _mvCovList);
+      _mvWStamp = 1; _mvCStamp = 1;
+      _mvWMark.fill(0); _mvCMark.fill(0);
+    }
+    /* 点所在桶及其相邻 3×3 桶（掩体桶已按 MAX_MOVE_R 外扩，墙桶按原始 AABB 入桶） */
+    function _queryMove(grid, mark, qlist, x, y, pad) {
+      var gx0 = Math.floor((x - pad) / _GEO_SP), gx1 = Math.floor((x + pad) / _GEO_SP);
+      var gy0 = Math.floor((y - pad) / _GEO_SP), gy1 = Math.floor((y + pad) / _GEO_SP);
+      var cnt = 0;
+      for (var gy = gy0; gy <= gy1; gy++) for (var gx = gx0; gx <= gx1; gx++) {
+        var arr = grid.get(gx * 100003 + gy); if (!arr) continue;
+        for (var k = 0; k < arr.length; k++) {
+          var id = arr[k];
+          if (mark[id] !== 0) continue;
+          mark[id] = 1; qlist[cnt++] = id;
+        }
+      }
+      return cnt;
+    }
+    function _resetMarks(mark, qlist, cnt) {
+      for (var i = 0; i < cnt; i++) mark[qlist[i]] = 0;
+    }
+    /* 圆-矩形精确推出（need 为圆心所需离边距离；内部沿最近边推出，外部沿最近点法线推出） */
+    function _rectPush(x, y, x0, y0, x1, y1, need) {
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+        var dl = x - x0, dr = x1 - x, dt = y - y0, db = y1 - y;
+        var m = Math.min(dl, dr, dt, db);
+        if (m === dl) return { x: x0 - need, y: y };
+        if (m === dr) return { x: x1 + need, y: y };
+        if (m === dt) return { x: x, y: y0 - need };
+        return { x: x, y: y1 + need };
+      }
+      var cx = x < x0 ? x0 : (x > x1 ? x1 : x);
+      var cy = y < y0 ? y0 : (y > y1 ? y1 : y);
+      var dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+      if (d >= need) return null;
+      if (d < 1e-9) {
+        /* 落在边界线上：沿最近边外推 */
+        var l = Math.min(x - x0, x1 - x, y - y0, y1 - y);
+        if (l === x - x0) return { x: x0 - need, y: y };
+        if (l === x1 - x) return { x: x1 + need, y: y };
+        if (l === y - y0) return { x: x, y: y0 - need };
+        return { x: x, y: y1 + need };
+      }
+      var k = (need - d) / d;
+      return { x: x + dx * k, y: y + dy * k };
+    }
+    function _polyEdgeInfo(x, y, poly) {
+      var best = 1e9, bpx = 0, bpy = 0, bex = 0, bey = 0;
+      for (var i = 0, n = poly.length; i < n; i++) {
+        var a = poly[i], b = poly[(i + 1) % n];
+        var dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+        var t = L2 ? ((x - a[0]) * dx + (y - a[1]) * dy) / L2 : 0;
+        t = t < 0 ? 0 : (t > 1 ? 1 : t);
+        var px = a[0] + t * dx, py = a[1] + t * dy;
+        var d = Math.hypot(x - px, y - py);
+        if (d < best) { best = d; bpx = px; bpy = py; bex = a[0]; bey = a[1]; }
+      }
+      return { d: best, px: bpx, py: bpy };
+    }
+    function _polyPush(x, y, poly, need) {
+      var inside = inPoly(x, y, poly);
+      var info = _polyEdgeInfo(x, y, poly);
+      if (inside) {
+        var vx = info.px - x, vy = info.py - y, d = info.d;
+        if (d < 1e-9) {
+          /* 恰在边上：用多边形质心反向作为外法线 */
+          var cx = 0, cy = 0;
+          for (var i = 0; i < poly.length; i++) { cx += poly[i][0]; cy += poly[i][1]; }
+          cx /= poly.length; cy /= poly.length;
+          var ox = info.px - cx, oy = info.py - cy, ol = Math.hypot(ox, oy) || 1;
+          return { x: info.px + ox / ol * need, y: info.py + oy / ol * need };
+        }
+        return { x: info.px + vx / d * need, y: info.py + vy / d * need };
+      }
+      if (info.d >= need) return null;
+      var dx = x - info.px, dy = y - info.py, dd = info.d;
+      if (dd < 1e-9) return null;
+      var k = (need - dd) / dd;
+      return { x: x + dx * k, y: y + dy * k };
+    }
+    function _wallEntryPush(e, x, y, need) {
+      if (e.type === 0) {
+        var dx = e.bx - e.ax, dy = e.by - e.ay, L2 = dx * dx + dy * dy;
+        var t = L2 ? ((x - e.ax) * dx + (y - e.ay) * dy) / L2 : 0;
+        t = t < 0 ? 0 : (t > 1 ? 1 : t);
+        var px = e.ax + t * dx, py = e.ay + t * dy;
+        var ddx = x - px, ddy = y - py, d = Math.hypot(ddx, ddy);
+        if (d >= need) return null;
+        if (d < 1e-9) {
+          var len = Math.sqrt(L2) || 1;
+          return { x: x - dy / len * need, y: y + dx / len * need };
+        }
+        var k = (need - d) / d;
+        return { x: x + ddx * k, y: y + ddy * k };
+      }
+      if (e.type === 1) return _polyPush(x, y, e.poly, need);
+      if (e.type === 2) {
+        var rx = x - e.cx, ry = y - e.cy;
+        var lx = rx * e.cos + ry * e.sin, ly = -rx * e.sin + ry * e.cos;
+        var p = _rectPush(lx, ly, -e.hx, -e.hy, e.hx, e.hy, need);
+        if (!p) return null;
+        return { x: e.cx + p.x * e.cos - p.y * e.sin, y: e.cy + p.x * e.sin + p.y * e.cos };
+      }
+      return null;
+    }
+    function _covEntryPush(e, x, y, need) {
+      if (e.poly) return _polyPush(x, y, e.poly, need);
+      return _rectPush(x, y, e.x0, e.y0, e.x1, e.y1, need);
+    }
+    /* 连续静态碰撞判定（不含动态走廊掩体）：房间/走廊归属 + 墙/斜墙精确距离 + 掩体圆距 */
+    function _moveBlocked(x, y, r) {
+      var needW = r + WALL_MARGIN;
+      var n = _queryMove(_mvWallGrid, _mvWMark, _mvWQ, x, y, needW);
+      for (var i = 0; i < n; i++) {
+        var e = _mvWallList[_mvWQ[i]];
+        if (x < e.x0 - needW || x > e.x1 + needW || y < e.y0 - needW || y > e.y1 + needW) continue;
+        if (_wallEntryPush(e, x, y, needW)) { _resetMarks(_mvWMark, _mvWQ, n); return true; }
+      }
+      _resetMarks(_mvWMark, _mvWQ, n);
+      var m = _queryMove(_mvCovGrid, _mvCMark, _mvCQ, x, y, r);
+      for (var j = 0; j < m; j++) {
+        var ce = _mvCovList[_mvCQ[j]];
+        if (x < ce.x0 - r || x > ce.x1 + r || y < ce.y0 - r || y > ce.y1 + r) continue;
+        if (_covEntryPush(ce, x, y, r)) { _resetMarks(_mvCMark, _mvCQ, m); return true; }
+      }
+      _resetMarks(_mvCMark, _mvCQ, m);
+      return false;
+    }
+    function _inRoomsOrCorr(x, y) {
+      var rooms = M.rooms || [];
+      for (var i = 0; i < rooms.length; i++) if (_inRoom(x, y, rooms[i])) return true;
+      if (inCorr(x, y)) return true;
+      /* 房间/走廊边界容差：真实墙体由墙段连续距离阻挡，这里只兜住门洞中线上的浮点边界点 */
+      for (var ri = 0; ri < rooms.length; ri++) {
+        var poly = rooms[ri].poly; if (!poly) continue;
+        for (var k = 0, n = poly.length; k < n; k++) {
+          var a = poly[k], b = poly[(k + 1) % n];
+          if (d2seg(x, y, a[0], a[1], b[0], b[1]) <= 0.06) return true;
+        }
+      }
+      return false;
+    }
+    function _staticCanStand(x, y, r) {
+      return _inRoomsOrCorr(x, y) && !_moveBlocked(x, y, r);
+    }
+    function pushOutStatic(px, py, r) {
+      var rad = (r != null && r > 0) ? r : AGENT_R;
+      var x = px, y = py, hit = false, needW = rad + WALL_MARGIN;
+      for (var pass = 0; pass < 4; pass++) {
+        var moved = false;
+        var n = _queryMove(_mvWallGrid, _mvWMark, _mvWQ, x, y, needW);
+        for (var i = 0; i < n; i++) {
+          var e = _mvWallList[_mvWQ[i]];
+          if (x < e.x0 - needW || x > e.x1 + needW || y < e.y0 - needW || y > e.y1 + needW) continue;
+          var p = _wallEntryPush(e, x, y, needW);
+          if (p) { x = p.x; y = p.y; moved = true; hit = true; }
+        }
+        _resetMarks(_mvWMark, _mvWQ, n);
+        var m = _queryMove(_mvCovGrid, _mvCMark, _mvCQ, x, y, rad);
+        for (var j = 0; j < m; j++) {
+          var ce = _mvCovList[_mvCQ[j]];
+          if (x < ce.x0 - rad || x > ce.x1 + rad || y < ce.y0 - rad || y > ce.y1 + rad) continue;
+          var q = _covEntryPush(ce, x, y, rad);
+          if (q) { x = q.x; y = q.y; moved = true; hit = true; }
+        }
+        _resetMarks(_mvCMark, _mvCQ, m);
+        if (!moved) break;
+      }
+      return { hit: hit, x: x, y: y };
+    }
+
     build();
-    const CORR_PAD = 0.12;
-    /* 角色物理碰撞半径（对齐视觉脚底占地半径 0.30 格）与子弹命中躯干半径（0.34 格） */
-    const AGENT_R = 0.30;
-    const HIT_R = 0.34;
-    const CORR_NAV_PAD = AGENT_R + 0.04;
     function _corrWalls(){
       const cc=global.SKCorridorCover;
       if(!cc||typeof cc.getWalls!=='function')return null;
@@ -399,9 +647,10 @@
       if(!_staticFree(x,y))return false;
       return !_corrPointBlocked(x,y,CORR_PAD);
     }
+    /* V4.2：连续几何精确碰撞（实时移动口径）。walk 网格只服务 A* / 粗筛，不再参与此判定。 */
     function canStand(x,y,r){
-      if(!_staticFree(x,y))return false;
       const rad=(r!=null&&r>0)?r:AGENT_R;
+      if(!_staticCanStand(x,y,rad))return false;
       return !_corrPointBlocked(x,y,rad);
     }
     function pushOutCorridor(px,py,r){
@@ -420,9 +669,15 @@
     }
     function resolveMove(ox,oy,nx,ny,r){
       const rad=(r!=null&&r>0)?r:AGENT_R;
-      const po=pushOutCorridor(nx,ny,rad);
-      if(po.hit&&canStand(po.x,po.y,rad))return {hit:true,x:po.x,y:po.y};
       if(canStand(nx,ny,rad))return {hit:false,x:nx,y:ny};
+      /* 先连续推离静态墙/斜墙/掩体，再串联走廊动态 OBB 推离；迭代两轮处理墙角 */
+      let x=nx,y=ny;
+      for(let i=0;i<3;i++){
+        const ps=pushOutStatic(x,y,rad); if(ps.hit){x=ps.x;y=ps.y;}
+        const pc=pushOutCorridor(x,y,rad); if(pc&&pc.hit){x=pc.x;y=pc.y;}
+        if(canStand(x,y,rad))return {hit:true,x:x,y:y};
+      }
+      /* 轴向贴墙滑行（连续判定） */
       if(Math.abs(nx-ox)>1e-4&&canStand(nx,oy,rad))return {hit:true,x:nx,y:oy};
       if(Math.abs(ny-oy)>1e-4&&canStand(ox,ny,rad))return {hit:true,x:ox,y:ny};
       return {hit:true,x:ox,y:oy};
@@ -442,10 +697,20 @@
     }
     function nearestFree(x,y,minR){
       const rad=(minR!=null&&minR>0)?minR:AGENT_R;
+      /* 返回点必须同时满足连续 canStand 与所在寻路格可走，避免 A* 起点落进非行走格 */
+      if(canStand(x,y,rad)&&_staticFree(x,y))return[x,y];
+      const gx0=Math.floor(x/GS),gy0=Math.floor(y/GS);
+      for(let r=1;r<=14;r++){
+        for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+          if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+          const gx=gx0+dx,gy=gy0+dy;
+          if(gx<0||gy<0||gx>=GW||gy>=GH)continue;
+          if(walk[gy*GW+gx]!==1)continue;
+          const nx=(gx+.5)*GS,ny=(gy+.5)*GS;
+          if(canStand(nx,ny,rad))return[nx,ny];
+        }
+      }
       if(canStand(x,y,rad))return[x,y];
-      for(let r=1;r<=8;r++)for(let a=0;a<16;a++){
-        const t=a/16*Math.PI*2,nx=x+Math.cos(t)*r*GS,ny=y+Math.sin(t)*r*GS;
-        if(canStand(nx,ny,rad))return[nx,ny];}
       return[x,y];}
     
     /* 细粒度可行走碰撞场惰性缓存（0.1 格分辨率，每格每局最多算一次 free()，之后纯 Uint8Array 读取） */
@@ -470,7 +735,7 @@
       const ii=fy*_fgW+fx,st=_fgState[ii];
       if(st)return st===1;
       const xc=(fx+0.5)*FGS,yc=(fy+0.5)*FGS;
-      const ok=_staticFree(xc,yc)&&!_corrPointBlocked(xc,yc,CORR_NAV_PAD);
+      const ok=canStand(xc,yc,CORR_NAV_PAD);
       _fgState[ii]=ok?1:2;
       return ok;
     }
@@ -780,10 +1045,10 @@
 
   const _geoExport = {
     GS: GS,
-    AGENT_R: AGENT_R, HIT_R: HIT_R, CORR_NAV_PAD: CORR_NAV_PAD,
+    AGENT_R: AGENT_R, HIT_R: HIT_R, CORR_NAV_PAD: CORR_NAV_PAD, WALL_MARGIN: WALL_MARGIN,
     inPoly: inPoly, d2seg: d2seg, inCorr: inCorr, roomAt: roomAt,
     free: free, fineFree: _fineFree, canStand: canStand, inCover: inCover,
-    pushOutCorridor: pushOutCorridor, resolveMove: resolveMove,
+    pushOutCorridor: pushOutCorridor, pushOutStatic: pushOutStatic, resolveMove: resolveMove,
     nearestFree: nearestFree, pathClear: pathClear,
     smoothPath: smoothPath, astar: astar, idx: idx, segX: segX,
     segHitsAABB: segHitsAABB,

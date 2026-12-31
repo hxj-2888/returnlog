@@ -3,7 +3,8 @@
  * -------------------------------------------------------------
  * 职责：   1. 统一注册 Map 1（返航号）/ Map 2（同心圆环站）等地图定义；
  *          2. 提供透明切图 use(id)，同步更新 window.SKMapData、重建 SKGeo 网格并通知订阅方；
- *          3. 提供语义化房间查询 roomByTag / roomsByTag 与四档掩体元数据查询 coverMeta(kind)。
+ *          3. 提供语义化房间查询 roomByTag / roomsByTag 与四档掩体元数据查询 coverMeta(kind)；
+ *          4. 提供 supportsMode(mapId, modeId) 模式支持查询（未声明 excludedModes 时默认全模式支持）。
  * 依赖：   js/data/map.js、js/data/maps/map1.js（若已先挂 window._SKMapDefs 则自动消费）
  * 对外：   window.SKMaps（冻结契约） / window.SKMap（动态代理到当前地图）
  * ============================================================= */
@@ -14,6 +15,44 @@
   var ORDER = [];
   var _currentId = null;
   var _listeners = [];
+
+  /* V4.2 双战区大厅唯一真源：战区 Tab ↔ 强制地图 ↔ 可玩模式清单（lobby / main / game 只读引用，禁止各自硬编码） */
+  var ZONE_POLICY = Object.freeze({
+    deck2: Object.freeze({
+      id: 'deck2', name: '下层战区', title: '下层战区 · DECK 02',
+      mapId: 'map2', tag: 'DECK 02 · 下层战区', defaultMode: 'control',
+      modes: Object.freeze(['control', 'demolition', 'brawl', 'escort', 'bio'])
+    }),
+    deck1: Object.freeze({
+      id: 'deck1', name: '上层舰岛', title: '上层舰岛 · DECK 01',
+      mapId: 'map1', tag: 'DECK 01 · 上层舰岛', defaultMode: 'trio',
+      modes: Object.freeze(['trio', 'classic', 'bio'])
+    })
+  });
+  var ZONE_ORDER = Object.freeze(['deck2', 'deck1']);
+  var MODE_ZONE = Object.freeze({
+    control: 'deck2', demolition: 'deck2', brawl: 'deck2', escort: 'deck2',
+    trio: 'deck1', classic: 'deck1'
+  });
+  function zoneForMap(mapId) {
+    if (mapId === 'map2') return 'deck2';
+    if (mapId === 'map1') return 'deck1';
+    return null;
+  }
+  function zoneForMode(mode, mapId) {
+    if (!mode) return null;
+    if (mode === 'bio') return mapId ? zoneForMap(mapId) : null;
+    return MODE_ZONE[mode] || null;
+  }
+  function mapForMode(mode, zoneId) {
+    if (mode === 'trio' || mode === 'classic') return 'map1';
+    if (mode === 'control' || mode === 'demolition' || mode === 'brawl' || mode === 'escort') return 'map2';
+    if (mode === 'bio') {
+      var z = ZONE_POLICY[zoneId] ? ZONE_POLICY[zoneId] : null;
+      return z ? z.mapId : null;
+    }
+    return null;
+  }
 
   /* 保守兜底掩体元数据：未在当前地图 COVER_META 声明的掩体一律按 high 高掩体处理 */
   var DEFAULT_COVER_META = Object.freeze({
@@ -139,6 +178,26 @@
     return DEFAULT_COVER_META;
   }
 
+  /* 模式支持查询：地图定义可声明 excludedModes（如 map2 排除 trio/classic）；
+     未声明或为空时默认全模式支持，未知地图按支持处理以保持向后兼容。 */
+  function supportsMode(mapId, modeId) {
+    if (!mapId || !modeId) return true;
+    var def = REG[mapId];
+    if (!def) return true;
+    var ex = def.excludedModes;
+    if (Array.isArray(ex) && ex.indexOf(modeId) >= 0) return false;
+    /* 双战区策略矩阵：任何已知战区专属模式只能落在绑定地图上（bio 两层均开放） */
+    var zoneId = zoneForMap(mapId);
+    if (zoneId && ZONE_POLICY[zoneId]) {
+      var known = false;
+      for (var zi = 0; zi < ZONE_ORDER.length; zi++) {
+        if (ZONE_POLICY[ZONE_ORDER[zi]].modes.indexOf(modeId) >= 0) { known = true; break; }
+      }
+      if (known && ZONE_POLICY[zoneId].modes.indexOf(modeId) < 0) return false;
+    }
+    return true;
+  }
+
   function onChange(fn) {
     if (typeof fn !== 'function') return function () {};
     _listeners.push(fn);
@@ -167,6 +226,12 @@
     roomByTag: roomByTag,
     roomsByTag: roomsByTag,
     coverMeta: coverMeta,
+    supportsMode: supportsMode,
+    zonePolicy: ZONE_POLICY,
+    zoneOrder: ZONE_ORDER,
+    zoneForMap: zoneForMap,
+    zoneForMode: zoneForMode,
+    mapForMode: mapForMode,
     onChange: onChange
   });
 

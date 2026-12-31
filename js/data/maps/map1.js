@@ -4,7 +4,7 @@
  * 职责：   1. 包装 window.SKMapData 为标准地图定义 map1Def；
  *          2. 为 11 个舱室补充 1:1 语义 tags；
  *          3. 声明结构化 modeAnchors（探险 / 热点 / 爆破 / 出生锚点）；
- *          4. 提供全量 74 种掩体四档元数据 COVER_META（73 种家具 + corridor_wall）。
+ *          4. 提供全量 76 种掩体四档元数据 COVER_META（75 种家具 + corridor_wall）。
  * 依赖：   js/data/map.js（window.SKMapData）
  * 对外：   挂载至 window._SKMapDefs，并在 window.SKMaps 就绪时立即注册。
  * ============================================================= */
@@ -41,7 +41,7 @@
     });
   }
 
-  /* 完整 74 种掩体分类与物理/材质属性（73 种 map.js 家具 + corridor_wall） */
+  /* 完整 76 种掩体分类与物理/材质属性（75 种 map.js 家具 + corridor_wall） */
   var COVER_META = Object.freeze({
     /* ---- high（28 种：全阻挡移动 + 视野 + 平射子弹） ---- */
     corridor_wall:       meta('high', true, true, true, 0, 'armor'),
@@ -78,7 +78,7 @@
     bridge_holoscreen:   meta('glass', true, false, true, 0, 'glass'),
     cam_screenwall:      meta('glass', true, false, true, 0, 'glass'),
 
-    /* ---- low（34 种：阻挡移动，不挡视野与子弹，受击半径缩至 0.65×） ---- */
+    /* ---- low（36 种：阻挡移动，不挡视野与子弹，受击半径缩至 0.65×） ---- */
     bridge_table:           meta('low', true, false, false, 0.65, 'wood'),
     bridge_sideboard:       meta('low', true, false, false, 0.65, 'steel'),
     bridge_navconsole:      meta('low', true, false, false, 0.65, 'glass'),
@@ -104,6 +104,8 @@
     power_gauge:            meta('low', true, false, false, 0.65, 'glass'),
     cam_opsdesk:            meta('low', true, false, false, 0.65, 'glass'),
     cam_codecrack:          meta('low', true, false, false, 0.65, 'glass'),
+    cam_holoscreen:         meta('low', true, false, false, 0.65, 'glass'),
+    ecosys_seedtray:        meta('low', true, false, false, 0.65, 'wood'),
     ecosys_irrigation:      meta('low', true, false, false, 0.65, 'steel'),
     ecosys_climate:         meta('low', true, false, false, 0.65, 'glass'),
     ecosys_shrub:           meta('low', true, false, false, 0.65, 'wood'),
@@ -170,10 +172,10 @@
         airlock:   { good: { room: 'ecosys', x: 35.0, y: 60.0, r: 2.4 }, bad: { room: 'med', x: 70.5, y: 83.5, r: 2.4 } }
       },
       openSpawns: {
-        bridge:    { A: { room: 'warehouse', x: 34.5, y: 11.7, r: 2.6 }, B: { room: 'transit', x: 80.7, y: 57.9, r: 2.6 } },
+        bridge:    { A: { room: 'warehouse', x: 36.8, y: 13.6, r: 2.6 }, B: { room: 'transit', x: 79.8, y: 57.2, r: 2.6 } },
         armory:    { A: { room: 'fun', x: 105.3, y: 47.7, r: 2.6 }, B: { room: 'med', x: 80.1, y: 84.3, r: 2.6 } },
         med:       { A: { room: 'transit', x: 77.7, y: 55.5, r: 2.6 }, B: { room: 'armory', x: 102.3, y: 73.5, r: 2.6 } },
-        fun:       { A: { room: 'cam', x: 102.9, y: 30.3, r: 2.6 }, B: { room: 'armory', x: 98.7, y: 75.9, r: 2.6 } },
+        fun:       { A: { room: 'cam', x: 102.9, y: 30.3, r: 2.6 }, B: { room: 'armory', x: 103.5, y: 72.7, r: 2.6 } },
         ecosys:    { A: { room: 'engine', x: 10.5, y: 48.3, r: 2.6 }, B: { room: 'power', x: 59.1, y: 52.5, r: 2.6 } },
         warehouse: { A: { room: 'warehouse', x: 66.9, y: 12.9, r: 2.6 }, B: { room: 'bridge', x: 34.5, y: 32.7, r: 2.6 } },
         airlock:   { A: { room: 'med', x: 68.5, y: 83.0, r: 2.6 }, B: { room: 'ecosys', x: 34.0, y: 49.0, r: 2.6 } }
@@ -206,6 +208,8 @@
     id: 'map1',
     name: '返航号',
     subtitle: '经典星舰双层甲板',
+    /* V4.2 双战区硬切割：上层舰岛仅开放社会推理与上层生化；战术对抗/防卫/护送全部移入 map2 */
+    excludedModes: ['control', 'demolition', 'brawl', 'escort'],
     baseImg: 'v4/base-lit.webp',
     darkImg: 'v4/base-dark.webp',
     previewImg: 'v4/base-lit.webp',

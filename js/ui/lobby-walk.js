@@ -33,8 +33,8 @@
   var SEATS = [
     {
       id: 'social',
-      name: '林默 · 经典推理',
-      group: 'social',
+      name: '林默 · 上层推理',
+      group: 'deck1',
       defaultMode: 'trio',
       crewFile: 'crew-02.webp',
       row: 0,
@@ -44,8 +44,8 @@
     },
     {
       id: 'tactical_pvp',
-      name: '陈骁 · 竞技对抗',
-      group: 'tactical',
+      name: '陈骁 · 下层战区',
+      group: 'deck2',
       defaultMode: 'control',
       crewFile: 'crew-04.webp',
       row: 1,
@@ -55,8 +55,8 @@
     },
     {
       id: 'expedition',
-      name: '苏岚 · 三合一探险',
-      group: 'tactical',
+      name: '苏岚 · 跨层战役筹备',
+      group: 'deck2',
       defaultMode: 'expedition',
       crewFile: 'crew-08.webp',
       row: 1,
@@ -67,7 +67,7 @@
     {
       id: 'core_bio',
       name: '老周 · 守卫 / 生化',
-      group: 'arcade',
+      group: 'deck2',
       defaultMode: 'bio',
       crewFile: 'crew-12.webp',
       row: 0,
@@ -97,27 +97,27 @@
   var TERMINAL_BY_ROOM = {};
   TERMINALS.forEach(function (t) { TERMINAL_BY_ROOM[t.room] = t; });
 
-  /* 4 位圆桌 NPC 走近（<= 3.5 格）情境短句气泡 */
+  /* 4 位圆桌 NPC 走近（<= 3.5 格）情境短句气泡（双危机世界观口径） */
   var NPC_BARKS = {
     social: [
-      '航线日志两小时前被人动过，小心点。',
-      '十五个人里，至少三个只是长得像我们。',
+      '巨构已经被入侵了，上层混进了改造潜伏者。',
+      '十五个人里，至少有几个只是长得像我们。',
       '先认认各舱门禁，随时准备拉铃开会。'
     ],
     tactical_pvp: [
       '卡住掩体再探头，别在走廊里站桩对枪。',
-      '军械库开放实弹演习，随时来练枪。',
-      '热点、爆破还是护送？挑一项直接开打。'
+      '建制军守点、反叛军突击，下层战区已经打成一锅粥。',
+      '热点、爆破、护送还是核心守卫？挑一项直接开打。'
     ],
     expedition: [
-      '西南气闸外漂着一截失联十年的探测舰。',
-      '四幕远征，每清一幕都能挑一件战术遗物。',
-      '装备清点好了？随时从气闸出征。'
+      '跨层探险战役会以独立 DLC 扩展包形式推出。',
+      '多幕跨层路线还在筹备，当前大厅暂不出击。',
+      '想出发的话，先从当前甲板的战区面板挑一场。'
     ],
     core_bio: [
-      '配电室警报响了一宿，生态舱也在渗液。',
+      '上层样本失控扩散，下层前线改造体全面失控。',
       '守核心别光撤，抢物资箱叠火力才扛得住。',
-      '生化爆发还是核心守卫？找我直接开局。'
+      '上层生化还是下层生化？看你站在哪一层。'
     ]
   };
 
@@ -160,8 +160,8 @@
         x: 20.4, y: 61.0, visualX: 20.4, visualY: 61.0, exitX: 25.8, exitY: 60.5,
         deckFrom: 'DECK 02', deckTo: 'DECK 01', nextMapId: 'map1', targetName: '返航号 · DECK 01'
       },
+      /* 下层战区仅 3 名 NPC：林默（social）严格留守上层舰岛，不在 map2 刷新/绘制/碰撞/交互 */
       seats: {
-        social:       { pos: [55.8, 32.0], waypoints: [[55.8, 32.0], [58.2, 34.8], [53.6, 30.8]] },
         tactical_pvp: { pos: [56.2, 44.4], waypoints: [[56.2, 44.4], [58.4, 41.6], [53.8, 45.2]] },
         expedition:   { pos: [47.2, 44.4], waypoints: [[47.2, 44.4], [45.0, 41.6], [49.4, 45.2]] },
         core_bio:     { pos: [47.6, 32.0], waypoints: [[47.6, 32.0], [45.2, 34.8], [49.8, 30.8]] }
@@ -175,6 +175,19 @@
   }
   function getActivePreset(mapId) {
     return LOBBY_MAP_PRESETS[mapId || currentMapId()] || LOBBY_MAP_PRESETS.map1;
+  }
+  /* 上层推理 NPC 林默（social）上层独占：仅 map1 出现；其余 NPC 需在目标地图预设中存在才启用 */
+  function seatAllowedOnMap(seatOrId, mapId) {
+    var id = (typeof seatOrId === 'string') ? seatOrId : (seatOrId && seatOrId.id);
+    if (!id) return false;
+    var mid = mapId || currentMapId();
+    if (mid === 'map2' && id === 'social') return false;
+    var preset = LOBBY_MAP_PRESETS[mid];
+    if (preset && preset.seats && !preset.seats[id]) return false;
+    return true;
+  }
+  function activeSeats(mapId) {
+    return SEATS.filter(function (s) { return seatAllowedOnMap(s, mapId); });
   }
   function getActiveTunnel() {
     var p = getActivePreset();
@@ -591,20 +604,26 @@
   });
 
   function triggerCaptainWelcome() {
-    var cap = SEATS[0];
+    var list = activeSeats();
+    var cap = list[0];
     if (!cap) return;
+    var isDeck2 = currentMapId() === 'map2';
     var storyNpc = (global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[cap.id]) || {};
+    var speaker = isDeck2 ? '陈骁 · 下层战区接驳员' : '林默 · 上层舰岛代理大副';
+    var text = isDeck2
+      ? '刚接驳进场的外部来客？这里已经打成一锅粥了：下层战区是建制军与反叛军的正面拉锯，上层舰岛还混进了改造潜伏者。悬停圆桌的沙盘或点右下角「全部模式」就能挑战区，要我先带你转一圈下层甲板也行。'
+      : '刚接驳进场的外部来客？先别急着站队。上层舰岛表面照常运转，其实巨构早被入侵、人群里混进了吸收身体改造的潜伏者。中央圆桌上是全船 11 个舱室的实时全景沙盘，我可以带你走一圈，或者你直接挑一场开局。';
     renderDlg({
       kind: 'npc',
       seat: cap,
-      speaker: '林默 · 舰桥代理船长',
-      step: '首航领航员',
-      portrait: storyNpc.portrait || 'assets/npc/npc-social.webp',
+      speaker: speaker,
+      step: '外部来客接驳',
+      portrait: storyNpc.portrait || (isDeck2 ? 'assets/npc/npc-tactical.webp' : 'assets/npc/npc-social.webp'),
       fallbackCrew: 'assets/scene/crew/' + cap.crewFile,
-      text: '欢迎登船，新来的船员。第一次上「返航号」？别急着瞎逛，中央圆桌上是全船 11 个舱室的实时全景沙盘，我可以亲自带你走一圈、顺手做个设备检修，或者直接进 1 分钟实战训练。',
+      text: text,
       buttons: [
         {
-          label: '跟船长熟悉飞船（带队游览）',
+          label: '熟悉当前甲板（带队游览）',
           primary: true,
           onClick: function () {
             try { localStorage.setItem('rl_captain_onboard_v1', '1'); } catch (_) {}
@@ -766,30 +785,62 @@
     control: '热点争夺', escort: '护送 VIP', demolition: '爆破模式', extract: '暗舱搜打撤',
     escape: '黑夜逃生', boss: '头目围剿'
   };
+  /* 双战区模式简报：badge 带甲板标识；bio 区分上层（内部扩散）/ 下层（前线失控） */
   var MODE_BRIEFS = {
-    trio: { badge: '社会推理 · 15 人', desc: '15 名船员同船行动，3 名内鬼互相认脸。人类通过维修任务推进返航进度或搜证投票驱逐内鬼，内鬼通过隐蔽猎杀与破坏瓦解船员。' },
-    classic: { badge: '社会推理 · 15 人', desc: '15 人盲鬼高阶局：4 名内鬼互不相识，全员面临更隐蔽的身份疑云与高频会议博弈。' },
-    bio: { badge: '生化娱乐 · 15 人', desc: '开局 10 秒后爆发 3 名僵尸感染扩军；人类依托积分商城强化与三栏投掷物防守，最后幸存者变身终极人类英雄。' },
-    expedition: { badge: '硬核战术 · 单人多幕', desc: '多幕飞船探险：暗舱搜刮构筑战术遗物、断电应急拉闸突围，最终在中央会议室击败深空首领并由气闸撤离。' },
-    brawl: { badge: '硬核战术 · 3v12', desc: '人类守卫小队死守飞船中央核心，抵御无限复活波次内鬼进攻；击倒敌人获取强化与回复，撑过倒计时即胜。' },
-    control: { badge: '硬核战术 · 对称竞技', desc: '蓝红两队纯枪战：4 个热点按路线轮换，独占区域每秒 +1 分，先拿 150 分或 8 分钟分高者胜。' },
-    escort: { badge: '硬核战术 · 11v4 护航', desc: '10 名护卫护送 4000 血博士完成全船环线巡检，4 名伏击手以手雷破 200 治疗盾并与博士 ADS 主动防御博弈。' },
-    demolition: { badge: '硬核战术 · 单命 BO7', desc: '红队携带 C4 突击 A/B 包点下包引爆，蓝队防守拆包；单命回合制，先胜 4 局获胜。' }
+    trio: { badge: 'DECK 01 · 经典推理', desc: '上层舰岛：巨构遭入侵，3 名吸收身体改造、潜伏人群的内鬼互相认脸；人类维修推进度或搜证投票驱逐。' },
+    classic: { badge: 'DECK 01 · 盲鬼推理', desc: '上层舰岛：4 名内鬼互不相识，改造潜伏者混在 15 人中，全员陷入猜疑链极限博弈。' },
+    bio: { badge: 'DECK 02 · 下层生化', desc: '下层战区：下层前线改造体全面失控，多路封锁线告急；感染扩军，死守至最后或变身终极人类英雄。' },
+    bioDeck1: { badge: 'DECK 01 · 上层生化', title: '上层生化 · 内部扩散', short: '上层生化', desc: '上层舰岛：改造体样本在上层舰岛失控扩散；感染扩军，人类依托积分商城与三栏投掷物死守。' },
+    bioDeck2: { badge: 'DECK 02 · 下层生化', title: '下层生化 · 前线失控', short: '下层生化', desc: '下层战区：下层前线改造体全面失控，多路封锁线告急；感染扩军，死守至最后或变身终极人类英雄。' },
+    expedition: { badge: '独立 DLC', desc: '跨层探险战役将以独立 DLC 扩展包形式推出，网页本体暂不开放在线出击。' },
+    brawl: { badge: 'DECK 02 · 核心守卫', desc: '下层战区：人类守卫小队死守主控核心，抵御无限复活波次内鬼进攻，撑过倒计时即可获胜。' },
+    control: { badge: 'DECK 02 · 阵营对抗', desc: '下层战区：建制军（守备与控点）vs 反叛军（突击与夺点）；4 个热点轮换，独占每秒 +1 分，先到 150 分胜。' },
+    escort: { badge: 'DECK 02 · 环线护航', desc: '下层战区：10 名护卫护送 4000 血博士走完环线，顶住 4 名伏击手的破盾截杀与手雷压制。' },
+    demolition: { badge: 'DECK 02 · 攻防回合', desc: '下层战区：建制军防守 vs 反叛军进攻；单命 BO7 回合制，下包 / 拆包先胜 4 局者胜。' }
   };
   var MAP_NAMES = { map1: '返航号', map2: '下层工业甲板' };
-  var GROUP_NAMES = { social: '社会推理', arcade: '生化娱乐', tactical: '硬核战术' };
-  var GROUP_DEFAULT_MODE = { social: 'trio', arcade: 'bio', tactical: 'control' };
+  var GROUP_NAMES = { deck2: '下层战区', deck1: '上层舰岛' };
+  var GROUP_TAGS = { deck2: 'DECK 02 · 下层战区', deck1: 'DECK 01 · 上层舰岛' };
+  var GROUP_DEFAULT_MODE = { deck2: 'control', deck1: 'trio' };
   var ROLE_NAMES = { human: '人类', alien: '内鬼', spect: '旁观者', design: '设计者沙盒' };
 
-  function groupOfModeId(mode) {
-    if (mode === 'bio') return 'arcade';
-    if (mode === 'trio' || mode === 'classic') return 'social';
-    return 'tactical';
+  function normGroup(group) {
+    if (group === 'deck1' || group === 'deck2') return group;
+    if (group === 'social') return 'deck1';
+    return 'deck2';
+  }
+  function groupOfModeId(mode, mapId) {
+    if (global.SKMaps && typeof global.SKMaps.zoneForMode === 'function') {
+      var z = global.SKMaps.zoneForMode(mode, mapId || (mode === 'bio' ? currentMapId() : null));
+      if (z) return z;
+    }
+    if (mode === 'trio' || mode === 'classic') return 'deck1';
+    return 'deck2';
+  }
+  function briefForMode(mode, group) {
+    if (mode === 'bio') return group === 'deck1' ? MODE_BRIEFS.bioDeck1 : MODE_BRIEFS.bioDeck2;
+    return MODE_BRIEFS[mode] || MODE_BRIEFS.control;
+  }
+  function modeTitleFor(mode, group) {
+    var b = briefForMode(mode, group);
+    return (b && (b.title || b.short)) || MODE_NAMES[mode] || mode;
+  }
+  function modeShortFor(mode, group) {
+    var b = briefForMode(mode, group);
+    return (b && (b.short || b.title)) || MODE_NAMES[mode] || mode;
+  }
+  function findModeCard(mode, mapHint) {
+    if (!mode) return null;
+    if (mode === 'bio') {
+      var mid = (mapHint === 'map1' || mapHint === 'map2') ? mapHint : (currentMapId() === 'map1' ? 'map1' : 'map2');
+      return pickEl.querySelector('#home-mode [data-mode="bio"][data-map="' + mid + '"]');
+    }
+    return pickEl.querySelector('#home-mode [data-mode="' + mode + '"]:not(.mode-dev)');
   }
 
-  /* 三大类互斥视图切换：切换大类时若当前模式不属于该类则自动选中默认模式并同步右侧参数与简报 */
+  /* 双战区 Tab 互斥视图切换：Tab 与地图的唯一调度在 main.js；此处只做 DOM 显隐与兜底选中 */
   function setActiveConfigGroup(group, opts) {
-    var grp = (group === 'arcade' || group === 'tactical') ? group : 'social';
+    var grp = normGroup(group);
     pickEl.querySelectorAll('#home-mode-groups [data-mode-group]').forEach(function (btn) {
       var on = btn.getAttribute('data-mode-group') === grp;
       btn.classList.toggle('sel', on);
@@ -802,16 +853,17 @@
       p.hidden = (p.getAttribute('data-group-panel') !== grp);
     });
     var hdrTitle = document.getElementById('cfg-header-title');
-    if (hdrTitle) hdrTitle.textContent = '战术出征 · ' + (GROUP_NAMES[grp] || '社会推理');
+    if (hdrTitle) hdrTitle.textContent = '战术出征 · ' + (GROUP_NAMES[grp] || '下层战区');
     var leftPane = pickEl.querySelector('#lobby-pop-config .cfg-left');
     if (leftPane) leftPane.scrollTop = 0;
 
     if (!opts || !opts.syncOnly) {
-      var curBtn = pickEl.querySelector('#home-mode [data-mode].sel');
+      var activeSec = pickEl.querySelector('#home-mode [data-cfg-sec="' + grp + '"]');
+      var curBtn = activeSec ? activeSec.querySelector('[data-mode].sel:not(.mode-dev)') : null;
       var curMode = curBtn ? curBtn.getAttribute('data-mode') : null;
-      if (!curMode || groupOfModeId(curMode) !== grp) {
-        var defMode = GROUP_DEFAULT_MODE[grp] || 'trio';
-        var defBtn = pickEl.querySelector('#home-mode [data-cfg-sec="' + grp + '"] [data-mode="' + defMode + '"]') ||
+      if (!curMode || groupOfModeId(curMode, grp === 'deck1' ? 'map1' : 'map2') !== grp) {
+        var defMode = GROUP_DEFAULT_MODE[grp] || 'control';
+        var defBtn = findModeCard(defMode, grp === 'deck1' ? 'map1' : 'map2') ||
           pickEl.querySelector('#home-mode [data-cfg-sec="' + grp + '"] [data-mode]:not(.mode-dev)');
         if (defBtn) defBtn.click();
       }
@@ -820,49 +872,49 @@
   }
 
   function openConfigGroup(group) {
-    var grp = (group === 'arcade' || group === 'tactical') ? group : 'social';
+    var grp = normGroup(group);
     var gBtn = pickEl.querySelector('#home-mode-groups [data-mode-group="' + grp + '"]');
     if (gBtn) gBtn.click();
-    setActiveConfigGroup(grp);
+    setActiveConfigGroup(grp, { syncOnly: true });
     syncDockSummary();
     openDrawer('lobby-pop-config');
   }
 
   function syncConfigPanel(opts) {
     var grpBtn = pickEl.querySelector('#home-mode-groups [data-mode-group].sel');
-    var grp = grpBtn ? grpBtn.getAttribute('data-mode-group') : null;
+    var grp = grpBtn ? normGroup(grpBtn.getAttribute('data-mode-group')) : null;
     var activeSec = grp ? pickEl.querySelector('#home-mode [data-cfg-sec="' + grp + '"]') : null;
-    var modeBtn = (activeSec && activeSec.querySelector('[data-mode].sel')) ||
-      pickEl.querySelector('#home-mode [data-mode].sel') ||
-      pickEl.querySelector('[data-mode].sel');
-    var mode = modeBtn ? modeBtn.getAttribute('data-mode') : (GROUP_DEFAULT_MODE[grp] || 'trio');
+    var modeBtn = activeSec ? activeSec.querySelector('[data-mode].sel:not(.mode-dev)') : null;
+    var mode = modeBtn ? modeBtn.getAttribute('data-mode') : (GROUP_DEFAULT_MODE[grp] || 'control');
     if (!grp) grp = groupOfModeId(mode);
     if (!opts || !opts.skipGroupSync) {
       setActiveConfigGroup(grp, { syncOnly: true });
     }
-    var name = MODE_NAMES[mode] || mode;
-    var brief = MODE_BRIEFS[mode] || MODE_BRIEFS.trio;
-
-    var curMap = (global.SKMaps && typeof SKMaps.current === 'function') ? SKMaps.current() : null;
-    var mapId = (curMap && curMap.id) || 'map1';
-    var mapName = (curMap && curMap.name) || MAP_NAMES[mapId] || '返航号';
+    var brief = briefForMode(mode, grp);
+    var title = modeTitleFor(mode, grp);
+    var mapTagText = GROUP_TAGS[grp] || GROUP_TAGS.deck2;
 
     var modeTag = document.getElementById('cfg-cur-mode-tag');
     var mapTag = document.getElementById('cfg-cur-map-tag');
     var bTitle = document.getElementById('cfg-brief-title');
     var bBadge = document.getElementById('cfg-brief-badge');
     var bDesc = document.getElementById('cfg-brief-desc');
-    if (modeTag) modeTag.textContent = name;
-    if (mapTag) mapTag.textContent = mapName;
-    if (bTitle) bTitle.textContent = name;
+    if (modeTag) modeTag.textContent = title;
+    if (mapTag) mapTag.textContent = mapTagText;
+    if (bTitle) bTitle.textContent = title;
     if (bBadge) bBadge.textContent = brief.badge;
     if (bDesc) bDesc.textContent = brief.desc;
 
+    /* 右栏已移除选图模块（#cfg-map-list 不再存在）：地图唯一由战区 Tab / 模式卡决定；
+       旧页面若仍带选图节点只做置灰同步，不再反向切图 */
     pickEl.querySelectorAll('#cfg-map-list [data-map-id]').forEach(function (btn) {
-      var on = btn.getAttribute('data-map-id') === mapId;
+      var on = btn.getAttribute('data-map-id') === (grp === 'deck1' ? 'map1' : 'map2');
       btn.classList.toggle('sel', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    if (global.SKHome && typeof global.SKHome.syncMapAvailability === 'function') {
+      global.SKHome.syncMapAvailability(mode);
+    }
 
     var go = document.getElementById('home-go');
     var launch = document.getElementById('cfg-launch-btn');
@@ -874,16 +926,16 @@
 
   function syncDockSummary() {
     var grpBtn = pickEl.querySelector('[data-mode-group].sel');
-    var grp = grpBtn ? grpBtn.getAttribute('data-mode-group') : 'social';
-    var activePanel = pickEl.querySelector('[data-group-panel="' + grp + '"]');
-    var modeBtn = (activePanel && activePanel.querySelector('[data-mode].sel')) || pickEl.querySelector('[data-mode].sel');
-    var roleBtn = pickEl.querySelector('[data-role].sel');
-    var mode = modeBtn ? modeBtn.getAttribute('data-mode') : 'trio';
+    var grp = grpBtn ? normGroup(grpBtn.getAttribute('data-mode-group')) : 'deck2';
+    var activeSec = pickEl.querySelector('#home-mode [data-cfg-sec="' + grp + '"]');
+    var modeBtn = (activeSec && activeSec.querySelector('[data-mode].sel:not(.mode-dev)')) || pickEl.querySelector('#home-mode [data-mode].sel:not(.mode-dev)');
+    var roleBtn = pickEl.querySelector('#home-roles [data-role].sel');
+    var mode = modeBtn ? modeBtn.getAttribute('data-mode') : 'control';
     var role = roleBtn ? roleBtn.getAttribute('data-role') : 'human';
 
     var catEl = document.getElementById('lobby-drawer-cat');
     var subEl = document.getElementById('lobby-drawer-sub');
-    if (catEl) catEl.textContent = GROUP_NAMES[grp] || '社会推理';
+    if (catEl) catEl.textContent = GROUP_NAMES[grp] || '下层战区';
     var roleTxt = ROLE_NAMES[role] || '人类';
     if (roleBtn) {
       var bEl = roleBtn.querySelector('b');
@@ -892,15 +944,16 @@
     var tsEl = document.querySelector('#home-team-size [data-team-size].sel');
     var tsTxt = (tsEl && (mode === 'control' || mode === 'demolition'))
       ? (' · ' + tsEl.getAttribute('data-team-size') + 'v' + tsEl.getAttribute('data-team-size')) : '';
-    if (subEl) subEl.textContent = (MODE_NAMES[mode] || mode) + tsTxt + ' · ' + roleTxt;
+    if (subEl) subEl.textContent = modeShortFor(mode, grp) + tsTxt + ' · ' + roleTxt;
 
-    /* 同步圆桌 4 席高亮 */
-    if (mode === 'trio' || mode === 'classic') state.activeSeatId = 'social';
-    else if (mode === 'control' || mode === 'escort' || mode === 'demolition') state.activeSeatId = 'tactical_pvp';
-    else if (mode === 'expedition' || mode === 'extract' || mode === 'escape' || mode === 'boss') state.activeSeatId = 'expedition';
+    /* 同步圆桌高亮：林默仅上层存在；map2 下任何模式都不把焦点落到 social */
+    if (mode === 'trio' || mode === 'classic') state.activeSeatId = seatAllowedOnMap('social') ? 'social' : 'tactical_pvp';
+    else if (mode === 'control' || mode === 'escort' || mode === 'demolition' || mode === 'brawl') state.activeSeatId = 'tactical_pvp';
+    else if (mode === 'expedition' || mode === 'extract' || mode === 'escape' || mode === 'boss') state.activeSeatId = seatAllowedOnMap('expedition') ? 'expedition' : 'tactical_pvp';
     else state.activeSeatId = 'core_bio';
     syncConfigPanel();
   }
+
 
   function selectSeatMode(seat) {
     if (!seat) return;
@@ -971,17 +1024,17 @@
   /* ---------------- NPC 实时对话选模式（intro → 挑模式 → 配置问答 → 确认出发） ----------------
      每个 NPC 认领一组模式；选中后 NPC 逐轮追问该模式的配置（人数/身份/时长/视野/敌我 AI 难度），
      每一步都可「跳过 · 按上次的来」直接套用上次登船的快照（SKLastPlay）。 */
+  /* expedition 已剥离为独立 DLC：大厅仅保留苏岚作为预告 NPC，不参与可玩模式流程 */
   var NPC_MODE_LIST = {
     social: ['trio', 'classic'],
-    tactical_pvp: ['control', 'demolition', 'escort'],
-    expedition: ['expedition'],
-    core_bio: ['bio', 'brawl']
+    tactical_pvp: ['control', 'demolition', 'escort', 'brawl'],
+    core_bio: ['bio', 'brawl'],
+    expedition: []
   };
   var FLOW_MODE_ASKS = {
-    social: '船上现在能开两种局：经典局是内鬼互相认脸，盲鬼局是谁也不认识谁。这次开哪一局？',
-    tactical_pvp: '军械库今天开放实弹演习：热点争夺、爆破模式，还有护送 VIP。想练哪一项？',
-    expedition: '远征路线只有一条：暗舱搜刮、断电突围、深空首领终战一条龙。要我帮你整装出发吗？',
-    core_bio: '我老周只管两件事：生化爆发和核心守卫。你打算打哪一场？'
+    social: '上层舰岛现在能开两种局：经典局三名内鬼互相认脸，盲鬼局四名内鬼谁也不认识谁。这次开哪一局？',
+    tactical_pvp: '下层战区打成一片：热点争夺、爆破模式、护送 VIP，还有人类守卫核心。想打哪一项？',
+    core_bio: '上层样本失控扩散、下层前线全面失控，核心守卫也吃紧。你打算打哪一场？'
   };
   var FLOW_VIS_OPTS = [
     { v: 1, label: '正常版 · 经典视野' },
@@ -1005,13 +1058,13 @@
     return false;
   }
   function flowRoleLabels(mode) {
-    if (mode === 'control' || mode === 'demolition') return { human: '蓝队', alien: '红队' };
+    if (mode === 'control' || mode === 'demolition') return { human: '建制军', alien: '反叛军' };
     if (mode === 'bio') return { human: '人类', alien: '僵尸' };
     if (mode === 'escort') return { human: '护卫', alien: '伏击手' };
     return { human: '人类', alien: '内鬼' };
   }
   function flowRoleAsk(mode) {
-    if (mode === 'control' || mode === 'demolition') return '这次代表哪支队伍上场？';
+    if (mode === 'control' || mode === 'demolition') return '这次为哪支队伍上场：建制军，还是反叛军？';
     if (mode === 'bio') return '这次想当人类，还是当僵尸？';
     if (mode === 'escort') return '这次站护卫，还是当伏击手？';
     return '这局你想以什么身份上船？';
@@ -1123,12 +1176,60 @@
     });
   }
 
+  /* 圆桌 NPC → 目标战区/模式（core_bio 依当前甲板：map1→deck1 bio，map2→deck2 brawl） */
+  function seatTarget(seat) {
+    var mid = currentMapId();
+    if (seat.id === 'social') return { zone: 'deck1', mode: 'trio' };
+    if (seat.id === 'tactical_pvp') return { zone: 'deck2', mode: 'control' };
+    if (seat.id === 'core_bio') return mid === 'map1' ? { zone: 'deck1', mode: 'bio' } : { zone: 'deck2', mode: 'brawl' };
+    return { zone: mid === 'map1' ? 'deck1' : 'deck2', mode: mid === 'map1' ? 'trio' : 'control' };
+  }
+  function openSeatConfig(seat) {
+    var tgt = seatTarget(seat);
+    var mapId = tgt.zone === 'deck1' ? 'map1' : 'map2';
+    var card = findModeCard(tgt.mode, tgt.mode === 'bio' ? mapId : null);
+    if (card && !card.classList.contains('sel')) card.click();
+    else {
+      var gBtn = pickEl.querySelector('#home-mode-groups [data-mode-group="' + tgt.zone + '"]');
+      if (gBtn && !gBtn.classList.contains('sel')) gBtn.click();
+      setActiveConfigGroup(tgt.zone, { syncOnly: true });
+    }
+    syncDockSummary();
+    openDrawer('lobby-pop-config');
+  }
+  function openCurrentDeckConfig() {
+    openConfigGroup(currentMapId() === 'map1' ? 'deck1' : 'deck2');
+  }
+  /* 苏岚：跨层探险战役已剥离为独立 DLC 扩展包，仅保留大厅预告对话，不提供出击入口 */
+  function openExpeditionDlcDialog(seat, lineIdx) {
+    var meta = npcMeta(seat);
+    var story = meta.story;
+    var lines = (story && story.lines && story.lines.length) ? story.lines : ['跨层探险战役将以独立 DLC 扩展包形式推出，敬请期待。'];
+    state.activeSeatId = seat.id;
+    markGuide('talked');
+    var idx = Math.max(0, Math.min(lines.length - 1, lineIdx || 0));
+    var btns = [];
+    if (idx < lines.length - 1) {
+      btns.push({ label: '继续了解', primary: true, onClick: function () { openExpeditionDlcDialog(seat, idx + 1); } });
+    }
+    btns.push({ label: '跳过 · 直接选模式', primary: idx === lines.length - 1, onClick: openCurrentDeckConfig });
+    btns.push({ label: '开启全船导览', onClick: function () { markGuide('holo'); startTour(); } });
+    renderDlg({
+      kind: 'npc', seat: seat, idx: idx,
+      speaker: meta.speaker, step: 'DLC 预告 ' + (idx + 1) + ' / ' + lines.length,
+      portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
+      text: lines[idx], buttons: btns
+    });
+  }
+
   function openNpcHub(seat) {
+    if (seat.id === 'expedition') { openExpeditionDlcDialog(seat, 0); return; }
     var meta = npcMeta(seat);
     var story = meta.story;
     if (!story) { openDrawer('lobby-pop-config'); return; }
     state.activeSeatId = seat.id;
     markGuide('talked');
+    var tgt = seatTarget(seat);
     var btns = [
       {
         label: '按上次配置直接出击',
@@ -1137,7 +1238,7 @@
           if (global.SKLastPlay && typeof SKLastPlay.apply === 'function') {
             SKLastPlay.apply();
           } else {
-            var mBtn = document.querySelector('#home-mode [data-mode="' + seat.defaultMode + '"]');
+            var mBtn = findModeCard(tgt.mode, tgt.zone === 'deck1' ? 'map1' : 'map2');
             if (mBtn) mBtn.click();
           }
           flowLaunch();
@@ -1145,13 +1246,7 @@
       },
       {
         label: '调整参数',
-        onClick: function () {
-          var mBtn = document.querySelector('#home-mode [data-mode="' + seat.defaultMode + '"]');
-          if (mBtn) mBtn.click();
-          setActiveConfigGroup(seat.group || groupOfModeId(seat.defaultMode));
-          syncDockSummary();
-          openDrawer('lobby-pop-config');
-        }
+        onClick: function () { openSeatConfig(seat); }
       },
       {
         label: '聊聊船上近况',
@@ -1168,11 +1263,13 @@
   }
 
   function openFlowIntro(seat, lineIdx) {
+    if (seat.id === 'expedition') { openExpeditionDlcDialog(seat, lineIdx || 0); return; }
     if (lineIdx && lineIdx > 0) openNpcLoreChat(seat, lineIdx);
     else openNpcHub(seat);
   }
 
   function openFlowModePick(seat) {
+    if (seat.id === 'expedition') { openExpeditionDlcDialog(seat, 0); return; }
     var meta = npcMeta(seat);
     state.activeSeatId = seat.id;
     var modes = NPC_MODE_LIST[seat.id] || [seat.defaultMode];
@@ -1192,11 +1289,12 @@
   function openFlowStep(seat, mode, qIdx) {
     var meta = npcMeta(seat);
     state.activeSeatId = seat.id;
-    /* 模式选中即生效：同步场景高亮 / 底部摘要 / 抽屉选中态。
-       注意生化按钮同时带 data-arcade-rule（隐藏的娱乐组常驻 .sel），不能靠 .sel 判断是否已选中，改读真源快照。 */
-    var mBtn = document.querySelector('#home-mode [data-mode="' + mode + '"]');
-    var curModeNow = (global.SKLastPlay && typeof SKLastPlay.snapshot === 'function') ? SKLastPlay.snapshot().mode : null;
-    if (mBtn && curModeNow !== mode) mBtn.click();
+    /* 模式选中即生效：按模式所属战区 + 生化所在甲板精确锁定卡片，并读取真源快照判断是否需要点击切换 */
+    var mBtn = findModeCard(mode, mode === 'bio' ? (currentMapId() === 'map1' ? 'map1' : 'map2') : null);
+    var curNow = (global.SKLastPlay && typeof SKLastPlay.snapshot === 'function') ? SKLastPlay.snapshot() : null;
+    var cardMap = mBtn ? mBtn.getAttribute('data-map') : null;
+    var needClick = mBtn && (!curNow || curNow.mode !== mode || (cardMap && curNow.mapId !== cardMap));
+    if (needClick) mBtn.click();
     var qs = flowQuestions(mode);
     if (qIdx < 0) qIdx = 0;
     state.flow = { seatId: seat.id, mode: mode, qIdx: qIdx };
@@ -1242,7 +1340,11 @@
   function openFlowSkip(seat) {
     var meta = npcMeta(seat);
     var res = (global.SKLastPlay && SKLastPlay.apply) ? SKLastPlay.apply() : null;
-    var snap = (res && res.snap) ? res.snap : { mode: 'trio' };
+    var snap = (res && res.snap) ? res.snap : { mode: 'control' };
+    if (snap.mode === 'expedition') {
+      snap = { mode: 'control', mapId: 'map2' };
+      if (global.SKLastPlay && typeof SKLastPlay.apply === 'function') SKLastPlay.apply();
+    }
     state.flow = { seatId: seat.id, mode: snap.mode, qIdx: 0 };
     state.activeSeatId = seat.id;
     var desc = (res && res.summary) ? res.summary : '默认配置';
@@ -1263,6 +1365,7 @@
   }
 
   function openNpcDialogue(seat, lineIdx) {
+    if (seat && seat.id === 'expedition') { openExpeditionDlcDialog(seat, lineIdx || 0); return; }
     openFlowIntro(seat, lineIdx || 0);
   }
 
@@ -1366,6 +1469,7 @@
 
   function activateSeat(seat) {
     if (!seat) return;
+    if (!seatAllowedOnMap(seat)) return;
     openNpcDialogue(seat, 0);
   }
 
@@ -1469,8 +1573,9 @@
   }
   function hitTestSeat(sx, sy) {
     var w = screenToWx(sx, sy);
-    for (var i = 0; i < SEATS.length; i++) {
-      if (Math.hypot(w[0] - SEATS[i].x, w[1] - (SEATS[i].y - 0.6)) <= 1.55) return SEATS[i];
+    var list = activeSeats();
+    for (var i = 0; i < list.length; i++) {
+      if (Math.hypot(w[0] - list[i].x, w[1] - (list[i].y - 0.6)) <= 1.55) return list[i];
     }
     return null;
   }
@@ -1504,11 +1609,11 @@
     renderDlg({
       kind: 'npc',
       seat: cap || null,
-      speaker: '陈骁 · 下层甲板战术简报',
-      step: 'DECK 02 首次下潜',
+      speaker: '陈骁 · 下层战区简报',
+      step: 'DECK 02 首次抵达',
       portrait: storyNpc.portrait || 'assets/npc/npc-tactical.webp',
       fallbackCrew: cap ? ('assets/scene/crew/' + cap.crewFile) : 'assets/scene/crew/crew-04.webp',
-      text: '欢迎抵达「下层工业甲板（DECK 02）」：104×78 非对称 11 舱室零长走廊结构，全部门洞 3.8–4.4 格宽且相邻错位防架死。热点争夺按「中央主控大厅 → 仓库 → 军械库 → 引擎室」轮换，每点配备三档防堵复活区；西南气闸升降梯可随时返回上层「返航号」。',
+      text: '已抵达「下层战区（DECK 02）」：建制军与反叛军正在这片甲板正面拉锯，外部威胁也在逼近；热点争夺、爆破、核心守卫与护送 VIP 都集中在这里，下层生化前线已全面失控。西南气闸的重型升降梯可随时返回上层舰岛（DECK 01）。',
       buttons: [
         { label: '了解 · 开始探索', primary: true, onClick: markSeen },
         { label: '跳过简报', onClick: markSeen }
@@ -1529,8 +1634,21 @@
     rebuildLobbyDoors(M);
     loadLobbyBaseImg(M);
 
-    /* 重定位 4 位圆桌 NPC 至当前地图圆桌外围安全空位 */
+    /* 重定位当前甲板生效的圆桌 NPC：map1 刷新 4 名（含林默），map2 仅 3 名（林默严格留守上层） */
     SEATS.forEach(function (s, idx) {
+      var allow = seatAllowedOnMap(s, M.id);
+      if (!allow) {
+        /* 不在本层刷新的 NPC：清空寻路与碰撞状态，并隐藏铭牌 / 气泡 */
+        s.moving = false;
+        s.path = null;
+        s.wait = 1.2;
+        var tgIn = tagEls[s.id];
+        if (tgIn) { tgIn.style.display = 'none'; tgIn.classList.remove('sel', 'hovered'); }
+        var bkIn = barkEls[s.id];
+        if (bkIn) { bkIn.style.display = 'none'; bkIn.classList.remove('show'); bkIn.textContent = ''; }
+        s.wasNearBark = false;
+        return;
+      }
       var spCfg = preset.seats && preset.seats[s.id];
       if (spCfg) {
         s.pos = spCfg.pos.slice();
@@ -1544,6 +1662,12 @@
       s.wpIdx = 0;
       s.wait = 1.2 + idx * 0.7;
     });
+
+    /* 焦点兜底：切到 map2 时若 activeSeatId 仍指向林默，自动回退为陈骁；悬停 / 对话同步失效清理 */
+    if (!seatAllowedOnMap(state.activeSeatId, M.id)) state.activeSeatId = 'tactical_pvp';
+    if (state.hoverSeatId && !seatAllowedOnMap(state.hoverSeatId, M.id)) state.hoverSeatId = null;
+    if (state.dlg && state.dlg.seat && !seatAllowedOnMap(state.dlg.seat, M.id)) closeAllDrawers();
+    if (state.nearPrompt && state.nearPrompt.type === 'seat' && !seatAllowedOnMap(state.nearPrompt.item, M.id)) state.nearPrompt = null;
 
     /* 同步巡检船员至当前地图任务点 */
     ambientCrew.forEach(function (amb, idx) {
@@ -2115,7 +2239,7 @@
     btn.addEventListener('click', function () { closeAllDrawers(); });
   });
 
-  /* 全屏指令台胶水：遮罩关闭、立即出击、选图直连 SKMaps、分组锚点定位 */
+  /* 全屏指令台胶水：遮罩关闭、立即出击、置灰扩展条拦截、战区 Tab 锚点 */
   var cfgOverlay = document.getElementById('lobby-pop-config');
   if (cfgOverlay) {
     cfgOverlay.addEventListener('click', function (ev) {
@@ -2126,21 +2250,22 @@
   if (cfgLaunchBtn) {
     cfgLaunchBtn.addEventListener('click', function () { flowLaunch(); });
   }
-  pickEl.querySelectorAll('#cfg-map-list [data-map-id]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var mapId = btn.getAttribute('data-map-id');
-      if (!mapId) return;
-      if (global.SKMaps && typeof SKMaps.use === 'function') {
-        var used = SKMaps.use(mapId);
-        if (used) showToast('已切换出征地图：「' + (used.name || MAP_NAMES[mapId] || mapId) + '」');
-      }
-      syncConfigPanel();
+  /* 置灰扩展项（expedition 独立 DLC / online 多人联机预告）：点击一律拦截，不切模式、不开局 */
+  pickEl.querySelectorAll('#cfg-extension-strip .mode-dev, [data-mode].mode-dev').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      var m = btn.getAttribute('data-mode');
+      showToast(m === 'online'
+        ? '多人实时联机对战 · 开发中，敬请期待'
+        : '跨层探险战役 · 独立 DLC 扩展包 · 敬请期待');
     });
   });
+  /* 战区 Tab：切图与模式应用由 main.js 唯一调度，此处只同步面板显隐，不抢先点击默认模式（保留各战区上次选择） */
   pickEl.querySelectorAll('#home-mode-groups [data-mode-group]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var g = btn.getAttribute('data-mode-group');
-      setActiveConfigGroup(g);
+      setActiveConfigGroup(normGroup(g), { syncOnly: true });
     });
   });
   global.addEventListener('sk:mapchange', function (ev) {
@@ -2790,7 +2915,7 @@
     var BOX_W = 1.26, BOX_H = 1.72;
     var actors = [];
 
-    SEATS.forEach(function (seat) {
+    activeSeats().forEach(function (seat) {
       actors.push({ kind: 'npc', y: seat.y, seat: seat });
     });
     ambientCrew.forEach(function (amb) {
@@ -2982,8 +3107,8 @@
       markGuide('moved');
     }
 
-    /* 4 名剧情 NPC 在圆桌外圈开阔通道经 A* 寻路自然踱步，玩家走近 <= 3.5 格或对话时立即停步转向 */
-    SEATS.forEach(function (seat) {
+    /* 当前甲板生效的剧情 NPC 在圆桌外圈开阔通道经 A* 寻路自然踱步，玩家走近 <= 3.5 格或对话时立即停步转向 */
+    activeSeats().forEach(function (seat) {
       var distP = Math.hypot(state.px - seat.x, state.py - seat.y);
       var talkingToMe = state.dlg && state.dlg.seat && state.dlg.seat.id === seat.id;
       if (distP <= 3.5 || talkingToMe) {
@@ -3107,7 +3232,7 @@
       bestD = distTun;
       best = { type: 'tunnel', item: activeTun, label: '重型升降梯 · 前往「' + activeTun.targetName + '」[E]' };
     }
-    SEATS.forEach(function (seat) {
+    activeSeats().forEach(function (seat) {
       var d = Math.hypot(state.px - seat.x, state.py - seat.y);
       if (d < bestD) { bestD = d; best = { type: 'seat', item: seat, label: '按 E 与「' + seat.name + '」对话' }; }
     });
@@ -3354,8 +3479,9 @@
     closeAllDrawers: closeAllDrawers,
     talkTo: function (seatId) {
       var s = SEATS.find(function (x) { return x.id === seatId; });
-      if (s) openNpcDialogue(s, 0);
+      if (s && seatAllowedOnMap(s)) openNpcDialogue(s, 0);
     },
+    activeNpcIds: function () { return activeSeats().map(function (x) { return x.id; }); },
     startTour: startTour,
     endTour: endTour
   });

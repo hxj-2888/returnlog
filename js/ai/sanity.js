@@ -1728,10 +1728,10 @@
          蓝红随机分侧（两侧对称，分侧只影响外观不影响公平）。开局 3s 准备期双方停在圈内
          均匀铺开不动，倒计时结束才开战；之后优/劣区 + 抢活机制原样接管复活。 */
       openSpawns: {
-        bridge:    { A: { room: 'warehouse', x: 34.5,  y: 11.7, r: 2.6 }, B: { room: 'transit', x: 80.7, y: 57.9, r: 2.6 } },
+        bridge:    { A: { room: 'warehouse', x: 36.8,  y: 13.6, r: 2.6 }, B: { room: 'transit', x: 79.8, y: 57.2, r: 2.6 } },
         armory:    { A: { room: 'fun',       x: 105.3, y: 47.7, r: 2.6 }, B: { room: 'med',     x: 80.1, y: 84.3, r: 2.6 } },
         med:       { A: { room: 'transit',   x: 77.7,  y: 55.5, r: 2.6 }, B: { room: 'armory',  x: 102.3, y: 73.5, r: 2.6 } },
-        fun:       { A: { room: 'cam',       x: 102.9, y: 30.3, r: 2.6 }, B: { room: 'armory',  x: 98.7, y: 75.9, r: 2.6 } },
+        fun:       { A: { room: 'cam',       x: 102.9, y: 30.3, r: 2.6 }, B: { room: 'armory',  x: 103.5, y: 72.7, r: 2.6 } },
         ecosys:    { A: { room: 'engine',    x: 10.5,  y: 48.3, r: 2.6 }, B: { room: 'power',   x: 59.1, y: 52.5, r: 2.6 } },
         warehouse: { A: { room: 'warehouse', x: 66.9,  y: 12.9, r: 2.6 }, B: { room: 'bridge',  x: 34.5, y: 32.7, r: 2.6 } },
         airlock:   { A: { room: 'med',       x: 68.5,  y: 83.0, r: 2.6 }, B: { room: 'ecosys', x: 34.0, y: 49.0, r: 2.6 } }, /* 医疗间西口 / 生态舱中上部，到气闸锚点步行差 <0.5 格、夹角约 94° */
