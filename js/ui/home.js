@@ -451,7 +451,7 @@
     }
     var en = document.querySelector('#home-ai-diff [data-ai-diff-group="enemy"] button.sel');
     var al = document.querySelector('#home-ai-diff [data-ai-diff-group="ally"] button.sel');
-    parts.push('AI ' + (en ? en.textContent.trim() : '中') + '/' + (al ? al.textContent.trim() : '中'));
+    parts.push('AI ' + (en ? en.textContent.trim() : '低') + '/' + (al ? al.textContent.trim() : '低'));
     sum.textContent = parts.join(' · ');
   }
 

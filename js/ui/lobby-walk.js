@@ -162,8 +162,8 @@
       },
       /* 下层战区仅 3 名 NPC：林默（social）严格留守上层舰岛，不在 map2 刷新/绘制/碰撞/交互 */
       seats: {
-        tactical_pvp: { pos: [56.2, 44.4], waypoints: [[56.2, 44.4], [58.4, 41.6], [53.8, 45.2]] },
-        expedition:   { pos: [47.2, 44.4], waypoints: [[47.2, 44.4], [45.0, 41.6], [49.4, 45.2]] },
+        tactical_pvp: { pos: [55.7, 44.4], waypoints: [[55.7, 44.4], [58.4, 41.6], [53.8, 45.2]] },
+        expedition:   { pos: [47.2, 44.9], waypoints: [[47.2, 44.9], [45.0, 41.6], [49.4, 45.2]] },
         core_bio:     { pos: [47.6, 32.0], waypoints: [[47.6, 32.0], [45.2, 34.8], [49.8, 30.8]] }
       }
     }
@@ -1125,12 +1125,12 @@
       qs.push({
         key: 'enemyAiDiff', text: '对面的 AI 想打什么强度？', options: FLOW_DIFF_OPTS,
         apply: function (v) { if (global.SKSettings && SKSettings.setAiDiff) SKSettings.setAiDiff('enemy', v); },
-        current: function () { return (global.SKSettings && SKSettings.get) ? SKSettings.get().enemyAiDiff : 'medium'; }
+        current: function () { return (global.SKSettings && SKSettings.get) ? SKSettings.get().enemyAiDiff : 'low'; }
       });
       qs.push({
         key: 'allyAiDiff', text: '你身后的队友 AI 呢？', options: FLOW_DIFF_OPTS,
         apply: function (v) { if (global.SKSettings && SKSettings.setAiDiff) SKSettings.setAiDiff('ally', v); },
-        current: function () { return (global.SKSettings && SKSettings.get) ? SKSettings.get().allyAiDiff : 'medium'; }
+        current: function () { return (global.SKSettings && SKSettings.get) ? SKSettings.get().allyAiDiff : 'low'; }
       });
     }
     return qs;
@@ -1915,12 +1915,12 @@
     c.lineCap = 'round';
     c.beginPath();
     (M.walls || []).forEach(function (sg) {
-      if (!sg || !sg[0] || !sg[1]) return;
+      if (!Array.isArray(sg) || !sg[0] || !sg[1]) return;
       c.moveTo(tf.ox + sg[0][0] * tf.sc, tf.oy + sg[0][1] * tf.sc);
       c.lineTo(tf.ox + sg[1][0] * tf.sc, tf.oy + sg[1][1] * tf.sc);
     });
     (M.slantedWalls || []).forEach(function (sw) {
-      if (!sw || !sw[0] || !sw[1]) return;
+      if (!Array.isArray(sw) || !sw[0] || !sw[1]) return;
       c.moveTo(tf.ox + sw[0][0] * tf.sc, tf.oy + sw[0][1] * tf.sc);
       c.lineTo(tf.ox + sw[1][0] * tf.sc, tf.oy + sw[1][1] * tf.sc);
     });
@@ -3326,14 +3326,22 @@
     ctx.clearRect(0, 0, global.innerWidth, global.innerHeight);
     var s = state.camScale;
 
-    /* 1. 绘制统一星舰整船纵深结构底图（唯一真源 SKHullBg） */
+    /* 1. 绘制统一星舰整船纵深结构底图（唯一真源 SKHullBg；按当前地图 hullBg 透传背景真源） */
     if (global.SKHullBg && SKHullBg.drawBackground) {
-      SKHullBg.drawBackground(ctx, {
+      var _hullOpts = {
         width: global.innerWidth, height: global.innerHeight,
         camX: state.camX, camY: state.camY,
         boundsW: M.bounds.w, boundsH: M.bounds.h,
         blackout: false, alpha: 0.98, parallax: 1.05
-      });
+      };
+      var _hb = (M && M.hullBg) || null;
+      if (_hb) {
+        if (typeof _hb.src === 'string' && _hb.src) _hullOpts.src = _hb.src;
+        if (typeof _hb.scaleMul === 'number') _hullOpts.scaleMul = _hb.scaleMul;
+        if (typeof _hb.parallax === 'number') _hullOpts.parallax = _hb.parallax;
+        if (typeof _hb.maxShiftRatio === 'number') _hullOpts.maxShiftRatio = _hb.maxShiftRatio;
+      }
+      SKHullBg.drawBackground(ctx, _hullOpts);
     } else {
       ctx.fillStyle = '#121A26';
       ctx.fillRect(0, 0, global.innerWidth, global.innerHeight);

@@ -13,26 +13,47 @@
   'use strict';
 
   var SRC = 'assets/scene/v4/space-bg.webp';
-  var _img = null;
-  var _ready = false;
+  var _cache = Object.create(null);
+
+  /* 按 src 键控的图片缓存表：每张背景只加载一次；加载失败记录 error 状态，绘制时无缝回退默认 SRC */
+  function loadSrc(src) {
+    var key = (typeof src === 'string' && src) ? src : SRC;
+    if (_cache[key]) return _cache[key];
+    if (typeof Image === 'undefined') {
+      _cache[key] = null;
+      return null;
+    }
+    var rec = { img: new Image(), state: 'loading' };
+    _cache[key] = rec;
+    rec.img.onload = function () {
+      rec.state = (rec.img && rec.img.naturalWidth > 0) ? 'ready' : 'error';
+    };
+    rec.img.onerror = function () {
+      rec.state = 'error';
+    };
+    rec.img.src = key;
+    return rec;
+  }
+
+  function readyImg(src) {
+    var key = (typeof src === 'string' && src) ? src : SRC;
+    var rec = _cache[key];
+    if (rec && rec.state === 'ready' && rec.img && rec.img.complete && rec.img.naturalWidth > 0) return rec.img;
+    return null;
+  }
 
   function ensureImage() {
-    if (_img || typeof Image === 'undefined') return _img;
-    _img = new Image();
-    _img.onload = function () {
-      if (_img.naturalWidth > 0) _ready = true;
-    };
-    _img.src = SRC;
-    return _img;
+    var rec = loadSrc(SRC);
+    return rec ? rec.img : null;
   }
 
-  function isReady() {
-    var im = ensureImage();
-    return !!(im && im.complete && im.naturalWidth > 0);
+  function isReady(src) {
+    return !!readyImg(src || SRC);
   }
 
-  function getImage() {
-    return ensureImage();
+  function getImage(src) {
+    var rec = loadSrc(src || SRC);
+    return rec ? rec.img : null;
   }
 
   /**
@@ -44,14 +65,23 @@
    *   boundsW, boundsH: 飞船地图总宽高（世界格坐标）
    *   alpha: 背景不透明度（默认正常 0.96，断电 0.48）
    *   blackout: 是否断电状态
+   *   src: 背景图路径（默认 SRC 兜底；可按地图传 Map 2 近景）
+   *   scaleMul: 缩放覆盖倍数（默认 1.10）
    *   parallax: 视差系数（默认 0.95）
+   *   maxShiftRatio: 最大平移比例（默认 0.048）
    *   img: 可选外部已预加载 Image（如 lobby-walk 预加载管线传入）
    */
   function drawBackground(ctx, opts) {
     if (!ctx || !opts) return false;
     var W = opts.width || global.innerWidth || 1280;
     var H = opts.height || global.innerHeight || 720;
-    var im = (opts.img && opts.img.complete && opts.img.naturalWidth > 0) ? opts.img : ensureImage();
+
+    var wantSrc = (typeof opts.src === 'string' && opts.src) ? opts.src : SRC;
+    loadSrc(wantSrc);
+    loadSrc(SRC);
+    var im = (opts.img && opts.img.complete && opts.img.naturalWidth > 0) ? opts.img : readyImg(wantSrc);
+    /* 平滑兜底：目标背景尚未加载完成或加载失败时，无缝改用默认远景，等待期间与缺失时均不黑屏 */
+    if (!im && wantSrc !== SRC) im = readyImg(SRC);
 
     /* 实体深钢蓝底色兜底，永不露纯黑太空虚空 */
     ctx.fillStyle = opts.blackout ? '#090D14' : '#121A26';
@@ -61,17 +91,19 @@
 
     var iw = im.naturalWidth;
     var ih = im.naturalHeight;
-    var sc = Math.max(W / iw, H / ih) * 1.10;
+    var scaleMul = (typeof opts.scaleMul === 'number' && isFinite(opts.scaleMul) && opts.scaleMul > 0) ? opts.scaleMul : 1.10;
+    var sc = Math.max(W / iw, H / ih) * scaleMul;
     var bw = iw * sc;
     var bh = ih * sc;
-    var pFactor = typeof opts.parallax === 'number' ? opts.parallax : 0.95;
+    var pFactor = (typeof opts.parallax === 'number' && isFinite(opts.parallax)) ? opts.parallax : 0.95;
+    var shiftRatio = (typeof opts.maxShiftRatio === 'number' && isFinite(opts.maxShiftRatio) && opts.maxShiftRatio >= 0) ? opts.maxShiftRatio : 0.048;
     var bwCenter = (opts.boundsW || 98) * 0.5;
     var bhCenter = (opts.boundsH || 82) * 0.5;
     var cx = typeof opts.camX === 'number' ? opts.camX : bwCenter;
     var cy = typeof opts.camY === 'number' ? opts.camY : bhCenter;
 
-    var maxPx = bw * 0.048;
-    var maxPy = bh * 0.048;
+    var maxPx = bw * shiftRatio;
+    var maxPy = bh * shiftRatio;
     var px = Math.max(-maxPx, Math.min(maxPx, -(cx - bwCenter) * pFactor));
     var py = Math.max(-maxPy, Math.min(maxPy, -(cy - bhCenter) * pFactor));
 
@@ -365,8 +397,8 @@
     ctx.restore();
   }
 
-  /* 尽早启动异步预加载，确保首次进入大厅或直接对局时立即可用 */
-  ensureImage();
+  /* 尽早启动默认远景预加载，确保首次进入大厅或直接对局时立即可用 */
+  loadSrc(SRC);
 
   global.SKHullBg = {
     SRC: SRC,

@@ -212,6 +212,13 @@
     excludedModes: ['control', 'demolition', 'brawl', 'escort'],
     baseImg: 'v4/base-lit.webp',
     darkImg: 'v4/base-dark.webp',
+    /* V4.2 收尾：上层远景船体背景配置（与 SKHullBg 默认兜底一致的显式值） */
+    hullBg: {
+      src: 'assets/scene/v4/space-bg.webp',
+      scaleMul: 1.10,
+      parallax: 0.95,
+      maxShiftRatio: 0.048
+    },
     previewImg: 'v4/base-lit.webp',
     packId: 'map1',
     scale: base.scale,

@@ -133,10 +133,11 @@
     }
     if (map && Array.isArray(map.walls)) {
       var wallPad = (opts && opts.wallPad != null) ? opts.wallPad : 0.42;
+      var halfThick = (typeof map.wallHalfThick === 'number' && map.wallHalfThick > 0) ? map.wallHalfThick : 0;
       for (var w = 0; w < map.walls.length; w++) {
         var seg = map.walls[w];
-        if (!seg || seg.length < 2) continue;
-        if (_segDist(x, y, seg[0][0], seg[0][1], seg[1][0], seg[1][1]) < wallPad) {
+        if (!Array.isArray(seg) || seg.length < 2 || !Array.isArray(seg[0]) || !Array.isArray(seg[1])) continue;
+        if (_segDist(x, y, seg[0][0], seg[0][1], seg[1][0], seg[1][1]) < wallPad + halfThick) {
           return false;
         }
       }

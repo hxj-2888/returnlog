@@ -243,11 +243,20 @@
       const M = curM();
       const hooks = _resolveHullHooks();
       if (hooks.drawBackground) {
-        hooks.drawBackground(ctx, {
+        const hullOpts = {
           width: innerWidth, height: innerHeight, camX: VIEW.cx, camY: VIEW.cy,
           boundsW: M.bounds.w, boundsH: M.bounds.h,
           blackout: G.lightState === 2, alpha: G.lightState === 2 ? 0.48 : 0.96
-        });
+        };
+        /* 从当前地图 hullBg 透传背景真源（Map 2 近景 / Map 1 远景）；缺失自动回退默认远景 */
+        const hb = (M && M.hullBg) || null;
+        if (hb) {
+          if (typeof hb.src === 'string' && hb.src) hullOpts.src = hb.src;
+          if (typeof hb.scaleMul === 'number') hullOpts.scaleMul = hb.scaleMul;
+          if (typeof hb.parallax === 'number') hullOpts.parallax = hb.parallax;
+          if (typeof hb.maxShiftRatio === 'number') hullOpts.maxShiftRatio = hb.maxShiftRatio;
+        }
+        hooks.drawBackground(ctx, hullOpts);
       } else {
         ctx.fillStyle = G.lightState === 2 ? '#090D14' : '#121A26';
         ctx.fillRect(0, 0, innerWidth, innerHeight);
@@ -321,7 +330,7 @@
       if (useBgCache) {
         const MARGIN = 256, Wo = innerWidth + MARGIN * 2, Ho = innerHeight + MARGIN * 2;
         const litSig = M.rooms.map(r => G.lit[r.id] ? 1 : 0).join(',');
-        const key = [Wo, Ho, dpr.toFixed(3), VIEW.s.toFixed(3), G.corrLit ? 1 : 0, G.lightState, hasDark ? 1 : 0, litSig].join('|');
+        const key = [Wo, Ho, dpr.toFixed(3), VIEW.s.toFixed(3), G.corrLit ? 1 : 0, G.lightState, hasDark ? 1 : 0, litSig, (M.hullBg && M.hullBg.src) || ''].join('|');
         if (!WBG.c) WBG.c = document.createElement('canvas');
         if (WBG.c.width !== Math.round(Wo * dpr) || WBG.c.height !== Math.round(Ho * dpr)) {
           WBG.c.width = Math.round(Wo * dpr); WBG.c.height = Math.round(Ho * dpr); WBG.key = '';

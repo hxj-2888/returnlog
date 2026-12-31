@@ -257,7 +257,7 @@
   function _demoSegHitsWalls(x1, y1, x2, y2, walls) {
     var rx = x2 - x1, ry = y2 - y1;
     for (var i = 0; i < walls.length; i++) {
-      var w = walls[i]; if (!w || !w[0] || !w[1]) continue;
+      var w = walls[i]; if (!Array.isArray(w) || !w[0] || !w[1]) continue;
       var ax = w[0][0], ay = w[0][1], bx = w[1][0], by = w[1][1];
       var sx = bx - ax, sy = by - ay;
       var den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
@@ -700,7 +700,7 @@
 
     var winLabel = winnerTeam === 'blue' ? '建制军' : '反叛军';
     if (!G.simMode && ctx.banner) {
-      ctx.banner(winLabel + '赢得第 ' + st.round + ' 回合 · ' + reason + '（蓝 ' + st.blueScore + ' : ' + st.redScore + ' 红）', 3.2);
+      ctx.banner(winLabel + '赢得第 ' + st.round + ' 回合 · ' + reason + '（建制军 ' + st.blueScore + ' : ' + st.redScore + ' 反叛军）', 3.2);
     }
     if (ctx.logEvent) {
       ctx.logEvent('demolition_round', { round: st.round, winner: winnerTeam, reason: reason, blue: st.blueScore, red: st.redScore });
@@ -1490,7 +1490,7 @@
       ? ('C4 已安放(' + b.siteKey + ') · ' + Math.ceil(b.fuseT) + 's')
       : (st.phase === 'prep' ? ('准备 ' + Math.ceil(st.phaseT) + 's') : ('常规 ' + Math.ceil(st.roundT) + 's'));
     return {
-      title: '爆破 · R' + st.round + '（蓝 ' + st.blueScore + ' : ' + st.redScore + ' 红）',
+      title: '爆破 · R' + st.round + '（建制军 ' + st.blueScore + ' : ' + st.redScore + ' 反叛军）',
       sub: status,
       hideProgress: true,
       hidePersonal: true,
@@ -1651,11 +1651,11 @@
       c.textBaseline = 'middle';
       c.font = '700 13px system-ui';
       c.fillStyle = '#5AA9FF';
-      c.fillText('蓝 ' + st.blueScore + (st.atkSide === 'blue' ? ' 攻' : ' 守'), x0 + 54, y0 + 16);
+      c.fillText('建制军 ' + st.blueScore + (st.atkSide === 'blue' ? ' 攻' : ' 守'), x0 + 54, y0 + 16);
       c.fillStyle = '#E5E7EB';
       c.fillText('R' + st.round + ' · BO' + (st.winRounds * 2 - 1), W * 0.5, y0 + 16);
       c.fillStyle = '#EF4444';
-      c.fillText((st.atkSide === 'red' ? '攻 ' : '守 ') + st.redScore + ' 红', x0 + bw - 54, y0 + 16);
+      c.fillText((st.atkSide === 'red' ? '攻 ' : '守 ') + st.redScore + ' 反叛军', x0 + bw - 54, y0 + 16);
 
       c.font = '600 11px system-ui';
       var subText = (bomb && bomb.state === 'planted')

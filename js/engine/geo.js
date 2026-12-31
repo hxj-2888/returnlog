@@ -143,21 +143,14 @@
     let walk=new Uint8Array(GW*GH);
     function _wallBlocksPoint(x,y,w){
       if(!w)return false;
-      if(Array.isArray(w)){
-        if(w.length===2&&Array.isArray(w[0])&&typeof w[0][0]==='number'&&Array.isArray(w[1])&&typeof w[1][0]==='number'){
-          return d2seg(x,y,w[0][0],w[0][1],w[1][0],w[1][1])<0.36;
-        }
-        if(w.length>=3&&Array.isArray(w[0])) return inPoly(x,y,w);
-      }else if(typeof w==='object'){
-        if(Array.isArray(w.poly)) return inPoly(x,y,w.poly);
-        if(typeof w.x1==='number'&&typeof w.y1==='number'&&typeof w.x2==='number'&&typeof w.y2==='number'){
-          return d2seg(x,y,w.x1,w.y1,w.x2,w.y2)<0.36;
-        }
-        if(Array.isArray(w.a)&&Array.isArray(w.b)){
-          return d2seg(x,y,w.a[0],w.a[1],w.b[0],w.b[1])<0.36;
-        }
-      }
-      return false;
+      var mapHW = (typeof M.wallHalfThick === 'number' && M.wallHalfThick > 0) ? M.wallHalfThick : 0;
+      var poly = _wallPolyOf(w);
+      if(poly) return inPoly(x,y,poly);
+      var seg = _wallSegOf(w);
+      if(!seg) return false;
+      var hw = mapHW;
+      if(!Array.isArray(w) && typeof w.halfW === 'number' && w.halfW >= 0) hw = w.halfW;
+      return d2seg(x,y,seg[0],seg[1],seg[2],seg[3]) < (0.36 + hw);
     }
     function build(){
       _buildMoveIndex();
@@ -170,7 +163,7 @@
     }
     /* 预构建静态 LOS 加速表：墙段扁平 TypedArray + 按视野/弹道分层过滤后的掩体及包围盒。
        只做包围盒超集粗筛，候选内仍走原精确判定，布尔结果逐位一致。 */
-    var _wallSegFlat=new Float64Array(0), _sightCoverList=[], _bulletCoverList=[], _allCoverList=[];
+    var _wallSegFlat=new Float64Array(0), _wallPolyLOS=[], _sightCoverList=[], _bulletCoverList=[], _allCoverList=[];
     /* 静态几何空间桶索引（业界 broad-phase uniform grid）：把墙段与分层掩体按 AABB 归入 4 格边长的网格桶，
        射线检测只遍历与射线包围盒相交桶内的候选对象，窄阶段判定函数保持原样，结果布尔逐位一致。 */
     var _GEO_SP = 4.0;
@@ -214,11 +207,19 @@
     }
     function _prebuildLosTables(){
       const walls=M.walls||[];
-      _wallSegFlat=new Float64Array(walls.length*4);
+      const segs=[]; _wallPolyLOS=[];
       for(let i=0;i<walls.length;i++){
         const w=walls[i];
-        _wallSegFlat[i*4]=w[0][0];_wallSegFlat[i*4+1]=w[0][1];
-        _wallSegFlat[i*4+2]=w[1][0];_wallSegFlat[i*4+3]=w[1][1];
+        const sg=_wallSegOf(w);
+        if(sg){ segs.push(sg); continue; }
+        const pg=_wallPolyOf(w);
+        if(pg) _wallPolyLOS.push(pg);
+      }
+      _wallSegFlat=new Float64Array(segs.length*4);
+      for(let i=0;i<segs.length;i++){
+        const sg=segs[i];
+        _wallSegFlat[i*4]=sg[0];_wallSegFlat[i*4+1]=sg[1];
+        _wallSegFlat[i*4+2]=sg[2];_wallSegFlat[i*4+3]=sg[3];
       }
       _sightCoverList=[];_bulletCoverList=[];_allCoverList=[];
       const raw=M.cover||[];
@@ -233,7 +234,7 @@
       }
       /* 重建静态空间桶与清空射线精确结果缓存 */
       _wSegGrid=new Map(); _sightCovGrid=new Map(); _bulletCovGrid=new Map();
-      const wN=walls.length;
+      const wN=segs.length;
       if(_wSegQMark.length!==wN){ _wSegQMark=new Uint32Array(wN); _wSegQList=new Int32Array(wN); }
       /* 按墙段扁平数组直接填充空间桶索引（零临时数组分配） */
       const f=_wallSegFlat;
@@ -280,6 +281,9 @@
       return false;
     }
     function _losWallsHit(x1,y1,x2,y2){
+      for(let pi=0;pi<_wallPolyLOS.length;pi++){
+        if(segHitsPoly(x1,y1,x2,y2,_wallPolyLOS[pi])) return true;
+      }
       const f=_wallSegFlat;
       if(!f.length)return false;
       if(_wSegQMark.length!==(f.length>>2)){ _wSegQMark=new Uint32Array(f.length>>2); }
@@ -344,12 +348,39 @@
     /* V4.2 连续几何精确碰撞：静态墙段 / 斜墙 / 掩体空间桶索引（_GEO_SP = 4.0），
        实时移动只查点周边 3×3 桶，避免每帧全量遍历。 */
     var _mvWallList = [], _mvCovList = [];
+    var _maxWallHalfW = 0;
     var _mvWallGrid = new Map(), _mvCovGrid = new Map();
     var _mvWMark = new Uint32Array(0), _mvWQ = new Int32Array(0), _mvWStamp = 1;
     var _mvCMark = new Uint32Array(0), _mvCQ = new Int32Array(0), _mvCStamp = 1;
 
-    function _segObj(ax, ay, bx, by) {
-      return { type: 0, ax: ax, ay: ay, bx: bx, by: by,
+    function _wallSegOf(w) {
+      if (!w) return null;
+      if (Array.isArray(w)) {
+        if (w.length === 2 && Array.isArray(w[0]) && typeof w[0][0] === 'number' && Array.isArray(w[1]) && typeof w[1][0] === 'number') {
+          return [w[0][0], w[0][1], w[1][0], w[1][1]];
+        }
+        return null;
+      }
+      if (typeof w === 'object') {
+        if (Array.isArray(w.poly)) return null;
+        if (typeof w.x1 === 'number' && typeof w.y1 === 'number' && typeof w.x2 === 'number' && typeof w.y2 === 'number') {
+          return [w.x1, w.y1, w.x2, w.y2];
+        }
+        if (typeof w.ax === 'number' && typeof w.ay === 'number' && typeof w.bx === 'number' && typeof w.by === 'number') {
+          return [w.ax, w.ay, w.bx, w.by];
+        }
+        if (Array.isArray(w.a) && Array.isArray(w.b)) return [w.a[0], w.a[1], w.b[0], w.b[1]];
+      }
+      return null;
+    }
+    function _wallPolyOf(w) {
+      if (!w) return null;
+      if (Array.isArray(w) && w.length >= 3 && Array.isArray(w[0])) return w;
+      if (typeof w === 'object' && !Array.isArray(w) && Array.isArray(w.poly) && w.poly.length >= 3) return w.poly;
+      return null;
+    }
+    function _segObj(ax, ay, bx, by, halfW) {
+      return { type: 0, ax: ax, ay: ay, bx: bx, by: by, halfW: halfW > 0 ? halfW : 0,
         x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) };
     }
     function _polyObj(poly) {
@@ -367,32 +398,26 @@
       return { type: 2, cx: w.cx, cy: w.cy, hx: w.hx, hy: (w.hy != null ? w.hy : w.hx),
         cos: w.cos, sin: w.sin || 0, x0: w.cx - ex, y0: w.cy - ey, x1: w.cx + ex, y1: w.cy + ey };
     }
-    function _wallToEntry(w) {
+    function _wallToEntry(w, mapHalfW) {
       if (!w) return null;
-      if (Array.isArray(w)) {
-        if (w.length === 2 && Array.isArray(w[0]) && typeof w[0][0] === 'number' && Array.isArray(w[1]) && typeof w[1][0] === 'number') {
-          return _segObj(w[0][0], w[0][1], w[1][0], w[1][1]);
-        }
-        if (w.length >= 3 && Array.isArray(w[0])) return _polyObj(w);
-        return null;
+      var baseHW = (typeof mapHalfW === 'number' && mapHalfW > 0) ? mapHalfW : 0;
+      var poly = _wallPolyOf(w);
+      if (poly) return _polyObj(poly);
+      if (typeof w === 'object' && !Array.isArray(w) && typeof w.cx === 'number' && typeof w.hx === 'number' && typeof w.cos === 'number') {
+        return _obbObj(w);
       }
-      if (typeof w === 'object') {
-        if (Array.isArray(w.poly) && w.poly.length >= 3) return _polyObj(w.poly);
-        if (typeof w.cx === 'number' && typeof w.hx === 'number' && typeof w.cos === 'number') return _obbObj(w);
-        if (typeof w.x1 === 'number' && typeof w.y1 === 'number' && typeof w.x2 === 'number' && typeof w.y2 === 'number') {
-          return _segObj(w.x1, w.y1, w.x2, w.y2);
-        }
-        if (typeof w.ax === 'number' && typeof w.ay === 'number' && typeof w.bx === 'number' && typeof w.by === 'number') {
-          return _segObj(w.ax, w.ay, w.bx, w.by);
-        }
-        if (Array.isArray(w.a) && Array.isArray(w.b)) return _segObj(w.a[0], w.a[1], w.b[0], w.b[1]);
-      }
-      return null;
+      var seg = _wallSegOf(w);
+      if (!seg) return null;
+      /* 单墙对象可声明 halfW 覆盖地图级 wallHalfThick；未声明回退地图默认半厚（Map 1 默认 0，行为不变） */
+      var hw = baseHW;
+      if (typeof w === 'object' && !Array.isArray(w) && typeof w.halfW === 'number' && w.halfW >= 0) hw = w.halfW;
+      return _segObj(seg[0], seg[1], seg[2], seg[3], hw);
     }
     function _fillMoveGrid(grid, list) {
       for (var i = 0; i < list.length; i++) {
         var e = list[i];
-        var ex = (e.type === 3) ? MAX_MOVE_R : 0; /* 掩体按最大角色半径外扩分桶，点查单桶即可 */
+        /* 掩体按最大角色半径外扩分桶；墙体按自身半厚外扩包围盒（大厚墙跨桶不漏检） */
+        var ex = (e.type === 3) ? MAX_MOVE_R : ((e.type === 0 || e.type === 1) ? (e.halfW || 0) : 0);
         var gx0 = Math.floor((e.x0 - ex) / _GEO_SP), gx1 = Math.floor((e.x1 + ex) / _GEO_SP);
         var gy0 = Math.floor((e.y0 - ex) / _GEO_SP), gy1 = Math.floor((e.y1 + ex) / _GEO_SP);
         for (var gy = gy0; gy <= gy1; gy++) for (var gx = gx0; gx <= gx1; gx++) {
@@ -405,13 +430,19 @@
     function _buildMoveIndex() {
       _mvWallList = []; _mvCovList = [];
       _mvWallGrid = new Map(); _mvCovGrid = new Map();
+      var mapHalfW = (typeof M.wallHalfThick === 'number' && M.wallHalfThick > 0) ? M.wallHalfThick : 0;
       var walls = M.walls || [], slanted = M.slantedWalls || [];
       for (var i = 0; i < walls.length; i++) {
-        var e = _wallToEntry(walls[i]); if (e) _mvWallList.push(e);
+        var e = _wallToEntry(walls[i], mapHalfW); if (e) _mvWallList.push(e);
       }
       for (var j = 0; j < slanted.length; j++) {
-        var e2 = _wallToEntry(slanted[j]); if (e2) _mvWallList.push(e2);
+        var e2 = _wallToEntry(slanted[j], mapHalfW); if (e2) _mvWallList.push(e2);
       }
+      var maxHW = 0;
+      for (var hi = 0; hi < _mvWallList.length; hi++) {
+        if (_mvWallList[hi].type === 0 && _mvWallList[hi].halfW > maxHW) maxHW = _mvWallList[hi].halfW;
+      }
+      _maxWallHalfW = maxHW;
       var raw = M.cover || [];
       for (var k = 0; k < raw.length; k++) {
         var c = raw[k];
@@ -547,11 +578,13 @@
     /* 连续静态碰撞判定（不含动态走廊掩体）：房间/走廊归属 + 墙/斜墙精确距离 + 掩体圆距 */
     function _moveBlocked(x, y, r) {
       var needW = r + WALL_MARGIN;
-      var n = _queryMove(_mvWallGrid, _mvWMark, _mvWQ, x, y, needW);
+      var qPad = needW + _maxWallHalfW;
+      var n = _queryMove(_mvWallGrid, _mvWMark, _mvWQ, x, y, qPad);
       for (var i = 0; i < n; i++) {
         var e = _mvWallList[_mvWQ[i]];
-        if (x < e.x0 - needW || x > e.x1 + needW || y < e.y0 - needW || y > e.y1 + needW) continue;
-        if (_wallEntryPush(e, x, y, needW)) { _resetMarks(_mvWMark, _mvWQ, n); return true; }
+        var needE = needW + (e.halfW || 0);
+        if (x < e.x0 - needE || x > e.x1 + needE || y < e.y0 - needE || y > e.y1 + needE) continue;
+        if (_wallEntryPush(e, x, y, needE)) { _resetMarks(_mvWMark, _mvWQ, n); return true; }
       }
       _resetMarks(_mvWMark, _mvWQ, n);
       var m = _queryMove(_mvCovGrid, _mvCMark, _mvCQ, x, y, r);
@@ -583,13 +616,15 @@
     function pushOutStatic(px, py, r) {
       var rad = (r != null && r > 0) ? r : AGENT_R;
       var x = px, y = py, hit = false, needW = rad + WALL_MARGIN;
+      var qPad = needW + _maxWallHalfW;
       for (var pass = 0; pass < 4; pass++) {
         var moved = false;
-        var n = _queryMove(_mvWallGrid, _mvWMark, _mvWQ, x, y, needW);
+        var n = _queryMove(_mvWallGrid, _mvWMark, _mvWQ, x, y, qPad);
         for (var i = 0; i < n; i++) {
           var e = _mvWallList[_mvWQ[i]];
-          if (x < e.x0 - needW || x > e.x1 + needW || y < e.y0 - needW || y > e.y1 + needW) continue;
-          var p = _wallEntryPush(e, x, y, needW);
+          var needE = needW + (e.halfW || 0);
+          if (x < e.x0 - needE || x > e.x1 + needE || y < e.y0 - needE || y > e.y1 + needE) continue;
+          var p = _wallEntryPush(e, x, y, needE);
           if (p) { x = p.x; y = p.y; moved = true; hit = true; }
         }
         _resetMarks(_mvWMark, _mvWQ, n);

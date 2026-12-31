@@ -346,6 +346,9 @@
   var slantedWalls = [];
   (function buildWalls() {
     var r3 = function (v) { return Math.round(v * 1000) / 1000; };
+    /* 厚墙时代门洞两侧墙端回缩量：墙半厚 0.85 + AGENT_R 0.30 + WALL_MARGIN 0.06 后，
+       每处门洞净通宽需保持 >= 2.2 格，故墙段端点沿墙向远离门洞方向回缩 0.60 格。 */
+    var DOOR_WALL_RETRACT = 0.60;
     var hLines = {};
     var vLines = {};
     var slantedSeen = {};
@@ -398,7 +401,7 @@
             var sdH = sharedDoors[di];
             if (!sdH.horiz || typeof sdH.angle === 'number') continue;
             if (Math.abs(ay - sdH.y) < 0.05) {
-              var hw = (sdH.w || 4.0) * 0.5;
+              var hw = (sdH.w || 4.0) * 0.5 + DOOR_WALL_RETRACT + (sdH.id === 'br_med' ? 0.45 : 0);
               gapsH.push([sdH.x - hw, sdH.x + hw]);
             }
           }
@@ -409,7 +412,7 @@
             var sdV = sharedDoors[dj];
             if (sdV.horiz || typeof sdV.angle === 'number') continue;
             if (Math.abs(ax - sdV.x) < 0.05) {
-              var hvw = (sdV.w || 4.0) * 0.5;
+              var hvw = (sdV.w || 4.0) * 0.5 + DOOR_WALL_RETRACT + (sdV.id === 'br_med' ? 0.45 : 0);
               gapsV.push([sdV.y - hvw, sdV.y + hvw]);
             }
           }
@@ -429,7 +432,7 @@
               var cross = Math.abs(Math.cos(sd.angle) * uy - Math.sin(sd.angle) * ux);
               if (perp < 0.12 && cross < 0.12) {
                 var proj = (sd.x - ax) * ux + (sd.y - ay) * uy;
-                var shw = (sd.w || 4.0) * 0.5;
+                var shw = (sd.w || 4.0) * 0.5 + DOOR_WALL_RETRACT;
                 gapsS.push([proj - shw, proj + shw]);
               }
             }
@@ -534,6 +537,24 @@
     for (var j = 0; j < slantedWalls.length; j++) _classify(slantedWalls[j]);
   })();
 
+  /* V4.2 收尾：补齐底图灰色凸出墙垛与贴墙物件背面封缝（使用 { poly } 实体墙块加入 walls；
+     Map 1 无墙块，行为不变。坐标均落在既有视觉灰墙/贴墙物件背侧，不侵入可通行主通道）。 */
+  (function appendWallBlocks() {
+    var blocks = [
+      /* 中央大厅四角：4 组蓝色弧形控制台背面与斜墙/直墙之间的 L 形封缝墙带 */
+      [[40.4, 33.8], [47.2, 27.0], [48.9, 27.0], [48.9, 29.0], [41.6, 29.0], [41.6, 36.0], [40.4, 36.0]],
+      [[54.9, 27.0], [56.6, 27.0], [63.4, 33.8], [63.4, 36.0], [62.2, 36.0], [62.2, 29.0], [54.9, 29.0]],
+      [[40.4, 44.2], [41.6, 44.2], [41.6, 49.4], [48.9, 49.4], [48.9, 51.0], [47.2, 51.0]],
+      [[54.9, 49.4], [62.2, 49.4], [62.2, 44.2], [63.4, 44.2], [56.6, 51.0], [54.9, 51.0]],
+      /* 食堂西侧 L 型卡座背面：紧贴西侧厚墙的两段封缝墙块（避开 br_tr 门洞 y=35.9..41.7） */
+      [[63.4, 27.0], [64.95, 27.0], [64.95, 36.05], [63.4, 36.05]],
+      [[63.4, 41.55], [64.95, 41.55], [64.95, 51.0], [63.4, 51.0]],
+      /* 军械库左上角：紧邻医疗间/中央大厅交界的 L 形灰色凸出墙垛 */
+      [[53.4, 51.0], [55.6, 51.0], [55.6, 52.1], [54.5, 52.1], [54.5, 53.2], [53.4, 53.2]]
+    ];
+    for (var bi = 0; bi < blocks.length; bi++) walls.push({ poly: blocks[bi] });
+  })();
+
   /* 高精度多边形实体建模（圆形用 10–12 边形，斜向/弧形用精确 poly，杜绝纯方块空气墙） */
   var map2Meta = { highUpgraded: 0 };
   var cover = [
@@ -544,9 +565,9 @@
       [[12.0, 20.6], [12.2, 17.6], [13.4, 14.4], [15.1, 12.1], [16.6, 13.5], [15.3, 15.6], [14.5, 18.0], [14.4, 20.6]]),
     { room: 'ecosys', x: 24.6, y: 7.8, w: 5.8, h: 2.7, kind: 'ecosys_shrub', label: '北侧矩形种植槽', tier: 'low' },
     polyCover('ecosys', 'ecosys_tank', '东北双联生物培养罐', 'glass',
-      [[31.5, 7.8], [33.8, 7.8], [33.8, 15.0], [32.3, 15.0], [32.3, 13.0], [31.5, 12.6]]),
+      [[31.8, 7.8], [33.8, 7.8], [33.8, 15.0], [32.3, 15.0], [32.3, 13.0], [31.8, 12.6]]),
     polyCover('ecosys', 'ecosys_shrub', '中段弧形灌木带', 'low',
-      [[17.0, 20.6], [17.2, 17.8], [18.6, 15.2], [20.8, 13.6], [23.8, 12.9], [31.1, 12.9], [31.1, 15.7], [24.2, 15.7], [21.8, 16.4], [20.4, 18.2], [20.1, 20.6]]),
+      [[17.0, 20.6], [17.2, 17.8], [18.6, 15.2], [20.8, 13.6], [23.8, 12.9], [30.5, 12.9], [30.5, 15.7], [24.2, 15.7], [21.8, 16.4], [20.4, 18.2], [20.1, 20.6]]),
     polyCover('ecosys', 'ecosys_shrub', '西南角灌木花槽', 'low',
       [[10.2, 22.8], [12.0, 21.6], [14.2, 22.2], [14.4, 23.4], [17.4, 23.4], [17.4, 26.2], [10.2, 26.2]]),
     polyCover('ecosys', 'ecosys_irrigation', '南侧水培槽与管架', 'low',
@@ -933,12 +954,12 @@
         }
       },
       openSpawns: {
-        bridge:    { A: { room: 'engine',  x: 25.2, y: 41.2, r: 2.2 }, B: { room: 'transit', x: 79.2, y: 39.6, r: 2.0 } },
-        warehouse: { A: { room: 'airlock', x: 20.8, y: 61.0, r: 2.6 }, B: { room: 'armory',  x: 84.0, y: 58.0, r: 2.8 } },
-        transit:   { A: { room: 'ecosys',  x: 33.6, y: 15.4, r: 2.0 }, B: { room: 'med',     x: 33.7, y: 62.8, r: 2.2 } },
-        armory:    { A: { room: 'cam',     x: 79.0, y: 19.2, r: 2.6 }, B: { room: 'airlock', x: 22.4, y: 60.2, r: 2.6 } },
-        med:       { A: { room: 'ecosys',  x: 20.8, y: 22.6, r: 2.2 }, B: { room: 'transit', x: 79.2, y: 38.0, r: 2.0 } },
-        engine:    { A: { room: 'warehouse', x: 35.6, y: 14.8, r: 2.0 }, B: { room: 'med',   x: 32.9, y: 58.8, r: 2.2 } }
+        bridge:    { A: { room: 'engine',  x: 22.7, y: 39.7, r: 2.6 }, B: { room: 'transit', x: 80.2, y: 39.1, r: 2.6 } },
+        warehouse: { A: { room: 'airlock', x: 24.8, y: 59.0, r: 2.6 }, B: { room: 'armory',  x: 84.5, y: 54.5, r: 2.6 } },
+        transit:   { A: { room: 'ecosys',  x: 33.1, y: 15.9, r: 2.6 }, B: { room: 'med',     x: 36.7, y: 65.3, r: 2.6 } },
+        armory:    { A: { room: 'cam',     x: 83.0, y: 21.7, r: 2.6 }, B: { room: 'airlock', x: 23.4, y: 63.2, r: 2.6 } },
+        med:       { A: { room: 'ecosys',  x: 19.3, y: 24.6, r: 2.6 }, B: { room: 'transit', x: 79.7, y: 39.5, r: 2.6 } },
+        engine:    { A: { room: 'warehouse', x: 38.75, y: 15.3, r: 2.6 }, B: { room: 'med',   x: 35.9, y: 59.3, r: 2.6 } }
       }
     },
     demolition: {
@@ -1061,7 +1082,9 @@
     if (!ctx || !M || !SX || !SY) return;
     var s = scale || 24;
     var dimK = isBlackout ? 0.58 : 1.0;
-    var allWalls = (M.walls || []).concat(M.slantedWalls || []);
+    var allWalls = (M.walls || []).concat(M.slantedWalls || []).filter(function (w) {
+      return Array.isArray(w) && w.length === 2 && Array.isArray(w[0]) && Array.isArray(w[1]);
+    });
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -1328,6 +1351,15 @@
     subtitle: 'DECK 02 · 4.7K 高精多边形 11 舱室直连甲板',
     baseImg: 'v4/map2-lit.webp',
     darkImg: 'v4/map2-dark.webp',
+    /* V4.2 收尾：Map 2 底图灰色工业隔墙/外船壳墙视觉厚度 1.6~2.2 格，声明地图级墙半厚封死贴墙插缝 */
+    wallHalfThick: 0.85,
+    /* V4.2 收尾：下层近景船体背景真源（大厅与局内统一由 SKHullBg 按此加载，缺失时回退默认 space-bg.webp） */
+    hullBg: {
+      src: 'assets/scene/v4/space-bg-map2.webp',
+      scaleMul: 1.18,
+      parallax: 1.15,
+      maxShiftRatio: 0.065
+    },
     previewImg: 'v4/map2-lit.webp',
     packId: 'map2',
     W: W,

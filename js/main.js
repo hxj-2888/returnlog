@@ -27,15 +27,19 @@
     return VALID_FPS_CAPS.indexOf(n) >= 0 ? n : 0;
   }
   function normAiDiff(v) {
-    return (v === 'low' || v === 'medium' || v === 'high') ? v : 'medium';
+    return (v === 'low' || v === 'medium' || v === 'high') ? v : 'low';
   }
   function aiDiffLabel(v) {
     return v === 'low' ? '低' : (v === 'high' ? '高' : '中');
   }
+  /* 新玩家默认：WASD 操控 + 敌我 AI 均低难度 */
   var DEFAULTS = {
     music: 0.35, sfx: 0.8, musicOn: true, sfxOn: true, fps: true, fpsCap: 0,
-    spectDev: true, controlMode: 'click', enemyAiDiff: 'medium', allyAiDiff: 'medium'
+    spectDev: true, controlMode: 'wasd', enemyAiDiff: 'low', allyAiDiff: 'low'
   };
+  /* 设置默认值迁移版本：rev=2 起旧默认（点击操控 / 中难度）一次性迁移到新默认；
+     玩家显式选过的非旧默认值（如高难度 / 已切 WASD）保留。 */
+  var SETTINGS_REV = '2';
   var S = load();
   var bgmStarted = false;
   var TEST_PAGE = /[?&]test\b/.test(location.search);
@@ -52,7 +56,25 @@
     try {
       var raw = JSON.parse(localStorage.getItem(KEY) || '{}');
       var fpsRaw = localStorage.getItem('sk_fps');
-      return {
+      var rev = '';
+      try { rev = localStorage.getItem('sk.settings.rev') || ''; } catch (e0) {}
+      var migrated = rev !== SETTINGS_REV;
+      var cmRaw = raw.controlMode;
+      var enRaw = raw.enemyAiDiff;
+      var alRaw = raw.allyAiDiff;
+      /* 首次进入 / 旧版本设置：未设置或仍是旧默认（click / medium）时落到新默认（wasd / low）；
+         已显式选择 WASD 或高难度等非旧默认值保持不动。 */
+      var cm, en, al;
+      if (migrated) {
+        cm = 'wasd';
+        en = (enRaw === 'high') ? 'high' : 'low';
+        al = (alRaw === 'high') ? 'high' : 'low';
+      } else {
+        cm = (cmRaw === 'click') ? 'click' : 'wasd';
+        en = normAiDiff(enRaw);
+        al = normAiDiff(alRaw);
+      }
+      var loaded = {
         music: typeof raw.music === 'number' ? Math.max(0, Math.min(1, raw.music)) : DEFAULTS.music,
         sfx: typeof raw.sfx === 'number' ? Math.max(0, Math.min(1, raw.sfx)) : DEFAULTS.sfx,
         musicOn: typeof raw.musicOn === 'boolean' ? raw.musicOn : DEFAULTS.musicOn,
@@ -60,10 +82,17 @@
         fps: typeof raw.fps === 'boolean' ? raw.fps : (fpsRaw === '0' ? false : DEFAULTS.fps),
         fpsCap: normFpsCap(raw.fpsCap),
         spectDev: typeof raw.spectDev === 'boolean' ? raw.spectDev : DEFAULTS.spectDev,
-        controlMode: raw.controlMode === 'wasd' ? 'wasd' : 'click',
-        enemyAiDiff: normAiDiff(raw.enemyAiDiff),
-        allyAiDiff: normAiDiff(raw.allyAiDiff)
+        controlMode: cm,
+        enemyAiDiff: en,
+        allyAiDiff: al
       };
+      if (migrated) {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(loaded));
+          localStorage.setItem('sk.settings.rev', SETTINGS_REV);
+        } catch (e1) {}
+      }
+      return loaded;
     } catch (e) {
       return Object.assign({}, DEFAULTS);
     }

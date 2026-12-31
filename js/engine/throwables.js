@@ -90,7 +90,11 @@
     var walls = (M && M.walls) || [];
     for (var i = 0; i < walls.length; i++) {
       var w = walls[i];
-      if (!w || w.length < 2) continue;
+      if (w && w.poly && Array.isArray(w.poly) && w.poly.length >= 3) {
+        if (global.SKGeo && typeof global.SKGeo.segHitsPoly === 'function' && global.SKGeo.segHitsPoly(x1, y1, x2, y2, w.poly)) return true;
+        continue;
+      }
+      if (!Array.isArray(w) || w.length < 2 || !Array.isArray(w[0]) || !Array.isArray(w[1])) continue;
       if (segCross(x1, y1, x2, y2, w[0][0], w[0][1], w[1][0], w[1][1])) return true;
     }
     return false;
@@ -118,7 +122,7 @@
     var walls = (M && M.walls) || [];
     for (var i = 0; i < walls.length; i++) {
       var w = walls[i];
-      if (!w || w.length < 2) continue;
+      if (!Array.isArray(w) || w.length < 2 || !Array.isArray(w[0]) || !Array.isArray(w[1])) continue;
       if (segCross(px, py, nx, ny, w[0][0], w[0][1], w[1][0], w[1][1])) {
         var wx = w[1][0] - w[0][0];
         var wy = w[1][1] - w[0][1];

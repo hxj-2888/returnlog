@@ -2702,7 +2702,11 @@
       : ((M && M.walls) || []);
     for (var i = 0; i < walls.length; i++) {
       var w = walls[i];
-      if (!w || w.length < 2) continue;
+      if (w && w.poly && Array.isArray(w.poly) && w.poly.length >= 3) {
+        if (global.SKGeo && typeof global.SKGeo.segHitsPoly === 'function' && global.SKGeo.segHitsPoly(x1, y1, x2, y2, w.poly)) return true;
+        continue;
+      }
+      if (!Array.isArray(w) || w.length < 2 || !Array.isArray(w[0]) || !Array.isArray(w[1])) continue;
       if (_segCross(x1, y1, x2, y2, w[0][0], w[0][1], w[1][0], w[1][1])) return true;
     }
     return false;
@@ -3359,7 +3363,7 @@
       if (_coverRayBlocked(cbr, wx, wy, tx, ty)) return true;
       for (var wi = 0; wi < walls.length; wi++) {
         var w = walls[wi];
-        if (w && w.length >= 2 && _segCross(wx, wy, tx, ty, w[0][0], w[0][1], w[1][0], w[1][1])) return true;
+        if (Array.isArray(w) && w.length >= 2 && Array.isArray(w[0]) && _segCross(wx, wy, tx, ty, w[0][0], w[0][1], w[1][0], w[1][1])) return true;
       }
       return false;
     };
@@ -3933,13 +3937,13 @@
       var stTxt = '◆ 热点无人占领 · 前往抢点';
       if (hot.contested) {
         stCol = '#F0C674';
-        stTxt = '◆ 热点争夺中（蓝 ' + hN + ' : ' + aN + ' 红）· 双方停分';
+        stTxt = '◆ 热点争夺中（建制军 ' + hN + ' : ' + aN + ' 反叛军）· 双方停分';
       } else if (hot.controller === 'human') {
         stCol = '#5AA9FF';
-        stTxt = '◆ 建制军控点 +1/s（蓝 ' + hN + ' : 0 红）';
+        stTxt = '◆ 建制军控点 +1/s（建制军 ' + hN + ' : 0 反叛军）';
       } else if (hot.controller === 'alien') {
         stCol = '#E0574F';
-        stTxt = '◆ 反叛军控点 +1/s（0 : ' + aN + ' 红）';
+        stTxt = '◆ 反叛军控点 +1/s（0 : ' + aN + ' 反叛军）';
       }
       if (!G.spectMode && G.me && G.me.alive && !G.me.downed) {
         if (G.me._lootTarget != null) stTxt += ' · 搜刮中';

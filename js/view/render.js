@@ -1601,33 +1601,49 @@
       const geo=global.SKGeo; if(!geo)return;
       const s=VIEW.s;
       const rad=(geo.AGENT_R||0.30)*s;
-      const wallHalf=((geo.AGENT_R||0.30)+(geo.WALL_MARGIN||0.06))*s;
+      const baseHalf=((geo.AGENT_R||0.30)+(geo.WALL_MARGIN||0.06))*s;
+      const mapHalf=(typeof M.wallHalfThick==='number'&&M.wallHalfThick>0)?M.wallHalfThick:0;
       ctx.save();
-      /* 1) 墙体 / 斜墙：半透明阻挡带宽 + 亮青中心线 */
+      /* 1) 墙体 / 斜墙：按真实阻挡宽度 2*(AGENT_R+WALL_MARGIN+halfW) 绘制青色阻挡带；
+         对象形式单墙读取自身 halfW（缺省回退地图 wallHalfThick），{poly} 实心墙块绘制填充轮廓 */
       const segs=[];
+      const polys=[];
+      const wallHalfOf=function(w){
+        if(w&&typeof w==='object'&&!Array.isArray(w)&&typeof w.halfW==='number'&&w.halfW>=0) return w.halfW;
+        return mapHalf;
+      };
       const pushGeom=function(w){
         if(!w)return;
+        if(Array.isArray(w)&&w.length>=3&&Array.isArray(w[0])){ polys.push(w); return; }
         if(Array.isArray(w)&&w.length===2&&Array.isArray(w[0])&&typeof w[0][0]==='number'&&Array.isArray(w[1])&&typeof w[1][0]==='number'){
-          segs.push([w[0][0],w[0][1],w[1][0],w[1][1]]); return;
+          segs.push({x1:w[0][0],y1:w[0][1],x2:w[1][0],y2:w[1][1],half:wallHalfOf(w)}); return;
         }
         if(typeof w==='object'&&!Array.isArray(w)){
-          if(typeof w.x1==='number'&&typeof w.y1==='number'&&typeof w.x2==='number'&&typeof w.y2==='number'){segs.push([w.x1,w.y1,w.x2,w.y2]);return;}
-          if(typeof w.ax==='number'&&typeof w.ay==='number'&&typeof w.bx==='number'&&typeof w.by==='number'){segs.push([w.ax,w.ay,w.bx,w.by]);return;}
-          if(Array.isArray(w.a)&&Array.isArray(w.b)){segs.push([w.a[0],w.a[1],w.b[0],w.b[1]]);return;}
+          if(Array.isArray(w.poly)&&w.poly.length>=3){ polys.push(w.poly); return; }
+          if(typeof w.x1==='number'&&typeof w.y1==='number'&&typeof w.x2==='number'&&typeof w.y2==='number'){segs.push({x1:w.x1,y1:w.y1,x2:w.x2,y2:w.y2,half:wallHalfOf(w)});return;}
+          if(typeof w.ax==='number'&&typeof w.ay==='number'&&typeof w.bx==='number'&&typeof w.by==='number'){segs.push({x1:w.ax,y1:w.ay,x2:w.bx,y2:w.by,half:wallHalfOf(w)});return;}
+          if(Array.isArray(w.a)&&Array.isArray(w.b)){segs.push({x1:w.a[0],y1:w.a[1],x2:w.b[0],y2:w.b[1],half:wallHalfOf(w)});return;}
         }
       };
       for(const w of (M.walls||[])) pushGeom(w);
       for(const w of (M.slantedWalls||[])) pushGeom(w);
-      ctx.lineCap='butt';
+      ctx.lineCap='round';
       for(const g of segs){
-        const x1=SX(g[0]),y1=SY(g[1]),x2=SX(g[2]),y2=SY(g[3]);
-        ctx.strokeStyle='rgba(56,225,255,0.16)'; ctx.lineWidth=wallHalf*2;
+        const x1=SX(g.x1),y1=SY(g.y1),x2=SX(g.x2),y2=SY(g.y2);
+        ctx.strokeStyle='rgba(56,225,255,0.16)'; ctx.lineWidth=(baseHalf+g.half*s)*2;
         ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
       }
       for(const g of segs){
-        const x1=SX(g[0]),y1=SY(g[1]),x2=SX(g[2]),y2=SY(g[3]);
+        const x1=SX(g.x1),y1=SY(g.y1),x2=SX(g.x2),y2=SY(g.y2);
         ctx.strokeStyle='rgba(120,245,255,0.92)'; ctx.lineWidth=1.4;
         ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+      }
+      for(const p of polys){
+        ctx.beginPath();
+        for(let i=0;i<p.length;i++){ const px=SX(p[i][0]),py=SY(p[i][1]); if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py); }
+        ctx.closePath();
+        ctx.fillStyle='rgba(56,225,255,0.16)'; ctx.fill();
+        ctx.strokeStyle='rgba(120,245,255,0.92)'; ctx.lineWidth=1.4; ctx.stroke();
       }
       /* 2) 掩体：blocksMove=true 红色半透明，false 绿色虚线 */
       for(const c of (M.cover||[])){
@@ -3205,9 +3221,9 @@
       o.lineWidth = Math.max(1.05, k * 0.40); o.lineCap = 'round';
       o.beginPath();
       const _walls = M.walls || [];
-      for (let wi = 0; wi < _walls.length; wi++) { const sg = _walls[wi]; if (!sg || !sg[0] || !sg[1]) continue; o.moveTo(sg[0][0] * k, sg[0][1] * k); o.lineTo(sg[1][0] * k, sg[1][1] * k); }
+      for (let wi = 0; wi < _walls.length; wi++) { const sg = _walls[wi]; if (!Array.isArray(sg) || !sg[0] || !sg[1]) continue; o.moveTo(sg[0][0] * k, sg[0][1] * k); o.lineTo(sg[1][0] * k, sg[1][1] * k); }
       const _swalls = M.slantedWalls || [];
-      for (let si = 0; si < _swalls.length; si++) { const sw = _swalls[si]; if (!sw || !sw[0] || !sw[1]) continue; o.moveTo(sw[0][0] * k, sw[0][1] * k); o.lineTo(sw[1][0] * k, sw[1][1] * k); }
+      for (let si = 0; si < _swalls.length; si++) { const sw = _swalls[si]; if (!Array.isArray(sw) || !sw[0] || !sw[1]) continue; o.moveTo(sw[0][0] * k, sw[0][1] * k); o.lineTo(sw[1][0] * k, sw[1][1] * k); }
       o.stroke();
       /* 房间短名 */
       const SHORT = { bridge:(M.id === 'map2' ? '主控' : '会议室'), warehouse:'仓库', ecosys:'生态', engine:'引擎', power:'配电', transit:'食堂', cam:'监控', med:'医疗', armory:'军械', fun:'娱乐', airlock:'气闸' };
@@ -3642,6 +3658,7 @@
       if(_BO_WALL_STRIPS)return;
       _BO_WALL_STRIPS=[];
       for(const seg of (M.walls||[])){
+        if(!Array.isArray(seg)||seg.length<2||!Array.isArray(seg[0])||!Array.isArray(seg[1]))continue;
         const ax=seg[0][0], ay=seg[0][1], bx=seg[1][0], by=seg[1][1];
         const dx=bx-ax, dy=by-ay, L=Math.hypot(dx,dy);
         if(L<4.0)continue;

@@ -1208,6 +1208,7 @@
       }
       if(M&&M.walls){
         for(const w of M.walls){
+          if(!Array.isArray(w)||w.length<2||!Array.isArray(w[0])||!Array.isArray(w[1]))continue;
           const hit=raySegIntersect(ox,oy,dx,dy,w[0][0],w[0][1],w[1][0],w[1][1],maxT);
           if(hit){
             consider(hit,isEcosysGlassPoint(hit.x,hit.y)?'glass':'steel');
@@ -1594,6 +1595,7 @@
         return best;
       };
       for(const c of M.cover)for(const w of M.walls){
+        if(!Array.isArray(w)||w.length<2||!Array.isArray(w[0])||!Array.isArray(w[1]))continue;
         const g=wallGap(c,w);
         if(g>0.2&&g<1.2)gaps.push({room:c.room,cover:c.label,wall:true,gap:+g.toFixed(2)});
       }

@@ -592,16 +592,16 @@
                   <div class="ai-diff-row">
                     <span class="ai-diff-lbl">敌方 AI</span>
                     <div class="ai-diff-seg" data-ai-diff-group="enemy" role="group" aria-label="敌方 AI 难度">
-                      <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
-                      <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
+                      <button type="button" data-ai-diff="low" class="sel" aria-pressed="true">低</button>
+                      <button type="button" data-ai-diff="medium" aria-pressed="false">中</button>
                       <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
                     </div>
                   </div>
                   <div class="ai-diff-row">
                     <span class="ai-diff-lbl">友方 AI</span>
                     <div class="ai-diff-seg" data-ai-diff-group="ally" role="group" aria-label="友方 AI 难度">
-                      <button type="button" data-ai-diff="low" aria-pressed="false">低</button>
-                      <button type="button" data-ai-diff="medium" class="sel" aria-pressed="true">中</button>
+                      <button type="button" data-ai-diff="low" class="sel" aria-pressed="true">低</button>
+                      <button type="button" data-ai-diff="medium" aria-pressed="false">中</button>
                       <button type="button" data-ai-diff="high" aria-pressed="false">高</button>
                     </div>
                   </div>
@@ -632,9 +632,9 @@
     <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox"><b id="set-fps-v">关</b></div>
     <div class="sr"><span>帧率上限</span><select id="set-fps-cap" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
     <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
-    <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="click">鼠标点击式</option><option value="wasd">WASD 移动 + 鼠标瞄准</option></select><b id="set-control-mode-v">点击</b></div>
-    <div class="sr sr-ai"><span>敌方 AI</span><div class="set-ai-seg" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-enemy-v">中</b></div>
-    <div class="sr sr-ai"><span>友方 AI</span><div class="set-ai-seg" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度"><button type="button" data-ai-diff="low">低</button><button type="button" data-ai-diff="medium" class="sel">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-ally-v">中</b></div>
+    <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="wasd" selected>WASD 移动 + 鼠标瞄准</option><option value="click">鼠标点击式</option></select><b id="set-control-mode-v">WASD</b></div>
+    <div class="sr sr-ai"><span>敌方 AI</span><div class="set-ai-seg" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度"><button type="button" data-ai-diff="low" class="sel">低</button><button type="button" data-ai-diff="medium">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-enemy-v">低</b></div>
+    <div class="sr sr-ai"><span>友方 AI</span><div class="set-ai-seg" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度"><button type="button" data-ai-diff="low" class="sel">低</button><button type="button" data-ai-diff="medium">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-ally-v">低</b></div>
   </div></div>
   <div class="sbtns">
     <button class="p" id="set-close">关闭</button>

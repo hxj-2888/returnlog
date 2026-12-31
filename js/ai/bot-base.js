@@ -558,7 +558,7 @@
   };
 
   function normAiDiffKey(v) {
-    return (v === 'low' || v === 'medium' || v === 'high') ? v : 'medium';
+    return (v === 'low' || v === 'medium' || v === 'high') ? v : 'low';
   }
 
   var _aiDiffCache = { ally: '', enemy: '', ts: -1e9 };
@@ -586,7 +586,7 @@
         if (s && s[key]) return normAiDiffKey(s[key]);
       }
     } catch (_) {}
-    return 'medium';
+    return 'low';
   }
 
   /* 敌我档位归属：旁观/混战/无玩家视角统一用 enemyAiDiff；否则同阵营（a.alien === G.me.alien）用 allyAiDiff，敌方用 enemyAiDiff */

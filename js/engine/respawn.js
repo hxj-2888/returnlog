@@ -114,10 +114,11 @@
     }
 
     if (clear > 0 && map && Array.isArray(map.walls)) {
+      var halfThick = (typeof map.wallHalfThick === 'number' && map.wallHalfThick > 0) ? map.wallHalfThick : 0;
       for (var wi = 0; wi < map.walls.length; wi++) {
         var w = map.walls[wi];
-        if (!w || w.length < 2) continue;
-        if (d2seg(x, y, w[0][0], w[0][1], w[1][0], w[1][1]) < clear) return false;
+        if (!Array.isArray(w) || w.length < 2 || !Array.isArray(w[0]) || !Array.isArray(w[1])) continue;
+        if (d2seg(x, y, w[0][0], w[0][1], w[1][0], w[1][1]) < clear + halfThick) return false;
       }
     }
     return true;
@@ -135,7 +136,7 @@
       var walls = map.walls || [];
       for (var wi = 0; wi < walls.length; wi++) {
         var w = walls[wi];
-        if (w && w.length >= 2 && segCross(ex, ey, px, py, w[0][0], w[0][1], w[1][0], w[1][1])) return false;
+        if (Array.isArray(w) && w.length >= 2 && Array.isArray(w[0]) && segCross(ex, ey, px, py, w[0][0], w[0][1], w[1][0], w[1][1])) return false;
       }
       var cov = map.cover || [];
       for (var ci = 0; ci < cov.length; ci++) {

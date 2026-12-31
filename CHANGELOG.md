@@ -3,6 +3,43 @@
 > 版本口径：**返航录V4.2**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.2 · 新玩家默认：WASD 操控 + 敌我 AI 均低难度，APK/EXE 重打包] — 2026-12-31
+
+- **本批改动**：
+  1. **默认设置（`js/main.js`、`index.html`、`js/ai/bot-base.js`、`js/ui/lobby-walk.js`、`js/ui/home.js`）**：`DEFAULTS` 改为 `controlMode: 'wasd'`、`enemyAiDiff: 'low'`、`allyAiDiff: 'low'`；`normAiDiff` / `normAiDiffKey` 的缺省回退由 `medium` 改为 `low`，AI 读取设置与大厅 NPC 对话兜底同步；首页与设置面板的 AI 难度默认选中「低」、操作系统默认选中「WASD」。
+  2. **旧设置一次性迁移（`js/main.js`）**：新增 `sk.settings.rev=2` 标记；升级后首次进入时，未设置或仍为旧默认（`click` / `medium`）的项迁移到新默认（`wasd` / `low`），显式选过 `high` 的难度保持不动；迁移后写回 `sk.settings.v1`，之后玩家自选偏好正常持久化。
+  3. **安卓版本号（`android/AndroidManifest.xml`、`android/build.cmd`）**：versionCode `7 → 8`，versionName `4.1.0 → 4.2.0`；`tools/build-apk-assets.cjs` 重新同步 `android/assets/www`，重打包 `android/ReturnLog.apk` 与 `windows/ReturnLog.exe`。
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run t3:check`：PASS 8 / WARN 4（既有 WARN）/ FAIL 0；`npm run smoke:modes`：PASS 59 / FAIL 0；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 83 通过 / 0 失败；smoke:modes PASS）。
+  - 无头浏览器实测：全新存档 `SKSettings.get()` = `{ controlMode: 'wasd', enemyAiDiff: 'low', allyAiDiff: 'low' }`，首页与设置面板均选中「低」、`set-control-mode=wasd`；旧存档 `click/medium` 首次进入迁移为 `wasd/low`，显式 `high` 保留；玩家改为「中」后刷新仍为「中」。
+  - 打包：`aapt2 dump badging` 显示 versionCode 8 / versionName 4.2.0；APK 45.4 MB、EXE 45.4 MB。
+
+- **下一批立项依据**：默认值变更属于首次启动体验项，后续如调整 AI 三档数值或新增操控方案，需同步核对 `sk.settings.rev` 迁移分支与首页/设置面板两处默认选中。
+
+## [返航录V4.2 · 收尾：Map 2 厚墙封缝、凸出墙垛补齐、生态舱扩道与碰撞调试验证] — 2026-12-31
+
+- **本批改动**：
+  1. **连续碰撞支持墙半厚与多边形墙块（`js/engine/geo.js`）**：`_wallToEntry(w, mapHalfW)` 支持地图级 `M.wallHalfThick` 与对象单墙 `halfW`（`{a,b,halfW}` / `{x1,y1,x2,y2,halfW}` / `{poly}` 实体墙块，Map 1 未声明时半厚恒为 0、行为不变）；`_moveBlocked` / `pushOutStatic` 按 `effW = r + WALL_MARGIN + (e.halfW || 0)` 判定，空间分桶按 `halfW` 外扩并以 `maxWallHalfW` 扩大检索 pad；LOS 预构建表兼容对象墙并把 `poly` 墙块纳入 `_losWallsHit`；`mode-utils / respawn / throwables / control / demolition / game / render / lobby-walk` 的墙体遍历统一跳过或处理非数组墙块，杜绝运行时类型错误。
+  2. **Map 2 厚墙封缝与门洞保护（`js/data/maps/map2.js`）**：`map2Def` 声明 `wallHalfThick: 0.85`；自动生成墙体时门洞两侧墙端沿墙向回缩 0.60 格（`br_med` 因紧邻军械库竖墙拐角回缩 1.05 格），16 处门洞净宽全部保持 ≥2.2 格；新增 7 块 `{poly}` 实体墙块：中央大厅四角弧形控制台背面 L 形封缝 ×4、食堂西侧 L 型卡座背面封缝 ×2（避开 `br_tr` 门洞）、军械库左上角 L 形凸出墙垛 ×1；同步重排 6 处热点开局双生点与 `engine` 热点 A 点、调整 map2 大厅陈骁/苏岚落位坐标，全部满足可站立与对称约束。
+  3. **生态舱右上角扩道（`js/data/maps/map2.js`）**：`ecosys_shrub` 中段弧形灌木带右端顶点 31.1→30.5，`ecosys_tank` 东北双联培养罐左端顶点 31.5→31.8，净通道由 0.40 格扩至 1.30 格。
+  4. **碰撞线框调试验证（`js/view/render.js`）**：`drawCollisionDebug` 按每条墙自身 `halfW`（缺省 `M.wallHalfThick`）以 `2*(AGENT_R+WALL_MARGIN+halfW)` 绘制青色阻挡带，并绘制 `{poly}` 墙块填充轮廓；局内底图离屏缓存键补入 `hullBg.src`。
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run t3:check`：PASS 8 / WARN 4（既有 WARN）/ 0 FAIL；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 83 通过 / 0 失败；smoke:modes PASS）；`npm run smoke:modes`：PASS 59 / FAIL 0，零 pageerror / 零 console.error。
+  - 几何实测：生态舱右上角 `(31.15, 13.5)` 连续可通行；食堂西侧卡座背面、生态舱左上花槽背面、中央大厅四斜台背面、医疗间南墙病床背面、仓库北墙货箱背面抽样点全部 `canStand === false`；11 舱室全连通，热点开局双生点/复活区/包点/VIP 起点与伏击点/大厅 NPC 与垂梯坐标全部 `canStand === true`；16 处门洞净通宽均 ≥2.2 格；Map 1 未声明 `wallHalfThick`、连通性与既有冒烟零回归；`_t.setCollisionDebug(true)` 在 map2 实战帧零报错。
+  - 背景复核：map1 大厅/局内绘制 `space-bg.webp`，map2 绘制 `space-bg-map2.webp`；缺失 `space-bg-map2.webp` 时回退默认远景且零 pageerror（沿用上一批实测）。
+- **下一批立项依据**：`assets/MANIFEST.json` 仍未登记新增的 `space-bg-map2.webp`，待资产盘点批次统一登记后复跑 `npm run guard`；桥厅/食堂封缝墙块如后续底图重绘需同步复核坐标。
+
+## [返航录V4.2 · 收尾：Map 2 近景背景接入与爆破/热点展示文案修正] — 2026-12-31
+
+- **本批改动**：
+  1. **Map 2 下层近景背景（`assets/scene/v4/space-bg-map2.webp`、`js/data/maps/map2.js`、`js/data/maps/map1.js`、`js/engine/hull-bg.js`、`js/view/render-world-bg.js`、`js/ui/lobby-walk.js`）**：map2 声明 `hullBg` 真源（`space-bg-map2.webp` / `scaleMul 1.18` / `parallax 1.15` / `maxShiftRatio 0.065`），map1 显式使用默认远景（`space-bg.webp` / `1.10` / `0.95` / `0.048`）；`SKHullBg` 升级为按 `src` 键控的图片缓存表（保留 `SRC` 与 `SKHullBg.SRC` 兼容），`drawBackground` 新增 `src / scaleMul / parallax / maxShiftRatio` 参数，目标图未就绪或 `onerror` 时无缝回退默认远景 `space-bg.webp` 并保持实体底色，零黑屏零脚本异常；局内 `render-world-bg.js` 与大厅 `lobby-walk.js` 均从当前地图 `hullBg` 透传，局内离屏底图缓存键补充 `hullBg.src`。
+  2. **爆破/热点展示文案（`js/modes/demolition.js`、`js/modes/control.js`）**：回合结算横幅、HUD 标题、比分板与热点状态条中的「蓝 / 红」全部改为「建制军 / 反叛军」，内部字段 `blue/red/human/alien` 与 `window.SKV3._t` 钩子保持不变。
+  3. **林默台词润色（`js/data/lobby-story.js`）**：`NPCS.social.lines[1]` 去掉直接念模式名的说明书式表述，改为角色口吻并保留「上层舰岛十五个活人、有人已被身体改造替换、推进维修/搜证/开会投票」核心信息。
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run t3:check`：PASS 8 / WARN 4（既有 WARN）/ 0 FAIL；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 83 通过 / 0 失败；smoke:modes PASS）；`npm run smoke:modes`：PASS 59 / FAIL 0，零 pageerror / 零 console.error。
+  - 背景接线实测：大厅与局内在 map2 均实际绘制 `space-bg-map2.webp`（大厅加载期间先以 `space-bg.webp` 兜底再切换），切回 map1 恢复 `space-bg.webp`；临时移除 `space-bg-map2.webp` 后仍以 `space-bg.webp` 正常绘制，零 pageerror。
+- **下一批立项依据**：`assets/MANIFEST.json` 尚未登记新增的 `space-bg-map2.webp`，后续资产盘点批次统一登记后可复跑 `npm run guard`。
+
 ## [返航录V4.2 · 双战区大厅架构、Map 1/Map 2 模式硬切割与双危机世界观对齐] — 2026-12-31
 
 - **本批改动**：
@@ -14,7 +51,7 @@
   6. **测试适配**：`tests/ui-e2e-audit.cjs` 改为 `deck2/deck1` 双战区遍历，新增模式卡唯一绑定、战区切图、置灰扩展点击拦截、1080p CTA 无滚屏、bio 双层锁图、垂梯切层 4/3 NPC 与零报错等断言；`tests/smoke-modes.cjs` 的 control 审计改为按当前地图 `modeAnchors.control` 合并读取，并同步战力对称标签。
 
 - **读数变化**（2026-12-31 · 实跑）：
-  - `npm run t3:check`：PASS 8 / 4 WARN（C5、C7a、C7b、C10 为既有 WARN）/ 0 FAIL；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 82 通过 / 0 失败；smoke:modes PASS）；`npm run smoke:modes`（默认 2 局 × control/escort）：PASS 59 / FAIL 0，零 pageerror / 零 console.error。
+  - `npm run t3:check`：PASS 8 / 4 WARN（C5、C7a、C7b、C10 为既有 WARN）/ 0 FAIL；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 83 通过 / 0 失败；smoke:modes PASS）；`npm run smoke:modes`（默认 2 局 × control/escort）：PASS 59 / FAIL 0，零 pageerror / 零 console.error。
   - 双战区自动化实测：顶栏仅 2 个战区 Tab 且默认 deck2→map2；8 张可玩模式卡（含 deck1/deck2 两张 bio）均锁定正确地图并成功进局（control/demolition/brawl/escort/bio@map2 与 trio/classic/bio@map1）；点击 expedition / online 置灰条后选中态与地图不变且不进局；1080p 配置台右栏无滚动、`立即出击` 完整可见（56px 实心琥珀金）；切层 map1 4 NPC / map2 3 NPC（林默铭牌隐藏且不可对话），零控制台报错。
 
 - **下一批立项依据**：`map2` 热点争夺锚点已按新的双战区矩阵完成几何收口，后续如需增删热点池应继续同时跑 `smoke:modes` 的优劣活夹角与开局铺开门禁；`docs/` 下仍有旧入口描述引用三类玩法名词，可在下一批文档整理中统一为双战区口径。
