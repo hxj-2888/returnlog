@@ -1,11 +1,11 @@
 /* =============================================================
  * SKModes · 护送博士模式（Escort VIP）
  * -------------------------------------------------------------
- * 职责：11 名护卫方（10 护卫 + 博士 4000 HP，方案 B：ADS 主动防御脉冲拦截 4.5 格手雷 + 3 发 25 伤定向点射，
+ * 职责：11 名护卫方（10 护卫 + 博士 3000 HP，方案 B：ADS 主动防御脉冲拦截 4.5 格手雷 + 3 发 25 伤定向点射，
  *       受击减速每次受击刷新 3 秒时长、-10%/层、最多 3 层，连续 3 秒未受击才清零）沿全船环线巡检 9 舱（中央会议室→仓库→监控室→军械库→
  *       医疗间→气闸→引擎→生态舱→配电室→中央会议室，全 11 舱）；医疗间停留 10s（前5s +100/s，后5s +200/s，
  *       共 +1500）并挂载 200 等效治疗护盾（打穿即停治）；激活军械库保安机器人；4 名伏击方自带手雷
- *       （开局 1 颗、每 5 秒恢复 1 颗、上限 2 颗，无出刀）25s 管道冷却 + 每名伏击手 1 次破坏电源断电。
+ *       （开局 1 颗、每 4 秒恢复 1 颗、上限 2 颗，1 颗即可投掷；爆炸附带击退与 50% 减速 2s，无出刀）25s 管道冷却 + 每名伏击手 1 次破坏电源断电。
  *       接入步枪系统（主副武器 / 弹匣换弹 / 动态散布 / ADS / CREW_RIFLE_4DIR），彻底解耦积分商店。
  * 数值真源：SKSanity.MODES_EXT.escort（js/ai/sanity.js）
  * 依赖：window.SKModes（js/modes/registry.js）、SKSanity、SKGeo、SKWeaponEcon
@@ -598,13 +598,15 @@
       global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
     }
     a._nadeCharge = null;
+    a._escNadeSlowT = 0;
+    a._knockT = 0; a._knockVx = 0; a._knockVy = 0;
     a._reserveRegenT = a.alien
-      ? (cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0)
+      ? (cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 2.0)
       : (cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0);
     const gHp = cfg.guardHp != null ? cfg.guardHp : 100;
     const aHp = cfg.ambushHp != null ? cfg.ambushHp : 100;
     const ambNadeStart = cfg.ambushNadeStart != null ? cfg.ambushNadeStart : 1;
-    const ambNadeRegen = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 5.0;
+    const ambNadeRegen = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 4.0;
     if (!a.alien) {
       a._extHp = gHp;
       a._extHpMax = gHp;
@@ -622,7 +624,7 @@
       a._extHp = aHp;
       a._extHpMax = aHp;
       a._extShield = 0;
-      /* 伏击方取消出刀：knife 恒为 0，改用自带手雷（每 5 秒恢复 1 颗，上限 2 颗） */
+      /* 伏击方取消出刀：knife 恒为 0，改用自带手雷（每 4 秒恢复 1 颗，上限 2 颗；1 颗即可投掷） */
       a.knife = 0;
       a.knifeCD = 0;
       a.medkit = 0;
@@ -723,6 +725,10 @@
   function tickEscortThrowables(ctx, st, dt) {
     const G = ctx.G;
     if (!st) return;
+    const cfg = getCfg(ctx);
+    const nadeKnockDist = cfg.nadeKnockDist != null ? cfg.nadeKnockDist : 1.2;
+    const nadeKnockDur = cfg.nadeKnockDur != null ? cfg.nadeKnockDur : 0.22;
+    const nadeSlowSec = cfg.nadeSlowSec != null ? cfg.nadeSlowSec : 2.0;
     st.nadeBlasts = st.nadeBlasts || [];
     for (let bi = st.nadeBlasts.length - 1; bi >= 0; bi--) {
       st.nadeBlasts[bi].t -= dt;
@@ -792,6 +798,9 @@
 
           const dmg = nadeDmgAt(dist);
           const hitAng = Math.atan2(tg.y - tyB, tg.x - txB);
+          /* V4.3.1（仅 Map 2 护送）：手雷命中附加 50% 减速与击退（护盾吸收也生效） */
+          tg._escNadeSlowT = Math.max(tg._escNadeSlowT || 0, nadeSlowSec);
+          if (ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
 
           /* 治疗 200 护盾吸收：青色护盾伤害浮动数字 + 护盾受击反馈（不再静默吸收） */
           if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
@@ -813,8 +822,7 @@
           const hpMaxT = tg._extHpMax || 100;
           const hRes = global.SKSanity.hpDamage(tg._extHp == null ? hpMaxT : tg._extHp, dmg, hpMaxT);
           tg._extHp = hRes.hp;
-          /* 受击减速：博士本体实际扣血才触发（护盾完全吸收不触发） */
-          if (tg._isVip && hRes.dealt > 0) noteVipHitSlow(G, tg);
+          /* 手雷的 50% 减速由 _escNadeSlowT 统一承载（不再叠加受击层数减速，保持雷伤减速精确 50%） */
 
           /* 计分与子弹统一：走 scoreDmgFor 分段计分，不再硬编码 /25 */
           const pts = (ownerA && ctx.scoreDmgFor) ? ctx.scoreDmgFor(ownerA, tg, hRes.dealt) : Math.max(1, Math.round(hRes.dealt / 25));
@@ -828,6 +836,8 @@
           } else if (ctx.pushDmgPopup) {
             ctx.pushDmgPopup(tg, hRes.dealt, { color: '#FF7B72' });
           }
+          /* triggerHitFeedback 会写入较小常规击退，这里覆盖为手雷专用击退 */
+          if (ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
           if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.55, dur: 0.55 });
 
           /* 受害者本人（玩家被敌方手雷炸中）的即时提示 */
@@ -1304,6 +1314,8 @@
         clearAgentAction(agents[i]);
         agents[i]._isVip = false;
         agents[i].mates = {};
+        agents[i]._escNadeSlowT = 0;
+        agents[i]._knockT = 0; agents[i]._knockVx = 0; agents[i]._knockVy = 0;
       }
 
       const ambushSet = new Set();
@@ -1346,7 +1358,7 @@
 
       if (vip) {
         vip._isVip = true;
-        vip._extHp = cfg.vipHp != null ? cfg.vipHp : 4000;
+        vip._extHp = cfg.vipHp != null ? cfg.vipHp : 3000;
         vip._extHpMax = vip._extHp;
         /* 方案 B：ADS 主动防御拦截冷却 + 定向点射；受击叠加减速（单轮最多 3 秒） */
         vip._vipAdsCD = 0;
@@ -1380,9 +1392,9 @@
       const gHp = cfg.guardHp != null ? cfg.guardHp : 100;
       const aHp = cfg.ambushHp != null ? cfg.ambushHp : 100;
       const ambNadeStart = cfg.ambushNadeStart != null ? cfg.ambushNadeStart : 1;
-      const ambNadeRegen = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 5.0;
+      const ambNadeRegen = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 4.0;
       const resRegenSecG = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
-      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
+      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 2.0;
 
       /* 护卫散开以博士实际所在舱室为准（startPoint 可能落在 startRoom 之外的舱室，如 Map 2 配电室），
          否则所有环绕点都会被 pointInRoom(startRoom) 过滤后回退到同一坐标造成叠点 */
@@ -1553,7 +1565,7 @@
       if (!G.simMode && ctx.banner) {
         const medNm = roomLabel(ctx, 'med');
         const armNm = roomLabel(ctx, 'armory');
-        const vipHpShown = cfg.vipHp != null ? cfg.vipHp : 4000;
+        const vipHpShown = cfg.vipHp != null ? cfg.vipHp : 3000;
         const healTotal = cfg.medHealSec != null ? cfg.medHealSec : 10;
         const healP1 = cfg.medHealPhase1Sec != null ? cfg.medHealPhase1Sec : 5;
         const healP1Rate = cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 100;
@@ -1563,7 +1575,7 @@
         const adsShots = cfg.vipAdsCounterShots != null ? cfg.vipAdsCounterShots : 3;
         const adsDmg = cfg.vipAdsCounterDmg != null ? cfg.vipAdsCounterDmg : 25;
         const nadeMaxShown = cfg.ambushNadeMax != null ? cfg.ambushNadeMax : 2;
-        const nadeRegenShown = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 5;
+        const nadeRegenShown = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 4;
         if (!G.spectMode && G.me && G.me.alien) {
           ctx.banner('护送博士 · 伏击方（4v11）：[1/2] 步枪/手枪 · [3/G] 手雷（每 ' + nadeRegenShown + 's 恢复 1 颗，上限 ' + nadeMaxShown + '）· 管道独立 25s 冷却、每人 1 次 [E] 破坏电源（熄灯 20s）；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 ADS 拦截 ' + adsR + ' 格手雷并还击 ' + adsShots + ' 发 ' + adsDmg + ' 伤点射！', 5.2);
         } else {
@@ -1590,10 +1602,11 @@
       const resMax = rCfg.reserveMax || 80;
       /* 护送无商店备弹续航：备弹未满上限时，沿用 bulletRegenSec / ambushBulletRegenSec 周期每 5 秒 +5 发步枪备弹 */
       const resRegenSecG = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
-      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 5.0;
+      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 2.0;
       const resRegenAmt = cfg.rifleReserveRegenAmt != null ? cfg.rifleReserveRegenAmt : 5;
+      const resRegenAmtA = cfg.ambushReserveRegenAmt != null ? cfg.ambushReserveRegenAmt : 10;
       const ambNadeMax = cfg.ambushNadeMax != null ? cfg.ambushNadeMax : 2;
-      const ambNadeRegen = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 5.0;
+      const ambNadeRegen = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 4.0;
 
       if (G.me && G.me._nadeCharge && G.me.alive && !G.me.downed && !G.me.detained) {
         G.me._nadeCharge.t = Math.min(1.2, (G.me._nadeCharge.t || 0) + dt);
@@ -1617,10 +1630,11 @@
         }
 
         const resRegenSec = a.alien ? resRegenSecA : resRegenSecG;
+        const resRegenGain = a.alien ? resRegenAmtA : resRegenAmt;
         if ((a._rifleReserve | 0) < resMax) {
           a._reserveRegenT = (a._reserveRegenT != null ? a._reserveRegenT : resRegenSec) - dt;
           if (a._reserveRegenT <= 0) {
-            a._rifleReserve = Math.min(resMax, (a._rifleReserve | 0) + resRegenAmt);
+            a._rifleReserve = Math.min(resMax, (a._rifleReserve | 0) + resRegenGain);
             a._reserveRegenT = resRegenSec;
             if ((a._rifleMag | 0) <= 0 && (a._rifleReloadT || 0) <= 0 && econ && typeof econ.startReload === 'function') {
               econ.startReload(G, a);
@@ -1940,7 +1954,7 @@
             const p1Rate = cfg.medHealPhase1Rate != null ? cfg.medHealPhase1Rate : 100;
             const p2Rate = cfg.medHealPhase2Rate != null ? cfg.medHealPhase2Rate : 200;
             const tickSec = cfg.medHealTickSec != null ? cfg.medHealTickSec : 0.2;
-            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 4000);
+            const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 3000);
 
             const prevEl = st.medHealElapsed || 0;
             const nextEl = Math.min(totalHealSec, prevEl + dt);
@@ -2013,7 +2027,7 @@
                 vip.path = (p && p.length) ? p : [[cur[0], cur[1]]];
               }
               st.vipMoving = true;
-              const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.75) * 0.72;
+              const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.625) * 0.72;
               ctx.stepMove(vip, dt, spd);
             } else {
               st.vipMoving = false;
@@ -2042,7 +2056,7 @@
               const p = calcPath(ctx, vip.x, vip.y, wp.x, wp.y);
               vip.path = (p && p.length) ? p : [[wp.x, wp.y]];
             }
-            const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.75);
+            const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.625);
             if (ctx.stepMove) ctx.stepMove(vip, dt, spd);
           } else {
             st.vipMoving = false;
@@ -2061,7 +2075,7 @@
                 vip.path = null;
               }
             } else if (dWp <= 2.2) {
-              const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 4000);
+              const fullHp = vip._extHpMax || (cfg.vipHp != null ? cfg.vipHp : 3000);
               const medHealSec = cfg.medHealSec != null ? cfg.medHealSec : 10;
               if (wp.rid === 'med' && !st.medHealDone && !G.medbotDead && (vip._extHp | 0) < fullHp) {
                 st.medHealing = true;
@@ -2728,7 +2742,7 @@
       const st = G && G.modeState;
       const cfg = getCfg(ctx);
       const vip = getVip(G);
-      const hpMax = vip ? Math.max(1, vip._extHpMax || cfg.vipHp || 4000) : (cfg.vipHp || 4000);
+      const hpMax = vip ? Math.max(1, vip._extHpMax || cfg.vipHp || 3000) : (cfg.vipHp || 3000);
       const hp = vip ? Math.max(0, vip._extHp | 0) : 0;
       const progPct = Math.round(((st && st.vipProg) || 0) * 100);
       const tLeft = st ? Math.max(0, Math.ceil(st.timeLeft || 0)) : 0;
@@ -3158,7 +3172,7 @@
           if (canShow) {
             const vx = SX(vrx);
             const vy = SY(vry) - 1.75 * VIEW.s;
-            const hpMax = Math.max(1, Math.round(vip._extHpMax || cfg.vipHp || 4000));
+            const hpMax = Math.max(1, Math.round(vip._extHpMax || cfg.vipHp || 3000));
             const hpCur = (global.SKSanity && global.SKSanity.hpClamp)
               ? global.SKSanity.hpClamp(vip._extHp == null ? hpMax : vip._extHp, hpMax)
               : Math.max(0, Math.min(hpMax, Math.round(vip._extHp || 0)));
@@ -3292,7 +3306,7 @@
 
         // 护送模式顶部状态横条（提示博士血量、巡检进度、推进状态与人数对比）
         if (!G.simMode && typeof innerWidth === 'number') {
-          const hpMax = vip ? Math.max(1, (vip._extHpMax | 0) || (cfg.vipHp || 4000)) : (cfg.vipHp || 4000);
+          const hpMax = vip ? Math.max(1, (vip._extHpMax | 0) || (cfg.vipHp || 3000)) : (cfg.vipHp || 3000);
           const hpCur = (vip && vip.alive && !vip.downed) ? Math.max(0, vip._extHp | 0) : 0;
           const pct = Math.round((st.vipProg || 0) * 100);
           const inspecting = (st.inspectT || 0) > 0;

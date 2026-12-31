@@ -1802,6 +1802,8 @@
       if(!escortNoBoost&&a&&a.pipeRushT>0)sp*=(SKSanity.PIPE.burstMul||1.4);
       if(G&&G.extMode==='escort'&&a){
         if(!a.alien&&!a._isVip&&a._inVipAura)sp*=1.1;
+        /* V4.3.1（仅 Map 2 护送）：手雷命中附加 50% 减速（配置真源 nadeSlowMul） */
+        if((a._escNadeSlowT||0)>0)sp*=((SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.nadeSlowMul!=null)?SKSanity.MODES_EXT.escort.nadeSlowMul:0.5);
         /* 受击减速（方案 B · 每次受击刷新 3s 时长并叠层）：1 层 0.9× / 2 层 0.8× / 3 层封顶 0.7×；旧出刀 50% 减速已彻底移除 */
         if(a._isVip&&(a._vipSlowT||0)>0&&(a._vipSlowStacks|0)>0){
           const _slCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
@@ -3423,6 +3425,7 @@
         if(a.rushT>0)a.rushT=Math.max(0,a.rushT-dt);
         if(a.pipeRushT>0)a.pipeRushT=Math.max(0,a.pipeRushT-dt);
         if(a.stunT>0)a.stunT=Math.max(0,a.stunT-dt);
+        if((a._escNadeSlowT||0)>0)a._escNadeSlowT=Math.max(0,a._escNadeSlowT-dt);
         /* 钻管道冷却：玩家与 AI 同一个计时（以前只有 AI 那条路递减，玩家根本不进这里） */
         if(a._pipeCD>0)a._pipeCD=Math.max(0,a._pipeCD-dt);
         /* 物理受击击退脉冲（玩家与 AI 完全同源，走 stepped collision 绝不穿墙） */
@@ -4100,7 +4103,7 @@
         let vip=null;
         for(let i=0;i<G.agents.length;i++)if(G.agents[i]&&G.agents[i]._isVip){vip=G.agents[i];break;}
         const hp=vip?Math.max(0,vip._extHp|0):0;
-        const hpMax=vip?Math.max(1,vip._extHpMax||4000):4000;
+        const hpMax=vip?Math.max(1,vip._extHpMax||3000):3000;
         heroEl.innerHTML='<span class="end-sc-kpi end-sc-gold">巡检 '+Math.round((st.vipProg||0)*100)+'%</span>'+
           '<span class="end-sc-sep">·</span><span class="end-sc-kpi">博士 '+hp+'/'+hpMax+'</span>';
       }else if(G.bioMode){
@@ -4589,7 +4592,7 @@
         let vip = null;
         for (let i = 0; i < G.agents.length; i++) if (G.agents[i] && G.agents[i]._isVip) { vip = G.agents[i]; break; }
         const hp = vip ? Math.max(0, vip._extHp | 0) : 0;
-        const hpMax = vip ? Math.max(1, vip._extHpMax || c0.vipHp || 4000) : (c0.vipHp || 4000);
+        const hpMax = vip ? Math.max(1, vip._extHpMax || c0.vipHp || 3000) : (c0.vipHp || 3000);
         return base + ' · 博士 ' + hp + '/' + hpMax + ' · 巡检 ' + Math.round((st.vipProg || 0) * 100) + '%';
       }
       if (G.extMode === 'extract') {

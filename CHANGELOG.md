@@ -1,7 +1,18 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.3**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.3.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.3.1 · 护送平衡二轮：博士 3000 血 / 2.5 格每秒、伏击手强化与手雷击退减速（仅 Map 2）] — 2026-12-31
+
+- **本批改动**：
+  1. **博士数值（`js/ai/sanity.js`、`js/modes/escort.js`、`js/game.js`、`js/ui/home.js` 等）**：`MODES_EXT.escort.vipHp` 由 `4000` 下调至 `3000`；`vipSpeedMul` 由 `0.75` 下调至 `0.625`（基础 4.0 × 0.625 = **2.5 格/秒**），全部兜底/简介/README 同步为 3000 与 2.5 格/秒口径。
+  2. **伏击手强化（`js/ai/sanity.js`、`js/modes/escort.js`、`js/engine/weapon-economy.js`）**：`ambushBulletRegenSec` 由 5s 缩短为 **2s**、新增 `ambushReserveRegenAmt: 10`（护卫仍为每 5s +5）；`ambushReloadSec: 0.85` 经 `getRifleSpec` 仅对 `escort` 伏击手生效（护卫仍 1.6s）。
+  3. **版本升级（`js/config/version.js`、`package.json`、`index.html`、`README.md`、`AGENTS.md`、`android/`）**：升至 `返航录V4.3.1` / `4.3.1`，Android `versionCode 10` / `versionName 4.3.1`。
+  4. **手雷逻辑与效果（`js/modes/escort.js`、`js/view/hud.js`）**：`ambushNadeRegenSec` 确定为 **4s**（回退此前的 2s 调整，恢复节奏保持 4 秒/颗）；HUD 槽位改为 `cG > 0` 即 `ready`、仅 0 颗时显示恢复倒计时（不再要求攒到 2 颗才亮起）；手雷爆炸命中护卫/博士时写入 `_escNadeSlowT = 2.0s` 并以 `applyKnockback(tg, hitAng, 1.2, 0.22)` 击退；`game.js` 的 `moveSpeed` 对 escort 慢速单位乘以 `nadeSlowMul = 0.5`，爆炸不再叠加博士受击层数减速，保持雷伤减速精确 **50%**；`ambushNadeMax` 上限 2 保持，1 颗即可投掷。
+- **读数变化**（2026-12-31 · 实跑）：
+  - 无头浏览器实测：Map 2 `vipHp=3000 / vipHpMax=3000`；200ms 采样博士推进移速约 2.59 格/秒（配置 4.0 × 0.625 = 2.5）；伏击手手雷为 1 颗时 HUD 槽位 `tac-slot ready`、按 G 可立即投出（1→0），4s 后回复到 1；伏击手 `getRifleSpec().reloadSec = 0.85`（护卫 1.6）、备弹 0→10 且 0.85s 完成换弹；手雷命中护卫后 `slowT=1.8`、`hp 100→32`、目标被击退且 `_knockV` 有效；零 pageerror。
+- **下一批立项依据**：本轮仅调 Map 2 护送（`escort` 当前仅绑定 Map 2），未改动 `control` / `demolition` 的手雷与武器经济；后续如回调伏击手强度，优先调整 `ambushReloadSec`、`ambushReserveRegenAmt` 与 `nadeSlowSec` 三项，不改结构。
 
 ## [返航录V4.3 · 护送 VIP 全 11 舱单圈、博士 3.0 格/秒与护航光环加分] — 2026-12-31
 

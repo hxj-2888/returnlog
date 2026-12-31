@@ -101,10 +101,18 @@
     if (G && G.bioMode && a && !a.alien && a._bioUpg) {
       bioDmgBonus = (a._bioUpg.dmg | 0) * cfg.bio.upgDmg;
     }
+    /* V4.3.1（仅 Map 2 护送）：伏击手换弹速度加快（SKSanity.MODES_EXT.escort.ambushReloadSec） */
+    var reloadSec = cfg.rifle.reloadSec;
+    if (G && G.extMode === 'escort' && a && a.alien) {
+      var ec = (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT.escort) || {};
+      if (ec.ambushReloadSec != null && isFinite(ec.ambushReloadSec) && ec.ambushReloadSec > 0) {
+        reloadSec = ec.ambushReloadSec;
+      }
+    }
     return {
       magMax: cfg.rifle.magMax,
       dmg: cfg.rifle.dmg + bioDmgBonus,
-      reloadSec: cfg.rifle.reloadSec,
+      reloadSec: reloadSec,
       fireInterval: cfg.rifle.fireInterval,
       infiniteReserve: false,
     };

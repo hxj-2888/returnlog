@@ -1812,12 +1812,12 @@
     },
     escort: {
       durSec: 240,
-      vipHp: 4000,               /* 博士连续血（2026-12-28 由 3000 提升至 4000） */
+      vipHp: 3000,               /* V4.3.1（仅 Map 2 护送）：博士连续血由 4000 下调至 3000 */
       vipKnifeDmg: 50,
       vipBulletDmg: 50,          /* 伏击手子弹对博士伤害（50 枪倒，与旧完全等比） */
       bulletDmg: 50,             /* 护卫/伏击枪伤 50（2 枪倒） */
       knifeDmg: 50,              /* 伏击近战刀伤 50（2 刀倒） */
-      vipSpeedMul: 0.75,         /* 博士移速倍率：基础 4.0 格/秒 × 0.75 = 3.0 格/秒（V4.3：Map 2 紧凑甲板压制推进节奏） */
+      vipSpeedMul: 0.625,        /* V4.3.1（仅 Map 2 护送）：基础 4.0 格/秒 × 0.625 = 2.5 格/秒 */
       vipAuraRadius: 4.5,        /* 博士护佑光环半径（格） */
       auraScoreR: 4.5,           /* 护航光环加分半径：复用博士光环 4.5 格 */
       auraScoreRate: 1,          /* 护卫在光环内每秒累计的护航分（浮点累加满 1 进 1） */
@@ -1838,15 +1838,22 @@
       guardHp: 100,
       ambushRespawnSec: 5.5,
       guardRespawnSec: 5.5,
-      /* 伏击方自带手雷（复用 control 手雷资产与投掷/爆炸逻辑）：开局/复活 1 颗，每 5 秒恢复 1 颗，上限 2 颗 */
+      /* 伏击方自带手雷（复用 control 手雷资产与投掷/爆炸逻辑）：开局/复活 1 颗，每 4 秒恢复 1 颗，上限 2 颗，1 颗即可投掷 */
       ambushNadeStart: 1,
       ambushNadeMax: 2,
-      ambushNadeRegenSec: 5.0,
+      ambushNadeRegenSec: 4.0,   /* V4.3.1：手雷恢复时间确定为 4s；有 1 颗即可投掷，无需等 2 颗 */
+      /* V4.3.1（仅 Map 2 护送）：护送手雷命中附加击退与 50% 减速 */
+      nadeKnockDist: 1.2,
+      nadeKnockDur: 0.22,
+      nadeSlowMul: 0.5,
+      nadeSlowSec: 2.0,
       /* 护送模式无商店：备弹未满上限时，沿用 bulletRegenSec / ambushBulletRegenSec 周期每 5 秒 +5 发步枪备弹 */
       rifleReserveRegenAmt: 5,
       ambushPipeCD: 25.0,
       ambushBulletMax: 2,
-      ambushBulletRegenSec: 5.0,
+      ambushBulletRegenSec: 2.0, /* V4.3.1：伏击手备弹回复由 5s 加快到 2s */
+      ambushReserveRegenAmt: 10, /* V4.3.1：伏击手每次回复 +10 发（护卫仍为 +5） */
+      ambushReloadSec: 0.85,     /* V4.3.1：伏击手换弹由 1.6s 缩短至 0.85s */
       ambushRegenSec: 3.0,       /* 伏击方呼吸回血脱战阈值：连续 3 秒未扣血即开始回复（原 5s） */
       ambushRegenAmt: 30,        /* 每次呼吸回血回复量：3s 脱战后 +30（再持续每 3s 一跳直至满血或再次扣血重置计时） */
       roomSabDurSec: 20,

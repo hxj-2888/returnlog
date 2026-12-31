@@ -568,15 +568,15 @@
       });
       if (isEscort) {
         if (me.alien) {
-          /* 伏击方：[3] 手雷（每 5 秒恢复 1 颗，上限 2；显示当前颗数 + 5s 恢复环形倒计时），不显示燃烧弹/烟雾弹/出刀 */
+          /* 伏击方：[3] 手雷（每 4 秒恢复 1 颗，上限 2；有 1 颗即可投掷，无需等第 2 颗；仅 0 颗时显示恢复环形倒计时） */
           const gMax = extCfg.ambushNadeMax != null ? extCfg.ambushNadeMax : 2;
-          const gRegen = Math.max(0.5, extCfg.ambushNadeRegenSec != null ? extCfg.ambushNadeRegenSec : 5);
-          const gCooling = cG < gMax;
-          const gCd = gCooling ? Math.max(0, me._nadeRegenT != null ? me._nadeRegenT : gRegen) : 0;
+          const gRegen = Math.max(0.5, extCfg.ambushNadeRegenSec != null ? extCfg.ambushNadeRegenSec : 4);
+          const gReady = cG > 0;
+          const gCd = gReady ? 0 : Math.max(0, me._nadeRegenT != null ? me._nadeRegenT : gRegen);
           slots.push({
             id: 'throw_grenade', key: '3', label: '手雷', icon: 'throwable', img: 'assets/grenade-sprite.webp',
             cd: gCd, cdMax: gRegen,
-            state: !aliveReady ? 'empty' : ((cG > 0 && !gCooling) ? 'ready' : 'cooling'),
+            state: !aliveReady ? 'empty' : (gReady ? 'ready' : 'cooling'),
             active: activeW === 3,
             count: String(cG)
           });
