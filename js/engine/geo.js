@@ -795,6 +795,80 @@
       }
       return res;
     }
+    /* ---------------- 房间主连通域（2026-12-31）：复活/落点防“可站立口袋” ----------------
+       掩体与厚墙会把舱室边角围成可站立却四面走不通的孤立小块（如生态舱花槽、引擎室反应堆侧沿）。
+       仅用 canStand 过滤仍会把角色/真人放进这些“边缘口袋”导致原地卡死。
+       这里按 0.2 格栅格对每个房间做静态连通域（_staticCanStand + 房间多边形），
+       只保留最大连通域作为合法复活/落点区；缓存随地图 rebuild 自动失效。 */
+    const MAIN_STEP = 0.2;
+    let _mainAreaOwner = null;
+    let _mainAreaCache = new Map();
+    function _mainAreaOf(room, r){
+      if(!room || !Array.isArray(room.poly) || room.poly.length < 3) return null;
+      if(_mainAreaOwner !== M){ _mainAreaOwner = M; _mainAreaCache = new Map(); }
+      const rad = (r != null && r > 0) ? r : AGENT_R;
+      const key = (room.id || '') + '|' + rad;
+      let a = _mainAreaCache.get(key);
+      if(a && a.room === room) return a;
+      const rect = room.rect;
+      if(!rect){ a = { room: room, ok: false }; _mainAreaCache.set(key, a); return a; }
+      const x0 = rect[0], y0 = rect[1];
+      const cols = Math.max(1, Math.floor(rect[2] / MAIN_STEP) + 1);
+      const rows = Math.max(1, Math.floor(rect[3] / MAIN_STEP) + 1);
+      const n = cols * rows;
+      const open = new Uint8Array(n);
+      for(let j = 0; j < rows; j++) for(let i = 0; i < cols; i++){
+        const x = x0 + i * MAIN_STEP, y = y0 + j * MAIN_STEP;
+        if(!_inRoom(x, y, room)) continue;
+        if(!_staticCanStand(x, y, rad)) continue;
+        open[j * cols + i] = 1;
+      }
+      const comp = new Int32Array(n).fill(-1);
+      const queue = new Int32Array(n);
+      let bestId = -1, bestCnt = 0, compCount = 0;
+      for(let s0 = 0; s0 < n; s0++){
+        if(!open[s0] || comp[s0] >= 0) continue;
+        const cid = compCount++;
+        let head = 0, tail = 0; queue[tail++] = s0; comp[s0] = cid; let cnt = 0;
+        while(head < tail){
+          const cur = queue[head++]; const ci = cur % cols, cj = (cur - ci) / cols; cnt++;
+          if(ci + 1 < cols){ const q = cur + 1; if(open[q] && comp[q] < 0){ comp[q] = cid; queue[tail++] = q; } }
+          if(ci - 1 >= 0){ const q = cur - 1; if(open[q] && comp[q] < 0){ comp[q] = cid; queue[tail++] = q; } }
+          if(cj + 1 < rows){ const q = cur + cols; if(open[q] && comp[q] < 0){ comp[q] = cid; queue[tail++] = q; } }
+          if(cj - 1 >= 0){ const q = cur - cols; if(open[q] && comp[q] < 0){ comp[q] = cid; queue[tail++] = q; } }
+        }
+        if(cnt > bestCnt){ bestCnt = cnt; bestId = cid; }
+      }
+      if(bestId < 0){ a = { room: room, ok: false }; _mainAreaCache.set(key, a); return a; }
+      const main = new Uint8Array(n);
+      let bx = 0, by = 0, bn = 0;
+      for(let k = 0; k < n; k++) if(comp[k] === bestId){ main[k] = 1; const ci = k % cols, cj = (k - ci) / cols; bx += x0 + ci * MAIN_STEP; by += y0 + cj * MAIN_STEP; bn++; }
+      const cx = bx / bn, cy = by / bn;
+      /* 锚点：主连通域内离质心最近的可站立格点（供所有选点兜底，保证永不回退到口袋） */
+      let ax = cx, ay = cy, ad = 1e18;
+      for(let k = 0; k < n; k++) if(main[k]){
+        const ci = k % cols, cj = (k - ci) / cols;
+        const px = x0 + ci * MAIN_STEP, py = y0 + cj * MAIN_STEP;
+        const d = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+        if(d < ad){ ad = d; ax = px; ay = py; }
+      }
+      a = { room: room, ok: true, x0: x0, y0: y0, cols: cols, rows: rows, step: MAIN_STEP, main: main, anchor: [ax, ay], mainCells: bn };
+      _mainAreaCache.set(key, a);
+      return a;
+    }
+    function inRoomMain(room, x, y, r){
+      if(!room) return true;
+      const a = _mainAreaOf(room, r);
+      if(!a || !a.ok) return true;
+      const i = Math.round((x - a.x0) / a.step), j = Math.round((y - a.y0) / a.step);
+      if(i < 0 || j < 0 || i >= a.cols || j >= a.rows) return false;
+      return a.main[j * a.cols + i] === 1;
+    }
+    function roomMainPoint(room, r){
+      const a = _mainAreaOf(room, r);
+      if(!a || !a.ok) return null;
+      return [a.anchor[0], a.anchor[1]];
+    }
     let ASTAR_N=0;   /* A* 调用计数：门禁 A10 用它盯"重排风暴"（每 0.2 秒一次是上限） */
     /* 零分配 A* 工作区（2026-12-20）：预分配定长缓冲区 + 世代戳（stamp），彻底消除每次寻路 403KB GC 与 O(N²) open 数组扫描 */
     var _corrGrid=null, _corrGridRef=null, _corrGridLen=-1, _corrGridSeed=-999;
@@ -824,6 +898,7 @@
       const nextM=mapData||(global.SKMaps&&typeof global.SKMaps.current==='function'&&global.SKMaps.current())||global.SKMapData;
       if(!nextM||!nextM.bounds)return false;
       M=nextM;
+      _mainAreaOwner=null; _mainAreaCache=new Map();
       CW=(M.scale&&M.scale.corridor_w)||3.2;
       const nextGW=Math.ceil(M.bounds.w/GS), nextGH=Math.ceil(M.bounds.h/GS);
       const nextN=nextGW*nextGH;
@@ -1091,6 +1166,7 @@
     coverMeta: coverMeta, coverBlocksMove: coverBlocksMove,
     coverBlocksSight: coverBlocksSight, coverBlocksBullet: coverBlocksBullet,
     rebuild: rebuild,
+    inRoomMain: inRoomMain, roomMainPoint: roomMainPoint,
     astarCalls: function () { return ASTAR_N; }, astarReset: function () { ASTAR_N = 0; },
     los: los, losWalls: losWalls, losSight: losSight, losBullet: losBullet
   };

@@ -429,6 +429,7 @@
       free: _geoFree, nearestFree: _geoNearestFree,
       pathClear: _geoPathClear, smoothPath: _geoSmoothPath, astar: _geoAstar,
       canStand: _geoCanStand, resolveMove: _geoResolveMove, pushOutStatic: _geoPushOutStatic,
+      inRoomMain: _geoInRoomMain, roomMainPoint: _geoRoomMainPoint,
       idx, segX, los: _geoLos, losWalls,
     } = global.SKGeo;
 
@@ -1429,18 +1430,25 @@
          幽灵游荡、避人反打点贴墙的老毛病。 */
       const x0=r.rect[0],y0=r.rect[1],w=r.rect[2],h=r.rect[3];
       const inset=Math.min(2.2,w/4,h/4);
-      for(let k=0;k<200;k++){
+      for(let k=0;k<240;k++){
         const x=x0+inset+Math.random()*Math.max(.2,w-inset*2);
         const y=y0+inset+Math.random()*Math.max(.2,h-inset*2);
-        if(free(x,y)&&inPoly(x,y,r.poly))return[x,y];
+        /* 复活/落点必须同时通过 point-free 与连续站立判定（0.32 半径），
+           彻底杜绝生成在掩体/墙体碰撞圈内导致无法移动 */
+        /* 2026-12-31：除可站立外还必须落在房间主连通域内，拒绝被掩体/墙体围死的边缘口袋 */
+        if(free(x,y)&&inPoly(x,y,r.poly)&&_geoCanStand(x,y,MOVE_R+0.02)&&_geoInRoomMain(r,x,y,MOVE_R+0.02))return[x,y];
       }
-      return nearestFree(x0+w/2,y0+h/2);
+      /* 兜底：主连通域锚点（确定可站立且四通八达）优先于 nearestFree */
+      const _mp=_geoRoomMainPoint(r,MOVE_R+0.02);
+      if(_mp)return[_mp[0],_mp[1]];
+      return nearestFree(x0+w/2,y0+h/2,MOVE_R+0.02);
     }
     function bridgeSpawnSpots(br,count){
       if(!br||count<=0)return[];
       const [rx,ry,rw,rh]=br.rect;
       const freeClear=(x,y,pad)=>{
         if(!inPoly(x,y,br.poly)||!free(x,y))return false;
+        if(!_geoInRoomMain(br,x,y,MOVE_R))return false;
         return !pad||(free(x-pad,y)&&free(x+pad,y)&&free(x,y-pad)&&free(x,y+pad));
       };
       const out=[];
@@ -2567,6 +2575,9 @@
           let dx=b.x-a.x, dy=b.y-a.y;
           let d=Math.hypot(dx,dy);
           if(d>=MIN_D)continue;
+          /* 2026-12-31 护送：双方 AI 都在沿路径排队通过窄道时不做横向分离推挤，
+             避免在仓库货架 0.8 格窄缝互相顶偏挤出可行走格、堵死门口（玩家不参与该豁免） */
+          if(G.extMode==='escort'&&a!==G.me&&b!==G.me&&a.path&&a.path.length&&b.path&&b.path.length)continue;
           /* 隔着关闭的门或墙体时绝不互相推挤，杜绝门口/墙角挤穿模 */
           if(doorBlockedSegment(a.x,a.y,b.x,b.y)||!losWalls(a.x,a.y,b.x,b.y))continue;
           if(d<1e-4){ dx=((i*7+j*13)%11-5)*0.01||0.01; dy=((i*11+j*5)%11-5)*0.01||0.01; d=Math.hypot(dx,dy); }
@@ -6273,7 +6284,7 @@
       return false;
     }
     /* 机器人受击：刀/枪都可摧毁；保安存活时会面向袭击者并尝试反制拘留 */
-    function damageBot(kind,attacker,cause){
+    function damageBot(kind,attacker,cause,dmgAsked){
       if(!G||G.over||!attacker||!attacker.alive||attacker.downed||attacker.detained)return false;
       if(kind!=='secbot'&&kind!=='medbot')return false;
       if(G.extMode==='escort'&&!attacker.alien)return false;
@@ -6299,7 +6310,14 @@
         }
       }
       const p=botPos(kind); if(!p)return false;
-      const hp=botHp(kind)-1;
+      /* V4.3.2（仅 Map 2 护送）：机器人血量 300，按实际伤害扣血（子弹/手雷 50，刀 50）；经典模式保持每次 1 点 */
+      let hpDec = 1;
+      if (G && G.extMode === 'escort') {
+        const _escCfg = (SKSanity.MODES_EXT && SKSanity.MODES_EXT.escort) || {};
+        if (dmgAsked != null && isFinite(dmgAsked) && dmgAsked > 0) hpDec = Math.round(dmgAsked);
+        else hpDec = _escCfg.bulletDmg != null ? _escCfg.bulletDmg : 50;
+      }
+      const hp=botHp(kind)-hpDec;
       G.botHp[kind]=Math.max(0,hp);
       G.pendingCrime=attacker.i;
       /* 出刀打机器人也留下「刀者红身」与挥砍动作，和打人一刀的表现对齐 */

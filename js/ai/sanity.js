@@ -1876,8 +1876,8 @@
       medHealPhase2Rate: 200,    /* 医疗间后 5s 每秒 +200 HP（+1000，总计 +1500，原 100 翻倍） */
       medHealSec: 10,
       medHealShieldHp: 200,      /* 治疗期间 200 HP 共享治疗护盾（替代旧 2s 无敌）：优先吸收对博士/医疗无人机的伤害，破盾即停治 */
-      medbotHp: 2,
-      secbotHp: 2,
+      medbotHp: 300,             /* V4.3.2（仅 Map 2 护送）：医疗无人机血量提升至 300（子弹 50 / 手雷按爆距伤害） */
+      secbotHp: 300,             /* V4.3.2（仅 Map 2 护送）：保安机器人血量提升至 300 */
       respawnSec: 5.5,
       bulletStart: 2,
       bulletMax: 2,
@@ -1988,6 +1988,11 @@
         prefRangeMin: 3.2,
         prefRangeMax: 6.8,
         preemptBotProb: 0.12,
+        /* 2026-12-31 防区姿态（博士抵达目标舱/巡检）：按威胁轴向在光环内分扇区站位，优先同舱掩体 */
+        defenseRadiusMin: 2.6,
+        defenseRadiusMax: 6.0,
+        defenseCoverR: 1.25,
+        defenseRefreshSec: 0.45,
       },
       ambush: {
         /* 步枪射程与点射：照明 13.5 / 暗室 8.5；3~5 发点射 + 0.55~0.75s 停顿 */
@@ -2028,6 +2033,15 @@
         guardSwitchDist: 4.5,     /* 护卫贴身威胁 <4.5 格优先还击护卫 */
         vipKeepFocusDist: 3.2,
         preemptBotProb: 0.10,
+        /* 2026-12-31 仓库机动堵截（wpIdx<=1）：不再站仓库正中，按侧翼/掩体/视线动态选点 */
+        whMinDist: 5.0,
+        whMaxDist: 9.4,
+        whIdealDist: 6.8,
+        whCenterAvoidR: 3.4,
+        whRefreshSec: 0.7,
+        whHoldSec: 2.8,
+        whWaitHoldSec: 1.6,
+        standRepositionSec: 2.6,
       },
     },
     control: {

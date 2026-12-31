@@ -1,7 +1,38 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.3.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.3.2**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.3.2 · 护送仓库阶段 AI 攻防重做：伏击机动堵截 + 护卫防区姿态（仅 Map 2）] — 2026-12-31
+
+- **本批改动**：
+  1. **伏击方仓库阶段机动堵截（`js/modes/escort.js`、`js/ai/sanity.js`）**：`wpIdx <= 1` 的伏击 AI 不再冲向仓库中心 `wps[1]`（51.9,17.4）固定驻守；`pickAmbushWhSpot` 改为每 0.7~0.9s 动态选点——博士未入仓时围绕仓库南入口内圈按角色占侧翼/后侧射界位并盯住入口，博士入仓后围绕其当前位置在 5.0~9.4 格射界内（理想 6.8 格）重选堵截点；全环 16 向候选 × 多半径，优先与博士有视线（+8）、贴掩体（+2.2）、侧翼偏好、避开正中 3.4 格（-3）、避开队友 2.4 格内扎堆，常规刷新贴近上一落点防左右横跳，站满 1.6s（无接敌）/2.8s（接敌）或被压近 5.0 格后强制换位（`_whSwitch` 要求旧点 ≥1.8 格）；被护卫压近时 `pickWhEscape` 仅在仓库主连通域内反方向拉扯；接敌时正常步枪短点射 + 手雷策略；新增策略参数 `whMinDist/whMaxDist/whIdealDist/whCenterAvoidR/whRefreshSec/whHoldSec/whWaitHoldSec/standRepositionSec`。
+  2. **护卫仓库/目标舱防区姿态（`js/modes/escort.js`、`js/ai/sanity.js`）**：新增队伍级 `assignGuardDefenseSlots`——当博士停步巡检（`inspectT > 0`）或身处当前/上一目标舱（含仓库）时，所有护卫按威胁轴向（`escortThreatInfo`：可见伏击者加权合向量 → 6s 记忆 → 回退仓库西入口/路由前方）分扇区，在深 2.4~6.0 格的 **0.4 格绝对栅格**（与寻路格同相位，可命中货架 0.8 格窄缝 x=51.8）上贪心互斥指派同舱可站立/主连通域点（间距 ≥1.55 格，逐级放宽），评分含扇区对齐、光环内 +2.4、掩体 +2.0、威胁向视线 +1.8、就近微调；`st._defSig` 在博士移动 ≥1.2 格/威胁角变化 ~0.6rad/人数变化时重派，0.55s 节流；各房间通用，不再只在仓库生效。
+  3. **护卫过门/窄道拥堵修复（`js/modes/escort.js`、`js/game.js`）**：`doorBlockedNow` 改为仅真实受阻门（`_doorWaitT > 0.12`）才后撤，开放通口贴门不再把护卫弹回门外；`separateAgents` 在护送模式对双方均在沿路径排队的 AI 豁免横向分离推挤（玩家不豁免），避免在仓库货架 0.8 格窄缝互相顶偏堵死；复活时清空 `_whSpot/_defSpot/_ambSlotPt/_defSig` 等走位缓存。
+  4. **伏击方通用站桩换位与掩体偏好（`js/modes/escort.js`）**：中远距对枪阶段（`wpIdx >= 2`）在射界点连续站桩超过 `standRepositionSec`（2.6s）后换侧翼掩体位（`_ambFlankFlip` 倾斜候选角并惩罚原位置）；`aiAmbushPickSpot` 增加 `SKGeo.inCover(1.15)` 掩体加分。
+  5. **版本升级（`js/config/version.js`、`package.json`、`index.html`、`README.md`、`AGENTS.md`、`android/`）**：升至 `返航录V4.3.2` / `4.3.2`，Android `versionCode 11` / `versionName 4.3.2`；本版打包收录：玩家/人机复活落点主连通域防口袋修复、护送仓库阶段 AI 攻防重做（伏击机动堵截 + 护卫防区姿态 + 窄道排队豁免 + 站桩换位）。
+- **读数变化**（2026-12-31 · 实跑）：
+  - 真实对局 14s 采样（仓库阶段）：伏击方在仓内静止采样占比由 **0.73 → 0.08**（另两轮 0.10 / 0.17），平均每次 0.5s 位移 0.37 → 1.24~1.46 格；接敌前伏击方占位从 4 人挤在 (51.8,16.5~18.5) 仓库正中变为分占西侧 (44~47,17~22)、东侧 (57~60,17~19)、北缝 (51.8,12~14) 等掩体位并持续换位。
+  - 护卫进仓：豁免窄缝互推后，VIP 入仓期间护卫在仓内人数序列 2→4→7→10/10（约 3.5s 内全员入仓铺开）；改前同阶段大量护卫滞留门口 (49~54,28~34) 或堵在南门，仓内长期 1~4 人。
+  - 仓库阶段博士战损：3000→2662~2760（-240~-338）；改前为 3000→2000（-1000，4 名伏击手贴脸站桩集火）。移除“正中呆站”后爆发伤害下降，交战节奏由 5~7s 速刷转为持续拉扯。
+  - 16 局护送无头仿真（900 步 / 局）：0 异常、0 NaN、`canStand` 违规 0；仓库后继续推进至 wp6（进度 ~57%）；`smoke:modes` PASS 59 / FAIL 0、零 pageerror；`t3:check` PASS 8 / WARN 4 / FAIL 0；`ci:gate` 3/3 阶段 PASS（83 通过 / 0 失败）。
+- **下一批立项依据**：本轮已落地的是“威胁记忆 + 扇区防区指派 + 动态侧翼堵截 + 排队窄道豁免”四类算法；仍可继续扩大的方向：① 护卫/伏击的**集火协同**（同目标优先级/分火避免 10 人齐射溢出）；② 伏击方**手雷与推进同步**（2 人投雷逼位 + 2 人侧翼前压的节奏脚本）；③ 入舱前的**护卫前卫先占点**（vanguard，2 名护卫提前 1 个航点进入目标舱架枪，缓解进舱即被动）；④ 用蒙特卡洛对 `AI_PROFILES.escort` 新权重做批量胜率/战损标定；⑤ 仓库窄缝属地图几何，如后续愿意改动 `map2.js` 货架间距可从根上消除单格瓶颈。
+
+## [返航录V4.3.2 · 护送巡检进度单调修复、机器人 300 血与复活安全兜底（仅 Map 2）] — 2026-12-31
+
+- **本批改动**：
+  1. **巡检进度回退修复（`js/modes/escort.js`）**：`computeVipProg` 在博士抵达航点进入巡检绕圈（`inspectT > 0`）或医疗间治疗（`medHealing`）期间将当前段计为已完成，不再因博士绕圈移动导致 `rem` 增大而进度回退；`tick` 写回进度时改为 `Math.max(上一值, 新值)`，保证进度条单调递增。
+  2. **机器人 / 医疗无人机 300 血（`js/ai/sanity.js`、`js/modes/escort.js`、`js/game.js`、`js/view/render.js`）**：护送配置 `medbotHp` / `secbotHp` 由 `2` 提升至 `300`；`damageBot` 在护送模式按实际伤害扣血（子弹/刀 50、手雷按爆距 34~68），其余模式仍保持每次 1 点；渲染层对 `hpMax > 12` 的机器人改绘 58px 连续血条（绿/琥珀/红），标签在护送模式显示「HP 当前/300」。
+  3. **伏击方开局仓库集结堵截（`js/modes/escort.js`）**：`wpIdx <= 1`（博士尚未离开仓库）期间，伏击方首次 AI 决策为分配仓库内圈集结位（围绕仓库航点 `wps[1]` 用 `pickEscortSquadPoint` 校验可站立并散开，间距 ≥1.2 格），初始寻路目标由博士出生点改为仓库集结点；抵达后在仓库驻守，对进入射程的护卫/博士点射与投雷；`wpIdx >= 2` 后恢复原有中远距游击逻辑。
+  4. **博士免疫手雷击退（`js/modes/escort.js`）**：手雷爆炸仍对博士施加 50% 减速，但 `applyKnockback` 以及 `triggerHitFeedback` 的常规受击退对 `_isVip` 跳过，护卫仍保留 1.2 格手雷击退。
+  5. **人机复活卡掩体修复（`js/game.js`、`js/modes/escort.js`、`js/modes/control.js`）**：通用 `randIn` 增加连续碰撞 `_geoCanStand(x, y, MOVE_R + 0.02)` 校验并把失败兜底改为 `nearestFree(..., MOVE_R + 0.02)`；护送 `roomFreePoints`（用于伏击方复活与落点）与热点 `zonePoints` / `roomPoints`（用于复活区与换舱兜底）统一追加 `SKGeo.canStand(x, y, 0.32)` 过滤，确保所有候选落点都离开掩体/墙体碰撞圈。
+  6. **真人复活不落“边缘口袋”（`js/engine/geo.js` 及全部复活选点入口）**：新增房间主连通域底座 `SKGeo.inRoomMain(room, x, y, r)` / `SKGeo.roomMainPoint(room, r)`——按 0.2 格栅格对房间内 `_staticCanStand` 可站立区做 4 邻域连通域，只保留最大连通域并给出确定可站立的锚点（缓存随 `rebuild` 失效）。`game.js` 的 `randIn` 与 `bridgeSpawnSpots`、`control.js` 的 `zonePoints` / `roomPoints`（及空池兜底）、`escort.js` 的 `roomFreePoints` / `pickEscortSquadPoint` 校验（及 `safeFallbackInRoom` 兜底）、`boss.js` 的 `pickRoomSpot`、`SKRespawn.sampleRoomPoints` 全部叠加主连通域过滤；可站立但被掩体/厚墙围死的边缘小块（生态舱花槽边、引擎室反应堆侧沿等）不再作为复活落点，兜底也不再退回 `nearestFree` 口袋而是房间主连通域锚点。
+- **读数变化**（2026-12-31 · 实跑）：
+  - 无头浏览器实测：Map 2 护送新局 `botHp = { secbot: 300, medbot: 300 }`、`botHpMax = { secbot: 300, medbot: 300 }`；连续 22 秒采样 44 次 `vipProg` 无任何回退（`PROG_DROPS 0`），进度稳定递增至 20.16%；零 pageerror。
+  - 伏击方开局：1.2s 时 4 名伏击方寻路终点均为仓库内集结点（51.9,15.85 / 53.45,17.4 / 51.9,18.95 / 50.35,17.4），4.4s 时全部位于 `warehouse` 内；手雷实测博士 `slowT=1.93`、`knockT=0`、`kv=0`（无击退），护卫 `slowT=1.93`、`knockT=0.15`、位移 0.36 格（击退生效）。
+  - 复活落点：`control` 120 秒仿真与 `escort` 169 秒仿真结束后，全部 14 名存活/倒地人机经 `SKGeo.canStand(x,y,0.30)` 检查违规 0 人（`bad: []`），零 pageerror。
+  - 主连通域过滤（2026-12-31 补测）：Map 2 各舱可站立点中，`inRoomMain` 剔除的孤立口袋共 1277 个 0.25 格采样点（ecosys 160、engine 298、airlock 132 等），全部主连通域锚点 `canStand && inRoomMain` 通过；真实对局中反复击杀玩家 24 次/模式，`control` / `escort` / `brawl` 复活落点 `canStand(0.30) && inRoomMain` 全部通过（首次 control 样本为尚未到复活计时的初始位置，其余 71 次复活 0 违规）；`control` / `escort` / `brawl` 各 14 局仿真中存活/倒地角色 `canStand` 违规 0、`inRoomMain` 不通过仅出现在门口/贴墙行走点（非复活落点）；`openSpawns` 12 个开局点全部通过；零 pageerror。
+- **下一批立项依据**：机器人 300 血为按伤害扣血模型，若后续加入手雷以外的高伤道具，沿用 `damageBot(kind, attacker, cause, dmgAsked)` 第四参传入即可；经典推理模式的 `BOT.secbotHp/medbotHp = 1` 保持不变。新增复活/落点入口时统一走 `SKGeo.inRoomMain` + 主连通域锚点兜底，勿只做 `canStand` 判定。
 
 ## [返航录V4.3.1 · 护送平衡二轮：博士 3000 血 / 2.5 格每秒、伏击手强化与手雷击退减速（仅 Map 2）] — 2026-12-31
 

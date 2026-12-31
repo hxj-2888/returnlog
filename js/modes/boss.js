@@ -128,10 +128,18 @@
       const cx = rm.rect[0] + rm.rect[2] / 2;
       const cy = rm.rect[1] + rm.rect[3] / 2;
       const sp = spread != null ? spread : Math.min(3.5, rm.rect[2] * 0.25, rm.rect[3] * 0.25);
-      for (let k = 0; k < 8; k++) {
+      const geo = global.SKGeo;
+      for (let k = 0; k < 24; k++) {
         const tx = cx + (Math.random() - 0.5) * sp * 2;
         const ty = cy + (Math.random() - 0.5) * sp * 2;
-        if (ctx.free && ctx.free(tx, ty)) return [tx, ty];
+        if (ctx.free && !ctx.free(tx, ty)) continue;
+        if (geo && typeof geo.canStand === 'function' && !geo.canStand(tx, ty, 0.32)) continue;
+        if (geo && typeof geo.inRoomMain === 'function' && !geo.inRoomMain(rm, tx, ty, 0.32)) continue;
+        return [tx, ty];
+      }
+      if (geo && typeof geo.roomMainPoint === 'function') {
+        const mp = geo.roomMainPoint(rm, 0.32);
+        if (mp) return [mp[0], mp[1]];
       }
       if (ctx.nearestFree) return ctx.nearestFree(cx, cy);
       return [cx, cy];

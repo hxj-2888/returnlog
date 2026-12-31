@@ -1,6 +1,6 @@
-# 新返航录（返航录V4.3.1）
+# 新返航录（返航录V4.3.2）
 
-> **版本**：`返航录V4.3.1`（`4.3.1` · 真源：[js/config/version.js](js/config/version.js)） · **形态**：Web / Windows EXE / Android APK  
+> **版本**：`返航录V4.3.2`（`4.3.2` · 真源：[js/config/version.js](js/config/version.js)） · **形态**：Web / Windows EXE / Android APK  
 > **技术栈**：零依赖纯静态前端（HTML5 Canvas + 经典 `<script>`，无构建，`file://` 双击即玩）
 
 《新返航录》是一款 **2.5D 双战区战术对抗与社交推理** 单机网页游戏（含生化娱乐）。V4.2 以「双战区」组织全部模式：默认首屏为下层战区 DECK 02（Map 2 · 下层工业甲板），上层舰岛 DECK 01（Map 1 · 返航号）保留经典/盲鬼推理与上层生化；新玩家默认 WASD 操控、敌我 AI 均低难度，内置实景可漫步大厅、4 级物理掩体与拟人化认知 AI，并附带完整新手引导与结算回放。

@@ -227,11 +227,17 @@
     }
     const curr = wps[curIdx];
     const segLen = lens[curIdx - 1];
-    let rem = Math.hypot(curr.x - vip.x, curr.y - vip.y);
-    if (vip.path && vip.path.length) {
-      rem = Math.hypot(vip.path[0][0] - vip.x, vip.path[0][1] - vip.y) + pathLength(vip.path);
+    /* 已抵达当前航点并进入巡检绕圈或医疗间治疗时，当前段视为已完成：
+       避免博士绕圈/治疗移动导致 rem 增大、进度条反向回退 */
+    const busyAtWp = (st.inspectT || 0) > 0 || !!st.medHealing;
+    let curPart = segLen;
+    if (!busyAtWp) {
+      let rem = Math.hypot(curr.x - vip.x, curr.y - vip.y);
+      if (vip.path && vip.path.length) {
+        rem = Math.hypot(vip.path[0][0] - vip.x, vip.path[0][1] - vip.y) + pathLength(vip.path);
+      }
+      curPart = Math.max(0, Math.min(segLen, segLen - rem));
     }
-    const curPart = Math.max(0, Math.min(segLen, segLen - rem));
     return Math.max(0, Math.min(1, (done + curPart) / total));
   }
 
@@ -246,10 +252,25 @@
         const rx = Math.round(x * 100) / 100, ry = Math.round(y * 100) / 100;
         if (!pointInRoom(rm, rx, ry)) continue;
         if (ctx.free && !ctx.free(rx, ry)) continue;
+        /* 复活/落点必须可站立，并落在房间主连通域（拒绝被掩体/墙围死的边缘口袋） */
+        const _geo = global.SKGeo;
+        if (_geo && typeof _geo.canStand === 'function' && !_geo.canStand(rx, ry, 0.32)) continue;
+        if (_geo && typeof _geo.inRoomMain === 'function' && !_geo.inRoomMain(rm, rx, ry, 0.32)) continue;
         out.push([rx, ry]);
       }
     }
     return out;
+  }
+
+  /* 选中舱内确定安全的兜底点：优先主连通域锚点，其次 nearestFree */
+  function safeFallbackInRoom(ctx, rm, cx, cy) {
+    const geo = global.SKGeo;
+    if (geo && rm && typeof geo.roomMainPoint === 'function') {
+      const mp = geo.roomMainPoint(rm, 0.32);
+      if (mp) return [mp[0], mp[1]];
+    }
+    const nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+    return [nf[0], nf[1]];
   }
 
   function pickSpreadPoint(ctx, rm, cx, cy, radius, used, minGap) {
@@ -267,10 +288,7 @@
     }
     if (!pool.length) {
       if (all.length) pool = all;
-      else {
-        const nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
-        return [nf[0], nf[1]];
-      }
+      else return safeFallbackInRoom(ctx, rm, cx, cy);
     }
     /* 优先外环分布，避免所有人挤在同一个中心点 */
     const ring = pool.filter(function (p) { return Math.hypot(p[0] - cx, p[1] - cy) >= radius * 0.4; });
@@ -289,6 +307,7 @@
       if (!pointInRoom(rm, x, y)) return false;
       if (ctx.free && !ctx.free(x, y)) return false;
       if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.30)) return false;
+      if (geo && typeof geo.inRoomMain === 'function' && !geo.inRoomMain(rm, x, y, 0.30)) return false;
       return true;
     }
     const slots = Math.max(8, total || 10);
@@ -309,8 +328,7 @@
     }
     const fb = pickSpreadPoint(ctx, rm, cx, cy, 6.0, usedArr, 1.2);
     if (fb && canStand(fb[0], fb[1])) return fb;
-    const nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
-    return [nf[0], nf[1]];
+    return safeFallbackInRoom(ctx, rm, cx, cy);
   }
 
   /* 伏击后续复活点：同一复活舱内寻找离存活守卫/博士最远的落点（再在同档内随机，避免机械贴角） */
@@ -328,7 +346,7 @@
     if (!pts.length) {
       const rm0 = rm || (ctx.roomById ? ctx.roomById('bridge') : null);
       const cx = rm0 ? rm0.rect[0] + rm0.rect[2] / 2 : 50, cy = rm0 ? rm0.rect[1] + rm0.rect[3] / 2 : 33;
-      const nf = ctx.nearestFree ? ctx.nearestFree(cx, cy) : [cx, cy];
+      const nf = safeFallbackInRoom(ctx, rm0, cx, cy);
       return { x: nf[0], y: nf[1], guardD: 0 };
     }
     const spreadGap = (cfg && cfg.ambushSpawnSpreadGap != null) ? cfg.ambushSpawnSpreadGap : 1.8;
@@ -600,6 +618,10 @@
     a._nadeCharge = null;
     a._escNadeSlowT = 0;
     a._knockT = 0; a._knockVx = 0; a._knockVy = 0;
+    /* 2026-12-31：复活后清空旧攻防走位缓存，避免沿用上一轮/上一位置的堵截或防区槽位 */
+    a._whSpot = null; a._whSwitch = false; a._whStillT = 0; a._whCD = 0; a._whForVip = null; a._whRoomWas = null;
+    a._defSpot = null; a._ambSlotPt = null; a._ambStandT = 0; a._ambFlankFlip = 0;
+    if (G && G.modeState) { G.modeState._defSig = null; G.modeState._defTickAt = null; }
     a._reserveRegenT = a.alien
       ? (cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 2.0)
       : (cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0);
@@ -798,9 +820,9 @@
 
           const dmg = nadeDmgAt(dist);
           const hitAng = Math.atan2(tg.y - tyB, tg.x - txB);
-          /* V4.3.1（仅 Map 2 护送）：手雷命中附加 50% 减速与击退（护盾吸收也生效） */
+          /* V4.3.1（仅 Map 2 护送）：手雷命中附加 50% 减速；击退仅对护卫生效，博士免疫手雷击退 */
           tg._escNadeSlowT = Math.max(tg._escNadeSlowT || 0, nadeSlowSec);
-          if (ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
+          if (!tg._isVip && ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
 
           /* 治疗 200 护盾吸收：青色护盾伤害浮动数字 + 护盾受击反馈（不再静默吸收） */
           if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
@@ -831,13 +853,13 @@
 
           /* 浮动伤害数字 + 受击闪白/血量跳动/轻微击退/玩家被炸方向指示 */
           if (ctx.triggerHitFeedback) {
-            if (hRes.dead) ctx.triggerHitFeedback(tg, hitAng, { lethal: true, dmg: Math.max(1, hRes.dealt) });
-            else ctx.triggerHitFeedback(tg, hitAng, { dmg: hRes.dealt, knockDist: 0.16, knockDur: 0.12, muteSnd: true });
+            if (hRes.dead) ctx.triggerHitFeedback(tg, hitAng, { lethal: true, dmg: Math.max(1, hRes.dealt), knockDist: tg._isVip ? 0 : undefined, knockDur: tg._isVip ? 0 : undefined });
+            else ctx.triggerHitFeedback(tg, hitAng, { dmg: hRes.dealt, knockDist: tg._isVip ? 0 : 0.16, knockDur: tg._isVip ? 0 : 0.12, muteSnd: true });
           } else if (ctx.pushDmgPopup) {
             ctx.pushDmgPopup(tg, hRes.dealt, { color: '#FF7B72' });
           }
-          /* triggerHitFeedback 会写入较小常规击退，这里覆盖为手雷专用击退 */
-          if (ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
+          /* triggerHitFeedback 会写入较小常规击退，这里覆盖为手雷专用击退（博士免疫） */
+          if (!tg._isVip && ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
           if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.55, dur: 0.55 });
 
           /* 受害者本人（玩家被敌方手雷炸中）的即时提示 */
@@ -892,7 +914,7 @@
               }
             }
             if (absorbedB <= 0 && ownerA && ctx.damageBot) {
-              ctx.damageBot('medbot', ownerA, 'grenade');
+              ctx.damageBot('medbot', ownerA, 'grenade', dmgB);
               if (ctx.pushDmgPopup) ctx.pushDmgPopup({ x: mb.x, y: mb.y }, '命中', { color: '#FDE68A', dur: 0.6 });
               myHitN++;
             }
@@ -1251,10 +1273,13 @@
     }
     const baseAng = Math.atan2(a.y - atkTgt.y, a.x - atkTgt.x);
     const offAngs = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35];
+    /* 2026-12-31：换位轮次倾斜基础角，避免站桩后仍选中同一掩体位 */
+    const _flipN = (a._ambFlankFlip || 0);
+    const _flankBias = (((a.i | 0) + _flipN) % 2 ? 1 : -1) * 0.32;
     const midR = (prefMin + prefMax) * 0.5;
     const cands = [];
     for (let i = 0; i < offAngs.length; i++) {
-      const ang = baseAng + offAngs[i];
+      const ang = baseAng + offAngs[i] + _flankBias;
       cands.push([atkTgt.x + Math.cos(ang) * midR, atkTgt.y + Math.sin(ang) * midR]);
       cands.push([atkTgt.x + Math.cos(ang) * (prefMax - 0.8), atkTgt.y + Math.sin(ang) * (prefMax - 0.8)]);
     }
@@ -1274,9 +1299,248 @@
         enemy: atkTgt, prefMin: prefMin, prefMax: prefMax
       });
       const losBonus = (!ctx.losNow || ctx.losNow(cp[0], cp[1], atkTgt.x, atkTgt.y)) ? 6 : 0;
+      const geoA = global.SKGeo;
+      const coverBonus = (geoA && typeof geoA.inCover === 'function' && geoA.inCover(cp[0], cp[1], 1.15)) ? 1.6 : 0;
       const movePen = Math.hypot(cp[0] - a.x, cp[1] - a.y) * 0.35;
-      const total = sc + losBonus - movePen;
+      const stayPen = (_flipN > 0 && Math.hypot(cp[0] - a.x, cp[1] - a.y) < 1.6) ? 4.5 : 0;
+      const total = sc + losBonus + coverBonus - movePen - stayPen;
       if (total > bestSc) { bestSc = total; bestPt = cp; }
+    }
+    return bestPt;
+  }
+
+  /* ================= 2026-12-31 AI 攻防增强：威胁记忆 / 护卫防区 / 伏击仓库机动堵截 ================= */
+  var ESC_DEF_OFFS = [0.0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5, 1.95, -1.95, 2.85];
+
+  function escortLos(ctx, x0, y0, x1, y1) {
+    if (!ctx || typeof ctx.losNow !== 'function') return true;
+    return !!ctx.losNow(x0, y0, x1, y1);
+  }
+
+  /* 队伍共享威胁方位：优先当前可见伏击者（加权合向量）；否则沿用最近 6s 记忆；再否则回退路由/入口方向 */
+  function escortThreatInfo(ctx, G, vip, st, viewer, fallbackAng) {
+    let sx = 0, sy = 0, seen = false;
+    if (vip && st) {
+      for (let i = 0; i < G.agents.length; i++) {
+        const e = G.agents[i];
+        if (!e || !e.alien || !e.alive || e.downed || e.detained) continue;
+        const dV = Math.hypot(e.x - vip.x, e.y - vip.y);
+        if (dV > 18) continue;
+        const seenV = escortLos(ctx, vip.x, vip.y, e.x, e.y);
+        const dMe = viewer ? Math.hypot(e.x - viewer.x, e.y - viewer.y) : 999;
+        const seenMe = !!(viewer && dMe < 14 && escortLos(ctx, viewer.x, viewer.y, e.x, e.y));
+        if (!seenV && !seenMe) continue;
+        const w = 1 / (Math.max(1, dV) + 2);
+        sx += (e.x - vip.x) * w;
+        sy += (e.y - vip.y) * w;
+        seen = true;
+      }
+    }
+    if (seen && (Math.abs(sx) + Math.abs(sy)) > 1e-4) {
+      const ang = Math.atan2(sy, sx);
+      st._escThreatAng = ang;
+      st._escThreatX = vip.x + Math.cos(ang) * 6;
+      st._escThreatY = vip.y + Math.sin(ang) * 6;
+      st._escThreatT = 6.0;
+      return { ang: ang, x: st._escThreatX, y: st._escThreatY, seen: true };
+    }
+    if (st && (st._escThreatT || 0) > 0 && st._escThreatAng != null) {
+      return { ang: st._escThreatAng, x: st._escThreatX, y: st._escThreatY, seen: false };
+    }
+    const fa = fallbackAng != null ? fallbackAng : 0;
+    return { ang: fa, x: vip ? vip.x + Math.cos(fa) * 6 : 0, y: vip ? vip.y + Math.sin(fa) * 6 : 0, seen: false };
+  }
+
+  /* 护卫防区站位（队伍级指派）：按威胁轴向给每名护卫分配不同扇区角与半径，
+     在同舱可站立栅格内贪心选点，逐个占领互不重叠的掩体/射界位（间距 ≥1.55 格，不足时放宽）。
+     仓库四排货架把光环内切成十字通道，纯环形槽位会被迫全挤到门外/博士身后；
+     栅格 + 互斥指派让 10 名护卫在十字通道与南北侧通道内自然铺开。 */
+  function assignGuardDefenseSlots(ctx, G, vip, gp, guards, threat, roomId) {
+    const B = global.SKBotBase;
+    const geo = global.SKGeo;
+    const cfg = getCfg(ctx);
+    const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5;
+    const maxR = Math.max(auraR - 0.15, gp.defenseRadiusMax != null ? gp.defenseRadiusMax : 6.0);
+    const minR = Math.max(2.2, gp.defenseRadiusMin != null ? gp.defenseRadiusMin : 2.4);
+    const covR = gp.defenseCoverR != null ? gp.defenseCoverR : 1.25;
+    const rmDef = roomId ? ((ctx.roomById ? ctx.roomById(roomId) : null) || (geo && geo.roomAt ? geo.roomAt(vip.x, vip.y) : null)) : null;
+    const threatAng = (threat && threat.ang != null) ? threat.ang : 0;
+    const cands = [];
+    /* 绝对 0.4 格网格（与 SKGeo 寻路格同相位 x=0.2+0.4k）：
+       能命中仓库两排货架间 0.8 格宽的中央竖缝（x=51.8），不再因以 VIP 为原点的粗格错过窄通道 */
+    const GS = 0.4;
+    const gx0 = Math.floor((vip.x - maxR) / GS), gx1 = Math.ceil((vip.x + maxR) / GS);
+    const gy0 = Math.floor((vip.y - maxR) / GS), gy1 = Math.ceil((vip.y + maxR) / GS);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const x = Math.round(((gx + 0.5) * GS) * 100) / 100;
+        const y = Math.round(((gy + 0.5) * GS) * 100) / 100;
+        const ox = x - vip.x, oy = y - vip.y;
+        const dVip = Math.hypot(ox, oy);
+        if (dVip < minR || dVip > maxR) continue;
+        if (ctx.free && !ctx.free(x, y)) continue;
+        if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.30)) continue;
+        if (roomId) {
+          if (ctx.roomIdAt && ctx.roomIdAt(x, y) !== roomId) continue;
+          if (!rmDef || !geo || typeof geo.inRoomMain !== 'function' || !geo.inRoomMain(rmDef, x, y, 0.30)) continue;
+          if (geo && geo.inPoly && rmDef && !geo.inPoly(x, y, rmDef.poly)) continue;
+        }
+        let base = (geo && typeof geo.inCover === 'function' && geo.inCover(x, y, covR)) ? 2.0 : 0;
+        if (threat && escortLos(ctx, x, y, threat.x, threat.y)) base += 1.8;
+        if (dVip <= auraR * 0.95 + 0.05) base += 2.4;
+        else base -= (dVip - auraR * 0.95) * 0.9;
+        cands.push({ x: x, y: y, dVip: dVip, ang: Math.atan2(oy, ox), base: base });
+      }
+    }
+    const n = guards.length;
+    for (let gi = 0; gi < n; gi++) guards[gi]._defSpot = null;
+    if (!cands.length) return;
+    const offsN = ESC_DEF_OFFS.length;
+    const claimed = [];
+    const minSepList = [1.55, 1.15, 0.8, 0];
+    for (let gi = 0; gi < n; gi++) {
+      const g = guards[gi];
+      const off = ESC_DEF_OFFS[gi % offsN];
+      const baseAng = threatAng + off;
+      const baseR = Math.min(maxR - 0.3, minR + (gi % 3) * 0.85);
+      let pick = null, pickSc = -1e9;
+      for (let k = 0; k < minSepList.length && !pick; k++) {
+        const minSep = minSepList[k];
+        for (let ci = 0; ci < cands.length; ci++) {
+          const c = cands[ci];
+          if (minSep > 0) {
+            let blocked = false;
+            for (let qi = 0; qi < claimed.length; qi++) {
+              if (Math.hypot(c.x - claimed[qi][0], c.y - claimed[qi][1]) < minSep) { blocked = true; break; }
+            }
+            if (blocked) continue;
+          }
+          const offT = Math.atan2(Math.sin(c.ang - baseAng), Math.cos(c.ang - baseAng));
+          let sc = c.base + Math.max(0, 3.6 - Math.abs(offT) * 4.2);
+          sc -= Math.abs(c.dVip - baseR) * 1.15;
+          sc -= Math.hypot(c.x - g.x, c.y - g.y) * 0.16;
+          /* 已有存活队友正停在该点附近（非本次指派）时轻微避让，防重叠站位 */
+          for (let pi2 = 0; pi2 < guards.length; pi2++) {
+            const o = guards[pi2];
+            if (o === g) continue;
+            const dp = Math.hypot(c.x - o.x, c.y - o.y);
+            if (dp < 1.5) sc -= (1.5 - dp) * 2.2;
+          }
+          if (sc > pickSc) { pickSc = sc; pick = c; }
+        }
+      }
+      if (!pick && cands.length && minSepList[minSepList.length - 1] === 0) {
+        /* 超出栅格上限（极窄地形）：退到离自己最近的合法同舱候选点 */
+        let bd = 1e9;
+        for (let ci = 0; ci < cands.length; ci++) {
+          const d0 = Math.hypot(cands[ci].x - g.x, cands[ci].y - g.y);
+          if (d0 < bd) { bd = d0; pick = cands[ci]; }
+        }
+      }
+      if (pick) {
+        g._defSpot = [pick.x, pick.y];
+        claimed.push([pick.x, pick.y]);
+        g._defRoom = roomId;
+        g._defThreatAng = threatAng;
+      }
+    }
+  }
+
+  /* 伏击仓库堵截拉扯点：只在仓库内选可站立/主连通域点，最大化与目标的距离 */
+  function pickWhEscape(ctx, whRm, a, awayAng, target) {
+    const geo = global.SKGeo;
+    const offs = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35];
+    let best = null, bestD = -1;
+    for (let oi = 0; oi < offs.length; oi++) {
+      for (let di = 0; di < 2; di++) {
+        const dist = di === 0 ? 2.6 : 3.6;
+        const ang = awayAng + offs[oi];
+        const x = Math.round((a.x + Math.cos(ang) * dist) * 100) / 100;
+        const y = Math.round((a.y + Math.sin(ang) * dist) * 100) / 100;
+        if (ctx.roomIdAt && ctx.roomIdAt(x, y) !== 'warehouse') continue;
+        if (whRm && geo && geo.inPoly && !geo.inPoly(x, y, whRm.poly)) continue;
+        if (ctx.free && !ctx.free(x, y)) continue;
+        if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.30)) continue;
+        if (whRm && geo && typeof geo.inRoomMain === 'function' && !geo.inRoomMain(whRm, x, y, 0.30)) continue;
+        const d = target ? Math.hypot(x - target.x, y - target.y) : dist;
+        if (d > bestD) { bestD = d; best = [x, y]; }
+      }
+    }
+    return best;
+  }
+
+  /* 伏击方仓库机动堵截选点：
+     · 博士未进仓库：围绕仓库南入口内圈，按角色占侧翼/后侧射界位并盯住入口；
+     · 博士进仓库：围绕博士实时位置 5.2~11 格动态重选，优先有视线、贴掩体、侧翼包夹、避开正中；
+     · 同时避开队友过于贴近，并对上一落点施加惩罚以促成换位（不站桩）。 */
+  function pickAmbushWhSpot(ctx, G, a, vip, st, cfg, ap, roleIdx, total, prevSpot, switchMode) {
+    const geo = global.SKGeo;
+    const whRm = ctx.roomById ? ctx.roomById('warehouse') : null;
+    if (!whRm) return null;
+    const wpsW = st.wps || [];
+    const whWp = wpsW[1] || null;
+    const vipInWh = !!(vip && vip.alive && !vip.downed && ctx.roomIdAt && ctx.roomIdAt(vip.x, vip.y) === 'warehouse');
+    const focus = vipInWh ? { x: vip.x, y: vip.y } : { x: (whWp ? whWp.x : 51.9), y: (whWp ? whWp.y + 4.4 : 22.0) };
+    let entryAng;
+    if (vipInWh) entryAng = Math.atan2(27.0 - focus.y, 51.9 - focus.x);
+    else entryAng = Math.atan2((vip ? vip.y : 33) - focus.y, (vip ? vip.x : 51.9) - focus.x);
+    /* 入口方向为南（护卫进入方向）：侧翼=西/东（±1.55），后侧翼=西北/东北（±2.35） */
+    const FLANK_OFFS = [1.55, -1.55, 2.35, -2.35];
+    const prefAng = entryAng + FLANK_OFFS[((roleIdx % FLANK_OFFS.length) + FLANK_OFFS.length) % FLANK_OFFS.length];
+    const minD = ap.whMinDist != null ? ap.whMinDist : 5.0;
+    const maxD = ap.whMaxDist != null ? ap.whMaxDist : 9.4;
+    const idealD = ap.whIdealDist != null ? ap.whIdealDist : 6.8;
+    const centerAvoidR = ap.whCenterAvoidR != null ? ap.whCenterAvoidR : 3.4;
+    const whCx = whWp ? whWp.x : 51.9, whCy = whWp ? whWp.y : 17.4;
+    const peers = [];
+    for (let i = 0; i < G.agents.length; i++) {
+      const o = G.agents[i];
+      if (o && o !== a && o.alien && o.alive && !o.downed) peers.push(o);
+    }
+    const radii = vipInWh ? [5.6, 6.8, 8.0, 9.3, 10.4] : [5.8, 7.0, 8.2, 9.4];
+    let bestPt = null, bestSc = -1e9;
+    for (let ri2 = 0; ri2 < radii.length; ri2++) {
+      const rr = radii[ri2];
+      /* 全环采样（16 向）：避免窄扇区全部落在货架背面→无视线；侧翼偏好改为软权重 */
+      for (let ai2 = 0; ai2 < 16; ai2++) {
+        const aa = ai2 * Math.PI / 8;
+        const x = Math.round((focus.x + Math.cos(aa) * rr) * 100) / 100;
+        const y = Math.round((focus.y + Math.sin(aa) * rr) * 100) / 100;
+        if (ctx.roomIdAt && ctx.roomIdAt(x, y) !== 'warehouse') continue;
+        if (!(geo && geo.inPoly && geo.inPoly(x, y, whRm.poly))) continue;
+        if (ctx.free && !ctx.free(x, y)) continue;
+        if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.30)) continue;
+        if (geo && typeof geo.inRoomMain === 'function' && !geo.inRoomMain(whRm, x, y, 0.30)) continue;
+        const dFocus = Math.hypot(x - focus.x, y - focus.y);
+        if (dFocus < minD || dFocus > maxD) continue;
+        if (prevSpot && switchMode && Math.hypot(x - prevSpot[0], y - prevSpot[1]) < 1.8) continue;
+        let sc = 0;
+        if (vipInWh) {
+          if (escortLos(ctx, x, y, vip.x, vip.y)) sc += 8.0;
+        } else if (whWp) {
+          if (escortLos(ctx, x, y, whWp.x, whWp.y)) sc += 4.0;
+        }
+        if (geo && typeof geo.inCover === 'function' && geo.inCover(x, y, 1.15)) sc += 2.2;
+        sc -= Math.abs(dFocus - idealD) * 1.15;
+        const off = Math.atan2(Math.sin(aa - prefAng), Math.cos(aa - prefAng));
+        sc -= Math.abs(off) * 1.6;
+        if (Math.hypot(x - whCx, y - whCy) < centerAvoidR) sc -= 3.0;
+        for (let pi2 = 0; pi2 < peers.length; pi2++) {
+          const dp = Math.hypot(x - peers[pi2].x, y - peers[pi2].y);
+          if (dp < 2.4) sc -= (2.4 - dp) * 3.2;
+          else if (dp < 4.2) sc -= (4.2 - dp) * 0.6;
+        }
+        /* 换位语义（2026-12-31）：常规刷新必须贴近上一落点（防左右横跳）；
+           站满/被压近后的 switchMode 才要求离开旧点位 ≥1.8 格换下一个掩体位 */
+        if (prevSpot) {
+          const dPrev = Math.hypot(x - prevSpot[0], y - prevSpot[1]);
+          if (switchMode) sc -= dPrev * 1.3;
+          else if (dPrev > 1.6) sc -= Math.min(6.5, (dPrev - 1.6) * 1.5);
+        }
+        sc -= Math.hypot(x - a.x, y - a.y) * 0.10;
+        sc += Math.random() * 0.04;
+        if (sc > bestSc) { bestSc = sc; bestPt = [x, y]; }
+      }
     }
     return bestPt;
   }
@@ -1486,9 +1750,9 @@
       G.secbotUsed = false;
       G.secbotUses = 0;
       G.secCatch = null;
-      G.botHp = G.botHp || { secbot: 2, medbot: 2 };
-      G.botHp.medbot = cfg.medbotHp != null ? cfg.medbotHp : 2;
-      G.botHp.secbot = cfg.secbotHp != null ? cfg.secbotHp : 2;
+      G.botHp = G.botHp || { secbot: 300, medbot: 300 };
+      G.botHp.medbot = cfg.medbotHp != null ? cfg.medbotHp : 300;
+      G.botHp.secbot = cfg.secbotHp != null ? cfg.secbotHp : 300;
       G.botHpMax = { secbot: G.botHp.secbot, medbot: G.botHp.medbot };
       G.botProtected = { secbot: true, medbot: true };
       for (let i = 0; i < G.agents.length; i++) {
@@ -1592,6 +1856,8 @@
 
       st.timeLeft = Math.max(0, (st.timeLeft != null ? st.timeLeft : (cfg.durSec || 150)) - dt);
       G.t = st.timeLeft;
+      /* 威胁方位记忆衰减（供护卫防区朝向回落） */
+      if ((st._escThreatT || 0) > 0) st._escThreatT = Math.max(0, st._escThreatT - dt);
 
       _lastCtx = ctx;
       // 阵亡/倒地非 VIP 重生、步枪备弹补给与伏击方手雷恢复（每 5s +1）
@@ -2151,7 +2417,8 @@
         st.vipMoving = false;
       }
 
-      st.vipProg = computeVipProg(vip, st);
+      /* 巡检进度只增不减：路径中心/绕圈/短暂滑步都不回退 */
+      st.vipProg = Math.max(st.vipProg || 0, computeVipProg(vip, st));
     },
 
     onKill: function (ctx, killer, victim) {
@@ -2193,7 +2460,8 @@
         const nearDoorObj = doorInfo.door;
         const nearDoorD = doorInfo.dist;
         const nearDoorNow = nearDoorD < 1.65;
-        const doorBlockedNow = nearDoorNow && ((a._doorWaitT || 0) > 0.12 || nearDoorD < 1.25);
+        /* 2026-12-31：只有真实受阻门（_doorWaitT）才触发后撤；开放通口贴门不再把护卫弹回门外造成门口拥堵 */
+        const doorBlockedNow = nearDoorNow && ((a._doorWaitT || 0) > 0.12);
 
         const inDarkRoom = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
         const bestDistCap = (stAlert || doorBlockedNow)
@@ -2360,12 +2628,49 @@
           }
         }
 
-        /* ---- 5. 10 人环形阵型选位（保留 formation 与 scoreSpot 避门框 / 防扎堆） ---- */
+        /* ---- 5. 护卫阵型 / 防区选位（抵达目标舱或停步巡检时切换威胁扇区防区；否则 10 人环形阵型） ---- */
         if (vip && vip.alive && !vip.downed) {
           const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5;
           a._slotCD = Math.max(0, (a._slotCD || 0) - dStep);
           const guardPeers = collectAliveGuards(G);
           const crowdedNow = B ? B.isCrowded(guardPeers, a, 1.45) : false;
+          const wpsG = st.wps || [];
+          const _wIdxG = Math.max(0, Math.min(wpsG.length - 1, st.wpIdx | 0));
+          const curWpG = wpsG[_wIdxG];
+          const prevWpG = wpsG[Math.max(0, _wIdxG - 1)];
+          const vipRoomNow = (ctx.roomIdAt && vip) ? ctx.roomIdAt(vip.x, vip.y) : null;
+          const defenseNow = !!((st.inspectT || 0) > 0 || (curWpG && (st.wpIdx | 0) >= 1 && (curWpG.rid === vipRoomNow || (prevWpG && prevWpG.rid === vipRoomNow))));
+
+          if (defenseNow) {
+            /* 2026-12-31 防区姿态：博士抵达目标舱（含仓库）或停步巡检时，
+               全队按威胁轴向分扇区在光环/侧通道就地设防（互斥指派防扎堆、优先同舱掩体位）。 */
+            let fwdAngD = 0;
+            if (vip.path && vip.path.length) fwdAngD = Math.atan2(vip.path[0][1] - vip.y, vip.path[0][0] - vip.x);
+            else if (curWpG) fwdAngD = Math.atan2(curWpG.y - vip.y, curWpG.x - vip.x);
+            let fallbackThreat = fwdAngD;
+            if (vipRoomNow === 'warehouse') fallbackThreat = Math.atan2(18.1 - vip.y, 36.0 - vip.x);
+            const threatD = escortThreatInfo(ctx, G, vip, st, a, fallbackThreat);
+            const sig = (vipRoomNow || '-') + '|' + guardPeers.length + '|' + Math.round(vip.x / 1.2) + ',' + Math.round(vip.y / 1.2) + '|' + Math.round(threatD.ang * 1.6);
+            const nowT = (G.t != null ? G.t : 0);
+            if (st._defSig !== sig || st._defTickAt == null || Math.abs(nowT - st._defTickAt) > 0.55) {
+              st._defSig = sig;
+              st._defTickAt = nowT;
+              assignGuardDefenseSlots(ctx, G, vip, gp, guardPeers, threatD, vipRoomNow);
+            }
+            const dsp = a._defSpot;
+            if (dsp) {
+              const dSlotD = Math.hypot(dsp[0] - a.x, dsp[1] - a.y);
+              if (dSlotD > 0.75) {
+                moveAiTo(ctx, a, dsp[0], dsp[1], dStep, 0.4);
+              } else {
+                a.path = null;
+                a.moving = false;
+              }
+            }
+            return true;
+          }
+          st._defSig = null; st._defTickAt = null;
+          a._defSpot = null;
 
           if (!a._slotPt || a._slotCD <= 0 || doorBlockedNow) {
             a._slotCD = gp.slotRefreshSec != null ? gp.slotRefreshSec : 0.35;
@@ -2539,6 +2844,76 @@
         return true;
       }
 
+      /* ---- 1.5 开局仓库机动堵截（wpIdx <= 1）：不再在仓库正中呆站，改为
+         · 博士未进仓库：按角色分侧翼占仓库内掩体/射界位并盯住南入口，待机定时换位；
+         · 博士进仓库：随博士位置动态刷新堵截点（5.2~11 格），有视线即短点射+手雷，
+           被压近则仓库内拉扯换位，打完一轮/无视线即换下一掩体位。 ---- */
+      if ((st.wpIdx | 0) <= 1) {
+        const whRm = (ctx.roomById ? ctx.roomById('warehouse') : null) || (ctx.M && ctx.M.rooms ? ctx.M.rooms.find(function (r) { return r.id === 'warehouse'; }) : null);
+        const ambAlive = [];
+        let roleIdx = 0;
+        for (let i = 0; i < G.agents.length; i++) {
+          const o = G.agents[i];
+          if (o && o.alien && o.alive && !o.downed) { if (o === a) roleIdx = ambAlive.length; ambAlive.push(o); }
+        }
+        a._whCD = Math.max(0, (a._whCD || 0) - dStep);
+        const vipInWh = !!(vip && vip.alive && !vip.downed && ctx.roomIdAt && ctx.roomIdAt(vip.x, vip.y) === 'warehouse');
+        const movedFocus = !!(vip && a._whForVip && Math.hypot(vip.x - a._whForVip[0], vip.y - a._whForVip[1]) > 2.2);
+        const switchNow = !!a._whSwitch;
+        if (!a._whSpot || a._whCD <= 0 || movedFocus || a._whRoomWas !== vipInWh || switchNow) {
+          const ns = pickAmbushWhSpot(ctx, G, a, vip, st, cfg, ap, roleIdx, ambAlive.length, a._whSpot, switchNow);
+          if (ns) {
+            a._whPrev = a._whSpot;
+            a._whSpot = ns;
+            a._whForVip = vip ? [vip.x, vip.y] : null;
+            a._whRoomWas = vipInWh;
+            a._whCD = ap.whRefreshSec != null ? ap.whRefreshSec : 0.9;
+            a._whSwitch = false;
+          } else if (switchNow) {
+            a._whSwitch = false;
+            a._whCD = 0.4;
+          }
+        }
+        const scanA = B ? B.findNearestEnemy(ctx, a, fireRange, function (h) { return !h.alien; }) : { tgt: null, dist: 1e9 };
+        const tgtA = scanA && scanA.tgt ? scanA.tgt : null;
+        const dTgtA = scanA ? scanA.dist : 1e9;
+        if (tgtA) {
+          if (B && B.manageWeaponState) B.manageWeaponState(ctx, a, tgtA, dTgtA);
+          if (vip && vip.alive && !vip.downed) aiAmbushTryGrenade(ctx, G, a, vip, ap);
+          if (escortLos(ctx, a.x, a.y, tgtA.x, tgtA.y)) aiBurstFire(ctx, a, tgtA, dTgtA, ap, fireRange);
+        }
+        const whMin = ap.whMinDist != null ? ap.whMinDist : 5.0;
+        const spotA = a._whSpot;
+        const dSpotA = spotA ? Math.hypot(spotA[0] - a.x, spotA[1] - a.y) : 0;
+        if (tgtA && dTgtA < whMin - 0.4) {
+          const away = Math.atan2(a.y - tgtA.y, a.x - tgtA.x);
+          const ep = pickWhEscape(ctx, whRm, a, away, tgtA);
+          if (ep && Math.hypot(ep[0] - a.x, ep[1] - a.y) > 0.3) {
+            moveAiTo(ctx, a, ep[0], ep[1], dStep, 0.3);
+          } else {
+            a.path = null; a.moving = false;
+          }
+          a._whStillT = 0;
+          a._whCD = 0;
+          a._whSwitch = true;
+          return true;
+        }
+        if (spotA && dSpotA > 0.85) {
+          moveAiTo(ctx, a, spotA[0], spotA[1], dStep, 0.45);
+          a._whStillT = 0;
+        } else {
+          a.path = null; a.moving = false;
+          a._whStillT = (a._whStillT || 0) + dStep;
+          const holdLim = tgtA ? (ap.whHoldSec != null ? ap.whHoldSec : 2.8) : (ap.whWaitHoldSec != null ? ap.whWaitHoldSec : 1.6);
+          if (a._whStillT >= holdLim) {
+            a._whStillT = 0;
+            a._whCD = 0;
+            a._whSwitch = true;
+          }
+        }
+        return true;
+      }
+
       /* ---- 2. 抢拆机器人分支（远程化：6.5~11.0 格步枪点射；<5.0 格护卫拦截先拉扯自卫；必要时补手雷） ---- */
       if (a._preemptBot && isPreemptWindow(ctx, G, vip, a._preemptBot)) {
         const bp = ctx.botPos ? ctx.botPos(a._preemptBot) : null;
@@ -2676,9 +3051,19 @@
             const dSpot = Math.hypot(pt[0] - a.x, pt[1] - a.y);
             if (dSpot > 1.1) {
               moveAiTo(ctx, a, pt[0], pt[1], dStep, 0.45);
+              a._ambStandT = 0;
             } else {
               a.path = null;
               a.moving = false;
+              /* 2026-12-31：射界内站桩超时则换侧翼掩体位（避免固定点对枪僵住） */
+              a._ambStandT = (a._ambStandT || 0) + dStep;
+              const standLim = ap.standRepositionSec != null ? ap.standRepositionSec : 2.6;
+              if (a._ambStandT >= standLim) {
+                a._ambStandT = 0;
+                a._ambSlotCD = 0;
+                a._ambSlotPt = null;
+                a._ambFlankFlip = (a._ambFlankFlip || 0) + 1;
+              }
             }
           } else {
             a.path = null; a.moving = false;

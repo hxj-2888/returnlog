@@ -187,8 +187,12 @@
       if(!dead&&G.botProtected&&G.botProtected[f.kind]){
         return f.label+' · 待机保护';
       }
-      if(G.extMode==='escort'&&f.kind==='medbot'&&!dead){
-        return f.label+' · 无限电量';
+      if(G.extMode==='escort'&&(f.kind==='medbot'||f.kind==='secbot')){
+        if(dead) return f.label+' · 停摆';
+        const _escBotMax=(G.botHpMax&&G.botHpMax[f.kind]!=null)?G.botHpMax[f.kind]:300;
+        const _escBotHp=(G.botHp&&G.botHp[f.kind]!=null)?Math.max(0,G.botHp[f.kind]|0):_escBotMax;
+        if(f.kind==='medbot') return f.label+' · 无限电量 · HP '+_escBotHp+'/'+_escBotMax;
+        return f.label+' · 在线 · HP '+_escBotHp+'/'+_escBotMax;
       }
       const left=G.medbotLeft==null?MEDBOT_CHARGES:G.medbotLeft;
       const exhausted=f.kind==='medbot'&&!dead&&left<=0;
@@ -222,9 +226,19 @@
       /* 激活态机器人 2 格装甲条：区分受损 1/2 与击毁 0/2 */
       if(!dead&&!prot&&(f.kind==='medbot'||f.kind==='secbot')){
         const hpMax=(G.botHpMax&&G.botHpMax[f.kind])||((SKSanity.BOT&&(f.kind==='secbot'?SKSanity.BOT.secbotHp:SKSanity.BOT.medbotHp))||2);
-        if(hpMax>=2){
-          const hpRaw=(G.botHp&&G.botHp[f.kind]!=null)?G.botHp[f.kind]:hpMax;
-          const hpCur=Math.max(0,Math.min(hpMax,hpRaw));
+        const hpRaw=(G.botHp&&G.botHp[f.kind]!=null)?G.botHp[f.kind]:hpMax;
+        const hpCur=Math.max(0,Math.min(hpMax,hpRaw));
+        if(hpMax>12){
+          /* 大血量（护送 300 血）：连续血条按比例填充，替代逐点装甲格 */
+          const barW=58,barH=3,by=Math.round(y-1.36*s),bx=Math.round(sx-barW/2);
+          ctx.fillStyle='rgba(14,18,23,.82)';
+          ctx.fillRect(bx-2,by-2,barW+4,barH+4);
+          const frac=Math.max(0,Math.min(1,hpCur/hpMax));
+          if(frac>0){
+            ctx.fillStyle=(frac<=0.25?'#F87171':(frac<=0.5?'#F59E0B':'#4ADE80'));
+            ctx.fillRect(bx,by,Math.max(1,Math.round(barW*frac)),barH);
+          }
+        }else if(hpMax>=2){
           const pipW=11,gap=2,totalW=hpMax*pipW+(hpMax-1)*gap,by=Math.round(y-1.36*s),bx=Math.round(sx-totalW/2);
           ctx.fillStyle='rgba(14,18,23,.82)';
           ctx.fillRect(bx-2,by-2,totalW+4,7);

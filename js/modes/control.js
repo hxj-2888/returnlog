@@ -555,18 +555,27 @@
     var r = zone.r != null ? zone.r : 1.0;
     var step = 0.3;
     var n = Math.ceil(r / step);
+    var geo = global.SKGeo;
+    var zrm = (zone && zone.room && ctx.roomById) ? ctx.roomById(zone.room) : null;
     for (var iy = -n; iy <= n; iy++) {
       for (var ix = -n; ix <= n; ix++) {
         var dx = ix * step, dy = iy * step;
         if (dx * dx + dy * dy > r * r + 1e-6) continue;
         var x = zone.x + dx, y = zone.y + dy;
         if (ctx.free && !ctx.free(x, y)) continue;
+        if (geo && typeof geo.canStand === 'function' && !geo.canStand(x, y, 0.32)) continue;
+        /* 2026-12-31：只接受舱内主连通域，拒绝被掩体/墙围死的边缘口袋（可站立但走不出去） */
+        if (geo && zrm && typeof geo.inRoomMain === 'function' && !geo.inRoomMain(zrm, x, y, 0.32)) continue;
         pts.push([x, y]);
       }
     }
     if (!pts.length) {
-      var nf = ctx.nearestFree ? ctx.nearestFree(zone.x, zone.y) : [zone.x, zone.y];
-      pts.push(nf);
+      var mp = (geo && zrm && typeof geo.roomMainPoint === 'function') ? geo.roomMainPoint(zrm, 0.32) : null;
+      if (mp) pts.push([mp[0], mp[1]]);
+      else {
+        var nf = ctx.nearestFree ? ctx.nearestFree(zone.x, zone.y) : [zone.x, zone.y];
+        pts.push(nf);
+      }
     }
     return pts;
   }
@@ -608,7 +617,11 @@
     var out = [];
     for (var y = rect[1] + pad; y <= rect[1] + rect[3] - pad; y += step) {
       for (var x = rect[0] + pad; x <= rect[0] + rect[2] - pad; x += step) {
-        if (!ctx.free || ctx.free(x, y)) out.push([x, y]);
+        if (!ctx.free || ctx.free(x, y)) {
+          if (!global.SKGeo || typeof global.SKGeo.canStand !== 'function' || global.SKGeo.canStand(x, y, 0.32)) {
+            if (!global.SKGeo || typeof global.SKGeo.inRoomMain !== 'function' || global.SKGeo.inRoomMain(room, x, y, 0.32)) out.push([x, y]);
+          }
+        }
       }
     }
     return out;

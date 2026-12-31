@@ -268,6 +268,11 @@
       for (var x = rect[0] + pad; x <= rect[0] + rect[2] - pad + 1e-6; x += s) {
         if (room.poly && !inPoly(x, y, room.poly)) continue;
         if (isWalkablePoint(map, x, y, minWallClear)) {
+          /* 2026-12-31：只取房间主连通域内的点，避免复活进被掩体/墙围死的边缘口袋 */
+          if (global.SKGeo && typeof global.SKGeo.inRoomMain === 'function') {
+            var rr = Math.max(0.30, Math.min(0.45, num(minWallClear, 0.35)));
+            if (!global.SKGeo.inRoomMain(room, x, y, rr)) continue;
+          }
           out.push({ x: x, y: y, room: room.id });
         }
       }
