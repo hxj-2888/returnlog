@@ -778,7 +778,7 @@
     return '/api/feedback';
   }
   function getFeedbackMeta() {
-    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V4.2';
+    var ver = (window.SKConfig && window.SKConfig.version) || '返航录V4.3';
     var mode = pickedMode || 'control';
     var vision = '经典';
     if (mode === 'bio') {

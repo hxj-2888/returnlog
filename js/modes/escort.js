@@ -3,7 +3,7 @@
  * -------------------------------------------------------------
  * 职责：11 名护卫方（10 护卫 + 博士 4000 HP，方案 B：ADS 主动防御脉冲拦截 4.5 格手雷 + 3 发 25 伤定向点射，
  *       受击减速每次受击刷新 3 秒时长、-10%/层、最多 3 层，连续 3 秒未受击才清零）沿全船环线巡检 9 舱（中央会议室→仓库→监控室→军械库→
- *       医疗间→气闸→生态舱→配电室→引擎→中央会议室，不经过食堂）；医疗间停留 10s（前5s +100/s，后5s +200/s，
+ *       医疗间→气闸→引擎→生态舱→配电室→中央会议室，全 11 舱）；医疗间停留 10s（前5s +100/s，后5s +200/s，
  *       共 +1500）并挂载 200 等效治疗护盾（打穿即停治）；激活军械库保安机器人；4 名伏击方自带手雷
  *       （开局 1 颗、每 5 秒恢复 1 颗、上限 2 颗，无出刀）25s 管道冷却 + 每名伏击手 1 次破坏电源断电。
  *       接入步枪系统（主副武器 / 弹匣换弹 / 动态散布 / ADS / CREW_RIFLE_4DIR），彻底解耦积分商店。
@@ -148,7 +148,7 @@
   function buildWaypoints(ctx, cfg) {
     const ids = (Array.isArray(cfg.waypoints) && cfg.waypoints.length)
       ? cfg.waypoints
-      : ['bridge', 'warehouse', 'cam', 'armory', 'med', 'airlock', 'ecosys', 'power', 'engine', 'bridge'];
+      : ['bridge', 'warehouse', 'cam', 'transit', 'fun', 'armory', 'med', 'airlock', 'engine', 'ecosys', 'power', 'bridge'];
     const wps = [];
     for (let i = 0; i < ids.length; i++) {
       const rid = ids[i];
@@ -1677,7 +1677,10 @@
         vip._vipSlowStacks = 0;
       }
 
-      const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
+      const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5;
+      const auraScoreR = cfg.auraScoreR != null ? cfg.auraScoreR : (cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5);
+      const auraScoreRate = (cfg.auraScoreRate != null && isFinite(cfg.auraScoreRate)) ? cfg.auraScoreRate : 1;
+      const auraScoreOn = !G.prepT && !G.paused && !G.over && !st.vipDead && auraScoreRate > 0;
       let guardsNear = 0;
       let ambushNear = 0;
       for (let i = 0; i < G.agents.length; i++) {
@@ -1716,14 +1719,13 @@
           else {
             guardsNear++;
             a._inVipAura = true;
-            // 护卫贴身护航持续计分：平衡护卫与伏击方评分差距
-            if (!a._isVip && ctx.addStat) {
-              const rate = (global.SKSanity && global.SKSanity.SCORE && global.SKSanity.SCORE.escortGuardAuraPerSec != null)
-                ? global.SKSanity.SCORE.escortGuardAuraPerSec : 0.28;
-              a._escAuraAcc = (a._escAuraAcc || 0) + dt * rate;
-              if (a._escAuraAcc >= 1) {
-                const pts = Math.floor(a._escAuraAcc);
-                a._escAuraAcc -= pts;
+            /* 护航光环加分：正式开局后、博士存活未倒地、护卫存活未倒地且在 auraScoreR 内，
+               按 auraScoreRate 浮点累加，满 1 进 1 分计入个人战局积分与结算；离开光环/倒地/暂停立即停增 */
+            if (auraScoreOn && !a._isVip && d <= auraScoreR && ctx.addStat) {
+              a._escAuraAcc = (a._escAuraAcc || 0) + dt * auraScoreRate;
+              if (a._escAuraAcc >= 1 - 1e-9) {
+                const pts = Math.floor(a._escAuraAcc + 1e-9);
+                a._escAuraAcc = Math.max(0, a._escAuraAcc - pts);
                 ctx.addStat(a, pts, 'escortAura', pts);
               }
             }
@@ -2011,7 +2013,7 @@
                 vip.path = (p && p.length) ? p : [[cur[0], cur[1]]];
               }
               st.vipMoving = true;
-              const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.925) * 0.72;
+              const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.75) * 0.72;
               ctx.stepMove(vip, dt, spd);
             } else {
               st.vipMoving = false;
@@ -2040,7 +2042,7 @@
               const p = calcPath(ctx, vip.x, vip.y, wp.x, wp.y);
               vip.path = (p && p.length) ? p : [[wp.x, wp.y]];
             }
-            const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.925);
+            const spd = (ctx.moveSpeed ? ctx.moveSpeed(vip) : 5) * (cfg.vipSpeedMul != null ? cfg.vipSpeedMul : 0.75);
             if (ctx.stepMove) ctx.stepMove(vip, dt, spd);
           } else {
             st.vipMoving = false;
@@ -2323,7 +2325,7 @@
         if (bestEnemy && bestDist <= bestDistCap) {
           const shotBlocked = !!(B && B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, bestEnemy.x, bestEnemy.y, null, ctx.M));
           const noLos = !!(ctx.losNow && !ctx.losNow(a.x, a.y, bestEnemy.x, bestEnemy.y));
-          const auraRNow = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
+          const auraRNow = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5;
           const cartAnchor = (vip && vip.alive && !vip.downed)
             ? { x: vip.x, y: vip.y, maxR: auraRNow + 1.2 }
             : null;
@@ -2346,7 +2348,7 @@
 
         /* ---- 5. 10 人环形阵型选位（保留 formation 与 scoreSpot 避门框 / 防扎堆） ---- */
         if (vip && vip.alive && !vip.downed) {
-          const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2;
+          const auraR = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5;
           a._slotCD = Math.max(0, (a._slotCD || 0) - dStep);
           const guardPeers = collectAliveGuards(G);
           const crowdedNow = B ? B.isCrowded(guardPeers, a, 1.45) : false;
@@ -2759,7 +2761,7 @@
           const pTxt = (me._pipeCD || 0) > 0 ? (Math.ceil(me._pipeCD) + 's') : '就绪';
           roleText = '伏击手 · 生命 ' + hpC + '/' + hpM + ' · 步枪 ' + bTxt + ' · 手雷[3/G] ' + gTxt + ' · 管道 ' + pTxt + ' · 断电 ' + (me._roomSabLeft | 0) + '/1';
         } else {
-          roleText = '护卫 · 生命 ' + hpC + '/' + hpM + ' · 步枪 ' + bTxt + ' · 医疗包 ' + (me.medkit | 0);
+          roleText = '护卫 · 生命 ' + hpC + '/' + hpM + ' · 步枪 ' + bTxt + ' · 医疗包 ' + (me.medkit | 0) + (me._inVipAura ? ' · 护航中 +1/s' : '');
         }
       }
       const burstStr = (vip && vip.alive && !vip.downed)
@@ -2784,6 +2786,7 @@
         guardsNear: st ? (st.guardsNear | 0) : 0,
         ambushNear: st ? (st.ambushNear | 0) : 0,
         targetRoom: goalName,
+        inAura: !!(G.me && !G.me.alien && !G.me._isVip && G.me._inVipAura && G.me.alive && !G.me.downed && !G.me.detained),
         text: '护送博士巡检全船 · 进度 ' + progPct + '% · 目标 ' + goalName + ' · 博士 ' + hp + '/' + hpMax + ' HP'
           + (shieldNow > 0 ? (' · 治疗护盾 ' + shieldNow + '/' + shieldMax) : '')
           + (burstStr ? (' · ' + burstStr) : '')
@@ -3025,7 +3028,7 @@
         if (vip && vip.alive && !vip.downed) {
           const vx = SX(vrx);
           const vy = SY(vry);
-          const auraR = (cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.2) * VIEW.s;
+          const auraR = (cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5) * VIEW.s;
           const moving = !!st.vipMoving;
           const inspecting = (st.inspectT || 0) > 0;
           const pulse = 0.5 + 0.5 * Math.sin(T * 5);

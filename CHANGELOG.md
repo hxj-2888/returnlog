@@ -1,7 +1,18 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.2**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.3**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.3 · 护送 VIP 全 11 舱单圈、博士 3.0 格/秒与护航光环加分] — 2026-12-31
+
+- **本批改动**：
+  1. **Map 2 护送全 11 舱单圈路线（`js/ai/sanity.js`、`js/modes/escort.js`；`js/data/maps/map2.js` 锚点保持同步）**：`MODES_EXT.escort.waypoints` 更新为 `bridge → warehouse → cam → transit → fun → armory → med → airlock → engine → ecosys → power → bridge`（12 个路径点 / 11 段航程 / 覆盖全部 11 舱）；`buildWaypoints` 默认兜底同步；`med` 保持中段触发 10s 治疗与 200 护盾。
+  2. **博士推进移速 3.0 格/秒（`js/ai/sanity.js`、`js/modes/escort.js`）**：`vipSpeedMul` 由 `0.925` 下调为 `0.75`（基础移速 4.0 × 0.75 = 3.0 格/秒；`escort.js` 两处推进与巡检均按 0.75 兜底，巡检 0.72 倍比例不变；受击减速倍率与血量/ADS/医疗机制保持不变）。
+  3. **护送光环加分机制（`js/ai/sanity.js`、`js/modes/escort.js`、`js/ui/home.js`）**：`MODES_EXT.escort` 新增 `auraScoreR: 4.5`、`auraScoreRate: 1`，`vipAuraRadius` 同步 4.5；正式开局（`!G.prepT`）、非暂停、未结算、博士存活未倒地时，护卫在距博士 ≤4.5 格内按 `dt * auraScoreRate` 浮点累加，满 1 进 1（`>= 1 - 1e-9` 防浮点抖动），经 `ctx.addStat(a, pts, 'escortAura', pts)` 计入个人战局积分与结算榜；离开光环/倒地立即停增；`hudMeta.roleText` 在护卫身处光环时显示「· 护航中 +1/s」，`SCORE.escortGuardAuraPerSec` 兼容字段同步为 1；`js/ui/home.js` 护送简介、护卫说明与规则补入光环持续获得护航积分（4.5 格、每秒 +1）与全 11 舱路线口径。
+- **读数变化**（2026-12-31 · 实跑）：
+  - `npm run t3:check`：PASS 8 / WARN 4（既有 WARN）/ FAIL 0；`npm run ci:gate`：3/3 阶段 PASS（plate:check 0 错误；ui-e2e-audit 83 通过 / 0 失败；smoke:modes PASS）；`npm run smoke:modes`：PASS 59 / FAIL 0，零 pageerror / 零 console.error。
+  - 护送实测：`modeState.wps` 共 12 点、去重房间 11 个且含 `transit`/`fun`，全部 `canStand=true`，11 段 A* 全部连通（各段 17.2~35.2 格）；实测 200ms 采样瞬时移速约 3.0 格/秒（`vipSpeedMul=0.75`、基础 4.0）；玩家护卫贴近博士 3.2s 累计 `escortAura=3`、`score=3`，移出光环后 1.6s 分数与累加器均不再增长，HUD 显示「护卫 · … · 护航中 +1/s」，零 pageerror。
+- **下一批立项依据**：护送路线延长至全 11 舱后，240 秒局时与伏击方截杀节奏建议结合 `smoke:modes` 与蒙特卡洛多跑几组种子复核胜率；若后续调整 `vipAuraRadius` 需同步 `auraScoreR` 保持一致。
 
 ## [返航录V4.2 · 发布前终极抛光：8 模式 UI/文案/HUD 收口与 README 双战区同步] — 2026-12-31
 

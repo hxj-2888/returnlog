@@ -1817,8 +1817,10 @@
       vipBulletDmg: 50,          /* 伏击手子弹对博士伤害（50 枪倒，与旧完全等比） */
       bulletDmg: 50,             /* 护卫/伏击枪伤 50（2 枪倒） */
       knifeDmg: 50,              /* 伏击近战刀伤 50（2 刀倒） */
-      vipSpeedMul: 0.925,        /* 博士移速倍率：基础 4.0 格/秒 × 0.925 = 3.7 格/秒（2026-12-27 由 0.85 上调 0.3 格/秒） */
-      vipAuraRadius: 4.2,
+      vipSpeedMul: 0.75,         /* 博士移速倍率：基础 4.0 格/秒 × 0.75 = 3.0 格/秒（V4.3：Map 2 紧凑甲板压制推进节奏） */
+      vipAuraRadius: 4.5,        /* 博士护佑光环半径（格） */
+      auraScoreR: 4.5,           /* 护航光环加分半径：复用博士光环 4.5 格 */
+      auraScoreRate: 1,          /* 护卫在光环内每秒累计的护航分（浮点累加满 1 进 1） */
       botActivateMode: 'inRoom',  /* 机器人激活时机后置：'inRoom' = 博士实际进入机器人所在舱才解除保护激活；'waypoint' = 旧逻辑（航点目标切到该舱即提前激活） */
       botActivateDelaySec: 0,    /* 满足机器人激活条件后再额外延迟的秒数（>=0） */
       inspectSec: 3.5,
@@ -1830,7 +1832,7 @@
       ambushSpawnSpreadGap: 1.8,    /* 落点间距软下限（格），防止同队/全场叠点 */
       goalRoom: 'bridge',
       goalRadius: 3.6,
-      waypoints: ['bridge', 'warehouse', 'cam', 'armory', 'med', 'airlock', 'ecosys', 'power', 'engine', 'bridge'], /* 中央会议室→仓库→监控室→军械库(直穿娱乐室)→医疗间→气闸→生态舱→配电室→引擎→中央会议室（不经过食堂） */
+      waypoints: ['bridge', 'warehouse', 'cam', 'transit', 'fun', 'armory', 'med', 'airlock', 'engine', 'ecosys', 'power', 'bridge'], /* V4.3：Map 2 全 11 舱单圈（中央会议室→仓库→监控室→食堂→娱乐室→军械库→医疗间→气闸→引擎→生态舱→配电室→中央会议室） */
       ambushCount: 4,
       ambushHp: 100,
       guardHp: 100,
@@ -2226,7 +2228,7 @@
     escortGuardDmgDiv: 50,
     escortGuardDmg: 1,
     escortKillAmbush: 10,
-    escortGuardAuraPerSec: 0.28,
+    escortGuardAuraPerSec: 1,  /* 兼容字段：准入仍以 MODES_EXT.escort.auraScoreRate 为准 */
     crate: 3,
     revive: 8,
     ult: 5,
