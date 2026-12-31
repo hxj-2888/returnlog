@@ -3,6 +3,19 @@
 > 版本口径：**返航录V4.3.3**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.3.3 · 护送平衡三调：伏击手换弹 1.5s / 备弹 3s +5、博士跨档无敌改为 1000 点 20s 均匀衰减护盾] — 2026-12-31
+
+- **本批改动**：
+  1. **伏击手节奏再回调（`js/ai/sanity.js` `MODES_EXT.escort`、`js/modes/escort.js` 兜底默认值 3 处、`js/ui/home.js`、`README.md`）**：`ambushReloadSec` 1.05 → 1.5s（与步枪默认换弹 1.5s 齐平，仍快于护卫 1.6s）；`ambushBulletRegenSec` 2.5 → 3.0s；`ambushReserveRegenAmt` 保持 5（即伏击手备弹 `+5 / 3s`，护卫仍 `+5 / 5s`）。
+  2. **博士跨档无敌改为衰减护盾（`js/ai/sanity.js`、`js/modes/escort.js`、`js/game.js`）**：移除 `vipTierCrossInvulnSec: 2.0` 与降档时的 `_extInvulnT` 授予，新增 `vipTierCrossShieldHp: 1000`、`vipTierCrossShieldDecaySec: 20`；降档瞬间给博士挂 `_vipTierShieldHp = 1000`（重复跨档刷新为满值），在 aiTick 中按 50 点/秒线性衰减，归零或被打空即消失。新增护送实现导出 `absorbVipTierShield(G, vip, dmg, src)`：子弹（`game.js applyBrawlBulletHit`，先于治疗护盾与本体扣血）、刀（`game.js` 刀击分支）、手雷（`escort.js` 爆炸循环，先于 200 治疗护盾）命中博士时优先由跨档护盾吸收，溢出部分继续按原链路结算（治疗护盾 / 本体 HP / 档位同步）。ADS 冷却清零与受击还击冷却清零不变；`_extInvulnT` 字段保留供 control/demolition/boss 等模式继续使用，护送博士不再获得无敌。
+  3. **HUD 与提示同步（`js/modes/escort.js`）**：`syncVipTier` 跨档播报 / 反馈 / banner 文案由「无敌 2.0s」改为「跨档护盾 1000（20s 均匀衰减）」；顶栏、博士头顶胶囊、顶部状态条与博士身周光环（改为青色 `rgba(125,211,252)` 圈）在护盾存在时显示 `跨档护盾 当前/1000`；博士死亡 / 清场 / onKill 清零护盾字段。
+- **读数变化**（2026-12-31 · 无头探针）：
+  - 配置：`ambushReloadSec=1.5`、`ambushBulletRegenSec=3`、`ambushReserveRegenAmt=5`、`vipTierCrossShieldHp=1000`、`vipTierCrossShieldDecaySec=20`，旧 `vipTierCrossInvulnSec` 已移除。
+  - 跨档探针（Map 2 护送，博士 2050→1990 跨过 2000 线）：`syncVipTier` 返回 `1→2 down:true`，护盾 `1000/1000`、`_extInvulnT=0`、`_vipAdsCD=0`、`_vipHurtCD=0`；等待 1003ms 后护盾 956.7（按帧步长衰减约 43.3，折合 50 点/秒）；把护盾置 4 后等待 300ms → `0` 且 `_vipTierShieldMax=0`。
+  - 子弹吸收探针（玩家为伏击手，跨档护盾 1000、博士 1990 血，1.6 格近距 `fireShot` 命中）：护盾 1000 → 970（吸收 30 伤害，余量继续由衰减计时处理），博士 HP 保持 1990 未变；探针页 0 pageerror。
+  - 门禁：`npm run t3:check` PASS 8 / WARN 4（既有 WARN）/ FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（`plate:check` 0 错误、UI 审计 83 通过 / 0 失败、`smoke:modes` PASS）；全部改动文件 `node --check` 0 错误。
+- **下一批立项依据**：跨档护盾已替代旧无敌，若实测二档/三档博士过肉或过脆，优先调 `vipTierCrossShieldHp` / `vipTierCrossShieldDecaySec`（不改吸收入口）；伏击手换弹 1.5s、备弹 +5/3s 若仍偏强，先看 `ambushReloadSec` 与 `ambushBulletRegenSec`。后续如做版本发布，需重新执行 `node tools/build-apk-assets.cjs` 同步 `android/assets/www` 并打包 APK/EXE。
+
 ## [返航录V4.3.3 · 竞技 AI 受袭还击与伏击手节奏回调：暗室线索还击 / ADS 受击反击 / 连续腰射散布上调 + 全端重打包] — 2026-12-31
 
 - **本批改动**：

@@ -3600,8 +3600,24 @@
           const vipKDmg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.vipKnifeDmg!=null)?SKSanity.MODES_EXT.escort.vipKnifeDmg:50;
           if(v.alien!==killer.alien) notifyExtHit(v,killer,'knife',vang);
           const kDmg=v._isVip?vipKDmg:(extCfg.knifeDmg!=null?extCfg.knifeDmg:50);
+          let kDmgEff=kDmg;
+          /* 护送模式跨档护盾：优先吸收刀伤，溢出继续结算本体 */
+          if(v._isVip&&G.extMode==='escort'&&(v._vipTierShieldHp||0)>0){
+            const _escKS=_extImpl();
+            if(_escKS&&typeof _escKS.absorbVipTierShield==='function'){
+              const _ksR=_escKS.absorbVipTierShield(G,v,kDmg,{source:'knife',attacker:killer,x:v.x,y:v.y});
+              if(_ksR&&_ksR.absorbed>0){
+                kDmgEff=Math.max(0,_ksR.remain||0);
+                if(!G.spectMode&&killer===G.me){
+                  pushCombatFeedback('hit','跨档护盾吸收 -'+_ksR.absorbed+'（博士护盾 '+Math.ceil(_ksR.hp)+'）','#7DD3FC');
+                  toast('博士跨档护盾吸收 -'+_ksR.absorbed+'（剩余 '+Math.ceil(_ksR.hp)+'）');
+                }
+                if(kDmgEff<=0)continue;
+              }
+            }
+          }
           const hpMaxK=v._extHpMax||100;
-          const kRes=SKSanity.hpDamage(v._extHp,kDmg,hpMaxK);
+          const kRes=SKSanity.hpDamage(v._extHp,kDmgEff,hpMaxK);
           v._extHp=kRes.hp;
           _extKnifeDealt=kRes.dealt;
           /* V4.3.3 分阶段血量：刀伤后同步档位（直接致死不触发跨档收益） */
@@ -5998,6 +6014,26 @@
           _falloffBand=_fo.band;
         }
         if(_isHead)bDmg=Math.max(1,Math.round(bDmg*2.0));
+        /* 护送模式跨档护盾（1000 点 / 20s 均匀衰减，替代旧 2s 无敌）：优先吸收子弹伤害，溢出继续结算治疗护盾 / 本体 */
+        if(tg._isVip&&G.extMode==='escort'&&(tg._vipTierShieldHp||0)>0){
+          const _escTS=_extImpl();
+          if(_escTS&&typeof _escTS.absorbVipTierShield==='function'){
+            const _tsR=_escTS.absorbVipTierShield(G,tg,bDmg,{source:'bullet',attacker:shooter,headshot:_isHead,x:tg.x,y:tg.y});
+            if(_tsR&&_tsR.absorbed>0){
+              bDmg=Math.max(0,_tsR.remain||0);
+              triggerHitFeedback(tg,tang,{shield:true,text:'跨档护盾 -'+_tsR.absorbed,knockDist:0.08,knockDur:0.08});
+              if(!G.spectMode&&shooter===G.me){
+                G._hitMarkerT=0.20;
+                G._hitMarkerFalloff=false;
+                G._hitMarkerHead=false;
+                const _tsMax=Math.round(tg._vipTierShieldMax||exEscCfg.vipTierCrossShieldHp||1000);
+                pushCombatFeedback('hit','跨档护盾吸收 -'+_tsR.absorbed+'（博士护盾 '+Math.ceil(_tsR.hp)+'/'+_tsMax+'）','#7DD3FC');
+                toast('博士跨档护盾吸收 -'+_tsR.absorbed+'（剩余 '+Math.ceil(_tsR.hp)+'/'+_tsMax+'）');
+              }
+              if(bDmg<=0)return true;
+            }
+          }
+        }
         /* 护送模式医疗间 200 等效治疗护盾：博士受击时所有伤害优先由 st.medShieldHp 吸收（破盾即停治） */
         if(tg._isVip&&G.extMode==='escort'){
           const _escSh=_extImpl();

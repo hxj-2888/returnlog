@@ -1877,9 +1877,9 @@
       rifleReserveRegenAmt: 5,
       ambushPipeCD: 25.0,
       ambushBulletMax: 2,
-      ambushBulletRegenSec: 2.5, /* 2026-12-31：伏击手备弹回复由 2s 小幅放慢到 2.5s */
+      ambushBulletRegenSec: 3.0, /* 2026-12-31：伏击手备弹回复由 2.5s 放慢到 3s（每次仍 +5） */
       ambushReserveRegenAmt: 5,  /* 2026-12-31：伏击手每次回复由 +10 下调为 +5 发（与护卫同量） */
-      ambushReloadSec: 1.05,     /* 2026-12-31：伏击手换弹由 0.85s 小幅放慢到 1.05s（仍快于护卫 1.6s） */
+      ambushReloadSec: 1.5,      /* 2026-12-31：伏击手换弹由 1.05s 放慢到 1.5s（与步枪默认 1.5s 齐平） */
       ambushRegenSec: 3.0,       /* 伏击方呼吸回血脱战阈值：连续 3 秒未扣血即开始回复（原 5s） */
       ambushRegenAmt: 30,        /* 每次呼吸回血回复量：3s 脱战后 +30（再持续每 3s 一跳直至满血或再次扣血重置计时） */
       roomSabDurSec: 20,
@@ -1900,14 +1900,15 @@
          一档 hp>2000：无特殊效果；
          二档 1000<hp<=2000（2000 已算二档）：ADS 拦截冷却 10s→7s，移动速度 +0.5 格/秒（2.5→3.0 格/秒）；
          三档 hp<=1000（1000 已算三档）：累计继承二档全部效果，额外 50% 韧性（减速幅度减半）+ ADS 拦截点射额外 +3 发（3→6 发）；
-         降档瞬间（受伤跨档）：ADS 冷却清零立即可用 + 2 秒无敌；直接致死不触发跨档收益；
+         降档瞬间（受伤跨档）：ADS 冷却清零立即可用 + 1000 点跨档护盾（20 秒内均匀衰减，50 点/秒）；直接致死不触发跨档收益；
          治疗回血升档：移除低档全部收益并重置跨档状态（再次被打回低档可重新触发） */
       vipTierThresholds: [2000, 1000],
       vipTier2AdsCD: 7,          /* 二档 ADS 拦截冷却（秒）：由基础 10s 下调到 7s */
       vipTier2SpeedAdd: 0.5,     /* 二档移动速度加成（格/秒） */
       vipTier3Tenacity: 0.5,     /* 三档韧性：受到的减速幅度 ×(1-0.5) */
       vipTier3AdsExtraShots: 3,  /* 三档 ADS 拦截点射额外发数 */
-      vipTierCrossInvulnSec: 2.0,/* 跨档（降档）瞬间无敌时长（秒） */
+      vipTierCrossShieldHp: 1000,     /* 跨档（降档）瞬间获得的护盾值（替代旧 2 秒无敌） */
+      vipTierCrossShieldDecaySec: 20, /* 跨档护盾在 20 秒内均匀衰减（1000/20 = 50 点/秒），归零或被打空即消失 */
       medHealTickSec: 0.2,       /* 医疗间固定 0.2s 整数 tick 回血 */
       medHealPhase1Sec: 5,
       medHealPhase1Rate: 100,    /* 医疗间前 5s 每秒 +100 HP（+500，原 50 翻倍） */

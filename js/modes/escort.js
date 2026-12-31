@@ -120,7 +120,8 @@
       speedAdd2: c.vipTier2SpeedAdd != null ? c.vipTier2SpeedAdd : 0.5,
       tenacity3: c.vipTier3Tenacity != null ? c.vipTier3Tenacity : 0.5,
       extraShots3: c.vipTier3AdsExtraShots != null ? c.vipTier3AdsExtraShots : 3,
-      invuln: c.vipTierCrossInvulnSec != null ? c.vipTierCrossInvulnSec : 2.0
+      shieldHp: c.vipTierCrossShieldHp != null ? c.vipTierCrossShieldHp : 1000,
+      shieldDecaySec: c.vipTierCrossShieldDecaySec != null ? c.vipTierCrossShieldDecaySec : 20
     };
   }
 
@@ -159,10 +160,14 @@
     const sim = !!G.simMode;
     const fxX = vip.x, fxY = vip.y;
     if (down) {
-      /* 降档：ADS 冷却清零立即可用 + 2 秒无敌 + 跨档特效（受击还击独立冷却同步清零） */
+      /* 降档：ADS 冷却清零立即可用 + 1000 点跨档护盾（20 秒内均匀衰减，50 点/秒）+ 跨档特效（受击还击独立冷却同步清零） */
       vip._vipAdsCD = 0;
       vip._vipHurtCD = 0;
-      if (tc.invuln > 0) vip._extInvulnT = Math.max(vip._extInvulnT || 0, tc.invuln);
+      if (tc.shieldHp > 0) {
+        vip._vipTierShieldMax = tc.shieldHp;
+        vip._vipTierShieldHp = tc.shieldHp;
+        vip._vipTierShieldDecaySec = tc.shieldDecaySec > 0 ? tc.shieldDecaySec : 20;
+      }
       vip._vipTierFxT = 0.75;
       vip._vipTierFxUp = false;
       if (G.fx) {
@@ -182,12 +187,13 @@
         const nearMe = G.spectMode || (G.me && Math.hypot(G.me.x - fxX, G.me.y - fxY) <= 20);
         if (ctx) {
           if (ctx.pushDmgPopup) ctx.pushDmgPopup(vip, '跨档！', { crit: true, color: strong ? '#FF6B61' : '#FB923C', dur: 1.05 });
+          const _shTxt = '跨档护盾 ' + Math.round(tc.shieldHp) + '（' + Math.round(tc.shieldDecaySec) + 's 均匀衰减）';
           if (ctx.pushCombatFeedback) {
-            ctx.pushCombatFeedback('hit', '博士跨档 → ' + vipTierName(tier) + '（ADS 冷却清零 · 无敌 ' + tc.invuln.toFixed(1) + 's）', strong ? '#FF6B61' : '#FB923C');
+            ctx.pushCombatFeedback('hit', '博士跨档 → ' + vipTierName(tier) + '（ADS 冷却清零 · ' + _shTxt + '）', strong ? '#FF6B61' : '#FB923C');
           }
           const tip = strong
-            ? ('博士进入三档血线！韧性 ' + Math.round(tc.tenacity3 * 100) + '%（减速减半）· ADS 点射 +' + tc.extraShots3 + ' 发 · 冷却清零并 ' + tc.invuln.toFixed(1) + 's 无敌！')
-            : ('博士进入二档血线！ADS 冷却 ' + tc.adsCD2 + 's · 移速 +' + tc.speedAdd2 + ' 格/秒 · 冷却清零并 ' + tc.invuln.toFixed(1) + 's 无敌！');
+            ? ('博士进入三档血线！韧性 ' + Math.round(tc.tenacity3 * 100) + '%（减速减半）· ADS 点射 +' + tc.extraShots3 + ' 发 · 冷却清零并 ' + _shTxt + '！')
+            : ('博士进入二档血线！ADS 冷却 ' + tc.adsCD2 + 's · 移速 +' + tc.speedAdd2 + ' 格/秒 · 冷却清零并 ' + _shTxt + '！');
           if (ctx.banner) ctx.banner(tip, strong ? 3.0 : 2.2);
           if (ctx.toast && nearMe) ctx.toast(tip);
         }
@@ -286,6 +292,27 @@
       breakMedShield(G, vip, cfg);
     }
     return { absorbed: take, hp: st.medShieldHp, broken: broken };
+  }
+
+  /* 跨档护盾（替代旧 2 秒无敌）：降档瞬间获得 1000 点护盾，20 秒内均匀衰减（50 点/秒）。
+     子弹 / 刀 / 手雷命中博士时优先由护盾吸收，溢出部分继续结算治疗护盾与本体；
+     护盾被打空即碎（返回 broken），自然衰减也在 20 秒内线性归零。返回 { absorbed, hp, broken, remain }。 */
+  function absorbVipTierShield(G, vip, dmg, src) {
+    const want = Math.max(0, Number(dmg) || 0);
+    if (!vip || !vip._isVip) return { absorbed: 0, hp: 0, broken: false, remain: want };
+    const hp0 = Math.max(0, Number(vip._vipTierShieldHp) || 0);
+    if (hp0 <= 0 || want <= 0) return { absorbed: 0, hp: hp0, broken: false, remain: want };
+    const take = Math.min(hp0, want);
+    const hpLeft = Math.max(0, hp0 - take);
+    vip._vipTierShieldHp = hpLeft;
+    if (G && G.fx) {
+      const fxX = (src && src.x != null) ? src.x : vip.x;
+      const fxY = (src && src.y != null) ? src.y : vip.y;
+      G.fx.push({ type: 'shield', x: fxX, y: fxY, t: 0.45, dur: 0.45 });
+    }
+    const broken = hpLeft <= 1e-4;
+    if (broken) vip._vipTierShieldMax = 0;
+    return { absorbed: take, hp: hpLeft, broken: broken, remain: want - take };
   }
 
   function buildWaypoints(ctx, cfg) {
@@ -769,7 +796,7 @@
     a._defSpot = null; a._ambSlotPt = null; a._ambStandT = 0; a._ambFlankFlip = 0;
     if (G && G.modeState) { G.modeState._defSig = null; G.modeState._defTickAt = null; }
     a._reserveRegenT = a.alien
-      ? (cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 2.5)
+      ? (cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 3.0)
       : (cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0);
     const gHp = cfg.guardHp != null ? cfg.guardHp : 100;
     const aHp = cfg.ambushHp != null ? cfg.ambushHp : 100;
@@ -964,7 +991,7 @@
           /* 跨隔墙抛雷地图：爆炸伤害仍按真实墙体/高掩体遮挡，只在落点所在侧生效 */
           if (ctx.M && ctx.M.throwablesCrossInternalWalls === true && ctx.losNow && !ctx.losNow(txB, tyB, tg.x, tg.y)) continue;
 
-          const dmg = nadeDmgAt(dist);
+          let dmg = nadeDmgAt(dist);
           const hitAng = Math.atan2(tg.y - tyB, tg.x - txB);
           /* 2026-12-31：手雷命中同样记受袭线索（守卫/博士都会知道火力来自投掷者方位；护盾吸收也记） */
           if (ownerA && tg.alien !== ownerA.alien) {
@@ -973,6 +1000,24 @@
           /* V4.3.1（仅 Map 2 护送）：手雷命中附加 50% 减速；击退仅对护卫生效，博士免疫手雷击退 */
           tg._escNadeSlowT = Math.max(tg._escNadeSlowT || 0, nadeSlowSec);
           if (!tg._isVip && ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
+
+          /* 跨档护盾（1000 点 / 20s 均匀衰减，替代旧 2s 无敌）：优先吸收手雷伤害，溢出继续结算治疗护盾 / 本体 */
+          if (tg._isVip && (tg._vipTierShieldHp || 0) > 0) {
+            const tsRes = absorbVipTierShield(G, tg, dmg, { source: 'grenade', attacker: ownerA, x: txB, y: tyB });
+            if (tsRes && tsRes.absorbed > 0) {
+              dmg = Math.max(0, tsRes.remain || 0);
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, tsRes.absorbed, { color: '#7DD3FC', dur: 0.85 });
+              if (!G.simMode && ctx.SND && ctx.SND.hit && ctx.SND.volAt) {
+                const hv2 = ctx.SND.volAt(tg.x, tg.y, 0.8, 20);
+                if (hv2 > 0.03) ctx.SND.hit(hv2, true);
+              }
+              if (ownerA && ctx.addStat) ctx.addStat(ownerA, 0, 'dmg', tsRes.absorbed);
+              myShieldSum += tsRes.absorbed;
+              vipShieldAbs += tsRes.absorbed;
+              vipShieldAfter = Math.max(0, Math.ceil(tsRes.hp));
+              if (dmg <= 0) continue;
+            }
+          }
 
           /* 治疗 200 护盾吸收：青色护盾伤害浮动数字 + 护盾受击反馈（不再静默吸收） */
           if (tg._isVip && st.medHealing && (st.medShieldHp || 0) > 0) {
@@ -1096,9 +1141,9 @@
               }
               if (ctx.toast) ctx.toast('手雷造成 ' + myDealtSum + ' 伤害（' + myHitN + ' 人' + (myKillN > 0 ? (' · 击倒 ' + myKillN + ' 人') : '') + '）');
             } else if (myShieldSum > 0) {
-              const shLeftTxt = (vipShieldAfter != null) ? ('（护盾剩 ' + vipShieldAfter + '，治疗护盾挡伤中）') : '（治疗护盾挡伤中）';
+              const shLeftTxt = (vipShieldAfter != null) ? ('（护盾剩 ' + vipShieldAfter + '）') : '';
               if (ctx.pushCombatFeedback) ctx.pushCombatFeedback('hit', '手雷被博士护盾挡下 -' + myShieldSum, '#6FE3F2');
-              if (ctx.toast) ctx.toast('手雷伤害被治疗护盾吸收 -' + myShieldSum + shLeftTxt);
+              if (ctx.toast) ctx.toast('手雷伤害被博士护盾吸收 -' + myShieldSum + shLeftTxt);
             }
           }
         }
@@ -1711,8 +1756,9 @@
 
   global.SKModes.register('escort', {
     noMeeting: true,
-    /* 供 game.js 伤害入口调用：200 治疗护盾吸收 / 博士受击叠加减速 / 分阶段血量档位同步 / 受击线索 */
+    /* 供 game.js 伤害入口调用：200 治疗护盾吸收 / 跨档护盾吸收 / 博士受击叠加减速 / 分阶段血量档位同步 / 受击线索 */
     absorbMedShield: absorbMedShield,
+    absorbVipTierShield: absorbVipTierShield,
     noteVipHitSlow: noteVipHitSlow,
     syncVipTier: syncVipTier,
     vipTierOf: vipTierOf,
@@ -1796,10 +1842,13 @@
         vip._vipSlowT = 0;
         vip._vipSlowStacks = 0;
         vip._extInvulnT = 0;
-        /* V4.3.3 分阶段血量：开局满血一档，跨档特效计时清零 */
+        /* V4.3.3 分阶段血量：开局满血一档，跨档特效计时与跨档护盾清零 */
         vip._vipTier = 1;
         vip._vipTierFxT = 0;
         vip._vipTierFxUp = false;
+        vip._vipTierShieldHp = 0;
+        vip._vipTierShieldMax = 0;
+        vip._vipTierShieldDecaySec = 0;
         vip.bullet = 0;
         vip._rifleMag = 0;
         vip._rifleReserve = 0;
@@ -1828,7 +1877,7 @@
       const ambNadeStart = cfg.ambushNadeStart != null ? cfg.ambushNadeStart : 1;
       const ambNadeRegen = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 4.0;
       const resRegenSecG = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
-      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 2.5;
+      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 3.0;
 
       /* 护卫散开以博士实际所在舱室为准（startPoint 可能落在 startRoom 之外的舱室，如 Map 2 配电室），
          否则所有环绕点都会被 pointInRoom(startRoom) 过滤后回退到同一坐标造成叠点 */
@@ -2038,7 +2087,7 @@
       const resMax = rCfg.reserveMax || 80;
       /* 护送无商店备弹续航：备弹未满上限时，沿用 bulletRegenSec / ambushBulletRegenSec 周期每 5 秒 +5 发步枪备弹 */
       const resRegenSecG = cfg.bulletRegenSec != null ? cfg.bulletRegenSec : 5.0;
-      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 2.5;
+      const resRegenSecA = cfg.ambushBulletRegenSec != null ? cfg.ambushBulletRegenSec : 3.0;
       const resRegenAmt = cfg.rifleReserveRegenAmt != null ? cfg.rifleReserveRegenAmt : 5;
       const resRegenAmtA = cfg.ambushReserveRegenAmt != null ? cfg.ambushReserveRegenAmt : 5;
       const ambNadeMax = cfg.ambushNadeMax != null ? cfg.ambushNadeMax : 2;
@@ -2109,11 +2158,22 @@
       if (!vip || !vip.alive || vip.downed) {
         st.vipDead = true;
         st.vipMoving = false;
-        if (vip) { vip._vipAdsCounter = null; vip._vipHurtClue = null; }
+        if (vip) { vip._vipAdsCounter = null; vip._vipHurtClue = null; vip._vipTierShieldHp = 0; vip._vipTierShieldMax = 0; }
         return;
       }
 
       if ((vip._extInvulnT || 0) > 0) vip._extInvulnT = Math.max(0, vip._extInvulnT - dt);
+      /* 跨档护盾（替代旧 2s 无敌）：1000 点在 20 秒内均匀衰减（50 点/秒），归零即消失 */
+      if ((vip._vipTierShieldHp || 0) > 0) {
+        const _tsMax = vip._vipTierShieldMax || (cfg.vipTierCrossShieldHp != null ? cfg.vipTierCrossShieldHp : 1000);
+        const _tsDur = vip._vipTierShieldDecaySec || (cfg.vipTierCrossShieldDecaySec != null ? cfg.vipTierCrossShieldDecaySec : 20);
+        const _tsRate = _tsDur > 0 ? (_tsMax / _tsDur) : _tsMax;
+        vip._vipTierShieldHp = Math.max(0, vip._vipTierShieldHp - _tsRate * dt);
+        if (vip._vipTierShieldHp <= 1e-4) {
+          vip._vipTierShieldHp = 0;
+          vip._vipTierShieldMax = 0;
+        }
+      }
       if ((vip._vipTierFxT || 0) > 0) vip._vipTierFxT = Math.max(0, vip._vipTierFxT - dt);
       /* V4.3.3 档位兜底同步（伤害/治疗入口已即时同步，此处幂等；直接致死只记录档位不触发跨档收益） */
       syncVipTier(G, vip);
@@ -2653,6 +2713,8 @@
         st.vipDead = true;
         victim._vipAdsCounter = null;
         victim._vipHurtClue = null;
+        victim._vipTierShieldHp = 0;
+        victim._vipTierShieldMax = 0;
         victim._vipTierFxT = 0;
         st.medHealing = false;
         st.medShieldHp = 0;
@@ -3418,8 +3480,9 @@
       const tierStr = tierHud >= 3
         ? ('三档·韧性' + Math.round(tcHud.tenacity3 * 100) + '%·ADS+' + tcHud.extraShots3 + '发')
         : (tierHud === 2 ? ('二档·ADS ' + tcHud.adsCD2 + 's·移速+' + tcHud.speedAdd2) : '一档');
-      const invulnStr = (vip && vip.alive && !vip.downed && (vip._extInvulnT || 0) > 0.05)
-        ? (' · 无敌 ' + vip._extInvulnT.toFixed(1) + 's') : '';
+      const tierShHp = (vip && vip.alive && !vip.downed && (vip._vipTierShieldHp || 0) > 0.5) ? Math.ceil(vip._vipTierShieldHp) : 0;
+      const tierShMax = Math.round((vip && vip._vipTierShieldMax) || (cfg.vipTierCrossShieldHp != null ? cfg.vipTierCrossShieldHp : 1000));
+      const invulnStr = tierShHp > 0 ? (' · 跨档护盾 ' + tierShHp + '/' + tierShMax) : '';
       return {
         title: '护送博士',
         roleText: roleText,
@@ -3789,10 +3852,10 @@
             }
           }
         }
-        if (vip && vip.alive && !vip.downed && (vip._extInvulnT || 0) > 0) {
+        if (vip && vip.alive && !vip.downed && (vip._vipTierShieldHp || 0) > 0) {
           ctx.beginPath();
           ctx.arc(SX(vrx), SY(vry) - 0.15 * VIEW.s, 0.95 * VIEW.s, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.92)';
           ctx.lineWidth = 2.4;
           ctx.stroke();
         }
@@ -3827,7 +3890,9 @@
             const shHpTop = (st.medHealing && (st.medShieldHp || 0) > 0) ? Math.round(st.medShieldHp) : 0;
             const shMaxTop = Math.max(1, Math.round(st.medShieldMax || (cfg.medHealShieldHp != null ? cfg.medHealShieldHp : 200)));
             const shieldTxt = shHpTop > 0 ? (' · 护盾 ' + shHpTop + '/' + shMaxTop) : '';
-            const invTxt = (vip._extInvulnT || 0) > 0.05 ? (' · 无敌 ' + vip._extInvulnT.toFixed(1) + 's') : '';
+            const tierShTop = (vip._vipTierShieldHp || 0) > 0.5 ? Math.ceil(vip._vipTierShieldHp) : 0;
+            const tierShMaxTop = Math.max(1, Math.round(vip._vipTierShieldMax || (cfg.vipTierCrossShieldHp != null ? cfg.vipTierCrossShieldHp : 1000)));
+            const invTxt = tierShTop > 0 ? (' · 跨档盾 ' + tierShTop + '/' + tierShMaxTop) : '';
             const tierTag = tierNow >= 3
               ? ('三阶·韧性' + Math.round(tcBar.tenacity3 * 100) + '%')
               : (tierNow === 2 ? ('二阶·ADS ' + tcBar.adsCD2 + 's') : '一阶');
@@ -3899,7 +3964,7 @@
 
             ctx.font = '600 9px system-ui';
             ctx.fillStyle = vip._vipAdsCounter ? '#FDE047' : ((vip._vipAdsCD || 0) > 0 ? '#FDBA74' : '#4ADE80');
-            if ((vip._extInvulnT || 0) > 0.05) ctx.fillStyle = '#FFFFFF';
+            if ((vip._vipTierShieldHp || 0) > 0.5) ctx.fillStyle = '#7DD3FC';
             ctx.fillText(burstTxt, vx, by + (shHpTop > 0 ? 18 : 13));
           }
 
@@ -4001,8 +4066,9 @@
               ? (' · 三阶(韧性' + Math.round(tcTop2.tenacity3 * 100) + '%·ADS+' + tcTop2.extraShots3 + '发)')
               : (tierTop2 === 2 ? (' · 二阶(ADS ' + tcTop2.adsCD2 + 's·移速+' + tcTop2.speedAdd2 + ')') : ''))
             : '';
-          const invPill2 = (vip && vip.alive && !vip.downed && (vip._extInvulnT || 0) > 0.05)
-            ? (' · 无敌 ' + vip._extInvulnT.toFixed(1) + 's') : '';
+          const tierShTop2 = (vip && vip.alive && !vip.downed && (vip._vipTierShieldHp || 0) > 0.5) ? Math.ceil(vip._vipTierShieldHp) : 0;
+          const tierShMax2 = Math.max(1, Math.round((vip && vip._vipTierShieldMax) || (cfg.vipTierCrossShieldHp != null ? cfg.vipTierCrossShieldHp : 1000)));
+          const invPill2 = tierShTop2 > 0 ? (' · 跨档护盾 ' + tierShTop2 + '/' + tierShMax2) : '';
           const shieldPill = shHpTop2 > 0 ? (' · 护盾 ' + shHpTop2 + '/' + shMaxTop2) : '';
           const msg = '护送博士巡检全船 · 进度 ' + pct + '% · 博士 ' + hpCur + '/' + hpMax + ' HP' + tierPill2 + invPill2 + shieldPill + vipAdsPill
             + ' · ' + stateStr + '（护卫 ' + (st.guardsNear | 0) + ' vs 伏击 ' + (st.ambushNear | 0) + '）';
