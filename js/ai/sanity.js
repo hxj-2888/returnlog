@@ -143,6 +143,32 @@
     fog: { roomMask: 0.87, corridorMask: 0.50, blackoutMask: 0.955 },
   };
 
+  /* ---------------- ①‾ 受袭线索与还击（ALERT，2026-12-31） ----------------
+     竞技模式 AI 在黑暗/视野外被枪击时的"合法线索通道"：中弹、枪口焰、枪声只给带误差的方位，
+     不给精确坐标、不新增视野；AI 转向扫掠/推进让手电锥照到目标后，仍由 observerVisionAt 真视野
+     确认才精确开火。基础值在此，难度修正见 AI_DIFFICULTY[*].alert*。 */
+  const ALERT = {
+    clueTtlSec: 5.0,          /* 线索保鲜窗口：最后一次线索后 5s 内保持受袭警戒 */
+    flashRange: 12.0,         /* 枪口焰：与射手 ≤12 格且 LOS 可辨（较准方位） */
+    hearRange: 18.0,          /* 枪声：≤18 格（SOUND.shotR=20 内保守）；同舱/隔门/近距可辨方位 */
+    hitShareRange: 9.0,       /* 博士/护卫中弹：向受害者 ≤9 格的同阵营共享方位线索 */
+    hitShareAura: 4.5,        /* 博士光环内护卫必定收到"博士中弹"线索 */
+    errFlash: 0.16,           /* 枪口焰方位误差（rad，约 ±9°） */
+    errHear: 0.36,            /* 枪声方位误差（rad，约 ±21°） */
+    errHit: 0.24,             /* 中弹方位误差（rad，约 ±14°；手雷 ×1.35） */
+    refineMul: 0.86,          /* 同源新线索误差收敛系数（连续命中/连发逐步收紧） */
+    assaultCount: 2,          /* 默认追兵人数上限（离线索射线最近 K 名，其余留队护博士） */
+    leashR: 7.0,              /* 追兵离博士的最大 leash 半径（格） */
+    advanceStep: 2.2,         /* 追兵每次沿线索射线推进的步长（格） */
+    sweepPeriodSec: 1.3,      /* 停步扫掠周期（s）：在线索方位 ±err 间正弦摆动 */
+    blindMaxAgeSec: 0.75,     /* 盲射压制仅在新线索 0.75s 内触发（持续开火才会持续压制） */
+    blindBurst: 2,            /* 每次压制短点射发数（难度档可覆盖） */
+    blindSpreadRad: 0.17,     /* 盲射额外散布（rad，约 ±9.7°） */
+    blindCDSec: 1.6,          /* 单护卫两次压制短点射的最小间隔（s） */
+    blindLosProbe: 5.0,       /* 盲射前沿线索方向 5 格 LOS 探测，正对墙时不浪费子弹 */
+    adsHurtClueMaxAgeSec: 1.2 /* 博士中弹线索在 ADS 受击还击入口的最长排队时间（s） */
+  };
+
   /* ---------------- ②‾ 狩猎记忆（2026-11-03 取消全图锁敌）----------------
      异形挑目标不再用实时全图坐标：看得见就用实时位置，看不见就只认
      "本夜我亲眼见过的最后位置"，超过 memorySec 秒就当作跟丢。
@@ -1851,25 +1877,37 @@
       rifleReserveRegenAmt: 5,
       ambushPipeCD: 25.0,
       ambushBulletMax: 2,
-      ambushBulletRegenSec: 2.0, /* V4.3.1：伏击手备弹回复由 5s 加快到 2s */
-      ambushReserveRegenAmt: 10, /* V4.3.1：伏击手每次回复 +10 发（护卫仍为 +5） */
-      ambushReloadSec: 0.85,     /* V4.3.1：伏击手换弹由 1.6s 缩短至 0.85s */
+      ambushBulletRegenSec: 2.5, /* 2026-12-31：伏击手备弹回复由 2s 小幅放慢到 2.5s */
+      ambushReserveRegenAmt: 5,  /* 2026-12-31：伏击手每次回复由 +10 下调为 +5 发（与护卫同量） */
+      ambushReloadSec: 1.05,     /* 2026-12-31：伏击手换弹由 0.85s 小幅放慢到 1.05s（仍快于护卫 1.6s） */
       ambushRegenSec: 3.0,       /* 伏击方呼吸回血脱战阈值：连续 3 秒未扣血即开始回复（原 5s） */
       ambushRegenAmt: 30,        /* 每次呼吸回血回复量：3s 脱战后 +30（再持续每 3s 一跳直至满血或再次扣血重置计时） */
       roomSabDurSec: 20,
       roomSabUsesPerAmbush: 1,
       /* 博士方案 B：ADS 主动防御脉冲拦截手雷（4.5 格）+ 3 发 25 伤定向点射还击 */
-      vipAdsCD: 10,                /* 主动防御拦截冷却 10 秒 */
+      vipAdsCD: 10,                /* 主动防御拦截基础冷却 10 秒（二档 7s 见 vipTier2AdsCD） */
       vipAdsRadius: 4.5,           /* 拦截半径 4.5 格 */
       vipAdsCounterShots: 3,       /* 触发拦截后朝投掷者/来袭方向还击 3 发精准点射 */
       vipAdsCounterInterval: 0.16, /* 点射间隔 0.16 秒 */
       vipAdsCounterDmg: 25,        /* 单发 25 HP（3 发最高 75 HP，威慑但不秒杀满血伏击者） */
-      vipAdsCounterRange: 16,      /* 还击射程 16 格 */
+      vipAdsCounterRange: 20,      /* 2026-12-31：还击射程 16 → 20 格（覆盖步枪 20 格最大射程） */
       /* 博士受击减速：每次受击刷新减速时长回 3.0 秒（连续 3 秒未受击才清零层数），
          层数叠加每层 -10% 移速、最多 3 层（-30%）；不再「3 秒到点清零后重新叠层」 */
       vipHitSlowPerStack: 0.10,
       vipHitSlowMaxStacks: 3,
       vipHitSlowMaxDurSec: 3.0,
+      /* V4.3.3（仅 Map 2 护送）：博士分阶段血量（3000 血三段，按当前 HP 实时判定）
+         一档 hp>2000：无特殊效果；
+         二档 1000<hp<=2000（2000 已算二档）：ADS 拦截冷却 10s→7s，移动速度 +0.5 格/秒（2.5→3.0 格/秒）；
+         三档 hp<=1000（1000 已算三档）：累计继承二档全部效果，额外 50% 韧性（减速幅度减半）+ ADS 拦截点射额外 +3 发（3→6 发）；
+         降档瞬间（受伤跨档）：ADS 冷却清零立即可用 + 2 秒无敌；直接致死不触发跨档收益；
+         治疗回血升档：移除低档全部收益并重置跨档状态（再次被打回低档可重新触发） */
+      vipTierThresholds: [2000, 1000],
+      vipTier2AdsCD: 7,          /* 二档 ADS 拦截冷却（秒）：由基础 10s 下调到 7s */
+      vipTier2SpeedAdd: 0.5,     /* 二档移动速度加成（格/秒） */
+      vipTier3Tenacity: 0.5,     /* 三档韧性：受到的减速幅度 ×(1-0.5) */
+      vipTier3AdsExtraShots: 3,  /* 三档 ADS 拦截点射额外发数 */
+      vipTierCrossInvulnSec: 2.0,/* 跨档（降档）瞬间无敌时长（秒） */
       medHealTickSec: 0.2,       /* 医疗间固定 0.2s 整数 tick 回血 */
       medHealPhase1Sec: 5,
       medHealPhase1Rate: 100,    /* 医疗间前 5s 每秒 +100 HP（+500，原 50 翻倍） */
@@ -2295,6 +2333,9 @@
       extraSpreadRad: 0.22, aimLagSec: 0.12,
       allowHeadshot: false, nonRifleFireCdMul: 1.0,
       backTurnMin: 0.45, backTurnMax: 0.55,
+      /* 受袭还击（2026-12-31）：低难度也要明显还手，仅慢一点、误差大一点 */
+      alertReactMin: 0.42, alertReactMax: 0.72, alertErrMul: 1.25,
+      alertAssault: 2, alertBlind: 2, alertBlindSpreadMul: 1.15,
     },
     medium: {
       label: '中',
@@ -2303,6 +2344,8 @@
       extraSpreadRad: 0.12, aimLagSec: 0.05,
       allowHeadshot: true, nonRifleFireCdMul: 1.0,
       backTurnMin: 0.22, backTurnMax: 0.28,
+      alertReactMin: 0.28, alertReactMax: 0.48, alertErrMul: 1.0,
+      alertAssault: 2, alertBlind: 3, alertBlindSpreadMul: 1.0,
     },
     high: {
       label: '高',
@@ -2311,6 +2354,8 @@
       extraSpreadRad: 0.0, aimLagSec: 0.0,
       allowHeadshot: true, nonRifleFireCdMul: 1.0,
       backTurnMin: 0.08, backTurnMax: 0.12,
+      alertReactMin: 0.15, alertReactMax: 0.28, alertErrMul: 0.75,
+      alertAssault: 3, alertBlind: 3, alertBlindSpreadMul: 0.85,
     },
   };
 
@@ -2332,8 +2377,8 @@
       maxDist: 20.0,
       minDmgRatio: 0.5,
       defaultScatter: 0.016,
-      maxScatter: 0.115,
-      scatterGrow: 0.022,
+      maxScatter: 0.12,          /* 2026-12-31：连续腰射散布小幅上调（0.115 → 0.12） */
+      scatterGrow: 0.025,        /* 2026-12-31：连续腰射每发增幅小幅上调（0.022 → 0.025），步枪/手枪统一规则 */
       scatterRecover: 0.14,
       moveScatterAdd: 0.022,
     },
@@ -2347,9 +2392,9 @@
       maxDist: 14.5,
       minDmgRatio: 0.5,
       defaultScatter: 0.008,
-      maxScatter: 0.065,
-      scatterGrow: 0.026,
-      scatterRecover: 0.18,
+      maxScatter: 0.072,         /* 2026-12-31：连续腰射散布上限小幅上调（0.065 → 0.072） */
+      scatterGrow: 0.028,        /* 2026-12-31：连续腰射每发增幅小幅上调（0.026 → 0.028） */
+      scatterRecover: 0.07,      /* 2026-12-31：回缩放慢（0.18 → 0.07），4 发连射能真实累积散布 */
       moveScatterAdd: 0.012,
     },
     shop: {
@@ -2390,7 +2435,7 @@
     ALIBI, alibiTimeWord, checkAlibi, HUMANISH,
     CARRY, ALMOST, RELIA, MIND, reliaMul, beliefEntropy,
     CONFIRM, MISID, DESC, FIRST, ATTN, SPEECH, COFRAME, META, AVOID, MEET, MISLEAD, TERMINATOR, VOTE, SOCIAL,
-    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, MODES_EXT, AI_PROFILES, AI_DIFFICULTY, SCORE,
+    NIGHT, WIN, STAND, REACH, SHOT, PIPE, BOT, SUPPLY, AMBUSH, SOUND, LOOT, BRAWL, BIO, MODES_EXT, AI_PROFILES, AI_DIFFICULTY, ALERT, SCORE,
     resolveRoomId, resolveRoomIds,
     disguiseScore, disguiseRisk, credVoteShield, credTestimony, alibiReach,
   };

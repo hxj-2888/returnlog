@@ -332,6 +332,63 @@
         ctx.beginPath(); ctx.arc(SX(f.x), SY(f.y), (0.4 + 1.6 * p) * VIEW.s, 0, 7); ctx.stroke();
         ctx.strokeStyle = 'rgba(154,166,180,' + (0.58 * a).toFixed(2) + ')';
         ctx.beginPath(); ctx.arc(SX(f.x), SY(f.y), 1.1 * VIEW.s, 0, 7); ctx.stroke();
+      } else if (f.type === 'tierBreak') {
+        /* V4.3.3 博士跨档特效：内环白闪 0.2s + 外环双冲击波 0.8s + 12 条径向射线 + 火星；
+           二档琥珀 #FB923C / 三档赤红 #FF6B61（更强更大）；回血升档为青绿柔光 */
+        const x = SX(f.x), y = SY(f.y), tier = f.tier | 0;
+        if (f.up) {
+          const uc = '127,227,180';
+          ctx.strokeStyle = 'rgba(' + uc + ',' + (0.75 * a).toFixed(2) + ')';
+          ctx.lineWidth = 0.8 + 2.2 * a;
+          ctx.beginPath(); ctx.arc(x, y, (0.45 + 1.5 * p) * VIEW.s, 0, 7); ctx.stroke();
+          ctx.strokeStyle = 'rgba(' + uc + ',' + (0.38 * a).toFixed(2) + ')';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(x, y, (0.3 + 0.95 * p) * VIEW.s, 0, 7); ctx.stroke();
+          for (let i = 0; i < 4; i++) {
+            const ang = -Math.PI / 2 + (i - 1.5) * 0.55;
+            const r0 = (0.5 + 0.7 * p) * VIEW.s, r1 = r0 + (0.1 + 0.35 * (1 - p)) * VIEW.s;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0);
+            ctx.lineTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1); ctx.stroke();
+          }
+        } else if (f.inner) {
+          ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * a).toFixed(2) + ')';
+          ctx.lineWidth = 2 + 4 * a;
+          ctx.beginPath(); ctx.arc(x, y, (0.25 + 1.0 * p) * VIEW.s, 0, 7); ctx.stroke();
+        } else {
+          const col = tier >= 3 ? '255,107,97' : '251,146,60';
+          const k = tier >= 3 ? 1.25 : 1.0;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          /* 外环冲击波（主环） */
+          ctx.strokeStyle = 'rgba(' + col + ',' + (0.9 * a).toFixed(2) + ')';
+          ctx.lineWidth = (1.2 + 3.2 * a) * k;
+          ctx.beginPath(); ctx.arc(x, y, (0.5 + 2.3 * p * k) * VIEW.s, 0, 7); ctx.stroke();
+          /* 错开 0.16 的虚线副环 */
+          const p2 = Math.max(0, (p - 0.16) / 0.84), a2 = Math.max(0, 1 - p2);
+          if (p2 > 0) {
+            ctx.strokeStyle = 'rgba(' + col + ',' + (0.62 * a2).toFixed(2) + ')';
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([9, 6]); ctx.lineDashOffset = -T * 26;
+            ctx.beginPath(); ctx.arc(x, y, (0.4 + 1.7 * p2 * k) * VIEW.s, 0, 7); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          /* 12 条径向射线 */
+          ctx.strokeStyle = 'rgba(' + col + ',' + (0.85 * a).toFixed(2) + ')';
+          ctx.lineWidth = 2.0 * k * (0.4 + 0.6 * a);
+          for (let i = 0; i < 12; i++) {
+            const ang = i * (Math.PI / 6) + 0.26;
+            const r0 = (0.45 + 1.05 * p) * VIEW.s * k, len = (0.28 + 0.5 * p) * VIEW.s * k;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0);
+            ctx.lineTo(x + Math.cos(ang) * (r0 + len), y + Math.sin(ang) * (r0 + len)); ctx.stroke();
+          }
+          /* 火星碎片 */
+          ctx.fillStyle = 'rgba(255,236,200,' + (0.85 * a).toFixed(2) + ')';
+          for (let i = 0; i < 8; i++) {
+            const ang = i * 0.785 + 0.5, rr = (0.55 + 2.0 * p) * VIEW.s * k;
+            ctx.beginPath(); ctx.arc(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr, 0.6 + 2.2 * a, 0, 7); ctx.fill();
+          }
+          ctx.restore();
+        }
       } else if (f.type === 'healBeam') {
         const x1 = SX(f.x1), y1 = SY(f.y1), x2 = SX(f.x2), y2 = SY(f.y2);
         ctx.save(); ctx.setLineDash([5, 4]); ctx.lineDashOffset = -T * 30;

@@ -1,7 +1,41 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.3.2**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.3.3**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.3.3 · 竞技 AI 受袭还击与伏击手节奏回调：暗室线索还击 / ADS 受击反击 / 连续腰射散布上调 + 全端重打包] — 2026-12-31
+
+- **本批改动**：
+  1. **母底受袭线索模块（新增 `js/ai/bot-alert.js`，`index.html` 加载清单同步；数值真源 `SKSanity.ALERT` + `AI_DIFFICULTY[*].alert*`）**：`noteShot`（`spawnBullet` 单点写入，玩家/AI 同源）记录枪声与枪口焰，`noteHit`（`game.js` `notifyExtHit` 由子弹/刀受击 + 护送手雷爆炸写入，模式 `onUnitDamaged` 接收）记录中弹；`tick` 为 AI 生成**带误差的方位线索**（枪口焰 ≤12 格且 LOS ±0.16 rad / 同舱可闻枪声 ±0.36 rad / 中弹共享 ±0.24 rad，同向连发按圆均值融合并按 0.86 收敛，5s 过期），不新增视野、不给精确坐标。`respondGuard` 负责反应延迟（低 0.42~0.72s / 中 0.28~0.48s / 高 0.15~0.28s）、按波次固定追兵（离博士最近 K 名：低 2 / 中 2 / 高 3，离博士 leash 7 格）、沿线索推进、停步时在 ±err 内正弦扫掠手电、盲射压制（仅追兵、线索 0.75s 内、前沿线索 5 格 LOS 探测避墙，每轮 2/3/3 发、额外散布 0.17 rad×难度、冷却 1.6s，走 `SKWeaponEcon.consumeShot` 同源耗弹与 `ctx.spawnBullet` 同源弹道）与精确还击交接（真视野内目标仍走 `findNearestEnemy` + `aiBurstFire`，不绕过 `observerVisionAt`）。
+  2. **护送护卫受袭还击接入（`js/modes/escort.js` aiTick 护卫分支）**：护卫帧首调用 `SKBotAlert.tick`，警戒期间扫描上限切到 `alertRangeDark/Lit`；`alertActive` 时由 `respondGuard` 接管，跳回阵型/防区；博士或护卫中弹、同舱枪口焰/枪声均触发；警戒波次结束（5s 无新线索）清空追兵指派并回归阵型/防区。`onUnitDamaged` / `noteVipHitBy` 注册到 escort 实现并供 `game.js` 调用；`game.js` 新增 `notifyExtHit`，`spawnBullet` 追加 `SKBotAlert.noteShot`；`applyBrawlBulletHit` 护送分支与刀击分支写入受击通知。
+  3. **博士 ADS 受击还击（`js/modes/escort.js`、`js/ai/sanity.js`）**：ADS 新增独立计时 `_vipHurtCD`，冷却时长与 ADS 同档（一档 `vipAdsCD` 10s / 二档起 `vipTier2AdsCD` 7s），与拦截手雷的 `_vipAdsCD` 互不占用；博士本体或治疗护盾中弹写入 `_vipHurtClue`（1.2s 排队有效），冷却就绪且当前无在途点射时触发 `_vipAdsCounter`（`src:'hurt'`）朝来袭方位打一轮 `adsShots` 发 25 伤点射；`vipAdsCounterRange` 16 → 20 格（覆盖步枪 20 格最大射程）；拦截手雷与受击还击的逐发跟踪统一为仅在目标处于博士真视野（`observerVisionAt`）内才精确跟踪，否则沿手雷来向/受击瞬间方位盲射；跨档降档清零 `_vipHurtCD`，博士死亡/清场清空 `_vipHurtClue`。玩家为开枪者时触发一条 toast 提示。
+  4. **伏击手节奏回调（`js/ai/sanity.js`、`js/ui/home.js`、`README.md`）**：`ambushReloadSec` 0.85 → 1.05s（仍快于护卫 1.6s）；`ambushBulletRegenSec` 2.0 → 2.5s；`ambushReserveRegenAmt` 10 → 5（伏击手每次备弹回复与护卫同量 +5，周期仍为 2.5s vs 护卫 5s）；`escort.js` 内四处兜底默认值与首页/README 文案同步。
+  5. **连续腰射散布小幅上调（`js/ai/sanity.js` WEAPON_ECON、`js/engine/weapon-economy.js` DEFAULT_CFG 同步）**：步枪 `scatterGrow` 0.022 → 0.025、`maxScatter` 0.115 → 0.12；手枪 `scatterGrow` 0.026 → 0.028、`scatterRecover` 0.18 → 0.07、`maxScatter` 0.065 → 0.072（原回缩速度 0.18/s × 0.34s 射击间隔大于单发增幅，手枪连射实际不累积散布；调后 4 发连射可真实累积）；所有步枪/手枪共用同一套 `consumeShot` 与 `getCurrentScatter` 公式，玩家与 AI 同源。
+  6. **版本升级与全端重打包（发布批次）**：`js/config/version.js`、`package.json`、`index.html`、`README.md`、`AGENTS.md`、`js/main.js` 与 `CHANGELOG.md` 版本口径统一升至 `返航录V4.3.3` / `4.3.3`；Android `versionCode 11 → 12`、`versionName 4.3.2 → 4.3.3`；`node tools/build-apk-assets.cjs` 重新同步 `android/assets/www`（321 个文件 / 45.9 MB）后重建 `android/ReturnLog.apk` 与 `windows/ReturnLog.exe`；公开仓经 `_public-release` 导出仓脱敏发布至 GitHub `main`，并在 GitHub Release `returnlog-v4.3.3` 上传 APK / EXE 附件。
+
+- **读数变化**（2026-12-31 · 实跑/无头探针）：
+  - 护送暗室还击探针（Map 2 护送，玩家为伏击手，暗室 9 格同舱 LOS 对博士连续射击 3.2s/24 发）：开火前基线 0 名护卫警戒、`_aiBlindShots=0`、`_vipHurtCD=0`；开火后 0.1s 内 10/10 护卫进入受袭警戒并取得线索；低难度追兵 2 名（`_blindShots` 仅这 2 人各 2 发，其余 8 人为 0）沿线索推进至 5.2~5.4 格进入手电锥后转入精确还击；盲射 t=0.6s 起触发（3.2s 共 4 发 `_aiBlindShots=4`）；ADS 受击还击 t=0.2s 触发（`src:'hurt'`、`left 2→1→null`、`hurtCD=10.0` 递减，同期 `_vipAdsCD` 仍为 0 未被占用）；站桩无规避夹具 3.2s 内承伤 255（ADS 3×25 + 盲射/还击）；停止开火 5.8s 后 10 名护卫警戒全部归 0（`alertN=0`）。线索误差经 24 发连射由 0.16 收敛至 0.06 下限（`clue.err`）。
+  - 门禁：`npm run smoke:modes` PASS 59 / FAIL 0；`npm run ci:gate` 3/3 阶段 PASS（`plate:check` 0 错误、UI 审计 83 通过 / 0 失败、`smoke:modes` PASS）；`npm run t3:check` PASS 8 / WARN 4（既有 WARN）/ FAIL 0；全量改动文件 `node --check` 0 错误；探针页 `pageerror` 0 / `console.error` 0。
+  - 打包与版本实跑：`aapt2 dump badging android/ReturnLog.apk` → `versionCode='12' versionName='4.3.3'`；APK 45,452,581 字节、EXE 45,415,936 字节；`android/assets/www` 321 文件、`www/js/config/version.js` 为 `返航录V4.3.3`、`www/js/ai/bot-alert.js` 已收录。
+  - 散布配置口径：步枪连射净增 ≈ +0.0075 rad/发（0.025 − 0.14×0.125），第 15 发触顶 0.12（改前净增 0.0045，第 20 发约 0.102）；手枪第 1~4 发瞄准散布 0.008 / 0.012 / 0.016 / 0.021 rad（改前恒 0.008）。
+- **下一批立项依据**：本轮受袭还击先落在护送（护卫 + 博士 ADS）；母底 `SKBotAlert` 已可直接给 `control`/`demolition` 复用（各自 `aiTick` 可见目标为空时调 `tick`，用 `respondGuard` 或简化转向/压制即可），并顺手修掉 `demolition.onBulletHit` 签名不匹配导致的 `recordHitThreat` 死代码。若实测伏击手体感过强/过弱，优先调 `SKSanity.ALERT` 的 `blindSpreadRad`/`blindCDSec`/`clueTtlSec`/`leashR` 与 `AI_DIFFICULTY[*].alert*`，不改母底逻辑；若觉 ADS 受击还击过痛，先调 `adsShots`/`adsCD` 或缩短 `adsHurtClueMaxAgeSec`。
+
+## [返航录V4.3.3 · 博士分阶段血量机制：3000 血三段档位、跨档刷新 ADS 与 2s 无敌（仅 Map 2 护送）] — 2026-12-31
+
+- **本批改动**：
+  1. **档位划分与统一同步入口（`js/modes/escort.js`、`js/ai/sanity.js`）**：`MODES_EXT.escort` 新增 `vipTierThresholds:[2000,1000]`、`vipTier2AdsCD:7`、`vipTier2SpeedAdd:0.5`、`vipTier3Tenacity:0.5`、`vipTier3AdsExtraShots:3`、`vipTierCrossInvulnSec:2.0`；新增 `vipTierOf(hp,hpMax)`（`hp>2000` 一档 / `1000<hp<=2000` 二档，2000 已算二档 / `hp<=1000` 三档，1000 已算三档）与 `syncVipTier(G,vip,{fromDamage})`，在子弹（`game.js`）、刀（`game.js`）、手雷爆炸、医疗间治疗 tick 四处 HP 变化后统一调用，`tick` 内再做一次幂等兜底；直接致死（`hp<=0` 或已倒地）只记录档位，不给无敌 / 不清零 ADS 冷却 / 不涨 `tierBreaks`。
+  2. **二档（HP ≤ 2000）**：ADS 拦截冷却由一档 10s 降为 **7s**（`vipTier2AdsCD`，`adsCD` 按当前档位实时读取）；移动速度 +0.5 格/秒（2.5 → 3.0 格/秒），移速统一收口到 `game.js` 的 `moveSpeed`——`sp=(MOVE_SPEED×vipSpeedMul+二档加成)×减速系数`，`escort.js` 两处推进不再二次乘 `vipSpeedMul`。
+  3. **三档（HP ≤ 1000）**：累计继承二档全部效果，额外获得 50% 韧性（所有减速幅度 ×0.5：受击叠层 10%/层→5%/层、手雷 50%→25%，两者叠乘后统一折算）与 ADS 拦截点射额外 +3 发（3→6 发）。
+  4. **跨档收益与回血升档（`js/modes/escort.js`）**：受伤降档瞬间 ADS 冷却清零立即可用（`_vipAdsCD=0`，当帧即可拦截）+ `_extInvulnT` 取 max(当前, 2.0) 获得 2 秒无敌 + 触发跨档特效/横幅/音效/震屏；医疗间回血升档时低档收益由移速与 ADS 入口实时按档位读取自动失效，不强行延长在途 ADS 冷却，重置 `_vipTier` 以便再次被打回低档时可重新触发跨档。
+  5. **跨档特效（`js/view/render-fx.js`、`js/modes/escort.js`）**：新增 FX 类型 `tierBreak`——内环白闪 0.2s + 外环双冲击波 0.8s（主环 + 错开 0.16 的虚线副环）+ 12 条径向射线 + 8 颗火星，二档琥珀 `#FB923C`、三档赤红 `#FF6B61` 且尺寸 ×1.25；降档另叠 1~2 层 `shield` 与 `blood`；升档为青绿柔光 `rgba(127,227,180)`（0.6s 双环 + 4 条上挑光线）。配合双行飘字「跨档！」、战斗反馈行、2.2s / 3.0s 横幅、短强震（二档 0.20s/4.8、三档 0.26s/6.2）与命中音效（三档叠爆炸音）。
+  6. **HUD 三段血条与档位读数（`js/modes/escort.js`）**：博士头顶 108×6 血条在 2000 / 1000 血线处留 2px 缺口并分段着色（一档 `#FACC15` / 二档 `#FB923C` / 三档 `#FF6B61`），三档呼吸脉冲，跨档 0.75s 闪白（升档 0.55s 闪青绿）；标签追加【二阶】/【三阶】，状态行追加档位 / 韧性 / ADS 发数 / 无敌倒计时；`hudMeta.text` 与顶部状态横条同步输出档位、无敌与 ADS 冷却；伏击方提示改为「抓 ADS 冷却补雷：一档 10s / 二档起 7s」。
+- **读数变化**（2026-12-31 · 实跑）：
+  - 无头浏览器档位实测：`3000→2050` 仍一档；`2050→2000` 触发 1→2 降档（`invuln=2.00`、`adsCD=0`、`tierBreaks=1`、新增 3 个 FX）；`1500→1000` 触发 2→3 降档（`invuln=2.00`、`adsCD=0`、`tierBreaks=2`）；回血 `1000→1001` 升 3→2（`tierRises=1`、不延长在途 `adsCD`）、`1001→2500` 升 2→1；`2500→1999` 可再次触发跨档（`tierBreaks=3`）。
+  - 移速实测（`ctx.moveSpeed`，格/秒）：一档 2.5 / 二档 3.0 / 三档 3.0；手雷减速 50%：一档 1.25 → 三档 2.25；受击 3 层（-30%）：一档 1.75 → 三档 2.55；二档 1 层 2.7 / 三档 1 层 2.85；三档受击 3 层 + 手雷 2.025。
+  - ADS 实测（真实手雷触发）：一档冷却 9.73（基础 10s）· 点射 3 发；二档冷却 6.75（7s）· 3 发；三档冷却 6.75（7s）· 点射总数 6 发。
+  - 真实伤害入口：手雷跨档 `2050→1982`（二档、`invuln=1.70`、`adsCD=0`、`tierBreaks+1`）；子弹跨档 `1020→990`（三档、`invuln=1.80`、ADS 立即拦截后进入 7s 冷却、`tierBreaks+1`）；致死（三档 40 血被 68 伤手雷打死）`hp=0`、`invuln=0`、`adsCD` 不清零、`tierBreaks+0`、`vipDead=true`；`hp=0` 但 `alive` 尚未置假的瞬间同样只记档位不给收益。
+  - 门禁：`t3:check` PASS 8 / WARN 4（既有 WARN）/ FAIL 0；`smoke:modes` PASS 59 / FAIL 0，零 pageerror / 零 console.error；`ci:gate` 3/3 阶段 PASS（plate:check 0 错误、ui-e2e-audit 83 通过 / 0 失败、smoke:modes PASS）。
+- **下一批立项依据**：本轮档位阈值与各档收益全部走 `MODES_EXT.escort` 配置，后续调参只改配置不改逻辑；未升版本号（仍为 V4.3.2），发版批次再统一升 `返航录V4.3.3` 并打包。若后续要给一档也加特效或给三档加新机制（如 ADS 拦截半径扩大），在 `syncVipTier` 与 `escort.js` ADS 入口按 `vipTierNow` 追加分支即可。
 
 ## [返航录V4.3.2 · 护送仓库阶段 AI 攻防重做：伏击机动堵截 + 护卫防区姿态（仅 Map 2）] — 2026-12-31
 

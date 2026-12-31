@@ -554,7 +554,9 @@
   var DEFAULT_MEDIUM_PROFILE = {
     label: '中', reactMin: 0.10, reactMax: 0.16, burstCount: 0, fireIntervalMul: 1.0,
     burstPauseSec: 0.0, extraSpreadRad: 0.12, aimLagSec: 0.05, allowHeadshot: true, nonRifleFireCdMul: 1.0,
-    backTurnMin: 0.22, backTurnMax: 0.28
+    backTurnMin: 0.22, backTurnMax: 0.28,
+    alertReactMin: 0.28, alertReactMax: 0.48, alertErrMul: 1.0,
+    alertAssault: 2, alertBlind: 3, alertBlindSpreadMul: 1.0
   };
 
   function normAiDiffKey(v) {

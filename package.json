@@ -1,9 +1,9 @@
 {
   "name": "returnlog",
   "displayName": "新返航录",
-  "version": "4.3.2",
-  "gameVersion": "返航录V4.3.2",
-  "description": "《新返航录》2.5D 正式版 V4.3.2——太空船硬核战术对抗与多幕 PVE 探险（热点争夺主推/探险/人类守卫核心/护送 VIP/爆破/生化娱乐，含经典社会推理备用模式，14 人自主认知 AI，零依赖前端，file:// 双击即玩）",
+  "version": "4.3.3",
+  "gameVersion": "返航录V4.3.3",
+  "description": "《新返航录》2.5D 正式版 V4.3.3——太空船硬核战术对抗与多幕 PVE 探险（热点争夺主推/探险/人类守卫核心/护送 VIP/爆破/生化娱乐，含经典社会推理备用模式，14 人自主认知 AI，零依赖前端，file:// 双击即玩）",
   "author": "hxj-2888",
   "license": "MIT",
   "private": true,

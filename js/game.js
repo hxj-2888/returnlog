@@ -1125,6 +1125,14 @@
       }
     }
     function _extImpl(){ return (G&&G.extMode&&global.SKModes)?global.SKModes.get(G.extMode):null; }
+    /* 竞技模式单位受击通知（子弹 / 刀 / 手雷爆炸统一入口）：
+       供模式把"谁打了谁、来向角"转成受袭线索（JS/ADS 受击还击与护卫还击），不改动伤害结算。 */
+    function notifyExtHit(victim,attacker,cause,ang){
+      if(!G||!G.extMode||!victim||!attacker||victim===attacker)return;
+      const mi=_extImpl();
+      if(!mi||typeof mi.onUnitDamaged!=='function')return;
+      try{ mi.onUnitDamaged(_extCtx(),victim,attacker,cause||'bullet',Number.isFinite(ang)?ang:0); }catch(_){}
+    }
     /* 开局准备期（所有模式默认 3s；热点模式走 control 自己的 openT）：全体原地待命，禁止移动/开枪/投掷/交互 */
     function _ctrlPrepActive(){
       if(!G) return false;
@@ -1809,15 +1817,29 @@
       }
       if(!escortNoBoost&&a&&a.pipeRushT>0)sp*=(SKSanity.PIPE.burstMul||1.4);
       if(G&&G.extMode==='escort'&&a){
-        if(!a.alien&&!a._isVip&&a._inVipAura)sp*=1.1;
-        /* V4.3.1（仅 Map 2 护送）：手雷命中附加 50% 减速（配置真源 nadeSlowMul） */
-        if((a._escNadeSlowT||0)>0)sp*=((SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.nadeSlowMul!=null)?SKSanity.MODES_EXT.escort.nadeSlowMul:0.5);
-        /* 受击减速（方案 B · 每次受击刷新 3s 时长并叠层）：1 层 0.9× / 2 层 0.8× / 3 层封顶 0.7×；旧出刀 50% 减速已彻底移除 */
-        if(a._isVip&&(a._vipSlowT||0)>0&&(a._vipSlowStacks|0)>0){
-          const _slCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
-          const _slStep=_slCfg.vipHitSlowPerStack!=null?_slCfg.vipHitSlowPerStack:0.10;
-          const _slMax=_slCfg.vipHitSlowMaxStacks!=null?_slCfg.vipHitSlowMaxStacks:3;
-          sp*=Math.max(0.7,1-_slStep*Math.min(_slMax,a._vipSlowStacks|0));
+        const _ecfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
+        if(a._isVip){
+          /* V4.3.3（仅 Map 2 护送）：博士分阶段血量移速统一在此结算
+             基础 = MOVE_SPEED × vipSpeedMul（2.5 格/秒）；二档（HP<=2000）再 +vipTier2SpeedAdd（+0.5 格/秒）；
+             随后乘减速系数：受击叠层减速与手雷减速合成后，三档（HP<=1000）按韧性把减速幅度减半。
+             注意：escort.js 直接使用 moveSpeed(vip)，不再二次乘 vipSpeedMul */
+          const _tier=a._vipTier|0||1;
+          let _slowFactor=1;
+          if((a._escNadeSlowT||0)>0)_slowFactor*=(_ecfg.nadeSlowMul!=null?_ecfg.nadeSlowMul:0.5);
+          if((a._vipSlowT||0)>0&&(a._vipSlowStacks|0)>0){
+            const _slStep=_ecfg.vipHitSlowPerStack!=null?_ecfg.vipHitSlowPerStack:0.10;
+            const _slMax=_ecfg.vipHitSlowMaxStacks!=null?_ecfg.vipHitSlowMaxStacks:3;
+            _slowFactor*=Math.max(0.7,1-_slStep*Math.min(_slMax,a._vipSlowStacks|0));
+          }
+          const _ten=(_tier>=3)?Math.max(0,Math.min(1,_ecfg.vipTier3Tenacity!=null?_ecfg.vipTier3Tenacity:0.5)):0;
+          if(_ten>0&&_slowFactor<1)_slowFactor=1-(1-_slowFactor)*(1-_ten);
+          const _vipMul=_ecfg.vipSpeedMul!=null?_ecfg.vipSpeedMul:0.625;
+          const _vipAdd=(_tier>=2)?(_ecfg.vipTier2SpeedAdd!=null?_ecfg.vipTier2SpeedAdd:0.5):0;
+          sp=(MOVE_SPEED*_vipMul+_vipAdd)*_slowFactor;
+        }else{
+          if(!a.alien&&a._inVipAura)sp*=1.1;
+          /* V4.3.1（仅 Map 2 护送）：手雷命中附加 50% 减速（配置真源 nadeSlowMul） */
+          if((a._escNadeSlowT||0)>0)sp*=(_ecfg.nadeSlowMul!=null?_ecfg.nadeSlowMul:0.5);
         }
       }
       if(G&&G.terminator&&a&&a.alien)sp*=1.4;
@@ -3576,11 +3598,17 @@
         if(G.extMode&&v._extHp!=null){
           const extCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT[G.extMode])||{};
           const vipKDmg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort&&SKSanity.MODES_EXT.escort.vipKnifeDmg!=null)?SKSanity.MODES_EXT.escort.vipKnifeDmg:50;
+          if(v.alien!==killer.alien) notifyExtHit(v,killer,'knife',vang);
           const kDmg=v._isVip?vipKDmg:(extCfg.knifeDmg!=null?extCfg.knifeDmg:50);
           const hpMaxK=v._extHpMax||100;
           const kRes=SKSanity.hpDamage(v._extHp,kDmg,hpMaxK);
           v._extHp=kRes.hp;
           _extKnifeDealt=kRes.dealt;
+          /* V4.3.3 分阶段血量：刀伤后同步档位（直接致死不触发跨档收益） */
+          if(v._isVip&&G.extMode==='escort'){
+            const _escKT=_extImpl();
+            if(_escKT&&typeof _escKT.syncVipTier==='function')_escKT.syncVipTier(G,v,{fromDamage:true});
+          }
           {
             const _telK=G.modeState&&G.modeState.tel;
             if(_telK&&_telK.knife){
@@ -5959,6 +5987,7 @@
         const extCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT[G.extMode])||{};
         const exEscCfg=(SKSanity.MODES_EXT&&SKSanity.MODES_EXT.escort)||{};
         const vipShotDmg=(exEscCfg.vipBulletDmg!=null)?exEscCfg.vipBulletDmg:50;
+        if(tg.alien!==shooter.alien) notifyExtHit(tg,shooter,'bullet',tang);
         let bDmg=(bulletObj&&bulletObj.dmg!=null)
           ? bulletObj.dmg
           : ((tg._isVip&&shooter.alien)?vipShotDmg:(extCfg.bulletDmg!=null?extCfg.bulletDmg:34));
@@ -5997,6 +6026,8 @@
         if(tg._isVip&&G.extMode==='escort'&&sRes.dealt>0){
           const _escV=_extImpl();
           if(_escV&&typeof _escV.noteVipHitSlow==='function')_escV.noteVipHitSlow(G,tg);
+          /* V4.3.3 分阶段血量：扣血后同步档位（跨档 → ADS 冷却清零 + 2s 无敌 + 特效；直接致死不触发） */
+          if(_escV&&typeof _escV.syncVipTier==='function')_escV.syncVipTier(G,tg,{fromDamage:true});
         }
         if(!G.spectMode&&shooter===G.me){
           G._hitMarkerT=_isHead?0.30:0.22;
@@ -6191,6 +6222,10 @@
         noticeAction(shooter,shooter.x,shooter.y,7,'shot',null);
         aiHear('shot',shooter.x,shooter.y,SKSanity.SOUND.shotR,{actor:shooter,victim:null});
         if(secPreemptArrest(shooter)&&shooter===G.me)toast('在保安视野内开枪，被直接拘捕！');
+      }
+      /* 枪声 / 枪口焰线索（竞技模式 AI 受袭还击用；母底模块缺失时静默跳过） */
+      if(global.SKBotAlert&&typeof global.SKBotAlert.noteShot==='function'){
+        try{ global.SKBotAlert.noteShot(G,shooter,ang,bx,by,isRifle); }catch(_){}
       }
       return true;
     }
