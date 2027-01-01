@@ -1,7 +1,62 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.7**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.9.1 · Map 2 热点缩圈调权 + 爆破模式改造 + C4/弹药包正统美术 + 大厅精简] — 2027-01-01
+
+- **依据**：用户指令——Map 2 热点争夺 contested ~78% 僵持与 AI 商店 79/20.5/0.5 严重偏科需平衡；爆破模式经济连败膨胀与建制军灰阶阵营色需整改；C4 与遗体弹药包改用正统美术资产（禁代码手画，掉落态留图）；大厅暂时精简交互；升版本并推送 GitHub。
+- **本批改动**：
+  1. `js/ai/ai-tactics.js`：`chooseShopAction` 三件套调权（道具基数 28→14 改分段缺口权重、护甲空甲 52/有甲 32+职责分）+ 选品抖动改按品类独立掷（0.85~1.15）。
+  2. `js/data/maps/map2.js`：热点池 `engine→ecosys`、`routeBans` 增 `ecosys↔warehouse`、zones 六区缩圈（ecosys 167.4m²、东/南门留 3.2–3.4m 缓冲）、spawns/openSpawns 优劣势复活点重排（bad 明显远于 good，全坐标沿用已验证可通行点）。
+  3. `js/modes/demolition.js` + `js/ai/sanity.js`：经济路线 A——R1/R4 初始 100、胜 +150 / 负 +50（取消 700→1300 连败膨胀）、下包/拆包 +50，存活保甲补弹、阵亡清甲；2×2 显式 poly 包点（A 配电室上方 / B 娱乐室上方，`SKGeo.inPoly` 判定）+ 精确出生锚点（守方仓库顶中 / 攻方医疗右下 / 中路 bridge）替代全房间随机；`getCfg` 优先合并当前地图 `modeAnchors.demolition`（修复回退 Map 1 transit 的 bug）；18s 无脑硬转点改 25s 条件转点（带包手距目标 >8m 或包点 6s 内交火受阻）；防守警戒累计制（同一包点目击 ≥2 敌或带包手或下包警报才全员回防，目标消失 >8s 自动解除）；建制军阵营色统一 `SKPal.armor`（demolition HUD/战绩单/拆包条 + game.js 结算面板 + render.js 战绩单，control 保持原色）。
+  4. 正统美术入库：`assets/ui/c4-bomb.png`（256×256 透明底）——C4 三态全用图（携带肩侧小图标 + 本人 HUD「你持有 C4」、掉落态贴图持续留在地图、安放态贴图 + 倒计时，删除脚下圆圈/震动与手画方块）；`assets/ui/ammo-pack.png`——control 遗体「战术子弹包」替换代码手画箱体（拾取光圈/标签保留，旧简笔仅兜底）；`MANIFEST.json` 重建（242 项）。
+  5. 大厅精简：`js/ui/lobby-walk.js` 新增 `LOBBY_INTERACTABLES_ENABLED=false` 统一开关——关闭 5 地面功能终端（绘制/点击/[E] 提示）、圆桌全息沙盘瞬移、重型升降梯交互、NPC 对话与走近气泡、`#lobby-seat-tags` 与游览条；`index.html` 删「旁观 / 沙盒」「载入回放」按钮与终端图例。
+  6. `tests/sim-map2-control.cjs`（新增）：纯 Node `vm` + `worker_threads` 无头模拟 harness（无 Playwright），支持 `--mode/--probe/--check-spawns` 与商店购买打点；含确定性修复——假时钟（Date.now/performance.now 固定步进，消除 `corridor-cover.js` OBB 种子混 wall-clock）+ boot 期固定种子（消除启动期随机泄漏），同 seed 现逐位可复现。
+- **读数变化**（同 harness 口径：dt=0.1 / 单局 480s / winScore=150 / 7v7 / seeds 20270101–20270105）：
+  - 热点争夺改前→改后：contested 367.0s（76.5%）→ 272.1s（56.7%，−19.8pp）；商店三件套 18.9/80.9/0.2 → 39.9/33.9/26.3（目标 37/36/27）；比分 54.7:37.8 → 88.4:94.9；胜方最高分 81→117.2；点位易手 flips 412→603；150 分完赛仍 0/5。
+  - 爆破冒烟（BO7 × 2 局）：7 回合完整跑通，胜方均积分 235.7/253.4 vs 败方 92.3/88.6（符合 +150/+50/初始 100 轻量补给制）；包点 A(power,poly)/B(fun,poly) 生效；状态机无卡死。
+  - 回归：control seed 20270101 在弹药包美术改前后逐位一致（75:35 · contested 70.7% · shop 38/34/25），渲染层零逻辑影响；同 seed 双跑逐位一致（确定性修复生效）。
+  - 门禁：改动文件 `node --check` 全过；`npm run t3:check` PASS（0 FAIL）；`node tools/asset-guard.cjs` PASS（242 项）。
+- **下一批立项依据**：v2 纠偏指令（热点边界零切割建模 + 全复活点 12 秒 A* 门禁 + ecosys 左半图复活 + openSpawns 修正）已定稿待执行；contested 56.7% 与 150 分完赛 0/5 为下一轮收口目标。
+
+## [返航录V4.9 · 枪口锚点统一（子弹/枪口焰不再从腰间射出）· 靶场弹道投影修复] — 2027-01-01
+
+- **依据**：用户反馈「冲锋枪单点开火时射出的子弹显示不对」，要求逐把枪核对开火射出的子弹与实际规格是否一致。
+- **根因**：`js/view/render.js` 的 `GUN_Z = 0.38` 是旧版代码画枪时代的固定枪口高度；改用时停用的 `CREW_RIFLE_4DIR` 四向持枪表后，精灵里的枪管实测在脚底上方约 0.75~1.07 米（四行各不相同），于是子弹/曳光/枪口焰/抛壳全部画在人物腰部（低了约 0.4~0.5 米、且偏前 0.1~0.22 米），开火瞬间看起来是「子弹从腰侧凭空冒出」。瞄准虚线起点的 `getWeaponMuzzleWorld` 偏移同样是旧值。另 `js/ui/armory-range.js` 用 `Math.tan(ang)` 近似绘制靶场子弹，纵向缩放与符号都写错，且锚点在 2.1m 与出生点 1.3m 不一致，导致靶场弹道与实际命中判定方向相反。
+- **本批改动**：
+  - `js/view/render.js`：新增 `MUZZLE_ROW_Z/X`（按持枪表帧像素实测：down 0.75 / up 1.07 / left·right 0.87 米；横向 ±0.33 / +0.19 / -0.12 米），`gunZFor(ang)` 改为按朝向行取值；`getWeaponMuzzleWorld` 的枪口锚点同步为精灵实测值（不再乘 `AGENT_SPR_K` 放大）。
+  - `js/game.js#spawnBullet`：子弹碰撞起点仍保持旧版 0.42m（不动物理与模拟结果），枪口焰前移到 0.42m，抛壳高度改为随朝向行取 `MUZZLE_Z[row]-0.18`；视觉高度统一由 `gunZFor` 对齐枪管。
+  - `js/ui/armory-range.js`：子弹与尾迹改按真实世界坐标 `(b.x, b.y)` 投影绘制，去掉错误的 `tan` 线性近似。
+- **逐枪核对（单点实弹，与 `SKSanity.WEAPON_ECON` 规格比对，7/7 一致）**：步枪 20 伤 / 42m/s / 20m；冲锋枪 17 伤 / 38m/s / 15m；双管霰弹 8 弹丸 ×15 伤 / 36m/s / 10.5m；轻机枪 22 伤 / 44m/s / 22m；连狙 60 伤 / 64m/s / 26m；沙鹰 35 伤 / 34m/s / 14.5m；左轮 55 伤 / 40m/s / 20m。子弹携带的 `weaponId`、`isRifle`、`dmg`、`spd`、`maxDist` 与武器真源一一对应。
+- **读数变化**：`index.html` 资源串 → `20270102g`；无头逐帧实拍：单点冲锋枪第 1 帧枪口焰与枪管末端重合、曳光与枪管同高（旧版低 27px 左右）；语法检查通过。
+
+## [返航录V4.9 · AI 站桩修复：互顶死锁豁免 / 贴脸航点丢弃 / 爆破架点不再原地发呆] — 2027-01-01
+
+- **依据**：用户反馈实际对局中「部分人机会莫名卡在原地不动，不是移动卡死而是直接静默站桩」。
+- **定位（真实对局采样）**：
+  1. 爆破模式两名进攻 AI 在通道口对向顶死 29~39 秒（位置仅差 0.5m，`moving=true`、路径存在，零位移）；
+  2. 生化模式两只僵尸叠在同一点（0.23m）原地互顶 5 秒以上；
+  3. 爆破 AI 到达 `_demoSpot` 后 `path=null / moving=false` 原地静默 4~8 秒，换点又常抽到脚下附近同一个点；
+  4. `stepMove` 在距航点 0.02~0.12m 处被 `moveOk` 拒绝时既不会走 `d<0.02` 的自动 shift，也不会脱困，永久站桩。
+- **本批改动**：
+  - `js/game.js#separateAgents`：AI-AI 都在沿路径行进时不做横向分离推挤——由仅 `escort` 放宽到全部非经典模式（extMode / brawlMode / bioMode），玩家不参与豁免。
+  - `js/game.js#stepMove`：贴脸航点（`d<0.12`）被挡时立刻丢弃该死点并在下一帧接续后续航点。
+  - `js/modes/demolition.js`：`pickSpreadSpot` 对距当前站位 `<1.8m` 的候选降权 5.5，避免「换点换在原地」；架点刷新周期 3.5~6.7s 缩短为 2.2~4.4s。
+- **读数变化**：`index.html` 资源串 → `20270102g`；同条件复测爆破 80s：对局中段 4s+ 站桩日志从 7~9 条降到 4 条，且「到位后静默架点」全部消失（剩余为个别人机在路线中段短暂受阻 4s 后恢复，继续观察）。
+
+## [返航录V4.9 · 建制军 / 蓝队配色恢复蓝色（热点占领与结算不再显灰）] — 2027-01-01
+
+- **依据**：用户裁定 —— 热点占领模式与结算界面里「建制军」应是蓝色而非灰色；尤其热点占领时，建制军占领热点的颜色和「无人占领」的灰色完全一样，无法区分归属。
+- **根因**：V4.9 压灰阶段把蓝队语义色误并入中性灰阶 —— `js/modes/control.js#ctrlColor('human')` 与 `('empty')` 都返回 `SKPal.n250`；HUD 顶部「建制军 N」文字与它的比分条、状态提示行同样用 `SKPal.n250`；`js/view/render.js` 排行榜阵营列、雷达热点指针、小地图队友点也用 `n250/n300`；结算页 CSS `#end .end-sc-blue` 用 `--n-250`；`css/tokens.css` 的 `--team-blue` 组为灰钢蓝 `#5E7E9A / #A9BDD0`。
+- **本批改动**：
+  1. **色板新增蓝队语义色（`js/engine/palette.js`）**：`teamBlue #5AA9FF`、`teamBlueBright #A8D2FF`、`teamBlueDim #3E7BB8` 与半透明助手 `teamBlueA(a)`（`rgba(90,169,255,a)`，与原有热点填充色同源）。
+  2. **热点占领（`js/modes/control.js`）**：`ctrlColor('human')` → `SKPal.teamBlue`（`empty` 保持 `n250` 中性灰，与占有色明确区分）；`ctrlFill('human')` 改用 `SKPal.teamBlueA(0.14)`；HUD 首行「建制军 比分」文字与左半比分条改 `SKPal.teamBlue`；实时状态行「◆ 建制军控点 +1/s」改 `SKPal.teamBlue`（争夺中沙金 / 反叛军红 / 无人占领保持灰）；`scoreMeta` 的 `campCol` 改 `teamBlue`。
+  3. **通用画布（`js/view/render.js`）**：排行榜/结算表阵营列（热点争夺、爆破的「建制军」）→ `teamBlue`；战术雷达外溢热点指针 `hot.controller==='human'` → `teamBlue`；小地图友方点（`iff.kind==='ally'`）→ `teamBlue`。
+  4. **CSS 令牌与结算（`css/tokens.css` / `css/screens/templates.css`）**：`--team-blue #5A9FE0`、`--team-blue-bright #A6CFF7`、`--team-blue-bg rgba(90,159,224,.14)`、`--team-blue-bg-sel rgba(90,159,224,.26)`、`--team-blue-line rgba(90,159,224,.72)`；`#end .end-sc-blue` 由 `var(--n-250)` 改 `var(--team-blue-bright)`（两处规则）。
+  5. 资源串 `index.html` 版本 `20270102e → 20270102f`。
+- **读数变化**（2027-01-01）：`node --check` 三个改动 JS 通过；`npm run ui:lint` PASS（0 违规）；`npm run check:weapons` 85 PASS / 0 FAIL；`npm run smoke:modes` 59 PASS / 0 FAIL；`npm run plate:check` 通过。
+- **下一批立项依据**：① 其余「矫枉过正」界面点（过亮遮罩/按钮底/深色面板反差）待逐页无头截图定位；② 绊雷 / 凝墙仍 `status: pending` 未接入局内；③ 人物持枪动作表现未彻底优化。
 
 ## [返航录V4.9 · 出征按钮文字修复 / 博士对机枪 25% 减伤 / 地图场景色调大幅回调] — 2027-01-01
 

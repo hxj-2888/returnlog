@@ -65,6 +65,15 @@
   function getCfg(ctx) {
     var src = (ctx && ctx.cfg) ||
       (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT.demolition) || {};
+    /* 2027-01-01：优先合并当前地图 modeAnchors.demolition 的 sites/defSpawn/atkSpawn/midRoom——
+       修复此前只读 MODES_EXT 导致 Map 2 包点与出生舱回退 Map 1 transit 的 bug */
+    var curMap = (global.SKMaps && typeof global.SKMaps.current === 'function' ? global.SKMaps.current() : null) || global.SKMapData || (ctx && ctx.M);
+    var ma = (curMap && curMap.id && curMap.id !== 'map1' && curMap.modeAnchors && curMap.modeAnchors.demolition) || null;
+    var sites = (ma && Array.isArray(ma.sites) && ma.sites.length) ? ma.sites
+      : (Array.isArray(src.sites) && src.sites.length ? src.sites : [
+        { key: 'A', room: 'ecosys', label: 'A 点 · 生态舱', coverKind: 'ecosys_tree' },
+        { key: 'B', room: 'cam', label: 'B 点 · 监控室', coverKind: 'cam_screenwall' }
+      ]);
     return {
       teamSize: src.teamSize != null ? src.teamSize : 7,
       winRounds: src.winRounds != null ? src.winRounds : 4,
@@ -79,13 +88,18 @@
       pickupRadius: src.pickupRadius != null ? src.pickupRadius : 1.7,
       hpMax: src.hpMax != null ? src.hpMax : 100,
       durSec: src.durSec != null ? src.durSec : 600,
-      sites: Array.isArray(src.sites) && src.sites.length ? src.sites : [
-        { key: 'A', room: 'ecosys', label: 'A 点 · 生态舱', coverKind: 'ecosys_tree' },
-        { key: 'B', room: 'cam', label: 'B 点 · 监控室', coverKind: 'cam_screenwall' }
-      ],
-      defSpawnRoom: src.defSpawnRoom || 'warehouse',
-      atkSpawnRoom: src.atkSpawnRoom || 'armory',
-      midRoom: src.midRoom || 'transit'
+      /* 2027-01-01 经济路线 A · 轻量补给制（数值真源在 MODES_EXT.demolition） */
+      ecoStartCredits: src.ecoStartCredits != null ? src.ecoStartCredits : 100,
+      ecoRoundWin: src.ecoRoundWin != null ? src.ecoRoundWin : 150,
+      ecoRoundLoss: src.ecoRoundLoss != null ? src.ecoRoundLoss : 50,
+      ecoPlantBonus: src.ecoPlantBonus != null ? src.ecoPlantBonus : 50,
+      ecoDefuseBonus: src.ecoDefuseBonus != null ? src.ecoDefuseBonus : 50,
+      sites: sites,
+      defSpawn: (ma && ma.defSpawn) || null,
+      atkSpawn: (ma && ma.atkSpawn) || null,
+      defSpawnRoom: (ma && ma.defSpawnRoom) || src.defSpawnRoom || 'warehouse',
+      atkSpawnRoom: (ma && ma.atkSpawnRoom) || src.atkSpawnRoom || 'armory',
+      midRoom: (ma && ma.midRoom) || src.midRoom || 'transit'
     };
   }
 
@@ -188,6 +202,32 @@
       if (md > bestMinD) { bestMinD = md; best = p; }
     }
     var fb = best || roomCenterFree(ctx, rid);
+    used.push(fb);
+    return fb;
+  }
+
+  /* 2027-01-01：精确锚点刷人——围绕出生锚点半径 r 内按黄金角环采样，找合法可站立点并保持队友间距；
+     废弃全房间随机 spawnInRoom（仅当锚点缺失/非法时回退） */
+  function spawnAroundAnchor(ctx, anchor, used, fallbackRoom) {
+    if (!anchor || !isFinite(anchor.x) || !isFinite(anchor.y)) return spawnInRoom(ctx, fallbackRoom, used);
+    var rad = anchor.r != null ? anchor.r : 2.0;
+    var best = null, bestMinD = -1;
+    for (var k = 0; k < 28; k++) {
+      var ang = k * 2.39996;
+      var rr = rad * (0.2 + 0.8 * ((k * 0.618) % 1));
+      var px = anchor.x + Math.cos(ang) * rr;
+      var py = anchor.y + Math.sin(ang) * rr;
+      var np = ctx.nearestFree ? ctx.nearestFree(px, py) : [px, py];
+      if (!np || !isFinite(np[0]) || !isFinite(np[1]) || (ctx.free && !ctx.free(np[0], np[1]))) continue;
+      var md = 999;
+      for (var i = 0; i < used.length; i++) {
+        var d = Math.hypot(np[0] - used[i][0], np[1] - used[i][1]);
+        if (d < md) md = d;
+      }
+      if (md >= 1.15) { used.push(np); return np; }
+      if (md > bestMinD) { bestMinD = md; best = np; }
+    }
+    var fb = best || (ctx.nearestFree ? ctx.nearestFree(anchor.x, anchor.y) : [anchor.x, anchor.y]);
     used.push(fb);
     return fb;
   }
@@ -520,6 +560,9 @@
       st.lossStreak = { blue: 0, red: 0 };
       st.prevAlive = {};
     }
+    /* 2027-01-01：防守警戒情报与包点交火记录按回合重置 */
+    st.defSeen = {};
+    st._siteFireT = {};
 
     st.phase = 'prep';
     st.phaseT = cfg.prepSec;
@@ -604,7 +647,7 @@
           if (typeof global.SKWeaponEcon.initBagThrowables === 'function') global.SKWeaponEcon.initBagThrowables(G, a);
           else a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
         } else if (survivedPrev) {
-          /* 非换边且上回合存活：保留当前已购武器/投掷物与积分，并补满弹药 */
+          /* 非换边且上回合存活：保留当前已购武器/投掷物/护甲与积分，并补满弹药 */
           a._weaponSlot = (a._weaponSlot === 2) ? 2 : 1;
           a._rifleMag = wCfg.rifle.magMax;
           a._rifleReserve = Math.max(a._rifleReserve | 0, 40);
@@ -625,6 +668,8 @@
       } else {
         a.bullet = 4;
       }
+      /* 2027-01-01 经济路线 A：R1 开局与 R4 半场换边统一发放初始积分（MODES_EXT.ecoStartCredits） */
+      if (isFreshEconomy) grantCredits(a, cfg.ecoStartCredits, 'round_start');
       if (!a._throwType || !(a._throwBag && (a._throwBag[a._throwType] | 0) > 0)) {
         var _lIdB = a._lethalId;
         a._throwType = (a._throwBag && _lIdB && (a._throwBag[_lIdB] | 0) > 0) ? _lIdB
@@ -637,9 +682,10 @@
       a._nadeCharge = null;
 
       var atk = isAttacker(st, a);
+      /* 2027-01-01：精确锚点刷人（守方仓库顶中 / 攻方医疗右下），锚点缺失时回退房间随机 */
       var sp = atk
-        ? spawnInRoom(ctx, cfg.atkSpawnRoom, atkUsed)
-        : spawnInRoom(ctx, cfg.defSpawnRoom, defUsed);
+        ? spawnAroundAnchor(ctx, cfg.atkSpawn, atkUsed, cfg.atkSpawnRoom)
+        : spawnAroundAnchor(ctx, cfg.defSpawn, defUsed, cfg.defSpawnRoom);
       a.x = sp[0];
       a.y = sp[1];
       a._px = sp[0];
@@ -702,12 +748,12 @@
     if (winnerTeam === 'blue') st.blueScore += 1;
     else st.redScore += 1;
 
-    /* 回合经济结算：记录存活状态、胜方 +1200、败方连败补贴 700+200*(streak-1) 上限 1300、下包攻方 +300、拆包者 +300 */
+    /* 回合经济结算（2027-01-01 轻量补给制）：胜方全员 +150、败方全员 +50（取消 700→1300 连败膨胀）、
+       下包攻方全员 +50、拆包者 +50；存活继承（保甲补弹/阵亡清甲）由 startRound 按 prevAlive 处理 */
     var loserTeam = winnerTeam === 'blue' ? 'red' : 'blue';
     st.lossStreak = st.lossStreak || { blue: 0, red: 0 };
     st.lossStreak[winnerTeam] = 0;
-    st.lossStreak[loserTeam] = (st.lossStreak[loserTeam] | 0) + 1;
-    var loseBonus = Math.min(1300, 700 + (st.lossStreak[loserTeam] - 1) * 200);
+    st.lossStreak[loserTeam] = 0;
     st.prevAlive = {};
 
     for (var ei = 0; ei < G.agents.length; ei++) {
@@ -716,15 +762,15 @@
       st.prevAlive[ea.i] = isAliveActive(ea);
       var myTeam = ea.alien ? 'red' : 'blue';
       if (myTeam === winnerTeam) {
-        grantCredits(ea, 1200, 'round_win');
+        grantCredits(ea, cfg.ecoRoundWin, 'round_win');
       } else {
-        grantCredits(ea, loseBonus, 'round_loss');
+        grantCredits(ea, cfg.ecoRoundLoss, 'round_loss');
       }
       if (st.roundPlanted && isAttacker(st, ea)) {
-        grantCredits(ea, 300, 'bomb_planted');
+        grantCredits(ea, cfg.ecoPlantBonus, 'bomb_planted');
       }
       if (st.roundDefuser != null && ea.i === st.roundDefuser) {
-        grantCredits(ea, 300, 'bomb_defused');
+        grantCredits(ea, cfg.ecoDefuseBonus, 'bomb_defused');
       }
     }
 
@@ -778,6 +824,22 @@
     var sites = [];
     for (var s = 0; s < cfg.sites.length; s++) {
       var sc = cfg.sites[s];
+      /* 2027-01-01：显式 2×2 包点方框——直接读 poly（SKGeo.inPoly 判定下包区），AI 锚点用配置坐标，
+         废弃 pickSiteCover 自动外扩 */
+      if (sc.poly && sc.poly.length >= 3) {
+        sites.push({
+          key: sc.key,
+          room: sc.room,
+          label: sc.label,
+          poly: sc.poly,
+          x: sc.x != null ? sc.x : (sc.poly[0][0] + sc.poly[2][0]) * 0.5,
+          y: sc.y != null ? sc.y : (sc.poly[0][1] + sc.poly[2][1]) * 0.5,
+          r: cfg.siteRadius,
+          pad: 0,
+          cover: null
+        });
+        continue;
+      }
       var covPick = pickSiteCover(ctx, sc.room, sc.coverKind);
       var pt = covPick ? [covPick.x, covPick.y] : roomCenterFree(ctx, sc.room);
       sites.push({
@@ -816,6 +878,8 @@
       midPt: midPt,
       sites: sites,
       bomb: null,
+      defSeen: {},
+      _siteFireT: {},
       grenades: [],
       firePools: [],
       nadeBlasts: [],
@@ -827,8 +891,16 @@
 
   function findSiteAt(sites, x, y, extra) {
     var pad = extra || 0;
+    var geo = global.SKGeo;
     for (var i = 0; i < sites.length; i++) {
       var si = sites[i];
+      /* 2027-01-01：显式 2×2 方框包点——SKGeo.inPoly 精确判定下包区 */
+      if (si.poly && si.poly.length >= 3) {
+        if (geo && typeof geo.inPoly === 'function') {
+          if (geo.inPoly(x, y, si.poly)) return si;
+        }
+        continue;
+      }
       if (si.cover) {
         if (distToRect(x, y, si.cover) <= (si.pad || 1.85) + pad) return si;
       } else if (Math.hypot(x - si.x, y - si.y) <= si.r + pad) {
@@ -836,6 +908,33 @@
       }
     }
     return null;
+  }
+
+  /* 2027-01-01：防守警戒情报累计制——修复单人见敌锁死全场回防：
+     同一包点目击 ≥2 名敌人、或目击带包手、或下包警报才触发全员回防；
+     目标消失超过 8s（且未下包）自动解除警戒 */
+  function noteDefSighting(st, siteKey, enemyIdx, isCarrier) {
+    if (!st || !siteKey) return;
+    var ds = st.defSeen[siteKey] || (st.defSeen[siteKey] = { enemies: {}, carrierT: -1, lastT: -1 });
+    if (enemyIdx != null) ds.enemies[enemyIdx] = st.liveElapsed;
+    if (isCarrier) ds.carrierT = st.liveElapsed;
+    ds.lastT = st.liveElapsed;
+  }
+
+  function updateDefAlert(st) {
+    if (!st) return;
+    if (!st.defAlertSite) {
+      for (var key in st.defSeen) {
+        var ds = st.defSeen[key];
+        var n = 0;
+        for (var k in ds.enemies) n++;
+        if (n >= 2 || ds.carrierT >= 0) { st.defAlertSite = key; break; }
+      }
+    }
+    if (st.defAlertSite && !st.roundPlanted) {
+      var cur = st.defSeen[st.defAlertSite];
+      if (!cur || (st.liveElapsed - (cur.lastT || 0)) > 8.0) st.defAlertSite = null;
+    }
   }
 
   function tick(ctx, dt) {
@@ -874,11 +973,21 @@
     }
     tickThrowables(ctx, st, dt);
 
-    /* 若进攻方推进受阻超过 18s 仍未下包，自动触发一次战术转点（打另一个包点） */
-    if (bomb.state === 'carried' && !st.atkRotated && st.liveElapsed >= 18) {
-      st.atkRotated = true;
-      st.atkTargetIdx = (st.atkTargetIdx + 1) % st.sites.length;
+    /* 2027-01-01：取消 18s 无脑硬转点——25s 后仅当带包手距目标包点 >8m、
+       或目标包点近 6s 内发生交火受阻时，才触发一次转点 */
+    if (bomb.state === 'carried' && !st.atkRotated && st.liveElapsed >= 25) {
+      var _tgtSite = st.sites[st.atkTargetIdx % st.sites.length];
+      var _car0 = bomb.carrier != null ? G.agents[bomb.carrier] : null;
+      var _farFromSite = !_car0 || Math.hypot(_car0.x - _tgtSite.x, _car0.y - _tgtSite.y) > 8.0;
+      var _siteFireT = st._siteFireT ? st._siteFireT[_tgtSite.key] : null;
+      var _siteBlocked = _siteFireT != null && (st.liveElapsed - _siteFireT) < 6.0;
+      if (_farFromSite || _siteBlocked) {
+        st.atkRotated = true;
+        st.atkTargetIdx = (st.atkTargetIdx + 1) % st.sites.length;
+      }
     }
+
+    updateDefAlert(st);
 
     var atkAlive = 0, defAlive = 0;
     for (var i = 0; i < G.agents.length; i++) {
@@ -1025,6 +1134,9 @@
       if (isInEnemyFire(st, a, tx, ty, 0.65)) continue;
       var sc = (B && B.scoreSpot) ? B.scoreSpot(ctx, a, tx, ty, threat, { minPeerDist: 2.3 }) : 0;
       if (B && B.isCrowded && B.isCrowded(ctx, a, tx, ty, 2.2)) sc -= 6.5;
+      /* 2027-01-01：换点必须真的挪窝——距当前站位 <1.8 米的候选大幅降权，
+         避免重选到脚下/身旁同一个点，被玩家看成「卡在原地不动」 */
+      if (a && Math.hypot(tx - a.x, ty - a.y) < 1.8) sc -= 5.5;
       if (sc > bestSc) { bestSc = sc; best = { x: tx, y: ty }; }
     }
     if (best) return best;
@@ -1105,11 +1217,14 @@
     var rangedTgt = (!tgt && res.tgt) ? res.tgt : null;
     var rangedDist = rangedTgt ? res.dist : 1e9;
 
-    /* 情报联动：防守方发现近处或远程敌人后立即通报最近包点进入警戒态 */
+    /* 情报联动（2027-01-01 累计制）：防守方目击的敌人记入最近包点情报，
+       ≥2 名敌人或目击带包手才由 updateDefAlert 触发全员回防 */
     var seenEnemy = tgt || rangedTgt;
-    if (seenEnemy && !atk && !st.defAlertSite) {
+    if (seenEnemy && !atk) {
       var nearSite = findSiteAt(st.sites, seenEnemy.x, seenEnemy.y, 7.5);
-      if (nearSite) st.defAlertSite = nearSite.key;
+      if (nearSite) {
+        noteDefSighting(st, nearSite.key, seenEnemy.i, bomb.state === 'carried' && bomb.carrier === seenEnemy.i);
+      }
     }
 
     /* 3. SKBotBase 通用切枪/换弹掩体/精准射击（积分购买统一由 game.js AI 帧入口按商城开关调度） */
@@ -1278,7 +1393,7 @@
         /* 守包：分散到包点外 3.2~6.2 米交叉火力与门口位置，周期微调不扎堆 */
         goalKey = 'guard-bomb';
         if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
-          a._demoRepositionT = 4.2 + (a.i % 3) * 1.1;
+          a._demoRepositionT = 2.4 + (a.i % 3) * 0.7;
           var gSp = pickSpreadSpot(ctx, st, a, bomb.x, bomb.y, 3.0, 6.2, tgt);
           gSp.site = goalKey;
           a._demoSpot = gSp;
@@ -1298,7 +1413,7 @@
           var anchorPt = isLurk ? { x: st.midPt[0], y: st.midPt[1] } : tgtSite;
           goalKey = isLurk ? 'lurk-mid' : ('atk-' + tgtSite.key);
           if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
-            a._demoRepositionT = 3.8 + (a.i % 4) * 0.9;
+            a._demoRepositionT = 2.2 + (a.i % 4) * 0.6;
             var aSp = pickSpreadSpot(ctx, st, a, anchorPt.x, anchorPt.y, 2.4, 5.8, tgt);
             aSp.site = goalKey;
             a._demoSpot = aSp;
@@ -1325,7 +1440,7 @@
         } else {
           goalKey = 'retake-cover';
           if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
-            a._demoRepositionT = 3.5 + (a.i % 3) * 0.8;
+            a._demoRepositionT = 2.2 + (a.i % 3) * 0.6;
             var rSp = pickSpreadSpot(ctx, st, a, bomb.x, bomb.y, 2.8, 5.8, tgt);
             rSp.site = goalKey;
             a._demoSpot = rSp;
@@ -1352,7 +1467,7 @@
           goalKey = 'def-' + sObj.key + (doorPt ? '-door' : '-in');
         }
         if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
-          a._demoRepositionT = 4.5 + (a.i % 4) * 1.1;
+          a._demoRepositionT = 2.6 + (a.i % 4) * 0.7;
           var dSp = pickSpreadSpot(ctx, st, a, defAnchor.x, defAnchor.y, 2.2, 5.6, tgt);
           dSp.site = goalKey;
           a._demoSpot = dSp;
@@ -1549,7 +1664,7 @@
     var atk = isAttacker(st, a);
     return {
       camp: (a.alien ? '反叛军' : '建制军') + (atk ? '·攻' : '·守'),
-      campCol: a.alien ? SKPal.red : SKPal.n250
+      campCol: a.alien ? SKPal.red : SKPal.armor
     };
   }
 
@@ -1565,6 +1680,10 @@
     if (!st || !rc.ctx) return;
     var c = rc.ctx;
     var bomb = st.bomb;
+    /* 2027-01-01：C4 正统美术（assets/ui/c4-bomb.png，256×256 透明底）——全部状态禁用代码手画方块/圆圈 */
+    var c4Img = (global.SKAssets && global.SKAssets.IMG && global.SKAssets.IMG.c4_bomb &&
+      global.SKAssets.IMG.c4_bomb.complete && global.SKAssets.IMG.c4_bomb.naturalWidth > 0)
+      ? global.SKAssets.IMG.c4_bomb : null;
 
     if (layer === 'world' && rc.SX && rc.SY && rc.VIEW) {
       var s = rc.VIEW.s;
@@ -1580,37 +1699,26 @@
         var strokeCol = isPlantedHere ? SKPal.red : 'rgba(245, 158, 11, 0.85)';
         var labelX, labelY;
 
-        if (site.cover) {
-          /* 依托实体掩体的围绕式包点区（外扩圆角包点带 + 核心掩体轮廓高亮，不做虚空圆） */
-          var cv = site.cover;
-          var pad = (site.pad || 1.85) * s;
-          var rx0 = rc.SX(cv.x) - pad;
-          var ry0 = rc.SY(cv.y) - pad;
-          var rw0 = cv.w * s + pad * 2;
-          var rh0 = cv.h * s + pad * 2;
-          var cornerR = Math.min(pad * 0.85, rw0 * 0.35, rh0 * 0.35);
-
+        if (site.poly && site.poly.length >= 3) {
+          /* 2027-01-01：沿显式 2×2 poly 绘制包点方框（彻底删除围绕巨型掩体的 roundRect 超大包点圈） */
+          c.beginPath();
+          for (var vi = 0; vi < site.poly.length; vi++) {
+            var pv = site.poly[vi];
+            if (vi === 0) c.moveTo(rc.SX(pv[0]), rc.SY(pv[1]));
+            else c.lineTo(rc.SX(pv[0]), rc.SY(pv[1]));
+          }
+          c.closePath();
           c.fillStyle = fillCol;
           c.strokeStyle = strokeCol;
           c.lineWidth = isPlantedHere ? 2.6 : 1.9;
           c.setLineDash(isPlantedHere ? [] : [7, 5]);
-          c.beginPath();
-          if (typeof c.roundRect === 'function') {
-            c.roundRect(rx0, ry0, rw0, rh0, cornerR);
-          } else {
-            c.rect(rx0, ry0, rw0, rh0);
-          }
           c.fill();
           c.stroke();
           c.setLineDash([]);
-
-          /* 核心掩体边框高亮，标明包点依托该掩体展开 */
-          c.strokeStyle = isPlantedHere ? 'rgba(252,165,165,0.9)' : 'rgba(253,224,71,0.75)';
-          c.lineWidth = 1.6;
-          c.strokeRect(rc.SX(cv.x), rc.SY(cv.y), cv.w * s, cv.h * s);
-
-          labelX = rx0 + rw0 * 0.5;
-          labelY = ry0 - 10;
+          var topY = site.poly[0][1];
+          for (var ti = 1; ti < site.poly.length; ti++) if (site.poly[ti][1] < topY) topY = site.poly[ti][1];
+          labelX = rc.SX(site.x);
+          labelY = rc.SY(topY) - 10;
         } else {
           var sx = rc.SX(site.x), sy = rc.SY(site.y);
           var rad = site.r * s;
@@ -1642,37 +1750,67 @@
         ctrlMod.drawThrowables(rc, st, T);
       }
 
-      if (bomb && (bomb.state === 'dropped' || bomb.state === 'planted')) {
+      if (bomb && bomb.state === 'dropped') {
+        /* 掉落态（2027-01-01）：落点贴地静态 C4 图标（约 26px 居中）+ 上方静态字样，不加震动圈 */
         var bx = rc.SX(bomb.x), by = rc.SY(bomb.y);
         c.save();
-        c.fillStyle = bomb.state === 'planted' ? SKPal.red : SKPal.sand;
-        c.strokeStyle = SKPal.n950;
-        c.lineWidth = 2;
-        c.beginPath();
-        c.rect(bx - 7, by - 5, 14, 10);
-        c.fill();
-        c.stroke();
-        c.fillStyle = SKPal.n000;
-        c.font = '700 10px system-ui';
+        if (c4Img) {
+          var dSz = Math.max(26, s * 1.3);
+          c.drawImage(c4Img, bx - dSz / 2, by - dSz / 2, dSz, dSz);
+        } else {
+          c.fillStyle = SKPal.sand;
+          c.strokeStyle = SKPal.n950;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.rect(bx - 7, by - 5, 14, 10);
+          c.fill();
+          c.stroke();
+        }
+        c.fillStyle = SKPal.sand;
+        c.font = '700 11px system-ui';
         c.textAlign = 'center';
-        c.fillText(bomb.state === 'planted' ? (Math.ceil(bomb.fuseT) + 's') : 'C4', bx, by - 10);
+        c.fillText('C4', bx, by - (c4Img ? Math.max(18, s * 0.85) : 10));
+        c.restore();
+      }
+
+      if (bomb && bomb.state === 'planted') {
+        /* 安放态：同款 C4 图标 + 剩余引爆倒计时 */
+        var bx2 = rc.SX(bomb.x), by2 = rc.SY(bomb.y);
+        c.save();
+        if (c4Img) {
+          var pSz = Math.max(26, s * 1.3);
+          c.drawImage(c4Img, bx2 - pSz / 2, by2 - pSz / 2, pSz, pSz);
+        } else {
+          c.fillStyle = SKPal.red;
+          c.strokeStyle = SKPal.n950;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.rect(bx2 - 7, by2 - 5, 14, 10);
+          c.fill();
+          c.stroke();
+        }
+        c.fillStyle = SKPal.redBright;
+        c.font = '700 11px system-ui';
+        c.textAlign = 'center';
+        c.fillText(Math.max(0, Math.ceil(bomb.fuseT)) + 's', bx2, by2 - (c4Img ? Math.max(18, s * 0.85) : 10));
         c.restore();
       }
 
       if (bomb && bomb.state === 'carried' && bomb.carrier != null) {
+        /* 携带态（2027-01-01）：彻底移除脚下 arc 圆圈与震动/脉冲——仅在己方与观战视角下
+           于带包者头顶/肩侧渲染小型静态 C4 图标（约 18px） */
         var car = G.agents[bomb.carrier];
         if (car && isAliveActive(car) && (G.spectMode || (G.me && isAttacker(st, G.me)))) {
           var cx = rc.SX(car.x), cy = rc.SY(car.y);
           c.save();
-          c.strokeStyle = SKPal.sand;
-          c.lineWidth = 2;
-          c.beginPath();
-          c.arc(cx, cy, Math.max(10, s * 0.52), 0, Math.PI * 2);
-          c.stroke();
+          if (c4Img) {
+            var cSz = Math.max(18, s * 0.9);
+            c.drawImage(c4Img, cx + Math.max(9, s * 0.4), cy - Math.max(15, s * 0.72), cSz, cSz);
+          }
           c.fillStyle = SKPal.sand;
           c.font = '700 10px system-ui';
           c.textAlign = 'center';
-          c.fillText('C4', cx, cy - Math.max(16, s * 0.78));
+          if (!c4Img) c.fillText('C4', cx, cy - Math.max(16, s * 0.82));
           c.restore();
         }
       }
@@ -1692,7 +1830,7 @@
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.font = '700 13px system-ui';
-      c.fillStyle = SKPal.n250;
+      c.fillStyle = SKPal.armor;
       c.fillText('建制军 ' + st.blueScore + (st.atkSide === 'blue' ? ' 攻' : ' 守'), x0 + 54, y0 + 16);
       c.fillStyle = SKPal.n100;
       c.fillText('R' + st.round + ' · BO' + (st.winRounds * 2 - 1), W * 0.5, y0 + 16);
@@ -1702,7 +1840,7 @@
       c.font = '600 11px system-ui';
       var subText = (bomb && bomb.state === 'planted')
         ? ('C4 已安放于 ' + bomb.siteKey + ' 点 · ' + Math.max(0, bomb.fuseT).toFixed(1) + 's')
-        : (st.phase === 'prep' ? ('买枪准备 · ' + Math.ceil(st.phaseT) + 's（Z/X/C/V 兑换）') : ('剩余 ' + Math.ceil(st.roundT) + 's · A(生态) / B(监控)'));
+        : (st.phase === 'prep' ? ('买枪准备 · ' + Math.ceil(st.phaseT) + 's（Z/X/C/V 兑换）') : ('剩余 ' + Math.ceil(st.roundT) + 's · A(配电) / B(娱乐)'));
       c.fillStyle = (bomb && bomb.state === 'planted') ? SKPal.redBright : SKPal.n150;
       c.fillText(subText, W * 0.5, y0 + 34);
 
@@ -1715,7 +1853,7 @@
       } else if (bomb && bomb.state === 'planted' && bomb.defuseProg > 0.05) {
         prog = Math.min(1, bomb.defuseProg / cfg.defuseSec);
         progLabel = bomb.defuseHalfLocked ? '正在拆除 C4（半程已锁）…' : '正在拆除 C4…';
-        progCol = SKPal.n250;
+        progCol = SKPal.armor;
       }
       if (prog > 0) {
         var pw = 240, py = y0 + bh + 10, px = (W - pw) * 0.5;
@@ -1731,6 +1869,19 @@
         c.font = '700 11px system-ui';
         c.fillText(progLabel + ' ' + Math.round(prog * 100) + '%', W * 0.5, py + 11);
       }
+
+      /* 本人携带标识（2027-01-01）：HUD 固定位置静态 C4 图标 + 「你持有 C4」，低饱和无震动/闪烁 */
+      if (bomb && bomb.state === 'carried' && !G.spectMode && G.me && bomb.carrier === G.me.i) {
+        var ixC4 = 18, iyC4 = 64;
+        c.globalAlpha = 0.82;
+        if (c4Img) c.drawImage(c4Img, ixC4, iyC4, 20, 20);
+        c.globalAlpha = 1;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.font = '600 12px system-ui';
+        c.fillStyle = SKPal.n150;
+        c.fillText('你持有 C4', ixC4 + (c4Img ? 26 : 4), iyC4 + 10);
+      }
       c.restore();
     }
   }
@@ -1741,9 +1892,15 @@
     if (st && shooter && victim && shooter.alien !== victim.alien) {
       var B = global.SKBotBase;
       if (B && B.recordHitThreat) B.recordHitThreat(victim, shooter, st.liveElapsed || 0);
-      if (!isAttacker(st, victim) && !st.defAlertSite) {
-        var nearSite = findSiteAt(st.sites, shooter.x, shooter.y, 8.5);
-        if (nearSite) st.defAlertSite = nearSite.key;
+      /* 2027-01-01：命中情报同样只累计不锁死（≥2 人或带包手才回防）；
+         同时记录包点交火时间，供进攻方「受阻转点」判定 */
+      var nearSite = findSiteAt(st.sites, shooter.x, shooter.y, 8.5) || findSiteAt(st.sites, victim.x, victim.y, 8.5);
+      if (nearSite) {
+        st._siteFireT[nearSite.key] = st.liveElapsed;
+        if (!isAttacker(st, victim)) {
+          noteDefSighting(st, nearSite.key, shooter.i,
+            st.bomb && st.bomb.state === 'carried' && st.bomb.carrier === shooter.i);
+        }
       }
     }
     return false;

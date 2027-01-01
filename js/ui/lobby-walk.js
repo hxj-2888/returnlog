@@ -86,6 +86,12 @@
     { id: 'amb-5', crewFile: 'crew-10.webp', name: '仓储盘点员', rooms: ['warehouse', 'transit', 'airlock'] }
   ];
 
+  /* 2027-01-01 大厅精简：暂时关闭全部可交互物（地面功能终端 / 圆桌全息沙盘点击瞬移 /
+     重型升降梯交互 / 圆桌 NPC 对话与走近气泡 / 游览条）。恢复交互时改回 true 即可，
+     不暴力破坏底层架构；被关闭的绘制与交互分支全部走统一开关，不留死代码引用 */
+  var LOBBY_INTERACTABLES_ENABLED = false;
+  function interactablesOn() { return LOBBY_INTERACTABLES_ENABLED === true; }
+
   /* 全船功能舱室地面交互终端（走近按 E 或直接点击触发） */
   var TERMINALS = [
     { id: 'term-med',     room: 'med',     short: '教程', label: '新手教程', desc: '1 分钟实战训练与图鉴', iconIdx: 0, action: 'tutorial' },
@@ -1427,6 +1433,8 @@
   }
 
   function showTourStop(idx) {
+    /* 2027-01-01 大厅精简：游览模式（游览条）暂时关闭 */
+    if (!interactablesOn()) { endTour(true); return; }
     var stops = (global.SKLobbyStory && global.SKLobbyStory.tour) || [];
     var stop = stops[idx];
     if (!stop) { endTour(true); return; }
@@ -1629,6 +1637,7 @@
     return null;
   }
   function hitTestTerminal(sx, sy) {
+    if (!interactablesOn()) return null;
     var w = screenToWx(sx, sy);
     for (var i = 0; i < TERMINALS.length; i++) {
       var t = TERMINALS[i];
@@ -1637,6 +1646,7 @@
     return null;
   }
   function hitTestTunnel(sx, sy) {
+    if (!interactablesOn()) return null;
     var tun = getActiveTunnel();
     if (!tun) return null;
     var w = screenToWx(sx, sy);
@@ -1793,7 +1803,8 @@
   var tagsHost = document.getElementById('lobby-seat-tags');
   var tagEls = {};
   var barkEls = {};
-  if (tagsHost) {
+  /* 2027-01-01 大厅精简：不创建 NPC 铭牌/气泡与升降梯交互标签，并隐藏宿主容器 */
+  if (tagsHost && interactablesOn()) {
     SEATS.forEach(function (seat) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -1813,7 +1824,7 @@
     });
   }
   var tunnelTagEl = null;
-  if (tagsHost) {
+  if (tagsHost && interactablesOn()) {
     tunnelTagEl = document.createElement('button');
     tunnelTagEl.type = 'button';
     tunnelTagEl.id = 'lobby-tunnel-tag';
@@ -1895,7 +1906,7 @@
     M.rooms.forEach(function (r) {
       var isHover = minimapState.hoverRoom && minimapState.hoverRoom.id === r.id;
       var isCur = state.curRoomId === r.id;
-      var term = TERMINAL_BY_ROOM[r.id];
+      var term = interactablesOn() ? TERMINAL_BY_ROOM[r.id] : null; /* 2027-01-01 大厅精简：终端标注关闭 */
       c.beginPath();
       r.poly.forEach(function (pt, i) {
         var px = tf.ox + pt[0] * tf.sc, py = tf.oy + pt[1] * tf.sc;
@@ -1977,7 +1988,7 @@
     /* 舱室名称 + 5 大功能终端标注（置顶） */
     M.rooms.forEach(function (r) {
       var isHover = minimapState.hoverRoom && minimapState.hoverRoom.id === r.id;
-      var term = TERMINAL_BY_ROOM[r.id];
+      var term = interactablesOn() ? TERMINAL_BY_ROOM[r.id] : null; /* 2027-01-01 大厅精简：终端标注关闭 */
       var cx = tf.ox + (r.label ? r.label[0] : (r.rect[0] + r.rect[2] * 0.5)) * tf.sc;
       var cy = tf.oy + (r.label ? r.label[1] : (r.rect[1] + r.rect[3] * 0.5)) * tf.sc;
       c.font = '600 12px system-ui,"Microsoft YaHei",sans-serif';
@@ -2065,11 +2076,11 @@
       minimapState.hoverRoom = r;
       if (minimapHoverTip) {
         if (r) {
-          var term = TERMINAL_BY_ROOM[r.id];
+          var term = interactablesOn() ? TERMINAL_BY_ROOM[r.id] : null; /* 2027-01-01 大厅精简：终端标注关闭 */
           var info = ROOM_INFO[r.id] || { title: r.name, desc: '' };
           minimapHoverTip.textContent = info.title + (term ? (' · [' + term.label + '] ' + term.desc) : (info.desc ? (' · ' + info.desc) : '')) + (minimapState.mode === 'walk' ? ' · 点击自动寻路' : ' · 点击一键瞬移');
         } else {
-          minimapHoverTip.textContent = '悬停舱室查看功能终端，点击舱室前往';
+          minimapHoverTip.textContent = '悬停舱室查看舱室信息，点击舱室前往';
         }
       }
       drawMinimap();
@@ -2194,10 +2205,12 @@
     var sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
 
     var hr = hitTestHoloRoom(sx, sy);
-    if (hr) { markGuide('holo'); teleportToRoom(hr.id); return; }
+    /* 2027-01-01 大厅精简：圆桌全息沙盘点击瞬移关闭 */
+    if (hr && interactablesOn()) { markGuide('holo'); teleportToRoom(hr.id); return; }
 
     var hs = hitTestSeat(sx, sy);
-    if (hs) { activateSeat(hs); return; }
+    /* 2027-01-01 大厅精简：圆桌 NPC 对话交互关闭 */
+    if (hs && interactablesOn()) { activateSeat(hs); return; }
 
     var htn = hitTestTunnel(sx, sy);
     if (htn) {
@@ -2396,7 +2409,7 @@
     M.rooms.forEach(function (r) {
       var isHover = state.hoverRoomId === r.id;
       var isHl = !!hlSet[r.id];
-      var term = TERMINAL_BY_ROOM[r.id];
+      var term = interactablesOn() ? TERMINAL_BY_ROOM[r.id] : null; /* 2027-01-01 大厅精简：终端标注关闭 */
       if (isHover) hoveredRoom = r;
       ctx.beginPath();
       r.poly.forEach(function (p, i) {
@@ -2885,6 +2898,7 @@
   }
 
   function drawTerminals(T, s) {
+    if (!interactablesOn()) return; /* 2027-01-01 大厅精简：不绘制地面终端图标/高亮 */
     TERMINALS.forEach(function (t) {
       if (t.x == null) return;
       var sp = wxToScreen(t.x, t.y);
@@ -3056,7 +3070,8 @@
         if (bk) {
           var distBark = Math.hypot(state.px - seat.x, state.py - seat.y);
           var dlgOpen = !!(state.dlg || minimapState.open);
-          var showBark = onScreen && !dlgOpen && distBark <= 3.5;
+          /* 2027-01-01 大厅精简：NPC 走近气泡关闭 */
+          var showBark = interactablesOn() && onScreen && !dlgOpen && distBark <= 3.5;
           if (showBark && !seat.wasNearBark) {
             var lines = NPC_BARKS[seat.id] || [];
             if (lines.length) {
@@ -3277,15 +3292,16 @@
 
     /* 探测最近交互实体 */
     var best = null, bestD = 2.6;
-    if (activeTun && distTun <= 2.6) {
+    /* 2027-01-01 大厅精简：升降梯交互、NPC 对话、功能终端提示全部关闭 */
+    if (interactablesOn() && activeTun && distTun <= 2.6) {
       bestD = distTun;
       best = { type: 'tunnel', item: activeTun, label: '重型升降梯 · 前往「' + activeTun.targetName + '」[E]' };
     }
-    activeSeats().forEach(function (seat) {
+    if (interactablesOn()) activeSeats().forEach(function (seat) {
       var d = Math.hypot(state.px - seat.x, state.py - seat.y);
       if (d < bestD) { bestD = d; best = { type: 'seat', item: seat, label: '按 E 与「' + seat.name + '」对话' }; }
     });
-    TERMINALS.forEach(function (t) {
+    if (interactablesOn()) TERMINALS.forEach(function (t) {
       if (t.x == null) return;
       var d = Math.hypot(state.px - t.x, state.py - t.y);
       if (d < bestD) { bestD = d; best = { type: 'term', item: t, label: '按 E ' + t.label }; }

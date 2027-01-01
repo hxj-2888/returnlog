@@ -273,11 +273,15 @@
     var lHave = bag[lId] | 0, tHave = bag[tId] | 0;
     var bagTarget = (policy && policy.bagTarget != null) ? Math.max(0, policy.bagTarget | 0) : 2;
     if (credits >= supCost && (lHave < bagTarget || tHave < bagTarget)) {
-      var sSup = 28 + (bagTarget - Math.min(bagTarget, lHave)) * 18 + (bagTarget - Math.min(bagTarget, tHave)) * 14;
+      /* 2027-01-01 Map2 平衡批：基数 28→14、缺口权重改分段（0 个 32/26、不满 8/6），
+         压低道具补齐对弹匣/护甲的比分压制，三件套分布目标 37/36/27 */
+      var sSup = 14
+        + (lHave <= 0 ? 32 : (lHave < bagTarget ? 8 : 0))
+        + (tHave <= 0 ? 26 : (tHave < bagTarget ? 6 : 0));
       var roleS = a._ctrlRole || '';
-      if (roleS === 'push') sSup += 14;
-      else if (roleS === 'anchor') sSup += 6;
-      if (lHave <= 0 && tHave <= 0) sSup += 12;
+      if (roleS === 'push') sSup += 10;
+      else if (roleS === 'anchor') sSup += 4;
+      if (lHave <= 0 && tHave <= 0) sSup += 10;
       /* 敌方火圈存在且身上无烟 → 急需道具补齐（可买烟灭火） */
       var fires = (G && G.modeState && G.modeState.firePools) || [];
       for (var fi = 0; fi < fires.length; fi++) {
@@ -296,16 +300,20 @@
     var hpScale = (a._extHpMax != null && a._extHpMax > 0) ? Number(a._extHpMax)
       : ((a._brawlHpMax != null && a._brawlHpMax > 0) ? Number(a._brawlHpMax) : 100);
     if (credits >= armCost && hpScale >= 50 && armHp < armMax && armHp < armTarget * ac.perPlate) {
-      var sArm = 36;
-      if (armHp <= 0) sArm += 12;
+      /* 2027-01-01 Map2 平衡批：空甲起步 52（旧 36+12）、有甲 32，加职责权重
+         （anchor +10 / push +6），抬护甲相对道具的比分占比 */
+      var sArm = armHp <= 0 ? 52 : 32;
+      var roleA = a._ctrlRole || '';
+      if (roleA === 'anchor') sArm += 10;
+      else if (roleA === 'push') sArm += 6;
       var hpCurA = (a._extHp != null) ? Number(a._extHp) : ((a._brawlHp != null) ? Number(a._brawlHp) : hpScale);
       if (hpCurA / hpScale < 0.6) sArm += 10;
       if (scores.ammo >= 72) sArm *= 0.5;
       scores.armor = sArm;
     }
 
-    /* 个人偏好抖动（0.9 ~ 1.15）：同局面下不同 AI 会分化出补弹/补道具/垫护甲 */
-    var jitter = 0.90 + hash01((a.i | 0), 97) * 0.25;
+    /* 个人偏好抖动（0.85 ~ 1.15）改按品类独立掷（hash 混入品类序号 k）：
+       同局面下不同 AI 会分化出补弹/补道具/垫护甲，且同一 AI 三件套不再同涨同跌 */
     var best = null, bestScore = 0;
     var order2 = ['ammo', 'supplies', 'armor'];
     for (var k = 0; k < order2.length; k++) {
@@ -314,6 +322,7 @@
       if (sc <= 0) continue;
       var costOk = (key === 'ammo' && credits >= magCost) || (key === 'supplies' && credits >= supCost) || (key === 'armor' && credits >= armCost);
       if (!costOk) continue;
+      var jitter = 0.85 + hash01((a.i | 0) * 13 + k * 31, 97) * 0.30;
       sc *= jitter;
       if (sc > bestScore) { bestScore = sc; best = key; }
     }

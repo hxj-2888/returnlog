@@ -1,14 +1,14 @@
 {
   "schema": 2,
-  "generated": "2027-01-01T05:47:13.369Z",
+  "generated": "2027-01-01T13:53:28.497Z",
   "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
-  "count": 240,
-  "totalBytes": 41255845,
+  "count": 242,
+  "totalBytes": 41397187,
   "packs": {
     "core": {
       "lazy": false,
-      "count": 97,
-      "totalBytes": 10809803,
+      "count": 99,
+      "totalBytes": 10951145,
       "files": [
         "assets/fx/crew-arm-fore.webp",
         "assets/fx/crew-arm-glove.webp",
@@ -69,8 +69,10 @@
         "assets/scene/station/LICENSE-Kenney.txt",
         "assets/smoke-cloud-sheet.webp",
         "assets/smoke-sprite.webp",
+        "assets/ui/ammo-pack.png",
         "assets/ui/boot-poster.webp",
         "assets/ui/bubble-bark-9slice.webp",
+        "assets/ui/c4-bomb.png",
         "assets/ui/cd-ring-frame.webp",
         "assets/ui/cta-launch-disabled.webp",
         "assets/ui/cta-launch-hover.webp",
@@ -1505,6 +1507,12 @@
       "pack": "core"
     },
     {
+      "path": "assets/ui/ammo-pack.png",
+      "bytes": 80840,
+      "sha256": "0629e97cc156a89cec67ca409650bc5f17561384dc101b267cae92aa8c6b9659",
+      "pack": "core"
+    },
+    {
       "path": "assets/ui/boot-poster.webp",
       "bytes": 143344,
       "sha256": "d7eacf524180e2d1fae29dc43f81fffdb64f114d1fd04a279c469c70c7b16470",
@@ -1514,6 +1522,12 @@
       "path": "assets/ui/bubble-bark-9slice.webp",
       "bytes": 2710,
       "sha256": "a7b499c46503c453eea3c60496a725e96b150776cfb727c63db81b96b772a656",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/c4-bomb.png",
+      "bytes": 60502,
+      "sha256": "08472a880a3718bdbf970ed3832b94f0c0e6e1458a7e26237bf1be2c00eef0ef",
       "pack": "core"
     },
     {

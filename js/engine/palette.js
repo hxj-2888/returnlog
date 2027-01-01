@@ -25,11 +25,14 @@
     greenBright: '#8FF0BE', green: '#52D08B', greenDim: '#2E8F5F', greenDeep: '#1B4A33', green950: '#112B20',
     /* 护盾/信息蓝 */
     armor: '#62B8EE', armorDim: '#3F7098', armor950: '#18293A',
+    /* 建制军/蓝队语义色（V4.10：此前压灰误用 n250/n300 灰阶，导致「建制军占点」与「无人占领」同灰） */
+    teamBlue: '#5AA9FF', teamBlueBright: '#A8D2FF', teamBlueDim: '#3E7BB8',
     /* 半透明叠层常用色（与上方 rgb 主色一致） */
     sandA: function (a) { return 'rgba(237,187,99,' + a + ')'; },
     redA: function (a) { return 'rgba(240,100,90,' + a + ')'; },
     greenA: function (a) { return 'rgba(82,208,139,' + a + ')'; },
     armorA: function (a) { return 'rgba(98,184,238,' + a + ')'; },
+    teamBlueA: function (a) { return 'rgba(90,169,255,' + a + ')'; },
     inkA: function (a) { return 'rgba(8,12,16,' + a + ')'; },
     whiteA: function (a) { return 'rgba(255,255,255,' + a + ')'; }
   };

@@ -2058,6 +2058,9 @@
           }else{
             blockedWall=true;
             left=0;
+            /* 2027-01-01：贴脸航点（d<0.12）被挡时立刻丢弃该死点、下一帧接后续航点，
+               避免 d 卡在 [0.02,0.12) 既不命中 d<0.02 的自动 shift、又被 moveOk 拒绝导致永久站桩 */
+            if(d<0.12&&a.path.length>1){ a.path.shift(); a._stuckT=0; }
           }
         }
       }
@@ -2681,8 +2684,10 @@
           let d=Math.hypot(dx,dy);
           if(d>=MIN_D)continue;
           /* 2026-12-31 护送：双方 AI 都在沿路径排队通过窄道时不做横向分离推挤，
-             避免在仓库货架 0.8 米窄缝互相顶偏挤出可行走格、堵死门口（玩家不参与该豁免） */
-          if(G.extMode==='escort'&&a!==G.me&&b!==G.me&&a.path&&a.path.length&&b.path&&b.path.length)continue;
+             避免在仓库货架 0.8 米窄缝互相顶偏挤出可行走格、堵死门口（玩家不参与该豁免）。
+             2027-01-01 推广到全部非经典模式（热点/爆破/乱斗/生化）：实测爆破两人在门口对向顶死 39s、
+             生化两只僵尸同点互顶 5s+ 原地不动——同为 AI 且都在走路径时允许互相穿过，只做静态几何碰撞。 */
+          if(a!==G.me&&b!==G.me&&a.path&&a.path.length&&b.path&&b.path.length&&(G.extMode||G.brawlMode||G.bioMode))continue;
           /* 隔着关闭的门或墙体时绝不互相推挤，杜绝门口/墙角挤穿模 */
           if(doorBlockedSegment(a.x,a.y,b.x,b.y)||!losWalls(a.x,a.y,b.x,b.y))continue;
           if(d<1e-4){ dx=((i*7+j*13)%11-5)*0.01||0.01; dy=((i*11+j*5)%11-5)*0.01||0.01; d=Math.hypot(dx,dy); }
@@ -4371,9 +4376,10 @@
                 :(a.alien?'内鬼':'人类'))));
         let campCol=G.bioMode
           ?(a._bioMother?SKPal.red:(a._bioWasHero?SKPal.sandBright:(a.alien?SKPal.redBright:SKPal.n250)))
-          :((G.extMode==='control'||G.extMode==='demolition')?(a.alien?SKPal.red:SKPal.n250)
+          :((G.extMode==='control')?(a.alien?SKPal.red:SKPal.n250)
+            :(G.extMode==='demolition'?(a.alien?SKPal.red:SKPal.armor) /* 2027-01-01 爆破建制军统一建制蓝 */
             :(G.extMode==='escort'?(a._isVip?SKPal.sand:(a.alien?SKPal.red:SKPal.n250))
-              :(a.alien?SKPal.redBright:SKPal.n250)));
+              :(a.alien?SKPal.redBright:SKPal.n250))));
         const extras=[];
         if(_miScore&&_miScore.scoreMeta){
           const _sm=_miScore.scoreMeta(_extCtx(),a);
@@ -6469,6 +6475,8 @@
       }
       return true;
     }
+    /* V4.9 枪口视觉锚点（与 render.js MUZZLE_ROW_Z 同源；单位：米）——仅用于抛壳高度等纯表现 */
+    const MUZZLE_Z=[0.75,1.07,0.87,0.87];
     function spawnBullet(shooter,ang,isBurst,opts){
       if(!shooter||!shooter.alive||shooter.downed)return false;
       const BRW=SKSanity.BRAWL||{};
@@ -6484,6 +6492,9 @@
       const wId=(opts&&opts.weaponId)||(isRifle?'rifle':'pistol');
       setAct(shooter,'shoot',isRifle?0.16:0.35,{ang});
       G.bullets=G.bullets||[];
+      /* 子弹碰撞起点保持 0.42m（与旧版模拟完全一致，不动物理）；视觉枪口高度由 render.js MUZZLE_ROW_Z 对齐精灵 */
+      const _mrc=Math.cos(ang), _mrs=Math.sin(ang);
+      const _mRow=(Math.abs(_mrc)>=Math.abs(_mrs))?(_mrc<0?2:3):(_mrs>0?0:1);
       const mx=shooter.x+Math.cos(ang)*0.42, my=shooter.y+Math.sin(ang)*0.42;
       /* 贴墙开火：枪口偏移点与射手之间被墙阻挡时，子弹起点回退到射手本体坐标 */
       const muzzleBlocked=!losBulletNow(shooter.x,shooter.y,mx,my);
@@ -6508,12 +6519,12 @@
         fromX:(opts&&opts.fromX!=null)?opts.fromX:shooter.x,
         fromY:(opts&&opts.fromY!=null)?opts.fromY:shooter.y
       });
-      G.fx.push({type:'muzzle',x:shooter.x+Math.cos(ang)*0.55,y:shooter.y+Math.sin(ang)*0.55,t:isRifle?0.12:0.18,dur:isRifle?0.12:0.18,ang,wid:wId});
+      G.fx.push({type:'muzzle',x:mx,y:my,t:isRifle?0.12:0.18,dur:isRifle?0.12:0.18,ang,wid:wId});
       /* 黄铜弹壳抛壳粒子（纯表现层，向枪身右侧后方带抛物线弹出） */
       const ejAng=ang+(Math.cos(ang)>=0?Math.PI*0.62:-Math.PI*0.62)+(Math.random()-0.5)*0.35;
       const ejSpd=1.6+Math.random()*0.9;
       G.fx.push({type:'shell',x:shooter.x+Math.cos(ang)*0.22,y:shooter.y+Math.sin(ang)*0.22,
-        vx:Math.cos(ejAng)*ejSpd,vy:Math.sin(ejAng)*ejSpd,z:0.38,vz:2.2+Math.random()*0.7,
+        vx:Math.cos(ejAng)*ejSpd,vy:Math.sin(ejAng)*ejSpd,z:MUZZLE_Z[_mRow]-0.18,vz:2.2+Math.random()*0.7,
         rot:Math.random()*6.28,vrot:(Math.random()>0.5?1:-1)*(12+Math.random()*10),t:0.55,dur:0.55});
       if(playerAudibleAt(shooter.x,shooter.y,SKSanity.SOUND.shotR)){
         const nowMs=performance.now();

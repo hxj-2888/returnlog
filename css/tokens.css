@@ -199,12 +199,13 @@
   --titanium-line: var(--line-strong);
   --titanium-edge: rgba(255, 255, 255, 0.40);
 
-  /* V4.2 克制阵营语义色：蓝队（灰钢蓝）/ 红队（低饱和冻红） */
-  --team-blue: #5E7E9A;
-  --team-blue-bright: #A9BDD0;
-  --team-blue-bg: rgba(94, 126, 154, 0.14);
-  --team-blue-bg-sel: rgba(94, 126, 154, 0.26);
-  --team-blue-line: rgba(94, 126, 154, 0.72);
+  /* V4.2 克制阵营语义色：蓝队（灰钢蓝）/ 红队（低饱和冻红）
+     V4.10：蓝队恢复明确蓝色（此前压灰用 #5E7E9A/#A9BDD0 被读成灰色，与未占领/中性灰混淆） */
+  --team-blue: #5A9FE0;
+  --team-blue-bright: #A6CFF7;
+  --team-blue-bg: rgba(90, 159, 224, 0.14);
+  --team-blue-bg-sel: rgba(90, 159, 224, 0.26);
+  --team-blue-line: rgba(90, 159, 224, 0.72);
   --team-red: var(--red);
   --team-red-bright: var(--red-bright);
   --team-red-bg: var(--red-wash);

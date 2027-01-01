@@ -72,10 +72,19 @@
       MEDBOT_CHARGES, MEDBOT_COOLDOWN, MEDBOT_HEAL_TIME, SEC_ARC, SEC_RANGE, SEC_USES_MAX
     } = R;
     const _losBulletNow = typeof losBulletNow === 'function' ? losBulletNow : losNow;
-    /* 枪口与弹道统一视觉高度（纯表现层，不动物理碰撞与 losNow；背身朝上平滑插值到 0.42） */
-    const GUN_Z = 0.38;
+    /* V4.9 枪口视觉锚点：按 CREW_RIFLE_4DIR 四向持枪表逐帧实测（帧宽 192px=1m，脚底基准帧 y=230.4）。
+       down / up / left / right 四行的枪口高度与横向偏移各不相同；子弹、曳光、枪口焰统一按行取值，
+       不再用固定 0.38m（旧值会让子弹和枪口焰从人物腰部射出、偏离枪管约 0.5 个身位）。 */
+    const MUZZLE_ROW_Z   = [0.75, 1.07, 0.87, 0.87];
+    const MUZZLE_ROW_X   = [0.19, -0.12, -0.33, 0.33];
+    const MUZZLE_ROW_FWD = [0.15, 0.05, 0.33, 0.33];
+    function gunRowOf(ang){
+      const rc = Math.cos(ang), rs = Math.sin(ang);
+      return (Math.abs(rc) >= Math.abs(rs)) ? (rc < 0 ? 2 : 3) : (rs > 0 ? 0 : 1);
+    }
     function gunZFor(ang){
-      return Number.isFinite(ang) ? (GUN_Z + Math.max(0, -Math.sin(ang)) * 0.04) : GUN_Z;
+      if (!Number.isFinite(ang)) return MUZZLE_ROW_Z[3];
+      return MUZZLE_ROW_Z[gunRowOf(ang)];
     }
     let BREAKER_LEVER=0;
     /* A3 拆分子层：世界底图与离屏缓存（SKRenderWorldBg）、交火与声波特效（SKRenderFx） */
@@ -1166,13 +1175,14 @@
       const off=actOffset(a);
       const fx=SX(ixOf(a))+(off?off.x:0), fy=SY(iyOf(a))+(off?off.y:0);
       const s=VIEW.s;
+      /* V4.9：与 MUZZLE_ROW_* 同源的精灵实测枪口锚点（单位：米，帧宽=1m；AGENT_SPR=1.0 时 1 米 = s 像素） */
       const OFF=[
-        {x: 0.05, y:-0.30},  /* down  枪口朝画面下方 */
-        {x:-0.08, y:-0.90},  /* up    枪口朝画面上方 */
-        {x:-0.36, y:-0.46},  /* left  枪口朝画面左侧 */
-        {x: 0.36, y:-0.46}   /* right 枪口朝画面右侧 */
-      ][row]||{x:0.0,y:-0.54};
-      return { x:fx+OFF.x*AGENT_SPR_K*s, y:fy+OFF.y*AGENT_SPR_K*s };
+        {x: 0.19, y:-0.75},  /* down  枪口朝画面下方 */
+        {x:-0.12, y:-1.07},  /* up    枪口朝画面上方 */
+        {x:-0.33, y:-0.87},  /* left  枪口朝画面左侧 */
+        {x: 0.33, y:-0.87}   /* right 枪口朝画面右侧 */
+      ][row]||{x:0.33,y:-0.87};
+      return { x:fx+OFF.x*AGENT_SPR*s, y:fy+OFF.y*AGENT_SPR*s };
     }
 
     /* 交火/任务/设施特效层（drawFx / paintFx*）已迁至 js/view/render-fx.js#SKRenderFx */
@@ -1839,30 +1849,28 @@
           ctx.fillStyle='rgba(245,198,90,0.10)';
           ctx.lineWidth=1.6;
           ctx.beginPath();ctx.ellipse(x,y+0.04*s,0.52*s,0.28*s,0,0,7);ctx.fill();ctx.stroke();
-          // 战术子弹箱底座与盖板
+          // 2027-01-01：遗体弹药包改用正统美术（assets/ui/ammo-pack.png，256×256 透明底），替换原代码手画箱体+黄铜子弹
           const bob=Math.sin(T*3.5+a.i)*0.03*s;
-          const bw=0.56*s, bh=0.36*s, bx=x-bw/2, by=y-bh/2-0.08*s+bob;
-          ctx.fillStyle=SKPal.n700;
-          ctx.strokeStyle=SKPal.sand;
-          ctx.lineWidth=1.4;
-          ctx.beginPath();drawCutRect(ctx,bx,by,bw,bh,0.05*s);ctx.fill();ctx.stroke();
-          // 军绿色顶盖斜带
-          ctx.fillStyle=SKPal.greenDim;
-          ctx.fillRect(bx+0.03*s,by+0.03*s,bw-0.06*s,bh*0.42);
-          // 3 发黄铜子弹图标
-          for(let bi=0;bi<3;bi++){
-            const ux=x+(bi-1)*0.12*s;
-            ctx.fillStyle=SKPal.sand;
-            ctx.fillRect(ux-0.032*s,by+0.13*s,0.064*s,0.16*s);
-            ctx.fillStyle=SKPal.sandBright;
-            ctx.beginPath();ctx.arc(ux,by+0.13*s,0.032*s,Math.PI,0);ctx.fill();
+          const apIm=IMG['ammo_pack'];
+          if(apIm&&apIm.complete&&apIm.naturalWidth>0){
+            const aw=0.62*s, ah=0.64*s;
+            ctx.drawImage(apIm,x-aw/2,y-ah/2-0.06*s+bob,aw,ah);
+          }else{
+            /* 图未就绪兜底：旧战术子弹箱简笔（仅过渡几帧） */
+            const bw=0.56*s, bh=0.36*s, bx0=x-bw/2, by0=y-bh/2-0.08*s+bob;
+            ctx.fillStyle=SKPal.n700;
+            ctx.strokeStyle=SKPal.sand;
+            ctx.lineWidth=1.4;
+            ctx.beginPath();drawCutRect(ctx,bx0,by0,bw,bh,0.05*s);ctx.fill();ctx.stroke();
+            ctx.fillStyle=SKPal.greenDim;
+            ctx.fillRect(bx0+0.03*s,by0+0.03*s,bw-0.06*s,bh*0.42);
           }
           // 顶部简明小标签
           ctx.font='700 9.5px system-ui';
           ctx.textAlign='center';
           ctx.textBaseline='middle';
           ctx.fillStyle=SKPal.sandBright;
-          ctx.fillText('子弹包',x,by-0.18*s);
+          ctx.fillText('子弹包',x,y-0.42*s);
           ctx.restore();
           continue;
         }
@@ -3038,9 +3046,10 @@
                   :(ag.alien?'内鬼':'人类'))));
           let campCol=G.bioMode
             ?(ag._bioMother?SKPal.red:(ag._bioWasHero?SKPal.sand:(ag.alien?SKPal.redBright:SKPal.n300)))
-            :((G.extMode==='control'||G.extMode==='demolition')?(ag.alien?SKPal.red:SKPal.n300)
+            :((G.extMode==='control')?(ag.alien?SKPal.red:SKPal.teamBlue)
+              :(G.extMode==='demolition'?(ag.alien?SKPal.red:SKPal.armor) /* 2027-01-01 爆破建制军统一建制蓝 */
               :(G.extMode==='escort'?(ag._isVip?SKPal.sand:(ag.alien?SKPal.red:SKPal.n300))
-                :(ag.alien?SKPal.red:SKPal.n300)));
+                :(ag.alien?SKPal.red:SKPal.n300))));
           const kd=st.d>0?(st.k/st.d).toFixed(1):(st.k>0?st.k.toFixed(1):'0.0');
           const aliveTxt=(!ag.alive)?'淘汰':(ag.downed?'倒地':'存活');
           const isEcon=!!(global.SKWeaponEcon&&typeof SKWeaponEcon.isShopEnabled==='function'&&SKWeaponEcon.isShopEnabled(G));
@@ -3457,7 +3466,7 @@
           }
           const rDot = isHero ? 2.5 : ((G.brawlMode || G.extMode) ? 2.2 : 1.6);
           ctx.fillStyle = isHero ? SKPal.sand : (!a.alive ? 'rgba(154,166,180,.65)'
-            : (iff ? (iff.kind === 'foe' ? SKPal.red : (iff.kind === 'ally' ? SKPal.n250 : SKPal.sand)) : (a.alien ? SKPal.red : SKPal.n100)));
+            : (iff ? (iff.kind === 'foe' ? SKPal.red : (iff.kind === 'ally' ? SKPal.teamBlue : SKPal.sand)) : (a.alien ? SKPal.red : SKPal.n100)));
           ctx.strokeStyle = 'rgba(8,12,18,.88)'; ctx.lineWidth = 0.8;
           ctx.beginPath(); ctx.arc(mx, my2, rDot, 0, 7); ctx.fill(); ctx.stroke();
         }
@@ -3493,7 +3502,7 @@
       if (G.extMode === 'control' && G.modeState && Array.isArray(G.modeState.points) && G.modeState.points.length) {
         const hot = G.modeState.points[G.modeState.hotIdx || 0];
         if (hot) {
-          const hcol = hot.contested ? SKPal.sandBright : (hot.controller === 'human' ? SKPal.n250 : (hot.controller === 'alien' ? SKPal.red : SKPal.sand));
+          const hcol = hot.contested ? SKPal.sandBright : (hot.controller === 'human' ? SKPal.teamBlue : (hot.controller === 'alien' ? SKPal.red : SKPal.sand));
           targets.push({ rx: (hot.x - fx) * kk, ry: (hot.y - fy) * kk, color: hcol, always: true });
         }
       }

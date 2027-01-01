@@ -2555,7 +2555,7 @@
     if (holds > 0) ex.push('控点' + holds);
     return {
       camp: a.alien ? '反叛军' : '建制军',
-      campCol: a.alien ? SKPal.red : SKPal.n250,
+      campCol: a.alien ? SKPal.red : SKPal.teamBlue,
       extra: ex.join(' · ')
     };
   }
@@ -2568,14 +2568,14 @@
   /* ---------------- 叠加层 ---------------- */
 
   function ctrlColor(ctrl) {
-    if (ctrl === 'human') return SKPal.n250;
+    if (ctrl === 'human') return SKPal.teamBlue;
     if (ctrl === 'alien') return SKPal.red;
     if (ctrl === 'contested') return SKPal.sandBright;
     return SKPal.n250;
   }
 
   function ctrlFill(ctrl) {
-    if (ctrl === 'human') return 'rgba(90,169,255,.14)';
+    if (ctrl === 'human') return SKPal.teamBlueA(0.14);
     if (ctrl === 'alien') return 'rgba(224,87,79,.14)';
     if (ctrl === 'contested') return 'rgba(237,187,99,.13)';
     return 'rgba(143,166,192,.07)';
@@ -3932,7 +3932,7 @@
     c.font = '700 12.5px system-ui';
     c.textBaseline = 'middle';
     c.textAlign = 'left';
-    c.fillStyle = SKPal.n250;
+    c.fillStyle = SKPal.teamBlue;
     c.fillText('建制军 ' + humS, x0 + 12, y0 + 14);
     c.textAlign = 'right';
     c.fillStyle = SKPal.red;
@@ -3951,7 +3951,7 @@
     c.fillRect(bx, by, barW, 4);
     var hFill = Math.min(0.5, (st.humScore || 0) / winS * 0.5) * barW;
     var aFill = Math.min(0.5, (st.aliScore || 0) / winS * 0.5) * barW;
-    if (hFill > 0) { c.fillStyle = SKPal.n250; c.fillRect(bx, by, hFill, 4); }
+    if (hFill > 0) { c.fillStyle = SKPal.teamBlue; c.fillRect(bx, by, hFill, 4); }
     if (aFill > 0) { c.fillStyle = SKPal.red; c.fillRect(bx + barW - aFill, by, aFill, 4); }
 
     /* 4 个热点胶囊（轮转顺序）：当前高亮 / 下一个带箭头 / 其余暗 */
@@ -4028,7 +4028,7 @@
         stCol = SKPal.sandBright;
         stTxt = '◆ 热点争夺中（建制军 ' + hN + ' : ' + aN + ' 反叛军）· 双方停分';
       } else if (hot.controller === 'human') {
-        stCol = SKPal.n250;
+        stCol = SKPal.teamBlue;
         stTxt = '◆ 建制军控点 +1/s（建制军 ' + hN + ' : 0 反叛军）';
       } else if (hot.controller === 'alien') {
         stCol = SKPal.red;

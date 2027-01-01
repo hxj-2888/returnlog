@@ -199,7 +199,7 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
     font-variant-numeric:tabular-nums;white-space:nowrap}
   #end .end-sc-team{display:inline-flex;align-items:baseline;gap:7px;font-size:13px;font-weight:600;letter-spacing:1px}
   #end .end-sc-team b{font-size:clamp(24px,2.8vw,34px);line-height:1;font-weight:700}
-  #end .end-sc-blue{color:var(--n-250)}
+  #end .end-sc-blue{color:var(--team-blue-bright)}
   #end .end-sc-red{color:var(--red-bright)}
   #end .end-sc-gold{color:var(--sand-bright)}
   #end .end-sc-sep{font-size:22px;color:var(--n-350);font-weight:600}
@@ -376,7 +376,7 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   #end .end-mvp-ava{border:1px solid rgba(255,255,255,.22);filter:saturate(.45) brightness(.85);color:var(--n-950);border-radius:2px}
   #end .end-mvp-name{color:var(--n-100)}
   #end .end-mvp-stats b{color:var(--sand)}
-  #end .end-sc-blue{color:var(--n-250)}
+  #end .end-sc-blue{color:var(--team-blue-bright)}
   #end .end-sc-red{color:var(--red-bright)}
   #end .end-sc-gold{color:var(--sand)}
   #end .end-timeline{max-height:none;overflow:hidden}

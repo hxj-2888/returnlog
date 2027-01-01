@@ -1997,6 +1997,12 @@
       pickupRadius: 1.6,
       hpMax: 100,
       durSec: 600,
+      /* 2027-01-01 经济路线 A · 轻量补给制：R1/R4 初始 100、胜 +150 / 负 +50（取消连败膨胀）、下包/拆包 +50 */
+      ecoStartCredits: 100,
+      ecoRoundWin: 150,
+      ecoRoundLoss: 50,
+      ecoPlantBonus: 50,
+      ecoDefuseBonus: 50,
       sites: [
         { key: 'A', room: 'ecosys', label: 'A 点 · 生态舱', coverKind: 'ecosys_tree' },
         { key: 'B', room: 'cam', label: 'B 点 · 监控室', coverKind: 'cam_screenwall' },

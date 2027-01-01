@@ -872,7 +872,8 @@
       ]
     },
     control: {
-      hotspotPool: ['bridge', 'warehouse', 'transit', 'armory', 'med', 'engine'],
+      /* 2027-01-01 Map2 缩圈批：engine 退出热点池换 ecosys（西北长对角），池维持 6 抽 4 */
+      hotspotPool: ['bridge', 'warehouse', 'transit', 'armory', 'med', 'ecosys'],
       hotspotPick: 4,
       routeBans: [
         ['bridge', 'warehouse'], ['warehouse', 'bridge'],
@@ -880,31 +881,39 @@
         ['bridge', 'med'],       ['med', 'bridge'],
         ['bridge', 'armory'],    ['armory', 'bridge'],
         ['med', 'armory'],       ['armory', 'med'],
-        ['transit', 'armory'],   ['armory', 'transit']
+        ['transit', 'armory'],   ['armory', 'transit'],
+        ['ecosys', 'warehouse'], ['warehouse', 'ecosys']
       ],
       seCluster: ['med', 'armory', 'transit'],
+      /* 2027-01-01 缩圈后的 6 个热点多边形（均不切核心掩体）：
+         ecosys 167.4 m²/净可站立 117.0 m²，包住中段弧形灌木带，东/南门各留 3.2–3.4m 进舱缓冲 */
       zones: {
-        bridge:    { poly: [[47.0, 29.0], [56.8, 29.0], [61.6, 33.8], [61.6, 43.8], [56.8, 48.6], [47.0, 48.6], [42.2, 43.8], [42.2, 33.8]] },
-        warehouse: { poly: [[36.8, 9.2],  [65.6, 9.2],  [65.6, 25.0], [36.8, 25.0]] },
-        transit:   { poly: [[65.8, 29.2], [79.0, 29.2], [79.0, 48.4], [65.8, 48.4]] },
-        armory:    { poly: [[55.6, 52.4], [79.8, 52.4], [85.2, 57.4], [85.2, 59.4], [78.6, 65.4], [65.2, 65.4], [62.6, 67.8], [55.6, 67.8]] },
-        med:       { poly: [[34.0, 52.4], [52.0, 52.4], [52.0, 68.4], [34.0, 68.4]] },
-        engine:    { poly: [[8.4,  29.0], [25.0, 29.0], [25.0, 48.4], [8.4,  48.4]] }
+        bridge:    { poly: [[47.8, 32.8], [56.0, 32.8], [58.4, 35.2], [58.4, 42.8], [56.0, 45.2], [47.8, 45.2], [45.4, 42.8], [45.4, 35.2]] },
+        warehouse: { poly: [[40.8, 12.5], [62.8, 12.5], [62.8, 22.8], [40.8, 22.8]] },
+        transit:   { poly: [[67.2, 31.0], [77.6, 31.0], [77.6, 47.3], [67.2, 47.3]] },
+        armory:    { poly: [[60.4, 55.6], [81.6, 55.6], [81.6, 63.6], [75.6, 64.8], [60.4, 64.8]] },
+        med:       { poly: [[36.4, 55.6], [49.4, 55.6], [49.4, 64.8], [36.4, 64.8]] },
+        ecosys:    { poly: [[16.8, 10.8], [31.6, 10.8], [31.6, 20.6], [23.8, 20.6], [23.8, 23.8], [16.8, 23.8]] }
       },
+      /* 2027-01-01 复活点特调（respawnSec 保持 5s 不动，靠拉大劣活返场路程差压僵持）：
+         · engine 释放为西翼纯复活/转点枢纽（与东侧 fun 对称），airlock 继续承担西南象限客流；
+         · 各热点 good/bad 步行距差 ≥12m（bridge 14.6 / warehouse 12.7 / transit 12.8 / armory 13.5 / med 26.6 / ecosys 28.3）；
+         · 池内 ecosys 坐标已全部清出热点舱；所有坐标沿用既有已验证可通行点 */
       spawns: {
         bridge: {
           good: { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 },
-          bad:  { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
+          bad:  { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
           pool: [
             { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 },
             { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
-            { room: 'ecosys',  x: 22.0, y: 18.8, r: 2.2 },
-            { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 }
+            { room: 'power',   x: 33.8, y: 38.8, r: 2.2 },
+            { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 },
+            { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }
           ]
         },
         warehouse: {
           good: { room: 'med',     x: 36.2, y: 60.4, r: 2.2 },
-          bad:  { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
+          bad:  { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
           pool: [
             { room: 'med',     x: 36.2, y: 60.4, r: 2.2 },
             { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
@@ -914,42 +923,42 @@
         },
         transit: {
           good: { room: 'power',   x: 33.8, y: 38.8, r: 2.2 },
-          bad:  { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
+          bad:  { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 },
           pool: [
             { room: 'power',   x: 33.8, y: 38.8, r: 2.2 },
-            { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
+            { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 },
             { room: 'med',     x: 36.2, y: 60.4, r: 2.2 },
             { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }
           ]
         },
         armory: {
           good: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
-          bad:  { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 },
+          bad:  { room: 'engine',  x: 21.0, y: 38.8, r: 2.2 },
           pool: [
-            { room: 'cam',     x: 79.6, y: 23.4, r: 2.2 },
+            { room: 'engine',    x: 21.0, y: 38.8, r: 2.2 },
             { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
-            { room: 'bridge',  x: 49.0, y: 39.8, r: 2.0 },
-            { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 }
+            { room: 'bridge',    x: 49.0, y: 39.8, r: 2.0 },
+            { room: 'airlock',   x: 20.6, y: 60.8, r: 2.6 }
           ]
         },
         med: {
-          good: { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
-          bad:  { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 },
+          good: { room: 'power',   x: 33.8, y: 38.8, r: 2.2 },
+          bad:  { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
           pool: [
             { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
-            { room: 'ecosys',    x: 22.0, y: 18.8, r: 2.2 },
+            { room: 'power',     x: 33.8, y: 38.8, r: 2.2 },
             { room: 'transit',   x: 72.6, y: 39.2, r: 2.0 },
             { room: 'fun',       x: 85.2, y: 40.5, r: 2.0 }
           ]
         },
-        engine: {
-          good: { room: 'med',       x: 36.2, y: 60.4, r: 2.2 },
-          bad:  { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
+        ecosys: {
+          good: { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
+          bad:  { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
           pool: [
-            { room: 'med',       x: 36.2, y: 60.4, r: 2.2 },
-            { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
-            { room: 'bridge',    x: 49.0, y: 39.8, r: 2.0 },
-            { room: 'transit',   x: 72.6, y: 39.2, r: 2.0 }
+            { room: 'airlock', x: 20.6, y: 60.8, r: 2.6 },
+            { room: 'fun',     x: 85.2, y: 40.5, r: 2.0 },
+            { room: 'med',     x: 36.2, y: 60.4, r: 2.2 },
+            { room: 'armory',  x: 71.0, y: 64.6, r: 2.4 }
           ]
         }
       },
@@ -959,16 +968,24 @@
         transit:   { A: { room: 'ecosys',  x: 33.1, y: 15.9, r: 2.6 }, B: { room: 'med',     x: 36.7, y: 65.3, r: 2.6 } },
         armory:    { A: { room: 'cam',     x: 83.0, y: 21.7, r: 2.6 }, B: { room: 'airlock', x: 23.4, y: 63.2, r: 2.6 } },
         med:       { A: { room: 'ecosys',  x: 19.3, y: 24.6, r: 2.6 }, B: { room: 'transit', x: 79.7, y: 39.5, r: 2.6 } },
-        engine:    { A: { room: 'warehouse', x: 38.75, y: 15.3, r: 2.6 }, B: { room: 'med',   x: 35.9, y: 59.3, r: 2.6 } }
+        ecosys:    { A: { room: 'airlock', x: 24.8, y: 59.0, r: 2.6 }, B: { room: 'fun',     x: 85.2, y: 40.5, r: 2.6 } }
       }
     },
     demolition: {
+      /* 2027-01-01 爆破改造：显式 2×2 包点方框（SKGeo.inPoly 判定下包区，零切穿掩体）
+         + 精确出生锚点（demolition.js 围绕锚点 r 内刷人，废弃全房间随机） */
       sites: [
-        { key: 'A', room: 'ecosys', roomTag: 'ecosys', label: 'A 点 · 生态舱', coverKind: 'ecosys_tree' },
-        { key: 'B', room: 'cam',    roomTag: 'comms',  label: 'B 点 · 监控室', coverKind: 'cam_screenwall' }
+        { key: 'A', room: 'power', roomTag: 'power', label: 'A 点 · 配电室上方',
+          poly: [[34.6, 31.6], [36.6, 31.6], [36.6, 33.6], [34.6, 33.6]],
+          x: 35.6, y: 32.6 },
+        { key: 'B', room: 'fun', roomTag: 'fun', label: 'B 点 · 娱乐室上方',
+          poly: [[88.7, 30.7], [90.7, 30.7], [90.7, 32.7], [88.7, 32.7]],
+          x: 89.7, y: 31.7 }
       ],
+      defSpawn: { room: 'warehouse', x: 49.5, y: 10.8, r: 2.2 },
+      atkSpawn: { room: 'med', x: 48.5, y: 64.0, r: 1.8 },
       defSpawnRoom: 'warehouse',
-      atkSpawnRoom: 'armory',
+      atkSpawnRoom: 'med',
       midRoom: 'bridge'
     },
     brawl: {
@@ -1029,37 +1046,11 @@
     ctx.closePath();
   }
 
+  /* 视觉清理：船体外轮廓的暗蓝色 2.5D 下切厚度 / 蓝灰描边 / 深蓝阴影已移除
+     （属代码叠画的建模残留，非美术资产、不参与任何碰撞或判定）。
+     外船壳裁剪真源仍由 traceOuterHull() 提供，供 renderHooks.traceClipPath 使用，未改动。 */
   function drawOuterUndercut(ctx, M, SX, SY, scale, isBlackout) {
     if (!ctx || !SX || !SY) return;
-    var s = scale || 24;
-    var extrudeY = Math.max(5, s * 0.44);
-    var hullColor = isBlackout ? SKPal.n950 : SKPal.n800;
-    var midColor = isBlackout ? SKPal.n850 : SKPal.n700;
-    var rimColor = isBlackout ? 'rgba(42, 58, 80, 0.34)' : 'rgba(92, 122, 156, 0.46)';
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(2, 5, 10, 0.72)';
-    ctx.shadowBlur = Math.max(10, s * 0.62);
-    ctx.shadowOffsetX = Math.max(1, s * 0.08);
-    ctx.shadowOffsetY = Math.max(3, s * 0.22);
-    ctx.fillStyle = hullColor;
-    traceOuterHull(ctx, M, SX, SY, { offsetY: extrudeY });
-    ctx.fill();
-
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.fillStyle = midColor;
-    traceOuterHull(ctx, M, SX, SY, { offsetY: extrudeY * 0.5 });
-    ctx.fill();
-
-    ctx.strokeStyle = rimColor;
-    ctx.lineWidth = Math.max(1, s * 0.05);
-    ctx.lineJoin = 'round';
-    traceOuterHull(ctx, M, SX, SY, { offsetY: extrudeY });
-    ctx.stroke();
-    ctx.restore();
   }
 
   function traceCoverShape(ctx, c, SX, SY, s, ox, oy) {
@@ -1077,90 +1068,19 @@
     }
   }
 
-  /* 静态 2.5D 立体纵深层（绘于 WBG 离屏缓存内，稳态 0 每帧开销，原生支持多边形掩体投影） */
+  /* 静态 2.5D 立体纵深层（绘于 WBG 离屏缓存内）：
+     视觉清理——Layer A（掩体建模方框）、Layer B（墙体方向性投影 AO）、
+     Layer C（墙体厚度阴影与顶面冷钢棱线）、Layer D（门柱接触暗角）均为代码叠画的
+     暗蓝色建模残留，已全部移除，让底图美术干净呈现。
+     物理碰撞（walls / slantedWalls / cover）、寻路、遮挡判定与底图裁剪真源（traceOuterHull）
+     均不依赖本函数，地图底层零改动。 */
   function drawDeck2Realism(ctx, M, SX, SY, scale, isBlackout) {
     if (!ctx || !M || !SX || !SY) return;
-    var s = scale || 24;
-    var dimK = isBlackout ? 0.58 : 1.0;
-    var allWalls = (M.walls || []).concat(M.slantedWalls || []).filter(function (w) {
-      return Array.isArray(w) && w.length === 2 && Array.isArray(w[0]) && Array.isArray(w[1]);
-    });
-
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    /* Layer A 已移除：不再对手绘底图上的掩体绘制任何建模方框/描边/几何填充块（仅保留物理碰撞）。 */
-
-    /* Layer B: 墙体方向性投影 AO */
-    ctx.strokeStyle = 'rgba(2, 5, 11, ' + (0.30 * dimK).toFixed(3) + ')';
-    ctx.lineWidth = Math.max(4, 0.52 * s);
-    ctx.beginPath();
-    for (var wi = 0; wi < allWalls.length; wi++) {
-      var w = allWalls[wi];
-      ctx.moveTo(SX(w[0][0] + 0.14), SY(w[0][1] + 0.24));
-      ctx.lineTo(SX(w[1][0] + 0.14), SY(w[1][1] + 0.24));
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(2, 5, 11, ' + (0.16 * dimK).toFixed(3) + ')';
-    ctx.lineWidth = Math.max(6, 0.88 * s);
-    ctx.beginPath();
-    for (var wi2 = 0; wi2 < allWalls.length; wi2++) {
-      var w2 = allWalls[wi2];
-      ctx.moveTo(SX(w2[0][0] + 0.20), SY(w2[0][1] + 0.34));
-      ctx.lineTo(SX(w2[1][0] + 0.20), SY(w2[1][1] + 0.34));
-    }
-    ctx.stroke();
-
-    /* Layer C: 2.5D 墙体厚度阴影与顶面冷钢棱线 */
-    ctx.strokeStyle = isBlackout ? 'rgba(10, 15, 22, 0.48)' : 'rgba(14, 21, 30, 0.40)';
-    ctx.lineWidth = Math.max(2.5, 0.28 * s);
-    ctx.beginPath();
-    for (var wi3 = 0; wi3 < allWalls.length; wi3++) {
-      var w3 = allWalls[wi3];
-      ctx.moveTo(SX(w3[0][0]), SY(w3[0][1] - 0.08));
-      ctx.lineTo(SX(w3[1][0]), SY(w3[1][1] - 0.08));
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(164, 198, 228, ' + (0.18 * dimK).toFixed(3) + ')';
-    ctx.lineWidth = Math.max(1, 0.042 * s);
-    ctx.beginPath();
-    for (var wi4 = 0; wi4 < allWalls.length; wi4++) {
-      var w4 = allWalls[wi4];
-      ctx.moveTo(SX(w4[0][0]), SY(w4[0][1] - 0.15));
-      ctx.lineTo(SX(w4[1][0]), SY(w4[1][1] - 0.15));
-    }
-    ctx.stroke();
-
-    /* Layer D: 16 处开放通道两侧门柱接触暗角 */
-    for (var pi = 0; pi < sharedDoors.length; pi++) {
-      var sd = sharedDoors[pi];
-      var ang = (typeof sd.angle === 'number' && isFinite(sd.angle)) ? sd.angle : (sd.horiz ? 0 : Math.PI / 2);
-      var ux = Math.cos(ang), uy = Math.sin(ang);
-      var hw = (sd.w || 4.2) * 0.5;
-      var ends = [-1, 1];
-      for (var ei = 0; ei < 2; ei++) {
-        var jx = SX(sd.x + ux * hw * ends[ei]);
-        var jy = SY(sd.y + uy * hw * ends[ei]);
-        var rg = ctx.createRadialGradient(jx, jy, 0.05 * s, jx, jy, 0.58 * s);
-        rg.addColorStop(0, 'rgba(3, 6, 12, ' + (0.32 * dimK).toFixed(3) + ')');
-        rg.addColorStop(1, 'rgba(3, 6, 12, 0)');
-        ctx.fillStyle = rg;
-        ctx.beginPath();
-        ctx.arc(jx, jy, 0.58 * s, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    ctx.restore();
   }
 
   /* 动态 2.5D 前景层：
      A) 从当前底图实时裁取仓库中轴真实纵向双轨天车+中央吊车头像素，用矢量蒙版抠出透明背景后按世界坐标叠加在角色之上（含 +0.20/+0.30 米柔和落影）；
-     B) 16 处门洞顶梁 lintel 与内侧微阴影；
-     严禁重新绘制任何掩体建模方框或手画假横梁。 */
+     严禁重新绘制任何掩体建模方框或手画假横梁（含门洞顶梁 lintel，已全部移除）。 */
   var _craneFgCache = { img: null, cut: null, sil: null };
   var CRANE_SRC = { x0: 43.0, y0: 7.7, x1: 48.0, y1: 27.1 };
   var CRANE_MASK_RECTS = [
@@ -1234,18 +1154,6 @@
   function drawDeck2Foreground(ctx, M, SX, SY, scale, isBlackout, camX, camY) {
     if (!ctx || !M || !SX || !SY) return;
     var s = scale || 24;
-    var VW = (typeof global.innerWidth === 'number') ? global.innerWidth : 1280;
-    var VH = (typeof global.innerHeight === 'number') ? global.innerHeight : 720;
-    var hasCam = (typeof camX === 'number' && typeof camY === 'number');
-    var dimK = isBlackout ? 0.62 : 1.0;
-
-    function par(wx, wy, k, cap) {
-      if (!hasCam) return [0, 0];
-      var dx = (wx - camX) * k, dy = (wy - camY) * k;
-      if (dx > cap) dx = cap; else if (dx < -cap) dx = -cap;
-      if (dy > cap) dy = cap; else if (dy < -cap) dy = -cap;
-      return [dx, dy];
-    }
 
     ctx.save();
     ctx.lineCap = 'butt';
@@ -1254,51 +1162,8 @@
     /* ---- A. 真实纵向天车前景遮挡（底图像素抠图，非手绘） ---- */
     _drawRealCraneFg(ctx, M, SX, SY, s, isBlackout, 1.4 * s);
 
-    /* ---- B. 16 处门洞顶梁（lintel）+ 门框内侧微阴影（含 45° 斜通口） ---- */
-    var doors = (typeof sharedDoors !== 'undefined' && sharedDoors) ? sharedDoors : [];
-    for (var di = 0; di < doors.length; di++) {
-      var sd = doors[di];
-      if (!sd) continue;
-      var dAng = (typeof sd.angle === 'number' && isFinite(sd.angle)) ? sd.angle : (sd.horiz ? 0 : Math.PI / 2);
-      var dLen = ((sd.w || 4.2) + 0.44) * s;
-      var parD = par(sd.x, sd.y, 0.026, 0.26);
-      var dLift = -0.42 * s;
-      var dX = SX(sd.x) + parD[0], dY = SY(sd.y) + parD[1] + dLift;
-      var dPad = dLen * 0.6 + 1.0 * s;
-      if (dX + dPad < 0 || dX - dPad > VW || dY + dPad < 0 || dY - dPad > VH) continue;
-      var th = 0.26 * s;
-      ctx.save();
-      ctx.translate(dX, dY);
-      ctx.rotate(dAng);
-      var hl = dLen * 0.5;
-      var ig = ctx.createLinearGradient(0, th * 0.35, 0, th * 0.35 + 0.62 * s);
-      ig.addColorStop(0, 'rgba(2, 5, 10, ' + (0.46 * dimK).toFixed(3) + ')');
-      ig.addColorStop(0.55, 'rgba(2, 5, 10, ' + (0.20 * dimK).toFixed(3) + ')');
-      ig.addColorStop(1, 'rgba(2, 5, 10, 0)');
-      ctx.fillStyle = ig;
-      ctx.fillRect(-hl, th * 0.35, dLen, 0.62 * s);
-      var bg = ctx.createLinearGradient(0, -th * 0.5, 0, th * 0.5);
-      bg.addColorStop(0, isBlackout ? SKPal.n700 : SKPal.n550);
-      bg.addColorStop(0.55, isBlackout ? SKPal.n800 : SKPal.n650);
-      bg.addColorStop(1, isBlackout ? SKPal.n900 : SKPal.n750);
-      ctx.fillStyle = bg;
-      ctx.fillRect(-hl, -th * 0.5, dLen, th);
-      ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.36 * dimK).toFixed(3) + ')';
-      ctx.fillRect(-hl, th * 0.5 - 0.075 * s, dLen, Math.max(1, 0.075 * s));
-      ctx.fillStyle = 'rgba(172, 208, 240, ' + (0.34 * dimK).toFixed(3) + ')';
-      ctx.fillRect(-hl, -th * 0.5, dLen, Math.max(1, 0.035 * s));
-      var capW = 0.18 * s;
-      ctx.fillStyle = isBlackout ? SKPal.n900 : SKPal.n750;
-      ctx.fillRect(-hl, -th * 0.5 - 0.03 * s, capW, th + 0.06 * s);
-      ctx.fillRect(hl - capW, -th * 0.5 - 0.03 * s, capW, th + 0.06 * s);
-      ctx.fillStyle = 'rgba(196, 165, 108, ' + (0.55 * dimK).toFixed(3) + ')';
-      for (var rv = -hl + capW * 0.5; rv <= hl - capW * 0.5; rv += 1.15 * s) {
-        ctx.beginPath(); ctx.arc(rv, 0, Math.max(0.8, 0.022 * s), 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.fillStyle = 'rgba(224, 166, 60, ' + (0.30 * dimK).toFixed(3) + ')';
-      ctx.fillRect(-hl + capW, th * 0.5 - 0.02 * s, dLen - capW * 2, Math.max(1, 0.018 * s));
-      ctx.restore();
-    }
+    /* B. 代码绘制的 16 处门洞顶梁（lintel）已移除：该层本就是代码擅绘的假横梁，
+       不属于底图美术资产；门洞保留为底图原有的敞开通口，不再叠加任何手绘杆件。 */
 
     ctx.restore();
   }

@@ -290,11 +290,14 @@
       /* 子弹与飘字 */
       for (var bi = 0; bi < state.bullets.length; bi++) {
         var b = state.bullets[bi];
-        var bx = pxOf(b.x), by = pyOf(LANE_Y) + Math.tan(b.ang) * (pxOf(b.x) - pxOf(LAYER_PLAYER_X + 0.9));
+        /* V4.9 修复：按子弹真实世界坐标 (b.x,b.y) 投影绘制（旧式 tan 近似把纵向缩放算反、且锚点错位，
+           会把正角度弹道画到水平线下方，与实际命中判定不一致） */
+        var bx = pxOf(b.x), by = pyOf(b.y);
+        var tbx = pxOf(b.x - Math.cos(b.ang) * 0.24), tby = pyOf(b.y - Math.sin(b.ang) * 0.24);
         ctx.fillStyle = SKPal.n100;
         ctx.beginPath(); ctx.arc(bx, by, Math.max(2.4, 0.042 * k), 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = 'rgba(234,232,227,0.35)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(bx - Math.cos(b.ang) * 0.24 * k, by - Math.sin(b.ang) * 0.24 * k); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(tbx, tby); ctx.lineTo(bx, by); ctx.stroke();
       }
       for (var fi = 0; fi < state.floaters.length; fi++) {
         var fl = state.floaters[fi];
