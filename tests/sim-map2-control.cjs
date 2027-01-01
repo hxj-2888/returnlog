@@ -595,6 +595,32 @@ if (isMainThread) {
     }
     process.exit(0);
   }
+  /* --check-assets：核对正统美术在运行时确实进入 IMG 加载链。
+     背景：SKAssets 的 core 包清单仅作库存/门禁登记，运行时加载走 TIER1/TIER2/preloadSceneAssets
+     三条链；若只登记未接 ensure，则 IMG[k] 恒空、渲染回退代码手画。本模式在 boot 后直接读 IMG。 */
+  if (process.argv.includes('--check-assets')) {
+    const sandbox = buildSandbox();
+    vm.createContext(sandbox);
+    loadScripts(sandbox, false);
+    sandbox.SKV3.start('spect', null, 'control');
+    const IMG = sandbox.SKAssets && sandbox.SKAssets.IMG;
+    const targets = {
+      ammo_pack: 'assets/ui/ammo-pack.png',
+      c4_bomb: 'assets/ui/c4-bomb.png',
+    };
+    let fail = 0;
+    for (const k of Object.keys(targets)) {
+      const im = IMG && IMG[k];
+      const src = im && im.src ? String(im.src) : '';
+      const hit = !!im && src.indexOf(targets[k]) >= 0;
+      if (!hit) fail++;
+      console.log('[check-assets] ' + k + ' → ' + (hit
+        ? 'OK 已进入加载链 src=' + src
+        : 'FAIL 未加载（' + (im ? 'src=' + (src || '<空>') : 'IMG[' + k + '] 未定义') + '）'));
+    }
+    console.log(fail ? '[check-assets] FAIL ' + fail + ' 项未进入运行时加载链' : '[check-assets] PASS 正统美术均已进入运行时加载链');
+    process.exit(fail ? 1 : 0);
+  }
   /* --check-spawns：用游戏真实 A*（SKGeo.astar）测每个复活点/开局点到热点区的首次入区路径长，
      按 4.0 m/s（MOVE_SPEED）与 3.7 m/s（路径损耗保守值）换算时间，验收「≤12s 可达」 */
   if (process.argv.includes('--check-spawns')) {

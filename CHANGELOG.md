@@ -10,14 +10,14 @@
   1. `js/ai/ai-tactics.js`：`chooseShopAction` 三件套调权（道具基数 28→14 改分段缺口权重、护甲空甲 52/有甲 32+职责分）+ 选品抖动改按品类独立掷（0.85~1.15）。
   2. `js/data/maps/map2.js`：热点池 `engine→ecosys`、`routeBans` 增 `ecosys↔warehouse`、zones 六区缩圈（ecosys 167.4m²、东/南门留 3.2–3.4m 缓冲）、spawns/openSpawns 优劣势复活点重排（bad 明显远于 good，全坐标沿用已验证可通行点）。
   3. `js/modes/demolition.js` + `js/ai/sanity.js`：经济路线 A——R1/R4 初始 100、胜 +150 / 负 +50（取消 700→1300 连败膨胀）、下包/拆包 +50，存活保甲补弹、阵亡清甲；2×2 显式 poly 包点（A 配电室上方 / B 娱乐室上方，`SKGeo.inPoly` 判定）+ 精确出生锚点（守方仓库顶中 / 攻方医疗右下 / 中路 bridge）替代全房间随机；`getCfg` 优先合并当前地图 `modeAnchors.demolition`（修复回退 Map 1 transit 的 bug）；18s 无脑硬转点改 25s 条件转点（带包手距目标 >8m 或包点 6s 内交火受阻）；防守警戒累计制（同一包点目击 ≥2 敌或带包手或下包警报才全员回防，目标消失 >8s 自动解除）；建制军阵营色统一 `SKPal.armor`（demolition HUD/战绩单/拆包条 + game.js 结算面板 + render.js 战绩单，control 保持原色）。
-  4. 正统美术入库：`assets/ui/c4-bomb.png`（256×256 透明底）——C4 三态全用图（携带肩侧小图标 + 本人 HUD「你持有 C4」、掉落态贴图持续留在地图、安放态贴图 + 倒计时，删除脚下圆圈/震动与手画方块）；`assets/ui/ammo-pack.png`——control 遗体「战术子弹包」替换代码手画箱体（拾取光圈/标签保留，旧简笔仅兜底）；`MANIFEST.json` 重建（242 项）。
+  4. 正统美术入库：`assets/ui/c4-bomb.png`（256×256 透明底）——C4 三态全用图（携带肩侧小图标 + 本人 HUD「你持有 C4」、掉落态贴图持续留在地图、安放态贴图 + 倒计时，删除脚下圆圈/震动与手画方块）；`assets/ui/ammo-pack.png`——control 遗体「战术子弹包」替换代码手画箱体（拾取光圈/标签保留，旧简笔仅兜底）；`MANIFEST.json` 重建（242 项）。**运行时加载链接线（同日晚补丁）**：此前两图仅在 core 包清单登记，而运行时只消费 `TIER1/TIER2/preloadSceneAssets` 三条加载链，`IMG.ammo_pack / IMG.c4_bomb` 恒空、实际渲染一直走代码兜底；已在 `js/game.js#preloadSceneAssets` 补 `ensure('c4_bomb') / ensure('ammo_pack')`，并在 `tests/sim-map2-control.cjs` 新增 `--check-assets` 门禁（boot 后读 IMG 验证两图 src 已进入加载链）。
   5. 大厅精简：`js/ui/lobby-walk.js` 新增 `LOBBY_INTERACTABLES_ENABLED=false` 统一开关——关闭 5 地面功能终端（绘制/点击/[E] 提示）、圆桌全息沙盘瞬移、重型升降梯交互、NPC 对话与走近气泡、`#lobby-seat-tags` 与游览条；`index.html` 删「旁观 / 沙盒」「载入回放」按钮与终端图例。
   6. `tests/sim-map2-control.cjs`（新增）：纯 Node `vm` + `worker_threads` 无头模拟 harness（无 Playwright），支持 `--mode/--probe/--check-spawns` 与商店购买打点；含确定性修复——假时钟（Date.now/performance.now 固定步进，消除 `corridor-cover.js` OBB 种子混 wall-clock）+ boot 期固定种子（消除启动期随机泄漏），同 seed 现逐位可复现。
 - **读数变化**（同 harness 口径：dt=0.1 / 单局 480s / winScore=150 / 7v7 / seeds 20270101–20270105）：
   - 热点争夺改前→改后：contested 367.0s（76.5%）→ 272.1s（56.7%，−19.8pp）；商店三件套 18.9/80.9/0.2 → 39.9/33.9/26.3（目标 37/36/27）；比分 54.7:37.8 → 88.4:94.9；胜方最高分 81→117.2；点位易手 flips 412→603；150 分完赛仍 0/5。
   - 爆破冒烟（BO7 × 2 局）：7 回合完整跑通，胜方均积分 235.7/253.4 vs 败方 92.3/88.6（符合 +150/+50/初始 100 轻量补给制）；包点 A(power,poly)/B(fun,poly) 生效；状态机无卡死。
   - 回归：control seed 20270101 在弹药包美术改前后逐位一致（75:35 · contested 70.7% · shop 38/34/25），渲染层零逻辑影响；同 seed 双跑逐位一致（确定性修复生效）。
-  - 门禁：改动文件 `node --check` 全过；`npm run t3:check` PASS（0 FAIL）；`node tools/asset-guard.cjs` PASS（242 项）。
+  - 门禁：改动文件 `node --check` 全过；`npm run t3:check` PASS（0 FAIL）；`node tools/asset-guard.cjs` PASS（242 项）；`node tests/sim-map2-control.cjs --check-assets` PASS（ammo_pack / c4_bomb 均已进入运行时加载链）。
 - **下一批立项依据**：v2 纠偏指令（热点边界零切割建模 + 全复活点 12 秒 A* 门禁 + ecosys 左半图复活 + openSpawns 修正）已定稿待执行；contested 56.7% 与 150 分完赛 0/5 为下一轮收口目标。
 
 ## [返航录V4.9 · 枪口锚点统一（子弹/枪口焰不再从腰间射出）· 靶场弹道投影修复] — 2027-01-01

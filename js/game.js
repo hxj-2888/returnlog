@@ -354,6 +354,11 @@
     ensureOpt('tool_breaker_lever','v4/facility/breaker-lever.webp');
     ensure('fx_supply_ammo','v4/facility/supply-ammo.webp');
     ensure('fx_supply_med','v4/facility/supply-med.webp');
+    /* 2027-01-01 正统美术落地：c4_bomb / ammo_pack 虽登记在 SKAssets core 包，
+       但运行时加载只走 TIER1/TIER2/preloadSceneAssets 三条链，此前漏接导致 IMG 恒空、
+       demolition.js 与 render.js 长期走代码兜底方块。在此真正 loadImg 加载生效。 */
+    ensure('c4_bomb','assets/ui/c4-bomb.png');
+    ensure('ammo_pack','assets/ui/ammo-pack.png');
     /* R4 多材质受击动画与持久弹孔贴花（真 RGBA 透明 WebP） */
     ensure('fx_impact_steel','assets/fx/impact-steel-sheet.webp');
     ensure('fx_impact_glass','assets/fx/impact-glass-sheet.webp');
