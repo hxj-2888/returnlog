@@ -16,13 +16,19 @@
 
 ## [返航录V4.9 · 人物放大 1.0 / 倒地同模型 / 界面灰暗度二次回调] — 2027-01-01
 
-- **依据**：用户裁定 —— ① 人物显得太小，视觉放大倍数定为 **1.0**（原 0.84）；② 被击倒时突然变成另一个人物模型；③ 前端界面整体灰暗度再做一定幅度回调。**持枪换贴图（机枪等按武器 1:1 裁切叠加）经用户看样张后判定不可接受，本轮搁置**（样张与参数脚本仅本地留存，未进游戏代码）。
+- **依据**：用户裁定 —— ① 人物显得太小，视觉放大倍数定为 **1.0**（原 0.84）；② 被击倒时突然变成另一个人物模型；③ 前端界面整体灰暗度再做一定幅度回调。**持枪换贴图（机枪等按武器 1:1 裁切叠加）经用户看样张后判定不可接受，本轮搁置**（样张与参数脚本留在 `.workbuddy/hold-preview/`，未进游戏代码）。
 - **本批改动**：
   1. **人物视觉放大 `AGENT_SPR = 1.00`（`js/view/render.js`）**：站立持枪 `rw = AGENT_SPR*VIEW.s`（0.84→1.00，可见身高约 0.93s→1.10s，+19%），`rh` 随比例；非持枪模型 `_w = 1.08*(AGENT_SPR/0.84)*VIEW.s` 同步；血条/名条 `topY` 系数、`getWeaponMuzzleWorld` 枪口 OFF、倒地标记圈与名牌距离同步乘 `AGENT_SPR_K=1.00/0.84`。碰撞半径 `SKGeo.AGENT_R=0.30m` 与相机米宽 `VIEW_TILES=21` 未动（平衡/寻路/视野不变）。
   2. **倒地不再换模型（`js/view/render.js#drawAgents` 倒地分支）**：倒地/阵亡优先绘制站立同一张四向持枪表 `crewHoldSheetOf(G,a)`（按当前 `aim/dirAng` 选行 `crewHoldRowOf`），尺寸同站立 `AGENT_SPR*VIEW.s`、宽度/比例与四向帧一致；仅当该角色不是持枪模型（异形 / 生化异形 / 护送博士）或四向表未加载时才回退旧 `cr_` 行走图。修复“站着是深蓝迷彩持枪、倒地秒变另一套人物”的跳变。
   3. **界面灰暗度二次回调（`css/tokens.css`，唯一色源）**：中性灰阶整档提亮（`--n-1000 #0E1217`、`--n-950 #151A20`、`--n-900 #1C2229`、`--n-850 #232A32`、`--n-800 #29313A`、`--n-750 #303841`、`--n-650 #414850`、`--n-300 #A9ACB0`、`--n-100 #F4F4F2` 等，约 +8~12 亮度）；遮罩组减淡（`--veil-soft 0.45`、`--veil-mid 0.66`、`--veil-strong 0.82`、`--panel-tint 0.76`、`--cfg-veil-soft 0.42`、`--cfg-veil-strong 0.78`、`--cfg-vignette-dark 0.84`）；`--tex-steel-tint #90969E → #A6AEB8`（钢板纹理合成色约 `rgb(38,41,42)`）；`index.html` `theme-color` 改 `#151A20`。画布色板 `js/engine/palette.js` 维持上轮鲜亮口径不动。
-- **读数变化**（2027-01-01）：`npm run ui:lint` PASS 0 违规；`npm run check:weapons` 85 PASS / 0 FAIL；`npm run test:ui` 84 通过 / 0 失败；`npm run smoke:modes` 59 PASS / 0 FAIL；`npm run plate:check` 0 错误；无头令牌抽检（1920×1080）→ 设置/反馈页满屏、主按钮 `rgb(196,180,151)` + 反字 `rgb(20,22,26)`、`pageerror []`；无头实测 `brawl` 模式强制一名人类野外倒地：倒地者与站立者同为深蓝持枪四向模型（本地验证截图），未再切换 `cr_` 行走图。
+- **读数变化**（2027-01-01）：`npm run ui:lint` PASS 0 违规；`npm run check:weapons` 85 PASS / 0 FAIL；`npm run test:ui` 84 通过 / 0 失败；`npm run smoke:modes` 59 PASS / 0 FAIL；`npm run plate:check` 0 错误；无头令牌抽检（1920×1080）→ 设置/反馈页满屏、主按钮 `rgb(196,180,151)` + 反字 `rgb(20,22,26)`、`pageerror []`；无头实测 `brawl` 模式强制一名人类野外倒地：倒地者与站立者同为深蓝持枪四向模型（截图 `.workbuddy/hold-preview/check_brawl_down.png`），未再切换 `cr_` 行走图。
 - **遗留/下一批**：① 持枪贴图按武器替换已搁置（需更干净的独立四向素材才可重提）；② 倒地尺寸/姿态若需再调，只改 `AGENT_SPR` 与倒地 rotate 参数即可。
+
+## [返航录V4.9 · 护送模式博士对机枪减伤提高到 50%] — 2027-01-01
+
+- **依据**：用户裁定 —— 护送模式对机枪限制进一步加大，博士对机枪（LMG）减伤提高到 50%。
+- **改动**：`js/ai/sanity.js#MODES_EXT.escort.vipLmgDamageTakenMul` `0.75 → 0.50`；`js/game.js#applyBrawlBulletHit` 默认兜底同步 `0.50`（爆头倍率之后、护盾/护甲吸收之前，`bDmg = max(1, round(bDmg*0.50))`）；`tests/weapon-systems-check.cjs` 断言改为 `[0.5, 3000]`（项名「护送博士对轻机枪减伤 50%」）。
+- **读数**：轻机枪对博士单发 **22 → 11**（4 发 44 伤、5 发 55 伤）；步枪单发 20、冲锋枪单发 17 不变；`npm run check:weapons` 85 PASS / 0 FAIL；`index.html` 资源版本串 `20270102e`。
 
 ## [返航录V4.9 · 冲锋枪削弱（3.5m / 7m / 25 发）与令牌压灰回调] — 2027-01-01
 

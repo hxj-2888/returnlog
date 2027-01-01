@@ -6254,9 +6254,9 @@
           _falloffBand=_fo.band;
         }
         if(_isHead)bDmg=Math.max(1,Math.round(bDmg*2.0));
-        /* V4.9 护送模式：博士对轻机枪（lmg）子弹有 25% 减伤（最终伤害 ×0.75，四舍五入最低 1；先于护盾吸收生效） */
+        /* V4.9 护送模式：博士对轻机枪（lmg）子弹有 50% 减伤（最终伤害 ×0.50，四舍五入最低 1；先于护盾吸收生效） */
         if(tg._isVip&&G.extMode==='escort'&&bulletObj&&bulletObj.weaponId==='lmg'){
-          const _lmgMul=(exEscCfg.vipLmgDamageTakenMul!=null)?exEscCfg.vipLmgDamageTakenMul:0.75;
+          const _lmgMul=(exEscCfg.vipLmgDamageTakenMul!=null)?exEscCfg.vipLmgDamageTakenMul:0.50;
           bDmg=Math.max(1,Math.round(bDmg*_lmgMul));
         }
         /* 护送模式护盾优先级（2026-12-31）：200 治疗护盾优先于跨档护盾——两者同时存在时先打治疗护盾（破盾即停治），
