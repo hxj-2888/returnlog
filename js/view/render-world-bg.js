@@ -10,12 +10,7 @@
 (function (global) {
   "use strict";
 
-  const BASE_DARK_IMG = (function () {
-    if (typeof Image === 'undefined') return null;
-    const im = new Image();
-    im.src = 'assets/scene/v4/base-dark.webp';
-    return im;
-  })();
+  const BASE_DARK_IMG = null;
 
   function _resolveHullHooks() {
     const curMap = (global.SKMaps && typeof global.SKMaps.current === 'function')
@@ -239,6 +234,81 @@
       c.drawImage(img, u0 * iw, v0 * ih, (u1 - u0) * iw, (v1 - v0) * ih, cx0, cy0, cx1 - cx0, cy1 - cy0);
     }
 
+    function _resolveBaseTiles(M) {
+      if (M && M.baseTiles && M.baseTiles.cols > 0 && M.baseTiles.rows > 0) {
+        return { id: M.id || 'map', bt: M.baseTiles };
+      }
+      const curMap = (global.SKMaps && typeof global.SKMaps.current === 'function')
+        ? global.SKMaps.current() : null;
+      if (curMap && curMap.baseTiles && curMap.baseTiles.cols > 0 && curMap.baseTiles.rows > 0) {
+        return { id: curMap.id || 'map', bt: curMap.baseTiles };
+      }
+      return null;
+    }
+
+    function _visibleTileRange(bt, fullX, fullY, fullW, fullH, vwW, vwH) {
+      if (!bt || fullW <= 0 || fullH <= 0) return null;
+      const W = vwW || global.innerWidth || 1280, H = vwH || global.innerHeight || 720;
+      const tileW = fullW / bt.cols, tileH = fullH / bt.rows;
+      if (tileW <= 0 || tileH <= 0) return null;
+      const c0 = Math.max(0, Math.floor((-2 - fullX) / tileW));
+      const c1 = Math.min(bt.cols - 1, Math.floor((W + 2 - fullX) / tileW));
+      const r0 = Math.max(0, Math.floor((-2 - fullY) / tileH));
+      const r1 = Math.min(bt.rows - 1, Math.floor((H + 2 - fullY) / tileH));
+      if (c1 < c0 || r1 < r0) return null;
+      return { r0: r0, r1: r1, c0: c0, c1: c1 };
+    }
+
+    function _tileReadySig(M, fullX, fullY, fullW, fullH, vwW, vwH) {
+      const info = _resolveBaseTiles(M);
+      const SA = global.SKAssets;
+      if (!info || !SA || typeof SA.ensureBaseTile !== 'function') return '';
+      const vis = _visibleTileRange(info.bt, fullX, fullY, fullW, fullH, vwW, vwH);
+      if (!vis) return '';
+      let mask = 0;
+      for (let r = vis.r0; r <= vis.r1; r++) {
+        for (let c = vis.c0; c <= vis.c1; c++) {
+          if (SA.ensureBaseTile(info.id, info.bt, r, c)) {
+            mask |= (1 << (r * info.bt.cols + c));
+          }
+        }
+      }
+      return info.id + ':' + mask;
+    }
+
+    function _drawTiledBase(ctx2d, base, M, fullX, fullY, fullW, fullH, vwW, vwH) {
+      const info = _resolveBaseTiles(M);
+      const SA = global.SKAssets;
+      if (!info || !SA || typeof SA.ensureBaseTile !== 'function') {
+        drawImgCropped(ctx2d, base, fullX, fullY, fullW, fullH, vwW, vwH);
+        return;
+      }
+      const bt = info.bt;
+      const vis = _visibleTileRange(bt, fullX, fullY, fullW, fullH, vwW, vwH);
+      if (!vis) return;
+      const readyTiles = [];
+      let allReady = true;
+      for (let r = vis.r0; r <= vis.r1; r++) {
+        for (let c = vis.c0; c <= vis.c1; c++) {
+          const im = SA.ensureBaseTile(info.id, bt, r, c);
+          if (im) readyTiles.push({ r: r, c: c, im: im });
+          else allReady = false;
+        }
+      }
+      /* 瓦片未全量就绪前先绘单张 base 兜底，保证零黑块渐进清晰 */
+      if (!allReady) {
+        drawImgCropped(ctx2d, base, fullX, fullY, fullW, fullH, vwW, vwH);
+      }
+      for (let i = 0; i < readyTiles.length; i++) {
+        const t = readyTiles[i];
+        const tx0 = fullX + (t.c / bt.cols) * fullW;
+        const ty0 = fullY + (t.r / bt.rows) * fullH;
+        const tx1 = fullX + ((t.c + 1) / bt.cols) * fullW + (t.c < bt.cols - 1 ? 0.5 : 0);
+        const ty1 = fullY + ((t.r + 1) / bt.rows) * fullH + (t.r < bt.rows - 1 ? 0.5 : 0);
+        drawImgCropped(ctx2d, t.im, tx0, ty0, tx1 - tx0, ty1 - ty0, vwW, vwH);
+      }
+    }
+
     function drawBackground(G) {
       const M = curM();
       const hooks = _resolveHullHooks();
@@ -266,10 +336,10 @@
     function _resolveDarkImg() {
       const curMap = (global.SKMaps && typeof global.SKMaps.current === 'function')
         ? global.SKMaps.current() : null;
+      if (curMap && !curMap.darkImg) return null;
       const dynDark = (typeof rtImg === 'function' ? rtImg('base_dark') : null) || (IMG && IMG.base_dark) || null;
       if (dynDark && (dynDark.naturalWidth > 0 || dynDark.width > 0)) return dynDark;
-      if (curMap && curMap.darkImg && curMap.id && curMap.id !== 'map1') return null;
-      return (BASE_DARK_IMG && BASE_DARK_IMG.complete && BASE_DARK_IMG.naturalWidth > 0) ? BASE_DARK_IMG : null;
+      return null;
     }
 
     function _paintDarkOverlays(tctx, M, G, hooks, SXt, SYt, fullX, fullY, fullW, fullH, vwW, vwH, darkImg) {
@@ -330,7 +400,9 @@
       if (useBgCache) {
         const MARGIN = 256, Wo = innerWidth + MARGIN * 2, Ho = innerHeight + MARGIN * 2;
         const litSig = M.rooms.map(r => G.lit[r.id] ? 1 : 0).join(',');
-        const key = [Wo, Ho, dpr.toFixed(3), VIEW.s.toFixed(3), G.corrLit ? 1 : 0, G.lightState, hasDark ? 1 : 0, litSig, (M.hullBg && M.hullBg.src) || ''].join('|');
+        const curFullW = M.bounds.w * VIEW.s, curFullH = M.bounds.h * VIEW.s;
+        const tileSig = _tileReadySig(M, VIEW.ox + MARGIN, VIEW.oy + MARGIN, curFullW, curFullH, Wo, Ho);
+        const key = [Wo, Ho, dpr.toFixed(3), VIEW.s.toFixed(3), G.corrLit ? 1 : 0, G.lightState, hasDark ? 1 : 0, litSig, (M.hullBg && M.hullBg.src) || '', tileSig].join('|');
         if (!WBG.c) WBG.c = document.createElement('canvas');
         if (WBG.c.width !== Math.round(Wo * dpr) || WBG.c.height !== Math.round(Ho * dpr)) {
           WBG.c.width = Math.round(Wo * dpr); WBG.c.height = Math.round(Ho * dpr); WBG.key = '';
@@ -354,7 +426,7 @@
           o.save();
           if (hooks.traceClipPath) { hooks.traceClipPath(o, M, SXo, SYo); o.clip(); }
           const fullW = M.bounds.w * VIEW.s, fullH = M.bounds.h * VIEW.s, fullX = SXo(0), fullY = SYo(0);
-          drawImgCropped(o, base, fullX, fullY, fullW, fullH, Wo, Ho);
+          _drawTiledBase(o, base, M, fullX, fullY, fullW, fullH, Wo, Ho);
           /* 二图/通用底图微材质噪点层：按 M.bounds 自适应缩放的底图上叠一层 256 无缝金属细颗粒 */
           overlayMicroTexture(o, M, SXo, SYo, VIEW.s, fullX, fullY, fullW, fullH);
           _paintDarkOverlays(o, M, G, hooks, SXo, SYo, fullX, fullY, fullW, fullH, Wo, Ho, darkImg);
@@ -391,7 +463,7 @@
       if (isBlackout && hasDark) {
         drawImgCropped(ctx, darkImg, fullX, fullY, fullW, fullH);
       } else {
-        drawImgCropped(ctx, base, fullX, fullY, fullW, fullH);
+        _drawTiledBase(ctx, base, M, fullX, fullY, fullW, fullH);
         _paintDarkOverlays(ctx, M, G, hooks, SX, SY, fullX, fullY, fullW, fullH, undefined, undefined, darkImg);
       }
       if (hooks.drawCorridorRealism) hooks.drawCorridorRealism(ctx, M, SX, SY, VIEW.s, isBlackout);

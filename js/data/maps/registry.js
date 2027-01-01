@@ -136,6 +136,7 @@
         name: m.name || m.id,
         subtitle: m.subtitle || '',
         baseImg: m.baseImg || '',
+        baseTiles: m.baseTiles || null,
         darkImg: m.darkImg || '',
         previewImg: m.previewImg || m.baseImg || '',
         packId: m.packId || m.id,
@@ -218,9 +219,14 @@
     use('map1');
   }
 
+  function get(id) {
+    return (id && REG[id]) ? REG[id] : null;
+  }
+
   global.SKMaps = Object.freeze({
     register: register,
     use: use,
+    get: get,
     current: current,
     list: list,
     roomByTag: roomByTag,

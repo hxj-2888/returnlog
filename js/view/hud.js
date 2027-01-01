@@ -510,7 +510,7 @@
         hudText('tac-ammo', (me._pistolAmmo | 0) + '/4');
       } else if (activeW >= 3 && activeW <= 5) {
         const _tid = activeW === 3 ? 'grenade' : (activeW === 4 ? 'molotov' : 'smoke');
-        const _tnm = activeW === 3 ? '雷' : (activeW === 4 ? '火' : '烟');
+        const _tnm = activeW === 3 ? '手雷' : (activeW === 4 ? '燃烧瓶' : '烟雾弹');
         const _bag = me._throwBag || {};
         const _left = (_bag[_tid] != null) ? (_bag[_tid] | 0)
           : ((me._throwType === _tid) ? ((me._nadeAmmo != null ? me._nadeAmmo : me._ctrlNades) | 0) : 0);
@@ -551,16 +551,33 @@
       const cG = cntOf('grenade');
       const cM = cntOf('molotov');
       const cS = cntOf('smoke');
+      /* V4.4+ 槽位名/图标按玩家实际装备读取（主武器 smg/shotgun/lmg/dmr 不再写死「步枪」） */
+      const _econW = (S.WEAPON_ECON) || {};
+      const _wid = (econ && typeof econ.getPrimaryId === 'function') ? econ.getPrimaryId(G, me) : 'rifle';
+      const _sid = (econ && typeof econ.getSecondaryId === 'function') ? econ.getSecondaryId(G, me) : 'pistol';
+      const _pSp = (_econW.primaries && _econW.primaries[_wid]) || {};
+      const _sSp = (_econW.secondaries && _econW.secondaries[_sid]) || {};
+      const _pName = _pSp.shortName || _pSp.name || '主武器';
+      const _sName = _sSp.shortName || _sSp.name || '副武器';
+      const _artIcon = function (id, fb) {
+        const A = global.SKWeaponArt;
+        const sl = (A && typeof A.getSlot === 'function') ? A.getSlot(id) : null;
+        return (sl && sl.icon) || fb;
+      };
+      const _throwName = function (id, fb) {
+        const T = (S.THROWABLES && S.THROWABLES[id]) || null;
+        return (T && (T.shortName || T.name)) || fb;
+      };
 
       slots.push({
-        id: 'rifle', key: '1', label: '步枪', icon: 'rifle', img: 'assets/ui/rifle-icon.webp',
+        id: 'rifle', key: '1', label: _pName, icon: 'rifle', img: _artIcon(_wid, 'assets/ui/rifle-icon.webp'),
         cd: rRelT, cdMax: Math.max(rRelT, rRelDur),
         state: !aliveReady ? 'empty' : (rRelT > 0 ? 'cooling' : ((rMag > 0 || rRes > 0) ? 'ready' : 'empty')),
         active: activeW === 1,
         count: rMag + '/' + rRes
       });
       slots.push({
-        id: 'pistol', key: '2', label: '手枪', icon: 'pistol', img: 'assets/icon-gun.webp',
+        id: 'pistol', key: '2', label: _sName, icon: 'pistol', img: _artIcon(_sid, 'assets/icon-gun.webp'),
         cd: 0, cdMax: 1,
         state: !aliveReady ? 'empty' : (pAmmo > 0 ? 'ready' : 'empty'),
         active: activeW === 2,
@@ -605,21 +622,21 @@
         }
       } else {
         slots.push({
-          id: 'throw_grenade', key: '3', label: '手雷', icon: 'throwable', img: 'assets/grenade-sprite.webp',
+          id: 'throw_grenade', key: '3', label: _throwName('grenade', '手雷'), icon: 'throwable', img: 'assets/grenade-sprite.webp',
           cd: 0, cdMax: 1,
           state: !aliveReady ? 'empty' : (cG > 0 ? 'ready' : 'empty'),
           active: activeW === 3,
           count: cG > 0 ? String(cG) : '0'
         });
         slots.push({
-          id: 'throw_molotov', key: '4', label: '燃烧弹', icon: 'molotov', img: 'assets/molotov-sprite-blue.webp',
+          id: 'throw_molotov', key: '4', label: _throwName('molotov', '燃烧瓶'), icon: 'molotov', img: 'assets/molotov-sprite-blue.webp',
           cd: 0, cdMax: 1,
           state: !aliveReady ? 'empty' : (cM > 0 ? 'ready' : 'empty'),
           active: activeW === 4,
           count: cM > 0 ? String(cM) : '0'
         });
         slots.push({
-          id: 'throw_smoke', key: '5', label: '烟雾弹', icon: 'smoke', img: 'assets/smoke-sprite.webp',
+          id: 'throw_smoke', key: '5', label: _throwName('smoke', '烟雾弹'), icon: 'smoke', img: 'assets/smoke-sprite.webp',
           cd: 0, cdMax: 1,
           state: !aliveReady ? 'empty' : (cS > 0 ? 'ready' : 'empty'),
           active: activeW === 5,
@@ -833,6 +850,7 @@
           ];
           for (let bi = 0; bi < btnList.length && bi < defs.length; bi++) {
             const bEl = btnList[bi], d = defs[bi];
+            bEl.style.display = '';
             if (bEl.getAttribute('data-buy') !== d.buy) bEl.setAttribute('data-buy', d.buy);
             if (bEl.textContent !== d.label) bEl.textContent = d.label;
             if (bEl.title !== d.title) bEl.title = d.title;
@@ -853,15 +871,22 @@
             }
           }
         } else {
+          /* V4.4+ 背包制：X = 当前伤害道具（lethal）、C = 当前战术道具（tactical）、Z = 弹药；V 在非生化模式用于取消投掷，不再售卖烟雾弹 */
+          const lId = (econ && typeof econ.resolveThrowType === 'function') ? econ.resolveThrowType(me, 'lethal') : 'grenade';
+          const tId = (econ && typeof econ.resolveThrowType === 'function') ? econ.resolveThrowType(me, 'tactical') : 'smoke';
+          const tName = (id) => ((econ && econ.THROW_NAMES && econ.THROW_NAMES[id]) || id);
+          const pName = (me._primaryId && S.WEAPON_ECON && S.WEAPON_ECON.primaries && S.WEAPON_ECON.primaries[me._primaryId] && (S.WEAPON_ECON.primaries[me._primaryId].shortName || S.WEAPON_ECON.primaries[me._primaryId].name)) || '主武器';
           const defs = [
-            { buy: 'ammo', label: '[Z]+10弹 ' + ammoCost, title: '按 Z 兑换 +10 发步枪备弹' },
-            { buy: 'grenade', label: '[X]雷 ' + throwCost, title: '按 X 兑换手雷' },
-            { buy: 'molotov', label: '[C]火 ' + throwCost, title: '按 C 兑换燃烧弹' },
-            { buy: 'smoke', label: '[V]烟 ' + throwCost, title: '按 V 兑换烟雾弹' }
+            { buy: 'ammo', label: '[Z]+10弹 ' + ammoCost, title: '按 Z 兑换 +10 发' + pName + '备弹' },
+            { buy: 'lethal', label: '[X]' + tName(lId) + ' ' + throwCost, title: '按 X 兑换当前伤害道具：' + tName(lId) + '（50 积分，携带上限 2）' },
+            { buy: 'tactical', label: '[C]' + tName(tId) + ' ' + throwCost, title: '按 C 兑换当前战术道具：' + tName(tId) + '（50 积分，携带上限 2）' },
+            { buy: 'cancel', label: '', title: '', hide: true }
           ];
           for (let bi = 0; bi < btnList.length; bi++) {
             const bEl = btnList[bi];
             const d = defs[bi] || { buy: bEl.getAttribute('data-buy'), label: bEl.textContent, title: bEl.title };
+            bEl.style.display = d.hide ? 'none' : '';
+            if (d.hide) { bEl.disabled = true; continue; }
             if (bEl.getAttribute('data-buy') !== d.buy) bEl.setAttribute('data-buy', d.buy);
             if (bEl.textContent !== d.label) bEl.textContent = d.label;
             if (bEl.title !== d.title) bEl.title = d.title;

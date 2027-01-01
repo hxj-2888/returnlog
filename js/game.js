@@ -1898,7 +1898,12 @@
           sp*=((SKSanity.BRAWL&&SKSanity.BRAWL.alienDashSpeedMul)||1.4);
         }
       }
-      if(a&&a._ads)sp*=((a._aiAds&&SKSanity.AI_ADS&&SKSanity.AI_ADS.moveMul!=null)?SKSanity.AI_ADS.moveMul:0.78);
+      /* V4.4+ 多主武器：开镜 / 开火减速 / 持枪移速增减 / 移速地板 35% 统一在 SKWeaponEcon.applyMoveModifiers 结算（R20） */
+      if(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode&&SKWeaponEcon.isRifleMode(G)&&!(a&&a._isVip)){
+        if(SKWeaponEcon.applyMoveModifiers)sp=SKWeaponEcon.applyMoveModifiers(G,a,sp);
+        else if(a&&a._ads)sp*=0.78;
+      }else if(a&&a._ads)sp*=((a._aiAds&&SKSanity.AI_ADS&&SKSanity.AI_ADS.moveMul!=null)?SKSanity.AI_ADS.moveMul:0.78);
+      if(a&&(a._gadgetSlowT||0)>0&&global.SKGadgets&&SKGadgets.getSlowFactor)sp*=SKGadgets.getSlowFactor(a);
       return sp;
     }
     /* 击杀加速的唯一授予入口：只由"把人放倒"的结算调用（knife / fireShot）。
@@ -1916,7 +1921,9 @@
       if(G.simMode&&G.simStats)G.simStats.rushKills=(G.simStats.rushKills||0)+1;
     }
     function walkTo(a,x,y){
-      a._stuckT=0;
+      /* 2027-01-01：不再在入口清零 _stuckT（原先 AI 每帧调用 walkTo 会把 stepMove 的卡死计时
+         永远压在 0，拐角兜底形同虚设）。_stuckT 只由 stepMove 按“是否真的产生位移”维护：
+         只要还在走就自动归零；连续 0.7 秒推不动就脱困重寻路，与重寻路频率无关。 */
       if(G&&G.terminator&&!freeFly(a)){
         const tr=roomAt(x,y), cr=roomAt(a.x,a.y);
         if(cr!==tr){
@@ -1974,6 +1981,46 @@
       if(typeof toast==='function')toast(COLLISION_DEBUG?'碰撞线框审查：开（Alt+C 关闭）':'碰撞线框审查：关');
       return COLLISION_DEBUG;
     }
+    /* 按移动半径验证两点间直线全程可站（每 0.06m 采样）且不跨门 */
+    function _walkLineOk(x0,y0,x1,y1){
+      const d=Math.hypot(x1-x0,y1-y0);
+      if(d<1e-4)return true;
+      if(doorBlockedSegment(x0,y0,x1,y1))return false;
+      const n=Math.max(2,Math.ceil(d/0.06));
+      for(let i=1;i<n;i++){
+        const t=i/n;
+        if(!moveOk(x0+(x1-x0)*t,y0+(y1-y0)*t))return false;
+      }
+      return true;
+    }
+    /* 贴墙夹缝脱困（2027-01-01）：角色可站（半径 0.30）但不足寻路净空（CORR_NAV_PAD 0.34）时，
+       A* 的 nearestFree 会把起点吸附到 0.4m 格心 —— 可能落在薄掩体另一侧，
+       返回一条永远走不到的首航点（stepMove 每帧朝它推进 0 位移，重寻路仍得同一条）。
+       这里从当前位置做 12 向 × 4 半径的可达采样：候选点必须与起点按移动半径直线连通且满足寻路净空，
+       优先离目标更近者。返回 [x,y] 或 null。 */
+    function _unstickEscape(a,dest){
+      const NAV=(global.SKGeo&&global.SKGeo.CORR_NAV_PAD)||0.34;
+      const bx=a.x,by=a.y;
+      const dgx=dest?dest[0]:bx,dgy=dest?dest[1]:by;
+      const curD=Math.hypot(dgx-bx,dgy-by);
+      const radii=[0.16,0.28,0.42,0.58];
+      let best=null,bestScore=1e9;
+      for(let di=0;di<12;di++){
+        const th=di*Math.PI/6,ux=Math.cos(th),uy=Math.sin(th);
+        for(let ri=0;ri<radii.length;ri++){
+          const r=radii[ri];
+          const qx=bx+ux*r,qy=by+uy*r;
+          if(!moveOk(qx,qy))continue;
+          if(!_geoCanStand(qx,qy,NAV))continue;
+          if(!_walkLineOk(bx,by,qx,qy))continue;
+          const nd=Math.hypot(dgx-qx,dgy-qy);
+          const score=nd+r*0.4-(nd<curD-0.08?0.5:0);
+          if(score<bestScore){bestScore=score;best=[qx,qy];}
+          break;
+        }
+      }
+      return best;
+    }
     function stepMove(a,dt,sp){
       /* stunT：僵直计时，与保安拘留同样只挡移动（医疗包施救/自救/医疗无人机救起均为 6 秒） */
       if(a.detained||(a.stunT||0)>0){a.moving=false;return true;}
@@ -2026,32 +2073,50 @@
         else { const f=nearestFree(a.x,a.y); a.x=f[0]; a.y=f[1]; }
       }
       if(blockedWall&&a===G.me&&a.path&&a.path.length===1)a.path=null;
-      /* 拐角卡死兜底：路径还在但连续 0.7 秒没有位移 ⇒ 从最近可走点重寻路 */
+      /* 拐角卡死兜底（2027-01-01 重做）：路径还在但连续 0.7 秒没有位移 ⇒ AI 先沿可达方向脱困一小步，
+         再从满足寻路净空的落点续接 A*；仅在仍无解时退回旧的 nearestFree / 直接重寻路。 */
       if(!freeFly(a)&&a.path&&a.path.length){
         if(Math.hypot(a.x-ox,a.y-oy)<0.004)a._stuckT=(a._stuckT||0)+dt;
-        else a._stuckT=0;
+        else{a._stuckT=0;a._unstickN=0;}
         if(a._stuckT>0.7){
+          a._stuckT=0;
           const dest=a.path[a.path.length-1];
-          /* 仅在确实处于非法位置时才脱困拉回，且禁止跨门/穿墙传送 */
-          if(!moveOk(a.x,a.y)){
-            const f=nearestFree(a.x,a.y);
-            if(!doorBlockedSegment(a.x,a.y,f[0],f[1])&&losWalls(a.x,a.y,f[0],f[1])){
-              a.x=f[0];a.y=f[1];
-            }else if(moveOk(ox,oy)){
-              a.x=ox;a.y=oy;
+          let escaped=false;
+          if(a!==G.me){
+            const esc=_unstickEscape(a,dest);
+            if(esc){
+              a._unstickN=(a._unstickN||0)+1;
+              const p2=astar(esc[0],esc[1],dest[0],dest[1]);
+              if(p2&&p2.length&&_walkLineOk(esc[0],esc[1],p2[0][0],p2[0][1])){
+                a.path=[[esc[0],esc[1]]].concat(p2);
+              }else{
+                a.path=[[esc[0],esc[1]]];   /* 先走到净空点，由 AI 下一拍重算整条路径 */
+              }
+              a._failX=null;a._failY=null;a._pathCD=0.35;
+              escaped=true;
             }
           }
-          a._stuckT=0;
-          if((a._pathCD||0)<=0){
-            const np=astar(a.x,a.y,dest[0],dest[1]);
-            a.path=np;
-            if(!np&&a!==G.me){a._pathCD=0.8;a._failX=dest[0];a._failY=dest[1];}
-            else a._pathCD=0.35;
-          }else{
-            a.path=null;
+          if(!escaped){
+            /* 仅在确实处于非法位置时才脱困拉回，且禁止跨门/穿墙传送 */
+            if(!moveOk(a.x,a.y)){
+              const f=nearestFree(a.x,a.y);
+              if(!doorBlockedSegment(a.x,a.y,f[0],f[1])&&losWalls(a.x,a.y,f[0],f[1])){
+                a.x=f[0];a.y=f[1];
+              }else if(moveOk(ox,oy)){
+                a.x=ox;a.y=oy;
+              }
+            }
+            if((a._pathCD||0)<=0){
+              const np=astar(a.x,a.y,dest[0],dest[1]);
+              a.path=np;
+              if(!np&&a!==G.me){a._pathCD=0.8;a._failX=dest[0];a._failY=dest[1];}
+              else a._pathCD=0.35;
+            }else{
+              a.path=null;
+            }
           }
         }
-      }else a._stuckT=0;
+      }else{a._stuckT=0;a._unstickN=0;}
       /* 脚步：按实际走过的距离触发，近处才响。
          幽灵（a.alive=false）不发出任何脚步痕迹：它们飘在墙里，既不该响，
          也不该在声纹上留下一个"有人在走"的圈——那会让活人误读现场。 */
@@ -3310,6 +3375,8 @@
           }
         }
       }
+      /* V4.4+ 凝墙/绊雷：存在即随主循环推进（成型延迟 / 激活 / 感应引爆 / 存在时长） */
+      if(!DZ&&global.SKGadgets&&G._gadgetState)SKGadgets.tick(G,dt);
       if(!DZ)tickBullets(dt);
       if(me){
         const adsOn=!!(G._adsHeld&&canAds(me));
@@ -3327,7 +3394,8 @@
             if(SKWeaponEcon.isBioHero&&SKWeaponEcon.isBioHero(G,ag)){
               toast('超级步枪换弹完成（'+(ag._rifleMag|0)+'/∞）');
             }else{
-              toast('步枪换弹完成（'+(ag._rifleMag|0)+'/'+(ag._rifleReserve|0)+'）');
+              const _wn=(SKWeaponEcon.getWeaponName&&SKWeaponEcon.getWeaponName(SKWeaponEcon.getPrimaryId(G,ag)))||'步枪';
+              toast(_wn+'换弹完成（'+(ag._rifleMag|0)+'/'+(ag._rifleReserve|0)+'）');
             }
           }
         }
@@ -5011,6 +5079,18 @@
         if(_miN&&_miN.onAltUp)_miN.onAltUp(_extCtx(),G.me);
       }
     };
+    /* V4.4+ 取消道具投掷：蓄力/预瞄阶段中断，不扣道具、不进冷却，立即恢复持枪状态。
+       入口：Esc / V / 鼠标右键 / 1·2 切枪（后两者由模式 onSlotKey 清零 _nadeCharge）。 */
+    function cancelPlayerNadeCharge(src){
+      const me=G&&G.me;
+      if(!me||!me._nadeCharge)return false;
+      me._nadeCharge=null;
+      me._activeSlot=(me._weaponSlot===2)?2:1;
+      me._ads=false;G._adsHeld=false;
+      try{ if(global.SND&&SND.click)SND.click(); }catch(_){}
+      toast('已取消投掷 · 道具不扣除、不进冷却');
+      return true;
+    }
     function quickBuyWeaponEcon(kind){
       if(!G||!G.me||!global.SKWeaponEcon||!SKWeaponEcon.isRifleMode(G))return {ok:false,reason:'not_rifle_mode'};
       /* 护送模式接入步枪但彻底关闭积分商店：Z/X/C/V 与状态栏兑换按钮全部无效 */
@@ -5069,6 +5149,22 @@
         }else if(res.reason==='full'){
           SND.click();
           toast('步枪弹药已满，无需兑换');
+        }
+        return res;
+      }
+      /* V4.4+ 背包制道具槽：X = 当前背包伤害道具（lethal：手雷/燃烧瓶/绊雷），C = 当前战术道具（tactical：烟雾弹/凝墙） */
+      if(kind==='lethal'||kind==='tactical'){
+        const res=SKWeaponEcon.buyThrowable(G,me,kind);
+        const nm=(SKWeaponEcon.THROW_NAMES&&SKWeaponEcon.THROW_NAMES[res.type])||kind;
+        if(res.ok){
+          SND.interact();
+          toast('兑换成功：'+nm+' +1（余 '+res.credits+' 积分）');
+        }else if(res.reason==='no_credits'){
+          SND.click();toast('积分不足：兑换'+nm+'需 50 积分（当前 '+res.credits+'）');
+        }else if(res.reason==='full'){
+          SND.click();toast(nm+'已达携带上限（2 个）');
+        }else if(res.reason==='pending'){
+          SND.click();toast(nm+'局内暂未开放，无法兑换');
         }
         return res;
       }
@@ -5176,6 +5272,8 @@
         onJoyRelease:()=>{if(G&&G.me){G.me.path=null;G.me.moving=false;}}
       });
     }
+    /* V4.4+ 鼠标右键：投掷蓄力中优先取消投掷（未蓄力时保留原右键行为） */
+    addWinListener('contextmenu',e=>{if(G&&G.me&&G.me._nadeCharge){e.preventDefault();cancelPlayerNadeCharge('rmb');}});
     addWinListener('keydown',e=>{
       if(DEAD||!G)return;
       const k=e.key.toLowerCase();
@@ -5204,6 +5302,8 @@
         if(G.sabPick){closeSabPick();return;}
         if(G.pipePick){closePipePick();return;}
         if(G.camView){closeCams();return;}
+        /* V4.4+ 取消投掷：蓄力中 Esc 优先中止投掷而不是暂停 */
+        if(cancelPlayerNadeCharge('escape'))return;
         /* 会议不再一刀切返回：活人由 togglePause 挡下（会议里不暂停），幽灵/旁观者放行。 */
         if(G.over)return;
         togglePause();return;
@@ -5260,9 +5360,9 @@
         /* 爆破模式 6s 买枪准备期：冻结移动与开火，但允许按 Z/X/C/V 正常兑换弹药与投掷物 */
         if(G.extMode==='demolition'&&!e.repeat&&global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
           if(k==='z'){e.preventDefault();quickBuyWeaponEcon('ammo');return;}
-          if(k==='x'){e.preventDefault();quickBuyWeaponEcon('grenade');return;}
-          if(k==='c'){e.preventDefault();quickBuyWeaponEcon('molotov');return;}
-          if(k==='v'){e.preventDefault();quickBuyWeaponEcon('smoke');return;}
+          if(k==='x'){e.preventDefault();quickBuyWeaponEcon('lethal');return;}
+          if(k==='c'){e.preventDefault();quickBuyWeaponEcon('tactical');return;}
+          if(k==='v'){e.preventDefault();quickBuyWeaponEcon('tactical');return;}
         }
         return;
       }
@@ -5327,15 +5427,17 @@
         if(G.me){G.me._activeSlot=slotNum;}
         return;
       }
-      /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=手雷 / C=燃烧弹 / V=烟雾弹（各 50 积分）；人类英雄与护送模式禁用商店 */
+      /* V4.4+ 取消道具投掷：蓄力中按 V 立即中止（未蓄力时 V 不再购买烟雾弹，非生化仅保留 C 买当前战术道具） */
+      if(k==='v'&&!e.repeat&&cancelPlayerNadeCharge('v')){e.preventDefault();return;}
+      /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=当前伤害道具 / C=当前战术道具（各 50 积分）；人类英雄与护送模式禁用商店 */
       if(_isRifle&&SKWeaponEcon.isShopEnabled(G)&&!e.repeat&&!(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt)){
         if(G.bioMode&&G.me&&G.me.alien){
           if(k==='z'||k==='x'||k==='c'||k==='v'){e.preventDefault();toast('僵尸无法使用补给商城');return;}
         }
         if(k==='z'){e.preventDefault();quickBuyWeaponEcon('ammo');return;}
-        if(k==='x'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgDmg':'grenade');return;}
-        if(k==='c'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgHp':'molotov');return;}
-        if(k==='v'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgSpd':'smoke');return;}
+        if(k==='x'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgDmg':'lethal');return;}
+        if(k==='c'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgHp':'tactical');return;}
+        if(k==='v'){e.preventDefault();if(G.bioMode)quickBuyWeaponEcon('upgSpd');return;}
       }
       /* 2026-12-20 方案 A：双模式统一操作键，区别仅在移动方式（WASD 还是鼠标点击）。
          E 交互 / Q 出刀 / C 搜尸 / X 拖放 / Z 破坏 / 空格 开枪 / F 施救 / R 报告。 */
@@ -5813,7 +5915,7 @@
         toast(_nk+'没有刀：按 '+kSht()+' 开枪');return;
       }
       if(G.extMode==='control'||G.extMode==='demolition'){toast('纯战术枪战模式没有刀：按 '+kSht()+' 开枪');return;}
-      if(G.extMode==='escort'){toast('护送模式没有出刀：按 '+kSht()+' 用步枪/手枪射击，或按 3 切出手雷投掷');return;}
+      if(G.extMode==='escort'){toast('护送模式没有出刀：按 '+kSht()+' 用主武器/副武器射击，或按 3 切出手雷投掷');return;}
       /* 开夜封锁已移除（2026-11-05 用户裁定）：原来 5 秒内不许出刀，
          现在 KNIFE.lockAtStart = 0，夜晚第一秒即可动手。
          判定仍留在**输入层**（玩家按键 / AI 决策），将来若要恢复宽限期
@@ -5916,6 +6018,11 @@
         const nx=ox+bl.vx*dt, ny=oy+bl.vy*dt;
         const stepDist=Math.hypot(nx-ox,ny-oy);
         bl.traveled=(bl.traveled||0)+stepDist;
+        /* V4.4+ 凝墙/绊雷：子弹优先与战术道具求交（凝墙挡弹可破拆；绊雷 1–2 发拆除），命中即消耗子弹 */
+        if(global.SKGadgets&&(G._gadgetState||G.gadgetState)){
+          const _gh=SKGadgets.bulletHit(G,ox,oy,nx,ny,{dmg:bl.dmg||18});
+          if(_gh){emitWallImpact(ox,oy,nx,ny,bl.ang);G.bullets.splice(i,1);continue;}
+        }
         const overDist=bl.maxDist>0&&bl.traveled>=bl.maxDist;
         let hitWall=!losBulletNow(ox,oy,nx,ny)||(!roomAt(nx,ny)&&!inCorr(nx,ny));
         /* 单帧跨房硬门禁：同帧从房间 A 跨入房间 B 必须穿过开启的共享门洞，否则按撞墙处理 */
@@ -6248,7 +6355,7 @@
         addStat(shooter,0,'k',1);
         addStat(tg,0,'d',1);
         grantAssists(tg,shooter);
-        const _feedWeapon=(bulletObj&&bulletObj.isRifle)?'rifle':'gun';
+        const _feedWeapon=(bulletObj&&bulletObj.weaponId)?bulletObj.weaponId:((bulletObj&&bulletObj.isRifle)?'rifle':'pistol');
         pushKillFeed(shooter,tg,_feedWeapon,_dPts+_kPts,_isHead);
         if(!G.spectMode&&shooter===G.me){
           G._hitMarkerT=_isHead?0.32:0.24;
@@ -6314,6 +6421,8 @@
       const falloffBands=(opts&&Array.isArray(opts.falloffBands))?opts.falloffBands:null;
       const bDmg=(opts&&opts.dmg!=null)?opts.dmg:null;
       const wSlot=(opts&&opts.weaponSlot)||1;
+      /* V4.4+ 击杀播报武器标记：子弹携带真实武器 id（rifle/smg/shotgun/lmg/dmr/pistol…），缺省按弹道类型回退 */
+      const wId=(opts&&opts.weaponId)||(isRifle?'rifle':'pistol');
       setAct(shooter,'shoot',isRifle?0.16:0.35,{ang});
       G.bullets=G.bullets||[];
       const mx=shooter.x+Math.cos(ang)*0.42, my=shooter.y+Math.sin(ang)*0.42;
@@ -6333,14 +6442,14 @@
         minDmgRatio,
         falloffBands,
         flyByPlayed:false,
-        isBurst:!!isBurst,isRifle,dmg:bDmg,weaponSlot:wSlot,
+        isBurst:!!isBurst,isRifle,dmg:bDmg,weaponSlot:wSlot,weaponId:wId,
         isAds:!!(opts&&opts.isAds),
         noHead:opts&&opts.noHead!=null?!!opts.noHead:((shooter!==G.me&&global.SKBotBase&&SKBotBase.getDiffProfile)?!SKBotBase.getDiffProfile(G,shooter).allowHeadshot:false),
         rawAng:(opts&&opts.rawAng!=null)?opts.rawAng:null,
         fromX:(opts&&opts.fromX!=null)?opts.fromX:shooter.x,
         fromY:(opts&&opts.fromY!=null)?opts.fromY:shooter.y
       });
-      G.fx.push({type:'muzzle',x:shooter.x+Math.cos(ang)*0.55,y:shooter.y+Math.sin(ang)*0.55,t:isRifle?0.12:0.18,dur:isRifle?0.12:0.18,ang});
+      G.fx.push({type:'muzzle',x:shooter.x+Math.cos(ang)*0.55,y:shooter.y+Math.sin(ang)*0.55,t:isRifle?0.12:0.18,dur:isRifle?0.12:0.18,ang,wid:wId});
       /* 黄铜弹壳抛壳粒子（纯表现层，向枪身右侧后方带抛物线弹出） */
       const ejAng=ang+(Math.cos(ang)>=0?Math.PI*0.62:-Math.PI*0.62)+(Math.random()-0.5)*0.35;
       const ejSpd=1.6+Math.random()*0.9;
@@ -6387,6 +6496,22 @@
           if(shooter.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
         }
         G.pendingCrime=shooter.i;
+        const _bMeta={
+          isRifle:res.isRifle,dmg:res.dmg,weaponSlot:res.slot,weaponId:res.weaponId||'rifle',noHead:noHeadFlag,
+          bulletSpeed:res.bulletSpeed,halfDmgDist:res.halfDmgDist,maxDist:res.maxDist,minDmgRatio:res.minDmgRatio,falloffBands:res.falloffBands
+        };
+        /* V4.4+ 多弹丸主武器（双管霰弹 8 弹丸）：每颗沿 ±pelletFan 均匀扇面 + 单丸动态抖动 */
+        const _pellets=Math.max(1,res.pelletCount|0);
+        if(_pellets>1){
+          let _any=false;
+          for(let _pi=0;_pi<_pellets;_pi++){
+            const _fan=(res.pelletFan||res.spreadRad||0.2)*((( _pi/(_pellets-1))-0.5)*2);
+            let _ang=baseAng+_fan+(Math.random()*2-1)*(res.pelletJitter||0);
+            if(extraSpread>0)_ang+=(Math.random()*2-1)*extraSpread;
+            if(spawnBullet(shooter,_ang,false,_bMeta))_any=true;
+          }
+          return _any;
+        }
         let ang=baseAng;
         if(res.spreadRad>0){
           ang+=(Math.random()*2-1)*res.spreadRad;
@@ -6394,10 +6519,7 @@
         if(extraSpread>0){
           ang+=(Math.random()*2-1)*extraSpread;
         }
-        return spawnBullet(shooter,ang,false,{
-          isRifle:res.isRifle,dmg:res.dmg,weaponSlot:res.slot,noHead:noHeadFlag,
-          bulletSpeed:res.bulletSpeed,halfDmgDist:res.halfDmgDist,maxDist:res.maxDist,minDmgRatio:res.minDmgRatio,falloffBands:res.falloffBands
-        });
+        return spawnBullet(shooter,ang,false,_bMeta);
       }
       if(shooter.bullet<1)return false;
       shooter.bullet--;
@@ -6644,7 +6766,9 @@
             }else if(res.reason==='empty'){
               SND.click();
               const _shopOn=!!(global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled&&SKWeaponEcon.isShopEnabled(G));
-              toast((me._weaponSlot===2)?'副手枪弹药已空 · 按 1 切步枪或拾取子弹包':(_shopOn?'步枪弹药已空 · 按 Z 兑换子弹或拾取子弹包':'步枪弹药已空 · 按 2 切换手枪，备弹每 5 秒自动恢复'));
+              const _pNm=(SKWeaponEcon.getWeaponName&&SKWeaponEcon.getPrimaryId)?SKWeaponEcon.getWeaponName(SKWeaponEcon.getPrimaryId(G,me)):'主武器';
+              const _sNm=(SKWeaponEcon.getWeaponName&&SKWeaponEcon.getSecondaryId)?SKWeaponEcon.getWeaponName(SKWeaponEcon.getSecondaryId(G,me)):'副武器';
+              toast((me._weaponSlot===2)?(_sNm+'弹药已空 · 按 1 切'+_pNm+'或拾取子弹包'):(_shopOn?(_pNm+'弹药已空 · 按 Z 兑换子弹或拾取子弹包'):(_pNm+'弹药已空 · 按 2 切换'+_sNm+'，备弹每 5 秒自动恢复')));
             }
           }
           return;
@@ -6683,23 +6807,43 @@
           aimAng=rawAng+err*(SH.assistStrength||0.95);
         }
       }
-      if(shotMeta&&shotMeta.spreadRad>0){
+      if(shotMeta&&Math.max(1,shotMeta.pelletCount|0)>1){
+        /* V4.4+ 双管霰弹：多弹丸按 ±pelletFan 扇面 + 单丸动态抖动扇形出膛 */
+        const _pn=Math.max(1,shotMeta.pelletCount|0);
+        const _pMeta={
+          isRifle:shotMeta.isRifle,dmg:shotMeta.dmg,weaponSlot:shotMeta.slot,weaponId:shotMeta.weaponId||'shotgun',
+          bulletSpeed:shotMeta.bulletSpeed,halfDmgDist:shotMeta.halfDmgDist,maxDist:shotMeta.maxDist,minDmgRatio:shotMeta.minDmgRatio,falloffBands:shotMeta.falloffBands,
+          isAds,rawAng,fromX:me.x,fromY:me.y
+        };
+        for(let _pi=0;_pi<_pn;_pi++){
+          const _fan=(shotMeta.pelletFan||shotMeta.spreadRad||0.2)*(((_pi/(_pn-1))-0.5)*2);
+          const _ang=aimAng+_fan+(Math.random()*2-1)*(shotMeta.pelletJitter||0);
+          spawnBullet(me,_ang,false,_pMeta);
+        }
+      }else if(shotMeta&&shotMeta.spreadRad>0){
         aimAng+=(Math.random()*2-1)*shotMeta.spreadRad;
+        spawnBullet(me,aimAng,false,shotMeta?{
+          isRifle:shotMeta.isRifle,dmg:shotMeta.dmg,weaponSlot:shotMeta.slot,weaponId:shotMeta.weaponId||'rifle',
+          bulletSpeed:shotMeta.bulletSpeed,halfDmgDist:shotMeta.halfDmgDist,maxDist:shotMeta.maxDist,minDmgRatio:shotMeta.minDmgRatio,falloffBands:shotMeta.falloffBands,
+          isAds,rawAng,fromX:me.x,fromY:me.y
+        }:{isAds,rawAng,fromX:me.x,fromY:me.y});
       }else if(!isRifleMode){
         const pSpread=isAds?0.003:0.028;
         aimAng+=(Math.random()*2-1)*pSpread;
+        spawnBullet(me,aimAng,false,{isAds,rawAng,fromX:me.x,fromY:me.y,weaponId:'pistol'});
+      }else{
+        spawnBullet(me,aimAng,false,shotMeta?{
+          isRifle:shotMeta.isRifle,dmg:shotMeta.dmg,weaponSlot:shotMeta.slot,weaponId:shotMeta.weaponId||'rifle',
+          bulletSpeed:shotMeta.bulletSpeed,halfDmgDist:shotMeta.halfDmgDist,maxDist:shotMeta.maxDist,minDmgRatio:shotMeta.minDmgRatio,falloffBands:shotMeta.falloffBands,
+          isAds,rawAng,fromX:me.x,fromY:me.y
+        }:{isAds,rawAng,fromX:me.x,fromY:me.y,weaponId:'pistol'});
       }
-      if(!isRifleMode)me.bullet--;
       G.pendingCrime=me.i;
       if(G.simMode&&G.simStats){
         G.simStats.shots++;
         if(me.alien)G.simStats.alienShots++; else G.simStats.humanShots++;
       }
-      spawnBullet(me,aimAng,false,shotMeta?{
-        isRifle:shotMeta.isRifle,dmg:shotMeta.dmg,weaponSlot:shotMeta.slot,
-        bulletSpeed:shotMeta.bulletSpeed,halfDmgDist:shotMeta.halfDmgDist,maxDist:shotMeta.maxDist,minDmgRatio:shotMeta.minDmgRatio,falloffBands:shotMeta.falloffBands,
-        isAds,rawAng,fromX:me.x,fromY:me.y
-      }:{isAds,rawAng,fromX:me.x,fromY:me.y});
+      if(!isRifleMode)me.bullet--;
       if(shotMeta&&shotMeta.autoReload){
         SND.interact();
         toast('弹匣打空，自动换弹中…');

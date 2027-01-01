@@ -1174,9 +1174,9 @@
     var SA = global.SKAssets;
     var im = null;
     if (SA && typeof SA.rtImg === 'function') {
-      try { im = isBlackout ? (SA.rtImg('base_dark') || (SA.IMG && SA.IMG.base_dark)) : SA.rtImg('base'); } catch (_e) {}
+      try { im = (isBlackout ? (SA.rtImg('base_dark') || (SA.IMG && SA.IMG.base_dark)) : null) || SA.rtImg('base'); } catch (_e) {}
     }
-    if ((!im || !(im.naturalWidth || im.width)) && SA && SA.IMG) im = isBlackout ? SA.IMG.base_dark : SA.IMG.base;
+    if ((!im || !(im.naturalWidth || im.width)) && SA && SA.IMG) im = (isBlackout && SA.IMG.base_dark) || SA.IMG.base;
     return im || null;
   }
   function _buildCraneFg(img, M) {
@@ -1348,9 +1348,19 @@
     name: '下层工业甲板',
     /* V4.2：Map 2 正式移除社会推理支持，仅对硬核战术与生化娱乐开放 */
     excludedModes: ['trio', 'classic'],
-    subtitle: 'DECK 02 · 4.7K 高精多边形 11 舱室直连甲板',
+    subtitle: 'DECK 02 · 8K 分块瓦片多边形 11 舱室直连甲板',
     baseImg: 'v4/map2-lit.webp',
-    darkImg: 'v4/map2-dark.webp',
+    baseTiles: {
+      dir: 'map2/tiles',
+      cols: 4,
+      rows: 3,
+      tileWidth: 2048,
+      tileHeight: 2048,
+      fullWidth: 8192,
+      fullHeight: 6144,
+      ext: 'webp'
+    },
+    darkImg: '',
     /* V4.2 收尾：Map 2 底图灰色工业隔墙/外船壳墙视觉厚度 1.6~2.2 米，声明地图级墙半厚封死贴墙插缝 */
     wallHalfThick: 0.85,
     /* V4.2 收尾：下层近景船体背景真源（大厅与局内统一由 SKHullBg 按此加载，缺失时回退默认 space-bg.webp） */

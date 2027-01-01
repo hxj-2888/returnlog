@@ -25,7 +25,7 @@
       knockDist: 0.48, knockDur: 0.20
     },
     molotov: {
-      id: 'molotov', name: '燃烧弹',
+      id: 'molotov', name: '燃烧瓶',
       minDist: 0.4, maxDist: 8.5, chargeSec: 0.85, fuseSec: 0.05,
       radius: 2.35, durSec: 5.5, tickSec: 0.25, dmgPerTick: 8
     },

@@ -1,8 +1,10 @@
 /* =============================================================
- * 新返航录 · 主武器突击步枪 + 副武器 4 发手枪 + 积分×3 经济核心引擎
+ * 新返航录 · 武器经济核心引擎（V4.4+ 多主武器 / 背包投掷物槽 / 开火减速）
  * 暴露全局：window.SKWeaponEcon
- * 步枪弹道系统（isRifleMode）：经典推理外的全部模式（control / escort / brawl / bio / escape /
+ * 弹道系统（isRifleMode）：经典推理外的全部模式（control / escort / brawl / bio / escape /
  *   expedition / boss / br / extract）统一启用主副武器、弹匣换弹、动态散布与 ADS。
+ * 多主武器（V4.4+）：agent._primaryId ∈ SKSanity.WEAPON_ECON.primaries（rifle / smg / shotgun / lmg / dmr），
+ *   默认 'rifle' 与旧口径完全一致；弹丸数、ADS 倍率、开火减速、持枪移速增减均在此统一结算（R20）。
  * 积分商店系统（isShopEnabled）：isRifleMode 且非 escort —— 护送模式接入步枪但彻底解耦积分商店。
  * ============================================================= */
 (function (global) {
@@ -20,8 +22,8 @@
       ammoPackGain: 20,
       spreadRad: 0.045,
       bulletSpeed: 42,
-      halfDmgDist: 5.0,          /* 满伤上限 5 米（≤5 米 ×1.0 = 20 点） */
-      maxDist: 20.0,             /* 子弹最大射程 20 米（15 米以外 ×0.5 = 10 点） */
+      halfDmgDist: 5.0,
+      maxDist: 20.0,
       minDmgRatio: 0.5,
       falloffBands: [
         { upTo: 5, ratio: 1.0 },
@@ -34,6 +36,12 @@
       scatterGrow: 0.025,
       scatterRecover: 0.14,
       moveScatterAdd: 0.022,
+      pelletCount: 1,
+      adsSpreadMul: 0.50,
+      adsMoveMul: 0.78,
+      moveSpeedDelta: 0,
+      fireMoveSlow: 0.20,
+      fireSlowHoldSec: 0.22,
     },
     pistol: {
       magMax: 4,
@@ -49,12 +57,20 @@
       scatterGrow: 0.028,
       scatterRecover: 0.07,
       moveScatterAdd: 0.012,
+      pelletCount: 1,
+      adsSpreadMul: 0.50,
+      adsMoveMul: 0.78,
+      moveSpeedDelta: 0,
+      fireMoveSlow: 0.10,
+      fireSlowHoldSec: 0.22,
     },
+    fireSlowFloor: 0.35,
     shop: {
       scoreMul: 3,
       ammoCost: 50,
       ammoGain: 10,
       throwCost: 50,
+      lowAmmoThreshold: 30,
     },
     bio: {
       magMax: 20,
@@ -73,15 +89,43 @@
     },
   };
 
-  var VALID_THROWS = { grenade: true, molotov: true, smoke: true };
-  var THROW_NAMES = { grenade: '手雷', molotov: '燃烧弹', smoke: '烟雾弹' };
+  var VALID_THROWS = { grenade: true, molotov: true, smoke: true, tripmine: true, wall: true };
+  var THROW_NAMES = { grenade: '手雷', molotov: '燃烧瓶', smoke: '烟雾弹', tripmine: '绊雷', wall: '凝墙' };
+  /* 道具是否处于「引擎就绪 · 局内暂未接入」状态（真源 ITEM_SLOTS.*.status === 'pending'）：不可商店购买 */
+  function isPendingItem(id) {
+    var IS = (global.SKSanity && global.SKSanity.ITEM_SLOTS) || {};
+    var rec = (IS.lethals && IS.lethals[id]) || (IS.tacticals && IS.tacticals[id]) || null;
+    return !!(rec && rec.status === 'pending');
+  }
 
   function getConfig() {
     var src = global.SKSanity && global.SKSanity.WEAPON_ECON;
     if (!src) return DEFAULT_CFG;
+    var prim = {};
+    var basePrim = src.primaries || {};
+    var order = Array.isArray(src.primaryOrder) ? src.primaryOrder : ['rifle'];
+    for (var i = 0; i < order.length; i++) {
+      var id = order[i];
+      var sp = basePrim[id];
+      if (!sp) continue;
+      prim[id] = Object.assign({}, (id === 'rifle' ? DEFAULT_CFG.rifle : {}), sp);
+    }
+    if (!prim.rifle) prim.rifle = Object.assign({}, DEFAULT_CFG.rifle, src.rifle || {});
+    var sec = {};
+    var baseSec = src.secondaries || {};
+    if (baseSec.pistol) sec.pistol = Object.assign({}, DEFAULT_CFG.pistol, baseSec.pistol);
+    if (!sec.pistol) sec.pistol = Object.assign({}, DEFAULT_CFG.pistol, src.pistol || {});
+    var sOrder = Array.isArray(src.secondaryOrder) ? src.secondaryOrder : [];
+    for (var j = 0; j < sOrder.length; j++) {
+      var sid = sOrder[j];
+      if (sid !== 'pistol' && baseSec[sid]) sec[sid] = Object.assign({}, baseSec[sid]);
+    }
     return {
-      rifle: Object.assign({}, DEFAULT_CFG.rifle, src.rifle || {}),
-      pistol: Object.assign({}, DEFAULT_CFG.pistol, src.pistol || {}),
+      rifle: prim.rifle,
+      pistol: sec.pistol,
+      primaries: prim,
+      secondaries: sec,
+      fireSlowFloor: (src.fireSlowFloor != null && isFinite(Number(src.fireSlowFloor))) ? Number(src.fireSlowFloor) : DEFAULT_CFG.fireSlowFloor,
       shop: Object.assign({}, DEFAULT_CFG.shop, src.shop || {}),
       bio: Object.assign({}, DEFAULT_CFG.bio, src.bio || {}),
     };
@@ -91,24 +135,67 @@
     return !!(G && G.bioMode && a && !a.alien && a._brawlUlt);
   }
 
+  function normalizePrimaryId(cfg, id) {
+    return (id && cfg.primaries[id]) ? id : 'rifle';
+  }
+
+  /* 当前主武器 id（R20：玩家与 AI 同字段 _primaryId；缺省回退基准步枪） */
+  function getPrimaryId(G, a) {
+    if (!a) return 'rifle';
+    if (isBioHero(G, a)) return 'rifle';
+    return normalizePrimaryId(getConfig(), a._primaryId);
+  }
+
+  function getSecondaryId(G, a) {
+    var id = (a && a._secondaryId) || 'pistol';
+    var cfg = getConfig();
+    return cfg.secondaries[id] ? id : 'pistol';
+  }
+
+  /* 当前手持武器 id（1 主武器 / 2 副武器） */
+  function getWeaponId(G, a) {
+    if (!a) return 'rifle';
+    return ((a._weaponSlot || 1) === 2) ? getSecondaryId(G, a) : getPrimaryId(G, a);
+  }
+
+  function getWeaponName(id) {
+    var cfg = getConfig();
+    if (cfg.primaries[id] && cfg.primaries[id].name) return cfg.primaries[id].name;
+    if (cfg.secondaries[id] && cfg.secondaries[id].name) return cfg.secondaries[id].name;
+    return id || '步枪';
+  }
+
+  /* 主武器完整规格（含英雄超级步枪覆写 / 生化伤害升级 / 护送伏击手换弹加速） */
   function getRifleSpec(G, a) {
     var cfg = getConfig();
     if (isBioHero(G, a)) {
       var B = (global.SKSanity && global.SKSanity.BIO) || {};
+      var heroBase = cfg.primaries.rifle;
       return {
         magMax: B.ultRifleMagMax || 30,
         dmg: B.ultRifleDmg || 40,
         reloadSec: B.ultRifleReloadSec || 1.5,
-        fireInterval: cfg.rifle.fireInterval,
+        fireInterval: heroBase.fireInterval,
         infiniteReserve: true,
+        weaponId: 'rifle',
+        name: heroBase.name || '突击步枪',
+        pelletCount: 1,
+        fireMoveSlow: 0,
+        fireSlowHoldSec: 0,
+        ammoPackGain: heroBase.ammoPackGain,
+        reserveStart: heroBase.reserveStart,
+        reserveMax: heroBase.reserveMax,
+        spreadRad: heroBase.spreadRad,
       };
     }
+    var id = getPrimaryId(G, a);
+    var sp = cfg.primaries[id] || cfg.primaries.rifle;
     var bioDmgBonus = 0;
     if (G && G.bioMode && a && !a.alien && a._bioUpg) {
       bioDmgBonus = (a._bioUpg.dmg | 0) * cfg.bio.upgDmg;
     }
     /* V4.3.1（仅 Map 2 护送）：伏击手换弹速度加快（SKSanity.MODES_EXT.escort.ambushReloadSec） */
-    var reloadSec = cfg.rifle.reloadSec;
+    var reloadSec = sp.reloadSec;
     if (G && G.extMode === 'escort' && a && a.alien) {
       var ec = (global.SKSanity && global.SKSanity.MODES_EXT && global.SKSanity.MODES_EXT.escort) || {};
       if (ec.ambushReloadSec != null && isFinite(ec.ambushReloadSec) && ec.ambushReloadSec > 0) {
@@ -116,18 +203,45 @@
       }
     }
     return {
-      magMax: cfg.rifle.magMax,
-      dmg: cfg.rifle.dmg + bioDmgBonus,
+      magMax: sp.magMax,
+      dmg: sp.dmg + bioDmgBonus,
       reloadSec: reloadSec,
-      fireInterval: cfg.rifle.fireInterval,
+      fireInterval: sp.fireInterval,
       infiniteReserve: false,
+      weaponId: id,
+      name: sp.name || id,
+      pelletCount: sp.pelletCount || 1,
+      fireMoveSlow: sp.fireMoveSlow != null ? sp.fireMoveSlow : 0,
+      fireSlowHoldSec: sp.fireSlowHoldSec != null ? sp.fireSlowHoldSec : 0,
+      ammoPackGain: sp.ammoPackGain != null ? sp.ammoPackGain : cfg.rifle.ammoPackGain,
+      reserveStart: sp.reserveStart != null ? sp.reserveStart : cfg.rifle.reserveStart,
+      reserveMax: sp.reserveMax != null ? sp.reserveMax : cfg.rifle.reserveMax,
+      spreadRad: sp.spreadRad != null ? sp.spreadRad : cfg.rifle.spreadRad,
     };
   }
 
-  /* 生化备弹上限 60（总弹 80 = 20 弹匣 + 60 备弹）；其余模式仍用 80 */
-  function getReserveMax(G) {
+  /* 生化备弹上限按主武器弹匣比例折算（基准 20 弹匣 ↔ 60 备弹）；非生化按该主武器 reserveMax */
+  function bioReserveMul(cfg, sp) {
+    var baseMag = Math.max(1, cfg.rifle.magMax || 20);
+    if (!sp || (sp.id || 'rifle') === 'rifle') return 1;
+    return Math.max(0.05, (sp.magMax || baseMag) / baseMag);
+  }
+
+  function getReserveMax(G, a) {
     var cfg = getConfig();
-    if (G && G.bioMode) return cfg.bio.reserveMax;
+    if (G && G.bioMode) {
+      if (a && !isBioHero(G, a)) {
+        var bsp = cfg.primaries[getPrimaryId(G, a)] || cfg.primaries.rifle;
+        if ((bsp.id || 'rifle') !== 'rifle') {
+          return Math.max(bsp.magMax, Math.round((cfg.bio.reserveMax || 60) * bioReserveMul(cfg, bsp)));
+        }
+      }
+      return cfg.bio.reserveMax;
+    }
+    if (a) {
+      var spec = getRifleSpec(G, a);
+      if (spec && spec.reserveMax != null) return spec.reserveMax;
+    }
     return cfg.rifle.reserveMax;
   }
 
@@ -179,35 +293,53 @@
     a.bullet = (slot === 2) ? Math.max(0, a._pistolAmmo | 0) : Math.max(0, a._rifleMag | 0);
   }
 
+  function ensureThrowBag(a) {
+    if (!a._throwBag || typeof a._throwBag !== 'object') {
+      a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
+    }
+    if (a._throwBag.tripmine == null) a._throwBag.tripmine = 0;
+    if (a._throwBag.wall == null) a._throwBag.wall = 0;
+    return a._throwBag;
+  }
+
   function initAgent(G, a, opts) {
     if (!a || !isRifleMode(G)) return false;
     var cfg = getConfig();
     var resetCredits = !!(opts && opts.resetCredits);
     var isBioHuman = !!(G.bioMode && !a.alien);
+    /* V4.4+ 战备背包：玩家取出战背包，AI 按 MERIT.aiArsenal 开关取模式权重池（关闭时保持步枪兼容） */
+    if (global.SKLoadout && typeof global.SKLoadout.applyToAgent === 'function') {
+      if (opts && opts.loadout) global.SKLoadout.applyToAgent(G, a, { bag: opts.loadout, bagIndex: opts.bagIndex, isPlayer: opts.isPlayer });
+      else global.SKLoadout.applyToAgent(G, a);
+    }
+    var spec = getRifleSpec(G, a);
+    var bsp = cfg.primaries[getPrimaryId(G, a)] || cfg.primaries.rifle;
+    var prof = getBallisticProfile(G, a);
     a._weaponSlot = 1;
     a._activeSlot = 1;
     if (isBioHuman) {
-      a._rifleMag = cfg.bio.magMax;
-      a._rifleReserve = cfg.bio.reserveStart;
+      a._rifleMag = bsp.magMax;
+      a._rifleReserve = Math.max(0, Math.round(cfg.bio.reserveStart * bioReserveMul(cfg, bsp)));
     } else {
-      a._rifleMag = cfg.rifle.magMax;
-      a._rifleReserve = cfg.rifle.reserveStart;
+      a._rifleMag = spec.magMax;
+      a._rifleReserve = spec.reserveStart != null ? spec.reserveStart : cfg.rifle.reserveStart;
     }
     a._rifleReloadT = 0;
-    a._rifleReloadDur = cfg.rifle.reloadSec;
-    a._pistolAmmo = cfg.pistol.startAmmo;
+    a._rifleReloadDur = spec.reloadSec;
+    a._pistolAmmo = cfg.pistol.magMax || cfg.pistol.startAmmo || 4;
     a._fireCD = 0;
-    a._scatter = cfg.rifle.defaultScatter;
+    a._scatter = prof.defaultScatter;
     a._scatterPunch = 0;
+    a.fireSlowTimer = 0;
     a._credits = resetCredits ? 0 : Math.max(0, Math.round(a._credits || 0));
     a._creditsEarned = resetCredits ? 0 : Math.max(0, Math.round(a._creditsEarned || 0));
     if (isBioHuman) {
-      /* 生化人类：开局三栏投掷物各 1 颗满装（玩家与 AI 同规则） */
-      a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
+      /* 生化人类：沿用现役三栏投掷物各 1 颗满装（生化商城 X/C/V 三升级键位保持兼容） */
+      a._throwBag = { grenade: 1, molotov: 1, smoke: 1, tripmine: 0, wall: 0 };
       a._nadeAmmo = 3;
       a._throwType = a._throwType || 'grenade';
-    } else if (!a._throwBag || typeof a._throwBag !== 'object') {
-      a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
+    } else {
+      ensureThrowBag(a);
     }
     if (G.bioMode && !a.alien && (!a._bioUpg || typeof a._bioUpg !== 'object')) {
       a._bioUpg = { dmg: 0, hp: 0, spd: 0 };
@@ -219,20 +351,54 @@
   function getBallisticProfile(G, a) {
     var cfg = getConfig();
     var slot = (a && a._weaponSlot === 2) ? 2 : 1;
-    var p = (slot === 2) ? cfg.pistol : cfg.rifle;
+    if (slot === 2) {
+      var sec = cfg.secondaries[getSecondaryId(G, a)] || cfg.secondaries.pistol || cfg.pistol;
+      return {
+        slot: 2,
+        isRifle: false,
+        weaponId: sec.id || 'pistol',
+        bulletSpeed: sec.bulletSpeed || 34,
+        halfDmgDist: sec.halfDmgDist || 7.5,
+        maxDist: sec.maxDist || 14.5,
+        minDmgRatio: (sec.minDmgRatio != null) ? sec.minDmgRatio : 0.5,
+        falloffBands: Array.isArray(sec.falloffBands) ? sec.falloffBands : null,
+        defaultScatter: (sec.defaultScatter != null) ? sec.defaultScatter : 0.008,
+        maxScatter: (sec.maxScatter != null) ? sec.maxScatter : 0.072,
+        scatterGrow: (sec.scatterGrow != null) ? sec.scatterGrow : 0.028,
+        scatterRecover: (sec.scatterRecover != null) ? sec.scatterRecover : 0.07,
+        moveScatterAdd: (sec.moveScatterAdd != null) ? sec.moveScatterAdd : 0.012,
+        spreadRad: (sec.spreadRad != null) ? sec.spreadRad : 0.03,
+        pelletCount: sec.pelletCount || 1,
+        adsSpreadMul: (sec.adsSpreadMul != null) ? sec.adsSpreadMul : 0.5,
+        adsMoveMul: (sec.adsMoveMul != null) ? sec.adsMoveMul : 0.78,
+        moveSpeedDelta: sec.moveSpeedDelta || 0,
+        fireMoveSlow: (sec.fireMoveSlow != null) ? sec.fireMoveSlow : 0.10,
+        fireSlowHoldSec: (sec.fireSlowHoldSec != null) ? sec.fireSlowHoldSec : 0.22,
+      };
+    }
+    var id = isBioHero(G, a) ? 'rifle' : getPrimaryId(G, a);
+    var p = (id === 'rifle' && isBioHero(G, a)) ? Object.assign({}, cfg.primaries.rifle) : (cfg.primaries[id] || cfg.primaries.rifle);
     return {
-      slot: slot,
-      isRifle: slot === 1,
-      bulletSpeed: p.bulletSpeed || (slot === 2 ? 34 : 42),
-      halfDmgDist: p.halfDmgDist || (slot === 2 ? 7.5 : 8.0),
-      maxDist: p.maxDist || (slot === 2 ? 14.5 : 20.0),
+      slot: 1,
+      isRifle: true,
+      weaponId: id,
+      bulletSpeed: p.bulletSpeed || 42,
+      halfDmgDist: p.halfDmgDist || 5.0,
+      maxDist: p.maxDist || 20.0,
       minDmgRatio: (p.minDmgRatio != null) ? p.minDmgRatio : 0.5,
       falloffBands: Array.isArray(p.falloffBands) ? p.falloffBands : null,
-      defaultScatter: (p.defaultScatter != null) ? p.defaultScatter : (slot === 2 ? 0.008 : 0.016),
-      maxScatter: (p.maxScatter != null) ? p.maxScatter : (slot === 2 ? 0.065 : 0.115),
-      scatterGrow: (p.scatterGrow != null) ? p.scatterGrow : (slot === 2 ? 0.026 : 0.022),
-      scatterRecover: (p.scatterRecover != null) ? p.scatterRecover : (slot === 2 ? 0.18 : 0.14),
-      moveScatterAdd: (p.moveScatterAdd != null) ? p.moveScatterAdd : (slot === 2 ? 0.012 : 0.022),
+      defaultScatter: (p.defaultScatter != null) ? p.defaultScatter : 0.016,
+      maxScatter: (p.maxScatter != null) ? p.maxScatter : 0.12,
+      scatterGrow: (p.scatterGrow != null) ? p.scatterGrow : 0.025,
+      scatterRecover: (p.scatterRecover != null) ? p.scatterRecover : 0.14,
+      moveScatterAdd: (p.moveScatterAdd != null) ? p.moveScatterAdd : 0.022,
+      spreadRad: (p.spreadRad != null) ? p.spreadRad : 0.045,
+      pelletCount: p.pelletCount || 1,
+      adsSpreadMul: (p.adsSpreadMul != null) ? p.adsSpreadMul : 0.5,
+      adsMoveMul: (p.adsMoveMul != null) ? p.adsMoveMul : 0.78,
+      moveSpeedDelta: p.moveSpeedDelta || 0,
+      fireMoveSlow: (p.fireMoveSlow != null) ? p.fireMoveSlow : 0.20,
+      fireSlowHoldSec: (p.fireSlowHoldSec != null) ? p.fireSlowHoldSec : 0.22,
     };
   }
 
@@ -243,6 +409,7 @@
     return !!a._movingNow;
   }
 
+  /* 动态散布：base + 移动附加，开镜（玩家 _ads 与 AI _aiAds 同权）统一乘武器 adsSpreadMul（R20） */
   function getCurrentScatter(G, a, movingOverride) {
     if (!a) return 0;
     var prof = getBallisticProfile(G, a);
@@ -250,26 +417,17 @@
     if (base < prof.defaultScatter) base = prof.defaultScatter;
     var moving = (movingOverride != null) ? !!movingOverride : isAgentMoving(a);
     var total = base + (moving ? prof.moveScatterAdd : 0);
-    /* AI 开镜（2026-12-31 试点）：按 SKSanity.AI_ADS.spreadMul（默认 0.5）削减当前散布；
-       不套用玩家 ADS 的 0.28 收束与 clamp，增长/后坐折扣也仅限玩家（见 consumeShot） */
-    if (a._aiAds) {
-      var aiMul = (global.SKSanity && global.SKSanity.AI_ADS && global.SKSanity.AI_ADS.spreadMul != null)
-        ? Number(global.SKSanity.AI_ADS.spreadMul) : 0.5;
-      if (!(aiMul > 0 && aiMul <= 1)) aiMul = 0.5;
-      var aiTotal = total * aiMul;
-      return Math.min(prof.maxScatter * aiMul, Math.max(prof.defaultScatter * aiMul, aiTotal));
-    }
-    if (a._ads) {
-      total *= 0.28;
-      return Math.min(prof.maxScatter * 0.35, Math.max(prof.defaultScatter * 0.25, total));
+    var adsMul = (prof.adsSpreadMul > 0 && prof.adsSpreadMul <= 1) ? prof.adsSpreadMul : 0.5;
+    if (a._aiAds || a._ads) {
+      var v = total * adsMul;
+      return Math.min(prof.maxScatter * adsMul, Math.max(prof.defaultScatter * adsMul, v));
     }
     return Math.min(prof.maxScatter + prof.moveScatterAdd, Math.max(prof.defaultScatter, total));
   }
 
   /* 伤害距离衰减：
-     - 传入 falloffBands（分段表 [{upTo, ratio}]，如步枪 ≤8 米×1.0 / ≤14 米×0.8 / >14 米×0.5）时按所在段直接取倍率；
-     - 未传时沿用旧线性衰减（halfDmgDist → maxDist 线性降到 minDmgRatio，手枪走此路）。
-     返回 { dmg, ratio, band }；band：'full' 满伤 / 'half' 中间衰减 / 'over' 最低档或超距。 */
+     - 传入 falloffBands 时按分段表直接取倍率；未传时走线性衰减（手枪/左轮等）。
+     返回 { dmg, ratio, band }；band：'full' / 'half' / 'over'。 */
   function evalDamageFalloff(baseDmg, traveled, halfDmgDist, maxDist, minDmgRatio, falloffBands) {
     var d = Math.max(0, Number(baseDmg) || 0);
     if (d <= 0) return { dmg: 0, ratio: 1, band: 'full' };
@@ -344,10 +502,18 @@
     }
     if ((a._fireCD || 0) > 0) {
       a._fireCD = Math.max(0, a._fireCD - d);
-      /* 浮点残差（如 0.125-10×0.0125 ≈ 1.7e-17）归零，避免卡掉下一发节拍 */
       if (a._fireCD < 1e-6) a._fireCD = 0;
     }
-    /* 动态散布随时间回缩至 defaultScatter（借鉴 Duckov ItemAgent_Gun.ScatterRecover） */
+    /* V4.4+ 开火减速滞留计时器（玩家与 AI 同一路径）：>0 时移速 ×(1 - fireMoveSlow) */
+    if ((a.fireSlowTimer || 0) > 0) {
+      a.fireSlowTimer = Math.max(0, a.fireSlowTimer - d);
+      if (a.fireSlowTimer < 1e-6) a.fireSlowTimer = 0;
+    }
+    /* 绊雷 90% 减速等道具减速效果统一衰减（与 SKGadgets.getSlowFactor 配套） */
+    if (global.SKGadgets && typeof global.SKGadgets.tickAgentEffects === 'function') {
+      global.SKGadgets.tickAgentEffects(a, d);
+    }
+    /* 动态散布随时间回缩至 defaultScatter */
     var profS = getBallisticProfile(G, a);
     if (a._scatter == null) {
       a._scatter = profS.defaultScatter;
@@ -424,30 +590,41 @@
       a._rifleMag = mag - 1;
       a._fireCD = heroSpec.fireInterval;
       var rProf = getBallisticProfile(G, a);
-      var rSpread = getCurrentScatter(G, a);
+      var rSpreadNow = getCurrentScatter(G, a);
       var rAdsPlayer = !!a._ads && !a._aiAds;
       var rGrowMul = rAdsPlayer ? 0.55 : 1.0;
       a._scatter = Math.min(rProf.maxScatter, Math.max(rProf.defaultScatter, (a._scatter != null ? a._scatter : rProf.defaultScatter)) + rProf.scatterGrow * rGrowMul);
       a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (rAdsPlayer ? 0.33 : 0.55));
+      /* 开火减速滞留计时：每次开火刷新，全自动无缝维持（英雄超级步枪不减速） */
+      var slowHold = heroSpec.infiniteReserve ? 0 : (rProf.fireSlowHoldSec || 0);
+      a.fireSlowTimer = Math.max(a.fireSlowTimer || 0, slowHold);
       var autoReload = false;
       if (a._rifleMag <= 0 && (heroSpec.infiniteReserve || (a._rifleReserve | 0) > 0)) {
         autoReload = startReload(G, a);
       }
       if (heroSpec.infiniteReserve) a._rifleReserve = 9999;
       syncLegacyAmmo(G, a);
+      var pellets = Math.max(1, rProf.pelletCount | 0);
       return {
         ok: true,
         slot: 1,
         isRifle: true,
         isSuperRifle: heroSpec.infiniteReserve,
+        weaponId: rProf.weaponId,
+        weaponName: heroSpec.name,
+        pelletCount: pellets,
+        pelletFan: rProf.spreadRad,      /* 霰弹扇面半角（每颗弹丸沿 ±pelletFan 均匀分布） */
+        pelletJitter: rSpreadNow,        /* 单颗弹丸附加随机抖动（动态散布） */
         dmg: heroSpec.dmg,
         interval: heroSpec.fireInterval,
-        spreadRad: rSpread,
+        spreadRad: rSpreadNow,
         bulletSpeed: rProf.bulletSpeed,
         halfDmgDist: rProf.halfDmgDist,
         maxDist: rProf.maxDist,
         minDmgRatio: rProf.minDmgRatio,
         falloffBands: rProf.falloffBands,
+        fireMoveSlow: rProf.fireMoveSlow,
+        fireSlowHoldSec: rProf.fireSlowHoldSec,
         magLeft: a._rifleMag,
         reserveLeft: a._rifleReserve | 0,
         autoReload: autoReload,
@@ -465,11 +642,16 @@
       var pGrowMul = pAdsPlayer ? 0.55 : 1.0;
       a._scatter = Math.min(pProf.maxScatter, Math.max(pProf.defaultScatter, (a._scatter != null ? a._scatter : pProf.defaultScatter)) + pProf.scatterGrow * pGrowMul);
       a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (pAdsPlayer ? 0.42 : 0.72));
+      a.fireSlowTimer = Math.max(a.fireSlowTimer || 0, pProf.fireSlowHoldSec || 0);
       syncLegacyAmmo(G, a);
       return {
         ok: true,
         slot: 2,
         isRifle: false,
+        weaponId: pProf.weaponId,
+        pelletCount: 1,
+        pelletFan: 0,
+        pelletJitter: 0,
         dmg: cfg.pistol.dmg,
         interval: cfg.pistol.fireInterval,
         spreadRad: pSpread,
@@ -478,9 +660,27 @@
         maxDist: pProf.maxDist,
         minDmgRatio: pProf.minDmgRatio,
         falloffBands: pProf.falloffBands,
+        fireMoveSlow: pProf.fireMoveSlow,
+        fireSlowHoldSec: pProf.fireSlowHoldSec,
         pistolLeft: a._pistolAmmo,
       };
     }
+  }
+
+  /* V4.4+ 移速统一修正（game.js moveSpeed 末尾唯一入口，玩家与 AI 同源）：
+     持枪 base+moveSpeedDelta → 开镜 ×adsMoveMul → 开火滞留 ×(1-fireMoveSlow) → 不低于基础移速 × fireSlowFloor */
+  function applyMoveModifiers(G, a, sp) {
+    if (!a || !(sp > 0) || !isRifleMode(G)) return sp;
+    var cfg = getConfig();
+    var prof = getBallisticProfile(G, a);
+    var base = sp;
+    var out = sp + (Number(prof.moveSpeedDelta) || 0);
+    if (out < base * 0.35) out = base * 0.35;
+    if (a._ads) out *= (prof.adsMoveMul > 0 ? prof.adsMoveMul : 0.78);
+    if ((a.fireSlowTimer || 0) > 0) out *= (1 - (Number(prof.fireMoveSlow) || 0));
+    var floor = base * (cfg.fireSlowFloor > 0 ? cfg.fireSlowFloor : 0.35);
+    if (out < floor) out = floor;
+    return Math.max(0, out);
   }
 
   function pickupAmmoPack(G, a) {
@@ -491,9 +691,10 @@
       return 0;
     }
     var cfg = getConfig();
-    var rMax = getReserveMax(G);
+    var spec = getRifleSpec(G, a);
+    var rMax = getReserveMax(G, a);
     var rBefore = Math.max(0, a._rifleReserve | 0);
-    var rAfter = Math.min(rMax, rBefore + cfg.rifle.ammoPackGain);
+    var rAfter = Math.min(rMax, rBefore + (spec.ammoPackGain || cfg.rifle.ammoPackGain));
     a._rifleReserve = rAfter;
     var gained = rAfter - rBefore;
 
@@ -533,22 +734,24 @@
       return { ok: false, reason: 'invalid', gained: 0, credits: curCredits };
     }
     var cfg = getConfig();
-    var rMax = getReserveMax(G);
+    var spec = getRifleSpec(G, a);
+    var mMax = spec.magMax || cfg.rifle.magMax;
+    var rMax = getReserveMax(G, a);
     var cost = cfg.shop.ammoCost;
     if (curCredits < cost) {
       return { ok: false, reason: 'no_credits', gained: 0, credits: curCredits };
     }
     var rBefore = Math.max(0, a._rifleReserve | 0);
     var mBefore = Math.max(0, a._rifleMag | 0);
-    if (rBefore >= rMax && mBefore >= cfg.rifle.magMax) {
+    if (rBefore >= rMax && mBefore >= mMax) {
       return { ok: false, reason: 'full', gained: 0, credits: curCredits };
     }
-    var gainWant = cfg.shop.ammoGain;
+    var gainWant = spec.ammoPackGain || cfg.shop.ammoGain;
     var rAfter = Math.min(rMax, rBefore + gainWant);
     var gained = rAfter - rBefore;
     a._rifleReserve = rAfter;
-    if (gained < gainWant && mBefore < cfg.rifle.magMax) {
-      var mAfter = Math.min(cfg.rifle.magMax, mBefore + (gainWant - gained));
+    if (gained < gainWant && mBefore < mMax) {
+      var mAfter = Math.min(mMax, mBefore + (gainWant - gained));
       gained += (mAfter - mBefore);
       a._rifleMag = mAfter;
     }
@@ -560,48 +763,57 @@
     return { ok: true, gained: gained, credits: a._credits };
   }
 
+  /* 背包槽位别名解析：'lethal' → agent._lethalId（手雷/燃烧瓶/绊雷）；'tactical' → agent._tacticalId（烟雾弹/凝墙） */
+  function resolveThrowType(a, type) {
+    if (type === 'lethal') return (a && a._lethalId) || 'grenade';
+    if (type === 'tactical') return (a && a._tacticalId) || 'smoke';
+    return type;
+  }
+
   function buyThrowable(G, a, type) {
     var curCredits = a ? Math.max(0, Math.round(a._credits || 0)) : 0;
-    if (!VALID_THROWS[type]) {
+    var resolved = resolveThrowType(a, type);
+    if (!VALID_THROWS[resolved]) {
       return { ok: false, reason: 'bad_type', type: type, credits: curCredits };
     }
+    if (isPendingItem(resolved)) {
+      return { ok: false, reason: 'pending', type: resolved, credits: curCredits };
+    }
     if (a && isRifleMode(G) && !isShopEnabled(G)) {
-      return { ok: false, reason: 'shop_disabled', type: type, credits: curCredits };
+      return { ok: false, reason: 'shop_disabled', type: resolved, credits: curCredits };
     }
     if (!a || !isShopEnabled(G) || !isAgentShopAllowed(G, a) || !a.alive || a.downed || a.detained) {
-      return { ok: false, reason: 'invalid', type: type, credits: curCredits };
+      return { ok: false, reason: 'invalid', type: resolved, credits: curCredits };
     }
     var cfg = getConfig();
     var cost = cfg.shop.throwCost;
     if (curCredits < cost) {
-      return { ok: false, reason: 'no_credits', type: type, credits: curCredits };
+      return { ok: false, reason: 'no_credits', type: resolved, credits: curCredits };
     }
-    if (!a._throwBag || typeof a._throwBag !== 'object') {
-      a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
-    }
-    if ((a._throwBag[type] | 0) >= 2 && (a._nadeAmmo | 0) >= 2 && a._throwType === type) {
-      return { ok: false, reason: 'full', type: type, credits: curCredits };
+    var bag = ensureThrowBag(a);
+    if ((bag[resolved] | 0) >= 2 && (a._nadeAmmo | 0) >= 2 && a._throwType === resolved) {
+      return { ok: false, reason: 'full', type: resolved, credits: curCredits };
     }
     a._credits = curCredits - cost;
-    a._throwBag[type] = Math.min(2, (a._throwBag[type] | 0) + 1);
-    a._throwType = type;
+    bag[resolved] = Math.min(2, (bag[resolved] | 0) + 1);
+    a._throwType = resolved;
     a._nadeAmmo = Math.min(2, (a._nadeAmmo | 0) + 1);
     return {
       ok: true,
-      type: type,
-      name: THROW_NAMES[type] || type,
+      type: resolved,
+      slot: type === 'lethal' || type === 'tactical' ? type : undefined,
+      name: THROW_NAMES[resolved] || resolved,
       credits: a._credits,
-      bagCount: a._throwBag[type],
+      bagCount: bag[resolved],
       nadeAmmo: a._nadeAmmo,
     };
   }
 
-  /* 生化人类：弹药箱拾取回满（步枪 20+60、手枪 4、三栏投掷物各 1） */
+  /* 生化人类：弹药箱拾取回满（主武器弹匣 + 备弹、手枪、三栏投掷物各 1） */
   function refillBioHuman(G, a) {
     if (!a || !isRifleMode(G) || !G.bioMode || a.alien) return { ammo: 0, throws: 0 };
     var cfg = getConfig();
     if (isBioHero(G, a)) {
-      /* 英雄：超级步枪保持无限备弹、弹匣回满 */
       var heroB = (global.SKSanity && global.SKSanity.BIO) || {};
       a._rifleMag = heroB.ultRifleMagMax || 30;
       a._rifleReserve = 9999;
@@ -609,12 +821,15 @@
       syncLegacyAmmo(G, a);
       return { ammo: 0, throws: 0 };
     }
+    var bsp = cfg.primaries[getPrimaryId(G, a)] || cfg.primaries.rifle;
+    var bMag = bsp.magMax;
+    var bRes = Math.max(0, Math.round(cfg.bio.reserveMax * bioReserveMul(cfg, bsp)));
     var mBefore = a._rifleMag | 0, rBefore = a._rifleReserve | 0, pBefore = a._pistolAmmo | 0;
-    a._rifleMag = cfg.bio.magMax;
-    a._rifleReserve = cfg.bio.reserveMax;
+    a._rifleMag = bMag;
+    a._rifleReserve = bRes;
     a._pistolAmmo = cfg.pistol.magMax;
     a._rifleReloadT = 0;
-    var bag = a._throwBag || (a._throwBag = { grenade: 0, molotov: 0, smoke: 0 });
+    var bag = ensureThrowBag(a);
     var throwsGained = 0;
     ['grenade', 'molotov', 'smoke'].forEach(function (k) {
       var had = bag[k] | 0;
@@ -624,7 +839,7 @@
     a._nadeAmmo = 3;
     a._throwType = a._throwType || 'grenade';
     syncLegacyAmmo(G, a);
-    return { ammo: (cfg.bio.magMax - mBefore) + (cfg.bio.reserveMax - rBefore) + (cfg.pistol.magMax - pBefore), throws: throwsGained };
+    return { ammo: (bMag - mBefore) + (bRes - rBefore) + (cfg.pistol.magMax - pBefore), throws: throwsGained };
   }
 
   /* 生化补给包（Z）：50 分 = 备弹 +20（不足 20 溢出到弹匣）+ 三栏投掷物补满各 1 颗 */
@@ -634,21 +849,24 @@
       return { ok: false, reason: 'invalid', gained: 0, credits: curCredits };
     }
     var cfg = getConfig();
+    var bsp = cfg.primaries[getPrimaryId(G, a)] || cfg.primaries.rifle;
+    var bMagMax = bsp.magMax;
+    var rMax = Math.max(0, Math.round(cfg.bio.reserveMax * bioReserveMul(cfg, bsp)));
     var cost = cfg.bio.bundleCost;
     if (curCredits < cost) return { ok: false, reason: 'no_credits', gained: 0, credits: curCredits };
     var mBefore = a._rifleMag | 0, rBefore = a._rifleReserve | 0;
-    var bag = a._throwBag || (a._throwBag = { grenade: 0, molotov: 0, smoke: 0 });
+    var bag = ensureThrowBag(a);
     var throwMissing = 0;
     ['grenade', 'molotov', 'smoke'].forEach(function (k) { if ((bag[k] | 0) < 1) throwMissing += (1 - (bag[k] | 0)); });
-    if (rBefore >= cfg.bio.reserveMax && mBefore >= cfg.bio.magMax && throwMissing <= 0) {
+    if (rBefore >= rMax && mBefore >= bMagMax && throwMissing <= 0) {
       return { ok: false, reason: 'full', gained: 0, credits: curCredits };
     }
     var want = cfg.bio.bundleAmmo;
-    var rAfter = Math.min(cfg.bio.reserveMax, rBefore + want);
+    var rAfter = Math.min(rMax, rBefore + want);
     var gained = rAfter - rBefore;
     a._rifleReserve = rAfter;
-    if (gained < want && mBefore < cfg.bio.magMax) {
-      var mAfter = Math.min(cfg.bio.magMax, mBefore + (want - gained));
+    if (gained < want && mBefore < bMagMax) {
+      var mAfter = Math.min(bMagMax, mBefore + (want - gained));
       gained += (mAfter - mBefore);
       a._rifleMag = mAfter;
     }
@@ -691,8 +909,13 @@
   global.SKWeaponEcon = {
     CFG: DEFAULT_CFG,
     THROW_NAMES: THROW_NAMES,
+    isPendingItem: isPendingItem,
     getConfig: getConfig,
     isBioHero: isBioHero,
+    getPrimaryId: getPrimaryId,
+    getSecondaryId: getSecondaryId,
+    getWeaponId: getWeaponId,
+    getWeaponName: getWeaponName,
     getRifleSpec: getRifleSpec,
     getReserveMax: getReserveMax,
     isAgentShopAllowed: isAgentShopAllowed,
@@ -704,6 +927,8 @@
     getBallisticProfile: getBallisticProfile,
     getCurrentScatter: getCurrentScatter,
     evalDamageFalloff: evalDamageFalloff,
+    applyMoveModifiers: applyMoveModifiers,
+    resolveThrowType: resolveThrowType,
     isRifleMode: isRifleMode,
     isShopEnabled: isShopEnabled,
     initAgent: initAgent,

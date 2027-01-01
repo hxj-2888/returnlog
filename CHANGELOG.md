@@ -1,7 +1,107 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.3.4**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.7**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.7 · V4.4+ 正式收口：五主武器 / 战备演习仓 / 背包制道具 / 文案对齐与稳定性修复] — 2027-01-01
+
+- **依据**：用户要求「把该项目上传 GitHub 并升版本号为 v4.7」；本版将 2027-01-01 同日五批 V4.4+ 改动（前置真源 / 演习仓与靶场 / 美术与开火精灵 / 演习仓改版 / 人机卡死修复 / 文案与物品对齐）正式收口为 `返航录V4.7`，版本真源三处同步。
+- **版本变更**：`js/config/version.js#SKConfig.version` → `返航录V4.7`（build `2027-01-01`）；`package.json` `version: 4.7.0` / `gameVersion: 返航录V4.7`；`CHANGELOG.md` 版本口径同步；`index.html` 标题 / meta / data-version、`README.md`、`AGENTS.md`、`js/main.js` 兜底串同步。
+- **本版内容**：V4.4+ 五主武器（突击步枪 / 冲锋枪 / 双管霰弹枪 / 轻机枪 / 连狙）+ 沙鹰现役 / 左轮草案、5 套 4 槽战备背包与功勋解锁、战备演习仓与实弹靶场、开火精灵分型 / 抛壳 / 后坐、击杀播报武器识别、凝墙 / 绊雷引擎（`status:'pending'`，局内暂未开放）、HUD 动态名称与商店键位（Z / X / C）、文案与物品描述全量对齐、人机卡死修复。
+- **读数变化**（2027-01-01）：`node tests/weapon-systems-check.cjs` → 71 PASS / 0 FAIL；`node tests/check-t3.cjs` → C8 版本真源三处一致（返航录V4.7）；`node tests/smoke-modes.cjs --games 1 --sec 20` → PASS 46 / FAIL 0；`node tests/ui-e2e-audit.cjs --skip-plate-check` → 83 / 0；`node tools/asset-guard.cjs` → PASS。
+- **下一批立项依据**：见上批（凝墙 / 绊雷局内接入、AI 武器池放开、文案一致性断言）。
+
+## [返航录V4.3.4 · V4.4+ 第五批：文案与实际物品描述全量对齐（待接入道具收口 / HUD 动态名称 / 数值与命名统一）] — 2027-01-01
+
+- **依据**：用户要求「定位文案与实际物品描述不符的所有问题」并「全面修复」；不升版本号，续接同日四批。
+- **本批改动**：
+  1. **凝墙 / 绊雷收口为「引擎就绪 · 局内暂未开放」**：`js/ai/sanity.js` 给 `ITEM_SLOTS.tacticals.wall` / `ITEM_SLOTS.lethals.tripmine` 增 `status:'pending'`；`js/engine/loadout.js` 增 `isPendingItem`，`setBagField` 返回 `{ok:false,reason:'pending'}`、`normalize` 回落默认值；`js/engine/weapon-economy.js` 增 `isPendingItem` 并导出，`buyThrowable` 对 pending 返回 `reason:'pending'` 且不扣分；`js/ui/armory.js` 对 pending 道具显示「局内暂未开放 · 引擎已就绪 / 待接入」，点击仅提示不可装配；`js/game.js#tickBullets` 修正 `G.gadgetState` → `G._gadgetState || G.gadgetState`。
+  2. **HUD / 商店按钮动态化（`js/view/hud.js`）**：槽位 1/2 按 `SKWeaponEcon.getPrimaryId / getSecondaryId` 读取 `shortName` 与 `SKWeaponArt.getSlot(id).icon`（装备冲锋枪 / 霰弹 / 轻机枪 / 连狙后不再写死「步枪 / 手枪」）；非生化商店按钮改为 `[Z]+10弹`、`[X]当前伤害道具`、`[C]当前战术道具`（名称经 `resolveThrowType` + `THROW_NAMES` 解析），隐藏原 `[V]烟` 按钮（V 在非生化模式为取消投掷）；`js/ui/templates.js` 静态按钮同步为 `lethal / tactical / cancel`。
+  3. **武器 / 道具文案与真源对齐（`js/ui/armory.js`）**：沙鹰改「满伤 7.5m / 最大 14.5m（末段 50%）」；连狙改「16m 内爆头 ×2 可一枪倒」并新增通用爆头 ×2 机制条；双管霰弹改「3.5m 外开始衰减，6.5m 后 ×0.333」；凝墙改「成型前受击半伤（步枪 26 发）；成型后近距离 13 发、5–10m 17 发；手雷中心 ×2 两颗中心雷可拆」；`gadgetStats('wall')` 改读真源宽/厚；道具舞台新增「槽位用途：局内按 X / C 商店兑换当前道具，初始携带按模式规则」。
+  4. **首页 / 护送 / 生化文案（`js/ui/home.js`、`js/modes/*.js`）**：热点删除过期「枪伤 34 / 每 4 秒回充 1 发」；生化英雄「减速手雷」改「击退手雷」；护送手雷改为「50% 减速 2 秒（击退仅对护卫生效，博士免疫击退）」；护送横幅 / 首页「步枪/手枪」改「主武器/副武器」；`control.js` 键位 tip 与兑换提示改「[1]主武器 [2]副武器」「可按 X / C 花 50 积分兑换」；`js/modes/brawl-bio.js` 烟雾展开后熄灭覆盖范围内燃烧瓶火圈（烟灭火补全至生化）。
+  5. **命名统一**：燃烧弹 → 燃烧瓶（`sanity.js` `THROWABLES.molotov`、`weapon-economy.js` `THROW_NAMES`、`throwables.js`、`hud.js`、`home.js`、`control.js`、`demolition.js`、`expedition.js`、`lobby-walk.js`、`render.js` 播报与 `templates.js`）；`demolition.js` 「破片手雷」→「手雷」；击杀播报霰弹枪简称改「双管霰弹」；`secondaries.pistol/revolver` 增 `shortName`。
+  6. **杂项修复**：`loadout.itemLabel(id)` 改为按 id 精确取记录（原实现永远返回第一个道具）；`expedition.js` 遗物「战术扩容弹鼓」改「主武器弹匣 +10、备弹 +30（上限 80），手枪弹匣上限 +2 并补满，伤害 +8%」、「战术投掷腰带」改「各 +1 枚」；`README.md` 键位拆「推理模式 / 枪战模式」并补 V4.4+ 战备演习仓说明、修正护送击退口径；`docs/WEAPON-SYSTEMS-V44.md` 同步 pending 口径与 71 项断言；`index.html` 16 个改动脚本版本串升 `20270101d`。
+  7. **门禁更新**：`tests/weapon-systems-check.cjs` 将 X/C 购买断言改为燃烧瓶 / 烟雾弹，并新增「绊雷/凝墙待接入不可选」断言（70 → 71 项）。
+- **读数变化**（2027-01-01 · Node 自检 / 无头探针 / 门禁）：
+  - `node tests/weapon-systems-check.cjs` → **71 PASS / 0 FAIL**；全部改动 JS `node --check` 0 错误。
+  - 无头探针（Edge headless，`file://?test`）：`setBagField('lethal','tripmine') / ('tactical','wall')` → `pending / pending`；`itemLabel` 输出 `手雷 / 燃烧瓶 / 绊雷 / 凝墙`；`THROWABLES.molotov.name = 燃烧瓶`；演习仓点击绊雷提示「「绊雷」局内暂未开放（引擎已就绪），暂不可装配」，出战背包保持 `grenade / smoke`；`pageerror []`。
+  - `node tests/smoke-modes.cjs --games 1 --sec 20` → PASS 46 / FAIL 0；`node tests/ui-e2e-audit.cjs --skip-plate-check` → 83 通过 / 0 失败；`node tests/check-t3.cjs` → PASS 8 / WARN 4（存量）/ FAIL 0；`node tools/asset-guard.cjs` → PASS。
+- **下一批立项依据**：① 将 `SKGadgets.deploy / tick / draw / grenadeBlast` 真正接入 `control / demolition / brawl-bio / escort` 的投掷与渲染链路（键位 3 = `_lethalId`、4 = `_tacticalId`），完成后移除 `wall / tripmine` 的 `status:'pending'` 并放开装配 / 兑换；② 若确认保留旧三栏投掷，可把 `LOADOUT.slots` 的 3/4 槽语义在 UI 上进一步简化为「商店兑换槽」；③ 可在 `tests/` 增补文案一致性断言（`ROLE_TIPS` 数字 ↔ `WEAPON_ECON`，HUD 槽位标签 ↔ `_primaryId`），防止再次漂移。
+
+## [返航录V4.3.4 · V4.4+ 第四批：人机偶现卡死修复（贴墙净空吸附错位 / 卡死计时被清零 / 直连兜底穿墙）] — 2027-01-01
+
+- **依据**：用户反馈「人机偶现卡死在角落 / 特定角度直接卡死在原地，一直往前面走但走不动也不改变寻路」；不升版本号，续接同日三批。
+- **根因定位**（`js/game.js` · `js/ai/bot-base.js`）：
+  1. **A* 起点被吸附到薄掩体另一侧**：角色碰撞半径 0.30m，而 `SKGeo.astar` 用 `nearestFree(起点, CORR_NAV_PAD=0.34)` 吸附起点。角色被滑墙推到「可站（0.30）但不足寻路净空（0.34）」的贴墙带时（探针样本如 map2 `66.62,30.51`：`canStand .30=true / .34=false`，掩体 `transit_platecart` 边缘），吸附点会落到 0.4m 格心（`66.6,30.2`），与角色之间被掩体边隔断 → A* 返回的首航点永远走不到，每帧朝它推进 0 位移；重寻路又从同一位置吸附到同一格心 → 路径完全不变。
+  2. **卡死计时被每帧清零**：`walkTo` 入口无条件 `a._stuckT=0`，夜战 AI 每帧调用 `walkTo`（即便命中目标滞后合并提前 return 也已清零）→ `stepMove` 的 0.7 秒卡死兜底从未触发。
+  3. **旧兜底无脱困方向**：`stepMove` 卡死分支只做「非法位置拉回 + 对原终点重跑 A*」；位置本来就合法（`moveOk=true`），A* 结果与上一条相同，形成永久冻结（`a.moving=true` 且 path 非空，表现即「一直往前走却原地不动」）。
+  4. **bot-base 直连兜底穿墙**：`pathTo` 在 A* 失败时无条件写 `a.path=[[tx,ty]]`（不校验直线可走），控制模式 AI 会直线顶墙/掩体，在斜角处被 `resolveMove` 回滚到原位，同样形成原地卡死。
+- **本批改动**：
+  1. `js/game.js#stepMove` 新增 `_walkLineOk`（按移动半径每 0.06m 采样可站 + 不跨门）与 `_unstickEscape`（12 向 × 半径 0.16/0.28/0.42/0.58m 采样「直线可达且满足寻路净空 0.34」的脱困点，优先离目标更近者）；卡死 0.7s 后 AI 先置 `a.path=[[脱困点]].concat(新 A*)`（首段不直达则只走脱困点由 AI 下一拍重算），并清 `_failX/_failY`、`_pathCD=0.35`；玩家保留旧兜底。`_stuckT / _unstickN` 仅在真实位移或空路径时归零。
+  2. `js/game.js#walkTo` 删除入口 `a._stuckT=0`：卡死计时改由 stepMove 按「是否真的产生位移（≥0.004m/帧）」维护，重寻路频率不再影响脱困判定。
+  3. `js/ai/bot-base.js#pathTo` 新增 `_directLineOk` / `_fallbackPath`：A* 失败的直连兜底必须全程按角色半径可站；否则取朝目标 1.2m 内最近可站可达中继点，仍无解则置空等待下次重寻路（不再顶墙）；走廊开口侧中继也校验第二段。
+  4. 新增回归探针 `tests/ai-stuck-check.cjs`（`npm run check:ai-stuck`）：固定种子取「贴墙夹缝起点（一半强制 0.30 可站 / 0.34 不可站）+ 普通起点 → 随机终点」，用游戏内 astar 生成路径并逐步驱动 `walkAgent`，断言无「路径非空且连续 ≥26 步（1.3s）零位移」。
+  5. `index.html` 中 `js/game.js`、`js/ai/bot-base.js` 版本串升 `20270101c`；`package.json` 增 `check:ai-stuck`。
+- **读数变化**（2027-01-01 · Edge 无头 `file://?test`，map2）：
+  - 随机贴墙压力（每轮 ~297 组，起点为 `canStand(0.30)` 任意点含贴墙带，astar 路径 + `stepMove`）：修复前 3 轮共 **9 例卡死**（ROUND0 2 / ROUND1 3 / ROUND2 4；样本 `(66.62,30.51)`、`(68.6,19.8)`、`(16.7,20.6)` 等，均满足 `canStand .30=true / .34=false`）；修复后 3 轮共 **0 例**（295+297+298 组，可达率 266→279 / 273 / 279）。
+  - 固定种子回归 `npm run check:ai-stuck`：`map=map2 trials=128 wedgeStarts=61 noPath=10 stuck=0 pageerrors=0`，耗时 6.4s，结果 PASS。
+  - 实局采样（每 0.3s 记录全员位置，`moving=true && path非空` 且连续 ≥2.0s 位移 <0.02 判卡死）：control 模式 45s → 0 例；切 classic 模式（`setMode('classic')+newGame`，夜战 AI 链路）32s → 0 例；均 0 pageerror。
+  - 门禁：`node --check js/game.js js/ai/bot-base.js tests/ai-stuck-check.cjs` 通过；`node tests/weapon-systems-check.cjs` 70 PASS / 0 FAIL；`node tests/check-t3.cjs` PASS 8 / WARN 4（存量）/ FAIL 0；`node tests/smoke-modes.cjs --games 1 --sec 20` PASS 46 / FAIL 0；`node tests/ui-e2e-audit.cjs --skip-plate-check` 83 / 0；`node tools/asset-guard.cjs` PASS。
+- **下一批立项依据**：① `_unstickEscape` 目前每 0.7s 才触发一次，可把阈值降到 0.45s 或在 `pathClear` 首次段校验失败时提前触发（需先观测对正常走位的影响）；② `SKGeo.astar` 的起点/终点吸附可改为优先「同连通域最近点」（而非单纯最近格心），从源头减少吸附跨掩体；③ 可在 `tests/ai-stuck-check.cjs` 增补 control/brawl 实局 30s 守护采样（当前实局采样为本次手工探针，未入库）。
+
+## [返航录V4.3.4 · V4.4+ 第三批：战备演习仓反 AI 味改版（低饱和工业风 / 双视图闭环 / 靶场全宽遥测 HUD）] — 2027-01-01
+
+- **依据**：`Fps Armory Ui Design Skill.md`（商业级 FPS 战备/军械库/实弹靶场设计规范与反 AI 味视觉铁律）；不升版本号，续接同日两批。
+- **本批改动**（`js/ui/armory.js` 重写 702 行 · `css/armory.css` 重写 238 行 · `js/ui/armory-range.js` · `js/data/weapon-art.js#preview`）：
+  1. **视觉令牌全面低饱和中性化**：主底 `#0D0E10` / 面板 `#151719` / 交互块 `#1D2024`（Hover `#25292E`）/ 细线 `rgba(255,255,255,.08)`（激活 .28）；文字 `#EAE8E3 / #8F9296 / #55585E`；全屏仅保留 1 种低饱和战术沙 `#B8A88A` 作选中细线与主 CTA（占比 <5%）；对比差值 `#6B9E78`（增）/ `#B35C5C`（减）；0–2px 直角、无发光 `box-shadow`、无彩色胶囊 Pill、无深蓝 SaaS 底。
+  2. **顶层导航合并为 2 个视图**：仅保留「01 战备背包」与「02 实弹靶场」，原「军械库 / 战备背包」双页合并为单页闭环；删除「模拟胜场结算」调试按钮、底部资源路径 / `localStorage` 说明条、站位锚点开关与契约行（资源路径、像素、锚点坐标全部移出界面）。
+  3. **战备背包信息架构（对标 COD / 三角洲行动 / Valorant / CS2）**：预设背包轨 01–05（底边 2px 选中线 + 出战标记）→ 中央主舞台（透明枪图居中，无网格/水印/四角/KPI 角标，仅中性白顶光 ≤6% 与地面投影）→ 5 条 3px 宏观性能细条（单发火力 / 射速 / 弹匣 / 射程 / 机动；底槽 `#23262B`、主条 `#D4D8DD`，悬停候选时原位叠加绿/红差值段与差值数字）→ 底部 4 槽位配装卡（`[1] 主武器` / `[2] 副武器` / `[3] 伤害道具` / `[4] 战术道具`，含缩略图与一行核心参数）→ 右侧候选抽屉（`EQUIPPED` 2px 竖条 + 等宽字；锁定项缩略图 `opacity .45` + 锁图标 + 价格；悬停预览、点击原位解锁并装备、草案武器标注「草案」并提示仅靶场可试射）；射程衰减表与机制说明收进二级「弹道明细」弹层（Esc 先关弹层再关演习仓）；道具槽显示 4 格道具数据 + 2 行机制 + 「机制说明」。
+  4. **实弹靶场全宽沉浸改版**：取消右侧静态数值墙，画布容器占视口宽 94%（1440 视口实测 1354px）；顶部单行控制条＝主武器 5 + 副武器 2 切枪按钮 + ADS 开镜 / 横移靶 / 护盾靶 / 重置 + 右侧「解锁并装备 · N 功勋 / 装备到当前背包 / 当前背包已装备 / 草案搁置」转化 CTA；单行半透明遥测 HUD 实时显示 弹匣、靶距与衰减倍率、实时散布、TTK（含破盾耗时）、实测 DPS（`firstShotT` 口径）、命中率（多弹丸按弹丸数归一）；切枪自动对焦最佳射距（霰弹枪 / 冲锋枪 4m · 沙鹰 8m · 步枪 / 轻机枪 / 左轮 12m · 连狙 16m）；画布配色切换为中性炭黑 + 战术沙，前景人形与枪械按 3× 尺度绘制保证 30m 走廊下可读；移除画布内旧顶部状态条。
+  5. **`SKWeaponArt.preview` 去调试化**：删除「占位轮廓 · 待美术拼接」橙色标签与橙色虚线定位框，顶光由暖金改为中性白（≤5.5%），占位轮廓枪口基准点改为战术沙 `#B8A88A`；`thumb`、`drawMuzzleFlash`、击杀播报与开火管线不变。
+  6. **缓存与文档**：`index.html` 中 `css/armory.css`、`js/ui/armory.js`、`js/ui/armory-range.js`、`js/data/weapon-art.js` 版本串升 `20270101c`；同步 `docs/WEAPON-ART-SLOTS.md`（拼接四步改为双视图闭环、锚点校准改用 `preview({anchors:true})`）与 `docs/WEAPON-SYSTEMS-V44.md`（模块职责、样式令牌、靶场新口径）。
+- **读数变化**（2027-01-01 · Edge 无头 `file://?test` 1440×810 与 900×620）：
+  - 布局：`#sk-armory` 占位 [0,0,1440,810]；主舞台 1120×628（占视口面积 60.3%，符合 55–65%）；画布区 1064×416；顶栏仅 2 个 Tab；界面文本不含 `assets/`、`localStorage`、`站位锚点`、`模拟胜场`、`成品图已接管`、`待美术`（扫描 0 命中）；页内 5 条性能细条 / 4 张槽位卡 / 5 条主武器候选，横向滚动 0。
+  - 对比与闭环：悬停「冲锋枪」时主舞台标题切「冲锋枪」，差值读数 `-3 / +4 / +10 / -5m / +0.6 m/s`，出现「对比当前装备「突击步枪」· 绿增红减」；点击候选后 `activeBag.primary='smg'`；点击「左轮」提示「草案搁置，仅靶场可试射」；「弹道明细」弹层打开正常，Esc 后弹层关闭且演习仓保持打开；`errs []`。
+  - 靶场：画布容器宽 1354 / 视口 1440 = 94.0%，高 686；切「双管霰弹枪」HUD 靶距 `4m · ×0.67`，切「连狙」`16m · ×1`，切「左轮」`12m · ×1` 且 CTA 为「草案搁置 · 仅靶场试用」；霰弹枪按住开火采样 HUD：`换弹 2.0s / 4m · ×0.67 / 0.0250 / 0.00s / 317 / 100%`。
+  - 窄屏 900×620：主舞台 636×446、抽屉 264×568，横向滚动 0，无 pageerror / console.error。
+  - 门禁：`node tests/weapon-systems-check.cjs` → 70 PASS / 0 FAIL；`node tests/check-t3.cjs` → PASS 8 / WARN 4（存量）/ FAIL 0；`node --check` 全部改动 JS 通过；`tests/weapon-systems-check.cjs` 样张见 `tests/screenshots/armory2-*.png`。
+- **下一批立项依据**：① 背包页暂未做键盘直达（1–4 槽位 / 方向键选枪），可在保持单页闭环前提下补键位；② 靶场「横移靶 / 护盾靶」与遥测 HUD 的 DPS 目前为首发至今均摊口径，后续可改为 2.5s 滑窗；③ 仍待接入的功能项（局内道具槽键位、功勋结算发放、`revolver / tripmine / wall` 成品图）见 `docs/WEAPON-SYSTEMS-V44.md` §5。
+
+## [返航录V4.3.4 · V4.4+ 第二批：演习仓 UI 重做 / 美术与开火精灵全量接入 / 击杀播报武器识别] — 2027-01-01
+
+- **本批改动**（不升版本号，续接同日前置批次）：
+  1. **战备演习仓 UI 重做（`js/ui/armory.js` + `css/armory.css`）**：保持整屏三栏骨架（`300px | minmax(0,1fr) | 392px`），左栏拆为「主武器 5 / 副武器 2 / 投掷与战术 5」三组，每条目带 `canvas[data-thumb]` 缩略图与 1–2 枚状态标签（出战 / 已解锁 / 解锁价 / 现役 / 搁置 / 已装 / 伤害|战术）；中央新增 `.ska-showcase` 展示台（网格底 + 大字水印 + 四角定位角标 + 左下 KPI 四格）与底部契约行（sprite 路径 / 实际像素 / worldLen / 锚点），操作区支持主武器、副武器（`data-ska-equip-sec`）与道具（`data-ska-equip-item`）装配，并新增「站位锚点 · 开/关」开关（默认关）；道具选中时右栏切为「道具数据 4 格 + 机制与数值 + 背包槽位」；背包页 4 格槽位改为带图卡片，右列 4 组选择卡改 2 列带图布局；靶场工具条新增「副武器」组（沙鹰 / 左轮标注草案试用），衰减表固定补「XX m+ 超程失效」行；响应式 ≤1180px 左栏 232px + 右栏下移（槽位 2 列），≤760px 隐藏 KPI 与底部契约行。
+  2. **`SKWeaponArt` 展示接口重写（`js/data/weapon-art.js`）**：`preview` 去除「成品图已接管」角标、网格底、sprite 路径文字与调试锚点，改为透明底 + 径向暖光 + 地面椭圆投影 + 等比铺满（武器 0.84W/0.68H，道具 0.46W/0.70H），缺图显示虚线定位框与「占位轮廓 · 待美术拼接」标签，`anchors:true` 时才叠加锚点；新增 `thumb(canvas,id,{w,h})` 缩略图绘制（缺图回退占位轮廓并监听加载自动重绘）。
+  3. **既有美术全量接入**：道具槽 `grenade / molotov / smoke` 的 `sprite/icon` 由不存在的 `assets/weapons/item-*.webp` 改为既有成品精灵 `assets/grenade-sprite.webp` / `assets/molotov-sprite.webp` / `assets/smoke-sprite.webp`（192×192，`center` 锚点 0.50/0.50）；`revolver / tripmine / wall` 保持占位待美术。资产包新增 `fx_muzzle_brake`、`fx_muzzle_scatter` 两个开火精灵资产键。
+  4. **开火精灵全管线（render.js · render-fx.js · armory-range.js）**：`assets/fx/` 落位三套 4×4（16 帧、768×768）精灵表——`muzzle-flash-sheet.webp`（standard 通用，`tools/build-muzzle-sheet.cjs` 程序化兜底生成，`tools/muzzle-video-to-sheet.cjs` 留作实拍替换）、`muzzle-flash-brake.webp`（brake 制退长焰 → `lmg / dmr`）、`muzzle-flash-scatter.webp`（scatter 霰弹宽扇 → `shotgun`）；`SKWeaponArt` 增 `MUZZLE_SHEETS` 分型表、`getMuzzleSheet(idOrStyle)`（按武器 id 或 style 取表并自动回退 standard）、`shellOf`（`brass / heavy / hull / none`）与 `recoilOf`（`kick / climb`）；`drawMuzzleFlash` 按分型缩放（brake ×1.55 长、scatter ×1.52 长 / 宽 ×2.65）；`render-fx.js` 的 `type:'muzzle'` 按 `f.wid` 选表并新增 `type:'shell'` 弹壳粒子（红壳黄底缘 / 重型黄铜 / 标准黄铜三类着色 + 落地回弹）；`render.js#drawWeapon` 统一走 `SKWeaponArt`（`_useLegacyRifle4Dir=false` 停用旧四向持枪帧），叠加 `recoil` 后坐与按 `eject` 锚点的抛壳计数；`armory-range.js` 同源使用分型精灵与 `shells` 抛壳粒子，`specOf` 支持副武器。
+  5. **击杀播报全量接入真实武器**：`SKWeaponEcon.consumeShot` 的 `weaponId` 沿 `_bMeta / _pMeta / shotMeta` → `spawnBullet`（`bullet.weaponId` + `muzzle` fx `wid`）→ `applyBrawlBulletHit(..., bulletObj)` 全链路携带，击杀时 `pushKillFeed(shooter, tg, bulletObj.weaponId, ...)`；`render.js` 的 `G.arenaFeed` 绘制重写为「击杀者 + 武器图标 + 中文简称 + [爆头] + 被击杀者 (+N 分)」，覆盖 `rifle / smg / shotgun / lmg / dmr / pistol / revolver / knife / throw / grenade / molotov / smoke` 12 种（霰弹枪击杀显示「霰弹枪」，`rifle` 图标水平翻转对齐枪口朝向，缺图时以简称首字兜底），旧无 `weaponId` 数据按弹道回退 `rifle / pistol`。
+  6. **文档 / 台账 / 缓存**：更新 `docs/WEAPON-ART-SLOTS.md`（道具槽实际路径与状态、开火分型表、抛壳与后坐字段、`thumb / getMuzzleSheet / shellOf / recoilOf` 接口）与 `docs/WEAPON-SYSTEMS-V44.md`（模块表、开火精灵管线、击杀播报识别链路、靶场副武器、门禁命令）；重建 `assets/MANIFEST.json`；`index.html` 资源 `?v=` 升至 `20270101b`。
+- **读数变化**（2027-01-01 · 自检 / 无头探针 / 门禁）：
+  - 资产与自检：`node tools/asset-guard.cjs` → PASS（清单 249 项 / 磁盘 249 项，缺失 0 · 变更 0 · 未登记 0；六包 core 93 个 10.16MB，发布包 356 文件 / 48.33 MB ≤ 50 MB 上限）；`node tests/weapon-systems-check.cjs` → 70 PASS / 0 FAIL；改动 JS 全量 `node --check` 0 错误。
+  - 门禁：`node tests/check-t3.cjs` → PASS 8 / WARN 4（均为既有存量）/ FAIL 0；`node tests/smoke-modes.cjs --games 1 --sec 20` → PASS 46 / FAIL 0（零 pageerror、零 console.error）；`node tests/ui-e2e-audit.cjs --skip-plate-check` → 83 通过 / 0 失败（47.1s）。
+  - 演习仓无头探针（Edge headless，`file://`，`?test`）：1440×810 → `#sk-armory` 占位 [0,0,1440,810]、`.ska-showcase` 708×584；900×620 → [0,0,900,620]、舞台 628×189；两档 `errs []`；`SKWeaponArt.probe()` → `rifle/smg/shotgun/lmg/dmr/pistol/grenade/molotov/smoke` 共 9 项 `ready`，`revolver/tripmine/wall` 3 项 `placeholder`。
+  - 开火与抛壳：三表 `getMuzzleSheet('shotgun' / 'lmg' / 'rifle')` 分别命中 scatter / brake / standard（768×768，4×4）；无头开火采样 `shotgun` 单次 = 8 发 muzzle（`wid='shotgun'`）+ 8 枚弹壳（hull），`smg / dmr / lmg / pistol` 单发 = 1 muzzle + 1 弹壳。
+  - 击杀播报（`?test`，`control@map2`，目标置于正前方 1.1–1.6m 并清空复活保护）：`shotgun` → `arenaFeed[0].weapon='shotgun'`（`+10 分`，样本含 `hs=true`）；`smg` → `'smg'`；`rifle` → `'rifle'`；`lmg` → `'lmg'`；`dmr` → `'dmr'`；副武器 `pistol` 单发击杀 → `'pistol'`；12 种武器样张（`tests/screenshots/feed-all-weapons.png`）逐行核对图标与中文简称无截断。
+  - 截图复核（`tests/screenshots/`）：`armory-wide-{weapons,shotgun,pistol,revolver,grenade,molotov,wall,anchors}.png`、`armory-wide-range-{shotgun,revolver}.png`、`armory-900-{weapons,bags,range}.png`、`feed-live.png`、`feed-all-weapons.png`、`muzzle-sheet-preview.png` 均人工复核通过。
+- **下一批立项依据**：① `revolver / tripmine / wall` 三槽仍为占位，成品图按 `docs/WEAPON-ART-SLOTS.md` 放入 `assets/weapons/` 即自动接管；② 实拍开火视频到位后用 `tools/muzzle-video-to-sheet.cjs`（`assets/fx/_raw/muzzle-flash.mp4`）覆盖 standard 表并重跑 `asset-guard --write-manifest`；③ `docs/WEAPON-SYSTEMS-V44.md` §5 的局内道具槽键位重排 / 手雷爆炸联动 / 凝墙绊雷绘制 / 功勋结算发放仍待接入，接入前不改模式主逻辑与蒙特卡洛口径。
+
+## [返航录V4.3.4 · V4.4+ 前置：枪械站位注册 / 五主武器与背包制道具真源 / 凝墙绊雷引擎 / 战备演习仓与实弹靶场] — 2027-01-01
+
+- **本批改动**（不升版本号，预先落位系统与美术拼接槽位）：
+  1. **SKSanity 真源扩展（`js/ai/sanity.js`）**：`WEAPON_ECON.primaries` 五主武器全量参数（rifle / smg / shotgun / lmg / dmr，含弹丸数、ADS 倍率、持枪移速增减、开火减速与滞留）；**SMG 采用 V4.4+ 修订口径**：伤害 18→17、`halfDmgDist` 4.0→3.0、`minDmgRatio` 0.333→0.412、衰减段收紧为 `3:17 / 6:14 / 15:7`（3–5m 步枪 TTK 反超）；`secondaries`（沙鹰现役 + 左轮 `reserved` 搁置）；`fireSlowFloor=0.35`、`modeHooks`；`AI_ADS.weapons` 分武器开镜性格与 `forWeapon(id)`；`ITEM_SLOTS`（lethals 3 选 1 / tacticals 2 选 1，`GADGETS` 同对象别名）；`THROWABLES` 调整（手雷 `wallDmgMul=2.0`、燃烧瓶半径 2.70m / 持续 6.0s、烟雾 `breatheAnim=false`）；`MERIT` 功勋与 AI 权重；`LOADOUT` 槽位改为 1 主 / 2 副 / 3 伤害道具 / 4 战术道具。
+  2. **枪械站位（`js/data/weapon-art.js#SKWeaponArt`）**：12 个美术槽位（5 主武器 + 2 副武器 + 5 道具）登记 `sprite/icon` 路径、建议画布 `frame`、`worldLen/hRatio`、`hold` 持枪站位、归一化锚点（muzzle/sight/grip/stock/eject）与枪口焰参数；成品图放入 `assets/weapons/` 即自动接管，缺省绘制程序化占位轮廓（仿 ar/smg/shotgun/lmg/dmr 外形）+ 锚点标线；`render.js#drawWeapon` 仅对非基准步枪主武器走新路径，基准步枪与手枪零变化。拼接契约见 `docs/WEAPON-ART-SLOTS.md`。
+  3. **战备背包与功勋（`js/engine/loadout.js#SKLoadout`）**：`localStorage[sk_v44_loadout_v1]` 轻量存档；胜 120–150 / 负 70–90 功勋基线 + 战绩加成（封顶 60）；解锁阶梯 200/200/400/400；5 套背包 4 槽校验（未解锁主武器/搁置左轮拒绝入包）；`rollAiLoadout` 按模式权重抽包，`MERIT.aiArsenal` 默认 `false` 保持现役全步枪口径。
+  4. **武器经济多主武器化（`js/engine/weapon-economy.js`）**：`_primaryId` 多主武器 spec/弹道档；`getCurrentScatter` 玩家与 AI 统一 `adsSpreadMul`；`consumeShot` 返回弹丸扇面并写 `fireSlowTimer`；`applyMoveModifiers` 统一 ADS / 开火减速 / 持枪增减 / 35% 地板；`initAgent` 经 `SKLoadout.applyToAgent` 注入背包并按主武器初始化弹药（生化备弹按弹匣比例折算）；`buyThrowable` 支持 `lethal/tactical` 槽位别名与绊雷/凝墙。
+  5. **凝墙 / 绊雷引擎（`js/engine/tactical-gadgets.js#SKGadgets`）**：凝墙 1.5s 成型（投影+倒计时）、1.0×0.25m、250HP/12s、朝向垂直投掷方向、成型沿法线挤出重叠角色、子弹挡弹与破拆（步枪 13 发）、手雷 ×2（中心 136）；绊雷 0.25s 激活、20HP（步枪 2 发或手雷范围清除）、1.0m 半径 LOS 多人触发 80 伤 + 90% 减速 1.0s、同主人上限 1 替换最早；`tick/draw/blocked/bulletHit/grenadeBlast/losOk` 全套 API。
+  6. **主循环接入（`js/game.js`）**：`moveSpeed` 改走 `applyMoveModifiers` 并叠加绊雷减速；`fireShot/shoot` 支持多弹丸扇形连发；`tickBullets` 优先与凝墙/绊雷求交；存在道具状态时每帧 `SKGadgets.tick`；`X/C` 改为购买当前背包伤害/战术道具（生化保持 X 伤 / C 血 / V 速）；`Esc / V / 鼠标右键` 在投掷蓄力中取消投掷（不扣道具、不进冷却）。
+  7. **战备演习仓全屏重做（`js/ui/armory.js` + `js/ui/armory-range.js` + `css/armory.css`）**：对标主流 FPS 军械库 / Loadout 交互范式，整屏铺满 `100vw × 100dvh` 无外边距（`z-index:12000` 压在全部大厅层之上），三栏骨架「左导航栏 / 中央展示舞台 / 右侧数据面板」；军械库＝左列武器清单（主武器 5 把 + 副武器现役/搁置）＋中央大尺寸站位预览（成品图/占位轮廓＋锚点）＋右侧作战数据条（单发火力/射速/弹匣/射程/腰射精度/开镜精度/机动）、射程衰减 TTK 表与机动机制要点，含功勋解锁 / 装备到出战背包 / 靶场试打；战备背包＝左列 5 套背包＋中央整包展示（主武器大图 + 4 格摘要）＋右列 4 格选项单选列表（未解锁 400 功勋 / 左轮搁置灰显）；实弹靶场＝自适应铺满画布（约 76% 宽 × 75% 高）+ 武器/靶距/ADS/横移/护盾/重置工具条 + 右侧当前武器数据，画布内目标/角色/字号随尺寸同比缩放，顶部状态条与距离标尺分层不再重叠；响应式 ≤1180px 左栏+右列上下分区、≤760px 单列堆叠。
+  8. **文档与门禁**：新增 `docs/WEAPON-ART-SLOTS.md`、`docs/WEAPON-SYSTEMS-V44.md`、`tests/weapon-systems-check.cjs`（`npm run check:weapons`），`docs/file-budgets-js.json` 登记 5 个新模块。
+  9. **武器成品图落位与自适应**：`assets/weapons/` 已放入 `rifle / smg / shotgun / lmg / dmr / pistol` 六张成品图与六张图标（`probe()` 对应 `ready`，`revolver` 与 5 个道具槽仍为占位待放图）；`SKWeaponArt` 增 `drawRatio`（成品图按真实 `naturalHeight/naturalWidth` 绘制，缺图才用 `hRatio`）、`onImageReady` 回调与异步加载后自动重绘（演习仓由「占位轮廓」自动切换到「成品图已接管」）；`USING` 的 `frame` 文案显示实际像素尺寸。
+- **读数变化**（2027-01-01 · 自检 / 无头探针）：
+  - `node tests/weapon-systems-check.cjs` → 70 PASS / 0 FAIL（真源表、SMG 3/6/15m 衰减、功勋背包、五主武器弹药/开火/散射/移速地板、凝墙 13 发破拆与 136 手雷伤、绊雷多人 80 伤 + 0.1 倍减速、LOS 阻断、站位注册）。
+  - 无头（Edge headless，file://，页面尺寸 1440×810）：演习仓 `#sk-armory` 与 `.ska-shell` 占位 `[0,0,1440,810]`、`.ska` padding `0px`，军械库 5 武器清单 / 背包 5 套 / 靶场画布 1038×604 正常渲染与开火命中跳伤；`?test` 出战时 `control@map2` 玩家 `_primaryId=shotgun` → 弹匣 2、开火 8 弹丸、弹匣打空自动换弹 2.13s、`fireSlowTimer` 生效；`tactical` → 凝墙、`lethal` → 绊雷，2.2s 后墙体成型待机；零 pageerror。
+  - 响应式：900×620 下 `#sk-armory` 占位 `[0,0,900,620]`（整屏铺满，z-index 12000 修复原 900 宽被 `#pick` 10010 遮挡无法点击的问题），左栏通高、舞台与数据面板在右侧上下分区无重叠。
+- **下一批立项依据**：① 按 `docs/WEAPON-SYSTEMS-V44.md` §5 将凝墙/绊雷部署与爆炸联动接入 control / escort / brawl-bio 的 `onAltUp / onExplode / draw`（键位 3/4 槽重排）；② 功勋结算挂到真实对局结算入口；③ 开启 `MERIT.aiArsenal` 并切换 `AI_ADS.forWeapon` 后重跑四竞技模式蒙特卡洛复核平衡；④ 美术成品图就位后按 `WEAPON-ART-SLOTS.md` 拼接并重生 `assets/MANIFEST.json`。
 
 ## [返航录V4.3.4 · 竞技平衡与 AI 机动大整合：步枪四段射程 / 战绩护盾拆分 / 护送光环与职责 / AI 开镜试点 / 全模式移动射击与复活保护 1.5s / 数字特效补齐 + 全端重打包] — 2026-12-31
 

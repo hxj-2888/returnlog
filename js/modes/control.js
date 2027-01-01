@@ -2475,7 +2475,7 @@
       humLabel: '建制军',
       aliLabel: '反叛军',
       roleText: (ctx.G && ctx.G.me && ctx.G.me.alien) ? '反叛军' : '建制军',
-      tip: '占住当前热点区域每秒 +1 分 · [1]步枪 [2]手枪 [3]手雷 [4]燃烧弹 [5]烟雾弹 · 左键开枪 · 右键开镜 · G 快捷扔雷 · E 钻管道',
+      tip: '占住当前热点区域每秒 +1 分 · [1]主武器 [2]副武器 [3]手雷 [4]燃烧瓶 [5]烟雾弹 · 左键开枪 · 右键开镜 · G 快捷扔雷 · E 钻管道',
       hideTip: true,
       downedTip: '你已濒死 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',
       deadTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (ctx.G && ctx.G.me && ctx.G.me._respawnT) || 0)) + 's 后自动复活',
@@ -2921,7 +2921,7 @@
     var left = (a._throwBag && a._throwBag[tType] != null) ? (a._throwBag[tType] | 0) : (a._ctrlNades | 0);
     if (left <= 0) {
       if (ctx.G && !ctx.G.spectMode && a === ctx.G.me && ctx.toast) {
-        ctx.toast((tc.name || '投掷物') + '已耗尽（可按 X/C/V 花 50 积分兑换）');
+        ctx.toast((tc.name || '投掷物') + '已耗尽（可按 X / C 花 50 积分兑换）');
       }
       return false;
     }
@@ -3137,7 +3137,7 @@
       if (ctx.addStat) ctx.addStat(tg, 0, 'd', 1);
       if (ctx.grantAssists) ctx.grantAssists(tg, owner);
       var _kGain = Math.max(0, Math.round((Number(dPts) || 0) + (Number(kPts) || 0)));
-      var _wName = label || (cause === 'molotov' ? '燃烧弹' : '手雷');
+      var _wName = label || (cause === 'molotov' ? '燃烧瓶' : '手雷');
       if (ctx.pushKillFeed) ctx.pushKillFeed(owner, tg, cause || 'grenade', _kGain);
       if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback) {
         ctx.pushCombatFeedback('kill', _wName + '击倒 ' + tg.name + (_kGain > 0 ? (' · +' + _kGain + ' 分') : ''));
@@ -3380,7 +3380,7 @@
           if (Math.hypot(tg.x - fp.x, tg.y - fp.y) > (fp.r || 2.35)) continue;
           if (wallOrDoorBlocked(ctx, fp.x, fp.y, tg.x, tg.y)) continue;
           if (_coverRayBlocked(ctx && ctx.coverBlocksRay, fp.x, fp.y, tg.x, tg.y)) continue;
-          applyThrowableDamage(ctx, fOwner, tg, fp.dmgPerTick || 8, 'molotov', '燃烧弹', fp.x, fp.y);
+          applyThrowableDamage(ctx, fOwner, tg, fp.dmgPerTick || 8, 'molotov', '燃烧瓶', fp.x, fp.y);
         }
       }
     }

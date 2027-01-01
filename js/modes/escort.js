@@ -2246,7 +2246,7 @@
         const nadeMaxShown = cfg.ambushNadeMax != null ? cfg.ambushNadeMax : 2;
         const nadeRegenShown = cfg.ambushNadeRegenSec != null ? cfg.ambushNadeRegenSec : 4;
         if (!G.spectMode && G.me && G.me.alien) {
-          ctx.banner('护送博士 · 伏击方（4v11）：[1/2] 步枪/手枪 · [3/G] 手雷（每 ' + nadeRegenShown + 's 恢复 1 颗，上限 ' + nadeMaxShown + '）· 管道独立 25s 冷却、每人 1 次 [E] 破坏电源（熄灯 20s）；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 ADS 拦截 ' + adsR + ' 米手雷并还击 ' + adsShots + ' 发 ' + adsDmg + ' 伤点射！', 5.2);
+          ctx.banner('护送博士 · 伏击方（4v11）：[1/2] 主武器/副武器 · [3/G] 手雷（每 ' + nadeRegenShown + 's 恢复 1 颗，上限 ' + nadeMaxShown + '）· 管道独立 25s 冷却、每人 1 次 [E] 破坏电源（熄灯 20s）；' + armNm + '/' + medNm + '机器人博士临近后激活，警惕博士 ADS 拦截 ' + adsR + ' 米手雷并还击 ' + adsShots + ' 发 ' + adsDmg + ' 伤点射！', 5.2);
         } else {
           ctx.banner('护送博士 · 护卫方（10 护卫 + 博士 ' + vipHpShown + ' 血）：巡检全船 ' + Math.max(1, wps.length - 1) + ' 段航程返航；' + medNm + ' ' + healTotal + 's（前' + healP1 + 's+' + healP1Rate + '/s，后' + Math.max(0, healTotal - healP1) + 's+' + healP2Rate + '/s，共 +' + Math.round(healP1 * healP1Rate + Math.max(0, healTotal - healP1) * healP2Rate) + '）并获 ' + shieldHpShown + ' 等效治疗护盾（打穿即停治）；机器人博士临近后激活！', 5.2);
         }
@@ -3865,9 +3865,9 @@
           + ' · ' + statusText,
         tip: !G.spectMode && G.me
           ? (G.me.alien
-            ? '伏击方：[1/2] 步枪/手枪（右键 ADS）· [3/G] 手雷（5s 回 1 颗·上限 2·小心博士 4.5 米 ADS 拦截，抓 ADS 冷却补雷：一档 10s / 二档起 7s）· [E] 管道(25s)/断电 · 3 秒不扣血即开始回血（每 3s +30）'
-            : '护卫方：护送博士走完环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程 · [1/2] 步枪/手枪（右键 ADS）· [E] 交互 · 贴身光环推进得分 · 医疗间回血 10s 挂治疗护盾（打穿即停治）')
-          : '护送博士完成全船环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程并安全返航 · 双方步枪/手枪无刀无商店无尸体交互',
+            ? '伏击方：[1/2] 主武器/副武器（右键 ADS）· [3/G] 手雷（5s 回 1 颗·上限 2·小心博士 4.5 米 ADS 拦截，抓 ADS 冷却补雷：一档 10s / 二档起 7s）· [E] 管道(25s)/断电 · 3 秒不扣血即开始回血（每 3s +30）'
+            : '护卫方：护送博士走完环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程 · [1/2] 主武器/副武器（右键 ADS）· [E] 交互 · 贴身光环推进得分 · 医疗间回血 10s 挂治疗护盾（打穿即停治）')
+          : '护送博士完成全船环线 ' + Math.max(1, (st && st.wps && st.wps.length > 1) ? (st.wps.length - 1) : 9) + ' 段航程并安全返航 · 双方主武器/副武器无刀无商店无尸体交互',
         downedTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生',
         deadTip: '你已阵亡 · ' + Math.ceil(Math.max(0, (G.me && G.me._respawnT) || 0)) + 's 后重生'
       };

@@ -110,7 +110,7 @@
   }
   function getMapDarkSrc(mapId) {
     var def = mapId ? getMapDef(mapId) : currentMapDef();
-    return (def && def.darkImg) ? def.darkImg : 'v4/base-dark.webp';
+    return (def && def.darkImg) ? def.darkImg : '';
   }
 
   function notify() {
@@ -210,6 +210,12 @@
       push('fx_decal_glass', 'assets/fx/decal-glass.webp', false);
       push('fx_decal_wood', 'assets/fx/decal-wood.webp', false);
       push('fx_decal_armor', 'assets/fx/decal-armor.webp', false);
+      push('fx_muzzle_flash', 'assets/fx/muzzle-flash-sheet.webp', true);
+      push('fx_muzzle_scatter', 'assets/fx/muzzle-flash-scatter.webp', true);
+      push('fx_muzzle_brake', 'assets/fx/muzzle-flash-brake.webp', true);
+      push('crew_arm_upper', 'assets/fx/crew-arm-upper.webp', true);
+      push('crew_arm_fore', 'assets/fx/crew-arm-fore.webp', true);
+      push('crew_arm_glove', 'assets/fx/crew-arm-glove.webp', true);
     } else if (packId === 'lobby') {
       push('space_bg', 'assets/scene/v4/space-bg.webp', true);
       push('door', 'v4/tex/door-panel.webp', false);
@@ -238,7 +244,8 @@
       }
     } else if (packId === 'map1') {
       push('base', getMapBaseSrc('map1'), false);
-      push('base_dark', getMapDarkSrc('map1'), true);
+      var m1Dark = getMapDarkSrc('map1');
+      if (m1Dark) push('base_dark', m1Dark, true);
       push('hull_deck', 'v4/hull-deck.webp', true);
       push('corridor_deck', 'v4/corridor-deck.webp', true);
       push('corr_bulkhead', 'assets/scene/v4/facility/corr-bulkhead.webp', true);
@@ -263,6 +270,15 @@
     } else if (packId === 'map2') {
       var m2 = getMapDef('map2');
       if (m2 && m2.baseImg) push('base', m2.baseImg, false);
+      if (allowLocalBaseTiles() && m2 && m2.baseTiles && m2.baseTiles.dir) {
+        var bt = m2.baseTiles;
+        var bExt = bt.ext || 'webp';
+        for (var tr = 0; tr < bt.rows; tr++) {
+          for (var tc = 0; tc < bt.cols; tc++) {
+            push('map2_tile_' + tr + '_' + tc, bt.dir + '/r' + tr + '_c' + tc + '.' + bExt, true);
+          }
+        }
+      }
       if (m2 && m2.darkImg) push('base_dark', m2.darkImg, true);
       if (m2 && Array.isArray(m2.extraAssets)) {
         for (var ei = 0; ei < m2.extraAssets.length; ei++) {
@@ -279,7 +295,8 @@
         push(mk, 'assets/minigame/' + mf, true);
       }
     } else if (packId === 'expedition') {
-      push('base_dark', getMapDarkSrc(), true);
+      var expDark = getMapDarkSrc();
+      if (expDark) push('base_dark', expDark, true);
       push('ui_panel_steel', 'assets/ui/panel-steel-bg.webp', false);
       push('ui_frame_corner', 'assets/ui/frame-corner-plate.webp', false);
       push('fx_arc', 'v4/facility/fx-arc.webp', true);
@@ -477,7 +494,7 @@
       loadImg('base', nextBase, 0);
     }
     var nextDark = getMapDarkSrc();
-    if (forceReload && SRC.base_dark !== nextDark) {
+    if (forceReload && nextDark && SRC.base_dark !== nextDark) {
       loadOptional('base_dark', nextDark);
     }
   }
@@ -656,6 +673,25 @@
   /* 登记为可选后再取：见 OPT 注释。重试/online 重取沿用同一登记。 */
   function loadOptional(k, src) { OPT[k] = 1; return loadImg(k, src, 0); }
 
+  /* 8K 分块底图瓦片仅随客户端（APK / EXE / 本地 file://）分发，网页发布不带瓦片以免产生 404 */
+  function allowLocalBaseTiles() {
+    try {
+      if (global.__SK_FORCE_TILES__) return true;
+      return !!(global.location && global.location.protocol === 'file:');
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* 8K 分块底图瓦片按需加载（file:// 兼容，直接返回原生 2048×2048 Image 避免 4096 降采样） */
+  function ensureBaseTile(mapId, bt, r, c) {
+    if (!bt || !bt.dir || !allowLocalBaseTiles()) return null;
+    var k = (mapId || 'map') + '_tile_' + r + '_' + c;
+    if (!ST[k]) loadOptional(k, bt.dir + '/r' + r + '_c' + c + '.' + (bt.ext || 'webp'));
+    var im = IMG[k];
+    return ok(im) ? im : null;
+  }
+
   function rtImg(k) {
     var src = IMG[k];
     var sw = src ? (src.naturalWidth || src.width || 0) : 0;
@@ -778,6 +814,7 @@
     TIER1_IMGS: TIER1_IMGS, TIER2_IMGS: TIER2_IMGS,
     PACKS: ['core', 'lobby', 'map1', 'map2', 'minigame', 'expedition'],
     url: function (u) { return cdnUrl(normalizeRuntimeExt(u), 0); }, loadImg: loadImg, loadOptional: loadOptional,
+    ensureBaseTile: ensureBaseTile,
     loadPack: loadPack, packProgress: packProgress, getPackAssets: buildPackItems,
     getMapBaseSrc: getMapBaseSrc, getMapDarkSrc: getMapDarkSrc,
     rtImg: rtImg,

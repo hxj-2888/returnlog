@@ -1,15 +1,18 @@
 {
   "schema": 2,
-  "generated": "2026-12-29T07:15:59.285Z",
+  "generated": "2027-01-01T03:24:41.054Z",
   "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
-  "count": 220,
-  "totalBytes": 37143075,
+  "count": 239,
+  "totalBytes": 41118163,
   "packs": {
     "core": {
       "lazy": false,
-      "count": 78,
-      "totalBytes": 9786869,
+      "count": 96,
+      "totalBytes": 10672121,
       "files": [
+        "assets/fx/crew-arm-fore.webp",
+        "assets/fx/crew-arm-glove.webp",
+        "assets/fx/crew-arm-upper.webp",
         "assets/fx/crew-rifle-01.webp",
         "assets/fx/crew-rifle-02.webp",
         "assets/fx/crew-rifle-03.webp",
@@ -33,6 +36,9 @@
         "assets/fx/impact-glass-sheet.webp",
         "assets/fx/impact-steel-sheet.webp",
         "assets/fx/impact-wood-sheet.webp",
+        "assets/fx/muzzle-flash-brake.webp",
+        "assets/fx/muzzle-flash-scatter.webp",
+        "assets/fx/muzzle-flash-sheet.webp",
         "assets/grenade-blast-sheet.webp",
         "assets/grenade-fuse-sheet.webp",
         "assets/grenade-sprite.webp",
@@ -87,7 +93,19 @@
         "assets/ui/modes/trio.webp",
         "assets/ui/panel-steel-bg.webp",
         "assets/ui/rifle-icon.webp",
-        "assets/ui/status-hud-plate.webp"
+        "assets/ui/status-hud-plate.webp",
+        "assets/weapons/dmr-icon.webp",
+        "assets/weapons/dmr.webp",
+        "assets/weapons/lmg-icon.webp",
+        "assets/weapons/lmg.webp",
+        "assets/weapons/pistol-icon.webp",
+        "assets/weapons/pistol.webp",
+        "assets/weapons/rifle-icon.webp",
+        "assets/weapons/rifle.webp",
+        "assets/weapons/shotgun-icon.webp",
+        "assets/weapons/shotgun.webp",
+        "assets/weapons/smg-icon.webp",
+        "assets/weapons/smg.webp"
       ]
     },
     "lobby": {
@@ -106,8 +124,8 @@
     },
     "map1": {
       "lazy": false,
-      "count": 85,
-      "totalBytes": 4892790,
+      "count": 86,
+      "totalBytes": 7982626,
       "files": [
         "assets/scene/cozy/furniture/bed.webp",
         "assets/scene/cozy/furniture/chair.webp",
@@ -136,7 +154,6 @@
         "assets/scene/cozy/tiles/floor-steel-bolts.webp",
         "assets/scene/cozy/tiles/floor-steel-vent.webp",
         "assets/scene/cozy/tiles/floor-steel.webp",
-        "assets/scene/v4/base-dark.webp",
         "assets/scene/v4/base-lit.webp",
         "assets/scene/v4/corridor-deck.webp",
         "assets/scene/v4/facility/breaker-c0.webp",
@@ -193,7 +210,9 @@
         "assets/scene/v4/facility/tank-gauge.webp",
         "assets/scene/v4/facility/tool-wrench.webp",
         "assets/scene/v4/facility/transformer.webp",
-        "assets/scene/v4/hull-deck.webp"
+        "assets/scene/v4/hull-deck.webp",
+        "assets/scene/v4/map2-lit.webp",
+        "assets/scene/v4/space-bg-map2.webp"
       ]
     },
     "map2": {
@@ -272,6 +291,24 @@
     "assets/ui/hub-icons-sheet.webp"
   ],
   "files": [
+    {
+      "path": "assets/fx/crew-arm-fore.webp",
+      "bytes": 7008,
+      "sha256": "7f9990765bf553dde51bcdafef80c8b00476f96a0012fd61311bb6d9f33e8cf6",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-arm-glove.webp",
+      "bytes": 5336,
+      "sha256": "c205b83b499fde626533f4c583e9a707e99e0479b1628e836cffdfb844e4f926",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-arm-upper.webp",
+      "bytes": 6778,
+      "sha256": "a1f46125ee31f50dd2e4a4991255420fb0e80d0af336d2741305516c2bdeb6ee",
+      "pack": "core"
+    },
     {
       "path": "assets/fx/crew-rifle-01.webp",
       "bytes": 190602,
@@ -408,6 +445,24 @@
       "path": "assets/fx/impact-wood-sheet.webp",
       "bytes": 174034,
       "sha256": "f398723d3dd3891cbf83205dc97e94cc07427ed61fabdfb3f37ba3cd968f2d27",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/muzzle-flash-brake.webp",
+      "bytes": 75444,
+      "sha256": "952a4075984301f8a890d9d8f2c9724acd114d720ec9033ca0065bb1af7c54e5",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/muzzle-flash-scatter.webp",
+      "bytes": 92310,
+      "sha256": "23330a091429f1a1f5dd29901771cf1323316ea59f6e0f7287c52ff4479d435c",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/muzzle-flash-sheet.webp",
+      "bytes": 141764,
+      "sha256": "99b739fa6964aa49a96525c9507f3f376a98ed12e5dfa00f2c27273c87d532e0",
       "pack": "core"
     },
     {
@@ -1065,15 +1120,9 @@
       "pack": "core"
     },
     {
-      "path": "assets/scene/v4/base-dark.webp",
-      "bytes": 541700,
-      "sha256": "6f96d732753284c1c706755ce98d06da9a9e05a8f7486107d65aa312467ef1f7",
-      "pack": "map1"
-    },
-    {
       "path": "assets/scene/v4/base-lit.webp",
-      "bytes": 1274832,
-      "sha256": "56912f568406e4f4fb12ea4caf2c7afabfd1915039962bad073266bb5cead258",
+      "bytes": 1560630,
+      "sha256": "9b5600a55170fe26f141deb83bc3f236437a61e0613b6d3ab1fd158c4992b552",
       "pack": "map1"
     },
     {
@@ -1419,6 +1468,18 @@
       "pack": "map1"
     },
     {
+      "path": "assets/scene/v4/map2-lit.webp",
+      "bytes": 2968324,
+      "sha256": "b414e3f3a5afedeca0ed1136ab4c80f518f10112afc689dffdde4a677937868f",
+      "pack": "map1"
+    },
+    {
+      "path": "assets/scene/v4/space-bg-map2.webp",
+      "bytes": 377414,
+      "sha256": "ae39fad6dcb3f172a105feca0508465cbeaf8d846994587193443b552f67422f",
+      "pack": "map1"
+    },
+    {
       "path": "assets/scene/v4/space-bg.webp",
       "bytes": 398598,
       "sha256": "258a3267b3ef79cf2a275188fe252f92e58586ad3141b6068574e5498dbd3363",
@@ -1528,50 +1589,50 @@
     },
     {
       "path": "assets/ui/modes/bio.webp",
-      "bytes": 29272,
-      "sha256": "e2b2f59ad1504bbcd2183e6bcdfe7a68e184c3b482d11d60c42e409c418ba0f1",
+      "bytes": 76914,
+      "sha256": "dd676e6ac46c861de7dd117fe13bc7db37ef916563985410eb535671546c7a65",
       "pack": "core"
     },
     {
       "path": "assets/ui/modes/brawl.webp",
-      "bytes": 31870,
-      "sha256": "ec2b006413251d30de5115e1d09bfd62bbb427f0d008141b3eed06501e059173",
+      "bytes": 29746,
+      "sha256": "7bbde6a6ae6df2e9295bdd9d970721e3a90676e74093410839574d1580ade0c3",
       "pack": "core"
     },
     {
       "path": "assets/ui/modes/classic.webp",
-      "bytes": 8092,
-      "sha256": "30d2f64aa9553eb51ea3fd4d00176b4aee67f46bed43fa68ad7ddcc08d3285fd",
+      "bytes": 35792,
+      "sha256": "45590b7208cfc68edb148c5af51ed71377d4bdb62d2e9bd63df4af06e113b443",
       "pack": "core"
     },
     {
       "path": "assets/ui/modes/control.webp",
-      "bytes": 30882,
-      "sha256": "87528e0076a60332a8c4c2a128c3bf67e284d6926e804b6f8f0b42dfeb3451b4",
+      "bytes": 30304,
+      "sha256": "e968619ca212c430a7a073364886585ff637f1250e5c4efb6e71a35bccd3ae30",
       "pack": "core"
     },
     {
       "path": "assets/ui/modes/demolition.webp",
-      "bytes": 21792,
-      "sha256": "9caa2735b87bf6b64f1e8ffd7a9a60c2a0be996686ba53bb6b920c54eb52baeb",
+      "bytes": 28438,
+      "sha256": "e42d5c9c8fca6742c04c2be9e5e7a0d888352b5a5855ac9dfc153b0c32b837a1",
       "pack": "core"
     },
     {
       "path": "assets/ui/modes/escort.webp",
-      "bytes": 22964,
-      "sha256": "562921266c4df67b6e98eaf8156a71b5297543c2a1bd4ec0cf58f9e101b383d9",
+      "bytes": 29496,
+      "sha256": "ac78a683dac7dde61d12fc25960c700c1ce774935d1216aced7df7c3613e082f",
       "pack": "core"
     },
     {
       "path": "assets/ui/modes/expedition.webp",
-      "bytes": 18132,
-      "sha256": "ae3a3ad7dc42f1022d413ee498290639d810bd300042fa37eb07ab437a74a655",
+      "bytes": 14884,
+      "sha256": "d74cf121a09d2e9414dd5b40db32be0653771e7686696658fe8649a763c20068",
       "pack": "core"
     },
     {
       "path": "assets/ui/modes/trio.webp",
-      "bytes": 30692,
-      "sha256": "1b47dd03139dd35c70090511d1299f644822cb046a8619eebdcb7edea586030e",
+      "bytes": 32686,
+      "sha256": "203c885c668bb2339a6c0c1a52e110f090a999b2719cd8af4f4b3c37f7a606f9",
       "pack": "core"
     },
     {
@@ -1590,6 +1651,78 @@
       "path": "assets/ui/status-hud-plate.webp",
       "bytes": 27520,
       "sha256": "8399d8726bef9f36de2934f1bc7199a422db95dc0d645e681d7d98f93dfbd98b",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/dmr-icon.webp",
+      "bytes": 2642,
+      "sha256": "fba837c981c8c405d49a56fe25aaac863dce4b557b8666b4dfa005d27e269bfd",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/dmr.webp",
+      "bytes": 144500,
+      "sha256": "1345b681b2911b0ec3f93239036544e05ba228ab0003901db156467665522caa",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/lmg-icon.webp",
+      "bytes": 3300,
+      "sha256": "2e9fad31f3fd26c8e80bc0dbe986d6f256921d5db32331c6540d4132bd68d8e2",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/lmg.webp",
+      "bytes": 109338,
+      "sha256": "3ff9b497c12a3350391e589300accd5f258d5920d90ca4a2f264783a8467e62c",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/pistol-icon.webp",
+      "bytes": 3328,
+      "sha256": "99f964a4fbc3a90a4e5617af2189e77526cc0d99ece881faa4bb214cfcee9eb8",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/pistol.webp",
+      "bytes": 3328,
+      "sha256": "99f964a4fbc3a90a4e5617af2189e77526cc0d99ece881faa4bb214cfcee9eb8",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/rifle-icon.webp",
+      "bytes": 9140,
+      "sha256": "3e7c768d4eddb1e9388838cb71fea7541fa3caa46c6bd51c52ef501fdb8dfb90",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/rifle.webp",
+      "bytes": 9170,
+      "sha256": "44c54cf6836e92c127bcbc10f1b2290960901aee11e8b387abfd34f6489cec74",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/shotgun-icon.webp",
+      "bytes": 2518,
+      "sha256": "6ad411c9682ae6ed8e6d01b9d68b12d3ce6ce28e04c0341e12240f12116d053f",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/shotgun.webp",
+      "bytes": 84106,
+      "sha256": "541298ba3a294a65a056335c4b85173586360f30b93c23206163a0ba5d07a547",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/smg-icon.webp",
+      "bytes": 3622,
+      "sha256": "8dc6b385ea538fb2f01a692cab4675e98372e3b04a705e0d8b91fcf40fe9efcc",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/smg.webp",
+      "bytes": 97056,
+      "sha256": "43834837405a49ce3ab407e17324d5a16d6e90eab3c7118332aedaaeaca03a60",
       "pack": "core"
     }
   ]

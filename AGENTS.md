@@ -1,6 +1,6 @@
-# AGENTS.md — 新返航录（返航录V4.3.4）
+# AGENTS.md — 新返航录（返航录V4.7）
 
-> **版本口径**：`返航录V4.3.4`（唯一真源：`js/config/version.js#SKConfig.version`，同步 `package.json` `4.3.4`）。
+> **版本口径**：`返航录V4.7`（唯一真源：`js/config/version.js#SKConfig.version`，同步 `package.json` `4.7.0`）。
 > **定位**：2.5D 主仓跨会话工程契约；架构分层服从 [ARCHITECTURE.md](ARCHITECTURE.md)，实跑读数仅记于 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 一、默认读取边界
@@ -37,4 +37,6 @@
 | [docs/EXPEDITION-CONTRACT.md](docs/EXPEDITION-CONTRACT.md) | 探险模式底座与模式契约 |
 | [docs/AI-TRUST-EMOTION-MODEL.md](docs/AI-TRUST-EMOTION-MODEL.md) | 推理模式信任分（T）与情绪分（E）模型 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 版本路线图 |
+| [docs/WEAPON-ART-SLOTS.md](docs/WEAPON-ART-SLOTS.md) | V4.4+ 枪械/道具站位与美术拼接契约（`SKWeaponArt`） |
+| [docs/WEAPON-SYSTEMS-V44.md](docs/WEAPON-SYSTEMS-V44.md) | V4.4+ 五主武器/背包道具/凝墙绊雷/演习仓落位与待接入清单 |
 | [CHANGELOG.md](CHANGELOG.md) | V3.0+ 变更与实跑读数台账（早期归档见 `docs/archive/CHANGELOG-v1-v2.md`） |

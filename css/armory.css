@@ -1,0 +1,238 @@
+/* =============================================================
+ * 战备演习仓（SKArmory）样式 · 低饱和工业风（反 AI 味）
+ * -------------------------------------------------------------
+ * 色彩：中性炭黑阶梯 #0D0E10 / #151719 / #1D2024（Hover #25292E），全部靠明度分层；
+ *      文字 #EAE8E3 / #8F9296 / #55585E；单一低饱和战术沙 #B8A88A 仅用于选中细线与主 CTA（占比 <5%）；
+ *      差值：增益 #6B9E78 / 衰减 #B35C5C。
+ * 几何：0–2px 直角，1px 极细边 rgba(255,255,255,.08)，无发光阴影、无胶囊标签。
+ * ============================================================= */
+html.ska-lock, html.ska-lock body { overflow: hidden !important; }
+
+.ska {
+  --void: #0D0E10;
+  --panel: #151719;
+  --cell: #1D2024;
+  --cell-h: #25292E;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-hi: rgba(255, 255, 255, 0.28);
+  --ink: #EAE8E3;
+  --sub: #8F9296;
+  --dim: #55585E;
+  --accent: #B8A88A;
+  --up: #6B9E78;
+  --down: #B35C5C;
+  --track: #23262B;
+  --fill: #D4D8DD;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  position: fixed; inset: 0; z-index: 12000; margin: 0; padding: 0;
+  background: var(--void); color: var(--ink);
+  font: 13px/1.45 "Barlow", system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ska.hide { display: none; }
+.ska *, .ska *::before, .ska *::after { box-sizing: border-box; }
+.ska button { font-family: inherit; color: inherit; }
+.ska [id] { scrollbar-width: thin; scrollbar-color: #2A2D31 transparent; }
+
+.ska-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh; background: var(--void); }
+
+/* ---------------- 顶栏 52px ---------------- */
+.ska-top { flex: 0 0 52px; height: 52px; display: flex; align-items: center; gap: 22px; padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.ska-brand { display: flex; align-items: center; gap: 10px; padding-right: 18px; border-right: 1px solid var(--line); height: 26px; }
+.ska-brand-mark { width: 2px; height: 22px; background: var(--accent); }
+.ska-brand-t { font-size: 14px; font-weight: 700; letter-spacing: 2.4px; color: var(--ink); line-height: 1.1; white-space: nowrap; }
+.ska-brand-s { font: 600 8.5px var(--mono); letter-spacing: 1.8px; color: var(--dim); margin-top: 2px; }
+.ska-tabs { display: flex; align-items: stretch; height: 100%; margin-left: 4px; }
+.ska-tabs button { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 20px; border: 0; background: transparent; color: var(--sub); font: 600 13px/1 system-ui, sans-serif; letter-spacing: 1.4px; cursor: pointer; transition: color 0.12s; }
+.ska-tabs button b { font: 600 10px var(--mono); color: var(--dim); letter-spacing: 0; }
+.ska-tabs button:hover { color: var(--ink); }
+.ska-tabs button.on { color: var(--ink); }
+.ska-tabs button.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--accent); }
+.ska-tabs button.on b { color: var(--accent); }
+.ska-topr { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+.ska-merit { display: flex; align-items: baseline; gap: 8px; font-size: 10.5px; letter-spacing: 1.6px; color: var(--sub); white-space: nowrap; }
+.ska-merit b { font: 700 18px var(--mono); color: var(--ink); letter-spacing: 0; }
+.ska-close { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid var(--line); background: transparent; color: var(--sub); font: 600 11px/1 system-ui, sans-serif; letter-spacing: 1px; cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s; }
+.ska-close em { font-style: normal; font: 600 9px var(--mono); color: var(--dim); letter-spacing: 0; }
+.ska-close:hover { background: var(--cell); border-color: var(--line-hi); color: var(--ink); }
+
+/* ---------------- 主体 ---------------- */
+.ska-body { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
+.ska-pane { position: absolute; inset: 0; }
+.ska-pane.hide { display: none; }
+
+/* ---------------- 按钮 / 状态原子 ---------------- */
+.ska-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 16px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0.8px; cursor: pointer; white-space: nowrap; transition: background 0.12s, border-color 0.12s, color 0.12s; }
+.ska-btn:hover { background: var(--cell); border-color: var(--line-hi); color: var(--ink); }
+.ska-btn.line { background: transparent; }
+.ska-btn.cta { border-color: var(--accent); background: var(--accent); color: #15130F; font-weight: 700; }
+.ska-btn.cta:hover { background: #C6B698; border-color: #C6B698; color: #15130F; }
+.ska-sp { flex: 1 1 auto; }
+.ska-eq { display: inline-flex; align-items: center; gap: 8px; font: 600 10.5px var(--mono); letter-spacing: 1.4px; color: var(--accent); white-space: nowrap; }
+.ska-eq i { display: inline-block; width: 2px; height: 13px; background: var(--accent); }
+.ska-eq-lg { font-size: 11.5px; }
+.ska-lockinfo { display: inline-flex; align-items: center; gap: 7px; font: 600 11px var(--mono); letter-spacing: 0.4px; color: var(--sub); white-space: nowrap; }
+.ska-lock-ico { position: relative; display: inline-block; width: 9px; height: 6px; border: 1px solid currentColor; margin-top: 3px; flex: 0 0 9px; }
+.ska-lock-ico::before { content: ""; position: absolute; left: 1px; top: -5px; width: 5px; height: 5px; border: 1px solid currentColor; border-bottom: 0; border-radius: 3px 3px 0 0; }
+
+/* ---------------- 01 战备背包：三行两列 ---------------- */
+.ska-bag { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: 42px minmax(0, 1fr) 88px; height: 100%; }
+
+/* 预设背包轨 42px */
+.ska-presets { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); min-width: 0; }
+.ska-presets-k { font-size: 10px; font-weight: 600; letter-spacing: 1.8px; color: var(--dim); white-space: nowrap; }
+.ska-pselist { display: flex; align-items: stretch; height: 100%; }
+.ska-psel { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 15px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--sub); font: 600 12px var(--mono); cursor: pointer; transition: color 0.12s, background 0.12s; }
+.ska-psel:last-child { border-right: 1px solid var(--line); }
+.ska-psel:hover { color: var(--ink); background: var(--cell); }
+.ska-psel.on { color: var(--ink); background: var(--cell); }
+.ska-psel.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
+.ska-psel em { font-style: normal; font-size: 9px; font-family: system-ui, sans-serif; letter-spacing: 0.6px; color: var(--accent); }
+.ska-presets-r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.ska-presets-r .ska-btn { height: 26px; padding: 0 12px; font-size: 11px; }
+
+/* 主舞台 */
+.ska-stage { grid-column: 1; grid-row: 2; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px 28px 0; overflow: hidden; }
+.ska-stage::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(52% 76% at 50% 34%, rgba(255, 255, 255, 0.032), transparent 72%); }
+.ska-stage > * { position: relative; z-index: 1; }
+.ska-stage-head { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.ska-stage-id { min-width: 0; }
+.ska-stage-cat { font-size: 10px; font-weight: 600; letter-spacing: 2px; color: var(--sub); }
+.ska-stage-id h2 { margin: 5px 0 0; font-size: 30px; font-weight: 700; letter-spacing: 2.5px; line-height: 1.08; color: var(--ink); white-space: nowrap; }
+.ska-stage-id p { margin: 7px 0 0; max-width: 58ch; font-size: 11.5px; line-height: 1.5; color: var(--sub); }
+.ska-stage-state { flex: 0 0 auto; padding-top: 4px; }
+.ska-stage-canvas { position: relative; flex: 1 1 auto; min-height: 110px; margin: 4px 0 2px; }
+.ska-stage-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* 5 条宏观性能细条（3px 底槽 + 主条 + 差值段） */
+.ska-bars { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; padding: 8px 0 14px; border-top: 1px solid var(--line); }
+.ska-bar { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.ska-bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.ska-bar-k { font-size: 10.5px; letter-spacing: 0.6px; color: var(--sub); white-space: nowrap; }
+.ska-bar-v { font: 600 11px var(--mono); color: var(--ink); white-space: nowrap; }
+.ska-bar-v i { font-style: normal; margin-left: 6px; font-size: 10px; }
+.ska-bar-v i.up { color: var(--up); }
+.ska-bar-v i.down { color: var(--down); }
+.ska-bar-track { position: relative; height: 3px; background: var(--track); overflow: hidden; }
+.ska-bar-track i { position: absolute; top: 0; bottom: 0; left: 0; }
+.ska-bar-track i.base { background: var(--fill); }
+.ska-bar-track i.delta.up { background: var(--up); }
+.ska-bar-track i.delta.down { background: var(--down); }
+.ska-delta-note { flex: 0 0 auto; padding: 0 0 14px; font-size: 10.5px; letter-spacing: 0.3px; color: var(--sub); }
+
+/* 道具数据（无条形时） */
+.ska-gstats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 4px 0 12px; border: 1px solid var(--line); background: var(--line); }
+.ska-gstat { display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; background: var(--void); }
+.ska-gstat b { font: 700 16px var(--mono); color: var(--ink); }
+.ska-gstat span { font-size: 10px; letter-spacing: 0.4px; color: var(--sub); white-space: nowrap; }
+.ska-gnotes { flex: 0 0 auto; margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.55; color: var(--sub); }
+.ska-gnotes li::before { content: "— "; color: var(--dim); }
+
+.ska-stage-cta { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+
+/* 右侧候选抽屉 */
+.ska-drawer { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
+.ska-drawer-h { flex: 0 0 42px; height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.ska-drawer-h span { font-size: 12px; font-weight: 600; letter-spacing: 2px; color: var(--ink); }
+.ska-drawer-h em { font-style: normal; font: 600 9px var(--mono); letter-spacing: 1.6px; color: var(--dim); }
+.ska-cands { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 0; }
+.ska-cand { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px 8px 12px; border: 0; border-left: 2px solid transparent; background: transparent; text-align: left; cursor: pointer; transition: background 0.1s; }
+.ska-cand:hover, .ska-cand.pv { background: var(--cell); }
+.ska-cand.eq { border-left-color: var(--accent); }
+.ska-cand + .ska-cand { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.ska-cand-key { flex: 0 0 16px; font: 600 10px var(--mono); color: var(--dim); }
+.ska-cand-thumb { flex: 0 0 58px; width: 58px; height: 36px; display: flex; align-items: center; justify-content: center; }
+.ska-cand.locked .ska-cand-thumb, .ska-cand.reserved .ska-cand-thumb { opacity: 0.45; }
+.ska-thumb { width: 100%; height: 100%; display: block; }
+.ska-cand-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ska-cand-body b { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ska-cand.locked .ska-cand-body b { color: var(--sub); }
+.ska-cand-body small { font: 500 10px var(--mono); color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ska-cand-st { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font: 600 10px var(--mono); letter-spacing: 0.4px; color: var(--sub); white-space: nowrap; }
+.ska-cand-st.eqst { color: var(--accent); letter-spacing: 1.2px; }
+.ska-cand-st.eqst .bar { width: 2px; height: 12px; background: var(--accent); }
+.ska-drawer-f { flex: 0 0 auto; min-height: 36px; display: flex; align-items: center; padding: 6px 16px; border-top: 1px solid var(--line); font-size: 10.5px; letter-spacing: 0.3px; color: var(--sub); line-height: 1.4; }
+.ska-drawer-f.warn { color: var(--down); }
+
+/* 底部 4 槽位配装条 */
+.ska-slots { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.ska-slot { appearance: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-left: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; min-width: 0; transition: background 0.1s; }
+.ska-slot:first-child { border-left: 0; }
+.ska-slot:hover { background: var(--cell); }
+.ska-slot.on { background: var(--cell); }
+.ska-slot.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.ska-slot-key { flex: 0 0 16px; height: 16px; line-height: 14px; text-align: center; border: 1px solid var(--line); font: 600 10px var(--mono); color: var(--dim); }
+.ska-slot.on .ska-slot-key { color: var(--accent); border-color: var(--accent); }
+.ska-slot-thumb { flex: 0 0 56px; height: 38px; display: flex; align-items: center; justify-content: center; }
+.ska-slot-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ska-slot-k { font-size: 9.5px; letter-spacing: 1.2px; color: var(--dim); white-space: nowrap; }
+.ska-slot-body b { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ska-slot-body small { font: 500 9.5px var(--mono); color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------- 02 实弹靶场 ---------------- */
+.ska-range { display: flex; flex-direction: column; height: 100%; padding: 0 3vw 14px; }
+.ska-rtool { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 2px; border-bottom: 1px solid var(--line); }
+.ska-rgroup { display: flex; align-items: center; gap: 2px; }
+.ska-rgroup > span { margin-right: 4px; font-size: 9.5px; font-weight: 600; letter-spacing: 1.6px; color: var(--dim); white-space: nowrap; }
+.ska-rsep { flex: 0 0 1px; width: 1px; height: 18px; background: var(--line); }
+.ska-wbtn { appearance: none; display: inline-flex; align-items: center; gap: 4px; padding: 7px 10px; border: 1px solid transparent; background: transparent; color: var(--sub); font: 600 11.5px/1.2 system-ui, sans-serif; letter-spacing: 0.3px; cursor: pointer; white-space: nowrap; transition: background 0.1s, color 0.1s, border-color 0.1s; }
+.ska-wbtn:hover { background: var(--cell); color: var(--ink); }
+.ska-wbtn.on { background: var(--cell); border-color: var(--line-hi); color: var(--ink); }
+.ska-wbtn.lock { color: var(--dim); }
+.ska-wbtn em { font-style: normal; font-size: 9px; color: var(--dim); }
+.ska-ctawrap { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+.ska-ctawrap .ska-btn { height: 30px; padding: 0 14px; font-size: 11.5px; }
+.ska-rmsg { font-size: 10.5px; color: var(--sub); white-space: nowrap; }
+.ska-rstage { position: relative; flex: 1 1 auto; min-height: 0; margin-top: 12px; border: 1px solid var(--line); background: var(--void); overflow: hidden; }
+.ska-range-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+.ska-hud { position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: stretch; pointer-events: none; background: linear-gradient(180deg, rgba(8, 9, 10, 0.66), rgba(8, 9, 10, 0)); }
+.ska-hud > span { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-right: 1px solid rgba(255, 255, 255, 0.07); white-space: nowrap; }
+.ska-hud > span:last-child { border-right: 0; }
+.ska-hud em { font-style: normal; font-size: 9.5px; letter-spacing: 1.4px; color: var(--sub); }
+.ska-hud b { font: 600 12px var(--mono); color: var(--ink); letter-spacing: 0.2px; }
+
+/* ---------------- 弹道明细弹层 ---------------- */
+.ska-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(6, 7, 8, 0.74); }
+.ska-modal-panel { width: min(580px, calc(100vw - 48px)); max-height: 78vh; overflow: auto; padding: 20px 22px 22px; border: 1px solid var(--line-hi); background: var(--panel); }
+.ska-modal-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ska-modal-h b { font-size: 14px; font-weight: 700; letter-spacing: 1.8px; color: var(--ink); }
+.ska-modal-close { appearance: none; width: 26px; height: 26px; border: 1px solid var(--line); background: transparent; color: var(--sub); font: 400 15px/1 system-ui, sans-serif; cursor: pointer; }
+.ska-modal-close:hover { color: var(--ink); border-color: var(--line-hi); background: var(--cell); }
+.ska-ftable { width: 100%; border-collapse: collapse; font: 500 11px var(--mono); }
+.ska-ftable th { padding: 6px 8px; text-align: left; font: 600 9.5px var(--mono); letter-spacing: 0.8px; color: var(--dim); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ska-ftable td { padding: 7px 8px; color: var(--ink); border-bottom: 1px solid rgba(255, 255, 255, 0.05); white-space: nowrap; }
+.ska-ftable tr.dim td { color: var(--dim); }
+.ska-notes { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; line-height: 1.6; color: var(--sub); }
+.ska-notes li::before { content: "— "; color: var(--dim); }
+
+/* ---------------- 响应式 ---------------- */
+@media (max-width: 1180px) {
+  .ska-brand-s { display: none; }
+  .ska-bag { grid-template-columns: minmax(0, 1fr) 264px; grid-template-rows: 42px minmax(0, 1fr) 80px; }
+  .ska-stage { padding: 14px 18px 0; }
+  .ska-stage-id h2 { font-size: 24px; letter-spacing: 1.8px; }
+  .ska-bars { gap: 12px; }
+  .ska-bar-k { font-size: 10px; }
+  .ska-slot { padding: 10px 10px; gap: 8px; }
+  .ska-slot-thumb { flex-basis: 44px; height: 32px; }
+  .ska-rtool { flex-wrap: wrap; padding: 6px 2px; gap: 6px 10px; }
+  .ska-ctawrap { margin-left: auto; }
+}
+@media (max-width: 860px) {
+  .ska-top { padding: 0 12px; gap: 10px; }
+  .ska-tabs button { padding: 0 12px; letter-spacing: 0.8px; }
+  .ska-bag { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr) 42% 76px; }
+  .ska-presets { padding: 0 12px; }
+  .ska-stage { padding: 10px 12px 0; }
+  .ska-stage-id h2 { font-size: 20px; }
+  .ska-stage-id p { display: none; }
+  .ska-bars { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
+  .ska-stage-cta { padding: 8px 0; gap: 6px; }
+  .ska-stage-cta .ska-btn { height: 30px; padding: 0 10px; font-size: 11px; }
+  .ska-drawer { grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--line); }
+  .ska-slots { grid-column: 1; grid-row: 4; }
+  .ska-slot-thumb, .ska-slot-body small { display: none; }
+  .ska-range { padding: 0 12px 10px; }
+  .ska-hud > span { padding: 0 8px; gap: 5px; }
+  .ska-hud em { letter-spacing: 0.6px; }
+}

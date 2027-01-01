@@ -239,7 +239,7 @@
     {
       id: 'ext_mag_module',
       name: '战术扩容弹鼓',
-      desc: '立即装填并补充 30 发主武器备弹，附带 8% 火力增幅',
+      desc: '主武器弹匣 +10、备弹 +30（上限 80），手枪弹匣上限 +2 并补满，伤害 +8%',
       apply: function (a) {
         if (!a) return;
         applyStatusSafe(a, { id: 'relic_ext_mag', dmgMul: 1.08, stack: 'add', maxStacks: 3 });
@@ -263,7 +263,7 @@
     {
       id: 'cryo_grenade_belt',
       name: '战术投掷腰带',
-      desc: '补满手雷/燃烧弹/烟雾弹各 1 枚，获得 15 点护盾与 10% 伤害增幅',
+      desc: '手雷/燃烧瓶/烟雾弹各 +1 枚，获得 15 点护盾与 10% 伤害增幅',
       apply: function (a) {
         if (!a) return;
         applyStatusSafe(a, { id: 'relic_throw_belt', shield: 15, dmgMul: 1.10, stack: 'add', maxStacks: 3 });

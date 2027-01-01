@@ -316,7 +316,7 @@
     '操作提示 · 在大厅可按 WASD 或点击地面自由走动，按 E 与船员或终端交互',
     '垂直升降 · 中央会议室西墙外侧设有重型垂直升降梯，走近即可下潜至「下层工业甲板（DECK 02）」',
     '航行日志 · 遇到断电警报时，优先结伴前往配电室合闸并留意走廊盲区',
-    '武器贴士 · 3/4/5 键可切换高爆雷、燃烧弹与烟雾弹，按住左键蓄力远投',
+    '武器贴士 · 3/4/5 键可切换手雷、燃烧瓶与烟雾弹，按住左键蓄力远投',
     '舰桥简报 · 点击中央全息沙盘可瞬移至任意舱室，或开启全船导览巡检'
   ];
 
@@ -429,6 +429,51 @@
     };
     im.src = info.src;
   }
+  function drawLobbyTiledBase(c, fallbackImg, mapObj, fullX, fullY, fullW, fullH) {
+    var bt = mapObj && mapObj.baseTiles;
+    var SA = global.SKAssets;
+    if (!bt || !(bt.cols > 0) || !(bt.rows > 0) || !SA || typeof SA.ensureBaseTile !== 'function') {
+      c.drawImage(fallbackImg, fullX, fullY, fullW, fullH);
+      return;
+    }
+    var W = global.innerWidth || 1280, H = global.innerHeight || 720;
+    var tileW = fullW / bt.cols, tileH = fullH / bt.rows;
+    if (tileW <= 0 || tileH <= 0) return;
+    var c0 = Math.max(0, Math.floor((-2 - fullX) / tileW));
+    var c1 = Math.min(bt.cols - 1, Math.floor((W + 2 - fullX) / tileW));
+    var r0 = Math.max(0, Math.floor((-2 - fullY) / tileH));
+    var r1 = Math.min(bt.rows - 1, Math.floor((H + 2 - fullY) / tileH));
+    if (c1 < c0 || r1 < r0) return;
+    var mapId = (mapObj && mapObj.id) || 'map';
+    var readyTiles = [], allReady = true;
+    for (var r = r0; r <= r1; r++) {
+      for (var col = c0; col <= c1; col++) {
+        var tim = SA.ensureBaseTile(mapId, bt, r, col);
+        if (tim) readyTiles.push({ r: r, c: col, im: tim });
+        else allReady = false;
+      }
+    }
+    if (!allReady) {
+      c.drawImage(fallbackImg, fullX, fullY, fullW, fullH);
+    }
+    for (var i = 0; i < readyTiles.length; i++) {
+      var t = readyTiles[i];
+      var tx0 = fullX + (t.c / bt.cols) * fullW;
+      var ty0 = fullY + (t.r / bt.rows) * fullH;
+      var tx1 = fullX + ((t.c + 1) / bt.cols) * fullW + (t.c < bt.cols - 1 ? 0.5 : 0);
+      var ty1 = fullY + ((t.r + 1) / bt.rows) * fullH + (t.r < bt.rows - 1 ? 0.5 : 0);
+      var dw = tx1 - tx0, dh = ty1 - ty0;
+      var iw = t.im.naturalWidth || t.im.width || 0, ih = t.im.naturalHeight || t.im.height || 0;
+      if (!iw || !ih || dw <= 0 || dh <= 0) continue;
+      var cx0 = Math.max(-2, tx0), cy0 = Math.max(-2, ty0);
+      var cx1 = Math.min(W + 2, tx1), cy1 = Math.min(H + 2, ty1);
+      if (cx1 <= cx0 || cy1 <= cy0) continue;
+      var u0 = (cx0 - tx0) / dw, v0 = (cy0 - ty0) / dh;
+      var u1 = (cx1 - tx0) / dw, v1 = (cy1 - ty0) / dh;
+      c.drawImage(t.im, u0 * iw, v0 * ih, (u1 - u0) * iw, (v1 - v0) * ih, cx0, cy0, cx1 - cx0, cy1 - cy0);
+    }
+  }
+
   var _initBase = resolveLobbyBaseSrc(M);
   baseIsFallback = _initBase.fallback;
   trackAsset(baseImg, _initBase.src, '加载飞船实景甲板…', function () { baseReady = true; });
@@ -1494,6 +1539,10 @@
       closeAllDrawers();
       var sBtn = document.getElementById('btn-settings');
       if (sBtn) sBtn.click();
+    } else if (action === 'armory') {
+      closeAllDrawers();
+      if (global.SKArmory) global.SKArmory.toggle();
+      else showToast('战备演习仓模块未加载');
     } else if (action === 'social' || action === 'arcade' || action === 'tactical') {
       openConfigGroup(action);
     } else if (action === 'launch') {
@@ -3364,7 +3413,7 @@
         _traceClip(ctx, M, _sx, _sy);
         ctx.clip();
       }
-      ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
+      drawLobbyTiledBase(ctx, baseImg, M, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
       /* 适度压低大厅地板网格线对比度，突出人物、铭牌与情境气泡 */
       ctx.fillStyle = 'rgba(8, 12, 18, 0.14)';
       ctx.fillRect(p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
@@ -3380,7 +3429,7 @@
           ctx.clip();
         }
         ctx.globalAlpha = 0.22;
-        ctx.drawImage(baseImg, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
+        drawLobbyTiledBase(ctx, baseImg, M, p0[0], p0[1], M.bounds.w * s, M.bounds.h * s);
         ctx.restore();
       }
     }

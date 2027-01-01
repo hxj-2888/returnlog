@@ -168,16 +168,38 @@
         ctx.restore();
       } else if (f.type === 'muzzle') {
         const mz = (f.z != null ? f.z : gunZFor(f.ang)) * VIEW.s;
-        const x = SX(f.x), y = SY(f.y) - mz, g = ctx.createRadialGradient(x, y, 0, x, y, 0.9 * VIEW.s);
-        g.addColorStop(0, 'rgba(255,250,210,' + a.toFixed(2) + ')');
-        g.addColorStop(0.35, 'rgba(255,200,90,' + (0.55 * a).toFixed(2) + ')');
-        g.addColorStop(1, 'rgba(255,180,60,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 0.9 * VIEW.s, 0, 7); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,240,180,' + a.toFixed(2) + ')'; ctx.lineWidth = 2;
-        for (let i = 0; i < 4; i++) {
-          const ang = (f.ang || 0) + i * Math.PI / 2 + 0.3, r0 = 0.12 * VIEW.s, r1 = (0.5 + 0.4 * a) * VIEW.s;
-          ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0);
-          ctx.lineTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1); ctx.stroke();
+        const x = SX(f.x), y = SY(f.y) - mz;
+        /* V4.4+ 统一分型开火精灵：按 f.wid 选择 standard/scatter/brake，其次回退 fx_muzzle_flash */
+        const _wa = global.SKWeaponArt || null;
+        const mIm = (_wa && typeof _wa.getMuzzleSheet === 'function' ? _wa.getMuzzleSheet(f.wid || null) : null)
+          || ((typeof IMG !== 'undefined' && IMG.fx_muzzle_flash && ready(IMG.fx_muzzle_flash)) ? IMG.fx_muzzle_flash : null);
+        if (mIm && mIm.naturalWidth > 0) {
+          const n = 4, tot = 16;
+          const fr = Math.min(tot - 1, Math.max(0, Math.floor(p * tot)));
+          const sw = mIm.naturalWidth / n, sh = mIm.naturalHeight / n;
+          const sx = (fr % n) * sw, sy = Math.floor(fr / n) * sh;
+          const fl = (_wa && f.wid) ? _wa.flashOf(f.wid) : { len: 0.42, width: 0.20 };
+          const drawW = fl.len * VIEW.s * (0.82 + 0.28 * a) * 1.45;
+          const drawH = drawW * (sh / Math.max(1, sw));
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.max(0, Math.min(1, a * 0.96));
+          ctx.translate(x, y);
+          ctx.rotate(f.ang || 0);
+          ctx.drawImage(mIm, sx, sy, sw, sh, -drawW * 0.135, -drawH * 0.5, drawW, drawH);
+          ctx.restore();
+        } else {
+          const g = ctx.createRadialGradient(x, y, 0, x, y, 0.9 * VIEW.s);
+          g.addColorStop(0, 'rgba(255,250,210,' + a.toFixed(2) + ')');
+          g.addColorStop(0.35, 'rgba(255,200,90,' + (0.55 * a).toFixed(2) + ')');
+          g.addColorStop(1, 'rgba(255,180,60,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 0.9 * VIEW.s, 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,240,180,' + a.toFixed(2) + ')'; ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            const ang = (f.ang || 0) + i * Math.PI / 2 + 0.3, r0 = 0.12 * VIEW.s, r1 = (0.5 + 0.4 * a) * VIEW.s;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0);
+            ctx.lineTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1); ctx.stroke();
+          }
         }
       } else if (f.type === 'impact') {
         const x = SX(f.x), y = SY(f.y);
@@ -442,14 +464,32 @@
         const zRaw = (f.z || 0.35) + (f.vz || 2.0) * elapsed - 4.9 * elapsed * elapsed;
         const z = (zRaw >= 0) ? zRaw : Math.abs(zRaw) * 0.32;
         const sx = SX(gx), sy = SY(gy) - z * VIEW.s;
+        const slen = f.slen || 4.8, sw = f.sw || 2.0;
+        const kind = f.kind || 'brass';
         ctx.save();
-        ctx.globalAlpha = Math.min(1, a * 1.4);
+        ctx.globalAlpha = Math.min(1, a * 1.45);
         ctx.translate(sx, sy);
         ctx.rotate((f.rot || 0) + (f.vrot || 12) * elapsed);
-        ctx.fillStyle = '#EAB308';
-        ctx.fillRect(-2.4, -1.0, 4.8, 2.0);
-        ctx.fillStyle = '#FEF08A';
-        ctx.fillRect(-1.8, -0.8, 2.0, 0.8);
+        if (kind === 'hull') {
+          /* 霰弹红壳 + 黄铜底缘 */
+          ctx.fillStyle = '#DC2626';
+          ctx.fillRect(-slen * 0.5, -sw * 0.5, slen * 0.72, sw);
+          ctx.fillStyle = '#FACC15';
+          ctx.fillRect(slen * 0.22, -sw * 0.5, slen * 0.28, sw);
+          ctx.fillStyle = '#FCA5A5';
+          ctx.fillRect(-slen * 0.42, -sw * 0.35, slen * 0.50, sw * 0.32);
+        } else if (kind === 'heavy') {
+          /* 轻机枪/连狙加长重型黄铜弹壳 */
+          ctx.fillStyle = '#D97706';
+          ctx.fillRect(-slen * 0.5, -sw * 0.5, slen, sw);
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(-slen * 0.36, -sw * 0.38, slen * 0.55, sw * 0.38);
+        } else {
+          ctx.fillStyle = '#EAB308';
+          ctx.fillRect(-slen * 0.5, -sw * 0.5, slen, sw);
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(-slen * 0.36, -sw * 0.38, slen * 0.45, sw * 0.38);
+        }
         ctx.restore();
       } else if (f.type === 'flyby') {
         const fx = SX(f.x), fy = SY(f.y);

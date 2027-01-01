@@ -2237,13 +2237,13 @@
 
   /* ---------------- ⑲ PC 端 1-5 战术槽位与共享投掷物真源（2026-12-23） ----------------
      手雷 / 燃烧瓶 / 烟雾弹共占 3 号互斥投掷物槽位，单角色仅携带其一。 */
+  /* V4.4+ 背包制槽位：1 主武器 / 2 副武器 / 3 伤害道具（lethal，3 选 1）/ 4 战术道具（tactical，2 选 1） */
   const LOADOUT = {
     slots: [
-      { key: 1, id: 'primary',   label: '普通步枪' },
+      { key: 1, id: 'primary',  label: '主武器' },
       { key: 2, id: 'secondary', label: '副武器' },
-      { key: 3, id: 'grenade',   label: '手雷' },
-      { key: 4, id: 'molotov',   label: '燃烧弹' },
-      { key: 5, id: 'smoke',     label: '烟雾弹' },
+      { key: 3, id: 'lethal',   label: '伤害道具' },
+      { key: 4, id: 'tactical', label: '战术道具' },
     ],
   };
   const THROWABLES = {
@@ -2254,13 +2254,14 @@
       minDist: 1.4, maxDist: 9.0, fuseSec: 0.50,
       radius: 2.5, innerR: 1.0,
       innerDmg: 68, outerDmg: 34,     /* 中心 ≤1.0 米 68 伤，1.0→2.5 米线性衰减至 34 伤 */
+      wallDmgMul: 2.0,                /* V4.4+：对凝墙伤害翻倍（中心 136 / 边缘 68），爆炸同步摧毁绊雷 */
     },
     molotov: {
-      id: 'molotov', name: '燃烧弹', shortName: '燃烧弹',
+      id: 'molotov', name: '燃烧瓶', shortName: '燃烧瓶',
       max: 1, regenSec: 16.0, chargeSec: 0.85,
       minDist: 1.4, maxDist: 8.5, fuseSec: 0.05,
-      radius: 2.35,                    /* 地面火圈半径（贴近手雷 2.5 / 烟雾 2.6，视觉与伤害范围一致） */
-      durSec: 5.5,                     /* 持续 5.5 秒，短促封区（2026-12-27 由 4.5 加强 +1s） */
+      radius: 2.70,                    /* V4.4+：2.35 → 2.70（覆盖面积 +32%，封死 Map 2 4.6 宽门洞） */
+      durSec: 6.0,                     /* V4.4+：5.5 → 6.0（+0.5s 延长封区） */
       tickSec: 0.25,                   /* 固定 0.25s 整数 DoT 结算 */
       dmgPerTick: 8,                   /* 32 HP/s，走过吃 16-24 伤，死站 3.25s 烧倒 */
       assets: {
@@ -2275,10 +2276,11 @@
       max: 1, regenSec: 15.0, chargeSec: 0.85,
       minDist: 1.4, maxDist: 9.5, fuseSec: 0.35,
       radius: 2.6,                     /* 烟雾半径 */
-      durSec: 8.0,                     /* 展开+浓烟+逐渐消散总时长（2026-12-27 由 7.0 加强 +1s） */
+      durSec: 8.0,                     /* 展开+浓烟+逐渐消散总时长 */
       fadeInSec: 0.6,
       fadeOutSec: 1.8,                 /* 最后 1.8s 平滑逐渐消散 */
       closeSeeR: 1.35,                 /* 贴脸 ≤1.35 米仍可互见 */
+      breatheAnim: false,              /* V4.4+：关闭稳态呼吸动画，仅保留开场展开与收尾淡出 */
       assets: { sprite: 'assets/smoke-sprite.webp', effectSheet: 'assets/smoke-cloud-sheet.webp' },
     },
   };
@@ -2390,6 +2392,27 @@
     holdMaxSec: 1.4,
     exitHysteresis: 1.0,
     staleSec: 0.4,
+    /* V4.4+ 分武器开镜性格（minDist 触发距 / enterChance 单次判定概率 / spreadMul 开镜散布倍率 / moveMul 开镜移速倍率）：
+       步枪沿用现役试点参数；其余四把按《枪械设计规格》§4.2 落表。spreadMul 与武器 adsSpreadMul 同源。 */
+    weapons: {
+      rifle:   { minDist: 7.0, enterChance: 0.30, spreadMul: 0.50, moveMul: 0.78 },
+      smg:     { minDist: 9.0, enterChance: 0.05, spreadMul: 0.65, moveMul: 0.88 },
+      shotgun: { minDist: 5.0, enterChance: 0.15, spreadMul: 0.78, moveMul: 0.82 },
+      lmg:     { minDist: 6.0, enterChance: 0.80, spreadMul: 0.26, moveMul: 0.62 },
+      dmr:     { minDist: 8.0, enterChance: 0.90, spreadMul: 0.06, moveMul: 0.68 },
+      pistol:  { minDist: 5.0, enterChance: 0.30, spreadMul: 0.50, moveMul: 0.78 },
+    },
+    /* 按武器 id 取开镜参数；未登记的武器回退到步枪旧口径（只读视图，不复制对象）。 */
+    forWeapon(id) {
+      var w = AI_ADS.weapons[id];
+      if (w) return w;
+      return {
+        minDist: AI_ADS.rifleMinDist,
+        enterChance: AI_ADS.enterChance,
+        spreadMul: AI_ADS.spreadMul,
+        moveMul: AI_ADS.moveMul,
+      };
+    },
   };
 
   /* 主武器突击步枪 + 副武器 4 发手枪 + 积分×3 战局快捷兑换真源（供 SKWeaponEcon / game.js / modes / AI 复用） */
@@ -2423,6 +2446,13 @@
       scatterGrow: 0.025,        /* 2026-12-31：连续腰射每发增幅小幅上调（0.022 → 0.025），步枪/手枪统一规则 */
       scatterRecover: 0.14,
       moveScatterAdd: 0.022,
+      /* V4.4+ 多主武器公共字段（步枪即 1.0× 基准）：弹丸数 / 开镜倍率 / 持枪移速增减 / 开火减速与滞留 */
+      pelletCount: 1,
+      adsSpreadMul: 0.50,
+      adsMoveMul: 0.78,
+      moveSpeedDelta: 0,
+      fireMoveSlow: 0.20,
+      fireSlowHoldSec: 0.22,
     },
     pistol: {
       magMax: 4,
@@ -2438,6 +2468,94 @@
       scatterGrow: 0.028,        /* 2026-12-31：连续腰射每发增幅小幅上调（0.026 → 0.028） */
       scatterRecover: 0.07,      /* 2026-12-31：回缩放慢（0.18 → 0.07），4 发连射能真实累积散布 */
       moveScatterAdd: 0.012,
+      pelletCount: 1,
+      adsSpreadMul: 0.50,
+      adsMoveMul: 0.78,
+      moveSpeedDelta: 0,
+      fireMoveSlow: 0.10,
+      fireSlowHoldSec: 0.22,
+    },
+    /* ===== V4.4+ 主武器全量真源（《枪械与战备演习仓设计规格》§2；步枪 = 1.0× 基准）=====
+       以现有 rifle 字段为基准扩展；adsSpreadMul/adsMoveMul/moveSpeedDelta/fireMoveSlow/fireSlowHoldSec 为 V4.4+ 新增。 */
+    primaryOrder: ['rifle', 'smg', 'shotgun', 'lmg', 'dmr'],
+    primaries: {
+      rifle: {
+        id: 'rifle', name: '突击步枪', shortName: '步枪', role: '全距离均衡基准',
+        magMax: 20, reserveStart: 20, reserveMax: 80, ammoPackGain: 20,
+        fireRate: 8, fireInterval: 0.125, dmg: 20, pelletCount: 1,
+        reloadSec: 1.6, bulletSpeed: 42, halfDmgDist: 5.0, maxDist: 20.0, minDmgRatio: 0.5,
+        falloffBands: [{ upTo: 5, ratio: 1.0 }, { upTo: 10, ratio: 0.75 }, { upTo: 15, ratio: 0.6 }, { upTo: 9999, ratio: 0.5 }],
+        spreadRad: 0.045, defaultScatter: 0.016, maxScatter: 0.12, scatterGrow: 0.025, scatterRecover: 0.14, moveScatterAdd: 0.022,
+        adsSpreadMul: 0.50, adsMoveMul: 0.78, moveSpeedDelta: 0, fireMoveSlow: 0.20, fireSlowHoldSec: 0.22,
+        unlockCost: 0,
+      },
+      smg: {
+        id: 'smg', name: '冲锋枪', shortName: '冲锋枪', role: '0–6m 房区跑打',
+        magMax: 30, reserveStart: 30, reserveMax: 120, ammoPackGain: 30,
+        fireRate: 12, fireInterval: 0.083, dmg: 17, pelletCount: 1,
+        reloadSec: 1.35, bulletSpeed: 38, halfDmgDist: 3.0, maxDist: 15.0, minDmgRatio: 0.412,
+        /* V4.4+ 修订：收紧至 3/6m 两段（17/14/7），3–5m 步枪原生 TTK 0.50s 反超冲锋枪 0.58s，6m+ 步枪全面压制 */
+        falloffBands: [{ upTo: 3, ratio: 1.0 }, { upTo: 6, ratio: 0.824 }, { upTo: 15, ratio: 0.412 }],
+        spreadRad: 0.032, defaultScatter: 0.010, maxScatter: 0.068, scatterGrow: 0.012, scatterRecover: 0.18, moveScatterAdd: 0.008,
+        adsSpreadMul: 0.65, adsMoveMul: 0.88, moveSpeedDelta: 0.6, fireMoveSlow: 0.08, fireSlowHoldSec: 0.18,
+        unlockCost: 200,
+      },
+      shotgun: {
+        id: 'shotgun', name: '双管霰弹枪', shortName: '双管霰弹', role: '0–3.5m 拐角瞬爆',
+        magMax: 2, reserveStart: 8, reserveMax: 24, ammoPackGain: 6,
+        fireRate: 3.33, fireInterval: 0.30, dmg: 15, pelletCount: 8,
+        reloadSec: 2.5, bulletSpeed: 36, halfDmgDist: 3.5, maxDist: 10.5, minDmgRatio: 0.333,
+        falloffBands: [{ upTo: 3.5, ratio: 1.0 }, { upTo: 6.5, ratio: 0.667 }, { upTo: 10.5, ratio: 0.333 }],
+        spreadRad: 0.20, defaultScatter: 0.025, maxScatter: 0.08, scatterGrow: 0.045, scatterRecover: 0.16, moveScatterAdd: 0.015,
+        adsSpreadMul: 0.78, adsMoveMul: 0.82, moveSpeedDelta: 0.2, fireMoveSlow: 0.15, fireSlowHoldSec: 0.25,
+        unlockCost: 200,
+      },
+      lmg: {
+        id: 'lmg', name: '轻机枪', shortName: '轻机枪', role: '中近持续压制 / 破盾',
+        magMax: 50, reserveStart: 50, reserveMax: 150, ammoPackGain: 50,
+        fireRate: 10, fireInterval: 0.10, dmg: 22, pelletCount: 1,
+        reloadSec: 3.4, bulletSpeed: 44, halfDmgDist: 5.0, maxDist: 22.0, minDmgRatio: 0.545,
+        falloffBands: [{ upTo: 5, ratio: 1.0 }, { upTo: 10, ratio: 0.818 }, { upTo: 15, ratio: 0.682 }, { upTo: 22, ratio: 0.545 }],
+        spreadRad: 0.095, defaultScatter: 0.090, maxScatter: 0.22, scatterGrow: 0.028, scatterRecover: 0.10, moveScatterAdd: 0.065,
+        adsSpreadMul: 0.26, adsMoveMul: 0.62, moveSpeedDelta: -0.8, fireMoveSlow: 0.42, fireSlowHoldSec: 0.28,
+        unlockCost: 400,
+      },
+      dmr: {
+        id: 'dmr', name: '连狙', shortName: '连狙', role: '16–26m 长廊控线',
+        magMax: 8, reserveStart: 8, reserveMax: 32, ammoPackGain: 8,
+        fireRate: 1.54, fireInterval: 0.65, dmg: 60, pelletCount: 1,
+        reloadSec: 2.1, bulletSpeed: 64, halfDmgDist: 16.0, maxDist: 26.0, minDmgRatio: 0.75,
+        falloffBands: [{ upTo: 16, ratio: 1.0 }, { upTo: 26, ratio: 0.75 }],
+        spreadRad: 0.115, defaultScatter: 0.110, maxScatter: 0.24, scatterGrow: 0.065, scatterRecover: 0.12, moveScatterAdd: 0.075,
+        adsSpreadMul: 0.06, adsMoveMul: 0.68, moveSpeedDelta: -0.2, fireMoveSlow: 0.38, fireSlowHoldSec: 0.40,
+        unlockCost: 400,
+      },
+    },
+    /* 副武器：沙鹰现役；左轮为搁置备忘（status:'reserved'，不进入可选池，待平衡确认后改 'active' 即可启用） */
+    secondaryOrder: ['pistol', 'revolver'],
+    activeSecondaries: ['pistol'],
+    secondaries: {
+      pistol: {
+        id: 'pistol', name: '沙鹰', shortName: '沙鹰', status: 'active',
+        magMax: 4, reserveMax: 0, ammoPackGain: 4, fireInterval: 0.34, reloadSec: 1.1, dmg: 35, pelletCount: 1,
+        bulletSpeed: 34, halfDmgDist: 7.5, maxDist: 14.5, minDmgRatio: 0.5,
+        defaultScatter: 0.008, maxScatter: 0.072, scatterGrow: 0.028, scatterRecover: 0.07, moveScatterAdd: 0.012,
+        adsSpreadMul: 0.50, adsMoveMul: 0.78, moveSpeedDelta: 0, fireMoveSlow: 0.10, fireSlowHoldSec: 0.22,
+      },
+      revolver: {
+        id: 'revolver', name: '左轮', shortName: '左轮', status: 'reserved',
+        magMax: 5, reserveMax: 0, ammoPackGain: 5, fireInterval: 0.80, reloadSec: 2.0, dmg: 55, pelletCount: 1,
+        bulletSpeed: 40, halfDmgDist: 12.0, maxDist: 20.0, minDmgRatio: 0.818,
+        falloffBands: [{ upTo: 12, ratio: 1.0 }, { upTo: 20, ratio: 0.818 }],
+        defaultScatter: 0.006, maxScatter: 0.072, scatterGrow: 0.030, scatterRecover: 0.07, moveScatterAdd: 0.012,
+        adsSpreadMul: 0.40, adsMoveMul: 0.78, moveSpeedDelta: 0, fireMoveSlow: 0.15, fireSlowHoldSec: 0.30,
+      },
+    },
+    fireSlowFloor: 0.35,          /* 移速地板：持枪增减 + ADS + 开火减速叠加后不低于基础移速 35% */
+    modeHooks: {
+      escortLmgTargetDmgMul: 0.80, /* 护送：轻机枪对博士/护盾预留 0.80× 伤害系数 */
+      bioShotgunKnockback: true,   /* 生化：双管霰弹命中附带轻度击退 */
+      bioDmrPierce: 1,             /* 生化：连狙子弹可穿透 1 名僵尸 */
     },
     shop: {
       scoreMul: 3,
@@ -2466,11 +2584,100 @@
     },
   };
 
+  /* ================= V4.4+ 背包制道具槽真源（《投掷物与战术道具设计规格》+《伤害道具与战术道具设计规格·背包制》） =================
+     - 伤害道具槽 lethals（3 选 1）：手雷 grenade / 燃烧瓶 molotov / 绊雷 tripmine
+     - 战术道具槽 tacticals（2 选 1）：烟雾弹 smoke / 凝墙 wall
+     - 局内常规商店仍按 throwCost 售卖「当前背包绑定的伤害道具(X)与战术道具(C)」，单槽上限 2；
+     - 三栏旧投掷物图标/逻辑保留在 THROWABLES 中作为数值真源，本表只新增字段与角色定位。 */
+  const ITEM_SLOTS = {
+    lethalsOrder: ['grenade', 'molotov', 'tripmine'],
+    tacticalsOrder: ['smoke', 'wall'],
+    lethals: {
+      grenade: {
+        id: 'grenade', name: '手雷', shortName: '手雷', slot: 'lethal',
+        max: 1, regenSec: 15.0, chargeSec: 0.95,
+        minDist: 1.4, maxDist: 9.0, fuseSec: 0.50,
+        radius: 2.5, innerR: 1.0, innerDmg: 68, outerDmg: 34,
+        wallDmgMul: 2.0,            /* 对凝墙 2×（中心 136 / 边缘 68）；爆炸范围同步摧毁 20 HP 绊雷 */
+      },
+      molotov: {
+        id: 'molotov', name: '燃烧瓶', shortName: '燃烧瓶', slot: 'lethal',
+        max: 1, regenSec: 16.0, chargeSec: 0.85,
+        minDist: 1.4, maxDist: 8.5, fuseSec: 0.05,
+        radius: 2.70,               /* 原 2.35 → 2.70（覆盖 +32%） */
+        durSec: 6.0,                /* 原 5.5 → 6.0（+0.5s） */
+        tickSec: 0.25, dmgPerTick: 8,
+      },
+      tripmine: {
+        id: 'tripmine', name: '绊雷', shortName: '绊雷', slot: 'lethal',
+        status: 'pending',           /* V4.4+ 引擎已就绪，局内模式暂未接入部署：不可装配 / 不可商店购买，演习仓标注「局内暂未开放」 */
+        max: 1, regenSec: 18.0, maxActive: 1,
+        deployDist: 2.5, canAttachWall: true, canAttachFloor: true,
+        armDelaySec: 0.25,          /* 部署 0.25s 后激活进入感应待机 */
+        redGlowHint: true,          /* 激活后微弱红光提示 */
+        hp: 20,                     /* 任意枪械 1–2 发或手雷范围爆炸均可拆除 */
+        triggerRadius: 1.0,         /* 背包制终稿：1.0m 半径圆（需 LOS，可波及多名敌人） */
+        requireLOS: true,
+        aoeMultiTarget: true,
+        dmg: 80, slowRatio: 0.90, slowSec: 1.0,
+      },
+    },
+    tacticals: {
+      smoke: {
+        id: 'smoke', name: '烟雾弹', shortName: '烟雾弹', slot: 'tactical',
+        max: 1, regenSec: 15.0, chargeSec: 0.85,
+        minDist: 1.4, maxDist: 9.5, fuseSec: 0.35,
+        radius: 2.6, durSec: 8.0, fadeInSec: 0.6, fadeOutSec: 1.8,
+        closeSeeR: 1.35,
+        breatheAnim: false,         /* 取消稳态呼吸动画，仅保留开场展开 + 收尾淡出 */
+      },
+      wall: {
+        id: 'wall', name: '凝墙', shortName: '凝墙', slot: 'tactical',
+        status: 'pending',           /* V4.4+ 引擎已就绪，局内模式暂未接入部署：不可装配 / 不可商店购买，演习仓标注「局内暂未开放」 */
+        max: 1, regenSec: 18.0, chargeSec: 0.75,
+        minDist: 1.2, maxDist: 8.0,
+        deployDelaySec: 1.5,        /* 落地 1.5s 后成型（展示半透明投影与倒计时） */
+        width: 1.0, thickness: 0.25, heightTier: 'medium',
+        hp: 250, durSec: 12.0,
+        grenadeDmgMul: 2.0,         /* 手雷对凝墙伤害翻倍 */
+        ejectOnForm: true,          /* 成型瞬间与角色重叠则沿法线平滑挤出，禁止卡死玩家或 AI */
+      },
+    },
+  };
+  /* 《投掷物与战术道具规格》旧命名兼容别名：GADGETS.wall / GADGETS.tripmine 与 ITEM_SLOTS 同对象（单一真源，不复制数值） */
+  const GADGETS = {
+    order: ['wall', 'tripmine'],
+    wall: ITEM_SLOTS.tacticals.wall,
+    tripmine: ITEM_SLOTS.lethals.tripmine,
+  };
+
+  /* ================= V4.4+ 战备背包与功勋（局外演习仓存档轻量 JSON） ================= */
+  const MERIT = {
+    storageKey: 'sk_v44_loadout_v1',
+    bagCount: 5,                  /* 背包 1–5 */
+    winMin: 120, winMax: 150,     /* 单局胜场功勋基线 */
+    loseMin: 70, loseMax: 90,     /* 单局负场功勋基线 */
+    killBonus: 2,                 /* 每击杀额外功勋 */
+    objBonus: 3,                  /* 每点占点/护送贡献额外功勋 */
+    bonusCap: 60,                 /* 战绩挂钩部分上限，防单局刷爆 */
+    aiArsenal: false,             /* true：AI 按模式权重从同一配装池抽包（满配五主武器）；false：现役全步枪兼容态 */
+    aiWeights: {
+      control:    { rifle: 35, smg: 30, shotgun: 20, lmg: 10, dmr: 5 },
+      demolition: { rifle: 30, smg: 15, shotgun: 10, lmg: 15, dmr: 30 },
+      brawl:      { rifle: 30, smg: 30, shotgun: 15, lmg: 20, dmr: 5 },
+      bio:        { rifle: 30, smg: 35, shotgun: 15, lmg: 10, dmr: 10 },
+      escort:     { rifle: 35, smg: 25, shotgun: 15, lmg: 15, dmr: 10 },
+      default:    { rifle: 40, smg: 25, shotgun: 15, lmg: 10, dmr: 10 },
+    },
+    aiLethalPool: ['grenade', 'molotov', 'tripmine'],
+    aiTacticalPool: ['smoke', 'wall'],
+  };
+
   global.SKSanity = {
     TRAIT_GAIN,
     clamp, witnessWeight, escapeCost, exposure,
     HP, hpClamp, hpDamage, hpHeal, hpDisplay,
-    LOADOUT, THROWABLES, WEAPON_ECON,
+    LOADOUT, THROWABLES, WEAPON_ECON, ITEM_SLOTS, GADGETS, MERIT,
     KNIFE, RED_BODY, RUSH, SIGHT, HUNT, TURN, TASK_ABORT, TASK_FOCUS, SABOTAGE, BREAKER, DISGUISE, AXIS, IDENTITY, ACCOUNT, FRAME, WARM, GRATITUDE, TESTIFY, LEADER, WITNESS, EMOTE, HEARD, MAPPING, MODE,
     GAME_PREP, COVER_AI,
     LENS, trustEndorseAt, trustObeyGate, rollCharisma,

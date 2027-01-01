@@ -1090,6 +1090,38 @@
     return sc;
   }
 
+  /* 直连路径兜底校验（2027-01-01）：A* 失败时不再无条件写 [[tx,ty]]（会直穿墙体/掩体，
+     走到薄墙或墙角就顶死原地）；仅当直线全程按角色半径可站时才采用，否则取一个朝目标方向
+     1.2m 内可站且直线可达的中继点，实在没有则返回 null 让 AI 等待下次重寻路。 */
+  function _directLineOk(ax, ay, bx, by) {
+    var geo = global.SKGeo;
+    if (!geo || typeof geo.canStand !== 'function') return false;
+    var rad = (geo.AGENT_R || 0.30);
+    var d = Math.hypot(bx - ax, by - ay);
+    if (d < 0.05) return true;
+    var n = Math.max(2, Math.ceil(d / 0.12));
+    for (var i = 1; i <= n; i++) {
+      var t = i / n;
+      if (!geo.canStand(ax + (bx - ax) * t, ay + (by - ay) * t, rad)) return false;
+    }
+    return true;
+  }
+  function _fallbackPath(a, tx, ty) {
+    if (_directLineOk(a.x, a.y, tx, ty)) return [[tx, ty]];
+    var geo = global.SKGeo;
+    if (!geo || typeof geo.canStand !== 'function') return null;
+    var rad = (geo.AGENT_R || 0.30), d = Math.hypot(tx - a.x, ty - a.y) || 1;
+    var r = Math.min(d, 1.2), best = null, bestD = 1e9;
+    for (var k = 0; k < 16; k++) {
+      var th = k * Math.PI / 8;
+      var qx = a.x + Math.cos(th) * r, qy = a.y + Math.sin(th) * r;
+      if (!geo.canStand(qx, qy, rad)) continue;
+      if (!_directLineOk(a.x, a.y, qx, qy)) continue;
+      var nd = Math.hypot(tx - qx, ty - qy);
+      if (nd < bestD - 0.05) { bestD = nd; best = [qx, qy]; }
+    }
+    return best ? [best] : null;
+  }
   function pathTo(ctx, a, tx, ty, cdSec) {
     if (!a) return;
     /* 监测掩体角点卡死：连续停滞时先插入沿掩体开口侧的脱困中继点并重算 A* */
@@ -1117,13 +1149,13 @@
           var od = wallOpenDir(near.wall, ctx && ctx.free);
           var sx = a.x + od[0] * 1.1, sy = a.y + od[1] * 1.1;
           if (!ctx || !ctx.free || ctx.free(sx, sy)) {
-            a.path = [[sx, sy], [tx, ty]];
+            a.path = _directLineOk(sx, sy, tx, ty) ? [[sx, sy], [tx, ty]] : [[sx, sy]];
             return;
           }
         }
-        a.path = [[tx, ty]];
+        a.path = _fallbackPath(a, tx, ty);
       } else {
-        a.path = [[tx, ty]];
+        a.path = _fallbackPath(a, tx, ty);
       }
     }
   }

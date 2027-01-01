@@ -580,10 +580,10 @@
   <div class="tac-econ hide" id="tac-econ" aria-label="积分与快捷兑换">
     <div class="tac-econ-head"><span class="tac-econ-lbl">战局积分</span><b class="tac-econ-val" id="tac-credits">0</b></div>
     <div class="tac-econ-btns" id="tac-econ-btns">
-      <button type="button" class="tac-buy-btn" data-buy="ammo" title="按 Z 兑换 +10 发步枪备弹">[Z]+10弹 50</button>
-      <button type="button" class="tac-buy-btn" data-buy="grenade" title="按 X 兑换手雷">[X]雷 50</button>
-      <button type="button" class="tac-buy-btn" data-buy="molotov" title="按 C 兑换燃烧弹">[C]火 50</button>
-      <button type="button" class="tac-buy-btn" data-buy="smoke" title="按 V 兑换烟雾弹">[V]烟 50</button>
+      <button type="button" class="tac-buy-btn" data-buy="ammo" title="按 Z 兑换 +10 发主武器备弹">[Z]+10弹 50</button>
+      <button type="button" class="tac-buy-btn" data-buy="lethal" title="按 X 兑换当前伤害道具">[X]伤害 50</button>
+      <button type="button" class="tac-buy-btn" data-buy="tactical" title="按 C 兑换当前战术道具">[C]战术 50</button>
+      <button type="button" class="tac-buy-btn" data-buy="cancel" title="按 V 取消投掷（非生化模式不售卖烟雾弹）">[V]取消</button>
     </div>
   </div>
 </div>

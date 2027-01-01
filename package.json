@@ -1,9 +1,9 @@
 {
   "name": "returnlog",
   "displayName": "新返航录",
-  "version": "4.3.4",
-  "gameVersion": "返航录V4.3.4",
-  "description": "《新返航录》2.5D 正式版 V4.3.4——太空船硬核战术对抗与多幕 PVE 探险（热点争夺主推/探险/人类守卫核心/护送 VIP/爆破/生化娱乐，含经典社会推理备用模式，14 人自主认知 AI，零依赖前端，file:// 双击即玩）",
+  "version": "4.7.0",
+  "gameVersion": "返航录V4.7",
+  "description": "《新返航录》2.5D 正式版 V4.7——太空船硬核战术对抗与多幕 PVE 探险（热点争夺主推/探险/人类守卫核心/护送 VIP/爆破/生化娱乐，含经典社会推理备用模式，14 人自主认知 AI，零依赖前端，file:// 双击即玩）",
   "author": "hxj-2888",
   "license": "MIT",
   "private": true,
@@ -23,6 +23,7 @@
     "smoke:modes": "node tests/smoke-modes.cjs",
     "ci:gate": "node tests/e2e-full.cjs",
     "sim": "node tests/monte-carlo.cjs",
+    "check:weapons": "node tests/weapon-systems-check.cjs",
     "ship": "node tools/ship.cjs",
     "ship:fast": "node tools/ship.cjs --fast",
     "ship:web": "node tools/ship.cjs --only=web,portfolio",
@@ -30,7 +31,8 @@
     "plate:check": "node tests/plate/validate.cjs",
     "test:ui": "node tests/ui-e2e-audit.cjs",
     "e2e": "node tests/e2e-full.cjs",
-    "e2e:full": "node tests/e2e-full.cjs --full"
+    "e2e:full": "node tests/e2e-full.cjs --full",
+    "check:ai-stuck": "node tests/ai-stuck-check.cjs"
   },
   "devDependencies": {
     "playwright-core": "^1.64.1"

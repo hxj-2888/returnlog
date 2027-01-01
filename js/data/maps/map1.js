@@ -211,7 +211,7 @@
     /* V4.2 双战区硬切割：上层舰岛仅开放社会推理与上层生化；战术对抗/防卫/护送全部移入 map2 */
     excludedModes: ['control', 'demolition', 'brawl', 'escort'],
     baseImg: 'v4/base-lit.webp',
-    darkImg: 'v4/base-dark.webp',
+    darkImg: '',
     /* V4.2 收尾：上层远景船体背景配置（与 SKHullBg 默认兜底一致的显式值） */
     hullBg: {
       src: 'assets/scene/v4/space-bg.webp',

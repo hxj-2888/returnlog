@@ -396,6 +396,15 @@
         if (sc.t <= 0) { G.bioSmokeClouds.splice(si, 1); continue; }
         const elapsed = (sc.dur || 8.0) - sc.t;
         sc.active = (elapsed >= (sc.fadeIn || 0.6) * 0.4) && (sc.t >= 0.65);
+        /* V4.4+ 烟灭火：展开后的烟幕熄灭覆盖范围内的燃烧瓶火圈（与热点 / 爆破同规则） */
+        if (sc.active && G.bioFirePools && G.bioFirePools.length) {
+          const scR = sc.r || 2.6;
+          for (let fi2 = G.bioFirePools.length - 1; fi2 >= 0; fi2--) {
+            const fp2 = G.bioFirePools[fi2];
+            if (!fp2) { G.bioFirePools.splice(fi2, 1); continue; }
+            if (Math.hypot(fp2.x - sc.x, fp2.y - sc.y) <= scR + (fp2.r || 2.7) * 0.55) G.bioFirePools.splice(fi2, 1);
+          }
+        }
       }
       if (G.me && G.me._nadeCharge) {
         const ch = G.me._nadeCharge;

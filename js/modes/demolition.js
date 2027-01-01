@@ -1397,7 +1397,7 @@
       var left = bag[throwId] | 0;
       if (left <= 0) {
         if (ctx && ctx.G && !ctx.G.spectMode && a === ctx.G.me && ctx.toast) {
-          var nm = throwId === 'molotov' ? '燃烧弹' : (throwId === 'smoke' ? '烟雾弹' : '破片手雷');
+          var nm = throwId === 'molotov' ? '燃烧瓶' : (throwId === 'smoke' ? '烟雾弹' : '手雷');
           ctx.toast(nm + '本回合已耗尽');
         }
         return true;
@@ -1437,7 +1437,7 @@
     var left = bag[tType] | 0;
     if (left <= 0) {
       if (ctx.toast) {
-        var nm = tType === 'molotov' ? '燃烧弹' : (tType === 'smoke' ? '烟雾弹' : '破片手雷');
+        var nm = tType === 'molotov' ? '燃烧瓶' : (tType === 'smoke' ? '烟雾弹' : '手雷');
         ctx.toast(nm + '本回合已耗尽');
       }
       return false;
