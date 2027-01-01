@@ -1,0 +1,62 @@
+# 把 GitHub Release 里的安装包同步覆盖到 Cloudflare R2（主站 /download/* 下载口读这里）
+# 2027-01-01 新增：此前 /download/* 的 R2 对象一直停在 V4.3.4 时期，只能靠本机 wrangler 手动覆盖
+# （本机 oauth 会过期、API token 又不在本机保存）。改由仓库已有的 secrets.CF_API_TOKEN / CF_ACCOUNT_ID
+# 在 Actions 里完成，发布新 Release 或手动 dispatch 即可刷新下载口。
+name: sync-downloads
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要同步的 Release tag（留空用最新 Release）
+        required: false
+        default: ''
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-downloads
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Release 资产 → R2 returnlog-assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - name: 下载 Release 资产
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-$EVENT_TAG}"
+          if [ -z "$TAG" ]; then
+            TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          fi
+          echo "同步 tag = $TAG"
+          mkdir -p dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'ReturnLog.apk' --pattern 'ReturnLog.exe' --dir dist --clobber
+          ls -l dist
+
+      - name: 覆盖 R2 对象
+        run: |
+          set -euo pipefail
+          test -f dist/ReturnLog.apk
+          test -f dist/ReturnLog.exe
+          npx --yes wrangler@4 r2 object put returnlog-assets/ReturnLog.apk \
+            --file dist/ReturnLog.apk \
+            --content-type application/vnd.android.package-archive \
+            --remote
+          npx --yes wrangler@4 r2 object put returnlog-assets/ReturnLog.exe \
+            --file dist/ReturnLog.exe \
+            --content-type application/vnd.microsoft.portable-executable \
+            --remote
