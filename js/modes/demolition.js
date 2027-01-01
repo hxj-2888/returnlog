@@ -27,10 +27,9 @@
     if (_c4VideoEl && document.body.contains(_c4VideoEl)) return _c4VideoEl;
     var wrap = document.createElement('div');
     wrap.id = 'demo-c4-video-pip';
-    wrap.style.cssText = 'position:fixed;right:20px;bottom:108px;width:272px;background:rgba(10,14,22,.92);border:1px solid #F59E0B;border-top:3px solid #F59E0B;padding:6px;z-index:9000;display:none;pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.65);font-family:system-ui,"Microsoft YaHei",sans-serif';
     wrap.innerHTML =
-      '<div id="demo-c4-pip-title" style="font-size:11px;font-weight:700;letter-spacing:1.2px;color:#FCD34D;margin-bottom:4px;display:flex;justify-content:space-between"><span>C4 激活终端</span><span id="demo-c4-pip-pct">0%</span></div>' +
-      '<video id="demo-c4-video" muted playsinline loop preload="metadata" style="width:100%;height:146px;object-fit:cover;display:block;background:#070A10"></video>';
+      '<div id="demo-c4-pip-title"><span>C4 激活终端</span><span id="demo-c4-pip-pct">0%</span></div>' +
+      '<video id="demo-c4-video" muted playsinline loop preload="metadata"></video>';
     var vid = wrap.querySelector('#demo-c4-video');
     vid.onerror = function () { _c4VideoFailed = true; wrap.style.display = 'none'; };
     vid.src = C4_VIDEO_SRC;
@@ -407,10 +406,17 @@
           if (isDamageImmune(G, ag)) continue;
           if (Math.hypot(ag.x - fp.x, ag.y - fp.y) <= fp.r) {
             var owner = G.agents[fp.owner];
-            var res = global.SKSanity.hpDamage(ag._extHp, fp.dmg || 8, ag._extHpMax || 100);
+            var _fdmg = fp.dmg || 8;
+            if (global.SKWeaponEcon && typeof SKWeaponEcon.absorbArmor === 'function' && (ag._armorHp | 0) > 0) {
+              var _fa = SKWeaponEcon.absorbArmor(ag, _fdmg);
+              _fdmg = _fa.remain;
+              if (_fa.absorbed > 0 && ctx.pushDmgPopup) ctx.pushDmgPopup(ag, '护甲 -' + _fa.absorbed, { color: SKPal.n250 });
+              if (_fdmg <= 0) continue;
+            }
+            var res = global.SKSanity.hpDamage(ag._extHp, _fdmg, ag._extHpMax || 100);
             ag._extHp = res.hp;
             if (res.dealt > 0 && ctx.pushDmgPopup) {
-              ctx.pushDmgPopup(ag, res.dead ? ('-' + res.dealt + ' 击倒!') : res.dealt, { crit: !!res.dead, color: res.dead ? '#FFD166' : '#FF7B72' });
+              ctx.pushDmgPopup(ag, res.dead ? ('-' + res.dealt + ' 击倒!') : res.dealt, { crit: !!res.dead, color: res.dead ? SKPal.sandBright : SKPal.redBright });
             }
             if (owner && ctx.addStat) ctx.addStat(owner, 1, 'dmg', res.dealt);
             if (res.dead) {
@@ -471,10 +477,17 @@
               if (ctx.M && ctx.M.throwablesCrossInternalWalls === true && ctx.losNow && !ctx.losNow(gr.tx, gr.ty, tg.x, tg.y)) continue;
               var falloff = 1 - (dist / rad) * 0.72;
               var dmg = Math.round((tc.maxDmg || 68) * falloff);
-              var hRes = global.SKSanity.hpDamage(tg._extHp, dmg, tg._extHpMax || 100);
-              tg._extHp = hRes.hp;
+              if (global.SKWeaponEcon && typeof SKWeaponEcon.absorbArmor === 'function' && (tg._armorHp | 0) > 0) {
+                var _ga = SKWeaponEcon.absorbArmor(tg, dmg);
+                dmg = _ga.remain;
+                if (_ga.absorbed > 0 && ctx.pushDmgPopup) ctx.pushDmgPopup(tg, '护甲 -' + _ga.absorbed, { color: SKPal.n250 });
+              }
+              var hRes = dmg > 0
+                ? global.SKSanity.hpDamage(tg._extHp, dmg, tg._extHpMax || 100)
+                : { hp: tg._extHp, dealt: 0, dead: false };
+              if (dmg > 0) tg._extHp = hRes.hp;
               if (hRes.dealt > 0 && ctx.pushDmgPopup) {
-                ctx.pushDmgPopup(tg, hRes.dead ? ('-' + hRes.dealt + ' 击倒!') : hRes.dealt, { crit: !!hRes.dead, color: hRes.dead ? '#FFD166' : '#FF7B72' });
+                ctx.pushDmgPopup(tg, hRes.dead ? ('-' + hRes.dealt + ' 击倒!') : hRes.dealt, { crit: !!hRes.dead, color: hRes.dead ? SKPal.sandBright : SKPal.redBright });
               }
               if (ownerA && ctx.addStat) ctx.addStat(ownerA, Math.max(1, Math.round(hRes.dealt / 25)), 'dmg', hRes.dealt);
               if (G.fx) G.fx.push({ type: 'blood', x: tg.x, y: tg.y, t: 0.55, dur: 0.55 });
@@ -570,6 +583,7 @@
 
       a.alive = true;
       a.exiled = false;
+      a._aiSwappedLife = false;
       a._extHpMax = cfg.hpMax;
       a._extHp = cfg.hpMax;
       a.hpMax = cfg.hpMax;
@@ -586,7 +600,9 @@
           /* 首回合或第 4 回合半场换边：全员重置经济与武器，发放对称基础投掷物 */
           global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
           a._rifleReserve = Math.max(a._rifleReserve || 0, 40);
-          a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
+          /* V4.8：每回合复活按当前背包各持 1 件伤害道具与战术道具（玩家按出战背包，AI 按战术配装） */
+          if (typeof global.SKWeaponEcon.initBagThrowables === 'function') global.SKWeaponEcon.initBagThrowables(G, a);
+          else a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
         } else if (survivedPrev) {
           /* 非换边且上回合存活：保留当前已购武器/投掷物与积分，并补满弹药 */
           a._weaponSlot = (a._weaponSlot === 2) ? 2 : 1;
@@ -600,16 +616,24 @@
           }
           global.SKWeaponEcon.syncLegacyAmmo(G, a);
         } else {
-          /* 非换边且上回合阵亡：重置回基础配装，仅保留剩余 _credits 供本回合 6s 准备期购买 */
+          /* 非换边且上回合阵亡：V4.7 强制重跑 initAgent(resetCredits:false)——保留剩余 _credits，
+             按最新 SKLoadout 当前背包刷新主武器/副武器/弹匣/备弹/散布，并清空上回合已购投掷物 */
           global.SKWeaponEcon.initAgent(G, a, { resetCredits: false });
-          a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
+          if (typeof global.SKWeaponEcon.initBagThrowables === 'function') global.SKWeaponEcon.initBagThrowables(G, a);
+          else a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
         }
       } else {
         a.bullet = 4;
       }
-      a._throwType = 'grenade';
+      if (!a._throwType || !(a._throwBag && (a._throwBag[a._throwType] | 0) > 0)) {
+        var _lIdB = a._lethalId;
+        a._throwType = (a._throwBag && _lIdB && (a._throwBag[_lIdB] | 0) > 0) ? _lIdB
+          : ((a._throwBag && (a._throwBag.grenade | 0) > 0) ? 'grenade'
+            : ((a._throwBag && (a._throwBag.molotov | 0) > 0) ? 'molotov'
+              : ((a._throwBag && (a._throwBag.smoke | 0) > 0) ? 'smoke' : 'grenade')));
+      }
       a._activeSlot = 1;
-      a._ctrlNades = (a._throwBag && a._throwBag.grenade != null) ? a._throwBag.grenade : 0;
+      a._ctrlNades = (a._throwBag && a._throwBag[a._throwType] != null) ? (a._throwBag[a._throwType] | 0) : 0;
       a._nadeCharge = null;
 
       var atk = isAttacker(st, a);
@@ -1477,7 +1501,7 @@
           id: 'demo-plant', x: site.x, y: site.y,
           short: '安放 C4 (' + site.key + ')',
           pill: '[E] 在 ' + site.label + ' 安放高能炸弹（4s）',
-          accent: 'rgba(245,158,11,.85)', fg: '#FCD34D',
+          accent: 'rgba(245,158,11,.85)', fg: SKPal.sand,
           run: function () {
             me.path = null; me.moving = false; me._demoAction = 'plant';
             if (ctx.toast) ctx.toast('正在 ' + site.label + ' 安放 C4（请保持原地）…');
@@ -1490,7 +1514,7 @@
           id: 'demo-defuse', x: bomb.x, y: bomb.y,
           short: '拆除 C4',
           pill: '[E] 拆除已安放的高能炸弹（5s，支持半程锁定）',
-          accent: 'rgba(90,169,255,.85)', fg: '#93C5FD',
+          accent: 'rgba(90,169,255,.85)', fg: SKPal.n150,
           run: function () {
             me.path = null; me.moving = false; me._demoAction = 'defuse';
             if (ctx.toast) ctx.toast('正在拆除 C4（请保持原地）…');
@@ -1525,7 +1549,7 @@
     var atk = isAttacker(st, a);
     return {
       camp: (a.alien ? '反叛军' : '建制军') + (atk ? '·攻' : '·守'),
-      campCol: a.alien ? '#FF6B61' : '#5AA9FF'
+      campCol: a.alien ? SKPal.red : SKPal.n250
     };
   }
 
@@ -1553,7 +1577,7 @@
         var fillCol = isPlantedHere
           ? ('rgba(239, 68, 68, ' + (0.16 + 0.14 * pulse).toFixed(2) + ')')
           : 'rgba(245, 158, 11, 0.11)';
-        var strokeCol = isPlantedHere ? '#EF4444' : 'rgba(245, 158, 11, 0.85)';
+        var strokeCol = isPlantedHere ? SKPal.red : 'rgba(245, 158, 11, 0.85)';
         var labelX, labelY;
 
         if (site.cover) {
@@ -1603,7 +1627,7 @@
           labelY = sy - rad - 10;
         }
 
-        c.fillStyle = isPlantedHere ? '#EF4444' : '#F59E0B';
+        c.fillStyle = isPlantedHere ? SKPal.red : SKPal.sand;
         c.font = '700 ' + Math.max(12, Math.round(s * 0.44)) + 'px system-ui';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
@@ -1621,14 +1645,14 @@
       if (bomb && (bomb.state === 'dropped' || bomb.state === 'planted')) {
         var bx = rc.SX(bomb.x), by = rc.SY(bomb.y);
         c.save();
-        c.fillStyle = bomb.state === 'planted' ? '#EF4444' : '#F59E0B';
-        c.strokeStyle = '#0F172A';
+        c.fillStyle = bomb.state === 'planted' ? SKPal.red : SKPal.sand;
+        c.strokeStyle = SKPal.n950;
         c.lineWidth = 2;
         c.beginPath();
         c.rect(bx - 7, by - 5, 14, 10);
         c.fill();
         c.stroke();
-        c.fillStyle = '#FFF';
+        c.fillStyle = SKPal.n000;
         c.font = '700 10px system-ui';
         c.textAlign = 'center';
         c.fillText(bomb.state === 'planted' ? (Math.ceil(bomb.fuseT) + 's') : 'C4', bx, by - 10);
@@ -1640,12 +1664,12 @@
         if (car && isAliveActive(car) && (G.spectMode || (G.me && isAttacker(st, G.me)))) {
           var cx = rc.SX(car.x), cy = rc.SY(car.y);
           c.save();
-          c.strokeStyle = '#F59E0B';
+          c.strokeStyle = SKPal.sand;
           c.lineWidth = 2;
           c.beginPath();
           c.arc(cx, cy, Math.max(10, s * 0.52), 0, Math.PI * 2);
           c.stroke();
-          c.fillStyle = '#F59E0B';
+          c.fillStyle = SKPal.sand;
           c.font = '700 10px system-ui';
           c.textAlign = 'center';
           c.fillText('C4', cx, cy - Math.max(16, s * 0.78));
@@ -1660,7 +1684,7 @@
       var bw = 296, bh = 46;
       var x0 = (W - bw) * 0.5, y0 = 14;
       c.fillStyle = 'rgba(10, 14, 22, 0.88)';
-      c.strokeStyle = (bomb && bomb.state === 'planted') ? '#EF4444' : 'rgba(184, 139, 74, 0.72)';
+      c.strokeStyle = (bomb && bomb.state === 'planted') ? SKPal.red : 'rgba(143,134,118, 0.72)';
       c.lineWidth = 1.4;
       c.fillRect(x0, y0, bw, bh);
       c.strokeRect(x0, y0, bw, bh);
@@ -1668,30 +1692,30 @@
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.font = '700 13px system-ui';
-      c.fillStyle = '#5AA9FF';
+      c.fillStyle = SKPal.n250;
       c.fillText('建制军 ' + st.blueScore + (st.atkSide === 'blue' ? ' 攻' : ' 守'), x0 + 54, y0 + 16);
-      c.fillStyle = '#E5E7EB';
+      c.fillStyle = SKPal.n100;
       c.fillText('R' + st.round + ' · BO' + (st.winRounds * 2 - 1), W * 0.5, y0 + 16);
-      c.fillStyle = '#EF4444';
+      c.fillStyle = SKPal.red;
       c.fillText((st.atkSide === 'red' ? '攻 ' : '守 ') + st.redScore + ' 反叛军', x0 + bw - 54, y0 + 16);
 
       c.font = '600 11px system-ui';
       var subText = (bomb && bomb.state === 'planted')
         ? ('C4 已安放于 ' + bomb.siteKey + ' 点 · ' + Math.max(0, bomb.fuseT).toFixed(1) + 's')
         : (st.phase === 'prep' ? ('买枪准备 · ' + Math.ceil(st.phaseT) + 's（Z/X/C/V 兑换）') : ('剩余 ' + Math.ceil(st.roundT) + 's · A(生态) / B(监控)'));
-      c.fillStyle = (bomb && bomb.state === 'planted') ? '#FCA5A5' : '#CBD5E1';
+      c.fillStyle = (bomb && bomb.state === 'planted') ? SKPal.redBright : SKPal.n150;
       c.fillText(subText, W * 0.5, y0 + 34);
 
       var cfg = getCfg(rc);
-      var prog = 0, progLabel = '', progCol = '#F59E0B';
+      var prog = 0, progLabel = '', progCol = SKPal.sand;
       if (bomb && bomb.state === 'carried' && bomb.plantProg > 0.05) {
         prog = Math.min(1, bomb.plantProg / cfg.plantSec);
         progLabel = '正在安放 C4…';
-        progCol = '#F59E0B';
+        progCol = SKPal.sand;
       } else if (bomb && bomb.state === 'planted' && bomb.defuseProg > 0.05) {
         prog = Math.min(1, bomb.defuseProg / cfg.defuseSec);
         progLabel = bomb.defuseHalfLocked ? '正在拆除 C4（半程已锁）…' : '正在拆除 C4…';
-        progCol = '#5AA9FF';
+        progCol = SKPal.n250;
       }
       if (prog > 0) {
         var pw = 240, py = y0 + bh + 10, px = (W - pw) * 0.5;
@@ -1700,10 +1724,10 @@
         c.fillStyle = progCol;
         c.fillRect(px + 2, py + 2, (pw - 4) * prog, 18);
         if (bomb.state === 'planted') {
-          c.fillStyle = '#FFFFFF';
+          c.fillStyle = SKPal.n000;
           c.fillRect(px + pw * 0.5 - 0.5, py + 2, 1.5, 18);
         }
-        c.fillStyle = '#FFFFFF';
+        c.fillStyle = SKPal.n000;
         c.font = '700 11px system-ui';
         c.fillText(progLabel + ' ' + Math.round(prog * 100) + '%', W * 0.5, py + 11);
       }
@@ -1726,19 +1750,14 @@
   }
 
   /* 爆破回合制积分消费特化（母体 tickWeaponEconAI 统一购买，汇率/扣费/发货零重复）：
-     6 秒买枪准备期里先把投掷物补到 2 颗（1+1 类型组合由母体 pickEconThrowableType 选型），
-     背包满后若积分 ≥200 再把备弹补到满仓（reserveMax），把回合胜负补贴 / 击杀积分真正转成战力，
-     不让上千积分一直躺在账上；积分不足时回退母体默认半仓阈值，不把子弹钱花光。 */
+     6 秒买枪准备期里按 V4.8 三件套优先级把道具补到 2+2、护甲垫到 2 层，积分充裕再补备弹；
+     选品与扣费仍走 SKAiTactics.chooseShopAction + SKWeaponEcon.buyAmmo / buySupplies / buyArmor。 */
   function econPolicy(ctx, a, cfg) {
     if (!a) return null;
     var G = ctx && ctx.G;
     var st = G && G.modeState;
     if (!st || st.phase !== 'prep') return null;
-    var bag = a._throwBag || {};
-    var bagTotal = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
-    if (bagTotal < 2) return { reserveTarget: 0, lowAmmoThreshold: 0, bagTarget: 2 };
-    if ((a._credits | 0) >= 200) return { reserveTarget: (cfg && cfg.reserveMax) || 80, lowAmmoThreshold: 60 };
-    return null;
+    return { reserveTarget: 40, armorTarget: 2, bagTarget: 2 };
   }
 
   global.SKModes.register('demolition', {

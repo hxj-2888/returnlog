@@ -578,13 +578,13 @@
           ctxBox.appendChild(b);
         };
         if (downedSelf) {
-          mk('自救', 'rgba(63,191,140,.65)', '#7FE3B4', () => api && api.rescue());
+          mk('自救', 'rgba(63,191,140,.65)', SKPal.greenBright, () => api && api.rescue());
         } else if (dragging) {
-          mk('放下', 'rgba(240,198,116,.62)', '#F0C674', () => api && api.drag());
+          mk('放下', 'rgba(237,187,99,.62)', SKPal.sandBright, () => api && api.drag());
         } else if (nearBody) {
-          mk('搜尸', 'rgba(143,166,192,.45)', '#C9DCF0', () => api && api.search());
-          mk('拖拽', 'rgba(240,198,116,.52)', '#F0C674', () => api && api.drag());
-          if (hasMed) mk('施救', 'rgba(63,191,140,.58)', '#7FE3B4', () => api && api.rescue());
+          mk('搜尸', 'rgba(143,166,192,.45)', SKPal.n100, () => api && api.search());
+          mk('拖拽', 'rgba(237,187,99,.52)', SKPal.sandBright, () => api && api.drag());
+          if (hasMed) mk('施救', 'rgba(63,191,140,.58)', SKPal.greenBright, () => api && api.rescue());
         }
       }
     }

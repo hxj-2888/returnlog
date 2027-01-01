@@ -58,7 +58,7 @@
       const g = c.getContext('2d');
       if (!g) return null;
       /* 中性灰底：overlay 合成下 128 为不改色，仅提供微对比 */
-      g.fillStyle = '#808080';
+      g.fillStyle = SKPal.n350;
       g.fillRect(0, 0, size, size);
       const img = g.getImageData(0, 0, size, size);
       const d = img.data;
@@ -138,9 +138,9 @@
       const M = curM();
       for (const c of M.corridors) {
         const cw = (c.w || CW);
-        ctx.strokeStyle = '#1A2029'; ctx.lineWidth = cw * VIEW.s; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = SKPal.n750; ctx.lineWidth = cw * VIEW.s; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
         ctx.beginPath(); c.pts.forEach((p, i) => i ? ctx.lineTo(SX(p[0]), SY(p[1])) : ctx.moveTo(SX(p[0]), SY(p[1]))); ctx.stroke();
-        ctx.strokeStyle = '#2A323E'; ctx.lineWidth = 1;
+        ctx.strokeStyle = SKPal.n650; ctx.lineWidth = 1;
         ctx.beginPath(); c.pts.forEach((p, i) => i ? ctx.lineTo(SX(p[0]), SY(p[1])) : ctx.moveTo(SX(p[0]), SY(p[1]))); ctx.stroke();
       }
       for (const r of M.rooms) {
@@ -149,11 +149,11 @@
         ctx.save(); ctx.clip();
         const pat = patFor(r);
         if (pat) { ctx.fillStyle = pat; }
-        else { ctx.fillStyle = lit ? '#1E2632' : '#12171E'; }
+        else { ctx.fillStyle = lit ? SKPal.n700 : SKPal.n800; }
         ctx.fillRect(SX(r.rect[0]) - 2, SY(r.rect[1]) - 2, (r.rect[2] + 4) * VIEW.s, (r.rect[3] + 4) * VIEW.s);
         if (!lit) { ctx.fillStyle = 'rgba(3,5,9,.62)'; ctx.fillRect(SX(r.rect[0]) - 2, SY(r.rect[1]) - 2, (r.rect[2] + 4) * VIEW.s, (r.rect[3] + 4) * VIEW.s); }
         ctx.restore();
-        ctx.strokeStyle = lit ? '#39434F' : '#22272F'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = lit ? SKPal.n550 : SKPal.n700; ctx.lineWidth = 1.5; ctx.stroke();
       }
       for (const c of M.cover) {
         const im = IMG['fu_' + furnSprite(c.kind)];
@@ -164,7 +164,7 @@
           if (h > maxH) { h = maxH; w = h * ar; }
           ctx.drawImage(im, SX(c.x + c.w / 2) - w / 2, SY(c.y + c.h) - h, w, h);
         } else {
-          ctx.fillStyle = '#2E3742'; ctx.beginPath();
+          ctx.fillStyle = SKPal.n600; ctx.beginPath();
           ctx.rect(SX(c.x), SY(c.y), c.w * VIEW.s, c.h * VIEW.s); ctx.fill();
         }
       }
@@ -328,7 +328,7 @@
         }
         hooks.drawBackground(ctx, hullOpts);
       } else {
-        ctx.fillStyle = G.lightState === 2 ? '#090D14' : '#121A26';
+        ctx.fillStyle = G.lightState === 2 ? SKPal.n950 : SKPal.n800;
         ctx.fillRect(0, 0, innerWidth, innerHeight);
       }
     }

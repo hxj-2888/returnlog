@@ -258,7 +258,7 @@
     var px = view.px;
     var py = view.py;
     var rad = Math.max(8, view.radPx);
-    var color = o.color || '#6fe3f2';
+    var color = o.color || SKPal.n150;
     var fill = o.fillColor || 'rgba(20, 28, 40, 0.34)';
     var lineW = o.lineWidth || 1.8;
     var pulseVal = 0;
@@ -307,8 +307,8 @@
 
     /* 内核心菱形/锚点 */
     var core = Math.max(3.5, Math.min(8, rad * 0.24));
-    ctx.fillStyle = '#141c28';
-    ctx.strokeStyle = '#b89b6e';
+    ctx.fillStyle = SKPal.n750;
+    ctx.strokeStyle = SKPal.sand;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(px, py - core);
@@ -341,10 +341,10 @@
       ctx.beginPath();
       safeRoundRect(ctx, px - tw * 0.5, ly - 9, tw, 18, 2);
       ctx.fill();
-      ctx.strokeStyle = o.borderColor || '#b89b6e';
+      ctx.strokeStyle = o.borderColor || SKPal.sand;
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = o.textColor || '#e5e7eb';
+      ctx.fillStyle = o.textColor || SKPal.n100;
       ctx.fillText(txt, px, ly + 0.5);
     }
     ctx.restore();

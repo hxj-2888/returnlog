@@ -58,9 +58,9 @@
 
   function tierMeta(tier, cfg) {
     var vals = (cfg && cfg.values) || { high: 120, mid: 60, low: 30 };
-    if (tier === 'high') return { val: vals.high || 120, col: '#E0B66E', label: '高价值' };
-    if (tier === 'mid') return { val: vals.mid || 60, col: '#9AA6B4', label: '中价值' };
-    return { val: vals.low || 30, col: '#E5E7EB', label: '普通' };
+    if (tier === 'high') return { val: vals.high || 120, col: SKPal.sand, label: '高价值' };
+    if (tier === 'mid') return { val: vals.mid || 60, col: SKPal.n250, label: '中价值' };
+    return { val: vals.low || 30, col: SKPal.n100, label: '普通' };
   }
 
   function drawRoundRect(c, x, y, w, h, r) {
@@ -313,7 +313,7 @@
             (function (item) {
               var tm = tierMeta(item.tier, cfg);
               var accent = item.tier === 'high'
-                ? 'rgba(212,168,98,.88)'
+                ? 'rgba(237,187,99,.88)'
                 : (item.tier === 'mid' ? 'rgba(154,166,180,.85)' : 'rgba(229,231,235,.75)');
               out.push({
                 id: 'ext-loot-' + item.id,
@@ -361,7 +361,7 @@
           short: '启动撤离门',
           pill: '[' + k + '] 启动撤离门倒计时（坚守 ' + (cfg.extractHoldSec || 12) + 's）',
           accent: 'rgba(143,168,107,.88)',
-          fg: '#D4E0B8',
+          fg: SKPal.greenBright,
           run: function () {
             if (!me.alive || me.downed || me._extracted || st.extractActiveBy != null) return;
             startExtractCountdown(ctx, st, me, cfg);
@@ -387,7 +387,7 @@
           room: ctx.roomIdAt ? ctx.roomIdAt(pt[0], pt[1]) : 'corridor',
           tier: 'high',
           val: dropVal,
-          col: '#F0C674',
+          col: SKPal.sandBright,
           picked: false,
           dropped: true,
           t: 0
@@ -617,7 +617,7 @@
       if (!a) return null;
       return {
         camp: a._extracted ? '已撤离' : '搜刮者',
-        campCol: a._extracted ? '#8FA86B' : '#D4A862',
+        campCol: a._extracted ? SKPal.green : SKPal.sand,
         extra: '价值 $' + (a._bagVal || 0)
       };
     },
@@ -657,7 +657,7 @@
           c.setLineDash([]);
 
           if (active && prog > 0) {
-            c.strokeStyle = '#C8A252';
+            c.strokeStyle = SKPal.sand;
             c.lineWidth = 4;
             c.lineCap = 'butt';
             c.beginPath();
@@ -672,7 +672,7 @@
           c.lineWidth = 3;
           c.strokeStyle = 'rgba(6,10,16,.88)';
           c.strokeText(lbl, ex, ey - rr - 10);
-          c.fillStyle = '#D4E0B8';
+          c.fillStyle = SKPal.greenBright;
           c.fillText(lbl, ex, ey - rr - 10);
           c.restore();
         }
@@ -687,8 +687,8 @@
           var lx = rc.SX(l.x);
           var ly = rc.SY(l.y);
           var pulse = 0.45 + 0.35 * Math.sin((l.t || 0) * 4.5 + T * 2);
-          var col = l.col || '#E8EEF6';
-          var bgCol = l.tier === 'high' ? '#2A2112' : (l.tier === 'mid' ? '#1B222C' : '#151A22');
+          var col = l.col || SKPal.n050;
+          var bgCol = l.tier === 'high' ? SKPal.sand950 : (l.tier === 'mid' ? SKPal.n750 : SKPal.n800);
           var ringRgb = l.tier === 'high' ? '212,168,98' : (l.tier === 'mid' ? '154,166,180' : '229,231,235');
 
           c.save();
@@ -742,7 +742,7 @@
           drawRoundRect(c, px - tw / 2, py - 13, tw, 26, 0);
           c.fill();
           c.stroke();
-          c.fillStyle = '#D4E0B8';
+          c.fillStyle = SKPal.greenBright;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           c.fillText(txt, px, py);
@@ -770,7 +770,7 @@
             c.arc(ex, ey, 11 + 4 * extPulse, 0, Math.PI * 2);
             c.stroke();
 
-            c.fillStyle = activeExt ? '#FACC15' : '#4ADE80';
+            c.fillStyle = activeExt ? SKPal.sand : SKPal.green;
             c.strokeStyle = 'rgba(6,10,16,.92)';
             c.lineWidth = 1.4;
             c.beginPath();
@@ -797,7 +797,7 @@
             c.fill();
             c.stroke();
 
-            c.fillStyle = '#8FA86B';
+            c.fillStyle = SKPal.green;
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.fillText(tagTxt, tagX, tagY);
@@ -827,7 +827,7 @@
             c.arc(0, 0, 14 + 3 * extPulse, 0, Math.PI * 2);
             c.fill();
 
-            c.fillStyle = activeExt ? '#FACC15' : '#4ADE80';
+            c.fillStyle = activeExt ? SKPal.sand : SKPal.green;
             c.strokeStyle = 'rgba(6,10,16,.95)';
             c.lineWidth = 1.6;
             c.beginPath();
@@ -851,14 +851,14 @@
             pillY = Math.max(16 + pillH / 2, Math.min(H - 16 - pillH / 2, pillY));
 
             c.fillStyle = activeExt ? 'rgba(28,22,12,.92)' : 'rgba(17,21,28,.92)';
-            c.strokeStyle = activeExt ? 'rgba(212,168,98,.92)' : 'rgba(143,168,107,.88)';
+            c.strokeStyle = activeExt ? 'rgba(237,187,99,.92)' : 'rgba(143,168,107,.88)';
             c.lineWidth = 1.4;
             c.beginPath();
             drawRoundRect(c, pillX - pillW / 2, pillY - pillH / 2, pillW, pillH, 0);
             c.fill();
             c.stroke();
 
-            c.fillStyle = activeExt ? '#E0B66E' : '#D4E0B8';
+            c.fillStyle = activeExt ? SKPal.sand : SKPal.greenBright;
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.fillText(pillTxt, pillX, pillY);
@@ -882,11 +882,11 @@
           if (!l || l.picked || l.tier !== 'high') continue;
           var lx = mc.x + l.x * mc.k;
           var ly = mc.y + l.y * mc.k;
-          c.fillStyle = 'rgba(240,198,116,0.30)';
+          c.fillStyle = 'rgba(237,187,99,0.30)';
           c.beginPath();
           c.arc(lx, ly, 3.2, 0, Math.PI * 2);
           c.fill();
-          c.fillStyle = '#F0C674';
+          c.fillStyle = SKPal.sandBright;
           c.beginPath();
           c.arc(lx, ly, 1.7, 0, Math.PI * 2);
           c.fill();
@@ -901,7 +901,7 @@
         var active = st.extractActiveBy != null;
         var speed = active ? 8.5 : 4.2;
         var p = 0.5 + 0.5 * Math.sin(T * speed);
-        var col = active ? '#FACC15' : '#4ADE80';
+        var col = active ? SKPal.sand : SKPal.green;
 
         c.save();
         c.strokeStyle = active
@@ -925,7 +925,7 @@
         c.fill();
         c.stroke();
 
-        c.fillStyle = '#FFFFFF';
+        c.fillStyle = SKPal.n000;
         c.beginPath();
         c.arc(ex, ey, 1.3, 0, Math.PI * 2);
         c.fill();

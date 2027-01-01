@@ -40,7 +40,7 @@
   function create(cfg) {
     var c = cfg || {};
     var mode = (c.mode === 'channel' || c.mode === 'extract' || c.mode === 'hold') ? c.mode : 'hold';
-    var defaultCol = mode === 'extract' ? '#6fe3f2' : (mode === 'channel' ? '#d4a862' : '#b89b6e');
+    var defaultCol = mode === 'extract' ? SKPal.n150 : (mode === 'channel' ? SKPal.sand : SKPal.sand);
     return {
       id: c.id != null ? String(c.id) : ('zone_' + (++_seq)),
       x: Number(c.x) || 0,
@@ -152,7 +152,7 @@
     var py = (typeof SY === 'function') ? SY(z.y) : z.y;
     var rad = Math.max(8, z.r * (typeof SX === 'function' ? (o.s != null ? o.s : (o.VIEW && o.VIEW.s != null ? o.VIEW.s : 32)) : scale));
 
-    var baseCol = z.contested ? '#d4824a' : (z.completed ? '#7fa870' : (z.color || '#b89b6e'));
+    var baseCol = z.contested ? SKPal.sandDim : (z.completed ? SKPal.green : (z.color || SKPal.sand));
     var fillCol = z.contested
       ? 'rgba(212, 130, 74, 0.14)'
       : (z.completed ? 'rgba(127, 168, 112, 0.12)' : 'rgba(20, 28, 40, 0.28)');
@@ -170,7 +170,7 @@
         color: baseCol,
         fillColor: fillCol,
         progress: z.progress,
-        progressColor: z.contested ? '#d4824a' : '#6fe3f2',
+        progressColor: z.contested ? SKPal.sandDim : SKPal.n150,
         dashed: z.mode === 'extract' && !z.completed,
         pulse: z.occupants && z.occupants.length > 0,
         time: o.time != null ? o.time : (o.T || 0),
@@ -192,7 +192,7 @@
     ctx.stroke();
 
     if (z.progress > 0) {
-      ctx.strokeStyle = z.contested ? '#d4824a' : '#6fe3f2';
+      ctx.strokeStyle = z.contested ? SKPal.sandDim : SKPal.n150;
       ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.arc(px, py, Math.max(4, rad - 3), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * _clamp(z.progress, 0, 1));

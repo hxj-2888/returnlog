@@ -105,13 +105,13 @@
     return 0;
   }
   function workStyle(a){
-    if(a._doing==='med')return {c:'#3FBF8C',icon:'cross',glow:'rgba(63,191,140,.12)'};
-    if(a._doing==='ammo')return {c:'#E0A94B',icon:'bullet',glow:'rgba(224,169,75,.12)'};
-    if(a._doing==='search')return {c:'#7FD3F0',icon:'lens',glow:'rgba(127,211,240,.10)'};
-    if(a._doing==='selfRevive')return {c:'#4CE8A8',icon:'selfRevive',glow:'rgba(76,232,168,.18)'};
-    if(a._doing==='revive')return {c:'#5FE0A8',icon:'revive',glow:'rgba(95,224,168,.14)'};
-    if(a._doing==='breaker')return {c:'#7FD3F0',icon:'lever',glow:'rgba(127,211,240,.12)'};
-    return {c:'#F0C674',icon:'wrench',glow:'rgba(240,198,116,.11)'};
+    if(a._doing==='med')return {c:SKPal.green,icon:'cross',glow:'rgba(63,191,140,.12)'};
+    if(a._doing==='ammo')return {c:SKPal.sand,icon:'bullet',glow:'rgba(224,169,75,.12)'};
+    if(a._doing==='search')return {c:SKPal.n200,icon:'lens',glow:'rgba(127,211,240,.10)'};
+    if(a._doing==='selfRevive')return {c:SKPal.greenBright,icon:'selfRevive',glow:'rgba(76,232,168,.18)'};
+    if(a._doing==='revive')return {c:SKPal.greenBright,icon:'revive',glow:'rgba(95,224,168,.14)'};
+    if(a._doing==='breaker')return {c:SKPal.n200,icon:'lever',glow:'rgba(127,211,240,.12)'};
+    return {c:SKPal.sandBright,icon:'wrench',glow:'rgba(237,187,99,.11)'};
   }
   function pipeTint(rid){
     const c=PIPE_TINT[rid]||[168,150,255];

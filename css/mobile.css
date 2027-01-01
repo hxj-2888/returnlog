@@ -18,7 +18,7 @@ html[data-mobile="1"] #fps-hud { display: none !important; }
 /* ============================================================
    一、选角大厅 (#pick) — 手机竖屏/窄屏顶栏防重叠（严禁影响 >640px 桌面端）
    ============================================================ */
-@media (max-width: 640px) {
+@media (width <= 640px) {
   #pick .hud-brand {
     top: calc(env(safe-area-inset-top, 0px) + 10px);
     left: calc(env(safe-area-inset-left, 0px) + 12px);
@@ -70,8 +70,8 @@ html[data-mobile="1"] #hud {
   border: 1px solid rgba(184, 139, 74, 0.45);
 }
 html[data-mobile="1"] #bar { height: 3px; margin: 3px 0 4px; }
-html[data-mobile="1"] #hud .surv { font-size: 9.5px; color: #9AA7B7; }
-html[data-mobile="1"] #personal { font-size: 9.5px; color: #9AA7B7; }
+html[data-mobile="1"] #hud .surv { font-size: 9.5px; color: var(--n-250); }
+html[data-mobile="1"] #personal { font-size: 9.5px; color: var(--n-250); }
 html[data-mobile="1"] #dmgline { margin-top: 3px; padding-top: 3px; font-size: 9.5px; max-width: none; }
 
 /* 默认收起详细人数/物资与任务清单，仅保留进度+时间+身份+折叠胶囊（点开查看完整清单） */
@@ -86,7 +86,7 @@ html[data-mobile="1"][data-tasks-open="1"] #tasks {
   display: block;
   margin-top: 5px;
   padding-top: 5px;
-  max-height: 36dvh;
+  max-height: 72dvh;
   overflow-y: auto;
   font-size: 10px;
 }
@@ -102,7 +102,7 @@ html[data-mobile="1"][data-tasks-open="1"] #tasks {
   font-weight: 500;
   background: rgba(24, 20, 14, 0.90);
   border: 1px solid rgba(212, 168, 98, 0.62);
-  color: #E0B66E;
+  color: var(--sand);
   cursor: pointer;
 }
 html[data-mobile="1"] #sk-m-taskbtn { display: inline-flex; align-items: center; gap: 4px; }
@@ -191,9 +191,9 @@ html[data-mobile="1"][data-orient="landscape"] .mtg .col.mid #m-skip {
   min-height: 32px;
   padding: 6px 14px;
   font-size: 11.5px;
-  background: #3A2C18;
-  border-color: #B88B4A;
-  color: #F3DFB8;
+  background: var(--cta-accent);
+  border-color: var(--cta-accent);
+  color: var(--cta-ink);
   white-space: nowrap;
 }
 
@@ -227,8 +227,6 @@ html[data-mobile="1"][data-orient="landscape"] #m-tpl-btns {
   -webkit-overflow-scrolling: touch;
   padding: 0 18px 2px 0;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
-  mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
 }
 html[data-mobile="1"][data-orient="landscape"] #m-tpl-btns::-webkit-scrollbar { display: none; }
 html[data-mobile="1"][data-orient="landscape"] #m-tpl-btns button {
@@ -286,7 +284,7 @@ html[data-mobile="1"][data-orient="landscape"] .vote-skip {
 }
 html[data-mobile="1"][data-orient="landscape"] #m-tally {
   flex: 0 1 auto;
-  max-height: 44%;
+  max-height: 72%;
   margin-top: 5px;
 }
 
@@ -295,11 +293,13 @@ html[data-mobile="1"][data-orient="landscape"] #m-tally {
    ============================================================ */
 html[data-mobile="1"] .card {
   min-width: 0;
-  width: min(460px, 92dvw);
-  max-width: 94dvw;
-  max-height: 90dvh;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
   overflow-y: auto;
   padding: 12px 14px;
+  border-radius: 0;
 }
 html[data-mobile="1"] .wheel-card {
   width: min(336px, 86dvh, 90dvw);
@@ -366,7 +366,7 @@ html[data-mobile="1"] #mg button.plate-peek {
   -webkit-touch-callout: none;
 }
 html[data-mobile="1"] #cam .cam-panel { padding: 8px 10px; max-width: 96dvw; }
-html[data-mobile="1"] #camcv { max-height: 64dvh; width: auto; max-width: 92dvw; }
+html[data-mobile="1"] #camcv { max-height: 74dvh; width: auto; max-width: 92dvw; }
 html[data-mobile="1"] #settings .sc {
   min-width: 0;
   width: 100%;
@@ -489,9 +489,7 @@ html[data-mobile="1"] #replay button { padding: 6px 10px; font-size: 11.5px; }
   letter-spacing: 0.05em;
   cursor: pointer;
   padding: 0;
-  background: rgba(14, 18, 24, 0.74);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(14, 18, 24, 0.94);
   border: 1.5px solid rgba(154, 166, 180, 0.42);
   color: rgba(235, 239, 245, 0.96);
   transition: transform 0.09s ease, opacity 0.15s ease, border-color 0.15s ease, background-color 0.12s ease;
@@ -530,15 +528,15 @@ html[data-mobile="1"] #replay button { padding: 6px 10px; font-size: 11.5px; }
   border-radius: 2px;
   background: rgba(8, 12, 18, 0.86);
   border: 1px solid rgba(212, 168, 98, 0.50);
-  color: #F2D194;
+  color: var(--sand-bright);
   pointer-events: none;
 }
 .sk-tbtn .sk-tbadge:empty { display: none; }
-.sk-tbtn.is-gold { background: rgba(28, 22, 14, 0.82); border-color: rgba(212, 168, 98, 0.74); color: #E8C07A; }
-.sk-tbtn.is-red { background: rgba(40, 14, 15, 0.82); border-color: rgba(201, 68, 58, 0.72); color: #FFA298; }
-.sk-tbtn.is-cyan { background: rgba(18, 24, 34, 0.82); border-color: rgba(164, 184, 206, 0.64); color: #DCE6F2; }
-.sk-tbtn.is-amber { background: rgba(36, 23, 12, 0.84); border-color: rgba(224, 134, 48, 0.70); color: #F5B076; }
-.sk-tbtn.is-violet { background: rgba(26, 20, 42, 0.82); border-color: rgba(168, 150, 255, 0.64); color: #C8BCFF; }
+.sk-tbtn.is-gold { background: rgba(28, 22, 14, 0.82); border-color: rgba(212, 168, 98, 0.74); color: var(--sand); }
+.sk-tbtn.is-red { background: rgba(40, 14, 15, 0.82); border-color: rgba(201, 68, 58, 0.72); color: var(--red-bright); }
+.sk-tbtn.is-cyan { background: rgba(18, 24, 34, 0.82); border-color: rgba(164, 184, 206, 0.64); color: var(--n-100); }
+.sk-tbtn.is-amber { background: rgba(36, 23, 12, 0.84); border-color: rgba(224, 134, 48, 0.70); color: var(--sand); }
+.sk-tbtn.is-violet { background: rgba(26, 20, 42, 0.82); border-color: rgba(168, 150, 255, 0.64); color: var(--n-150); }
 @keyframes sk-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.76; } }
 .sk-tbtn.pulse { animation: sk-pulse 1.8s ease-in-out infinite; }
 
@@ -551,14 +549,13 @@ html[data-mobile="1"] #replay button { padding: 6px 10px; font-size: 11.5px; }
   border-width: 2px;
   border-color: rgba(212, 168, 98, 0.78);
   background: rgba(24, 20, 14, 0.84);
-  color: #F2D194;
+  color: var(--sand-bright);
 }
 #sk-t-shoot svg { width: 22px; height: 22px; }
 #sk-t-shoot span { font-size: 11.5px; font-weight: 600; }
 #sk-t-shoot.is-firing {
   border-color: rgba(245, 202, 122, 0.96);
   background: rgba(46, 33, 16, 0.92);
-  box-shadow: 0 0 14px rgba(212, 168, 98, 0.42);
 }
 
 #sk-t-use {
@@ -637,11 +634,9 @@ html[data-mobile="1"] #replay button { padding: 6px 10px; font-size: 11.5px; }
   font-weight: 500;
   letter-spacing: 0.06em;
   cursor: pointer;
-  background: rgba(14, 18, 24, 0.86);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(14, 18, 24, 0.94);
   border: 1.5px solid rgba(184, 139, 74, 0.48);
-  color: #E5E7EB;
+  color: var(--n-100);
 }
 .sk-tpill:active { transform: scale(0.94); }
 
@@ -656,7 +651,7 @@ html[data-mobile="1"] #replay button { padding: 6px 10px; font-size: 11.5px; }
 html[data-map-open="1"] #sk-t-map {
   background: rgba(26, 22, 14, 0.88);
   border-color: rgba(240, 198, 116, 0.76);
-  color: #F0C674;
+  color: var(--sand-bright);
 }
 .sk-tsys {
   pointer-events: auto;
@@ -672,9 +667,7 @@ html[data-map-open="1"] #sk-t-map {
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  background: rgba(14, 18, 24, 0.82);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(14, 18, 24, 0.94);
   border: 1px solid rgba(184, 139, 74, 0.48);
   color: rgba(235, 239, 245, 0.94);
   transition: transform 0.09s ease, border-color 0.15s ease;

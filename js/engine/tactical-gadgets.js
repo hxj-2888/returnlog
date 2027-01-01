@@ -14,6 +14,8 @@
  * ============================================================= */
 (function (global) {
   'use strict';
+  /* SKPal guard：Node 单测直接 require 本模块时自动装载画布色板 */
+  if (typeof SKPal === 'undefined' && typeof require === 'function') { try { require('./palette.js'); } catch (e) {} }
 
   var _seq = 0;
   var AGENT_R = 0.28;
@@ -560,17 +562,17 @@
         /* 投影轮廓 + 倒计时读条 */
         var k = 1 - Math.max(0, Math.min(1, w.pendingT / Math.max(0.01, w.delay || 1.5)));
         ctx.globalAlpha = 0.28 + 0.18 * Math.sin(T * 10);
-        ctx.fillStyle = ally ? '#7FB6D8' : '#C98B6A';
+        ctx.fillStyle = ally ? SKPal.n250 : SKPal.sand;
         ctx.fillRect(-hl, -ht, hl * 2, ht * 2);
         ctx.globalAlpha = 0.9;
-        ctx.strokeStyle = '#D4A862';
+        ctx.strokeStyle = SKPal.sand;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
         ctx.strokeRect(-hl, -ht, hl * 2, ht * 2);
         ctx.setLineDash([]);
         ctx.fillStyle = 'rgba(13,18,24,0.8)';
         ctx.fillRect(-hl, -ht - 7, hl * 2, 4);
-        ctx.fillStyle = '#F3DFB8';
+        ctx.fillStyle = SKPal.sandBright;
         ctx.fillRect(-hl, -ht - 7, hl * 2 * k, 4);
       } else {
         var hurt = w.flashT > 0 ? 1 : 0;
@@ -596,7 +598,7 @@
         var hf = Math.max(0, Math.min(1, w.hp / Math.max(1, w.hpMax || 250)));
         ctx.fillStyle = 'rgba(13,18,24,0.8)';
         ctx.fillRect(-hl, -ht - 7, hl * 2, 4);
-        ctx.fillStyle = hf > 0.5 ? '#C8A252' : (hf > 0.25 ? '#D97724' : '#C9443A');
+        ctx.fillStyle = hf > 0.5 ? SKPal.sand : (hf > 0.25 ? SKPal.sandDim : SKPal.red);
         ctx.fillRect(-hl, -ht - 7, hl * 2 * hf, 4);
       }
       ctx.restore();
@@ -611,23 +613,23 @@
       if (armed) {
         var pulse = 0.5 + 0.5 * Math.sin(T * 6);
         ctx.globalAlpha = 0.10 + 0.06 * pulse;
-        ctx.fillStyle = '#D9534A';
+        ctx.fillStyle = SKPal.red;
         ctx.beginPath();
         ctx.arc(mx, my, 1.0 * S, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 0.55 + 0.45 * pulse;
-        ctx.fillStyle = '#D9534A';
+        ctx.fillStyle = SKPal.red;
         ctx.beginPath();
         ctx.arc(mx, my, Math.max(2.5, 0.07 * S), 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(T * 18);
-        ctx.fillStyle = '#F3DFB8';
+        ctx.fillStyle = SKPal.sandBright;
         ctx.beginPath();
         ctx.arc(mx, my, Math.max(2.5, 0.08 * S), 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.strokeStyle = '#141C28';
+      ctx.strokeStyle = SKPal.n750;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(mx, my, Math.max(4, 0.13 * S), 0, Math.PI * 2);
@@ -648,7 +650,7 @@
       var bx = SX(bl.x), by = SY(bl.y), br = (bl.r || 1.0) * S;
       ctx.save();
       ctx.globalAlpha = 1 - kk;
-      ctx.strokeStyle = '#D9534A';
+      ctx.strokeStyle = SKPal.red;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(bx, by, br * (0.5 + 0.5 * kk), 0, Math.PI * 2);

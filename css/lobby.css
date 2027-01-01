@@ -22,7 +22,7 @@
     max(16px, env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
   overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, #131B28 0%, #090D14 58%, #05070B 100%);
+  background-color: var(--n-1000);
   color: var(--text-primary);
   font-family: var(--font-sans);
   transition: opacity 0.24s ease;
@@ -36,18 +36,24 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(ellipse at center, rgba(7, 10, 15, 0) 40%, rgba(4, 6, 10, 0.78) 100%);
+  background-color: rgba(4, 6, 10, 0.78);
 }
 #boot-loader .boot-card {
   position: relative;
   z-index: 2;
-  width: min(440px, 90vw);
-  padding: 20px 24px 18px;
-  background: linear-gradient(rgba(14, 18, 25, 0.92), rgba(9, 12, 18, 0.96)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100vw;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px clamp(18px, 6vw, 96px);
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   border: 1px solid var(--bronze-dark);
   border-top: 2px solid var(--bronze-bright);
-  box-shadow: var(--shadow-panel);
+
 }
 #boot-loader .boot-kicker {
   font-size: 10px;
@@ -66,7 +72,7 @@
 #boot-loader .boot-track {
   width: 100%;
   height: 5px;
-  background: var(--steel-dark);
+  background-color: var(--steel-dark);
   overflow: hidden;
   margin-bottom: 8px;
 }
@@ -74,7 +80,7 @@
   display: block;
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, var(--bronze-mid), var(--cta-accent));
+  background-color: var(--cta-accent);
   transition: width 0.12s linear;
 }
 #boot-loader .boot-meta {
@@ -105,7 +111,7 @@
   inset: 0;
   z-index: 20;
   overflow: hidden;
-  background: var(--bg-void);
+  background-color: var(--bg-void);
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
@@ -117,6 +123,7 @@
   font: inherit;
   color: inherit;
   background: none;
+  background-color: var(--n-850);
   border: none;
   padding: 0;
   cursor: pointer;
@@ -131,7 +138,7 @@
   position: fixed;
   inset: 0;
   z-index: 1;
-  background: radial-gradient(circle at 50% 48%, var(--bg-hull) 0%, var(--bg-void) 76%);
+  background-color: var(--bg-void);
 }
 
 #pick #lobby-canvas {
@@ -145,7 +152,7 @@
   position: fixed;
   inset: 0;
   z-index: 48;
-  background: #06090E;
+  background-color: var(--n-1000);
   opacity: 0;
   pointer-events: none;
   transition: opacity 125ms ease-in-out;
@@ -162,11 +169,11 @@
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.6px;
-  color: #E6F7FF;
-  background: rgba(8, 15, 24, 0.90);
+  color: var(--n-000);
+  background-color: rgba(8, 15, 24, 0.90);
   border: 1px solid rgba(92, 225, 230, 0.65);
   border-left: 3px solid var(--cta-accent);
-  box-shadow: 0 4px 16px rgba(4, 8, 14, 0.78), 0 0 12px rgba(92, 225, 230, 0.18);
+
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
@@ -178,8 +185,8 @@
 }
 #pick .tunnel-tag:hover {
   border-color: var(--cta-accent);
-  background: rgba(14, 24, 38, 0.96);
-  color: #FFF4DC;
+  background-color: rgba(14, 24, 38, 0.96);
+  color: var(--sand-bright);
 }
 
 /* ---------------- 极简边缘 HUD 层 ---------------- */
@@ -203,7 +210,7 @@
   flex-direction: column;
   gap: var(--sp-0);
   padding: 7px 22px 7px 12px;
-  background: linear-gradient(90deg, rgba(6, 9, 14, 0.78) 0%, rgba(8, 12, 18, 0.56) 72%, rgba(8, 12, 18, 0) 100%);
+  background-color: rgba(8, 12, 18, 0.56);
   border-left: 2px solid var(--border-active);
   text-shadow: var(--shadow-text);
   pointer-events: none;
@@ -223,7 +230,7 @@
   display: inline-block;
   width: var(--dot-sm);
   height: var(--dot-sm);
-  background: var(--holo-100);
+  background-color: var(--holo-100);
   transform: rotate(45deg);
 }
 
@@ -245,7 +252,7 @@
   align-items: center;
   gap: var(--sp-1);
   padding: 4px 14px 4px 10px;
-  background: linear-gradient(90deg, rgba(6, 9, 14, 0.70) 0%, rgba(8, 12, 18, 0.42) 80%, rgba(8, 12, 18, 0) 100%);
+  background-color: rgba(8, 12, 18, 0.42);
   font-size: var(--fs-xs);
   color: var(--text-secondary);
   text-shadow: var(--shadow-text);
@@ -256,7 +263,7 @@
   width: var(--dot-sm);
   height: var(--dot-sm);
   border: var(--border-w) solid var(--holo-100);
-  background: var(--holo-35);
+  background-color: var(--holo-35);
   transform: rotate(45deg);
   flex-shrink: 0;
 }
@@ -276,13 +283,13 @@
   display: inline-flex;
   margin-left: var(--sp-1);
   padding: var(--border-w);
-  background: var(--border-active);
+  background-color: var(--border-active);
   clip-path: var(--clip-tag-l);
 }
 
 #pick .loc-back {
   padding: var(--sp-0) var(--sp-2);
-  background: var(--bg-panel-solid);
+  background-color: var(--bg-panel-solid);
   color: var(--holo-100);
   font-size: var(--fs-xs);
   letter-spacing: var(--track-tight);
@@ -291,7 +298,7 @@
 }
 
 #pick .loc-back:hover {
-  background: var(--holo-15);
+  background-color: var(--holo-15);
   color: var(--text-primary);
 }
 
@@ -315,14 +322,15 @@
   bottom: 52px;
   width: 248px;
   padding: var(--border-w);
-  background: var(--border-mid);
+  background-color: var(--border-mid);
   clip-path: var(--clip-tag-l);
   filter: drop-shadow(var(--shadow-panel));
 }
 
 #pick .guide-inner {
   position: relative;
-  background: linear-gradient(rgba(14, 18, 24, 0.84), rgba(10, 13, 18, 0.92)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   clip-path: var(--clip-tag-l);
   padding: 10px 12px;
@@ -338,6 +346,7 @@
   width: 20px;
   height: 20px;
   background: url('../assets/ui/frame-corner-plate.webp') center / contain no-repeat;
+  background-color: var(--n-850);
   opacity: 0.65;
   pointer-events: none;
 }
@@ -400,7 +409,7 @@
 }
 
 #pick .guide-list li.done i {
-  background: var(--status-ok);
+  background-color: var(--status-ok);
   border-color: var(--status-ok);
 }
 
@@ -413,7 +422,7 @@
   flex: 1;
   padding: 5px 6px;
   border: 1px solid var(--border-mid);
-  background: var(--bg-plate);
+  background-color: var(--bg-plate);
   color: var(--text-primary);
   font-size: 10.5px;
 }
@@ -432,9 +441,9 @@
   align-items: center;
   gap: var(--sp-0);
   padding: 3px 6px;
-  background: rgba(7, 10, 16, 0.72);
+  background-color: rgba(7, 10, 16, 0.72);
   border: 1px solid rgba(154, 166, 180, 0.22);
-  box-shadow: 0 4px 16px rgba(4, 6, 10, 0.52);
+
 }
 
 #pick .icon-btn {
@@ -462,7 +471,7 @@
 
 #pick .icon-btn:hover {
   color: var(--holo-100);
-  background: var(--holo-06);
+  background-color: var(--holo-06);
   border-color: var(--border-subtle);
 }
 
@@ -473,7 +482,7 @@
   right: 0;
   padding: var(--sp-0) var(--sp-1);
   border-radius: var(--radius-sharp);
-  background: var(--bg-panel-solid);
+  background-color: var(--bg-panel-solid);
   border: var(--border-w) solid var(--border-mid);
   font-size: var(--fs-xs);
   color: var(--text-primary);
@@ -505,10 +514,10 @@
   font-weight: 500;
   letter-spacing: var(--track-tight);
   color: rgba(236, 240, 246, 0.92);
-  background: rgba(9, 13, 20, 0.80);
+  background-color: rgba(9, 13, 20, 0.80);
   border: 1px solid rgba(154, 166, 180, 0.28);
   border-left: 2px solid rgba(212, 168, 98, 0.65);
-  box-shadow: 0 2px 8px rgba(4, 6, 10, 0.65);
+
   text-shadow: var(--shadow-text);
   white-space: nowrap;
   pointer-events: auto;
@@ -521,7 +530,7 @@
   color: var(--bronze-bright);
   border-color: var(--border-active);
   border-left-color: var(--cta-accent);
-  background: rgba(18, 23, 32, 0.92);
+  background-color: rgba(18, 23, 32, 0.92);
 }
 
 /* NPC 走近（<= 3.5 格）头顶情境短句气泡：优先挂载 9-slice 边框贴图，离线无图降级为暗钢切角框 */
@@ -534,12 +543,12 @@
   padding: 6px 10px;
   font-size: 11px;
   line-height: 1.45;
-  color: #E8EDF4;
-  background: rgba(11, 15, 22, 0.92);
+  color: var(--n-050);
+  background-color: rgba(11, 15, 22, 0.92);
   border: 1px solid rgba(212, 168, 98, 0.58);
   border-image: url('../assets/ui/bubble-bark-9slice.webp') 22 / 11px stretch;
   clip-path: var(--clip-tag-l);
-  box-shadow: 0 4px 14px rgba(4, 6, 10, 0.72);
+
   pointer-events: none;
   opacity: 0;
   transition: opacity 160ms ease;
@@ -564,7 +573,8 @@
 
 #pick .interact-tip {
   padding: 4px 12px;
-  background: linear-gradient(rgba(14, 18, 24, 0.86), rgba(10, 13, 18, 0.94)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   border: var(--border-w) solid var(--border-active);
   color: var(--cta-accent);
@@ -576,21 +586,25 @@
 
 /* 硬边八角切角配置抽屉 */
 #pick .pop-frame {
-  width: min(640px, calc(100vw - 32px));
-  max-height: min(68vh, 520px);
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  box-sizing: border-box;
   padding: var(--border-w);
-  background: var(--border-active);
+  background-color: var(--border-active);
   clip-path: var(--clip-oct-sm);
   filter: drop-shadow(var(--shadow-panel));
 }
 
 #pick .pop-inner {
   position: relative;
-  background: linear-gradient(rgba(14, 18, 24, 0.82), rgba(10, 13, 18, 0.90)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   clip-path: var(--clip-oct-sm);
   padding: 14px 16px;
-  max-height: calc(min(68vh, 520px) - 2px);
+  max-height: none;
+  flex: 1 1 auto;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -603,6 +617,7 @@
   height: 10px;
   margin: -14px -16px 4px;
   background: url('../assets/ui/frame-bronze-bar.webp') center / cover no-repeat;
+  background-color: var(--n-850);
   border-bottom: 1px solid var(--bronze-dark);
 }
 
@@ -624,7 +639,7 @@
 #pick .pop-close {
   padding: 3px 10px;
   border: 1px solid var(--border-mid);
-  background: var(--bg-panel-solid);
+  background-color: var(--bg-panel-solid);
   color: var(--text-secondary);
   font-size: var(--fs-xs);
 }
@@ -670,7 +685,7 @@
   padding: 8px 10px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sharp);
-  background: var(--bg-plate);
+  background-color: var(--bg-plate);
   text-align: left;
   transition: border-color var(--ease-fast), background var(--ease-fast);
 }
@@ -678,13 +693,13 @@
 #pick .mode:hover,
 #pick .role:hover {
   border-color: var(--border-active);
-  background: var(--holo-06);
+  background-color: var(--holo-06);
 }
 
 #pick .mode.sel,
 #pick .role.sel {
   border-color: var(--holo-100);
-  background: var(--holo-15);
+  background-color: var(--holo-15);
 }
 
 #pick .mode b,
@@ -744,7 +759,7 @@
 }
 
 #pick .names input {
-  background: var(--bg-void);
+  background-color: var(--bg-void);
   border: 1px solid var(--border-mid);
   color: var(--text-primary);
   font: 11px/1.4 inherit;
@@ -790,7 +805,7 @@
 #pick .tut-acts button {
   padding: 7px 12px;
   border: 1px solid var(--border-mid);
-  background: var(--bg-plate);
+  background-color: var(--bg-plate);
   color: var(--text-primary);
   font-size: 11.5px;
 }
@@ -836,18 +851,19 @@
   gap: 2px;
   min-width: 124px;
   padding: 6px 14px;
-  background: linear-gradient(180deg, rgba(22, 28, 38, 0.92), rgba(11, 15, 22, 0.96)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   border: 1px solid var(--border-mid);
   clip-path: var(--clip-tag-l);
   text-align: left;
-  box-shadow: var(--shadow-panel);
+
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 #pick .launch-modes-btn:hover {
   border-color: var(--bronze-bright);
-  background: linear-gradient(180deg, rgba(32, 40, 52, 0.95), rgba(15, 20, 28, 0.98));
+  background-color: rgba(15, 20, 28, 0.98);
 }
 
 #pick .launch-modes-lbl {
@@ -876,14 +892,15 @@
   font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 3px;
-  color: #F6E6C6;
-  background-color: #161D28;
-  background-image: url('../assets/ui/cta-launch-normal.webp'), linear-gradient(180deg, #283344 0%, #171E29 52%, #10151D 100%);
+  color: var(--sand-bright);
+  background-color: var(--n-750);
+  background-image: url('../assets/ui/cta-launch-normal.webp');
+  background-color: var(--n-850);
   background-size: 100% 100%, 100% 100%;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
   border: 1px solid var(--bronze-bright);
-  box-shadow: inset 0 1px 0 rgba(255, 232, 184, 0.28), inset 0 -2px 0 rgba(212, 168, 98, 0.45), 0 6px 22px rgba(4, 6, 10, 0.78);
+
   clip-path: var(--clip-dock);
   white-space: nowrap;
   text-shadow: 0 1px 4px rgba(5, 7, 10, 0.95);
@@ -891,10 +908,11 @@
 }
 
 #pick .launch-cta:hover:not([disabled]) {
-  color: #FFF7E4;
-  border-color: #F5D28B;
-  background-image: url('../assets/ui/cta-launch-hover.webp'), linear-gradient(180deg, #334054 0%, #1E2736 52%, #141B26 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.45), inset 0 -2px 0 rgba(226, 174, 85, 0.8), 0 0 20px rgba(226, 174, 85, 0.28);
+  color: var(--sand-bright);
+  border-color: var(--sand-bright);
+  background-image: url('../assets/ui/cta-launch-hover.webp');
+  background-color: var(--n-750);
+
 }
 
 #pick .launch-cta:active:not([disabled]) {
@@ -903,10 +921,11 @@
 }
 
 #pick .launch-cta[disabled] {
-  background-image: url('../assets/ui/cta-launch-disabled.webp'), linear-gradient(180deg, #1E242E 0%, #141921 100%);
+  background-image: url('../assets/ui/cta-launch-disabled.webp');
+  background-color: var(--n-800);
   border-color: var(--steel-dark);
   color: var(--text-muted);
-  box-shadow: none;
+
   cursor: progress;
 }
 
@@ -932,22 +951,24 @@
   inset: 0;
   z-index: 36;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(5, 8, 13, 0.76);
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background-color: rgba(5, 8, 13, 0.76);
   box-sizing: border-box;
 }
 
 #pick .minimap-panel {
-  width: min(820px, 94vw);
-  max-height: min(640px, 90dvh);
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(rgba(14, 18, 25, 0.94), rgba(9, 12, 18, 0.98)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   border: 1px solid var(--border-active);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.84);
+
   overflow: hidden;
 }
 
@@ -957,6 +978,7 @@
   height: 6px;
   flex-shrink: 0;
   background: url('../assets/ui/frame-bronze-bar.webp') center / cover no-repeat;
+  background-color: var(--n-850);
   border-bottom: 1px solid var(--bronze-dark);
 }
 
@@ -967,7 +989,7 @@
   gap: 12px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgba(8, 11, 16, 0.78);
+  background-color: rgba(8, 11, 16, 0.78);
 }
 
 #pick .minimap-title {
@@ -1004,14 +1026,14 @@
   padding: 5px 10px;
   font-size: 11px;
   border: 1px solid var(--border-mid);
-  background: var(--bg-plate);
+  background-color: var(--bg-plate);
   color: var(--text-secondary);
   transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 }
 
 #pick .mm-mode-btn.sel {
   border-color: var(--bronze-bright);
-  background: var(--holo-15);
+  background-color: var(--holo-15);
   color: var(--bronze-bright);
   font-weight: 600;
 }
@@ -1029,13 +1051,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 50%, #101722 0%, #070A10 78%);
+  background-color: var(--n-1000);
 }
 
 #pick #lobby-minimap-canvas {
   width: 100%;
   height: auto;
-  max-height: 460px;
+  max-height: 72vh;
   display: block;
   cursor: pointer;
 }
@@ -1048,7 +1070,7 @@
   flex-wrap: wrap;
   padding: 8px 16px;
   border-top: 1px solid var(--border-subtle);
-  background: rgba(8, 11, 16, 0.85);
+  background-color: rgba(8, 11, 16, 0.85);
   font-size: 11px;
   color: var(--text-secondary);
 }
@@ -1062,12 +1084,12 @@
 }
 
 #pick .minimap-legend .lg-term {
-  background: var(--titanium-hi);
+  background-color: var(--titanium-hi);
   border: 1px solid var(--titanium-line);
 }
 
 #pick .minimap-legend .lg-me {
-  background: var(--cta-accent);
+  background-color: var(--cta-accent);
   border: 1px solid var(--text-bright);
 }
 
@@ -1084,7 +1106,7 @@
 #pick .load .lbar {
   width: 90px;
   height: 3px;
-  background: rgba(21, 26, 34, 0.90);
+  background-color: rgba(21, 26, 34, 0.90);
   overflow: hidden;
 }
 
@@ -1092,7 +1114,7 @@
   display: block;
   height: 100%;
   width: 0;
-  background: var(--cta-accent);
+  background-color: var(--cta-accent);
   transition: width 0.18s ease;
 }
 
@@ -1102,9 +1124,9 @@
 
 #pick .load button {
   padding: 2px 8px;
-  border: 1px solid #6B3A34;
-  background: #2A1714;
-  color: #FFB4A8;
+  border: 1px solid var(--red-dim);
+  background-color: var(--red-950);
+  color: var(--red-bright);
   font-size: 10px;
 }
 
@@ -1115,7 +1137,8 @@
   bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 58px);
   z-index: 25;
   padding: 6px 12px;
-  background: linear-gradient(rgba(14, 18, 24, 0.86), rgba(10, 13, 18, 0.94)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   border: 1px solid var(--border-active);
   color: var(--text-primary);
@@ -1141,7 +1164,8 @@
   align-items: center;
   gap: 10px;
   padding: 6px 12px;
-  background: linear-gradient(rgba(14, 18, 24, 0.86), rgba(10, 13, 18, 0.94)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   border: 1px solid var(--border-active);
   clip-path: var(--clip-tag-l);
@@ -1158,7 +1182,7 @@
 #pick .tour-bar button {
   padding: 3px 9px;
   border: 1px solid var(--border-mid);
-  background: var(--bg-plate);
+  background-color: var(--bg-plate);
   color: var(--text-primary);
   font-size: var(--fs-xs);
 }
@@ -1170,9 +1194,9 @@
 
 /* ---------------- 硬边通讯对白框（NPC 闲聊 / 游览解说） ---------------- */
 #pick .dlg-frame {
-  width: min(680px, calc(100vw - 32px));
+  width: min(1180px, calc(100vw - 32px));
   padding: var(--border-w);
-  background: var(--border-active);
+  background-color: var(--border-active);
   clip-path: var(--clip-oct-sm);
   filter: drop-shadow(var(--shadow-panel));
 }
@@ -1182,7 +1206,8 @@
   display: grid;
   grid-template-columns: 96px 1fr;
   gap: 14px;
-  background: linear-gradient(rgba(14, 18, 24, 0.84), rgba(10, 13, 18, 0.92)), url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, 256px 256px;
   clip-path: var(--clip-oct-sm);
   padding: 18px 14px 12px;
@@ -1196,6 +1221,7 @@
   right: 0;
   height: 8px;
   background: url('../assets/ui/frame-bronze-bar.webp') center / cover no-repeat;
+  background-color: var(--n-850);
   border-bottom: 1px solid var(--bronze-dark);
 }
 
@@ -1204,7 +1230,7 @@
   width: 96px;
   height: 96px;
   border: 1px solid var(--border-mid);
-  background: var(--bg-void);
+  background-color: var(--bg-void);
   overflow: hidden;
   flex-shrink: 0;
   pointer-events: none;
@@ -1274,7 +1300,7 @@
 #pick .dlg-btn {
   padding: 6px 11px;
   border: 1px solid var(--border-mid);
-  background: var(--bg-plate);
+  background-color: var(--bg-plate);
   color: var(--text-primary);
   font-size: 11.5px;
   letter-spacing: 0.5px;
@@ -1283,7 +1309,7 @@
 
 #pick .dlg-btn:hover {
   border-color: var(--holo-100);
-  background: var(--holo-15);
+  background-color: var(--holo-15);
   color: var(--holo-100);
 }
 
@@ -1295,7 +1321,7 @@
 
 #pick .dlg-btn.primary:hover {
   border-color: var(--cta-accent);
-  background: var(--holo-15);
+  background-color: var(--holo-15);
 }
 
 /* 大厅配置抽屉内：敌我 AI 难度紧凑两行工业分段按钮（哑光暗铜金，零胶囊零磨砂） */
@@ -1335,7 +1361,7 @@
   font-size: var(--fs-xs);
   line-height: 1.25;
   text-align: center;
-  background: var(--bg-plate);
+  background-color: var(--bg-plate);
   color: var(--text-secondary);
   border: 1px solid var(--steel-dark);
   border-radius: var(--radius-sharp);
@@ -1346,11 +1372,11 @@
 #pick .ai-diff-seg button:hover {
   border-color: var(--border-active);
   color: var(--text-primary);
-  background: var(--holo-06);
+  background-color: var(--holo-06);
 }
 
 #pick .ai-diff-seg button.sel {
-  background: var(--holo-15);
+  background-color: var(--holo-15);
   border-color: var(--holo-100);
   color: var(--holo-100);
   font-weight: 600;
@@ -1363,7 +1389,7 @@
   color: var(--text-muted);
 }
 
-@media (max-width: 720px) {
+@media (width <= 720px) {
   #pick .hud-walk-hint { display: none; }
   #pick .hud-launch-dock { right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); gap: 6px; }
   #pick .launch-modes-btn { min-width: 96px; padding: 5px 10px; }
@@ -1397,7 +1423,7 @@
   z-index: 40;
   display: flex;
   flex-direction: column;
-  background: #0A0E14;
+  background-color: var(--n-950);
   box-sizing: border-box;
 }
 
@@ -1416,17 +1442,15 @@
   flex-direction: column;
   overflow: hidden;
   --cfg-bg-img: none; /* 预留背景图槽位：放置 assets/ui/cfg-bg.webp 后设 url('../assets/ui/cfg-bg.webp')，缺失时零 404 平滑回退 */
-  background:
-    linear-gradient(rgba(12, 16, 22, 0.90), rgba(8, 11, 16, 0.97)),
-    var(--cfg-bg-img),
-    url('../assets/ui/panel-steel-bg.webp') repeat;
+  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
+  
   background-size: auto, cover, 256px 256px;
   background-position: center, center, 0 0;
   background-repeat: no-repeat, no-repeat, repeat;
   border: none;
   border-radius: 0;
   clip-path: none;
-  box-shadow: none;
+
   box-sizing: border-box;
 }
 
@@ -1435,7 +1459,7 @@
   display: block;
   flex-shrink: 0;
   height: 4px;
-  background: linear-gradient(90deg, #5C4321 0%, #D4A862 50%, #5C4321 100%);
+  background-color: var(--sand-deep);
   border-bottom: 1px solid var(--bronze-dark);
 }
 
@@ -1448,7 +1472,7 @@
   gap: 14px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgba(8, 11, 16, 0.72);
+  background-color: rgba(8, 11, 16, 0.72);
 }
 
 #pick #lobby-pop-config .cfg-head-left {
@@ -1462,7 +1486,7 @@
   flex: 0 0 auto;
   padding: 7px 14px;
   border: 1px solid var(--border-active);
-  background: rgba(212, 168, 98, 0.12);
+  background-color: rgba(212, 168, 98, 0.12);
   color: var(--bronze-bright);
   font-size: 12.5px;
   font-weight: 600;
@@ -1472,9 +1496,9 @@
 }
 
 #pick #lobby-pop-config .cfg-back:hover {
-  background: rgba(212, 168, 98, 0.24);
+  background-color: rgba(212, 168, 98, 0.24);
   border-color: var(--cta-accent);
-  color: #FFF4DC;
+  color: var(--sand-bright);
 }
 
 #pick #lobby-pop-config .cfg-title {
@@ -1511,7 +1535,7 @@
 #pick #lobby-pop-config .cfg-tag {
   padding: 4px 10px;
   border: 1px solid var(--border-mid);
-  background: rgba(21, 26, 34, 0.90);
+  background-color: rgba(21, 26, 34, 0.90);
   color: var(--bronze-bright);
   font-size: 11.5px;
   font-weight: 600;
@@ -1556,20 +1580,20 @@
 #pick #lobby-pop-config .cfg-left::-webkit-scrollbar-track,
 #pick #lobby-pop-config .cfg-right-scroll::-webkit-scrollbar-track,
 #pick #lobby-pop-config .cfg-body::-webkit-scrollbar-track {
-  background: rgba(10, 14, 20, 0.88);
+  background-color: rgba(10, 14, 20, 0.88);
 }
 
 #pick #lobby-pop-config .cfg-left::-webkit-scrollbar-thumb,
 #pick #lobby-pop-config .cfg-right-scroll::-webkit-scrollbar-thumb,
 #pick #lobby-pop-config .cfg-body::-webkit-scrollbar-thumb {
-  background: rgba(184, 139, 74, 0.45);
+  background-color: rgba(184, 139, 74, 0.45);
   border-radius: 0;
 }
 
 #pick #lobby-pop-config .cfg-left::-webkit-scrollbar-thumb:hover,
 #pick #lobby-pop-config .cfg-right-scroll::-webkit-scrollbar-thumb:hover,
 #pick #lobby-pop-config .cfg-body::-webkit-scrollbar-thumb:hover {
-  background: rgba(226, 174, 85, 0.78);
+  background-color: rgba(226, 174, 85, 0.78);
 }
 
 /* 顶栏 3 个大类互斥切换 Tab */
@@ -1586,7 +1610,7 @@
   gap: 8px;
   padding: 7px 14px;
   border: 1px solid var(--border-subtle);
-  background: rgba(17, 22, 30, 0.88);
+  background-color: rgba(17, 22, 30, 0.88);
   text-align: left;
   white-space: nowrap;
   transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
@@ -1609,7 +1633,7 @@
 
 #pick #lobby-pop-config .cfg-grp-btn:hover {
   border-color: var(--border-active);
-  background: rgba(212, 168, 98, 0.08);
+  background-color: rgba(212, 168, 98, 0.08);
 }
 
 #pick #lobby-pop-config .cfg-grp-btn:hover b {
@@ -1618,12 +1642,12 @@
 
 #pick #lobby-pop-config .cfg-grp-btn.sel {
   border-color: var(--cta-accent);
-  background: linear-gradient(180deg, rgba(56, 42, 20, 0.92), rgba(26, 21, 14, 0.96));
-  box-shadow: inset 0 -2px 0 var(--cta-accent), 0 0 12px rgba(226, 174, 85, 0.18);
+  background-color: rgba(26, 21, 14, 0.96);
+
 }
 
 #pick #lobby-pop-config .cfg-grp-btn.sel b {
-  color: #FFE7BA;
+  color: var(--sand-bright);
 }
 
 #pick #lobby-pop-config .cfg-grp-btn.sel span {
@@ -1713,7 +1737,7 @@
   margin-top: auto;
   padding: 9px 14px;
   border: 1px dashed rgba(154, 166, 180, 0.26);
-  background: rgba(14, 18, 25, 0.65);
+  background-color: rgba(14, 18, 25, 0.65);
   opacity: 0.68;
   cursor: not-allowed;
   box-sizing: border-box;
@@ -1721,7 +1745,7 @@
 
 #pick #lobby-pop-config .cfg-dev-bar:hover {
   border-color: rgba(154, 166, 180, 0.36);
-  background: rgba(18, 23, 32, 0.72);
+  background-color: rgba(18, 23, 32, 0.72);
 }
 
 #pick #lobby-pop-config .cfg-dev-left {
@@ -1748,10 +1772,9 @@
   height: 100%;
   padding: 0;
   justify-content: flex-end;
-  background-color: #0D131C;
-  background-image:
-    linear-gradient(180deg, rgba(8, 12, 18, 0.14) 0%, rgba(9, 14, 21, 0.36) 46%, rgba(8, 12, 18, 0.94) 84%, rgba(7, 10, 15, 0.98) 100%),
-    url('../assets/ui/modes/bio.webp');
+  background-color: var(--n-900);
+  background-image: url('../assets/ui/modes/bio.webp');
+  background-color: rgba(7, 10, 15, 0.98);
   background-size: 100% 100%, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
@@ -1762,15 +1785,13 @@
 }
 
 #pick #lobby-pop-config .cfg-card-hero:hover:not(.mode-dev) {
-  background-image:
-    linear-gradient(180deg, rgba(8, 12, 18, 0.08) 0%, rgba(9, 14, 21, 0.28) 46%, rgba(8, 12, 18, 0.92) 84%, rgba(7, 10, 15, 0.98) 100%),
-    url('../assets/ui/modes/bio.webp');
+  background-image: url('../assets/ui/modes/bio.webp');
+  background-color: rgba(7, 10, 15, 0.98);
 }
 
 #pick #lobby-pop-config .cfg-card-hero.sel {
-  background-image:
-    linear-gradient(180deg, rgba(16, 22, 26, 0.10) 0%, rgba(12, 18, 22, 0.30) 46%, rgba(12, 15, 20, 0.93) 84%, rgba(9, 12, 17, 0.98) 100%),
-    url('../assets/ui/modes/bio.webp');
+  background-image: url('../assets/ui/modes/bio.webp');
+  background-color: rgba(9, 12, 17, 0.98);
 }
 
 #pick #lobby-pop-config .cfg-hero-body {
@@ -1793,10 +1814,10 @@
 
 #pick #lobby-pop-config .cfg-card-hero span {
   padding: 0;
-  max-width: 640px;
+  max-width: none;
   font-size: 13px;
   line-height: 1.6;
-  color: #D2DAE6;
+  color: var(--n-150);
 }
 
 #pick #lobby-pop-config .cfg-hero-tags {
@@ -1812,8 +1833,8 @@
   font-size: 11px;
   padding: 4px 10px;
   border: 1px solid rgba(110, 231, 183, 0.36);
-  background: rgba(12, 28, 26, 0.78);
-  color: #A7F3D0;
+  background-color: rgba(12, 28, 26, 0.78);
+  color: var(--green-bright);
   letter-spacing: 0.5px;
 }
 
@@ -1846,7 +1867,7 @@
   padding: 0 0 11px;
   overflow: hidden;
   border: 1px solid rgba(154, 166, 180, 0.24);
-  background: linear-gradient(160deg, rgba(20, 26, 35, 0.95), rgba(12, 16, 23, 0.98));
+  background-color: rgba(12, 16, 23, 0.98);
   text-align: left;
   transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
@@ -1858,8 +1879,8 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   flex-shrink: 0;
-  background-color: #121822;
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.10) 0%, rgba(11, 15, 22, 0.48) 64%, rgba(13, 17, 24, 0.98) 100%);
+  background-color: var(--n-800);
+  background-color: rgba(13, 17, 24, 0.98);
   background-size: 100% 100%, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
@@ -1868,34 +1889,42 @@
 }
 
 #pick #lobby-pop-config .cfg-card[data-mode="trio"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/trio.webp');
+  background-image: url('../assets/ui/modes/trio.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 #pick #lobby-pop-config .cfg-card[data-mode="classic"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/classic.webp');
+  background-image: url('../assets/ui/modes/classic.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 #pick #lobby-pop-config .cfg-card[data-mode="bio"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/bio.webp');
+  background-image: url('../assets/ui/modes/bio.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 #pick #lobby-pop-config .cfg-card[data-mode="expedition"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/expedition.webp');
+  background-image: url('../assets/ui/modes/expedition.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 #pick #lobby-pop-config .cfg-card[data-mode="brawl"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/brawl.webp');
+  background-image: url('../assets/ui/modes/brawl.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 #pick #lobby-pop-config .cfg-card[data-mode="control"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/control.webp');
+  background-image: url('../assets/ui/modes/control.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 #pick #lobby-pop-config .cfg-card[data-mode="escort"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/escort.webp');
+  background-image: url('../assets/ui/modes/escort.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 #pick #lobby-pop-config .cfg-card[data-mode="demolition"]::before {
-  background-image: linear-gradient(180deg, rgba(10, 14, 21, 0.08) 0%, rgba(11, 15, 22, 0.45) 62%, rgba(13, 17, 24, 0.98) 100%), url('../assets/ui/modes/demolition.webp');
+  background-image: url('../assets/ui/modes/demolition.webp');
+  background-color: rgba(13, 17, 24, 0.98);
 }
 
 #pick #lobby-pop-config .cfg-card:hover:not(.mode-dev) {
   border-color: rgba(212, 168, 98, 0.78);
-  background: linear-gradient(160deg, rgba(28, 35, 45, 0.96), rgba(16, 20, 28, 0.98));
-  box-shadow: inset 0 0 0 1px rgba(212, 168, 98, 0.22);
+  background-color: rgba(16, 20, 28, 0.98);
+
 }
 
 #pick #lobby-pop-config .cfg-card:hover:not(.mode-dev)::before {
@@ -1904,8 +1933,8 @@
 
 #pick #lobby-pop-config .cfg-card.sel {
   border-color: var(--cta-accent);
-  background: linear-gradient(160deg, rgba(46, 36, 20, 0.94), rgba(18, 20, 26, 0.99));
-  box-shadow: inset 3px 0 0 var(--cta-accent), 0 0 20px rgba(226, 174, 85, 0.20);
+  background-color: rgba(18, 20, 26, 0.99);
+
 }
 
 #pick #lobby-pop-config .cfg-card.sel::before {
@@ -1937,26 +1966,26 @@
   letter-spacing: 0.8px;
   padding: 2px 6px;
   border: 1px solid rgba(212, 168, 98, 0.45);
-  background: rgba(212, 168, 98, 0.12);
+  background-color: rgba(212, 168, 98, 0.12);
   color: var(--bronze-bright);
 }
 
 #pick #lobby-pop-config .cfg-badge-tac {
   border-color: var(--titanium-line);
-  background: var(--titanium-bg);
+  background-color: var(--titanium-bg);
   color: var(--titanium-text);
 }
 
 #pick #lobby-pop-config .cfg-badge-warn {
   border-color: rgba(217, 119, 36, 0.55);
-  background: rgba(217, 119, 36, 0.15);
-  color: #FDBA74;
+  background-color: rgba(217, 119, 36, 0.15);
+  color: var(--sand);
 }
 
 #pick #lobby-pop-config .cfg-badge-danger {
   border-color: rgba(201, 68, 58, 0.55);
-  background: rgba(201, 68, 58, 0.16);
-  color: #FCA5A5;
+  background-color: rgba(201, 68, 58, 0.16);
+  color: var(--red-bright);
 }
 
 #pick #lobby-pop-config .cfg-pop {
@@ -1975,7 +2004,7 @@
 }
 
 #pick #lobby-pop-config .cfg-card.sel b {
-  color: #FFE4B5;
+  color: var(--sand-bright);
 }
 
 #pick #lobby-pop-config .cfg-card span {
@@ -1991,14 +2020,14 @@
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--border-subtle);
-  background: rgba(9, 12, 17, 0.76);
+  background-color: rgba(9, 12, 17, 0.76);
 }
 
 #pick #lobby-pop-config .cfg-map-box {
   flex: 0 0 auto;
   padding: 14px 18px 12px;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgba(12, 16, 22, 0.85);
+  background-color: rgba(12, 16, 22, 0.85);
 }
 
 #pick #lobby-pop-config .cfg-subcap {
@@ -2021,20 +2050,20 @@
   gap: 3px;
   padding: 9px 11px;
   border: 1px solid var(--border-subtle);
-  background: rgba(19, 24, 33, 0.92);
+  background-color: rgba(19, 24, 33, 0.92);
   text-align: left;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 #pick #lobby-pop-config .cfg-map-card:hover {
   border-color: var(--border-active);
-  background: rgba(26, 33, 44, 0.95);
+  background-color: rgba(26, 33, 44, 0.95);
 }
 
 #pick #lobby-pop-config .cfg-map-card.sel {
   border-color: var(--titanium-line);
-  background: linear-gradient(155deg, var(--titanium-bg-strong), var(--surface-2));
-  box-shadow: inset 2px 0 0 var(--titanium-hi);
+  background-color: var(--surface-2);
+
 }
 
 #pick #lobby-pop-config .cfg-map-top {
@@ -2087,7 +2116,7 @@
   padding: 11px 13px;
   border: 1px solid var(--border-mid);
   border-left: 3px solid var(--holo-100);
-  background: rgba(18, 23, 31, 0.86);
+  background-color: rgba(18, 23, 31, 0.86);
 }
 
 #pick #lobby-pop-config .cfg-brief-head {
@@ -2140,13 +2169,13 @@
   padding: 9px 12px;
   gap: 3px;
   border-left: 2px solid var(--border-mid);
-  background: linear-gradient(90deg, rgba(22, 28, 38, 0.92), rgba(14, 18, 26, 0.96));
+  background-color: rgba(14, 18, 26, 0.96);
 }
 
 #pick #lobby-pop-config #home-roles .role.sel {
   border-color: var(--cta-accent);
   border-left: 3px solid var(--cta-accent);
-  background: linear-gradient(90deg, rgba(52, 40, 20, 0.86), rgba(18, 22, 30, 0.96));
+  background-color: rgba(18, 22, 30, 0.96);
 }
 
 #pick #lobby-pop-config #home-roles .role > span:first-of-type {
@@ -2178,7 +2207,7 @@
   flex: 0 0 auto;
   padding: 12px 18px;
   border-top: 1px solid var(--border-mid);
-  background: rgba(10, 14, 20, 0.96);
+  background-color: rgba(10, 14, 20, 0.96);
 }
 
 /* 商业工业风主 CTA 按钮：暗钢倒角边框 + 金属质感底图 + 琥珀金边高亮光效 */
@@ -2189,39 +2218,28 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #FFF3D4;
+  color: var(--sand-bright);
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 5px;
-  background-color: #1A2230;
-  background-image:
-    url('../assets/ui/cta-launch-normal.webp'),
-    linear-gradient(180deg, #3A2E1B 0%, #241F1A 48%, #151922 100%);
+  background-color: var(--n-800);
+  background-image: url('../assets/ui/cta-launch-normal.webp');
   background-size: 100% 100%, 100% 100%;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
   border: 1px solid var(--cta-accent);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 232, 180, 0.42),
-    inset 0 -2px 0 rgba(212, 168, 98, 0.55),
-    0 6px 22px rgba(4, 6, 10, 0.78),
-    0 0 16px rgba(226, 174, 85, 0.22);
+
   text-shadow: 0 1px 4px rgba(5, 7, 10, 0.95), 0 0 12px rgba(226, 174, 85, 0.35);
   transition: border-color 120ms ease, color 120ms ease, box-shadow 120ms ease, filter 120ms ease;
 }
 
 #pick #lobby-pop-config .cfg-launch-btn:hover:not([disabled]) {
-  color: #FFFFFF;
-  border-color: #FAD88E;
-  background-image:
-    url('../assets/ui/cta-launch-hover.webp'),
-    linear-gradient(180deg, #4B3B21 0%, #2F261B 48%, #1A202B 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 242, 206, 0.62),
-    inset 0 -2px 0 rgba(240, 198, 116, 0.85),
-    0 6px 24px rgba(4, 6, 10, 0.82),
-    0 0 24px rgba(226, 174, 85, 0.42);
+  color: var(--n-000);
+  border-color: var(--sand-bright);
+  background-image: url('../assets/ui/cta-launch-hover.webp');
+  background-color: var(--n-750);
+
 }
 
 #pick #lobby-pop-config .cfg-launch-btn:active:not([disabled]) {
@@ -2229,18 +2247,17 @@
 }
 
 #pick #lobby-pop-config .cfg-launch-btn[disabled] {
-  background-image:
-    url('../assets/ui/cta-launch-disabled.webp'),
-    linear-gradient(180deg, #1E242E 0%, #141921 100%);
+  background-image: url('../assets/ui/cta-launch-disabled.webp');
+  background-color: var(--n-800);
   border-color: var(--steel-mid);
   color: var(--text-muted);
-  box-shadow: none;
+
   text-shadow: none;
   cursor: progress;
 }
 
 /* 移动端 / 窄屏（< 900px）：全屏纵向流式滚动布局 */
-@media (max-width: 900px) {
+@media (width <= 900px) {
   #pick #lobby-pop-config {
     padding: 0;
   }
@@ -2338,18 +2355,15 @@
  * V4.2 出征配置页 UI 层级与去扁平化重构（全部颜色仅引用 tokens.css 变量）
  * ============================================================= */
 #pick #lobby-pop-config {
-  background: var(--surface-0);
+  background-color: var(--surface-0);
 }
 
 /* 背景氛围层：低不透明度 boot-poster + 径向暗角压暗，容器叠加 panel-steel 细微金属肌理 */
 #pick #lobby-pop-config .cfg-shell {
   --cfg-bg-img: none;
   background-color: var(--surface-0);
-  background-image:
-    radial-gradient(ellipse at 50% 42%, var(--cfg-vignette-clear) 0%, var(--cfg-vignette-dark) 88%),
-    linear-gradient(var(--cfg-veil-soft), var(--cfg-veil-strong)),
-    var(--cfg-backdrop-image),
-    var(--cfg-steel-image);
+  background-image: var(--cfg-vignette-dark), var(--cfg-veil-strong), var(--cfg-backdrop-image), var(--cfg-steel-image);
+  background-color: var(--cfg-veil-strong);
   background-size: cover, cover, cover, var(--cfg-steel-size);
   background-position: center, center, center, 0 0;
   background-repeat: no-repeat, no-repeat, no-repeat, repeat;
@@ -2357,47 +2371,47 @@
 
 #pick #lobby-pop-config .cfg-shell::before {
   height: 3px;
-  background: linear-gradient(90deg, var(--surface-1) 0%, var(--steel-light) 50%, var(--surface-1) 100%);
+  background-color: var(--surface-1);
   border-bottom: 1px solid var(--surface-line);
 }
 
 /* 顶栏降噪：中性钢灰底，金仅保留在大类激活 Tab 下划线 */
 #pick #lobby-pop-config .cfg-header {
-  background: linear-gradient(var(--cfg-veil-strong), var(--cfg-veil-strong)), var(--cfg-steel-image);
+  background-color: var(--cfg-steel-image);
   background-size: auto, var(--cfg-steel-size);
   border-bottom: 1px solid var(--surface-line);
 }
 
 #pick #lobby-pop-config .cfg-back {
   border: 1px solid var(--steel-btn-line);
-  background: var(--steel-btn-bg);
+  background-color: var(--steel-btn-bg);
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: inset 0 1px 0 var(--surface-line);
+
 }
 
 #pick #lobby-pop-config .cfg-back:hover {
-  background: var(--steel-btn-bg-hover);
+  background-color: var(--steel-btn-bg-hover);
   border-color: var(--titanium-line);
   color: var(--titanium-text);
 }
 
 #pick #lobby-pop-config .cfg-tag {
   border: 1px solid var(--surface-line-strong);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   color: var(--text-primary);
 }
 
 #pick #lobby-pop-config .cfg-tag-map {
   border-color: var(--titanium-line);
-  background: var(--titanium-bg);
+  background-color: var(--titanium-bg);
   color: var(--titanium-text);
 }
 
 /* 大类 Tab：未选中中性钢，激活态仅下划线用金色 */
 #pick #lobby-pop-config .cfg-grp-btn {
   border: 1px solid var(--surface-line);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
 }
 
 #pick #lobby-pop-config .cfg-grp-btn b {
@@ -2411,7 +2425,7 @@
 
 #pick #lobby-pop-config .cfg-grp-btn:hover {
   border-color: var(--surface-line-strong);
-  background: var(--surface-3);
+  background-color: var(--surface-3);
 }
 
 #pick #lobby-pop-config .cfg-grp-btn:hover b {
@@ -2420,8 +2434,8 @@
 
 #pick #lobby-pop-config .cfg-grp-btn.sel {
   border-color: var(--surface-line-strong);
-  background: var(--surface-3);
-  box-shadow: inset 0 -2px 0 var(--cta-accent);
+  background-color: var(--surface-3);
+
 }
 
 #pick #lobby-pop-config .cfg-grp-btn.sel b {
@@ -2448,7 +2462,7 @@
 
 #pick #lobby-pop-config .cfg-card {
   border: 1px solid var(--surface-line);
-  background: linear-gradient(160deg, var(--surface-2), var(--surface-1));
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config .cfg-card:not(.sel):not(.mode-dev) {
@@ -2465,15 +2479,15 @@
 
 #pick #lobby-pop-config .cfg-card:hover:not(.mode-dev) {
   border-color: var(--surface-line-strong);
-  background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
-  box-shadow: none;
+  background-color: var(--surface-2);
+
   filter: brightness(0.96);
 }
 
 #pick #lobby-pop-config .cfg-card.sel {
   border-color: var(--cta-accent);
-  background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
-  box-shadow: inset 3px 0 0 var(--cta-accent), 0 0 14px var(--cta-glow);
+  background-color: var(--surface-2);
+
   filter: none;
 }
 
@@ -2491,25 +2505,25 @@
 
 #pick #lobby-pop-config .cfg-badge {
   border: 1px solid var(--surface-line-strong);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
   color: var(--text-secondary);
 }
 
 #pick #lobby-pop-config .cfg-badge-tac {
   border-color: var(--titanium-line);
-  background: var(--titanium-bg);
+  background-color: var(--titanium-bg);
   color: var(--titanium-text);
 }
 
 #pick #lobby-pop-config .cfg-badge-warn {
   border-color: var(--status-warn);
-  background: var(--status-warn-bg);
+  background-color: var(--status-warn-bg);
   color: var(--status-warn-text);
 }
 
 #pick #lobby-pop-config .cfg-badge-danger {
   border-color: var(--status-danger);
-  background: var(--status-danger-bg);
+  background-color: var(--status-danger-bg);
   color: var(--status-danger-text);
 }
 
@@ -2519,7 +2533,7 @@
 
 #pick #lobby-pop-config .cfg-hero-tags i {
   border-color: var(--surface-line-strong);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
   color: var(--text-secondary);
 }
 
@@ -2527,29 +2541,30 @@
 #pick #lobby-pop-config .cfg-right {
   border-left: 1px solid var(--surface-line);
   background-color: var(--surface-1);
-  background-image: linear-gradient(var(--panel-tint), var(--panel-tint)), var(--cfg-steel-image);
+  background-image: var(--panel-tint), var(--cfg-steel-image);
+  background-color: var(--panel-tint);
   background-size: auto, var(--cfg-steel-size);
 }
 
 #pick #lobby-pop-config .cfg-map-box {
   border-bottom: 1px solid var(--surface-line);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config .cfg-map-card {
   border: 1px solid var(--surface-line);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
 }
 
 #pick #lobby-pop-config .cfg-map-card:hover {
   border-color: var(--surface-line-strong);
-  background: var(--surface-3);
+  background-color: var(--surface-3);
 }
 
 #pick #lobby-pop-config .cfg-map-card.sel {
   border-color: var(--titanium-line);
-  background: linear-gradient(155deg, var(--titanium-bg-strong), var(--surface-2));
-  box-shadow: inset 2px 0 0 var(--titanium-hi);
+  background-color: var(--surface-2);
+
 }
 
 #pick #lobby-pop-config .cfg-map-card.sel .cfg-map-top em {
@@ -2562,13 +2577,13 @@
   filter: grayscale(0.75);
   cursor: not-allowed;
   border-color: var(--surface-line);
-  background: var(--surface-1);
-  box-shadow: none;
+  background-color: var(--surface-1);
+
 }
 
 #pick #lobby-pop-config .cfg-map-card.is-disabled:hover {
   border-color: var(--surface-line);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config .cfg-map-card .cfg-map-lock {
@@ -2582,7 +2597,7 @@
   border: 1px solid var(--status-danger);
   border-radius: var(--radius-sharp);
   color: var(--status-danger-text);
-  background: var(--status-danger-bg);
+  background-color: var(--status-danger-bg);
 }
 
 #pick #lobby-pop-config .cfg-map-card .cfg-map-lock[hidden] {
@@ -2598,7 +2613,7 @@
   padding: 9px 11px;
   border: 1px solid var(--surface-line);
   border-left: 1px solid var(--surface-line-strong);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
 }
 
 #pick #lobby-pop-config .cfg-brief-head {
@@ -2611,7 +2626,7 @@
 
 #pick #lobby-pop-config .cfg-brief-badge {
   border-color: var(--surface-line-strong);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
   color: var(--text-secondary);
 }
 
@@ -2642,18 +2657,18 @@
   gap: 2px;
   border: 1px solid var(--surface-line);
   border-left: 2px solid var(--surface-line-strong);
-  background: linear-gradient(90deg, var(--surface-2), var(--surface-1));
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config #home-roles .role:hover {
   border-color: var(--surface-line-strong);
-  background: linear-gradient(90deg, var(--surface-3), var(--surface-2));
+  background-color: var(--surface-2);
 }
 
 #pick #lobby-pop-config #home-roles .role.sel {
   border-color: var(--titanium-line);
   border-left: 3px solid var(--titanium-hi);
-  background: linear-gradient(90deg, var(--titanium-bg-strong), var(--surface-1));
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config #home-roles .role.sel b {
@@ -2663,7 +2678,7 @@
 #pick #lobby-pop-config #home-roles .role.sel[data-team="blue"] {
   border-color: var(--team-blue-line);
   border-left: 3px solid var(--team-blue);
-  background: linear-gradient(90deg, var(--team-blue-bg-sel), var(--surface-1));
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config #home-roles .role.sel[data-team="blue"] b {
@@ -2673,7 +2688,7 @@
 #pick #lobby-pop-config #home-roles .role.sel[data-team="red"] {
   border-color: var(--team-red-line);
   border-left: 3px solid var(--team-red);
-  background: linear-gradient(90deg, var(--team-red-bg-sel), var(--surface-1));
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config #home-roles .role.sel[data-team="red"] b {
@@ -2687,7 +2702,7 @@
 /* 高级战术参数抽屉：默认折叠，单行摘要 */
 #pick #lobby-pop-config .cfg-adv {
   border: 1px solid var(--surface-line);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config .cfg-adv-toggle {
@@ -2697,7 +2712,7 @@
   gap: 8px;
   padding: 9px 11px;
   border: 0;
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   color: var(--text-secondary);
   text-align: left;
   cursor: pointer;
@@ -2705,7 +2720,7 @@
 }
 
 #pick #lobby-pop-config .cfg-adv-toggle:hover {
-  background: var(--surface-3);
+  background-color: var(--surface-3);
 }
 
 #pick #lobby-pop-config .cfg-adv-title {
@@ -2745,7 +2760,7 @@
   gap: 10px;
   padding: 10px 11px 12px;
   border-top: 1px solid var(--surface-line);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
 }
 
 #pick #lobby-pop-config .cfg-adv-body[hidden] {
@@ -2757,9 +2772,9 @@
 #pick #lobby-pop-config #home-tactical-panel .mode.sel,
 #pick #lobby-pop-config .ai-diff-seg button.sel {
   border-color: var(--titanium-line);
-  background: var(--titanium-bg);
+  background-color: var(--titanium-bg);
   color: var(--titanium-text);
-  box-shadow: inset 2px 0 0 var(--titanium-hi);
+
 }
 
 #pick #lobby-pop-config #home-brawl-dur .mode.sel b,
@@ -2778,7 +2793,7 @@
 }
 
 #pick #lobby-pop-config .ai-diff-seg button {
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border-color: var(--surface-line);
   color: var(--text-secondary);
 }
@@ -2786,14 +2801,14 @@
 #pick #lobby-pop-config .ai-diff-seg button:hover {
   border-color: var(--surface-line-strong);
   color: var(--text-primary);
-  background: var(--surface-3);
+  background-color: var(--surface-3);
 }
 
 /* 底部固定 CTA：全屏唯一高饱和实心填充按钮 */
 #pick #lobby-pop-config .cfg-footer {
   padding: 14px 18px 18px;
   border-top: 1px solid var(--surface-line);
-  background: linear-gradient(var(--cfg-veil-strong), var(--cfg-veil-strong)), var(--cfg-steel-image);
+  background-color: var(--cfg-steel-image);
   background-size: auto, var(--cfg-steel-size);
 }
 
@@ -2806,7 +2821,7 @@
   background-color: var(--cta-accent);
   background-image: none;
   border: 1px solid var(--cta-accent-hi);
-  box-shadow: 0 4px 14px var(--shadow-ink);
+
   text-shadow: none;
 }
 
@@ -2815,7 +2830,7 @@
   background-color: var(--cta-accent-hi);
   background-image: none;
   border-color: var(--titanium-hi);
-  box-shadow: 0 4px 16px var(--shadow-ink), inset 0 1px 0 var(--cta-sheen);
+
 }
 
 #pick #lobby-pop-config .cfg-launch-btn:active:not([disabled]) {
@@ -2827,24 +2842,24 @@
   background-image: none;
   border-color: var(--surface-line-strong);
   color: var(--text-muted);
-  box-shadow: none;
+
 }
 
 /* 右上功能栏降噪：统一冷钢 Token，去除亮金/亮蓝噪点 */
 #pick .hud-top-right {
-  background: var(--surface-1);
+  background-color: var(--surface-1);
   border: 1px solid var(--surface-line);
-  box-shadow: 0 4px 16px var(--shadow-ink);
+
 }
 
 #pick .icon-btn:hover {
   color: var(--titanium-text);
-  background: var(--titanium-bg);
+  background-color: var(--titanium-bg);
   border-color: var(--surface-line-strong);
 }
 
 /* 移动端保持抽屉展开时中段可滚动 */
-@media (max-width: 900px) {
+@media (width <= 900px) {
   #pick #lobby-pop-config .cfg-right-scroll {
     overflow: visible;
   }
@@ -2858,7 +2873,7 @@
   gap: 6px;
   margin-top: 8px;
   padding: 6px 8px;
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border: 1px solid var(--surface-line);
   border-radius: var(--radius-sharp);
   font-size: 12px;
@@ -2872,7 +2887,7 @@
   padding: 3px 10px;
   border-radius: var(--radius-sharp);
   border: 1px solid var(--surface-line-strong);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
   color: var(--text-secondary);
   cursor: pointer;
   font-family: inherit;
@@ -2883,9 +2898,9 @@
 }
 #pick #lobby-pop-config .ctrl-loadout-btn.sel {
   border-color: var(--titanium-line);
-  background: var(--titanium-bg);
+  background-color: var(--titanium-bg);
   color: var(--titanium-text);
-  box-shadow: inset 2px 0 0 var(--titanium-hi);
+
 }
 
 /* V4.2 双战区大厅布局：deck2 2 大卡 + 3 小卡；deck1 2 推理宽卡 + 1 上层生化横幅卡；底部共享扩展预告条 */
@@ -2924,7 +2939,7 @@
   font-size: 16px;
 }
 #pick #lobby-pop-config .cfg-card-deck1-bio span {
-  max-width: 720px;
+  max-width: none;
   line-height: 1.5;
 }
 #pick #lobby-pop-config .cfg-ext-strip {
@@ -2942,12 +2957,12 @@
   padding: 7px 11px;
   border-style: dashed;
   border-color: var(--surface-line-strong);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
   opacity: 0.62;
 }
 #pick #lobby-pop-config .cfg-ext-strip .cfg-dev-bar:hover {
   border-color: var(--surface-line-strong);
-  background: var(--surface-1);
+  background-color: var(--surface-1);
 }
 #pick #lobby-pop-config .cfg-ext-strip .cfg-dev-left {
   gap: 8px;
@@ -2964,7 +2979,7 @@
   color: var(--text-muted);
   white-space: nowrap;
 }
-@media (max-width: 900px) {
+@media (width <= 900px) {
   #pick #lobby-pop-config .cfg-grid-deck2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

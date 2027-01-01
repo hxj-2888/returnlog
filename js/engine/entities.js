@@ -449,14 +449,14 @@
       if (!ent.alive) {
         ctx.save();
         ctx.globalAlpha = 0.36;
-        ctx.strokeStyle = '#64748B';
+        ctx.strokeStyle = SKPal.n350;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.arc(px, py, r * 0.78, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = '#94A3B8';
+        ctx.fillStyle = SKPal.n250;
         ctx.font = '600 10px system-ui,sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('已摧毁', px, py + 3);
@@ -466,8 +466,8 @@
 
       var isBoss = ent.kind === 'boss';
       var isDrone = ent.kind === 'drone';
-      var baseCol = (ent.meta && ent.meta.color) || (ent.team === 'human' ? '#5AA9FF' : (isBoss ? '#E0574F' : (isDrone ? '#6FE3F2' : '#D4A862')));
-      var rimCol = (ent.meta && ent.meta.rim) || (isBoss ? '#F0C674' : '#94A3B8');
+      var baseCol = (ent.meta && ent.meta.color) || (ent.team === 'human' ? SKPal.n250 : (isBoss ? SKPal.red : (isDrone ? SKPal.n150 : SKPal.sand)));
+      var rimCol = (ent.meta && ent.meta.rim) || (isBoss ? SKPal.sandBright : SKPal.n250);
 
       ctx.save();
       /* 接地阴影 */
@@ -487,10 +487,10 @@
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-      ctx.fillStyle = ent._hitFlash > 0 ? '#F8FAFC' : '#1E2733';
+      ctx.fillStyle = ent._hitFlash > 0 ? SKPal.n000 : SKPal.n700;
       ctx.fill();
       ctx.lineWidth = isBoss ? 2.4 : 1.6;
-      ctx.strokeStyle = ent._hitFlash > 0 ? '#FFFFFF' : baseCol;
+      ctx.strokeStyle = ent._hitFlash > 0 ? SKPal.n000 : baseCol;
       ctx.stroke();
 
       /* 内部能量核 */
@@ -526,7 +526,7 @@
       ctx.lineWidth = 1;
       ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
       if (trailRatio > ratio + 0.002 && ent._hpHitT > 0) {
-        ctx.fillStyle = 'rgba(212, 168, 98, 0.8)';
+        ctx.fillStyle = 'rgba(237,187,99, 0.8)';
         ctx.fillRect(bx + bw * ratio, by, bw * (trailRatio - ratio), bh);
       }
       ctx.fillStyle = baseCol;
@@ -538,7 +538,7 @@
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = 'rgba(8, 12, 18, 0.9)';
       ctx.strokeText(ent.name, px, by - 3);
-      ctx.fillStyle = isBoss ? '#F0C674' : '#DDE3EC';
+      ctx.fillStyle = isBoss ? SKPal.sandBright : SKPal.n100;
       ctx.fillText(ent.name, px, by - 3);
       ctx.restore();
     }

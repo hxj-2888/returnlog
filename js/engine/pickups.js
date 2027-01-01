@@ -12,12 +12,12 @@
   var _seq = 0;
 
   var KIND_DEFAULTS = {
-    ammo:    { label: '弹药', color: '#d4a862' },
-    med:     { label: '医疗', color: '#7fa870' },
-    relic:   { label: '遗物', color: '#6fe3f2' },
-    battery: { label: '电池', color: '#8bb8d6' },
-    quest:   { label: '物件', color: '#b89b6e' },
-    supply:  { label: '补给', color: '#9aa6b4' }
+    ammo:    { label: '弹药', color: SKPal.sand },
+    med:     { label: '医疗', color: SKPal.green },
+    relic:   { label: '遗物', color: SKPal.n150 },
+    battery: { label: '电池', color: SKPal.n200 },
+    quest:   { label: '物件', color: SKPal.sand },
+    supply:  { label: '补给', color: SKPal.n250 }
   };
 
   function _isAlive(a) {
@@ -144,7 +144,7 @@
       var py = hasTransform ? o.SY(item.y) : item.y;
       var pulse = 0.5 + 0.5 * Math.sin(item.phase || 0);
       var baseR = Math.max(8, Math.min(20, (item.r || 1.1) * scale * 0.38));
-      var col = item.color || '#b89b6e';
+      var col = item.color || SKPal.sand;
 
       ctx.save();
       /* 呼吸底座光环 */
@@ -181,7 +181,7 @@
         ctx.strokeStyle = col;
         ctx.lineWidth = 0.9;
         ctx.stroke();
-        ctx.fillStyle = '#e5e7eb';
+        ctx.fillStyle = SKPal.n100;
         ctx.fillText(txt, px, ly + 0.5);
       }
       ctx.restore();

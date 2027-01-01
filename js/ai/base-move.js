@@ -435,8 +435,9 @@
         rifleInterval: (cfg.rifle && cfg.rifle.fireInterval != null) ? cfg.rifle.fireInterval : 0.125,
         pistolInterval: (cfg.pistol && cfg.pistol.fireInterval != null) ? cfg.pistol.fireInterval : 0.34,
         pistolCloseDist: 5.5,
-        ammoCost: (cfg.shop && cfg.shop.ammoCost != null) ? cfg.shop.ammoCost : 50,
-        throwCost: (cfg.shop && cfg.shop.throwCost != null) ? cfg.shop.throwCost : 50,
+        ammoCost: (cfg.shop && cfg.shop.magPackCost != null) ? cfg.shop.magPackCost : 100,
+        throwCost: (cfg.shop && cfg.shop.supplyCost != null) ? cfg.shop.supplyCost : 100,
+        armorCost: (cfg.shop && cfg.shop.armorCost != null) ? cfg.shop.armorCost : 100,
         lowAmmoThreshold: 16
       };
     }
@@ -468,24 +469,20 @@
       a._aiEconCD = 0.7 + Math.random() * 0.3;
       const cfg = _econCfg();
       const credits = a._credits | 0;
-      if (credits < Math.min(cfg.ammoCost, cfg.throwCost)) return null;
-      if (((a._rifleMag | 0) + (a._rifleReserve | 0)) < cfg.lowAmmoThreshold && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
+      if (credits < Math.min(cfg.ammoCost, cfg.throwCost, cfg.armorCost)) return null;
+      const pickAct = (global.SKAiTactics && typeof global.SKAiTactics.chooseShopAction === 'function')
+        ? global.SKAiTactics.chooseShopAction(G, a, null) : null;
+      if (pickAct === 'ammo' && typeof econ.buyAmmo === 'function') {
         const r1 = econ.buyAmmo(G, a);
         if (r1 && r1.ok) return { action: 'ammo', res: r1 };
       }
-      if ((a._nadeAmmo | 0) <= 0 && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
-        const pools = G && G.modeState && G.modeState.firePools;
-        let enemyFire = false;
-        if (Array.isArray(pools)) {
-          for (let i = 0; i < pools.length; i++) {
-            const fp = pools[i];
-            if (fp && (fp.t == null || fp.t > 0) && fp.owner !== a.i && fp.alien !== a.alien) { enemyFire = true; break; }
-          }
-        }
-        const role = a._ctrlRole;
-        const tType = (role === 'rotate' || enemyFire) ? 'smoke' : (role === 'anchor' ? 'molotov' : (role === 'push' ? 'grenade' : (a.alien ? 'molotov' : 'grenade')));
-        const r2 = econ.buyThrowable(G, a, tType);
-        if (r2 && r2.ok) return { action: 'throwable', type: tType, res: r2 };
+      if (pickAct === 'supplies' && typeof econ.buySupplies === 'function') {
+        const r2 = econ.buySupplies(G, a);
+        if (r2 && r2.ok) return { action: 'supplies', res: r2 };
+      }
+      if (pickAct === 'armor' && typeof econ.buyArmor === 'function') {
+        const r3 = econ.buyArmor(G, a);
+        if (r3 && r3.ok) return { action: 'armor', res: r3 };
       }
       return null;
     }

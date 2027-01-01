@@ -4,7 +4,7 @@
  * 真源：SKSanity.WEAPON_ECON.primaries[*].unlockCost、SKSanity.ITEM_SLOTS、SKSanity.MERIT
  * 存档：localStorage[sk_v44_loadout_v1] 轻量 JSON { merit, unlockedWeapons, bags[5], activeBag }
  * 背包 4 格：primary（主武器）/ secondary（副武器）/ lethal（伤害道具 3 选 1）/ tactical（战术道具 2 选 1）
- * R20：applyToAgent 同时服务玩家与 AI；aiArsenal=true 时 AI 按模式权重从同一配装池抽取，false 保持现役全步枪兼容态。
+ * R20：applyToAgent 同时服务玩家与 AI；V4.8 起 aiArsenal 默认开启，AI 经 SKAiTactics 按战术（模式/职责/队伍/态势）选枪与配装。
  * 对外：window.SKLoadout
  * ============================================================= */
 (function (global) {
@@ -19,8 +19,8 @@
   function mcfg() {
     return sanity().MERIT || {
       storageKey: 'sk_v44_loadout_v1', bagCount: 5, winMin: 120, winMax: 150, loseMin: 70, loseMax: 90,
-      killBonus: 2, objBonus: 3, bonusCap: 60, aiArsenal: false,
-      aiWeights: { default: { rifle: 100 } }, aiLethalPool: ['grenade', 'molotov', 'tripmine'], aiTacticalPool: ['smoke', 'wall'],
+      killBonus: 2, objBonus: 3, bonusCap: 60, aiArsenal: true,
+      aiWeights: { default: { rifle: 100 } }, aiLethalPool: ['grenade', 'molotov'], aiTacticalPool: ['smoke'],
     };
   }
   function lethalOrder() { return (items().lethalsOrder && items().lethalsOrder.slice()) || ['grenade', 'molotov', 'tripmine']; }
@@ -219,7 +219,8 @@
     return keys[keys.length - 1];
   }
 
-  /* AI 配装抽取：与玩家同一套背包模板池，只按模式权重区分主武器偏好（R20） */
+  /* AI 配装抽取（兼容入口）：与玩家同一套背包模板池，按模式权重区分主武器偏好；
+     过滤 pending 道具（绊雷/凝墙未接入不可入包）；战术化选枪主入口为 SKAiTactics.pickBag */
   function rollAiLoadout(modeKey, rndFn) {
     var m = mcfg();
     var rnd = typeof rndFn === 'function' ? rndFn : Math.random;
@@ -228,11 +229,17 @@
     for (var k in w) { if (wcfg()[k]) pool[k] = w[k]; }
     if (!Object.keys(pool).length) pool = { rifle: 100 };
     var primary = weightedPick(pool, rnd);
-    var lethalPool = (m.aiLethalPool && m.aiLethalPool.length) ? m.aiLethalPool : lethalOrder();
-    var tactPool = (m.aiTacticalPool && m.aiTacticalPool.length) ? m.aiTacticalPool : tacticalOrder();
+    var lethalSrc = (m.aiLethalPool && m.aiLethalPool.length) ? m.aiLethalPool : lethalOrder();
+    var lethalPool = lethalSrc.filter(function (id) { return lethalOrder().indexOf(id) >= 0 && !isPendingItem(id); });
+    if (!lethalPool.length) lethalPool = ['grenade'];
+    var tactSrc = (m.aiTacticalPool && m.aiTacticalPool.length) ? m.aiTacticalPool : tacticalOrder();
+    var tactPool = tactSrc.filter(function (id) { return tacticalOrder().indexOf(id) >= 0 && !isPendingItem(id); });
+    if (!tactPool.length) tactPool = ['smoke'];
     var lethal = lethalPool[Math.floor(rnd() * lethalPool.length)] || 'grenade';
     var tactical = tactPool[Math.floor(rnd() * tactPool.length)] || 'smoke';
-    return { primary: primary, secondary: 'pistol', lethal: lethal, tactical: tactical };
+    var secs = activeSecondaries();
+    var secondary = (secs.length > 1 && rnd() < 0.22) ? secs[1] : 'pistol';
+    return { primary: primary, secondary: secondary, lethal: lethal, tactical: tactical };
   }
 
   function isPlayerAgent(G, a) {
@@ -255,7 +262,13 @@
       bagIdx = load().activeBag;
       bag = getActiveBag();
     } else if (m.aiArsenal) {
-      bag = rollAiLoadout(modeKeyOf(G), o.rng);
+      var tact = global.SKAiTactics;
+      if (tact && typeof tact.pickBag === 'function') {
+        a._aiLastPrimary = a._primaryId || a._aiLastPrimary;
+        bag = tact.pickBag(G, a, o.rng);
+      } else {
+        bag = rollAiLoadout(modeKeyOf(G), o.rng);
+      }
     } else {
       bag = defaultBag();
     }

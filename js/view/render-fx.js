@@ -262,20 +262,20 @@
       } else if (f.type === 'qual') {
         const qr = 0.40 * VIEW.s;
         const x = SX(f.x) + 1.45 * VIEW.s, y = SY(f.y) - (2.05 + 0.6 * p) * VIEW.s;
-        ctx.strokeStyle = 'rgba(240,198,116,' + a.toFixed(2) + ')'; ctx.lineWidth = 2.2;
+        ctx.strokeStyle = 'rgba(237,187,99,' + a.toFixed(2) + ')'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(x, y, qr, 0, 7); ctx.stroke();
-        ctx.fillStyle = 'rgba(240,198,116,' + (0.20 * a).toFixed(2) + ')';
+        ctx.fillStyle = 'rgba(237,187,99,' + (0.20 * a).toFixed(2) + ')';
         ctx.beginPath(); ctx.arc(x, y, qr, 0, 7); ctx.fill();
         ctx.font = '600 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(255,244,214,' + a.toFixed(2) + ')';
         ctx.strokeStyle = 'rgba(8,10,14,' + (0.6 * a).toFixed(2) + ')'; ctx.lineWidth = 3;
         ctx.strokeText('申请单 +1', x, y + 1);
         ctx.fillText('申请单 +1', x, y + 1);
-        ctx.strokeStyle = 'rgba(240,198,116,' + (0.55 * a).toFixed(2) + ')'; ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(237,187,99,' + (0.55 * a).toFixed(2) + ')'; ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.ellipse(SX(f.x), SY(f.y), (0.5 + 1.0 * p) * VIEW.s, (0.3 + 0.55 * p) * VIEW.s, 0, 0, 7); ctx.stroke();
       } else if (f.type === 'pickup') {
         const isMed = f.item === 'med';
-        const c = isMed ? '#8FA86B' : '#D4A862';
+        const c = isMed ? SKPal.green : SKPal.sand;
         const rgba = isMed ? '143,168,107' : '212,168,98';
         const x = SX(f.x), y = SY(f.y);
         ctx.strokeStyle = 'rgba(' + rgba + ',' + (0.55 * a).toFixed(2) + ')'; ctx.lineWidth = 2;
@@ -302,10 +302,10 @@
         const sz = (1.1 + 1.5 * p) * VIEW.s;
         const fr = Math.floor(f.t * 26);
         if (!drawFxSprite('fx_arc', x, y, sz, sz, a * 0.95, f.t * 1.7, fr, 2)) {
-          ctx.strokeStyle = 'rgba(212,168,98,' + a.toFixed(2) + ')'; ctx.lineWidth = 2.4;
+          ctx.strokeStyle = 'rgba(237,187,99,' + a.toFixed(2) + ')'; ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.arc(x, y, (0.5 + 1.4 * p) * VIEW.s, 0, 7); ctx.stroke();
         }
-        ctx.strokeStyle = 'rgba(212,168,98,' + (a * 0.5).toFixed(2) + ')'; ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(237,187,99,' + (a * 0.5).toFixed(2) + ')'; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(x, y, (0.5 + 1.4 * p) * VIEW.s, 0, 7); ctx.stroke();
       }
     }
@@ -315,12 +315,12 @@
         const x = SX(f.x), y = SY(f.y);
         ctx.strokeStyle = 'rgba(143,168,107,' + a.toFixed(2) + ')'; ctx.lineWidth = 2.4;
         ctx.beginPath(); ctx.arc(x, y, (0.35 + 1.0 * p) * VIEW.s, 0, 7); ctx.stroke();
-        drawIcon('revive', '#C8D8A8', x, y - (0.3 + 0.8 * p) * VIEW.s, 0.5 * VIEW.s, 0);
+        drawIcon('revive', SKPal.greenBright, x, y - (0.3 + 0.8 * p) * VIEW.s, 0.5 * VIEW.s, 0);
       } else if (f.type === 'search') {
         const x = SX(f.x), y = SY(f.y);
-        ctx.strokeStyle = 'rgba(212,168,98,' + (0.8 * a).toFixed(2) + ')'; ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(237,187,99,' + (0.8 * a).toFixed(2) + ')'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(x, y, (0.3 + 0.9 * p) * VIEW.s, 0, 7); ctx.stroke();
-        drawIcon('lens', '#E0B66E', x, y - (0.4 + 0.5 * p) * VIEW.s, 0.45 * VIEW.s, 0);
+        drawIcon('lens', SKPal.sand, x, y - (0.4 + 0.5 * p) * VIEW.s, 0.45 * VIEW.s, 0);
       } else if (f.type === 'workSpark') {
         const x = SX(f.x), y = SY(f.y) - 0.2 * VIEW.s;
         const sz = (0.58 + 0.26 * p) * VIEW.s;
@@ -350,13 +350,13 @@
           }
         }
       } else if (f.type === 'shield') {
-        ctx.strokeStyle = 'rgba(212,168,98,' + (0.92 * a).toFixed(2) + ')'; ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(237,187,99,' + (0.92 * a).toFixed(2) + ')'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(SX(f.x), SY(f.y), (0.4 + 1.6 * p) * VIEW.s, 0, 7); ctx.stroke();
         ctx.strokeStyle = 'rgba(154,166,180,' + (0.58 * a).toFixed(2) + ')';
         ctx.beginPath(); ctx.arc(SX(f.x), SY(f.y), 1.1 * VIEW.s, 0, 7); ctx.stroke();
       } else if (f.type === 'tierBreak') {
         /* V4.3.3 博士跨档特效：内环白闪 0.2s + 外环双冲击波 0.8s + 12 条径向射线 + 火星；
-           二档琥珀 #FB923C / 三档赤红 #FF6B61（更强更大）；回血升档为青绿柔光 */
+           二档沙色 / 三档语义红（更强更大）；回血升档为语义绿柔光 */
         const x = SX(f.x), y = SY(f.y), tier = f.tier | 0;
         if (f.up) {
           const uc = '127,227,180';
@@ -472,22 +472,22 @@
         ctx.rotate((f.rot || 0) + (f.vrot || 12) * elapsed);
         if (kind === 'hull') {
           /* 霰弹红壳 + 黄铜底缘 */
-          ctx.fillStyle = '#DC2626';
+          ctx.fillStyle = SKPal.red;
           ctx.fillRect(-slen * 0.5, -sw * 0.5, slen * 0.72, sw);
-          ctx.fillStyle = '#FACC15';
+          ctx.fillStyle = SKPal.sand;
           ctx.fillRect(slen * 0.22, -sw * 0.5, slen * 0.28, sw);
-          ctx.fillStyle = '#FCA5A5';
+          ctx.fillStyle = SKPal.redBright;
           ctx.fillRect(-slen * 0.42, -sw * 0.35, slen * 0.50, sw * 0.32);
         } else if (kind === 'heavy') {
           /* 轻机枪/连狙加长重型黄铜弹壳 */
-          ctx.fillStyle = '#D97706';
+          ctx.fillStyle = SKPal.sandDim;
           ctx.fillRect(-slen * 0.5, -sw * 0.5, slen, sw);
-          ctx.fillStyle = '#FEF08A';
+          ctx.fillStyle = SKPal.sandBright;
           ctx.fillRect(-slen * 0.36, -sw * 0.38, slen * 0.55, sw * 0.38);
         } else {
-          ctx.fillStyle = '#EAB308';
+          ctx.fillStyle = SKPal.sand;
           ctx.fillRect(-slen * 0.5, -sw * 0.5, slen, sw);
-          ctx.fillStyle = '#FEF08A';
+          ctx.fillStyle = SKPal.sandBright;
           ctx.fillRect(-slen * 0.36, -sw * 0.38, slen * 0.45, sw * 0.38);
         }
         ctx.restore();
@@ -550,7 +550,7 @@
         ctx.lineWidth = 3.6; ctx.lineJoin = 'round';
         ctx.strokeStyle = 'rgba(7,9,12,0.92)';
         ctx.strokeText(pop.text, 0, 0);
-        ctx.fillStyle = pop.color || '#FF7B72';
+        ctx.fillStyle = pop.color || SKPal.redBright;
         ctx.fillText(pop.text, 0, 0);
         ctx.restore();
       }

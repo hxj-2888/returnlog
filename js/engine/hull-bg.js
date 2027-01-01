@@ -84,7 +84,7 @@
     if (!im && wantSrc !== SRC) im = readyImg(SRC);
 
     /* 实体深钢蓝底色兜底，永不露纯黑太空虚空 */
-    ctx.fillStyle = opts.blackout ? '#090D14' : '#121A26';
+    ctx.fillStyle = opts.blackout ? SKPal.n950 : SKPal.n800;
     ctx.fillRect(0, 0, W, H);
 
     if (!im || !im.complete || im.naturalWidth <= 0) return false;
@@ -292,7 +292,7 @@
     if (!ctx || !M || !SX || !SY) return;
     var s = scale || 24;
     var extrudeY = Math.max(4, s * 0.34);
-    var hullColor = isBlackout ? '#0A1018' : '#131C28';
+    var hullColor = isBlackout ? SKPal.n900 : SKPal.n750;
     var rimColor = isBlackout ? 'rgba(42, 58, 80, 0.32)' : 'rgba(76, 102, 134, 0.42)';
 
     ctx.save();

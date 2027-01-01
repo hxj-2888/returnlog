@@ -4,179 +4,19 @@
 <meta charset="utf-8">
 <link rel="preload" as="image" href="assets/ui/boot-poster.webp">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080A0F">
+<meta name="theme-color" content="#151A20">
 <meta name="description" content="《新返航录》V4.7 双战区 2.5D 战术对抗：上层舰岛社会推理与生化 · 下层战区建制军对反叛军的热点争夺/爆破/核心守卫/护送，零依赖网页本体，支持横竖屏自由切换">
 <title>新返航录 · V4.7（2.5D）</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261229c">
-<link rel="stylesheet" href="css/lobby.css?v=20261231a">
-<link rel="stylesheet" href="css/mobile.css?v=20261229a">
-<link rel="stylesheet" href="css/armory.css?v=20270101c">
-<style>
-  html,body,#pick,#pick *,#settings,#settings *,#replay,#replay *{
-    -webkit-text-size-adjust:none;text-size-adjust:none;max-height:999999px}
-  html,body{margin:0;height:100%;background:#080A0F;overflow:hidden;
-    font-family:system-ui,"Microsoft YaHei",sans-serif;color:#DDE3EC}
-
-  /* ---------------- 对局复盘（结束页与开始页共用） ---------------- */
-  #replay{position:fixed;inset:0;z-index:10005;display:flex;align-items:center;justify-content:center;
-    background:rgba(5,7,10,.88);
-    font-family:system-ui,"Microsoft YaHei",sans-serif;color:#E5E7EB}
-  #replay.hide{display:none}
-  #replay .rp-card{position:relative;background:linear-gradient(rgba(14,18,24,.86),rgba(10,13,18,.94)),url('assets/ui/panel-steel-bg.webp') repeat;
-    background-size:auto,256px 256px;border:1px solid #5C4321;border-radius:2px;padding:18px 20px;
-    width:min(1220px,96vw);max-height:94vh;overflow:auto;box-shadow:0 16px 48px rgba(0,0,0,.78)}
-  #replay .rp-card::before{content:"";display:block;height:10px;margin:-18px -20px 12px;
-    background:url('assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid #5C4321}
-  #replay h2{margin:0 0 4px;font-size:16px;font-weight:500;color:#E5E7EB}
-  #replay .sub{color:#9CA3AF;font-size:12px;margin-bottom:10px}
-  #replay button{background:#151A22;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;
-    padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
-  #replay button:hover{background:#1E2530;border-color:#B88B4A}
-  #replay button.p{background:#3A2C18;border-color:#D4A862;color:#F3DFB8}
-  .rp-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(330px,.88fr);
-    gap:14px;height:min(62vh,600px)}
-  .rp-map{position:relative;border:1px solid #2B333E;border-radius:2px;overflow:hidden;
-    background:radial-gradient(circle at 50% 45%,#0E1217,#07090C 72%)}
-  .rp-ship{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    padding:8px}
-  .rp-ship svg{width:100%;height:100%;opacity:.95}
-  .rp-ship .corr{fill:none;stroke:#1A2029;stroke-linecap:butt}
-  .rp-ship .room{fill:#0E1217;stroke:#2B333E;stroke-width:.22}
-  .rp-ship .room.dark{fill:#090C10}
-  .rp-ship .room.on{fill:#241D12;stroke:#D4A862;stroke-width:.36}
-  .rp-ship .cover{fill:#1A222C;opacity:.85}
-  .rp-ship .pt{fill:#5A6675}
-  .rp-ship .pt.hard{fill:#9AA6B4}
-  .rp-ship .pipe{fill:none;stroke:#5A6675;stroke-width:.3}
-  .rp-ship .rlabel{fill:#646E7A;font-size:1.55px;text-anchor:middle;font-weight:500}
-  .rp-dot{stroke:#07090C;stroke-width:.16}
-  .rp-dot.hum{fill:#9AA6B4}
-  .rp-dot.ali{fill:#C9443A}
-  .rp-dot.dead{opacity:.5}
-  .rp-dot.down{stroke:#E2AE55;stroke-width:.26}
-  .rp-dot.me{stroke:#FFFFFF;stroke-width:.32}
-  .rp-hit{fill:none;stroke:#E2AE55;stroke-width:.3}
-  .rp-side{display:flex;flex-direction:column;min-width:0;border:1px solid #2B333E;
-    border-radius:2px;background:#0E1217;overflow:hidden}
-  .rp-meta{padding:10px 12px;border-bottom:1px solid #2B333E;font-size:11.5px;line-height:1.7;
-    color:#9CA3AF;flex:0 0 auto}
-  .rp-meta b{color:#E0B66E;font-weight:500}
-  .rp-meta .hum{color:#CBD5E1}
-  .rp-meta .ali{color:#E06055}
-  .rp-filters{display:flex;flex-wrap:wrap;gap:5px;padding:8px 10px;border-bottom:1px solid #2B333E;
-    flex:0 0 auto}
-  .rp-filters button{padding:3px 8px;font-size:10.5px;border-radius:2px;border-color:#2B333E;
-    color:#9CA3AF;clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px)}
-  .rp-filters button.on{border-color:#D4A862;color:#E0B66E;background:#241D12}
-  .rp-list{flex:1;overflow:auto;padding:4px 0}
-  .rp-ev{display:grid;grid-template-columns:62px 16px 1fr;gap:7px;align-items:start;
-    padding:5px 12px;font-size:11.5px;line-height:1.55;color:#B8C0CC;cursor:pointer;
-    border-left:2px solid transparent}
-  .rp-ev:hover{background:#151A22}
-  .rp-ev.on{background:#1C212B;border-left-color:#E2AE55}
-  .rp-ev .tm{color:#646E7A;font-variant-numeric:tabular-nums;font-size:10.5px;white-space:nowrap}
-  .rp-ev .ic{text-align:center;opacity:.9}
-  .rp-ev b{color:#E5E7EB;font-weight:500}
-  .rp-ev .rm{color:#E0B66E}
-  .rp-ev .vd{color:#E06055}
-  .rp-empty{padding:18px;text-align:center;color:#646E7A;font-size:11.5px}
-  .rp-bar{display:flex;align-items:center;gap:10px;margin-top:12px}
-  .rp-bar input[type=range]{flex:1;accent-color:#E2AE55;min-width:80px}
-  .rp-bar #rp-time{min-width:64px;text-align:right;color:#9CA3AF;font-size:11.5px;
-    font-variant-numeric:tabular-nums}
-  @media (max-width:880px){
-    .rp-grid{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) minmax(180px,.9fr);
-      height:min(70vh,720px)}
-  }
-
-  /* 设置面板：100% 真全屏视口布局（顶/中/底三段式） */
-  #settings{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;
-    border-radius:0;clip-path:none;box-sizing:border-box;z-index:10010;display:flex;align-items:stretch;justify-content:stretch;
-    background:#0A0E14}
-  #settings.hide,#settings[hidden]{display:none !important}
-  #settings .sc{position:relative;width:100%;height:100%;min-width:0;max-width:none;max-height:none;margin:0;padding:0;
-    display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
-    background:linear-gradient(rgba(14,18,24,.92),rgba(10,13,18,.98)),url('assets/ui/panel-steel-bg.webp') repeat;
-    background-size:auto,256px 256px;border:none;border-radius:0;clip-path:none;box-shadow:none;
-    color:#E5E7EB;font-family:system-ui,"Microsoft YaHei",sans-serif}
-  #settings .sc::before{content:"";display:block;flex:0 0 auto;height:8px;margin:0;
-    background:url('assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid #5C4321}
-  #settings .set-head{flex:0 0 auto;padding:16px clamp(16px,3vw,40px) 12px;border-bottom:1px solid #2B333E;
-    background:rgba(8,11,16,.72);box-sizing:border-box}
-  #settings h2{margin:0 0 4px;font-size:18px;font-weight:600;color:#E5E7EB;letter-spacing:1px}
-  #settings .ss{color:#9CA3AF;font-size:12px;margin:0}
-  #settings .set-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
-    padding:20px clamp(16px,3vw,40px);box-sizing:border-box}
-  #settings .set-body-inner{width:100%;max-width:760px;margin:0 auto}
-  #settings .sr{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #2B333E;font-size:13px}
-  #settings .sr:first-child{border-top:none}
-  #settings .sr span{width:76px;flex:0 0 76px;white-space:nowrap;color:#9CA3AF}
-  /* 内置意见反馈工单面板 */
-  #feedback{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;
-    background:rgba(5,7,10,.88)}
-  #feedback.hide{display:none}
-  #feedback .fc{position:relative;background:linear-gradient(rgba(14,18,24,.86),rgba(10,13,18,.94)),url('assets/ui/panel-steel-bg.webp') repeat;
-    background-size:auto,256px 256px;border:1px solid #5C4321;border-radius:2px;padding:22px 26px;
-    width:min(480px,92vw);max-height:90vh;overflow:auto;color:#E5E7EB;
-    font-family:system-ui,"Microsoft YaHei",sans-serif;box-sizing:border-box;box-shadow:0 16px 48px rgba(0,0,0,.78)}
-  #feedback .fc::before{content:"";display:block;height:10px;margin:-22px -26px 14px;
-    background:url('assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid #5C4321}
-  #feedback h2{margin:0 0 4px;font-size:16px;font-weight:500;color:#E5E7EB}
-  #feedback .fs{color:#9CA3AF;font-size:12px;margin-bottom:14px}
-  #feedback .frow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
-  #feedback label{display:block;font-size:11.5px;color:#9CA3AF;margin-bottom:4px}
-  #feedback select,#feedback input[type=text],#feedback textarea{width:100%;box-sizing:border-box;
-    background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;
-    padding:8px 10px;font-size:13px;font-family:inherit;outline:none}
-  #feedback select:focus,#feedback input[type=text]:focus,#feedback textarea:focus{border-color:#D4A862}
-  #feedback textarea{min-height:112px;resize:vertical;line-height:1.5}
-  #feedback .fmeta{margin-top:8px;font-size:11px;color:#646E7A;line-height:1.5}
-  #feedback .fmsg{margin-top:10px;min-height:18px;font-size:12px;color:#E0B66E}
-  #feedback .fmsg.ok{color:#C8A252}
-  #feedback .fmsg.err{color:#C9443A}
-  #feedback .fbtns{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
-  #feedback .fbtns button{background:#151A22;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;
-    padding:7px 14px;font-size:12.5px;cursor:pointer}
-  #feedback .fbtns button.p{background:#3A2C18;border-color:#D4A862;color:#F3DFB8}
-  #feedback .fbtns button:disabled{opacity:.55;cursor:not-allowed}
-  #feedback .fhp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}
-  #settings .sr input{flex:1;accent-color:#E2AE55}
-  #settings .sr b{width:34px;text-align:right;color:#E0B66E;font-weight:500;font-variant-numeric:tabular-nums}
-  #settings .sbtns{flex:0 0 auto;margin:0;padding:14px clamp(16px,3vw,40px);border-top:1px solid #2B333E;
-    background:rgba(8,11,16,.92);display:flex;gap:10px;flex-wrap:wrap;box-sizing:border-box}
-  #settings button{background:#151A22;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;
-    padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
-  #settings button:hover{background:#1E2530;border-color:#B88B4A}
-  #settings button.p,#settings button.sel{background:#3A2C18;border-color:#D4A862;color:#F3DFB8}
-  #settings .set-ai-seg{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-  #settings .set-ai-seg button{padding:5px 4px;font-size:12px;line-height:1.2;text-align:center;white-space:nowrap}
-  /* 推荐横屏轻量浮条（硬边工业风格，无胶囊与磨砂玻璃） */
-  #orient-hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);
-    z-index:10020;display:none;align-items:center;gap:10px;padding:6px 12px;border-radius:0;
-    background:#0A1018;border:1px solid rgba(240,198,116,.55);color:#F0C674;
-    font-size:12px;line-height:1.3;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.55)}
-  #orient-hint button{background:none;border:0;color:#8A94A3;font-size:16px;line-height:1;
-    padding:2px 4px;cursor:pointer;font-family:inherit}
-  #orient-hint button:hover{color:#fff}
-  @media (orientation:portrait) and (max-width:640px) and (pointer:coarse){
-    #orient-hint:not(.dismissed){display:flex}
-  }
-  @media (orientation:landscape){
-    #orient-hint{display:none !important}
-  }
-
-  /* 手机竖屏 / 窄屏设置与复盘适配 */
-  @media (orientation:portrait), (max-width:680px){
-    #settings .set-head{padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px}
-    #settings .set-body{padding:14px 16px}
-    #settings .sbtns{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
-    #replay .rp-card{padding:14px 14px;width:96vw;max-height:92dvh}
-    .rp-bar{flex-wrap:wrap;gap:8px}
-  }
-
-  /* 手机横屏由下方动态 viewport 直接按电脑基准（高 720px / 宽 ≥1280px）等比缩放，
-     不再使用易受 vh/Font-Boosting 干扰的局部 CSS zoom 覆写。 */
-</style>
+<link rel="stylesheet" href="css/tokens.css?v=20270102d">
+<link rel="stylesheet" href="css/lobby.css?v=20270102d">
+<link rel="stylesheet" href="css/mobile.css?v=20270102d">
+<link rel="stylesheet" href="css/armory.css?v=20270102d">
+<link rel="stylesheet" href="css/screens/game.css?v=20270102d">
+<link rel="stylesheet" href="css/screens/templates.css?v=20270102d">
+<link rel="stylesheet" href="css/screens/tutorial.css?v=20270102d">
+<link rel="stylesheet" href="css/screens/minigame.css?v=20270102d">
+<link rel="stylesheet" href="css/screens/expedition.css?v=20270102d">
+<link rel="stylesheet" href="css/screens/backpack.css?v=20270102d">
 </head>
 <body>
 <!-- 极简实景资源预加载条（Tier 1 核心资源就绪后自动淡出，直接落地「返航号」大厅） -->
@@ -634,9 +474,9 @@
     <div class="sr"><span>音效开关</span><input id="set-sfx-on" type="checkbox" checked><b id="set-sfx-on-v">开</b></div>
     <div class="sr"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
     <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox"><b id="set-fps-v">关</b></div>
-    <div class="sr"><span>帧率上限</span><select id="set-fps-cap" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
+    <div class="sr"><span>帧率上限</span><select id="set-fps-cap" class="set-sel"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
     <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
-    <div class="sr"><span>操作系统</span><select id="set-control-mode" style="background:#0E1217;color:#E5E7EB;border:1px solid #2B333E;border-radius:2px;padding:4px 8px;font-size:12px"><option value="wasd" selected>WASD 移动 + 鼠标瞄准</option><option value="click">鼠标点击式</option></select><b id="set-control-mode-v">WASD</b></div>
+    <div class="sr"><span>操作系统</span><select id="set-control-mode" class="set-sel"><option value="wasd" selected>WASD 移动 + 鼠标瞄准</option><option value="click">鼠标点击式</option></select><b id="set-control-mode-v">WASD</b></div>
     <div class="sr sr-ai"><span>敌方 AI</span><div class="set-ai-seg" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度"><button type="button" data-ai-diff="low" class="sel">低</button><button type="button" data-ai-diff="medium">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-enemy-v">低</b></div>
     <div class="sr sr-ai"><span>友方 AI</span><div class="set-ai-seg" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度"><button type="button" data-ai-diff="low" class="sel">低</button><button type="button" data-ai-diff="medium">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-ally-v">低</b></div>
   </div></div>
@@ -681,7 +521,7 @@
   </div>
   <label for="fb-text">具体内容（5–1500 字）</label>
   <textarea id="fb-text" maxlength="1500" placeholder="请描述遇到的问题或修改建议，例如：哪个模式、哪一步操作、你期望的效果…"></textarea>
-  <div style="margin-top:10px">
+  <div class="fb-row-gap">
     <label for="fb-contact">昵称 / 联系方式（选填）</label>
     <input id="fb-contact" type="text" maxlength="80" autocomplete="off" placeholder="选填，如 QQ / 邮箱 / 游戏昵称">
   </div>
@@ -722,85 +562,89 @@
 <link rel="preload" as="image" href="assets/scene/v4/space-bg.webp">
 <link rel="preload" as="image" href="assets/scene/v4/facility/corr-bulkhead.webp">
 <!-- 加载顺序即依赖顺序：版本 → 数据/多地图注册表 → 模板 → 引擎与底座 → AI → T2 → 渲染/模式 → 对局 → 入口 → 主页 → 复盘 -->
-<script src="js/config/version.js?v=20261231a"></script>
-<script src="js/data/map.js?v=20261229a"></script>
-<script src="js/data/maps/map1.js?v=20270101b"></script>
-<script src="js/data/maps/map2.js?v=20270101b"></script>
-<script src="js/data/maps/registry.js?v=20270101b"></script>
-<script src="js/engine/corridor-cover.js?v=20261229a"></script>
-<script src="js/data/plates.js?v=20261229a"></script>
-<script src="js/data/names.js?v=20261229a"></script>
-<script src="js/data/lines.js?v=20261229a"></script>
-<script src="js/ui/templates.js?v=20270101d"></script>
-<script src="js/engine/clock.js?v=20261229a"></script>
-<script src="js/engine/invariants.js?v=20261229a"></script>
-<script src="js/engine/geo.js?v=20261229a"></script>
+<script src="js/config/version.js?v=20270102d"></script>
+<!-- 画布/内联色板：与 css/tokens.css 同值，必须在任何取色脚本之前 -->
+<script src="js/engine/palette.js?v=20270102d"></script>
+<script src="js/data/map.js?v=20270102d"></script>
+<script src="js/data/maps/map1.js?v=20270102d"></script>
+<script src="js/data/maps/map2.js?v=20270102d"></script>
+<script src="js/data/maps/registry.js?v=20270102d"></script>
+<script src="js/engine/corridor-cover.js?v=20270102d"></script>
+<script src="js/data/plates.js?v=20270102d"></script>
+<script src="js/data/names.js?v=20270102d"></script>
+<script src="js/data/lines.js?v=20270102d"></script>
+<script src="js/ui/templates.js?v=20270102d"></script>
+<script src="js/engine/clock.js?v=20270102d"></script>
+<script src="js/engine/invariants.js?v=20270102d"></script>
+<script src="js/engine/geo.js?v=20270102d"></script>
 <script>window.SK_CDN_BASE = '';</script>
-<script src="js/engine/assets.js?v=20270101b"></script>
-<script src="js/engine/audio.js?v=20261229a"></script>
-<script src="js/engine/mode-utils.js?v=20261229a"></script>
-<script src="js/engine/status.js?v=20261229a"></script>
-<script src="js/engine/zones.js?v=20261229a"></script>
-<script src="js/engine/pickups.js?v=20261229a"></script>
-<script src="js/engine/entities.js?v=20261229a"></script>
-<script src="js/engine/respawn.js?v=20261229a"></script>
-<script src="js/engine/throwables.js?v=20270101d"></script>
-<script src="js/engine/tactical-gadgets.js?v=20270101b"></script>
-<script src="js/engine/bots.js?v=20261229a"></script>
-<script src="js/engine/sabotage.js?v=20261229a"></script>
-<script src="js/engine/ship-sys.js?v=20261229a"></script>
-<script src="js/engine/meeting.js?v=20261229a"></script>
-<script src="js/sim/runner.js?v=20261229a"></script>
+<script src="js/engine/assets.js?v=20270102d"></script>
+<script src="js/engine/audio.js?v=20270102d"></script>
+<script src="js/engine/mode-utils.js?v=20270102d"></script>
+<script src="js/engine/status.js?v=20270102d"></script>
+<script src="js/engine/zones.js?v=20270102d"></script>
+<script src="js/engine/pickups.js?v=20270102d"></script>
+<script src="js/engine/entities.js?v=20270102d"></script>
+<script src="js/engine/respawn.js?v=20270102d"></script>
+<script src="js/engine/throwables.js?v=20270102d"></script>
+<script src="js/engine/tactical-gadgets.js?v=20270102d"></script>
+<script src="js/engine/bots.js?v=20270102d"></script>
+<script src="js/engine/sabotage.js?v=20270102d"></script>
+<script src="js/engine/ship-sys.js?v=20270102d"></script>
+<script src="js/engine/meeting.js?v=20270102d"></script>
+<script src="js/sim/runner.js?v=20270102d"></script>
 <!-- 尸体/物资公共查询：纯函数，须在 game.js 之前（game 顶部用薄委托绑定 SKBody） -->
-<script src="js/engine/body.js?v=20261229a"></script>
+<script src="js/engine/body.js?v=20270102d"></script>
 <!-- 性格轴声明层：必须在 game.js 之前（game 里读 SKTrait.C 决定激进/谨慎的行为偏移） -->
-<script src="js/ai/sanity.js?v=20270101d"></script>
-<script src="js/engine/loadout.js?v=20270101d"></script>
-<script src="js/data/weapon-art.js?v=20270101c"></script>
-<script src="js/engine/weapon-economy.js?v=20270101d"></script>
-<script src="js/ai/traits.js?v=20261229a"></script>
-<script src="js/ai/cognition.js?v=20261229a"></script>
-<script src="js/ai/base-sense.js?v=20261229a"></script>
-<script src="js/ai/base-move.js?v=20261229a"></script>
-<script src="js/ai/body-ops.js?v=20261229a"></script>
-<script src="js/ai/human-brain.js?v=20261229a"></script>
-<script src="js/ai/alien-brain.js?v=20261229a"></script>
-<script src="js/ai/night-ai.js?v=20261229a"></script>
-<script src="js/ai/bot-cover.js?v=20261229d"></script>
-<script src="js/ai/bot-base.js?v=20270101c"></script>
-<script src="js/ai/bot-alert.js?v=20261231a"></script>
-<script src="js/t2/space.js?v=20261229a"></script>
-<script src="js/t2/ai.js?v=20261229a"></script>
-<script src="js/t2/trust.js?v=20261229a"></script>
-<script src="js/t2/decision.js?v=20261229a"></script>
-<script src="js/t2/plate-task.js?v=20261229a"></script>
-<script src="js/t2/minigame.js?v=20261229a"></script>
-<script src="js/engine/hull-bg.js?v=20261229a"></script>
-<script src="js/engine/pbr-light.js?v=20261229a"></script>
-<script src="js/view/hud.js?v=20270101d"></script>
-<script src="js/view/player-cd-rings.js?v=20261229a"></script>
-<script src="js/view/render-world-bg.js?v=20270101b"></script>
-<script src="js/view/render-fx.js?v=20270101b"></script>
-<script src="js/view/render.js?v=20270101d"></script>
-<script src="js/ui/mobile.js?v=20261229a"></script>
-<script src="js/modes/registry.js?v=20261229a"></script>
-<script src="js/modes/brawl-bio.js?v=20270101d"></script>
-<script src="js/modes/extract.js?v=20261229a"></script>
-<script src="js/modes/escape.js?v=20261229a"></script>
-<script src="js/modes/control.js?v=20270101d"></script>
-<script src="js/modes/escort.js?v=20270101d"></script>
-<script src="js/modes/boss.js?v=20261229a"></script>
-<script src="js/modes/expedition.js?v=20270101d"></script>
-<script src="js/modes/demolition.js?v=20270101d"></script>
-<script src="js/game.js?v=20270101d"></script>
-<script src="js/ui/tutorial.js?v=20261229a"></script>
-<script src="js/main.js?v=20261231a"></script>
-<script src="js/ui/home.js?v=20270101d"></script>
-<script src="js/ui/armory-range.js?v=20270101c"></script>
-<script src="js/ui/armory.js?v=20270101d"></script>
-<script src="js/ui/replay.js?v=20261229a"></script>
-<script src="js/data/lobby-story.js?v=20261229a"></script>
-<script src="js/ui/lobby-walk.js?v=20270101d"></script>
+<script src="js/ai/sanity.js?v=20270102d"></script>
+<script src="js/engine/loadout.js?v=20270102d"></script>
+<script src="js/data/weapon-art.js?v=20270102d"></script>
+<script src="js/engine/weapon-economy.js?v=20270102d"></script>
+<script src="js/ai/ai-tactics.js?v=20270102d"></script>
+<script src="js/ai/traits.js?v=20270102d"></script>
+<script src="js/ai/cognition.js?v=20270102d"></script>
+<script src="js/ai/base-sense.js?v=20270102d"></script>
+<script src="js/ai/base-move.js?v=20270102d"></script>
+<script src="js/ai/body-ops.js?v=20270102d"></script>
+<script src="js/ai/human-brain.js?v=20270102d"></script>
+<script src="js/ai/alien-brain.js?v=20270102d"></script>
+<script src="js/ai/night-ai.js?v=20270102d"></script>
+<script src="js/ai/bot-cover.js?v=20270102d"></script>
+<script src="js/ai/bot-base.js?v=20270102d"></script>
+<script src="js/ai/bot-alert.js?v=20270102d"></script>
+<script src="js/t2/space.js?v=20270102d"></script>
+<script src="js/t2/ai.js?v=20270102d"></script>
+<script src="js/t2/trust.js?v=20270102d"></script>
+<script src="js/t2/decision.js?v=20270102d"></script>
+<script src="js/t2/plate-task.js?v=20270102d"></script>
+<script src="js/t2/minigame.js?v=20270102d"></script>
+<script src="js/engine/hull-bg.js?v=20270102d"></script>
+<script src="js/engine/pbr-light.js?v=20270102d"></script>
+<script src="js/view/hud.js?v=20270102d"></script>
+<script src="js/view/backpack-overlay.js?v=20270102d"></script>
+<script src="js/view/player-cd-rings.js?v=20270102d"></script>
+<script src="js/view/render-world-bg.js?v=20270102d"></script>
+<script src="js/view/render-fx.js?v=20270102d"></script>
+<script src="js/view/render.js?v=20270102d"></script>
+<script src="js/ui/mobile.js?v=20270102d"></script>
+<script src="js/modes/registry.js?v=20270102d"></script>
+<script src="js/modes/brawl-bio.js?v=20270102d"></script>
+<script src="js/modes/extract.js?v=20270102d"></script>
+<script src="js/modes/escape.js?v=20270102d"></script>
+<script src="js/modes/control.js?v=20270102d"></script>
+<script src="js/modes/escort.js?v=20270102d"></script>
+<script src="js/modes/boss.js?v=20270102d"></script>
+<script src="js/modes/expedition.js?v=20270102d"></script>
+<script src="js/modes/demolition.js?v=20270102d"></script>
+<script src="js/game.js?v=20270102d"></script>
+<script src="js/ui/tutorial.js?v=20270102d"></script>
+<script src="js/main.js?v=20270102d"></script>
+<script src="js/ui/home.js?v=20270102d"></script>
+<script src="js/ui/armory-range.js?v=20270102d"></script>
+<script src="js/ui/armory.js?v=20270102d"></script>
+<script src="js/ui/replay.js?v=20270102d"></script>
+<script src="js/data/lobby-story.js?v=20270102d"></script>
+<script src="js/ui/lobby-walk.js?v=20270102d"></script>
 <script>
 (function(){
   /* 原生 1:1 device-width 渲染（不再改写 viewport），手机端由 css/mobile.css + js/ui/mobile.js 专调；

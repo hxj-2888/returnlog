@@ -444,9 +444,6 @@
     el = document.createElement('div');
     el.id = 'asset-retry';
     el.textContent = '地图贴图加载失败 · 点击重试';
-    el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10006;' +
-      'padding:6px 14px;border-radius:0px;background:rgba(24,18,14,.96);border:1px solid #C9443A;border-left:3px solid #D4A862;' +
-      'color:#F0D8B8;font:600 12px system-ui,sans-serif;cursor:pointer;user-select:none';
     el.onclick = function () {
       el.remove();
       if (ST.base && ST.base.failed) loadImg('base', SRC.base, 0);

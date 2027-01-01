@@ -600,8 +600,8 @@
               y: targetBrk.y,
               short: '合上应急电闸',
               pill: '[E] 合上应急电闸 (' + pct + '%)',
-              accent: 'rgba(240,198,116,.88)',
-              fg: '#FFE8B0',
+              accent: 'rgba(237,187,99,.88)',
+              fg: SKPal.sandBright,
               run: function () {
                 if (targetBrk.done) return;
                 targetBrk.prog += BREAKER_INTERACT_BOOST;
@@ -626,7 +626,7 @@
             short: '进入逃生门撤离',
             pill: '[E] 进入逃生门撤离',
             accent: 'rgba(143,168,107,.92)',
-            fg: '#D4E0B8',
+            fg: SKPal.greenBright,
             run: function () { escapeAgent(ctx, st, me); }
           });
         }
@@ -644,7 +644,7 @@
         victim.path = null;
         victim.moving = false;
         victim._extHp = victim._extHpMax || 2;
-        if (ctx.pushDmgPopup) ctx.pushDmgPopup(victim, '击晕 ' + HUNTER_STUN_SEC + 's!', { crit: true, color: '#E0B66E' });
+        if (ctx.pushDmgPopup) ctx.pushDmgPopup(victim, '击晕 ' + HUNTER_STUN_SEC + 's!', { crit: true, color: SKPal.sand });
         if (!ctx.G.simMode) {
           if (victim === ctx.G.me) ctx.toast('被子弹击晕 ' + HUNTER_STUN_SEC + ' 秒！');
           else if (killer === ctx.G.me) ctx.toast('击晕猎手 ' + victim.name + ' ' + HUNTER_STUN_SEC + ' 秒！');
@@ -858,13 +858,13 @@
       if (a.alien) {
         return {
           camp: '猎手',
-          campCol: '#FF8A7A',
+          campCol: SKPal.redBright,
           extra: (a.stunT || 0) > 0 ? '受击瘫痪' : '狩猎'
         };
       }
       return {
         camp: '幸存者',
-        campCol: '#9AA6B4',
+        campCol: SKPal.n250,
         extra: a._escaped ? '已撤离' : ((a.downed || !a.alive) ? '已淘汰' : '未撤离')
       };
     },
@@ -894,7 +894,7 @@
             if (b.prog > 0) {
               var frac = Math.min(1, b.prog / holdSec);
               ctx.save();
-              ctx.strokeStyle = '#FFE082';
+              ctx.strokeStyle = SKPal.sandBright;
               ctx.lineWidth = 3.2;
               ctx.beginPath();
               ctx.arc(bx, by, 0.62 * s, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
@@ -952,7 +952,7 @@
           var rName = rc.roomNameById ? rc.roomNameById(br.room) : br.room;
           if (br.done) {
             drawWorldBeacon(ctx, x, y, 0.42 * s, 'rgba(143,168,107,.78)', 'rgba(143,168,107,.2)', 1.6);
-            drawHudLabel(ctx, '电闸已合 · ' + rName, x, y - 0.9 * s, '#D4E0B8', 'rgba(143,168,107,.55)');
+            drawHudLabel(ctx, '电闸已合 · ' + rName, x, y - 0.9 * s, SKPal.greenBright, 'rgba(143,168,107,.55)');
           } else {
             var p = 0.5 + 0.5 * Math.sin(T * 5 + j);
             var ringR = (0.58 + 0.16 * p) * s;
@@ -960,7 +960,7 @@
             var frac2 = Math.min(1, br.prog / holdSec);
             if (frac2 > 0) {
               ctx.save();
-              ctx.strokeStyle = '#FFF3C4';
+              ctx.strokeStyle = SKPal.sandBright;
               ctx.lineWidth = 3;
               ctx.beginPath();
               ctx.arc(x, y, 0.44 * s, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac2);
@@ -969,7 +969,7 @@
             }
             if (br !== nearBrk) {
               var lbl = '应急电闸 · ' + rName + (frac2 > 0 ? (' ' + Math.round(frac2 * 100) + '%') : '');
-              drawHudLabel(ctx, lbl, x, y - 0.95 * s, '#FFE8B0', 'rgba(255,190,64,.65)');
+              drawHudLabel(ctx, lbl, x, y - 0.95 * s, SKPal.sandBright, 'rgba(255,190,64,.65)');
             }
           }
         }
@@ -997,8 +997,8 @@
             vw: vw,
             vh: vh,
             label: '⚡ 应急电闸 · ' + bRoomName + ' ' + bDist + '米',
-            col: '#F0C674',
-            borderCol: 'rgba(240,198,116,' + (0.65 + 0.3 * bPulse).toFixed(2) + ')',
+            col: SKPal.sandBright,
+            borderCol: 'rgba(237,187,99,' + (0.65 + 0.3 * bPulse).toFixed(2) + ')',
             bgCol: 'rgba(20,16,8,.90)',
             pulse: bPulse,
             floatY: SY(nearBrk.y) - 0.98 * s
@@ -1016,7 +1016,7 @@
               vw: vw,
               vh: vh,
               label: '▶ 逃生门已开 · ' + eRoomName + ' ' + eDist + '米',
-              col: '#4ADE80',
+              col: SKPal.green,
               borderCol: 'rgba(74,222,128,' + (0.72 + 0.28 * ePulse).toFixed(2) + ')',
               bgCol: 'rgba(8,22,14,.92)',
               pulse: ePulse,
@@ -1029,7 +1029,7 @@
               vw: vw,
               vh: vh,
               label: '逃生门(锁) · ' + eRoomName + ' ' + eDist + '米',
-              col: '#9AA6B4',
+              col: SKPal.n250,
               borderCol: 'rgba(154,166,180,.62)',
               bgCol: 'rgba(17,21,28,.90)',
               pulse: ePulse * 0.6,
@@ -1060,8 +1060,8 @@
           statusTxt,
           vw * 0.5,
           44,
-          st.exitOpen ? '#D4E0B8' : '#E0B66E',
-          st.exitOpen ? 'rgba(143,168,107,.68)' : 'rgba(212,168,98,.58)'
+          st.exitOpen ? SKPal.greenBright : SKPal.sand,
+          st.exitOpen ? 'rgba(143,168,107,.68)' : 'rgba(237,187,99,.58)'
         );
       }
     },
@@ -1101,17 +1101,17 @@
           } else {
             var bp = 0.5 + 0.5 * Math.sin(T * 5 + i);
             c.save();
-            c.strokeStyle = 'rgba(240,198,116,' + (0.45 + 0.48 * bp).toFixed(2) + ')';
+            c.strokeStyle = 'rgba(237,187,99,' + (0.45 + 0.48 * bp).toFixed(2) + ')';
             c.lineWidth = 1.4;
             c.beginPath();
             c.arc(bx, by, 4.8 + 1.8 * bp, 0, Math.PI * 2);
             c.stroke();
-            c.fillStyle = '#F0C674';
+            c.fillStyle = SKPal.sandBright;
             c.beginPath();
             c.arc(bx, by, 3.0, 0, Math.PI * 2);
             c.fill();
             c.restore();
-            drawMiniLabel(c, '闸', bx, by - 7.5, '#F0C674', mc);
+            drawMiniLabel(c, '闸', bx, by - 7.5, SKPal.sandBright, mc);
           }
         }
       }
@@ -1134,8 +1134,8 @@
           c.stroke();
 
           var ir = 4.2;
-          c.fillStyle = '#4ADE80';
-          c.strokeStyle = '#ECFDF5';
+          c.fillStyle = SKPal.green;
+          c.strokeStyle = SKPal.n050;
           c.lineWidth = 1.1;
           c.beginPath();
           c.moveTo(ex, ey - ir);
@@ -1146,7 +1146,7 @@
           c.fill();
           c.stroke();
           c.restore();
-          drawMiniLabel(c, '逃生门(开)', ex, ey - 10.5, '#4ADE80', mc);
+          drawMiniLabel(c, '逃生门(开)', ex, ey - 10.5, SKPal.green, mc);
         } else {
           c.strokeStyle = 'rgba(154,166,180,' + (0.38 + 0.42 * ep).toFixed(2) + ')';
           c.lineWidth = 1.5;
@@ -1162,7 +1162,7 @@
           c.fill();
           c.stroke();
           c.restore();
-          drawMiniLabel(c, '逃生门(锁)', ex, ey - 9.5, '#9AA6B4', mc);
+          drawMiniLabel(c, '逃生门(锁)', ex, ey - 9.5, SKPal.n250, mc);
         }
       }
     }

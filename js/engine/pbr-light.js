@@ -113,7 +113,7 @@
     tc.clearRect(0, 0, sw, sh);
     tc.drawImage(litObj.cv, 0, 0, _LIT_W, _LIT_H, 0, 0, sw, sh);
     tc.globalCompositeOperation = 'source-in';
-    tc.fillStyle = '#030711';
+    tc.fillStyle = SKPal.n1000;
     tc.fillRect(0, 0, sw, sh);
     tc.globalCompositeOperation = 'destination-in';
     var fadeG = tc.createLinearGradient(0, sh * 0.96, 0, sh * 0.04);
@@ -166,7 +166,7 @@
     tc.clearRect(0, 0, sw, sh);
     tc.drawImage(litObj.cv, 0, 0, _LIT_W, _LIT_H, 0, 0, sw, sh);
     tc.globalCompositeOperation = 'source-in';
-    tc.fillStyle = '#030711';
+    tc.fillStyle = SKPal.n1000;
     tc.fillRect(0, 0, sw, sh);
     tc.globalCompositeOperation = 'destination-in';
     var fadeG = tc.createLinearGradient(0, sh * 0.96, 0, sh * 0.04);
@@ -482,7 +482,7 @@
       _shCtx.globalCompositeOperation = 'source-over';
       _shCtx.drawImage(_litC, 0, 0, bufs.litW, bufs.litH, 0, 0, bufs.shW, bufs.shH);
       _shCtx.globalCompositeOperation = 'source-in';
-      _shCtx.fillStyle = '#030711';
+      _shCtx.fillStyle = SKPal.n1000;
       _shCtx.fillRect(0, 0, bufs.shW, bufs.shH);
       _shCtx.globalCompositeOperation = 'destination-in';
       var fadeG = _shCtx.createLinearGradient(0, bufs.shH * 0.96, 0, bufs.shH * 0.04);
@@ -831,7 +831,7 @@
         ctx.fillStyle = bg;
         ctx.beginPath(); ctx.arc(lx, ly, lrad, 0, Math.PI * 2); ctx.fill();
       } else {
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = SKPal.n000;
         ctx.drawImage(_getCorrLitStamp(), lx - lrad, ly - lrad, lrad * 2, lrad * 2);
       }
     }

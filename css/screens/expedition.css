@@ -1,0 +1,15 @@
+/* 肉鸽探险 · 战术遗物三选一全屏页（自 js/modes/expedition.js 内联样式外置 · V4.9） */
+#exp-relic-modal{position:fixed;inset:0;z-index:10015;display:flex;align-items:stretch;justify-content:stretch;
+  background:var(--n-950);font-family:var(--font-sans);color:var(--n-100)}
+#exp-relic-modal .exp-box{box-sizing:border-box;width:100vw;height:100dvh;overflow:auto;
+  background:var(--tex-steel-tint) url('../../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode:multiply;background-size:256px 256px;
+  border:0;border-top:3px solid var(--sand);padding:24px clamp(16px,3vw,40px)}
+#exp-relic-modal .exp-kicker{font-size:11px;letter-spacing:2.4px;color:var(--sand-dim);margin-bottom:4px}
+#exp-relic-modal .exp-title{font-size:18px;font-weight:700;color:var(--sand);margin-bottom:16px}
+#exp-relic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+@media (width <= 760px){#exp-relic-grid{grid-template-columns:1fr}}
+#exp-relic-modal .exp-card{text-align:left;padding:16px;background:var(--n-750);border:1px solid var(--line-mid);
+  color:var(--n-100);cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:132px}
+#exp-relic-modal .exp-card:hover{background:var(--n-700);border-color:var(--sand)}
+#exp-relic-modal .exp-card b{font-size:15px;color:var(--sand)}
+#exp-relic-modal .exp-card span{font-size:12px;color:var(--n-300);line-height:1.55}

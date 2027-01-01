@@ -15,7 +15,7 @@
      · UI 遮罩盖住大半屏幕 → 做任务时看不见有人走近（attention='ui'）
      · **没有限时**：计时只是「保底」——到点自动算完成，不是"完不成就清零"
      · 中断（Esc / 点中断）→ 进度清零，必须重做
-     · 样式令牌与 js/ui/templates.js 一致（#12161E / #2A3240 / #DDE3EC / #F0C674）
+     · 遮罩样式位于 css/screens/minigame.css，色值全部引用 css/tokens.css 令牌
      · 目标时长（普通玩家）：普通 4~6s、高难 8~10s、电路维修 9~12s
    本文件不读对局状态、不写任何分数；完成/中断通过回调交回 game.js。 */
 (function (global) {
@@ -32,82 +32,82 @@
     /* ---- 电力 · 电闸柜与涡轮 ---- */
     '引擎组同步': { k:'plate', plate:'engine-sync', verb:'turn', use:'turbine', n:4,
       targetBands:[[120,175],[215,270],[60,115],[185,240]],
-      color:'#F5A64A', hint:'转动四组黄铜涡轮盘，将指针停在绿色目标刻度带松手锁定' },
+      color:SKPal.sand, hint:'转动四组黄铜涡轮盘，将指针停在绿色目标刻度带松手锁定' },
     '温控面板': { k:'plate', plate:'thermal-coils', verb:'turn', use:'dial', n:1,
       targetBands:[[115,185]],
-      color:'#3DC7F2', hint:'转动左侧重型调温转盘，将右侧温度指针稳在绿色恒温区锁定' },
+      color:SKPal.n250, hint:'转动左侧重型调温转盘，将右侧温度指针稳在绿色恒温区锁定' },
     '消毒循环': { k:'plate', plate:'sterilize-chamber', verb:'turn', use:'valve', n:4, seq:true,
       targetBands:[[110,170],[190,250],[80,140],[200,260]],
-      color:'#00E5B0', hint:'按 1→2→3→4 顺序转动紫外消毒手轮，停在绿色刻度带松手锁定' },
+      color:SKPal.green, hint:'按 1→2→3→4 顺序转动紫外消毒手轮，停在绿色刻度带松手锁定' },
 
     /* ---- 维修 · 电路板 / 扳手 ---- */
     '电路维修': { k:'plate', plate:'panel-fix-wide', verb:'drag', use:'part', n:4,
-      wireDrag:true, wireColors:['#D93829','#2E72D8','#D9A726','#2FA858'], color:'#E0574F',
+      wireDrag:true, wireColors:[SKPal.red,SKPal.n350,SKPal.sand,SKPal.green], color:SKPal.red,
       hint:'按住左侧红/蓝/黄/绿端子拉出工业电缆，插入右侧对应颜色插座完成接线' },
-    '保险盘接线': { k:'wire', n:3, color:'#F0C674',
+    '保险盘接线': { k:'wire', n:3, color:SKPal.sandBright,
       hint:'点断口一端再点另一端，直接将配电盘实线断口逐一焊通' },
     '零件车': { k:'plate', plate:'parts-cart', verb:'drag', use:'part', n:3,
-      color:'#73A7FF', hint:'将左侧三件机械零件拖入右侧对应凹槽' },
+      color:SKPal.n200, hint:'将左侧三件机械零件拖入右侧对应凹槽' },
     '变压器换芯': { k:'plate', plate:'transformer-core', verb:'drag', use:'core', n:3, lockClick:true,
-      color:'#B07CFF', hint:'将左侧电芯拖入右侧横向卡槽，再点击「锁紧卡爪」完成固定' },
+      color:SKPal.n250, hint:'将左侧电芯拖入右侧横向卡槽，再点击「锁紧卡爪」完成固定' },
     '外门气密': { k:'plate', plate:'airlock-seal', verb:'turn', use:'bolt', n:3, deg:270,
-      color:'#7FD3F0', hint:'按住气闸外门三枚六角气压螺栓绕圈旋紧完成气密锁定' },
+      color:SKPal.n200, hint:'按住气闸外门三枚六角气压螺栓绕圈旋紧完成气密锁定' },
     '工作台': { k:'plate', plate:'armory-bench', verb:'turn', use:'bolt', n:3, deg:270,
-      color:'#F5A64A', hint:'按住枪械机匣上的三枚六角螺栓绕圈拧紧' },
+      color:SKPal.sand, hint:'按住枪械机匣上的三枚六角螺栓绕圈拧紧' },
 
     /* ---- 生态 · 通风与补液 ---- */
     '氧气循环': { k:'plate', plate:'oxygen-vents', verb:'slide', use:'vent', n:4,
       dirs:['up','up','up','up'], band:[62,82], dwell:0.45, spring:true,
-      color:'#57DB70', hint:'高难 · 顶住气压阻力上推四根通风拉杆，在双侧目标刻度间稳住 0.45 秒锁定' },
+      color:SKPal.green, hint:'高难 · 顶住气压阻力上推四根通风拉杆，在双侧目标刻度间稳住 0.45 秒锁定' },
     '培养罐补液': { k:'plate', plate:'tank-fill', verb:'holdBand', use:'valve', n:3, band:[62,82], dur:2.0,
-      color:'#00E5B0', hint:'长按三座培养罐下方注液阀蓄力，待营养液升至绿色刻度带时松手停注' },
+      color:SKPal.green, hint:'长按三座培养罐下方注液阀蓄力，待营养液升至绿色刻度带时松手停注' },
 
     /* ---- 医疗 · 医疗箱 / 无人机 ---- */
     '药柜': { k:'plate', plate:'med-case', verb:'slide', use:'latch', n:3,
       dirs:['up','up','up'], band:[68,88],
-      color:'#5AD1C0', hint:'依次向上推起三枚实体金属锁扣，推入顶部目标刻度区间瞬间弹锁' },
+      color:SKPal.greenBright, hint:'依次向上推起三枚实体金属锁扣，推入顶部目标刻度区间瞬间弹锁' },
     '手术台校准': { k:'plate', plate:'surgery-cal', verb:'drag', use:'probe', n:3, lockClick:true,
-      color:'#00E5B0', hint:'将左侧探针拖入右侧同形底座，再点击「锁紧卡爪」完成校准' },
+      color:SKPal.green, hint:'将左侧探针拖入右侧同形底座，再点击「锁紧卡爪」完成校准' },
     '餐台清洁': { k:'plate', plate:'galley-clean', verb:'scrub', use:'dish', n:5,
-      color:'#F5A64A', hint:'按住抹布在五个餐盘油污上来回擦拭，起泡擦净全部污渍' },
+      color:SKPal.sand, hint:'按住抹布在五个餐盘油污上来回擦拭，起泡擦净全部污渍' },
     '配餐台盘点': { k:'plate', plate:'galley-ration', verb:'tapSeq', use:'pack', n:3,
-      color:'#F0C674', hint:'按 1→2→3 编号顺序点击左侧真空餐盒完成清点出餐' },
+      color:SKPal.sandBright, hint:'按 1→2→3 编号顺序点击左侧真空餐盒完成清点出餐' },
 
     /* ---- 娱乐 · 全息桌与点唱机 ---- */
     '娱乐桌': { k:'plate', plate:'rec-board', verb:'drag', use:'puck', n:3,
-      color:'#E052CC', hint:'将左侧三枚霓虹全息圆盘拖入右侧对应彩环槽位' },
+      color:SKPal.n300, hint:'将左侧三枚霓虹全息圆盘拖入右侧对应彩环槽位' },
     '点唱机': { k:'plate', plate:'jukebox-panel', verb:'slide', use:'key', n:4,
       dirs:['up','up','up','up'], bands:[[42,60],[68,86],[34,52],[58,76]], dwell:0.2,
-      color:'#B07CFF', hint:'将四根实体均衡器推子分别推入各自高度的双侧音准刻度间调音' },
+      color:SKPal.n250, hint:'将四根实体均衡器推子分别推入各自高度的双侧音准刻度间调音' },
 
     /* ---- 监控 · 监控墙与操作台 ---- */
     '监控墙重连': { k:'plate', plate:'cam-wall', verb:'turn', use:'channel', n:4,
       targetBands:[[130,190],[210,270],[70,130],[170,230]], staticNoise:true,
-      color:'#3DC7F2', hint:'转动四枚调频旋钮至绿色刻度带，消除上方监控屏雪花噪点' },
+      color:SKPal.n250, hint:'转动四枚调频旋钮至绿色刻度带，消除上方监控屏雪花噪点' },
     '操作台': { k:'plate', plate:'bridge-console', verb:'slide', use:'key', n:5,
       dirs:['down','up','down','down','up'],
-      color:'#73A7FF', hint:'按槽位方向依次拨动五路实体金属拨杆，拨到底清脆锁定' },
+      color:SKPal.n200, hint:'按槽位方向依次拨动五路实体金属拨杆，拨到底清脆锁定' },
     '录像归档': { k:'plate', plate:'archive-desk', verb:'hold', use:'tape', n:3, hold:0.75,
-      color:'#5AD1C0', hint:'长按三盘监控录像带直至读取进度充满，完成归档备份' },
+      color:SKPal.greenBright, hint:'长按三盘监控录像带直至读取进度充满，完成归档备份' },
 
     /* ---- 军械 · 弹药箱 ---- */
     '弹药清点': { k:'plate', plate:'ammo-load', verb:'slide', use:'round', n:5,
       dirs:['down','down','down','down','down'], band:[8,28], seq:true,
-      color:'#F0C674', hint:'按 1→2→3→4→5 顺序逐一向下压至底部目标刻度区间完成装弹' },
+      color:SKPal.sandBright, hint:'按 1→2→3→4→5 顺序逐一向下压至底部目标刻度区间完成装弹' },
     '靶道校准': { k:'plate', plate:'target-lane', verb:'aim', n:4,
-      color:'#E0574F', hint:'准星扫进亮带时点击，连中 4 次；脱靶不扣进度' },
+      color:SKPal.red, hint:'准星扫进亮带时点击，连中 4 次；脱靶不扣进度' },
 
     /* ---- 仓储 · 舱门板与货位 ---- */
     '库存盘点': { k:'plate', plate:'inventory-bay', verb:'scan', use:'deck', n:4, stamp:'已入库 ✓',
-      color:'#F5A64A', hint:'拖住激光扫描条上下扫过四层条码货架完成库存盘点' },
+      color:SKPal.sand, hint:'拖住激光扫描条上下扫过四层条码货架完成库存盘点' },
     '舱压均衡': { k:'plate', plate:'airlock-pressure', verb:'turn', use:'valve', n:4,
       targetBands:[[120,175],[215,270],[60,115],[185,240]],
-      color:'#F0C674', hint:'转动四组气闸减压手轮，将对应气压表指针稳在绿色安全区锁定' },
+      color:SKPal.sandBright, hint:'转动四组气闸减压手轮，将对应气压表指针稳在绿色安全区锁定' },
     '货箱封条': { k:'plate', plate:'cargo-seal', verb:'slide', use:'seal', n:4,
       dirs:['down','down','down','down'], band:[8,28], lockClick:true,
-      color:'#F0C674', hint:'向下拉动磁力封条卡扣到底部目标刻度，再点击「扣锁」完成封箱' },
+      color:SKPal.sandBright, hint:'向下拉动磁力封条卡扣到底部目标刻度，再点击「扣锁」完成封箱' },
     '出库扫描': { k:'plate', plate:'outbound-scan', verb:'scan', use:'tag', n:4, stamp:'已出库 ✓',
-      color:'#73A7FF', hint:'按住激光扫描条上下扫过货箱上的四个电子标签完成核验' }
+      color:SKPal.n200, hint:'按住激光扫描条上下扫过货箱上的四个电子标签完成核验' }
   };
 
   const BY_LABEL = {};
@@ -127,239 +127,10 @@
     plate: '点按 / 长按 / 拖动贴图上标出的位置；做错不重置，进度不清零'
   };
 
-  const CSS = `
-  /* z-index 必须高于 #v3-root（9999），否则遮罩被画在画布下面 ——
-     DOM 里 open=true、元素也 visible，但玩家一个字都看不见（2026-11-05 实测）。
-     仍低于设置面板（10010）与复盘（10005）：那两层是模态，该压住小游戏。 */
-  #mg{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;
-    background:#05080D;font-family:system-ui,"Microsoft YaHei",sans-serif}
-  #mg.on{display:flex}
-  /* 纯净全屏舞台：无磨砂玻璃、无圆角边框，彻底免疫 templates.js / mobile.css 的全局 .card 限宽，16:9 板图 100% 铺满整个视口 */
-  #mg .card,html[data-mobile="1"] #mg .card{position:relative;width:100vw !important;height:100vh !important;
-    min-width:0 !important;max-width:none !important;max-height:none !important;
-    padding:0 !important;margin:0 !important;border:0 !important;border-radius:0 !important;
-    background:#05080D;display:block;overflow:hidden !important;color:#DDE3EC;box-shadow:none !important}
-  #mg .hd{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;
-    gap:10px;padding:8px 14px 10px;border:0;font-size:12.5px;font-weight:600;
-    color:#E2E8F0;background:linear-gradient(rgba(5,8,13,.82),rgba(5,8,13,0));
-    text-shadow:0 1px 2px rgba(0,0,0,.95);pointer-events:none}
-  #mg .hd strong{flex:1 1 auto;color:#E2E8F0;letter-spacing:1.4px;
-    border-left:2px solid #D4A959;padding-left:8px;line-height:1.1}
-  #mg .hd span{font-size:11px;font-weight:500;color:#94A3B8;font-variant-numeric:tabular-nums}
-  #mg .hd #mg-s{color:#D4A959;letter-spacing:.5px}
-  #mg .tm{position:static;font-size:11px;color:#94A3B8;font-variant-numeric:tabular-nums;
-    text-shadow:0 1px 2px rgba(0,0,0,.95)}
-  #mg .bar{position:relative;flex:0 0 64px;height:4px;background:rgba(15,21,29,.88);
-    border:1px solid rgba(148,163,184,.28);overflow:hidden;pointer-events:none}
-  #mg .bar i{display:block;height:100%;background:#D4A959;width:0;transition:width .16s linear}
-  #mg .bd{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
-    align-items:center;gap:12px;padding:0;overflow:hidden}
-  #mg .tip{position:absolute;left:0;right:0;bottom:46px;z-index:6;font-size:11.5px;color:#C9D3E1;
-    min-height:17px;text-align:center;text-shadow:0 1px 4px #000;pointer-events:none}
-  #mg .tip.bad{color:#E08A86}#mg .tip.good{color:#F0C674}
-  #mg .ft{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;
-    justify-content:space-between;align-items:center;padding:8px 14px;border:0;font-size:11px;
-    color:#C9D3E0;background:linear-gradient(rgba(5,8,13,0),rgba(5,8,13,.82))}
-  #mg button{background:#101722;color:#DDE3EC;border:1px solid rgba(127,211,240,.35);border-radius:2px;
-    padding:6px 12px;font-size:12px;font-family:inherit;cursor:pointer}
-  #mg button:hover{border-color:#F0C674;color:#F0C674}
-  #mg .wire{position:relative;display:flex;justify-content:space-between;gap:40px;width:68%;height:180px}
-  #mg .col{display:flex;flex-direction:column;justify-content:space-around}
-  #mg .port{width:46px;height:28px;border-radius:6px;border:1px solid #313B4B;background:#0D1117;
-    position:relative;cursor:pointer}
-  #mg .port::after{content:"";position:absolute;inset:6px 10px;border-radius:2px;background:currentColor}
-  #mg .port.sel{border-color:#F0C674}#mg .port.done{opacity:.4;cursor:default}
-  #mg .port[data-c="t"]{color:#00E5B0}#mg .port[data-c="a"]{color:#F0C674}
-  #mg .port[data-c="r"]{color:#E0574F}#mg .port[data-c="b"]{color:#73A7FF}
-  #mg .port[data-c="g"]{color:#B07CFF}#mg .port[data-c="v"]{color:#5AD1C0}
-  /* 当前该操作的东西给一圈呼吸光：玩家一眼看到「下一步点哪」 */
-  #mg .port.hint,#mg .blk.hint,#mg .slot.hint,#mg .cd.hint{
-    box-shadow:0 0 0 2px rgba(240,198,116,.55);animation:mgpulse 1.1s ease-in-out infinite}
-  @keyframes mgpulse{0%,100%{box-shadow:0 0 0 2px rgba(240,198,116,.35)}
-    50%{box-shadow:0 0 0 3px rgba(240,198,116,.75)}}
-  #mg svg.ln{position:absolute;inset:0;pointer-events:none}
-  #mg .grid{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,46px);gap:7px}
-  #mg .slot{border:1px dashed #3A4454;border-radius:7px;display:flex;align-items:center;
-    justify-content:center;color:#5C6678;font-size:16px;cursor:pointer;position:relative}
-  /* 槽位画形状水印：旧版答案藏在 dataset.s 不画出来，玩家只能点错反推（信息缺失≠难度）。 */
-  #mg .slot::before{content:attr(data-s);position:absolute;color:#4E5B70;font-size:14px;opacity:.55}
-  #mg .slot.sel-hint{border-color:#F0C674;background:rgba(240,198,116,.10)}
-  #mg .slot.sel-hint::before{color:#F0C674;opacity:1}
-  #mg .slot.filled{border-style:solid;border-color:#4A3C1E;background:rgba(240,198,116,.08);color:#F0C674}
-  #mg .slot.filled::before{content:none}
-  #mg .slot.decoy::before{color:#8A6A4A}
-  #mg .tray{display:flex;gap:7px}
-  #mg .blk{width:56px;height:30px;border-radius:7px;border:1px solid #313B4B;background:#0D1117;
-    color:#DDE3EC;font-size:15px;cursor:pointer}
-  #mg .blk.sel{border-color:#F0C674}#mg .blk.used{opacity:.25;cursor:default}
-  #mg .row{display:flex;align-items:center;gap:14px}
-  #mg .rail{width:24px;height:min(360px,52vh);border-radius:12px;background:#0D1117;border:1px solid #313B4B;
-    position:relative;overflow:hidden}
-  #mg .rail i{position:absolute;left:0;right:0;bottom:0;background:#F0C674;height:0}
-  #mg .rail .rail-band{position:absolute;left:0;right:0;background:rgba(90,220,160,.32);border-top:2px solid #5ADCA0;border-bottom:2px solid #5ADCA0;pointer-events:none;z-index:2}
-  #mg .lever svg{width:126px;height:140px;overflow:visible}
-  #mg .lever-stage{position:relative;width:min(360px,68vw);height:min(360px,52vh);border-radius:14px;overflow:hidden;
-    border:1px solid #313B4B;background:#0D1117;box-shadow:0 12px 32px rgba(0,0,0,.65)}
-  #mg .lever-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-  #mg .lever-arm-img{position:absolute;left:50%;top:18%;width:54%;height:auto;margin-left:-27%;
-    transform-origin:50% 82%;transition:transform .05s linear;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))}
-  #mg .lever-sheet{position:absolute;inset:0;background-size:800% 400%;background-repeat:no-repeat;display:none}
-  #mg .lever-arc{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .12s;
-    background:radial-gradient(circle at 50% 62%,rgba(255,200,80,.42),rgba(90,210,255,.16) 45%,transparent 72%)}
-  #mg .lever-stage.fire .lever-arc{opacity:1}
-  #mg .deduce-box{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 22px;
-    border-radius:12px;border:1px solid #2A3544;background:rgba(13,18,26,.92);min-width:300px}
-  #mg .deduce-clues{display:flex;flex-direction:column;gap:8px;width:100%}
-  #mg .deduce-row{padding:8px 14px;border-radius:8px;background:#0A0F16;border:1px solid #1E2836;
-    font-size:16px;font-weight:600;color:#DDE3EC;letter-spacing:1px;text-align:center}
-  #mg .deduce-row.target{border-color:rgba(240,198,116,.55);color:#F0C674;background:rgba(240,198,116,.08)}
-  #mg .deduce-opts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-  #mg .deduce-btn{min-width:56px;height:42px;border-radius:8px;border:1px solid #3A4658;background:#111924;
-    color:#E7EEF8;font-size:17px;font-weight:700;cursor:pointer;transition:transform .1s,border-color .15s}
-  #mg .deduce-btn:hover{border-color:#F0C674;transform:translateY(-1px)}
-  #mg .deduce-btn.bad{border-color:#E0574F;color:#E08A86}
-  #mg .arm{transition:transform .06s linear;transform-origin:63px 116px}
-  #mg .spark{opacity:0}#mg .fire .spark{opacity:1}
-  /* 图内要素板：两层都引用同一张图，断口是面层的 mask，不是新增线条 */
-  #mg .plate-wrap{position:relative;flex:0 0 auto;
-    overflow:hidden;background:transparent}
-  #mg .plate-svg{display:block;width:100%;height:100%}
-  #mg .plate-under{filter:blur(7px) brightness(.34) saturate(.7)}
-  #mg .cut-rect{transition:transform .42s cubic-bezier(.2,.8,.2,1)}
-  #mg .ember-hit{cursor:pointer}
-  @keyframes mghalo{0%{transform:scale(1);opacity:.5}70%{opacity:.12}100%{transform:scale(2.4);opacity:0}}
-  #mg .plate-halo{transform-box:fill-box;transform-origin:center;animation:mghalo 1.7s ease-out infinite}
-  #mg button.plate-peek,html[data-mobile="1"] #mg button.plate-peek{display:none !important}
-  /* 图内任务热点（js/t2/plate-task.js）：点击层盖在贴图上，坐标是百分比；
-     洞的收缩交给 .spot-hole 的过渡，原图像素自己长回来 */
-  #mg .plate-spots{position:absolute;inset:0}
-  #mg .pspot{position:absolute;border-radius:2px;background:transparent;cursor:pointer;
-    box-sizing:border-box;transition:background .15s,box-shadow .18s,border-color .18s}
-  #mg .pspot.pcircle{border-radius:50%}
-  /* 复用飞船地图同源视觉语言（render.js #FF4B3E 信号红脉冲边框）：待交互按键/部件自带呼吸红边提示 */
-  @keyframes mgRedPulse{
-    0%,100%{border-color:rgba(255,75,62,.36);box-shadow:0 0 6px rgba(255,75,62,.18),inset 0 0 6px rgba(255,75,62,.08)}
-    50%{border-color:rgba(255,75,62,.92);box-shadow:0 0 16px rgba(255,75,62,.48),inset 0 0 10px rgba(255,75,62,.20)}
-  }
-  #mg .pspot:not(.done):not(.idle):not(.pscan-tag):not(.pscrub-spot):not(.paim):not(.pturn):not(.phold-band){
-    border:1.5px solid rgba(255,75,62,.68);
-    animation:mgRedPulse 1.15s ease-in-out infinite}
-  #mg .pspot:not(.done):not(.pturn):not(.phold-band):not(.pscan-tag):not(.pscrub-spot):hover{
-    background:rgba(255,75,62,.10);border-color:#FF6B5E;
-    box-shadow:0 0 18px rgba(255,75,62,.55),inset 0 0 10px rgba(255,75,62,.22)}
-  #mg .pspot.pturn:not(.done):hover,#mg .pspot.phold-band:not(.done):hover{
-    background:rgba(240,198,116,.08)}
-  #mg .pspot.next:not(.pturn){border:2px solid #FF4B3E;animation:mgRedPulse .75s ease-in-out infinite}
-  #mg .pspot.dragging:not(.pturn),#mg .pspot.holding:not(.phold-band){animation:none;border-color:rgba(240,198,116,.88);
-    box-shadow:0 0 16px rgba(240,198,116,.38)}
-  #mg .pspot.done{pointer-events:none;border-color:transparent !important;box-shadow:none !important;animation:none !important}
-  #mg .pspot.phold.inband:not(.phold-band){border-color:#7FB896;box-shadow:0 0 16px rgba(127,184,150,.55)}
-  #mg .plate-anim-bg{position:absolute;inset:0;background-repeat:no-repeat;opacity:.28;pointer-events:none;mix-blend-mode:screen}
-  @keyframes spotpop{0%{transform:scale(.6);opacity:.95}100%{transform:scale(1.65);opacity:0}}
-  @keyframes spotburst{0%{transform:scale(.4);opacity:.7}100%{transform:scale(1.9);opacity:0}}
-  #mg .spot-pop,#mg .spot-burst{transform-box:fill-box;transform-origin:center;animation:spotpop .52s ease-out forwards}
-  #mg .spot-burst{animation-name:spotburst}
-  @keyframes targetspin{to{transform:rotate(360deg)}}
-  #mg .ptarget-ring{transform-box:fill-box;transform-origin:center;animation:targetspin 7s linear infinite}
-  #mg .spot-hole{transition:transform .42s cubic-bezier(.2,.8,.2,1);
-    transform-box:fill-box;transform-origin:center}
-  #mg .spot-pop{transform-box:fill-box;transform-origin:center;
-    animation:mgpop .52s ease-out forwards}
-  @keyframes mgpop{0%{opacity:.9;transform:scale(.55)}100%{opacity:0;transform:scale(1.7)}}
-  /* 完成态的图内位移（js/t2/plate-task.js#fxDone）：整块贴图在热点里被搬走 / 旋开 / 压下，
-     底下露出的暗图就是空位；不新增图形，只动这张图的一块像素 */
-  #mg .plate-moved{pointer-events:none}
-  #mg .pmoved image{transition:filter .35s ease}
-  #mg .pglow{filter:blur(7px);animation:mgGlow .9s ease-out forwards}
-  @keyframes mgGlow{0%{opacity:0}45%{opacity:.5}100%{opacity:.24}}
-  /* 去掉每个零件上贴“拖”字的廉价狗皮膏药标签，改为干净的悬停与拖动光边 */
-  #mg .pspot.pdrag{cursor:grab;touch-action:none}
-  #mg .pspot.pdrag.dragging{cursor:grabbing;z-index:3}
-  #mg .pspot.pdrag:not(.done):hover{box-shadow:inset 0 0 0 1.5px rgba(240,198,116,.75)}
-  #mg .ptarget.snap{background:rgba(240,198,116,.14);box-shadow:inset 0 0 14px rgba(240,198,116,.38)}
-  #mg .drag-guide{stroke-dasharray:6 5;animation:mgguide .8s linear infinite;pointer-events:none}
-  @keyframes mgguide{to{stroke-dashoffset:-22}}
-  /* V2.0 新增物理交互动词样式：scan 激光扫描 / slide 推杆锁扣 / turn 旋转阀门 / scrub 擦拭清洁 */
-  #mg .pscan-bar{position:absolute;left:0;right:0;height:28px;margin-top:-14px;cursor:ns-resize;
-    touch-action:none;z-index:5;display:flex;align-items:center;justify-content:center}
-  #mg .pscan-beam{position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;
-    background:linear-gradient(90deg,transparent,#3DC7F2 12%,#9DF4FF 50%,#3DC7F2 88%,transparent);
-    box-shadow:0 0 14px #3DC7F2,0 0 28px rgba(61,199,242,.65);pointer-events:none}
-  #mg .pscan-grip{position:relative;padding:2px 10px;border-radius:2px;font-size:10px;font-weight:700;
-    background:#0A141E;color:#9DF4FF;border:1px solid #3DC7F2;
-    box-shadow:0 0 10px rgba(61,199,242,.45);letter-spacing:.5px;user-select:none}
-  #mg .pscan-tag{position:absolute;pointer-events:none;box-sizing:border-box;
-    border:none;border-radius:2px;transition:background .18s}
-  #mg .pscan-tag.scanning{background:rgba(61,199,242,.14)}
-  #mg .pscan-tag.done{background:transparent}
-  #mg .pscan-prog{position:absolute;left:0;bottom:0;height:4px;background:#3DC7F2;width:0;transition:width .04s linear}
-  #mg .pscan-tag.done .pscan-prog{background:#7FB896;width:100%!important;opacity:0}
-  #mg .pscan-stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.7);
-    padding:2px 8px;border-radius:2px;font-size:10px;font-weight:800;letter-spacing:.6px;
-    background:#0B1612;color:#7FB896;border:1.5px solid #7FB896;opacity:0;
-    transition:opacity .2s,transform .2s;white-space:nowrap}
-  #mg .pscan-tag.done .pscan-stamp{opacity:1;transform:translate(-50%,-50%) scale(1)}
-  #mg .pspot.pslide{cursor:grab;touch-action:none}
-  #mg .pspot.pslide.dragging{cursor:grabbing;z-index:4}
-  #mg .pslide-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-    padding:2px 7px;border-radius:2px;background:#080E16;border:1px solid var(--mg-accent);
-    color:var(--mg-accent);font-size:10px;font-weight:700;pointer-events:none;white-space:nowrap;
-    box-shadow:0 2px 8px rgba(0,0,0,.65);transition:opacity .15s}
-  #mg .pspot.pslide.dragging .pslide-hint,#mg .pspot.pslide.done .pslide-hint{opacity:0}
-  #mg .pdrag-lock-btn{position:absolute;transform:translate(-50%,-50%);z-index:6;
-    padding:4px 10px;border-radius:2px;background:#0C141C;color:#F0C674;
-    border:1.5px solid #F0C674;font-size:11px;font-weight:700;cursor:pointer;
-    box-shadow:0 0 14px rgba(240,198,116,.55);animation:mgpulse .9s ease-in-out infinite}
-  #mg .pdrag-lock-btn:hover{background:#1D2A38;color:#FFF2CC;border-color:#FFF2CC}
-  #mg .pspot.pturn{cursor:grab;touch-action:none}
-  #mg .pspot.pturn.dragging{cursor:grabbing;z-index:4}
-  #mg .pturn-deg{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);
-    padding:1px 6px;border-radius:2px;font-size:10px;font-weight:600;white-space:nowrap;
-    background:#080E16;color:var(--mg-accent);border:1px solid rgba(127,211,240,.35);pointer-events:none}
-  #mg .pspot.pturn.done .pturn-deg{display:none}
-  #mg .pscrub-layer{position:absolute;inset:0;cursor:none;touch-action:none;z-index:5;overflow:hidden}
-  #mg .pscrub-cloth{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;
-    pointer-events:none;opacity:0;will-change:transform;transition:opacity .12s ease}
-  #mg .pscrub-cloth.visible{opacity:1}
-  #mg .pscrub-cloth.rubbing svg{filter:drop-shadow(0 0 10px rgba(240,198,116,.65))}
-  @keyframes bubblepop{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.6) translateY(-10px);opacity:0}}
-  #mg .scrub-bubble{transform-box:fill-box;transform-origin:center;animation:bubblepop .48s ease-out forwards}
-  @keyframes airflow{0%{stroke-dashoffset:24;opacity:.25}50%{opacity:.95}100%{stroke-dashoffset:0;opacity:.25}}
-  #mg .vent-air{stroke-dasharray:8 6;animation:airflow .7s linear infinite;pointer-events:none}
-  #mg .pspot.idle{pointer-events:none;opacity:.32}
-  #mg .pspot.holding{background:rgba(240,198,116,.16)}
-  #mg .pord{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:2px;
-    background:#0A0E14;color:var(--mg-accent);font-size:11px;font-weight:800;font-style:normal;
-    line-height:20px;text-align:center;pointer-events:none;border:1.5px solid var(--mg-accent)}
-  #mg .pspot.next .pord{background:#F0C674;color:#0A0E14;border-color:#FFF2CC;box-shadow:0 0 10px rgba(240,198,116,.7)}
-  #mg .ptarget{position:absolute;border-radius:2px;border:none;
-    opacity:1;pointer-events:none;box-sizing:border-box}
-  #mg .pfill,#mg .pband{pointer-events:none}
-  #mg .pspot.shake{animation:mgshake .28s ease-in-out}
-  @keyframes mgshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-  #mg .pspot.paim{cursor:crosshair;border-top:1.5px solid rgba(220,235,250,.35);border-bottom:1.5px solid rgba(220,235,250,.35)}
-  #mg .paim-band{position:absolute;top:0;bottom:0;background:rgba(240,198,116,.18);
-    border-left:2px solid var(--mg-accent);border-right:2px solid var(--mg-accent);pointer-events:none;transition:background .08s}
-  #mg .pspot.paim.inband .paim-band{background:rgba(240,198,116,.34);border-color:#FFF2CC}
-  #mg .paim-mk{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;
-    background:#FF4B3E;box-shadow:0 0 10px rgba(255,75,62,.85);pointer-events:none}
-  #mg .pspot.paim.inband .paim-mk{background:#FFF2CC;box-shadow:0 0 14px #F0C674}
-  #mg .pspot.paim.hit{background:rgba(240,198,116,.24)}
-  /* 顶栏铭牌与机械刻槽保持统一冷灰+哑光琥珀，不随任务色染绿/发光 */
-  #mg{--mg-accent:#D4A959}
-  #mg.near-done .bar i{background:#E2BE74}
-  #mg.done-surge .bar i{background:#7FB896}
-  #mg .tip.good{color:#E2BE74}
-  #mg button:hover{border-color:#D4A959;color:#E2BE74}
-  `;
-
   let node = null, api = null;
 
   function ensure() {
     if (node) return node;
-    const st = document.createElement('style');
-    st.textContent = CSS;
-    document.head.appendChild(st);
     node = document.createElement('div');
     node.id = 'mg';
     node.innerHTML =
@@ -541,14 +312,14 @@
     const defs = s('defs', {});
     const mask = s('mask', { id: 'mgCutMask', maskUnits: 'userSpaceOnUse',
       x: 0, y: 0, width: W, height: H });
-    mask.appendChild(s('rect', { x: 0, y: 0, width: W, height: H, fill: '#fff' }));
+    mask.appendChild(s('rect', { x: 0, y: 0, width: W, height: H, fill: SKPal.n000 }));
     const cuts = s('g', { 'class': 'plate-cuts' });
     mask.appendChild(cuts);
     defs.appendChild(mask);
     const grad = s('radialGradient', { id: 'mgCutGrad' });
-    grad.appendChild(s('stop', { offset: '0%', 'stop-color': '#000' }));
-    grad.appendChild(s('stop', { offset: '52%', 'stop-color': '#000' }));
-    grad.appendChild(s('stop', { offset: '100%', 'stop-color': '#fff' }));
+    grad.appendChild(s('stop', { offset: '0%', 'stop-color': SKPal.n1000 }));
+    grad.appendChild(s('stop', { offset: '52%', 'stop-color': SKPal.n1000 }));
+    grad.appendChild(s('stop', { offset: '100%', 'stop-color': SKPal.n000 }));
     defs.appendChild(grad);
     /* 图只挂一份，底层虚化副本用 <use> 引用；href 是相对 index.html 的路径 */
     const img = s('image', { id: 'mgPlateSrc', href: plate.image,
@@ -595,7 +366,7 @@
           embers.appendChild(s('circle', { cx: x, cy: y, r: ER + 1.4,
             fill: 'none', stroke: w.color, 'stroke-width': held ? 2.2 : 1.5 }));
           embers.appendChild(s('circle', { cx: x, cy: y, r: held ? 2.9 : 2.1,
-            fill: held ? '#FFF1CE' : '#F0C674' }));
+            fill: held ? SKPal.sandBright : SKPal.sandBright }));
           const hit = s('circle', { cx: x, cy: y, r: HIT, fill: 'transparent',
             'class': 'ember-hit', 'data-i': i, 'data-k': k });
           hit.addEventListener('click', function (e) {
@@ -612,7 +383,7 @@
       const rect = cuts.children[i];
       if (rect) rect.style.transform = 'rotate(' + w.cut.angle + 'deg) scaleX(0)';
       /* 电流脉冲只是特效，沿标注路径跑一趟，不是新画的一根线 */
-      const pulse = s('path', { d: w.path, fill: 'none', stroke: '#BFF7E6',
+      const pulse = s('path', { d: w.path, fill: 'none', stroke: SKPal.greenBright,
         'stroke-width': 2.2, 'stroke-linecap': 'round' });
       pulse.style.strokeDasharray = '26 480';
       pulses.appendChild(pulse);
@@ -726,7 +497,7 @@
           ' C' + (X.right - bb.left + 40) + ' ' + (X.top - bb.top + X.height / 2) + ',' +
           (Y.left - bb.left - 40) + ' ' + (Y.top - bb.top + Y.height / 2) + ',' +
           (Y.left - bb.left) + ' ' + (Y.top - bb.top + Y.height / 2));
-        p.setAttribute('stroke', '#F0C674');
+        p.setAttribute('stroke', SKPal.sandBright);
         p.setAttribute('fill', 'none');
         p.setAttribute('stroke-width', '2');
         svg.appendChild(p);
@@ -983,7 +754,7 @@
       }
 
       fill.style.height = pct.toFixed(1) + '%';
-      fill.style.background = inB ? '#5ADCA0' : '#F0C674';
+      fill.style.background = inB ? SKPal.greenBright : SKPal.sandBright;
       const frame = Math.min(31, Math.floor(charge * 31.99));
       const col = frame % 8, rowIdx = Math.floor(frame / 8);
       sheet.style.backgroundPosition = (col / 7 * 100).toFixed(3) + '% ' + (rowIdx / 3 * 100).toFixed(3) + '%';
@@ -999,12 +770,10 @@
     const band = cfg('band', null);
     const dwellNeed = cfg('dwell', 0);
     const sheetUrl = cfg('sheet', 'assets/minigame/cargo-seal-anim-sheet.webp');
-    const accent = cfg('color', '#73A7FF');
+    const accent = cfg('color', SKPal.n200);
 
     const row = el('div', 'row lever');
     const stage = el('div', 'lever-stage');
-    stage.style.width = 'min(420px, 78vw)';
-    stage.style.height = 'min(360px, 52vh)';
     const sheet = el('div', 'lever-sheet');
     sheet.style.backgroundImage = 'url("' + sheetUrl + '")';
     sheet.style.display = 'block';
@@ -1012,8 +781,7 @@
     stage.appendChild(sheet);
     stage.appendChild(arc);
 
-    const overlay = el('div', null);
-    overlay.style.cssText = 'position:absolute;inset:12px 14px;display:flex;gap:10px;align-items:stretch;justify-content:space-between;z-index:3;';
+    const overlay = el('div', 'mlev-overlay');
     stage.appendChild(overlay);
     row.appendChild(stage);
     bd.appendChild(row);
@@ -1027,26 +795,22 @@
         v: dir === 'down' ? 0.92 : 0.08, // 1=top, 0=bottom
         done: false, dragging: false, dwellT: 0
       };
-      const col = el('div', null);
-      col.style.cssText = 'flex:1;position:relative;border-radius:10px;background:rgba(10,14,22,0.52);border:1px solid rgba(220,235,250,0.2);touch-action:none;cursor:grab;';
-      const lbl = el('div', null, (i + 1) + (dir === 'down' ? ' ▼' : ' ▲'));
-      lbl.style.cssText = 'position:absolute;top:6px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:' + accent + ';pointer-events:none;text-shadow:0 1px 3px #000;';
+      const col = el('div', 'mlev-col');
+      const lbl = el('div', 'mlev-lbl', (i + 1) + (dir === 'down' ? ' ▼' : ' ▲'));
       col.appendChild(lbl);
 
-      const rail = el('div', null);
-      rail.style.cssText = 'position:absolute;left:50%;top:28px;bottom:14px;width:8px;margin-left:-4px;border-radius:4px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.16);pointer-events:none;';
+      const rail = el('div', 'mlev-rail');
       col.appendChild(rail);
 
       if (band) {
-        const bEl = el('div', null);
-        bEl.style.cssText = 'position:absolute;left:18%;right:18%;bottom:' + band[0] + '%;height:' + (band[1] - band[0]) + '%;border-radius:5px;background:rgba(90,220,160,0.22);border:1.5px dashed #5ADCA0;pointer-events:none;';
+        const bEl = el('div', 'mlev-band');
+        bEl.style.bottom = band[0] + '%';
+        bEl.style.height = (band[1] - band[0]) + '%';
         rail.appendChild(bEl);
       }
 
-      const handle = el('div', null);
-      handle.style.cssText = 'position:absolute;left:10%;right:10%;height:30px;border-radius:8px;background:#253040;border:2px solid ' + accent + ';box-shadow:0 3px 10px rgba(0,0,0,0.55);pointer-events:none;display:flex;align-items:center;justify-content:center;';
-      const bar = el('div', null);
-      bar.style.cssText = 'width:58%;height:4px;border-radius:2px;background:' + accent + ';';
+      const handle = el('div', 'mlev-handle');
+      const bar = el('div', 'mlev-bar');
       handle.appendChild(bar);
       col.appendChild(handle);
       overlay.appendChild(col);
@@ -1059,11 +823,11 @@
         const topPx = 28 + (1 - st.v) * hAvail;
         handle.style.top = topPx.toFixed(1) + 'px';
         if (st.done) {
-          handle.style.borderColor = '#5ADCA0';
-          bar.style.background = '#5ADCA0';
-          col.style.borderColor = 'rgba(90,220,160,0.65)';
+          col.classList.add('done');
+          handle.classList.add('done');
+          bar.classList.add('done');
+          lbl.classList.add('done');
           lbl.textContent = (i + 1) + ' ✓';
-          lbl.style.color = '#5ADCA0';
         }
       }
       st.render = renderSt;
@@ -1121,7 +885,7 @@
           const pct = st.v * 100;
           if (pct >= band[0] && pct <= band[1]) {
             st.dwellT += dt;
-            st.handle.style.borderColor = '#5ADCA0';
+            st.handle.style.borderColor = SKPal.greenBright;
             if (st.dwellT >= dwellNeed) {
               st.done = true; st.dragging = false; done++;
               stage.classList.add('fire');
@@ -1176,7 +940,7 @@
         FALLBACK[tier] || FALLBACK.normal),
       t0: performance.now(), onDone: opts.onDone, onCancel: opts.onCancel
     };
-    node.style.setProperty('--mg-accent', (task && task.color) || '#F0C674');
+    node.style.setProperty('--mg-accent', (task && task.color) || SKPal.sandBright);
     node.querySelector('#mg-t').textContent = opts.title || '任务';
     node.querySelector('#mg-f').textContent = kind === 'plate' ? '直接操作图面部件 · Esc 中断' : 'Esc 或点击右侧按钮可中断';
     node.querySelector('#mg-s').textContent = '—';

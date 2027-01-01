@@ -92,7 +92,6 @@
   const bodyPos=SKBody.bodyPos, bodyHasLoot=SKBody.bodyHasLoot, lootBody=SKBody.lootBody,
         bodyItemsText=SKBody.bodyItemsText, lootText=SKBody.lootText;
 
-  const CSS = global.SKUITemplates.CSS;
   const HTML = global.SKUITemplates.HTML;
 
   let MAP = (global.SKMaps && typeof global.SKMaps.current === 'function' && global.SKMaps.current()) || global.SKMapData;
@@ -189,12 +188,7 @@
     } : null;
     var pk=document.getElementById('pick'); if(pk) pk.style.display='none';
     booted = true;
-    if (!document.getElementById('v3-style')) {
-      const st = document.createElement('style');
-      st.id = 'v3-style';
-      st.textContent = CSS + '\n#v3-root{position:fixed;inset:0;z-index:9999;background:#080A0F}';
-      document.head.appendChild(st);
-    }
+    /* 局内界面样式已外置至 css/screens/templates.css（index.html 统一加载），不再注入样式表节点 */
     const root = document.createElement('div');
     root.id = 'v3-root';
     root.innerHTML = HTML;
@@ -1300,7 +1294,7 @@
       const heal=B.zombieEvo3HealOnHit!=null?B.zombieEvo3HealOnHit:100;
       const healGain=Math.max(0,Math.min(mx,cur+heal)-cur);
       killer._brawlHp=Math.min(mx,cur+heal);
-      if(healGain>0)pushDmgPopup(killer,'+'+healGain,{color:'#86EFAC',dur:0.85});
+      if(healGain>0)pushDmgPopup(killer,'+'+healGain,{color:SKPal.greenBright,dur:0.85});
       if(!G.simMode&&killer===G.me)toast('三档嗜血：命中回复 +'+healGain+'（'+Math.round(killer._brawlHp)+'/'+mx+'）');
     }
     function pushDmgPopup(target,textOrDmg,opts){
@@ -1317,7 +1311,7 @@
         vx:(Math.random()-0.5)*0.55,
         vy:-1.65,
         text:txt,
-        color:opts.color||(opts.crit?'#FDE047':(opts.shield?'#D4A862':'#FF7B72')),
+        color:opts.color||(opts.crit?SKPal.sand:(opts.shield?SKPal.sand:SKPal.redBright)),
         scale:opts.crit?1.22:1.0,
         crit:!!opts.crit,
         isMe:target===G.me,
@@ -1334,7 +1328,7 @@
       var gain=Math.round(Number(amt)||0);
       if(gain<=0)return;
       opts=opts||{};
-      var color=opts.color||'#86EFAC';
+      var color=opts.color||SKPal.greenBright;
       var dur=opts.dur||0.78;
       if(opts.instant){ pushDmgPopup(target,'+'+gain,{color:color,dur:dur}); return; }
       var win=opts.winSec!=null?opts.winSec:0.45;
@@ -1349,7 +1343,7 @@
     }
     function flushHealPopup(target){
       if(!G||G.simMode||SIM_RUN||!target)return;
-      if(target._healPopAcc>0){ pushDmgPopup(target,'+'+Math.round(target._healPopAcc),{color:'#86EFAC',dur:0.78}); }
+      if(target._healPopAcc>0){ pushDmgPopup(target,'+'+Math.round(target._healPopAcc),{color:SKPal.greenBright,dur:0.78}); }
       target._healPopAcc=0; target._healPopAt=null;
     }
     function markDownedVisual(victim,ang,knockDistOpt,knockDurOpt){
@@ -1371,7 +1365,7 @@
       if(opts.shield){
         victim._hitFlashT=Math.max(victim._hitFlashT||0,0.10);
         applyKnockback(victim,a,opts.knockDist!=null?opts.knockDist:0.18,opts.knockDur||0.11);
-        pushDmgPopup(victim,opts.text||'护盾抵挡',{shield:true,color:'#D4A862'});
+        pushDmgPopup(victim,opts.text||'护盾抵挡',{shield:true,color:SKPal.sand});
         if(!G.simMode&&!SIM_RUN&&playerAudibleAt(victim.x,victim.y,audR)&&SND.hit){
           SND.hit(SND.volAt(victim.x,victim.y,0.72),true);
         }
@@ -2610,10 +2604,6 @@
       /* 固定左上角紧凑条：避开顶部居中比分条与右下角状态栏；
          z-index 高于 #v3-root(9999)，低于回放(10005)与设置(10010)。 */
       const d=document.createElement('div'); d.id='fps-hud';
-      d.style.cssText='position:fixed;left:10px;top:8px;right:auto;bottom:auto;z-index:10004;pointer-events:none;'+
-        'font:600 11px/1.25 ui-monospace,Consolas,monospace;letter-spacing:.2px;color:#E5E7EB;'+
-        'background:rgba(14,18,23,.72);border:1px solid rgba(90,102,117,.55);border-radius:3px;'+
-        'padding:3px 8px;white-space:nowrap;text-shadow:0 1px 2px #000';
       (document.body||document.documentElement).appendChild(d);
       return (FPS.el=d);
     }
@@ -2664,8 +2654,8 @@
         lowFps=1000/Math.max(0.1,FPS.worst);
       }
       if(lowFps>fps)lowFps=fps;
-      const col=fps>=55?'#7FE3A1':(fps>=35?'#F0C674':'#FF6B5E');
-      const lowCol=lowFps>=55?'#7FE3A1':(lowFps>=35?'#F0C674':'#FF6B5E');
+      const col=fps>=55?SKPal.greenBright:(fps>=35?SKPal.sandBright:SKPal.red);
+      const lowCol=lowFps>=55?SKPal.greenBright:(lowFps>=35?SKPal.sandBright:SKPal.red);
       e.innerHTML='<span style="color:'+col+'">'+fps.toFixed(0)+'</span> FPS · <span style="color:'+lowCol+'">LOW '+lowFps.toFixed(0)+'</span>';
       FPS.w0=ts;FPS.n=0;FPS.paint=0;FPS.worst=0;FPS.lost=0;
     }
@@ -2874,7 +2864,7 @@
         if(!as||as===victim)continue;
         if(!G.ffaMode&&!!as.alien===!!victim.alien)continue;
         addStat(as,aPts,'a',1);
-        if(!G.spectMode&&as===G.me)pushCombatFeedback('hit','助攻 '+victim.name+fmtPts(aPts),'#E0B66E');
+        if(!G.spectMode&&as===G.me)pushCombatFeedback('hit','助攻 '+victim.name+fmtPts(aPts),SKPal.sand);
         count++;
       }
       victim._assistLog=null;
@@ -3702,7 +3692,17 @@
           }
           const brwHpMax=v._brawlHpMax||(SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100;
           const brwKDmg=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeDmg)||100;
-          const brwRes=SKSanity.hpDamage(v._brawlHp==null?brwHpMax:v._brawlHp,brwKDmg,brwHpMax);
+          let brwKDmgEff=brwKDmg;
+          if((v._armorHp|0)>0&&global.SKWeaponEcon&&typeof SKWeaponEcon.absorbArmor==='function'){
+            const _armBK=SKWeaponEcon.absorbArmor(v,brwKDmgEff);
+            if(_armBK&&_armBK.absorbed>0){
+              brwKDmgEff=_armBK.remain;
+              triggerHitFeedback(v,vang,{shield:true,text:'护甲 -'+_armBK.absorbed,knockDist:0.08,knockDur:0.08});
+              if(!G.spectMode&&v===G.me)toast('护甲板吸收 -'+_armBK.absorbed+'（剩余护甲 '+(v._armorHp|0)+'）');
+              if(brwKDmgEff<=0)continue;
+            }
+          }
+          const brwRes=SKSanity.hpDamage(v._brawlHp==null?brwHpMax:v._brawlHp,brwKDmgEff,brwHpMax);
           v._brawlHp=brwRes.hp;
           if(!brwRes.dead){
             v._brawlInvulnT=1.0;
@@ -3737,7 +3737,7 @@
                 noteDmgAbsorbed(killer,v,_kmR.absorbed);
                 kDmgEff=Math.max(0,kDmgEff-_kmR.absorbed);
                 if(!G.spectMode&&killer===G.me){
-                  pushCombatFeedback('hit','护盾吸收 -'+_kmR.absorbed+'（博士护盾 '+Math.max(0,_kmR.hp|0)+'）','#6FE3F2');
+                  pushCombatFeedback('hit','护盾吸收 -'+_kmR.absorbed+'（博士护盾 '+Math.max(0,_kmR.hp|0)+'）',SKPal.n150);
                   toast('博士治疗护盾吸收 -'+_kmR.absorbed+'（剩余 '+Math.max(0,_kmR.hp|0)+'）');
                 }
                 if(kDmgEff<=0)continue;
@@ -3752,11 +3752,20 @@
                 noteDmgAbsorbed(killer,v,_ksR.absorbed);
                 kDmgEff=Math.max(0,_ksR.remain||0);
                 if(!G.spectMode&&killer===G.me){
-                  pushCombatFeedback('hit','跨档护盾吸收 -'+_ksR.absorbed+'（博士护盾 '+Math.ceil(_ksR.hp)+'）','#7DD3FC');
+                  pushCombatFeedback('hit','跨档护盾吸收 -'+_ksR.absorbed+'（博士护盾 '+Math.ceil(_ksR.hp)+'）',SKPal.n150);
                   toast('博士跨档护盾吸收 -'+_ksR.absorbed+'（剩余 '+Math.ceil(_ksR.hp)+'）');
                 }
                 if(kDmgEff<=0)continue;
               }
+            }
+          }
+          if(kDmgEff>0&&(v._armorHp|0)>0&&!v._isVip&&global.SKWeaponEcon&&typeof SKWeaponEcon.absorbArmor==='function'){
+            const _armK=SKWeaponEcon.absorbArmor(v,kDmgEff);
+            if(_armK&&_armK.absorbed>0){
+              kDmgEff=_armK.remain;
+              triggerHitFeedback(v,vang,{shield:true,text:'护甲 -'+_armK.absorbed,knockDist:0.08,knockDur:0.08});
+              if(!G.spectMode&&v===G.me)toast('护甲板吸收 -'+_armK.absorbed+'（剩余护甲 '+(v._armorHp|0)+'）');
+              if(kDmgEff<=0)continue;
             }
           }
           const hpMaxK=v._extHpMax||100;
@@ -3788,7 +3797,7 @@
             anyHit=true;
             triggerHitFeedback(v,vang,{dmg:kRes.dealt,knockDist:0.42,knockDur:0.16,muteSnd:true});
             if(!G.spectMode&&killer===G.me){
-              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+fmtHitPts(_ptsK),v._isVip?'#FB923C':'#FDE68A');
+              pushCombatFeedback('hit',(v._isVip?'重创博士 -':'斩伤 '+v.name+' -')+kRes.dealt+fmtHitPts(_ptsK),v._isVip?SKPal.sand:SKPal.sandBright);
               toast(v._isVip
                 ? ('重创博士 -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）')
                 : ('斩伤 '+v.name+' -'+kRes.dealt+' 血（剩余 '+v._extHp+'/'+hpMaxK+'）'));
@@ -4035,7 +4044,7 @@
           const stun=(G.brawlMode)?0:((SKSanity.STAND&&SKSanity.STAND.reviveStun!=null)?SKSanity.STAND.reviveStun:6);
           v.downed=false;v.downAt=0;v.killedBy=null;a.medkit=Math.max(0,(a.medkit|0)-1);
           v._extInvulnT=Math.max(v._extInvulnT||0,(SKSanity.RESPAWN_PROTECT_SEC!=null?SKSanity.RESPAWN_PROTECT_SEC:1.0));
-          if(G.brawlMode&&!v.alien){const _oldBhp=v._brawlHp==null?(v._brawlHpMax||100):v._brawlHp;v._brawlHp=v._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);v._brawlInvulnT=Math.max(v._brawlInvulnT||0,(SKSanity.RESPAWN_PROTECT_SEC!=null?SKSanity.RESPAWN_PROTECT_SEC:1.0));const _revGain=Math.max(0,Math.round(v._brawlHp-_oldBhp));if(_revGain>0&&!SIM_RUN)pushDmgPopup(v,'+'+_revGain,{color:'#86EFAC',dur:0.85});}
+          if(G.brawlMode&&!v.alien){const _oldBhp=v._brawlHp==null?(v._brawlHpMax||100):v._brawlHp;v._brawlHp=v._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);v._brawlInvulnT=Math.max(v._brawlInvulnT||0,(SKSanity.RESPAWN_PROTECT_SEC!=null?SKSanity.RESPAWN_PROTECT_SEC:1.0));const _revGain=Math.max(0,Math.round(v._brawlHp-_oldBhp));if(_revGain>0&&!SIM_RUN)pushDmgPopup(v,'+'+_revGain,{color:SKPal.greenBright,dur:0.85});}
           v.stunT=stun;v.path=null;v.moving=false;
           v.woundCause=null;v.downRoom=null;v.downX=null;v.downY=null;v.searched=false;
           G.fx.push({type:'heal',x:v.x,y:v.y,t:1.2,dur:1.2});
@@ -4361,10 +4370,10 @@
               :(G.extMode==='boss'?'小队'
                 :(a.alien?'内鬼':'人类'))));
         let campCol=G.bioMode
-          ?(a._bioMother?'#FF5E57':(a._bioWasHero?'#F0C674':(a.alien?'#FF8A7A':'#9AA6B4')))
-          :((G.extMode==='control'||G.extMode==='demolition')?(a.alien?'#FF6B61':'#5AA9FF')
-            :(G.extMode==='escort'?(a._isVip?'#FBBF24':(a.alien?'#FF6B61':'#5AA9FF'))
-              :(a.alien?'#FF8A7A':'#9AA6B4')));
+          ?(a._bioMother?SKPal.red:(a._bioWasHero?SKPal.sandBright:(a.alien?SKPal.redBright:SKPal.n250)))
+          :((G.extMode==='control'||G.extMode==='demolition')?(a.alien?SKPal.red:SKPal.n250)
+            :(G.extMode==='escort'?(a._isVip?SKPal.sand:(a.alien?SKPal.red:SKPal.n250))
+              :(a.alien?SKPal.redBright:SKPal.n250)));
         const extras=[];
         if(_miScore&&_miScore.scoreMeta){
           const _sm=_miScore.scoreMeta(_extCtx(),a);
@@ -4486,7 +4495,7 @@
         tr.innerHTML='<td class="col-rank">'+(idx+1)+'</td>'+
           '<td class="col-name">'+_escHtml(tagName(a))+bHtml+'</td>'+
           '<td style="color:'+m.campCol+';white-space:nowrap">'+_escHtml(m.camp)+'</td>'+
-          '<td style="color:'+(a.alive&&!a.downed?'#86EFAC':'#94A3B8')+';white-space:nowrap">'+fateOf(a)+'</td>'+
+          '<td style="color:'+(a.alive&&!a.downed?SKPal.greenBright:SKPal.n250)+';white-space:nowrap">'+fateOf(a)+'</td>'+
           '<td class="col-c">'+(st.k|0)+'/'+(st.d|0)+'/'+(st.a|0)+'</td>'+
           '<td class="col-r">'+(st.dmg|0)+'</td>'+
           '<td class="col-extra">'+_escHtml(m.extras.join(' · ')||'—')+'</td>'+
@@ -4583,7 +4592,7 @@
       const mvpIt=(mvpAgent&&list.find(it=>it.a===mvpAgent))||list[0];
       if(mvpIt){
         const a=mvpIt.a, st=mvpIt.st, m=metaOf(mvpIt,list.indexOf(mvpIt));
-        const avaCol=a.color||m.campCol||'#E0B66E';
+        const avaCol=a.color||m.campCol||SKPal.sand;
         const numTxt=(a.i!=null)?('#'+(a.i+1)):'M';
         const extraTxt=m.extras.length?(' · '+m.extras.join(' / ')):'';
         mvpEl.innerHTML='<div class="end-mvp-ava" style="background:'+_escHtml(avaCol)+'">'+_escHtml(numTxt)+'</div>'+
@@ -4661,7 +4670,7 @@
         }
         keyItems.push({tStr,tag,cls,txt,ev});
       }
-      const shown=keyItems.slice(-40);
+      const shown=keyItems.slice(-8); /* V4.7：全屏结算单页展示最近 8 条关键事件，消除内部滚动框 */
       if(!shown.length){
         tlEl.innerHTML='<div class="end-tl-empty">本局暂无关键事件记录</div>';
       }else{
@@ -5138,48 +5147,51 @@
         }
         return {ok:false,reason:'unknown'};
       }
-      if(kind==='ammo'){
+      if(kind==='ammo'||kind==='magpack'){
         const res=SKWeaponEcon.buyAmmo(G,me);
         if(res.ok){
           SND.ammo();
-          toast('兑换成功：步枪子弹 +'+res.gained+'（余 '+res.credits+' 积分）');
+          toast('兑换成功：双弹匣 +'+res.gained+' 发备弹（余 '+res.credits+' 积分）');
         }else if(res.reason==='no_credits'){
           SND.click();
-          toast('积分不足：兑换子弹需 50 积分（当前 '+res.credits+'）');
+          toast('积分不足：两个弹匣需 100 积分（当前 '+res.credits+'）');
         }else if(res.reason==='full'){
           SND.click();
           toast('步枪弹药已满，无需兑换');
         }
         return res;
       }
-      /* V4.4+ 背包制道具槽：X = 当前背包伤害道具（lethal：手雷/燃烧瓶/绊雷），C = 当前战术道具（tactical：烟雾弹/凝墙） */
-      if(kind==='lethal'||kind==='tactical'){
-        const res=SKWeaponEcon.buyThrowable(G,me,kind);
-        const nm=(SKWeaponEcon.THROW_NAMES&&SKWeaponEcon.THROW_NAMES[res.type])||kind;
+      /* V4.8 商品②：道具补齐（伤害道具 +1 与战术道具 +1，各上限 2，100 积分） */
+      if(kind==='lethal'||kind==='tactical'||kind==='supplies'||kind==='supply'){
+        const res=(typeof SKWeaponEcon.buySupplies==='function')?SKWeaponEcon.buySupplies(G,me):{ok:false,reason:'unsupported'};
         if(res.ok){
           SND.interact();
-          toast('兑换成功：'+nm+' +1（余 '+res.credits+' 积分）');
+          const _tn=(id)=>(SKWeaponEcon.THROW_NAMES&&SKWeaponEcon.THROW_NAMES[id])||'道具';
+          const bits=[];
+          if(res.lethalAdded>0)bits.push(_tn(res.lethal)+' +1');
+          if(res.tacticalAdded>0)bits.push(_tn(res.tactical)+' +1');
+          toast('道具补齐：'+(bits.length?bits.join(' · '):'已满')+'（余 '+res.credits+' 积分）');
         }else if(res.reason==='no_credits'){
-          SND.click();toast('积分不足：兑换'+nm+'需 50 积分（当前 '+res.credits+'）');
+          SND.click();toast('积分不足：道具补齐需 100 积分（当前 '+res.credits+'）');
         }else if(res.reason==='full'){
-          SND.click();toast(nm+'已达携带上限（2 个）');
+          SND.click();toast('伤害道具与战术道具都已满（各 2 件）');
         }else if(res.reason==='pending'){
-          SND.click();toast(nm+'局内暂未开放，无法兑换');
+          SND.click();toast('该道具局内暂未开放，无法补齐');
         }
         return res;
       }
-      if(kind==='grenade'||kind==='molotov'||kind==='smoke'){
-        const res=SKWeaponEcon.buyThrowable(G,me,kind);
-        const nm=(SKWeaponEcon.THROW_NAMES&&SKWeaponEcon.THROW_NAMES[kind])||kind;
+      /* V4.8 商品③：护甲板（+15 不可回复额外护盾，最多 2 层，100 积分） */
+      if(kind==='armor'||kind==='plate'){
+        const res=(typeof SKWeaponEcon.buyArmor==='function')?SKWeaponEcon.buyArmor(G,me):{ok:false,reason:'unsupported'};
         if(res.ok){
           SND.interact();
-          toast('兑换成功：'+nm+' +1（余 '+res.credits+' 积分）');
+          toast('护甲板 +1：额外护盾 +'+res.added+'（护甲 '+res.armorHp+' · '+res.plates+'/2 层 · 余 '+res.credits+' 积分）');
         }else if(res.reason==='no_credits'){
-          SND.click();
-          toast('积分不足：兑换'+nm+'需 50 积分（当前 '+res.credits+'）');
+          SND.click();toast('积分不足：护甲板需 100 积分（当前 '+res.credits+'）');
         }else if(res.reason==='full'){
-          SND.click();
-          toast(nm+'已达携带上限（2 个）');
+          SND.click();toast('护甲板已达上限（2 层 / 30 护盾）');
+        }else if(res.reason==='mode_unsupported'){
+          SND.click();toast('当前模式不适用护甲板');
         }
         return res;
       }
@@ -5287,6 +5299,23 @@
         if(k==='m'){SND.setOn(!SND.isOn());toast(SND.isOn()?'音效：开':'音效：关');}
         return;
       }
+      /* V4.7 全屏战备背包（B）：打开时接管全部对局按键；关闭时按 B 进入 */
+      if(global.SKBackpackOverlay){
+        if(SKBackpackOverlay.isOpen()){
+          if(k==='escape'||k==='b'){e.preventDefault();SKBackpackOverlay.close();return;}
+          if(k==='enter'&&!e.repeat){e.preventDefault();SKBackpackOverlay.confirm();return;}
+          if(!e.repeat&&/^[1-5]$/.test(k)){e.preventDefault();SKBackpackOverlay.dynamicSwitch(+k-1);return;}
+          e.preventDefault();
+          return;
+        }
+        if(k==='b'&&!e.repeat&&SKBackpackOverlay.canUse(G)&&!G.paused&&!G.over&&!G.meet&&!G.inspect&&!G.wheel&&!G.sabPick&&!G.pipePick&&!G.camView&&!G.tabBoard){
+          e.preventDefault();
+          clearWasd();
+          if(G.me){G.me._ads=false;G._adsHeld=false;}
+          SKBackpackOverlay.open(G);
+          return;
+        }
+      }
       if(k==='f2'){e.preventDefault();toggleDev();return;}
       if(k==='f8'){e.preventDefault();fpsToggle();return;}
       /* V4.2 碰撞线框审查：Alt+C 开关（默认关闭，不占 F8 帧率键） */
@@ -5357,12 +5386,11 @@
           if(_miP&&_miP.onSlotKey){e.preventDefault();_miP.onSlotKey(_extCtx(),G.me,+k);}
           return;
         }
-        /* 爆破模式 6s 买枪准备期：冻结移动与开火，但允许按 Z/X/C/V 正常兑换弹药与投掷物 */
+        /* 爆破模式 6s 买枪准备期：冻结移动与开火，但允许按 Z/X/C 正常兑换（V4.8 三件套：弹匣 / 道具补齐 / 护甲板） */
         if(G.extMode==='demolition'&&!e.repeat&&global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){
           if(k==='z'){e.preventDefault();quickBuyWeaponEcon('ammo');return;}
-          if(k==='x'){e.preventDefault();quickBuyWeaponEcon('lethal');return;}
-          if(k==='c'){e.preventDefault();quickBuyWeaponEcon('tactical');return;}
-          if(k==='v'){e.preventDefault();quickBuyWeaponEcon('tactical');return;}
+          if(k==='x'){e.preventDefault();quickBuyWeaponEcon('supplies');return;}
+          if(k==='c'){e.preventDefault();quickBuyWeaponEcon('armor');return;}
         }
         return;
       }
@@ -5379,7 +5407,7 @@
               toast(_rSpec.infiniteReserve?'超级步枪弹匣已满':'步枪弹匣已满');
             }else if(!_rSpec.infiniteReserve&&(G.me._rifleReserve|0)<=0){
               const _shopOn=!!(global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled&&SKWeaponEcon.isShopEnabled(G));
-              toast(_shopOn?'没有步枪备弹 · 按 Z 消耗 50 积分兑换':'步枪备弹已空，可按 2 切换手枪');
+              toast(_shopOn?'没有步枪备弹 · 按 Z 花 100 积分买两个弹匣':'步枪备弹已空，可按 2 切换手枪');
             }
           }
           return;
@@ -5429,14 +5457,14 @@
       }
       /* V4.4+ 取消道具投掷：蓄力中按 V 立即中止（未蓄力时 V 不再购买烟雾弹，非生化仅保留 C 买当前战术道具） */
       if(k==='v'&&!e.repeat&&cancelPlayerNadeCharge('v')){e.preventDefault();return;}
-      /* 试点模式战局内一键快捷兑换：Z=+10发步枪弹 / X=当前伤害道具 / C=当前战术道具（各 50 积分）；人类英雄与护送模式禁用商店 */
+      /* V4.8 战局内积分商城三件套：Z=两个弹匣 / X=道具补齐（伤害+战术各 1）/ C=护甲板（各 100 积分，上限 2）；生化模式保持 补给包/伤害/血量/移速 */
       if(_isRifle&&SKWeaponEcon.isShopEnabled(G)&&!e.repeat&&!(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt)){
         if(G.bioMode&&G.me&&G.me.alien){
           if(k==='z'||k==='x'||k==='c'||k==='v'){e.preventDefault();toast('僵尸无法使用补给商城');return;}
         }
         if(k==='z'){e.preventDefault();quickBuyWeaponEcon('ammo');return;}
-        if(k==='x'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgDmg':'lethal');return;}
-        if(k==='c'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgHp':'tactical');return;}
+        if(k==='x'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgDmg':'supplies');return;}
+        if(k==='c'){e.preventDefault();quickBuyWeaponEcon(G.bioMode?'upgHp':'armor');return;}
         if(k==='v'){e.preventDefault();if(G.bioMode)quickBuyWeaponEcon('upgSpd');return;}
       }
       /* 2026-12-20 方案 A：双模式统一操作键，区别仅在移动方式（WASD 还是鼠标点击）。
@@ -5466,7 +5494,7 @@
           const _tt=(_slot&&_tm[_slot])||G.me._throwType||'grenade';
           const _bag=G.me._throwBag||{};
           if((_bag[_tt]|0)<=0){
-            toast('该投掷物已用完 · 按 Z 花 50 积分补给（补 20 发子弹并补满三栏）');
+            toast('该投掷物已用完 · 按 X 花 100 积分补齐伤害与战术道具各 1 件');
             return;
           }
           G.me._throwType=_tt;
@@ -5577,17 +5605,17 @@
       const fd=HOT?null:nearDmg(me);
       if(fd&&(!ghost||!me.alien))out.push({id:'fix',x:fd.x,y:fd.y,short:'维修故障',
         pill:'['+kUse()+'] 维修故障 '+fd.label+' '+FIX_TIME+'s · 剩余 '+Math.max(0,Math.ceil(fd.left))+'s',
-        accent:'rgba(255,107,97,.8)',fg:'#FFB3AC',run:()=>startFix(me,fd)});
+        accent:'rgba(255,107,97,.8)',fg:SKPal.redBright,run:()=>startFix(me,fd)});
       if(!ghost){
         const pipe=DEMO?null:nearPipe(me);
         if(pipe&&(me.alien||DZ||HOT))out.push({id:'pipe',x:pipe.x,y:pipe.y,short:'钻管道',
-          pill:'['+kUse()+'] 地道 · 选择出口',accent:'rgba(168,150,255,.75)',fg:'#D6CCFF',
+          pill:'['+kUse()+'] 地道 · 选择出口',accent:'rgba(168,150,255,.75)',fg:SKPal.n100,
           run:()=>openPipePick(pipe)});
         if(nearRoundTable(me)&&(DZ||me.qualPending>0)&&!HOT){
           const q=roundTableClaimSpot();
           out.push({id:'req',x:q.x,y:q.y,short:'领物资申请单',
             pill:'['+kUse()+'] 领取物资申请单 · 待领 '+me.qualPending,
-            accent:'rgba(240,198,116,.8)',fg:'#FFE8B0',run:()=>startClaim(me)});
+            accent:'rgba(237,187,99,.8)',fg:SKPal.sandBright,run:()=>startClaim(me)});
         }
         const sp=HOT?null:nearSupply(me);
         if(sp){
@@ -5595,8 +5623,8 @@
           out.push({id:'supply-'+sp.item,x:sp.x,y:sp.y,
             short:sp.item==='ammo'?'领子弹':'领医疗包',
             pill:'['+kUse()+'] '+sp.label+(cd>0?' · 冷却中 '+Math.ceil(cd)+'s':(me.qual>0?' · 消耗 1 张申请单':' · 需要物资申请单')),
-            accent:sp.item==='ammo'?'rgba(212,168,98,.8)':'rgba(143,168,107,.78)',
-            fg:sp.item==='ammo'?'#FFE0A3':'#D4E0B8',run:()=>startSupply(me,sp)});
+            accent:sp.item==='ammo'?'rgba(237,187,99,.8)':'rgba(143,168,107,.78)',
+            fg:sp.item==='ammo'?SKPal.sandBright:SKPal.greenBright,run:()=>startSupply(me,sp)});
         }
         const br=HOT?null:M.facility.find(f=>f.kind==='breaker'&&Math.hypot(f.x-me.x,f.y-me.y)<BREAKER_USE_R);
         if(br){
@@ -5604,13 +5632,13 @@
           out.push({id:'breaker',x:br.x,y:br.y,
             short:G.lightState===2?'合闸':'拉闸',
             pill:'['+kUse()+'] '+(G.lightState===2?'合闸':'拉闸')+' '+bd+'s · '+(G.lightState===2?'当前断电':'当前照明'),
-            accent:'rgba(212,168,98,.78)',fg:'#E0B66E',
+            accent:'rgba(237,187,99,.78)',fg:SKPal.sand,
             run:()=>{me.path=null;me.moving=false;me.doing=bd;me._dur=bd;me._doing='breaker';SND.interact();toast((G.lightState===2?'合闸 ':'拉闸 ')+bd+'s');}});
         }
         const mon=HOT?null:nearMonitor(me);
         if(mon)out.push({id:'cams',x:mon.x,y:mon.y,short:'全船监控',
           pill:'['+kUse()+'] 全船监控'+(G.lightState===2?'（信号中断）':''),
-          accent:'rgba(184,139,74,.78)',fg:'#E5E7EB',run:()=>openCams()});
+          accent:'rgba(143,134,118,.78)',fg:SKPal.n100,run:()=>openCams()});
       }
       /* 尸体操作收口：查验 / 搜尸取物资 / 收尸 / 报告 / 施救都能从 E 轮盘做（热点模式不走这套，改由 ext 钩子给"搜刮弹药"）；
          非推理 / 非人鬼大战（生化 + 全部扩展模式）由 canInteractCorpse 统一拦截，尸体上不挂任何交互项 */
@@ -5622,23 +5650,23 @@
           const sr=(SKSanity.REACH&&SKSanity.REACH.search)||1.3;
           if(nb.draggedBy==null&&!nb.alive&&!nb.searched&&Math.hypot(bp[0]-me.x,bp[1]-me.y)<=sr)out.push({id:'search',x:bp[0],y:bp[1],
             short:'搜尸（取证）',pill:'['+kSrc()+'] 搜尸 · 取得伤口与时间线',
-            accent:'rgba(212,168,98,.82)',fg:'#E5E7EB',run:()=>searchBody()});
+            accent:'rgba(237,187,99,.82)',fg:SKPal.n100,run:()=>searchBody()});
           if(nb.draggedBy==null&&nb.alive&&!nb.searched&&Math.hypot(bp[0]-me.x,bp[1]-me.y)<=sr)out.push({id:'search',x:bp[0],y:bp[1],
             short:'查看伤情',pill:'['+kSrc()+'] 检查伤情 · 取得伤口与时间线',
-            accent:'rgba(212,168,98,.82)',fg:'#E5E7EB',run:()=>searchBody()});
+            accent:'rgba(237,187,99,.82)',fg:SKPal.n100,run:()=>searchBody()});
           if(nb.searched)out.push({id:'inspect',x:bp[0],y:bp[1],short:'查看记录',
             pill:'['+kSrc()+'] 查看'+(nb.alive?'伤情':'尸检')+'记录',
-            accent:'rgba(143,166,192,.7)',fg:'#C9D1DB',run:()=>openBodyCard(nb)});
+            accent:'rgba(143,166,192,.7)',fg:SKPal.n150,run:()=>openBodyCard(nb)});
           if(G.drag===nb.i)out.push({id:'drop',x:bp[0],y:bp[1],short:'放下尸体',
-            pill:'['+kDrg()+'] 放下尸体',accent:'rgba(240,198,116,.8)',fg:'#FFE8B0',run:()=>releaseDrag()});
+            pill:'['+kDrg()+'] 放下尸体',accent:'rgba(237,187,99,.8)',fg:SKPal.sandBright,run:()=>releaseDrag()});
           else if(nb.draggedBy==null)out.push({id:'drag',x:bp[0],y:bp[1],short:'收尸（拖走）',
-            pill:'['+kDrg()+'] 收尸 · 扛起后移动变慢',accent:'rgba(240,198,116,.8)',fg:'#FFE8B0',
+            pill:'['+kDrg()+'] 收尸 · 扛起后移动变慢',accent:'rgba(237,187,99,.8)',fg:SKPal.sandBright,
             run:()=>toggleDrag()});
           if(!bodyReported(nb))out.push({id:'report',x:bp[0],y:bp[1],short:'报告尸体',
-            pill:'[R] 报告尸体 · 立即开会',accent:'rgba(255,107,97,.75)',fg:'#FFB3AC',
+            pill:'[R] 报告尸体 · 立即开会',accent:'rgba(255,107,97,.75)',fg:SKPal.redBright,
             run:()=>tryReport()});
           if(nb.alive&&nb.downed&&me.medkit>0)out.push({id:'revive',x:bp[0],y:bp[1],short:'施救',
-            pill:'[F] 施救 '+SKSanity.STAND.revive+'s · 消耗医疗包',accent:'rgba(143,168,107,.82)',fg:'#D4E0B8',
+            pill:'[F] 施救 '+SKSanity.STAND.revive+'s · 消耗医疗包',accent:'rgba(143,168,107,.82)',fg:SKPal.greenBright,
             run:()=>rescue()});
         }
       }
@@ -5651,7 +5679,7 @@
           pill:isOut?('['+kUse()+'] '+p.label+' · 断电中，无法维修')
                   :('['+kUse()+'] 维修 '+p.label+'  '+p.dur+'s'),
           accent:isOut?'rgba(120,120,120,.7)':'rgba(255,205,60,.7)',
-          fg:isOut?'#8A8A8A':'#F0C674',
+          fg:isOut?SKPal.n300:SKPal.sandBright,
           run:()=>{ if(isOut){ if(me===G.me&&!G.spectMode)toast('该舱室断电：小游戏无法启动'); return; }
             startTask(me,p,ghost); }});
       }
@@ -5845,7 +5873,17 @@
       }
       const brwHpMax=v._brawlHpMax||((SKSanity.BRAWL&&SKSanity.BRAWL.hpBase)||100);
       const brwTDmg=(SKSanity.BRAWL&&SKSanity.BRAWL.knifeDmg)||100;
-      const tRes=SKSanity.hpDamage(v._brawlHp==null?brwHpMax:v._brawlHp,brwTDmg,brwHpMax);
+      let brwTDmgEff=brwTDmg;
+      if((v._armorHp|0)>0&&global.SKWeaponEcon&&typeof SKWeaponEcon.absorbArmor==='function'){
+        const _armTK=SKWeaponEcon.absorbArmor(v,brwTDmgEff);
+        if(_armTK&&_armTK.absorbed>0){
+          brwTDmgEff=_armTK.remain;
+          triggerHitFeedback(v,vang,{shield:true,text:'护甲 -'+_armTK.absorbed,knockDist:0.08,knockDur:0.08});
+          if(!G.spectMode&&v===G.me)toast('护甲板吸收 -'+_armTK.absorbed+'（剩余护甲 '+(v._armorHp|0)+'）');
+          if(brwTDmgEff<=0)return false;
+        }
+      }
+      const tRes=SKSanity.hpDamage(v._brawlHp==null?brwHpMax:v._brawlHp,brwTDmgEff,brwHpMax);
       v._brawlHp=tRes.hp;
       if(!tRes.dead){
         v._brawlInvulnT=1.0;
@@ -6216,6 +6254,11 @@
           _falloffBand=_fo.band;
         }
         if(_isHead)bDmg=Math.max(1,Math.round(bDmg*2.0));
+        /* V4.9 护送模式：博士对轻机枪（lmg）子弹有 25% 减伤（最终伤害 ×0.75，四舍五入最低 1；先于护盾吸收生效） */
+        if(tg._isVip&&G.extMode==='escort'&&bulletObj&&bulletObj.weaponId==='lmg'){
+          const _lmgMul=(exEscCfg.vipLmgDamageTakenMul!=null)?exEscCfg.vipLmgDamageTakenMul:0.75;
+          bDmg=Math.max(1,Math.round(bDmg*_lmgMul));
+        }
         /* 护送模式护盾优先级（2026-12-31）：200 治疗护盾优先于跨档护盾——两者同时存在时先打治疗护盾（破盾即停治），
            治疗护盾不在或已被打空后才轮到跨档护盾吸收，最后才扣本体血量 */
         if(tg._isVip&&G.extMode==='escort'){
@@ -6230,7 +6273,7 @@
                 G._hitMarkerT=0.20;
                 G._hitMarkerFalloff=(_falloffBand!=='full');
                 G._hitMarkerHead=false;
-                pushCombatFeedback('hit','护盾吸收 -'+_abs.absorbed+'（博士护盾 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）','#6FE3F2');
+                pushCombatFeedback('hit','护盾吸收 -'+_abs.absorbed+'（博士护盾 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）',SKPal.n150);
                 toast('博士治疗护盾吸收 -'+_abs.absorbed+'（剩余 '+Math.max(0,_abs.hp|0)+'/'+_shMax+'）');
               }
               return true;
@@ -6251,11 +6294,27 @@
                 G._hitMarkerFalloff=false;
                 G._hitMarkerHead=false;
                 const _tsMax=Math.round(tg._vipTierShieldMax||exEscCfg.vipTierCrossShieldHp||1000);
-                pushCombatFeedback('hit','跨档护盾吸收 -'+_tsR.absorbed+'（博士护盾 '+Math.ceil(_tsR.hp)+'/'+_tsMax+'）','#7DD3FC');
+                pushCombatFeedback('hit','跨档护盾吸收 -'+_tsR.absorbed+'（博士护盾 '+Math.ceil(_tsR.hp)+'/'+_tsMax+'）',SKPal.n150);
                 toast('博士跨档护盾吸收 -'+_tsR.absorbed+'（剩余 '+Math.ceil(_tsR.hp)+'/'+_tsMax+'）');
               }
               if(bDmg<=0)return true;
             }
+          }
+        }
+        /* V4.8 护甲板：不可回复额外护盾优先吸收，溢出伤害再结算本体血量 */
+        if((tg._armorHp|0)>0&&!tg._isVip&&global.SKWeaponEcon&&typeof SKWeaponEcon.absorbArmor==='function'){
+          const _armB=SKWeaponEcon.absorbArmor(tg,bDmg);
+          if(_armB&&_armB.absorbed>0){
+            bDmg=_armB.remain;
+            triggerHitFeedback(tg,tang,{shield:true,text:'护甲 -'+_armB.absorbed,knockDist:0.08,knockDur:0.08});
+            if(!G.spectMode&&shooter===G.me){
+              G._hitMarkerT=0.18;
+              pushCombatFeedback('hit','护甲吸收 -'+_armB.absorbed+'（剩余护甲 '+(tg._armorHp|0)+'）',SKPal.n250);
+              toast('命中护甲 -'+_armB.absorbed+'（剩余护甲 '+(tg._armorHp|0)+'）');
+            }else if(!G.spectMode&&tg===G.me){
+              toast('护甲板吸收 -'+_armB.absorbed+'（剩余护甲 '+(tg._armorHp|0)+'）');
+            }
+            if(bDmg<=0)return true;
           }
         }
         const hpMaxS=tg._extHpMax||100;
@@ -6297,11 +6356,11 @@
             SND.hit(SND.volAt(tg.x,tg.y,0.92),true);
           }
           triggerHitFeedback(tg,tang,_isHead
-            ? {text:'爆头 -'+sRes.dealt,crit:true,color:'#FACC15',knockDist:0.34,knockDur:0.15,muteSnd:true}
+            ? {text:'爆头 -'+sRes.dealt,crit:true,color:SKPal.sand,knockDist:0.34,knockDur:0.15,muteSnd:true}
             : {dmg:sRes.dealt,knockDist:0.28,knockDur:0.14});
           if(!G.spectMode&&tg===G.me)toast((_isHead?'被爆头 -':'被击中 -')+sRes.dealt+'！剩余血量 '+tg._extHp+'/'+hpMaxS);
           else if(!G.spectMode&&shooter===G.me){
-            pushCombatFeedback('hit',(_isHead?'爆头 ':'命中 ')+(tg._isVip?'博士':tg.name)+' -'+sRes.dealt+fmtHitPts(_ptsS),_isHead?'#FACC15':(tg._isVip?'#FB923C':'#FDE68A'));
+            pushCombatFeedback('hit',(_isHead?'爆头 ':'命中 ')+(tg._isVip?'博士':tg.name)+' -'+sRes.dealt+fmtHitPts(_ptsS),_isHead?SKPal.sand:(tg._isVip?SKPal.sand:SKPal.sandBright));
             toast((_isHead?'爆头击中 ':'击中 ')+(tg._isVip?'博士':tg.name)+'（-'+sRes.dealt+' 血 · 剩 '+tg._extHp+' 血）');
           }
           return true;
@@ -6338,11 +6397,11 @@
             SND.hit(SND.volAt(tg.x,tg.y,0.92),true);
           }
           triggerHitFeedback(tg,tang,_isHead
-            ? {text:'爆头 -'+bRes.dealt,crit:true,color:'#FACC15',knockDist:0.34,knockDur:0.15,muteSnd:true}
+            ? {text:'爆头 -'+bRes.dealt,crit:true,color:SKPal.sand,knockDist:0.34,knockDur:0.15,muteSnd:true}
             : {dmg:bRes.dealt,knockDist:0.28,knockDur:0.14});
           if(!G.spectMode&&tg===G.me)toast((_isHead?'被爆头 -':'被击中 -')+bRes.dealt+'！剩余血量 '+tg._brawlHp+'/'+bHpMax);
           else if(!G.spectMode&&shooter===G.me){
-            pushCombatFeedback('hit',(_isHead?'爆头 ':'命中 ')+tg.name+' -'+bRes.dealt+'（剩 '+tg._brawlHp+' 血）',_isHead?'#FACC15':undefined);
+            pushCombatFeedback('hit',(_isHead?'爆头 ':'命中 ')+tg.name+' -'+bRes.dealt+'（剩 '+tg._brawlHp+' 血）',_isHead?SKPal.sand:undefined);
             toast((_isHead?'爆头击中 ':'击中 ')+tg.name+'（剩 '+tg._brawlHp+' 血）');
           }
           return true;
@@ -6361,7 +6420,7 @@
           G._hitMarkerT=_isHead?0.32:0.24;
           G._hitMarkerHead=_isHead;
           G._killMarkerT=0.45;
-          pushCombatFeedback('kill',(_isHead?'爆头击倒 ':'击倒 ')+tg.name+fmtPts(_dPts+_kPts),_isHead?'#FACC15':undefined);
+          pushCombatFeedback('kill',(_isHead?'爆头击倒 ':'击倒 ')+tg.name+fmtPts(_dPts+_kPts),_isHead?SKPal.sand:undefined);
         }
       }
       if(G.bioMode&&tg.alien)_bioZombieEvoGain(tg,1);
@@ -6391,7 +6450,7 @@
           if(hRes.gained>0){
             shooter._brawlKillProg-=healKills;
             shooter._brawlHp=hRes.hp;
-            pushDmgPopup(shooter,'+'+hRes.gained,{color:'#86EFAC',dur:0.85});
+            pushDmgPopup(shooter,'+'+hRes.gained,{color:SKPal.greenBright,dur:0.85});
           }
         }
         if(!G.spectMode&&shooter===G.me&&!G.bioMode){
@@ -6597,7 +6656,7 @@
           const _absB=_escB.absorbMedShield(G,_mbDmg,{source:cause||'shot',attacker:attacker,onBot:true});
           if(_absB&&_absB.absorbed>0){
             const _bpM=botPos(kind);
-            if(_bpM)pushDmgPopup({x:_bpM.x,y:_bpM.y},'护盾 -'+_absB.absorbed,{color:'#6FE3F2',dur:0.8});
+            if(_bpM)pushDmgPopup({x:_bpM.x,y:_bpM.y},'护盾 -'+_absB.absorbed,{color:SKPal.n150,dur:0.8});
             if(_bpM)G.fx.push({type:'shield',x:_bpM.x,y:_bpM.y,t:0.55,dur:0.55});
             if(!G.spectMode&&attacker===G.me)toast('医疗无人机护盾吸收 -'+_absB.absorbed+'（护盾剩余 '+Math.max(0,_absB.hp|0)+'）');
             return true;
@@ -6744,6 +6803,7 @@
       if(G.over||G.meet||G.inspect)return;
       if(_ctrlPrepActive())return; /* 开局准备期不可开枪 */
       if(!me.alive||me.downed||me.detained)return;
+      me._respawnNoFire=false; /* V4.7：保护期内一旦开火即关闭立即换包窗口，后续切包只标记下次复活生效 */
       /* 护送模式伏击方激活 [3] 手雷槽时：开火键（左键/空格/触控）直接复用现有手雷抛物线投掷；自动连发不触发 */
       if(G.extMode==='escort'&&me.alien&&me._activeSlot===3){
         if(isAuto)return;
@@ -6768,7 +6828,7 @@
               const _shopOn=!!(global.SKWeaponEcon&&SKWeaponEcon.isShopEnabled&&SKWeaponEcon.isShopEnabled(G));
               const _pNm=(SKWeaponEcon.getWeaponName&&SKWeaponEcon.getPrimaryId)?SKWeaponEcon.getWeaponName(SKWeaponEcon.getPrimaryId(G,me)):'主武器';
               const _sNm=(SKWeaponEcon.getWeaponName&&SKWeaponEcon.getSecondaryId)?SKWeaponEcon.getWeaponName(SKWeaponEcon.getSecondaryId(G,me)):'副武器';
-              toast((me._weaponSlot===2)?(_sNm+'弹药已空 · 按 1 切'+_pNm+'或拾取子弹包'):(_shopOn?(_pNm+'弹药已空 · 按 Z 兑换子弹或拾取子弹包'):(_pNm+'弹药已空 · 按 2 切换'+_sNm+'，备弹每 5 秒自动恢复')));
+              toast((me._weaponSlot===2)?(_sNm+'弹药已空 · 按 1 切'+_pNm+'或拾取子弹包'):(_shopOn?(_pNm+'弹药已空 · 按 Z 买两个弹匣或拾取子弹包'):(_pNm+'弹药已空 · 按 2 切换'+_sNm+'，备弹每 5 秒自动恢复')));
             }
           }
           return;
@@ -6959,7 +7019,7 @@
       G.hitMarkMax=G.hitMarkT;
       G.hitMarkKill=isKill;
       G.killFeed=G.killFeed||[];
-      G.killFeed.unshift({text:String(text||''),kind:isKill?'kill':'hit',col:col||(isKill?'#FF6B61':'#FDE68A'),t:isKill?3.0:2.0,dur:isKill?3.0:2.0});
+      G.killFeed.unshift({text:String(text||''),kind:isKill?'kill':'hit',col:col||(isKill?SKPal.red:SKPal.sandBright),t:isKill?3.0:2.0,dur:isKill?3.0:2.0});
       if(G.killFeed.length>3)G.killFeed.length=3;
     }
     /* 左上角实时竞技击杀播报（仅非推理模式：人鬼/生化/全部扩展对抗模式） */
@@ -6983,11 +7043,11 @@
       const vName=victim?(victim._isVip?'博士':(victim.name||'未知')):'目标';
       const _pts=Math.max(0,Math.round(Number(scoreGain)||0));
       const campColor=a=>{
-        if(!a)return '#94A3B8';
-        if(a._isBoss||a.isMob)return '#FACC15';
-        if(a._isVip)return '#FBBF24';
-        if(a.alien)return '#FF6B61';
-        return '#5AA9FF';
+        if(!a)return SKPal.n250;
+        if(a._isBoss||a.isMob)return SKPal.sand;
+        if(a._isVip)return SKPal.sand;
+        if(a.alien)return SKPal.red;
+        return SKPal.n250;
       };
       const isMe=!!(G.me&&!G.spectMode&&(killer===G.me||victim===G.me));
       const killerIsMe=!!(G.me&&!G.spectMode&&killer&&killer===G.me);
@@ -7108,7 +7168,7 @@
     cv.addEventListener('mousemove',e=>{if(DEAD||!G)return;if(global.SKTouch&&SKTouch.isTouchMode())return;MOUSE_SX=e.clientX;MOUSE_SY=e.clientY;G.aimX=WX(e.clientX);G.aimY=WY(e.clientY);G._mouseAimT=G.t;});
     
     /* ---------------- HUD（已拆至 js/view/hud.js#SKHud） ---------------- */
-    const _hudCtx={getG:()=>G,M,isSim:()=>SIM_RUN,winPts:WIN_PTS,ghostTaskCap:GHOST_TASK_CAP,roomNameById,seatNo,knifeLockLeft,
+    const _hudCtx={getG:()=>G,M,isSim:()=>SIM_RUN,winPts:WIN_PTS,ghostTaskCap:GHOST_TASK_CAP,roomNameById,seatNo,knifeLockLeft,toast,
       slotAction:act=>{
         if(!G||!G.brawlMode||!G.me||!G.me.alien||G.paused||G.over||G.meet||G.inspect||G.pipePick)return false;
         const me=G.me;

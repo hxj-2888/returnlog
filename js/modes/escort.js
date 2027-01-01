@@ -297,10 +297,10 @@
         const strong = tier >= 3;
         const nearMe = G.spectMode || (G.me && Math.hypot(G.me.x - fxX, G.me.y - fxY) <= 20);
         if (ctx) {
-          if (ctx.pushDmgPopup) ctx.pushDmgPopup(vip, '跨档！', { crit: true, color: strong ? '#FF6B61' : '#FB923C', dur: 1.05 });
+          if (ctx.pushDmgPopup) ctx.pushDmgPopup(vip, '跨档！', { crit: true, color: strong ? SKPal.red : SKPal.sand, dur: 1.05 });
           const _shTxt = '跨档护盾 ' + Math.round(tc.shieldHp) + '（' + Math.round(tc.shieldDecaySec) + 's 均匀衰减）';
           if (ctx.pushCombatFeedback) {
-            ctx.pushCombatFeedback('hit', '博士跨档 → ' + vipTierName(tier) + '（ADS 冷却清零 · ' + _shTxt + '）', strong ? '#FF6B61' : '#FB923C');
+            ctx.pushCombatFeedback('hit', '博士跨档 → ' + vipTierName(tier) + '（ADS 冷却清零 · ' + _shTxt + '）', strong ? SKPal.red : SKPal.sand);
           }
           const tip = strong
             ? ('博士进入三档血线！韧性 ' + Math.round(tc.tenacity3 * 100) + '%（减速减半）· ADS 点射 +' + tc.extraShots3 + ' 发 · 冷却清零并 ' + _shTxt + '！')
@@ -336,7 +336,7 @@
       }
       if (!sim && ctx) {
         const txt = '博士回复至' + vipTierName(tier) + '（低档收益已移除）';
-        if (ctx.pushDmgPopup) ctx.pushDmgPopup(vip, txt, { color: '#7FE3B4', dur: 1.0 });
+        if (ctx.pushDmgPopup) ctx.pushDmgPopup(vip, txt, { color: SKPal.greenBright, dur: 1.0 });
         if (ctx.toast && (G.spectMode || (G.me && Math.hypot(G.me.x - fxX, G.me.y - fxY) <= 20))) ctx.toast(txt);
       }
     }
@@ -902,14 +902,15 @@
     }
     a.ghost = false;
     a._respawnT = null;
+    a._respawnNoFire = true; /* V4.7：刚复活未开火前属于保护期，可按 B 立即换包 */
     if (G && G.modeState && G.modeState.tel && G.modeState.tel.respawn) {
       const _rt = G.modeState.tel.respawn;
       _rt.total++; _rt.byTeam[a.alien ? 'alien' : 'human']++;
     }
     a._pathCD = 0;
-    /* 开局/每次复活：补满主副武器弹药（护送模式接入步枪系统但无积分商店，credits 恒为 0） */
+    /* 开局/每次复活：按最新出战背包补满主副武器弹药（V4.7 复活换背包：resetCredits:false 不清积分） */
     if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
-      global.SKWeaponEcon.initAgent(G, a, { resetCredits: true });
+      global.SKWeaponEcon.initAgent(G, a, { resetCredits: false });
     }
     a._nadeCharge = null;
     a._escNadeSlowT = 0;
@@ -1136,7 +1137,7 @@
             const shRes = absorbMedShield(G, dmg, { source: 'grenade', attacker: ownerA, x: txB, y: tyB });
             if (shRes && shRes.absorbed > 0) {
               if (ctx.noteDmgAbsorbed) ctx.noteDmgAbsorbed(ownerA, tg, shRes.absorbed);
-              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, shRes.absorbed, { color: '#6FE3F2', dur: 0.85 });
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, shRes.absorbed, { color: SKPal.n150, dur: 0.85 });
               if (!G.simMode && ctx.SND && ctx.SND.hit && ctx.SND.volAt) {
                 const hv = ctx.SND.volAt(tg.x, tg.y, 0.8, 20);
                 if (hv > 0.03) ctx.SND.hit(hv, true);
@@ -1154,7 +1155,7 @@
             if (tsRes && tsRes.absorbed > 0) {
               if (ctx.noteDmgAbsorbed) ctx.noteDmgAbsorbed(ownerA, tg, tsRes.absorbed);
               dmg = Math.max(0, tsRes.remain || 0);
-              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, tsRes.absorbed, { color: '#7DD3FC', dur: 0.85 });
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup(tg, tsRes.absorbed, { color: SKPal.n150, dur: 0.85 });
               if (!G.simMode && ctx.SND && ctx.SND.hit && ctx.SND.volAt) {
                 const hv2 = ctx.SND.volAt(tg.x, tg.y, 0.8, 20);
                 if (hv2 > 0.03) ctx.SND.hit(hv2, true);
@@ -1184,7 +1185,7 @@
             if (hRes.dead) ctx.triggerHitFeedback(tg, hitAng, { lethal: true, dmg: Math.max(1, hRes.dealt), knockDist: tg._isVip ? 0 : undefined, knockDur: tg._isVip ? 0 : undefined });
             else ctx.triggerHitFeedback(tg, hitAng, { dmg: hRes.dealt, knockDist: tg._isVip ? 0 : 0.16, knockDur: tg._isVip ? 0 : 0.12, muteSnd: true });
           } else if (ctx.pushDmgPopup) {
-            ctx.pushDmgPopup(tg, hRes.dealt, { color: '#FF7B72' });
+            ctx.pushDmgPopup(tg, hRes.dealt, { color: SKPal.redBright });
           }
           /* triggerHitFeedback 会写入较小常规击退，这里覆盖为手雷专用击退（博士免疫） */
           if (!tg._isVip && ctx.applyKnockback) ctx.applyKnockback(tg, hitAng, nadeKnockDist, nadeKnockDur);
@@ -1237,13 +1238,13 @@
               const shB = absorbMedShield(G, dmgB, { source: 'grenade', attacker: ownerA, onBot: true, x: mb.x, y: mb.y });
               absorbedB = (shB && shB.absorbed) || 0;
               if (absorbedB > 0) {
-                if (ctx.pushDmgPopup) ctx.pushDmgPopup({ x: mb.x, y: mb.y }, absorbedB, { color: '#6FE3F2', dur: 0.8 });
+                if (ctx.pushDmgPopup) ctx.pushDmgPopup({ x: mb.x, y: mb.y }, absorbedB, { color: SKPal.n150, dur: 0.8 });
                 myShieldSum += absorbedB;
               }
             }
             if (absorbedB <= 0 && ownerA && ctx.damageBot) {
               ctx.damageBot('medbot', ownerA, 'grenade', dmgB);
-              if (ctx.pushDmgPopup) ctx.pushDmgPopup({ x: mb.x, y: mb.y }, '命中', { color: '#FDE68A', dur: 0.6 });
+              if (ctx.pushDmgPopup) ctx.pushDmgPopup({ x: mb.x, y: mb.y }, '命中', { color: SKPal.sandBright, dur: 0.6 });
               myHitN++;
             }
           }
@@ -1262,18 +1263,18 @@
               const extraTxt = otherNames.length ? (' · 波及 ' + otherNames.length + ' 名护卫') : '';
               if (ctx.pushCombatFeedback) {
                 ctx.pushCombatFeedback(vipKilled ? 'kill' : 'hit',
-                  (vipKilled ? '手雷击倒博士 -' : '手雷命中博士 -') + vipDmg + ptsTag + (vipKilled ? '' : hpTxt) + extraTxt, vipKilled ? '#FF6B61' : '#FDE68A');
+                  (vipKilled ? '手雷击倒博士 -' : '手雷命中博士 -') + vipDmg + ptsTag + (vipKilled ? '' : hpTxt) + extraTxt, vipKilled ? SKPal.red : SKPal.sandBright);
               }
               if (ctx.toast) ctx.toast('手雷命中博士 -' + vipDmg + hpTxt + extraTxt);
             } else if (myHitN > 0) {
               const namesTxt = otherNames.slice(0, 2).join('、');
               if (ctx.pushCombatFeedback) {
-                ctx.pushCombatFeedback(myKillN > 0 ? 'kill' : 'hit', '手雷命中 ' + namesTxt + (myHitN > 2 ? (' 等 ' + myHitN + ' 人') : '') + ' -' + myDealtSum + ptsTag, myKillN > 0 ? '#FF6B61' : '#FDE68A');
+                ctx.pushCombatFeedback(myKillN > 0 ? 'kill' : 'hit', '手雷命中 ' + namesTxt + (myHitN > 2 ? (' 等 ' + myHitN + ' 人') : '') + ' -' + myDealtSum + ptsTag, myKillN > 0 ? SKPal.red : SKPal.sandBright);
               }
               if (ctx.toast) ctx.toast('手雷造成 ' + myDealtSum + ' 伤害（' + myHitN + ' 人' + (myKillN > 0 ? (' · 击倒 ' + myKillN + ' 人') : '') + '）');
             } else if (myShieldSum > 0) {
               const shLeftTxt = (vipShieldAfter != null) ? ('（护盾剩 ' + vipShieldAfter + '）') : '';
-              if (ctx.pushCombatFeedback) ctx.pushCombatFeedback('hit', '手雷被博士护盾挡下 -' + myShieldSum, '#6FE3F2');
+              if (ctx.pushCombatFeedback) ctx.pushCombatFeedback('hit', '手雷被博士护盾挡下 -' + myShieldSum, SKPal.n150);
               if (ctx.toast) ctx.toast('手雷伤害被博士护盾吸收 -' + myShieldSum + shLeftTxt);
             }
           }
@@ -2417,7 +2418,7 @@
               const _healGainR = Math.max(0, Math.round(a._extHp - _oldHpR));
               if (_healGainR > 0) {
                 if (ctx.pushHealPopup) ctx.pushHealPopup(a, _healGainR, { instant: true, dur: 0.85 });
-                else if (ctx.pushDmgPopup) ctx.pushDmgPopup(a, '+' + _healGainR, { color: '#86EFAC', dur: 0.85 });
+                else if (ctx.pushDmgPopup) ctx.pushDmgPopup(a, '+' + _healGainR, { color: SKPal.greenBright, dur: 0.85 });
               }
               if (!G.spectMode && a === G.me && ctx.toast) {
                 ctx.toast('呼吸回血 +' + _healGainR + '（' + a._extHp + '/' + hpMax + '）');
@@ -2458,7 +2459,7 @@
                   a._auraHealTotal = (a._auraHealTotal || 0) + healAmt;
                   if (!G.simMode && !G.spectMode && healAmt > 0) {
                     if (ctx.pushHealPopup) ctx.pushHealPopup(a, healAmt, { instant: true, dur: 0.75 });
-                    else if (ctx.pushDmgPopup) ctx.pushDmgPopup(a, '+' + Math.round(healAmt), { color: '#86EFAC', dur: 0.75 });
+                    else if (ctx.pushDmgPopup) ctx.pushDmgPopup(a, '+' + Math.round(healAmt), { color: SKPal.greenBright, dur: 0.75 });
                   }
                 }
               } else {
@@ -3756,7 +3757,7 @@
           short: '破坏' + rname,
           pill: '[E] 破坏当前舱室电源 · ' + rname + '（熄灯 ' + sabDur + 's · 全局仅 1 次）',
           accent: 'rgba(224,87,79,.85)',
-          fg: '#FFB3AC',
+          fg: SKPal.redBright,
           run: function () {
             me._roomSabLeft = Math.max(0, (me._roomSabLeft | 0) - 1);
             G.roomOut = G.roomOut || {};
@@ -3880,14 +3881,14 @@
       if (a._isVip) {
         return {
           camp: '博士',
-          campCol: '#F0C674',
+          campCol: SKPal.sandBright,
           extra: (st && st.vipArrived) ? '全船巡检完成' : ((st && st.vipDead) ? '中途阵亡' : '全船巡检中')
         };
       }
       if (a.alien) {
-        return { camp: '伏击方', campCol: '#FF8A7A' };
+        return { camp: '伏击方', campCol: SKPal.redBright };
       }
-      return { camp: '护卫方', campCol: '#5AA9FF' };
+      return { camp: '护卫方', campCol: SKPal.n250 };
     },
 
     drawMiniOverlay: function (mc, T) {
@@ -3952,7 +3953,7 @@
             }
             ctx.beginPath();
             ctx.arc(px, py, 2.0, 0, Math.PI * 2);
-            ctx.fillStyle = '#FACC15';
+            ctx.fillStyle = SKPal.sand;
             ctx.fill();
             ctx.strokeStyle = 'rgba(8, 13, 22, 0.9)';
             ctx.lineWidth = 0.8;
@@ -3990,7 +3991,7 @@
           else ctx.lineTo(sx, sy);
         }
         ctx.closePath();
-        ctx.fillStyle = '#FDE047';
+        ctx.fillStyle = SKPal.sand;
         ctx.fill();
         ctx.strokeStyle = 'rgba(24, 16, 4, 0.92)';
         ctx.lineWidth = 0.9;
@@ -4040,7 +4041,7 @@
             }
             ctx.setLineDash([8, 6]);
             ctx.lineDashOffset = -T * 20;
-            ctx.strokeStyle = passed ? 'rgba(74, 222, 128, 0.52)' : 'rgba(240, 198, 116, 0.62)';
+            ctx.strokeStyle = passed ? 'rgba(74, 222, 128, 0.52)' : 'rgba(237,187,99, 0.62)';
             ctx.lineWidth = 2.6;
             ctx.stroke();
           }
@@ -4052,9 +4053,9 @@
             const wy = SY(w.y);
             ctx.beginPath();
             ctx.arc(wx, wy, 0.42 * VIEW.s, 0, Math.PI * 2);
-            ctx.fillStyle = i < (st.wpIdx | 0) ? 'rgba(74, 222, 128, 0.25)' : 'rgba(240, 198, 116, 0.22)';
+            ctx.fillStyle = i < (st.wpIdx | 0) ? 'rgba(74, 222, 128, 0.25)' : 'rgba(237,187,99, 0.22)';
             ctx.fill();
-            ctx.strokeStyle = i < (st.wpIdx | 0) ? 'rgba(74, 222, 128, 0.8)' : 'rgba(240, 198, 116, 0.85)';
+            ctx.strokeStyle = i < (st.wpIdx | 0) ? 'rgba(74, 222, 128, 0.8)' : 'rgba(237,187,99, 0.85)';
             ctx.lineWidth = 1.6;
             ctx.stroke();
           }
@@ -4092,7 +4093,7 @@
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(6, 18, 12, 0.92)';
           ctx.strokeText('博士返航终点 · ' + goal.name, gx, gy - gr - 10);
-          ctx.fillStyle = '#86EFAC';
+          ctx.fillStyle = SKPal.greenBright;
           ctx.fillText('博士返航终点 · ' + goal.name, gx, gy - gr - 10);
         }
 
@@ -4136,7 +4137,7 @@
             }
             ctx.beginPath();
             ctx.arc(vx, vy, 1.35 * VIEW.s, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
-            ctx.strokeStyle = '#4ADE80';
+            ctx.strokeStyle = SKPal.green;
             ctx.lineWidth = 3.0;
             ctx.stroke();
 
@@ -4239,7 +4240,7 @@
             const pipH = 6;
             const tcBar = vipTierCfg(cfg);
             const tierNow = vipTierOf(hpCur, hpMax);
-            const tierCol = tierNow >= 3 ? '#FF6B61' : (tierNow === 2 ? '#FB923C' : '#FACC15');
+            const tierCol = tierNow >= 3 ? SKPal.red : (tierNow === 2 ? SKPal.sand : SKPal.sand);
             const tierMark = tierNow >= 3 ? '【三阶】' : (tierNow === 2 ? '【二阶】' : '');
 
             const shHpTop = (st.medHealing && (st.medShieldHp || 0) > 0) ? Math.round(st.medShieldHp) : 0;
@@ -4275,13 +4276,13 @@
             ctx.rect(vx - boxW / 2, by - 16, boxW, boxH);
             ctx.fill();
             ctx.strokeStyle = shHpTop > 0 ? 'rgba(111,227,242, 0.85)'
-              : (tierNow >= 3 ? 'rgba(255,107,97, 0.9)' : (tierNow === 2 ? 'rgba(251,146,60, 0.88)' : 'rgba(212, 168, 98, 0.85)'));
+              : (tierNow >= 3 ? 'rgba(255,107,97, 0.9)' : (tierNow === 2 ? 'rgba(251,146,60, 0.88)' : 'rgba(237,187,99, 0.85)'));
             ctx.lineWidth = 1.2;
             ctx.stroke();
 
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillStyle = tierNow >= 2 ? tierCol : '#FACC15';
+            ctx.fillStyle = tierNow >= 2 ? tierCol : SKPal.sand;
             ctx.fillText(label, vx, by - 8);
 
             const frac = Math.max(0, Math.min(1, hpCur / hpMax));
@@ -4313,13 +4314,13 @@
               const shFracBar = Math.max(0, Math.min(1, shHpTop / shMaxTop));
               ctx.fillStyle = 'rgba(30, 58, 74, 0.92)';
               ctx.fillRect(bx, by + pipH + 1, totalW, 3);
-              ctx.fillStyle = '#6FE3F2';
+              ctx.fillStyle = SKPal.n150;
               ctx.fillRect(bx, by + pipH + 1, totalW * shFracBar, 3);
             }
 
             ctx.font = '600 9px system-ui';
-            ctx.fillStyle = vip._vipAdsCounter ? '#FDE047' : ((vip._vipAdsCD || 0) > 0 ? '#FDBA74' : '#4ADE80');
-            if ((vip._vipTierShieldHp || 0) > 0.5) ctx.fillStyle = '#7DD3FC';
+            ctx.fillStyle = vip._vipAdsCounter ? SKPal.sand : ((vip._vipAdsCD || 0) > 0 ? SKPal.sand : SKPal.green);
+            if ((vip._vipTierShieldHp || 0) > 0.5) ctx.fillStyle = SKPal.n150;
             ctx.fillText(burstTxt, vx, by + (shHpTop > 0 ? 18 : 13));
           }
 
@@ -4356,7 +4357,7 @@
               ctx.lineTo(-4, 0);
               ctx.lineTo(-7, 7);
               ctx.closePath();
-              ctx.fillStyle = '#FACC15';
+              ctx.fillStyle = SKPal.sand;
               ctx.fill();
               ctx.strokeStyle = 'rgba(10, 14, 22, 0.92)';
               ctx.lineWidth = 1.6;
@@ -4382,13 +4383,13 @@
               ctx.beginPath();
               ctx.rect(px - tw / 2, py - th / 2, tw, th);
               ctx.fill();
-              ctx.strokeStyle = 'rgba(212, 168, 98, ' + (0.65 + 0.30 * pulse).toFixed(2) + ')';
+              ctx.strokeStyle = 'rgba(237,187,99, ' + (0.65 + 0.30 * pulse).toFixed(2) + ')';
               ctx.lineWidth = 1.3;
               ctx.stroke();
 
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillStyle = '#FDE047';
+              ctx.fillStyle = SKPal.sand;
               ctx.fillText(pillTxt, px, py);
             }
           }
@@ -4435,12 +4436,12 @@
           ctx.beginPath();
           ctx.rect(cx - tw / 2, cy - 12, tw, 24);
           ctx.fill();
-          ctx.strokeStyle = (st.vipMoving || inspecting) ? 'rgba(212, 168, 98, 0.85)' : 'rgba(90, 102, 117, 0.65)';
+          ctx.strokeStyle = (st.vipMoving || inspecting) ? 'rgba(237,187,99, 0.85)' : 'rgba(90, 102, 117, 0.65)';
           ctx.lineWidth = 1.2;
           ctx.stroke();
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = (st.vipMoving || inspecting) ? '#FDE047' : '#E2E8F0';
+          ctx.fillStyle = (st.vipMoving || inspecting) ? SKPal.sand : SKPal.n100;
           ctx.fillText(msg, cx, cy);
         }
 

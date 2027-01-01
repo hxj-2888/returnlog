@@ -67,9 +67,16 @@
     fireSlowFloor: 0.35,
     shop: {
       scoreMul: 3,
-      ammoCost: 50,
-      ammoGain: 10,
-      throwCost: 50,
+      /* V4.8 积分商城三件套（统一 100 积分/件，玩家与 AI 同价同规则）：
+         ① Z 两个弹匣：主武器备弹 +2×弹匣容量（不足溢出到当前弹匣）
+         ② X 道具补齐：当前背包伤害道具 +1 且战术道具 +1（各上限 2）
+         ③ C 护甲板：+15 点不可回复额外护盾，最多叠加 2 层（上限 30） */
+      magPackCost: 100,
+      magPackCount: 2,
+      supplyCost: 100,
+      armorCost: 100,
+      armorPerPlate: 15,
+      armorMaxPlates: 2,
       lowAmmoThreshold: 30,
     },
     bio: {
@@ -150,6 +157,71 @@
     var id = (a && a._secondaryId) || 'pistol';
     var cfg = getConfig();
     return cfg.secondaries[id] ? id : 'pistol';
+  }
+
+  /* 当前副武器规格（沙鹰 / 左轮均按各自真源取值：弹匣、伤害、射速、散射、移速修正） */
+  function getSecondarySpec(G, a) {
+    var cfg = getConfig();
+    return cfg.secondaries[getSecondaryId(G, a)] || cfg.secondaries.pistol || cfg.pistol;
+  }
+
+  /* ---------- V4.8 护甲板（积分购买 · 不可回复的额外护盾） ---------- */
+  function armorCfg() {
+    var sh = getConfig().shop || {};
+    return {
+      cost: sh.armorCost != null ? Math.max(0, Number(sh.armorCost)) : 100,
+      perPlate: sh.armorPerPlate != null ? Math.max(1, Number(sh.armorPerPlate)) : 15,
+      maxPlates: sh.armorMaxPlates != null ? Math.max(1, Number(sh.armorMaxPlates)) : 2,
+    };
+  }
+  function ensureArmor(a) {
+    var ac = armorCfg();
+    var maxHp = ac.perPlate * ac.maxPlates;
+    if (!a) return { hp: 0, plates: 0, maxHp: maxHp, maxPlates: ac.maxPlates, perPlate: ac.perPlate };
+    var hp = Math.max(0, Math.round(Number(a._armorHp) || 0));
+    if (hp > maxHp) hp = maxHp;
+    var plates = hp > 0 ? Math.min(ac.maxPlates, Math.ceil(hp / ac.perPlate)) : 0;
+    a._armorHp = hp;
+    a._armorPlates = plates;
+    return { hp: hp, plates: plates, maxHp: maxHp, maxPlates: ac.maxPlates, perPlate: ac.perPlate };
+  }
+  function getArmor(a) { return ensureArmor(a); }
+  function resetArmor(a) {
+    if (!a) return;
+    a._armorHp = 0;
+    a._armorPlates = 0;
+  }
+  /* 伤害先扣护甲：返回 { remain, absorbed }；护甲只减不回复（呼吸回血/医疗只回本体血量） */
+  function absorbArmor(a, dmg) {
+    var raw = Math.max(0, Number(dmg) || 0);
+    if (!a || raw <= 0 || !(Number(a._armorHp) > 0)) return { remain: raw, absorbed: 0 };
+    var ac = armorCfg();
+    if ((a._armorHp | 0) > ac.perPlate * ac.maxPlates) a._armorHp = ac.perPlate * ac.maxPlates;
+    var used = Math.min(a._armorHp, raw);
+    a._armorHp = Math.max(0, a._armorHp - used);
+    a._armorPlates = a._armorHp > 0 ? Math.min(ac.maxPlates, Math.ceil(a._armorHp / ac.perPlate)) : 0;
+    return { remain: Math.max(0, raw - used), absorbed: used };
+  }
+
+  /* ---------- V4.8 复活投掷物包：按当前背包的伤害道具 + 战术道具各持 1 件 ---------- */
+  function initBagThrowables(G, a, opts) {
+    if (!a) return null;
+    var lethal = a._lethalId;
+    if (!VALID_THROWS[lethal] || isPendingItem(lethal)) lethal = 'grenade';
+    var tact = a._tacticalId;
+    if (!VALID_THROWS[tact] || isPendingItem(tact)) tact = 'smoke';
+    var bag = { grenade: 0, molotov: 0, smoke: 0, tripmine: 0, wall: 0 };
+    bag[lethal] = 1;
+    if (tact !== lethal) bag[tact] = 1;
+    a._throwBag = bag;
+    var want = (opts && opts.throwType) || a._wantThrowType;
+    if (!want || !(bag[want] > 0)) {
+      want = (bag.grenade > 0) ? 'grenade' : (bag.molotov > 0) ? 'molotov' : (bag.smoke > 0 ? 'smoke' : lethal);
+    }
+    a._throwType = want;
+    a._ctrlNades = bag[want] | 0;
+    a._nadeAmmo = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
+    return bag;
   }
 
   /* 当前手持武器 id（1 主武器 / 2 副武器） */
@@ -326,20 +398,23 @@
     }
     a._rifleReloadT = 0;
     a._rifleReloadDur = spec.reloadSec;
-    a._pistolAmmo = cfg.pistol.magMax || cfg.pistol.startAmmo || 4;
+    a._pistolAmmo = getSecondarySpec(G, a).magMax || 4;
     a._fireCD = 0;
     a._scatter = prof.defaultScatter;
     a._scatterPunch = 0;
     a.fireSlowTimer = 0;
     a._credits = resetCredits ? 0 : Math.max(0, Math.round(a._credits || 0));
     a._creditsEarned = resetCredits ? 0 : Math.max(0, Math.round(a._creditsEarned || 0));
+    /* V4.8 护甲板：每次复活清零（不可回复），保护期内换包即时生效时保留（resetArmor:false） */
+    if (!(opts && opts.resetArmor === false)) resetArmor(a);
     if (isBioHuman) {
       /* 生化人类：沿用现役三栏投掷物各 1 颗满装（生化商城 X/C/V 三升级键位保持兼容） */
       a._throwBag = { grenade: 1, molotov: 1, smoke: 1, tripmine: 0, wall: 0 };
       a._nadeAmmo = 3;
       a._throwType = a._throwType || 'grenade';
     } else {
-      ensureThrowBag(a);
+      /* V4.8：按当前背包伤害道具 + 战术道具各持 1 件（不再初始化成空包） */
+      initBagThrowables(G, a);
     }
     if (G.bioMode && !a.alien && (!a._bioUpg || typeof a._bioUpg !== 'object')) {
       a._bioUpg = { dmg: 0, hp: 0, spd: 0 };
@@ -635,7 +710,8 @@
         return { ok: false, reason: 'empty', isRifle: false };
       }
       a._pistolAmmo = pAmmo - 1;
-      a._fireCD = cfg.pistol.fireInterval;
+      var secS = getSecondarySpec(G, a);
+      a._fireCD = secS.fireInterval;
       var pProf = getBallisticProfile(G, a);
       var pSpread = getCurrentScatter(G, a);
       var pAdsPlayer = !!a._ads && !a._aiAds;
@@ -652,8 +728,8 @@
         pelletCount: 1,
         pelletFan: 0,
         pelletJitter: 0,
-        dmg: cfg.pistol.dmg,
-        interval: cfg.pistol.fireInterval,
+        dmg: secS.dmg,
+        interval: secS.fireInterval,
         spreadRad: pSpread,
         bulletSpeed: pProf.bulletSpeed,
         halfDmgDist: pProf.halfDmgDist,
@@ -700,9 +776,10 @@
 
     var pBefore = Math.max(0, a._pistolAmmo | 0);
     var pGained = 0;
-    if (pBefore < cfg.pistol.magMax) {
-      a._pistolAmmo = cfg.pistol.magMax;
-      pGained = cfg.pistol.magMax - pBefore;
+    var secMax = getSecondarySpec(G, a).magMax || 4;
+    if (pBefore < secMax) {
+      a._pistolAmmo = secMax;
+      pGained = secMax - pBefore;
     }
 
     if ((a._rifleMag | 0) <= 0 && !(a._rifleReloadT > 0) && a._rifleReserve > 0) {
@@ -725,6 +802,7 @@
     return delta;
   }
 
+  /* V4.8 商品①：两个弹匣（100 积分）——主武器补 2×弹匣容量备弹，备弹满则溢出填当前弹匣 */
   function buyAmmo(G, a) {
     var curCredits = a ? Math.max(0, Math.round(a._credits || 0)) : 0;
     if (a && isRifleMode(G) && !isShopEnabled(G)) {
@@ -734,10 +812,12 @@
       return { ok: false, reason: 'invalid', gained: 0, credits: curCredits };
     }
     var cfg = getConfig();
+    var shop = cfg.shop || {};
     var spec = getRifleSpec(G, a);
     var mMax = spec.magMax || cfg.rifle.magMax;
     var rMax = getReserveMax(G, a);
-    var cost = cfg.shop.ammoCost;
+    var cost = shop.magPackCost != null ? Number(shop.magPackCost) : 100;
+    var packs = Math.max(1, Number(shop.magPackCount) || 2);
     if (curCredits < cost) {
       return { ok: false, reason: 'no_credits', gained: 0, credits: curCredits };
     }
@@ -746,7 +826,7 @@
     if (rBefore >= rMax && mBefore >= mMax) {
       return { ok: false, reason: 'full', gained: 0, credits: curCredits };
     }
-    var gainWant = spec.ammoPackGain || cfg.shop.ammoGain;
+    var gainWant = mMax * packs;
     var rAfter = Math.min(rMax, rBefore + gainWant);
     var gained = rAfter - rBefore;
     a._rifleReserve = rAfter;
@@ -760,7 +840,78 @@
       startReload(G, a);
     }
     syncLegacyAmmo(G, a);
-    return { ok: true, gained: gained, credits: a._credits };
+    return { ok: true, gained: gained, mags: packs, credits: a._credits };
+  }
+
+  /* V4.8 商品②：道具补齐（100 积分）——当前背包伤害道具 +1 与战术道具 +1（各上限 2） */
+  function buySupplies(G, a) {
+    var curCredits = a ? Math.max(0, Math.round(a._credits || 0)) : 0;
+    if (a && isRifleMode(G) && !isShopEnabled(G)) {
+      return { ok: false, reason: 'shop_disabled', credits: curCredits };
+    }
+    if (!a || !isShopEnabled(G) || !isAgentShopAllowed(G, a) || !a.alive || a.downed || a.detained) {
+      return { ok: false, reason: 'invalid', credits: curCredits };
+    }
+    var cfg = getConfig();
+    var shop = cfg.shop || {};
+    var cost = shop.supplyCost != null ? Number(shop.supplyCost) : 100;
+    if (curCredits < cost) {
+      return { ok: false, reason: 'no_credits', credits: curCredits };
+    }
+    var bag = ensureThrowBag(a);
+    var lethal = resolveThrowType(a, 'lethal');
+    var tact = resolveThrowType(a, 'tactical');
+    var addL = 0, addT = 0;
+    if (!isPendingItem(lethal) && VALID_THROWS[lethal] && (bag[lethal] | 0) < 2) {
+      bag[lethal] = Math.min(2, (bag[lethal] | 0) + 1);
+      addL = 1;
+    }
+    if (!isPendingItem(tact) && VALID_THROWS[tact] && (bag[tact] | 0) < 2) {
+      bag[tact] = Math.min(2, (bag[tact] | 0) + 1);
+      addT = 1;
+    }
+    if (!addL && !addT) {
+      return { ok: false, reason: 'full', credits: curCredits, lethal: lethal, tactical: tact };
+    }
+    a._credits = curCredits - cost;
+    if (a._throwType === lethal || a._throwType === tact) {
+      a._ctrlNades = bag[a._throwType] | 0;
+    }
+    a._nadeAmmo = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
+    return {
+      ok: true, lethal: lethal, tactical: tact,
+      lethalAdded: addL, tacticalAdded: addT,
+      bag: { grenade: bag.grenade | 0, molotov: bag.molotov | 0, smoke: bag.smoke | 0 },
+      credits: a._credits
+    };
+  }
+
+  /* V4.8 商品③：护甲板（100 积分）——+15 点不可回复额外护盾，最多 2 层（上限 30） */
+  function buyArmor(G, a) {
+    var curCredits = a ? Math.max(0, Math.round(a._credits || 0)) : 0;
+    if (a && isRifleMode(G) && !isShopEnabled(G)) {
+      return { ok: false, reason: 'shop_disabled', credits: curCredits };
+    }
+    if (!a || !isShopEnabled(G) || !isAgentShopAllowed(G, a) || !a.alive || a.downed || a.detained) {
+      return { ok: false, reason: 'invalid', credits: curCredits };
+    }
+    var ac = armorCfg();
+    var hpScale = (a._extHpMax != null && a._extHpMax > 0) ? Number(a._extHpMax)
+      : ((a._brawlHpMax != null && a._brawlHpMax > 0) ? Number(a._brawlHpMax) : 100);
+    if (!(hpScale >= 50)) {
+      return { ok: false, reason: 'mode_unsupported', credits: curCredits };
+    }
+    if (curCredits < ac.cost) {
+      return { ok: false, reason: 'no_credits', credits: curCredits };
+    }
+    var arm = ensureArmor(a);
+    if (arm.hp >= arm.maxHp) {
+      return { ok: false, reason: 'full', credits: curCredits, armorHp: arm.hp, plates: arm.plates };
+    }
+    a._armorHp = Math.min(arm.maxHp, arm.hp + ac.perPlate);
+    var arm2 = ensureArmor(a);
+    a._credits = curCredits - ac.cost;
+    return { ok: true, added: arm2.hp - arm.hp, armorHp: arm2.hp, plates: arm2.plates, credits: a._credits };
   }
 
   /* 背包槽位别名解析：'lethal' → agent._lethalId（手雷/燃烧瓶/绊雷）；'tactical' → agent._tacticalId（烟雾弹/凝墙） */
@@ -786,7 +937,7 @@
       return { ok: false, reason: 'invalid', type: resolved, credits: curCredits };
     }
     var cfg = getConfig();
-    var cost = cfg.shop.throwCost;
+    var cost = (cfg.shop.supplyCost != null) ? Number(cfg.shop.supplyCost) : 100;
     if (curCredits < cost) {
       return { ok: false, reason: 'no_credits', type: resolved, credits: curCredits };
     }
@@ -825,9 +976,10 @@
     var bMag = bsp.magMax;
     var bRes = Math.max(0, Math.round(cfg.bio.reserveMax * bioReserveMul(cfg, bsp)));
     var mBefore = a._rifleMag | 0, rBefore = a._rifleReserve | 0, pBefore = a._pistolAmmo | 0;
+    var secFull = getSecondarySpec(G, a).magMax || 4;
     a._rifleMag = bMag;
     a._rifleReserve = bRes;
-    a._pistolAmmo = cfg.pistol.magMax;
+    a._pistolAmmo = secFull;
     a._rifleReloadT = 0;
     var bag = ensureThrowBag(a);
     var throwsGained = 0;
@@ -839,7 +991,7 @@
     a._nadeAmmo = 3;
     a._throwType = a._throwType || 'grenade';
     syncLegacyAmmo(G, a);
-    return { ammo: (bMag - mBefore) + (bRes - rBefore) + (cfg.pistol.magMax - pBefore), throws: throwsGained };
+    return { ammo: (bMag - mBefore) + (bRes - rBefore) + (secFull - pBefore), throws: throwsGained };
   }
 
   /* 生化补给包（Z）：50 分 = 备弹 +20（不足 20 溢出到弹匣）+ 三栏投掷物补满各 1 颗 */
@@ -914,6 +1066,13 @@
     isBioHero: isBioHero,
     getPrimaryId: getPrimaryId,
     getSecondaryId: getSecondaryId,
+    getSecondarySpec: getSecondarySpec,
+    armorCfg: armorCfg,
+    getArmor: getArmor,
+    ensureArmor: ensureArmor,
+    resetArmor: resetArmor,
+    absorbArmor: absorbArmor,
+    initBagThrowables: initBagThrowables,
     getWeaponId: getWeaponId,
     getWeaponName: getWeaponName,
     getRifleSpec: getRifleSpec,
@@ -936,6 +1095,8 @@
     pickupAmmoPack: pickupAmmoPack,
     awardScore: awardScore,
     buyAmmo: buyAmmo,
+    buySupplies: buySupplies,
+    buyArmor: buyArmor,
     buyThrowable: buyThrowable,
     tickReload: tickReload,
     startReload: startReload,

@@ -101,50 +101,8 @@
     ];
   }
 
-  function ensureTutStyle() {
-    if (document.getElementById('tut-style')) return;
-    var st = document.createElement('style');
-    st.id = 'tut-style';
-    st.textContent =
-      '#tut-guide-modal{position:fixed;inset:0;z-index:10050;background:rgba(5,7,10,.88);' +
-      'display:flex;align-items:center;justify-content:center;padding:16px}' +
-      '#tut-guide-modal.hide{display:none}' +
-      '.tg-card{position:relative;width:min(680px,95vw);background:linear-gradient(rgba(14,18,24,.86),rgba(10,13,18,.94)),url(\'assets/ui/panel-steel-bg.webp\') repeat;' +
-      'background-size:auto,256px 256px;border:1px solid #5C4321;border-radius:2px;' +
-      'padding:18px 20px;color:#E5E7EB;box-shadow:0 24px 60px rgba(0,0,0,.75);font-family:inherit}' +
-      '.tg-card::before{content:"";display:block;height:8px;margin:-18px -20px 12px;' +
-      'background:url(\'assets/ui/frame-bronze-bar.webp\') center/cover no-repeat;border-bottom:1px solid #5C4321}' +
-      '.tg-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid #2B333E}' +
-      '.tg-head h3{margin:0;font-size:15px;color:#E0B66E;letter-spacing:1px}' +
-      '.tg-tabs{display:flex;flex-wrap:wrap;gap:6px}' +
-      '.tg-tab{padding:5px 9px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#9CA3AF;font-size:11px;cursor:pointer}' +
-      '.tg-tab.on{background:#E2AE55;color:#0C0E12;border-color:#E2AE55;font-weight:600}' +
-      '.tg-body{padding:14px 0;display:grid;grid-template-columns:1fr 190px;gap:14px;align-items:center}' +
-      '@media(max-width:640px){.tg-body{grid-template-columns:1fr}}' +
-      '.tg-tag{display:inline-block;padding:2px 8px;border-radius:2px;clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px);background:#151A22;border:1px solid #5C4321;color:#E0B66E;font-size:11px;margin-bottom:6px}' +
-      '.tg-title{margin:0 0 8px;font-size:16px;color:#E5E7EB}' +
-      '.tg-list{margin:0;padding-left:18px;font-size:12.5px;line-height:1.75;color:#D1D5DB}' +
-      '.tg-badgebox{padding:14px 12px;border-radius:2px;border:1px solid #5C4321;background:#0E1217;text-align:center}' +
-      '.tg-badgebox small{display:block;font-size:10.5px;color:#9CA3AF;margin-bottom:6px}' +
-      '.tg-badgebox b{font-size:12px;color:#E0B66E;line-height:1.5}' +
-      '.tg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #2B333E}' +
-      '.tg-btn{padding:7px 12px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;font-size:12px;cursor:pointer}' +
-      '.tg-btn.pri{background:#E2AE55;color:#0C0E12;border-color:#E2AE55;font-weight:600}' +
-      '#tut-hud{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:10020;width:min(500px,88vw);' +
-      'pointer-events:none;font-family:inherit}' +
-      '#tut-hud .th-box{pointer-events:auto;background:linear-gradient(rgba(14,18,24,.90),rgba(10,13,18,.95)),url(\'assets/ui/panel-steel-bg.webp\') repeat;background-size:auto,256px 256px;border:1px solid #5C4321;border-left:3px solid #D4A862;' +
-      'border-radius:2px;padding:9px 13px;color:#E5E7EB;box-shadow:0 12px 30px rgba(0,0,0,.6)}' +
-      '#tut-hud .th-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}' +
-      '#tut-hud .th-step{padding:2px 7px;border-radius:2px;background:rgba(212,168,98,.16);border:1px solid rgba(212,168,98,.48);color:#E0B66E;font-size:10.5px;font-weight:600}' +
-      '#tut-hud .th-title{font-size:13px;font-weight:600;color:#E5E7EB;margin-left:6px}' +
-      '#tut-hud .th-desc{font-size:12px;line-height:1.6;color:#9CA3AF;margin:0}' +
-      '#tut-hud .th-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}' +
-      '#tut-hud .th-cond{font-size:11px;color:#D4A862}' +
-      '#tut-hud .th-btns{display:flex;gap:6px}' +
-      '#tut-hud .th-b{padding:4px 9px;border-radius:2px;border:1px solid #2B333E;background:#151A22;color:#E5E7EB;font-size:11px;cursor:pointer}' +
-      '#tut-hud .th-b.pri{background:#E2AE55;color:#0C0E12;border-color:#E2AE55;font-weight:600}';
-    document.head.appendChild(st);
-  }
+  /* 样式已外置至 css/screens/tutorial.css（由 index.html 统一加载），此处不再注入样式表 */
+  function ensureTutStyle() {}
   function ensureGuideModal() {
     ensureTutStyle();
     var el = document.getElementById('tut-guide-modal');
@@ -159,7 +117,7 @@
       '  <div class="tg-foot">' +
       '    <div><button type="button" class="tg-btn" id="tg-prev">上一页</button> ' +
       '         <button type="button" class="tg-btn pri" id="tg-next">下一页</button></div>' +
-      '    <span id="tg-page" style="font-size:11.5px;color:#8A98AA">1 / 4</span>' +
+      '    <span id="tg-page" class="tg-page">1 / 4</span>' +
       '    <div><button type="button" class="tg-btn" id="tg-train">去训练关试玩</button> ' +
       '         <button type="button" class="tg-btn" id="tg-close">关闭</button></div>' +
       '  </div>' +
@@ -583,24 +541,23 @@
     if (!m) {
       m = document.createElement('div');
       m.id = 'tut-done-modal';
-      m.style.cssText = 'position:fixed;inset:0;z-index:10065;background:rgba(5,7,10,.88);display:flex;align-items:center;justify-content:center;padding:16px';
       document.body.appendChild(m);
     }
     var summaryMap = {
-      alien: '恭喜完成<b style="color:#F0C674">内鬼左半圈训练</b>！已掌握追杀逃逸、破坏、伪装、拉闸藏尸与打断无人机。',
-      alien_medbot: '恭喜完成<b style="color:#F0C674">刀掉医疗无人机</b>专项训练！',
-      alien_secbot: '恭喜完成<b style="color:#F0C674">刀掉保安机器人</b>专项训练！',
-      self_revive: '恭喜完成<b style="color:#F0C674">倒地自救与 6s 完全瘫痪</b>专项训练！',
-      ghost: '恭喜完成<b style="color:#F0C674">幽灵态续战（人类幽灵 & 内鬼幽灵）</b>专项训练！',
-      human: '恭喜完成<b style="color:#F0C674">人类右半圈训练</b>！已掌握领单补给、拖尸救援、开枪、躲避、修故障与会议投票。',
+      alien: '恭喜完成<b class="tg-hi">内鬼左半圈训练</b>！已掌握追杀逃逸、破坏、伪装、拉闸藏尸与打断无人机。',
+      alien_medbot: '恭喜完成<b class="tg-hi">刀掉医疗无人机</b>专项训练！',
+      alien_secbot: '恭喜完成<b class="tg-hi">刀掉保安机器人</b>专项训练！',
+      self_revive: '恭喜完成<b class="tg-hi">倒地自救与 6s 完全瘫痪</b>专项训练！',
+      ghost: '恭喜完成<b class="tg-hi">幽灵态续战（人类幽灵 & 内鬼幽灵）</b>专项训练！',
+      human: '恭喜完成<b class="tg-hi">人类右半圈训练</b>！已掌握领单补给、拖尸救援、开枪、躲避、修故障与会议投票。',
     };
     m.innerHTML =
-      '<div class="tg-card" style="max-width:440px;text-align:center">' +
-      '  <div class="tg-head" style="justify-content:center"><h3>教程结束 · 训练已完成</h3></div>' +
-      '  <p style="margin:14px 0 16px;font-size:13.5px;line-height:1.75;color:#D6E0EC">' +
+      '<div class="tg-card tg-center">' +
+      '  <div class="tg-head tg-head-center"><h3>教程结束 · 训练已完成</h3></div>' +
+      '  <p class="tg-p">' +
       (summaryMap[track] || summaryMap.human) +
       '  </p>' +
-      '  <div class="tg-foot" style="justify-content:center">' +
+      '  <div class="tg-foot tg-foot-center">' +
       '    <button type="button" class="tg-btn pri" id="tdone-home">结束并返回主页</button>' +
       '  </div>' +
       '</div>';
@@ -696,29 +653,28 @@
     if (!m) {
       m = document.createElement('div');
       m.id = 'tut-deduct-modal';
-      m.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(5,7,10,.88);display:flex;align-items:center;justify-content:center;padding:16px';
       document.body.appendChild(m);
     }
     m.innerHTML =
       '<div class="tg-card">' +
       '  <div class="tg-head"><h3>紧急会议 · 小剧情推演</h3><span class="tg-tag">按 R 报告触发</span></div>' +
-      '  <div style="padding:12px 0;font-size:13px;line-height:1.75;color:#D6E0EC">' +
-      '    <p style="margin:0 0 8px"><b style="color:#F0C674">案发现场：</b>监控室通往中央会议室的走廊发现尸体。</p>' +
+      '  <div class="tg-p tg-pad">' +
+      '    <p class="tg-p-lead"><b class="tg-hi">案发现场：</b>监控室通往中央会议室的走廊发现尸体。</p>' +
       '    <ul class="tg-list">' +
       '      <li><b>线索 1（你的目击）：</b>刚才一进监控室就发生故障，有黑影直接往走廊逃跑。</li>' +
       '      <li><b>线索 2（食堂证言）：</b>1 号船员一直在食堂修机械，有完整不在场证明。</li>' +
       '      <li><b>线索 3（监控回放）：</b>3 号目标曾在监控室与走廊交界徘徊且无任务记录。</li>' +
       '    </ul>' +
-      '    <p style="margin:10px 0 6px;color:#E0B66E"><b>请结合线索投票放逐最可疑的目标：</b></p>' +
+      '    <p class="tg-ask"><b>请结合线索投票放逐最可疑的目标：</b></p>' +
       '  </div>' +
-      '  <div class="tg-foot" style="justify-content:flex-end">' +
+      '  <div class="tg-foot tg-foot-end">' +
       '    <button type="button" class="tg-btn" id="td-v1">投 1 号（食堂船员）</button>' +
       '    <button type="button" class="tg-btn pri" id="td-v3">投 3 号（监控室逃窜者）</button>' +
       '  </div>' +
       '</div>';
     m.querySelector('#td-v1').onclick = function () {
       var p = m.querySelector('p:last-of-type');
-      if (p) p.innerHTML = '<b style="color:#FF8A7A">1 号在食堂有完整维修记录！再核对监控室逃跑路线试试。</b>';
+      if (p) p.innerHTML = '<b class="tg-bad">1 号在食堂有完整维修记录！再核对监控室逃跑路线试试。</b>';
     };
     m.querySelector('#td-v3').onclick = function () {
       if (m.parentNode) m.parentNode.removeChild(m);
@@ -732,7 +688,6 @@
     if (!m) {
       m = document.createElement('div');
       m.id = 'tut-sub-modal';
-      m.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(5,7,10,.88);display:flex;align-items:center;justify-content:center;padding:16px';
       document.body.appendChild(m);
       m.addEventListener('click', function (e) { if (e.target === m) closeSubModal(); });
     }
@@ -743,14 +698,14 @@
       { track: 'ghost', tag: '通用专项', title: '幽灵态续战', desc: '体验人类幽灵穿墙修任务与内鬼幽灵全局 1 次幽灵破坏。' },
     ];
     m.innerHTML =
-      '<div class="tg-card" style="max-width:560px">' +
+      '<div class="tg-card">' +
       '  <div class="tg-head"><h3>子教程栏目</h3><button type="button" class="tg-btn" id="tsub-close">关闭</button></div>' +
-      '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 0">' +
+      '  <div class="tg-subgrid">' +
       items.map(function (it) {
-        return '<button type="button" class="tg-btn" data-sub="' + it.track + '" style="text-align:left;padding:12px;display:flex;flex-direction:column;gap:5px;border-radius:2px">' +
-          '<span class="tg-tag" style="align-self:flex-start;margin:0">' + it.tag + '</span>' +
-          '<b style="font-size:13px;color:#E6ECF4">' + it.title + '</b>' +
-          '<span style="font-size:11.5px;color:#9BA8B8;line-height:1.5">' + it.desc + '</span>' +
+        return '<button type="button" class="tg-btn tg-subb" data-sub="' + it.track + '">' +
+          '<span class="tg-tag tg-tag-start">' + it.tag + '</span>' +
+          '<b class="tg-subb-t">' + it.title + '</b>' +
+          '<span class="tg-subb-d">' + it.desc + '</span>' +
           '</button>';
       }).join('') +
       '  </div>' +

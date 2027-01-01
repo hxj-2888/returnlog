@@ -17,7 +17,7 @@
     {
       room: 'bridge', tier: 'boss', isOverlord: true,
       name: '虚空议长', title: '大头目',
-      hp: 100, radius: 0.96, color: '#FF4D4F', rim: '#FACC15', glow: 'rgba(255,77,79,.38)',
+      hp: 100, radius: 0.96, color: SKPal.red, rim: SKPal.sand, glow: 'rgba(255,77,79,.38)',
       speed: 2.35, aggroR: 14.0, fireR: 9.8, fireCD: 1.3, burstCD: 5.2, pattern: 'ring8',
       scoreKill: 35, regenPerSec: 0
     },
@@ -25,63 +25,63 @@
     {
       room: 'warehouse', tier: 'mini',
       name: '重甲搬运者', title: '小头目',
-      hp: 34, radius: 0.66, color: '#F59E0B', rim: '#FDE68A', glow: 'rgba(245,158,11,.28)',
+      hp: 34, radius: 0.66, color: SKPal.sand, rim: SKPal.sandBright, glow: 'rgba(245,158,11,.28)',
       speed: 1.95, aggroR: 10.5, fireR: 8.0, fireCD: 1.65, burstCD: 5.5, pattern: 'spread3',
       scoreKill: 12, regenPerSec: 0
     },
     {
       room: 'ecosys', tier: 'mini',
       name: '孢子母体', title: '小头目',
-      hp: 30, radius: 0.64, color: '#34D399', rim: '#A7F3D0', glow: 'rgba(52,211,153,.28)',
+      hp: 30, radius: 0.64, color: SKPal.green, rim: SKPal.greenBright, glow: 'rgba(52,211,153,.28)',
       speed: 2.1, aggroR: 10.0, fireR: 7.8, fireCD: 1.55, burstCD: 6.0, pattern: 'ring6',
       scoreKill: 12, regenPerSec: 0
     },
     {
       room: 'fun', tier: 'mini',
       name: '霓虹幻影', title: '小头目',
-      hp: 28, radius: 0.60, color: '#E879F9', rim: '#F5D0FE', glow: 'rgba(232,121,249,.28)',
+      hp: 28, radius: 0.60, color: SKPal.n200, rim: SKPal.n100, glow: 'rgba(232,121,249,.28)',
       speed: 2.9, aggroR: 10.5, fireR: 8.2, fireCD: 1.0, burstCD: 6.4, pattern: 'twin',
       scoreKill: 12, regenPerSec: 0
     },
     {
       room: 'engine', tier: 'mini',
       name: '熔核技师', title: '小头目',
-      hp: 32, radius: 0.64, color: '#FB7185', rim: '#FDBA74', glow: 'rgba(251,113,133,.28)',
+      hp: 32, radius: 0.64, color: SKPal.redBright, rim: SKPal.sand, glow: 'rgba(251,113,133,.28)',
       speed: 2.25, aggroR: 9.8, fireR: 7.4, fireCD: 1.45, burstCD: 5.8, pattern: 'cross4',
       scoreKill: 12, regenPerSec: 0
     },
     {
       room: 'med', tier: 'mini',
       name: '异变医师', title: '小头目',
-      hp: 28, radius: 0.62, color: '#22D3EE', rim: '#CFFAFE', glow: 'rgba(34,211,238,.26)',
+      hp: 28, radius: 0.62, color: SKPal.n250, rim: SKPal.n050, glow: 'rgba(34,211,238,.26)',
       speed: 2.2, aggroR: 10.0, fireR: 7.8, fireCD: 1.4, burstCD: 0, pattern: 'single',
       scoreKill: 12, regenPerSec: 0.7
     },
     {
       room: 'armory', tier: 'mini',
       name: '失控炮台', title: '小头目',
-      hp: 34, radius: 0.64, color: '#94A3B8', rim: '#F87171', glow: 'rgba(248,113,113,.26)',
+      hp: 34, radius: 0.64, color: SKPal.n250, rim: SKPal.redBright, glow: 'rgba(248,113,113,.26)',
       speed: 1.8, aggroR: 10.8, fireR: 8.5, fireCD: 0.95, burstCD: 5.5, pattern: 'cross4',
       scoreKill: 12, regenPerSec: 0
     },
     {
       room: 'power', tier: 'mini',
       name: '电弧潜伏者', title: '小头目',
-      hp: 22, radius: 0.58, color: '#38BDF8', rim: '#BAE6FD', glow: 'rgba(56,189,248,.28)',
+      hp: 22, radius: 0.58, color: SKPal.n300, rim: SKPal.n150, glow: 'rgba(56,189,248,.28)',
       speed: 2.75, aggroR: 8.5, fireR: 6.2, fireCD: 1.45, burstCD: 0, pattern: 'single',
       scoreKill: 10, regenPerSec: 0
     },
     {
       room: 'cam', tier: 'mini',
       name: '窥视眼', title: '小头目',
-      hp: 20, radius: 0.56, color: '#A78BFA', rim: '#DDD6FE', glow: 'rgba(167,139,250,.28)',
+      hp: 20, radius: 0.56, color: SKPal.n250, rim: SKPal.n100, glow: 'rgba(167,139,250,.28)',
       speed: 2.35, aggroR: 9.2, fireR: 8.2, fireCD: 1.25, burstCD: 0, pattern: 'single',
       scoreKill: 10, regenPerSec: 0
     },
     {
       room: 'transit', tier: 'mini',
       name: '吞噬杂兵', title: '小头目',
-      hp: 24, radius: 0.60, color: '#FB923C', rim: '#FED7AA', glow: 'rgba(251,146,60,.28)',
+      hp: 24, radius: 0.60, color: SKPal.sand, rim: SKPal.sandBright, glow: 'rgba(251,146,60,.28)',
       speed: 2.9, aggroR: 8.5, fireR: 5.5, fireCD: 1.55, burstCD: 0, pattern: 'single',
       scoreKill: 10, regenPerSec: 0
     }
@@ -164,7 +164,7 @@
       owner: -1,
       mobOwner: mob.id,
       mobDmg: dmg || 1,
-      mobColor: color || mob.color || '#FF4D4F',
+      mobColor: color || mob.color || SKPal.red,
       x: mob.x + Math.cos(ang) * (mob.radius * 0.65),
       y: mob.y + Math.sin(ang) * (mob.radius * 0.65),
       vx: Math.cos(ang) * spd,
@@ -331,8 +331,17 @@
     }
     const cfg = getCfg(ctx);
     const baseMobDmg = cfg.mobBulletDmg != null ? cfg.mobBulletDmg : 25;
-    const rawDmg = dmg <= 4 ? (dmg * baseMobDmg) : dmg;
+    let rawDmg = dmg <= 4 ? (dmg * baseMobDmg) : dmg;
     const hpMax = tg._extHpMax || cfg.crewHp || 100;
+    /* V4.8 护甲板：先扣不可回复护盾，溢出再扣本体血量 */
+    if (global.SKWeaponEcon && typeof SKWeaponEcon.absorbArmor === 'function' && (tg._armorHp | 0) > 0) {
+      const armHit = SKWeaponEcon.absorbArmor(tg, rawDmg);
+      if (armHit && armHit.absorbed > 0) {
+        rawDmg = armHit.remain;
+        if (!G.spectMode && tg === G.me && ctx.toast) ctx.toast('护甲板吸收 -' + armHit.absorbed + '（剩余护甲 ' + (tg._armorHp | 0) + '）');
+        if (rawDmg <= 0) return;
+      }
+    }
     const res = (global.SKSanity && global.SKSanity.hpDamage)
       ? global.SKSanity.hpDamage(tg._extHp, rawDmg, hpMax)
       : { hp: Math.max(0, (tg._extHp | 0) - Math.round(rawDmg)), dealt: Math.round(rawDmg), dead: (tg._extHp | 0) - Math.round(rawDmg) <= 0 };
@@ -395,9 +404,9 @@
         ctx.pushCombatFeedback('kill', '清除 ' + mob.name + ' · +' + (mob.scoreKill || 10) + ' 分');
       }
     } else {
-      if (ctx.pushDmgPopup) ctx.pushDmgPopup(mob, res.dealt, { color: mob.rim || '#FDE68A' });
+      if (ctx.pushDmgPopup) ctx.pushDmgPopup(mob, res.dealt, { color: mob.rim || SKPal.sandBright });
       if (!G.spectMode && shooter === G.me && ctx.pushCombatFeedback) {
-        ctx.pushCombatFeedback('hit', '命中 ' + mob.name + '（' + mob.hp + '/' + mob.hpMax + '）', mob.rim || '#FDE68A');
+        ctx.pushCombatFeedback('hit', '命中 ' + mob.name + '（' + mob.hp + '/' + mob.hpMax + '）', mob.rim || SKPal.sandBright);
       }
     }
   }
@@ -501,7 +510,7 @@
         }
         if (_regenGainM > 0) {
           if (ctx.pushHealPopup) ctx.pushHealPopup(m, _regenGainM, { winSec: 0.5 });
-          else if (ctx.pushDmgPopup) ctx.pushDmgPopup(m, '+' + Math.round(_regenGainM), { color: '#86EFAC', dur: 0.75 });
+          else if (ctx.pushDmgPopup) ctx.pushDmgPopup(m, '+' + Math.round(_regenGainM), { color: SKPal.greenBright, dur: 0.75 });
         }
       } else {
         m.regenTickT = 0;
@@ -610,7 +619,7 @@
     // 1) 怪物子弹命中船员
     if (bl && bl.mobOwner) {
       const mobs = st.mobs || [];
-      const mob = mobs.find(function (m) { return m.id === bl.mobOwner; }) || { name: '样本怪', color: '#FF4D4F' };
+      const mob = mobs.find(function (m) { return m.id === bl.mobOwner; }) || { name: '样本怪', color: SKPal.red };
       for (let i = 0; i < G.agents.length; i++) {
         const tg = G.agents[i];
         if (!tg || !tg.alive || tg.downed) continue;
@@ -763,7 +772,7 @@
 
   function scoreMeta(ctx, a) {
     if (!a) return null;
-    return { camp: '围剿小队', campCol: '#D4A862', extra: '' };
+    return { camp: '围剿小队', campCol: SKPal.sand, extra: '' };
   }
 
   function drawWorldMob(rc, m, T) {
@@ -783,7 +792,7 @@
       c.arc(px, py, r * 0.72, 0, Math.PI * 2);
       c.stroke();
       c.setLineDash([]);
-      c.fillStyle = '#CBD5E1';
+      c.fillStyle = SKPal.n150;
       c.font = '600 10px system-ui';
       c.textAlign = 'center';
       c.fillText('已清除 · ' + m.name, px, py + 3);
@@ -812,7 +821,7 @@
       else c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
     }
     c.closePath();
-    c.fillStyle = m.hitFlash > 0 ? '#FFFFFF' : m.color;
+    c.fillStyle = m.hitFlash > 0 ? SKPal.n000 : m.color;
     c.fill();
     c.lineWidth = m.isOverlord ? 2.8 : 2.0;
     c.strokeStyle = m.rim;
@@ -820,18 +829,18 @@
 
     // 核心瞳孔
     c.rotate(-m.spin);
-    c.fillStyle = '#0B1220';
+    c.fillStyle = SKPal.n850;
     c.beginPath();
     c.arc(0, 0, r * 0.32, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = m.isOverlord ? '#FACC15' : '#FFF1F2';
+    c.fillStyle = m.isOverlord ? SKPal.sand : SKPal.n050;
     c.beginPath();
     c.arc(Math.cos(m.ang) * r * 0.14, Math.sin(m.ang) * r * 0.14, r * 0.13, 0, Math.PI * 2);
     c.fill();
 
     // 总头目金冠标记
     if (m.isOverlord) {
-      c.fillStyle = '#FACC15';
+      c.fillStyle = SKPal.sand;
       c.beginPath();
       c.moveTo(-r * 0.42, -r * 0.92);
       c.lineTo(-r * 0.28, -r * 1.24);
@@ -873,9 +882,9 @@
 
     c.font = (m.isOverlord ? '800 11px' : '700 10px') + ' system-ui';
     c.textAlign = 'center';
-    c.fillStyle = '#0A0E16';
+    c.fillStyle = SKPal.n950;
     c.fillText(m.title + ' · ' + m.name, px + 1, by - 3);
-    c.fillStyle = m.isOverlord ? '#FDE68A' : '#F8FAFC';
+    c.fillStyle = m.isOverlord ? SKPal.sandBright : SKPal.n000;
     c.fillText(m.title + ' · ' + m.name, px, by - 4);
     c.restore();
   }
@@ -912,7 +921,7 @@
     c.lineWidth = 1.2;
     c.fillRect(bx - 12, by - 16, bw + 24, 34);
     c.strokeRect(bx - 12, by - 16, bw + 24, 34);
-    c.fillStyle = '#FDE68A';
+    c.fillStyle = SKPal.sandBright;
     c.font = '700 12px system-ui';
     c.textAlign = 'center';
     c.fillText(
@@ -932,7 +941,7 @@
       c.strokeStyle = m.rim || m.color;
       c.fillRect(bx - 12, my, bw + 24, 36);
       c.strokeRect(bx - 12, my, bw + 24, 36);
-      c.fillStyle = m.rim || '#F8FAFC';
+      c.fillStyle = m.rim || SKPal.n000;
       c.font = '700 11.5px system-ui';
       c.fillText(m.roomName + ' · ' + m.title + '「' + m.name + '」  ' + Math.ceil(m.hp) + ' / ' + m.hpMax, W / 2, my + 14);
       c.fillStyle = 'rgba(255,255,255,.14)';
@@ -960,7 +969,7 @@
         c.closePath();
         c.fill();
         c.restore();
-        c.fillStyle = '#F8FAFC';
+        c.fillStyle = SKPal.n000;
         c.font = '600 10.5px system-ui';
         c.fillText(tm.roomName + ' · ' + tm.name + ' (' + Math.round(far.dist) + 'm)', ax, ay + 20);
       }

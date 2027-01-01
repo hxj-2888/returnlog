@@ -1,0 +1,54 @@
+/* 新手教程全屏页（外置自 js/ui/tutorial.js · V4.7 反 AI 味：100vw×100dvh 硬边工业壳子） */
+#tut-guide-modal{position:fixed;inset:0;z-index:10050;background:var(--n-950);display:flex;align-items:stretch;justify-content:stretch;padding:0}
+#tut-guide-modal.hide{display:none}
+.tg-card{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:auto;
+  background:var(--tex-steel-tint) url('../../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode:multiply;background-size:256px 256px;border:0;border-radius:0;
+  padding:18px clamp(16px,3vw,40px) 20px;color:var(--n-100);font-family:inherit}
+.tg-card::before{content:"";display:block;flex:0 0 auto;height:8px;margin:-18px clamp(-40px,-3vw,-16px) 14px;background:url('../../assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid var(--sand-deep)}
+.tg-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--n-650)}
+.tg-head h3{margin:0;font-size:16px;font-weight:600;color:var(--sand);letter-spacing:1px}
+.tg-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tg-tab{padding:5px 10px;border-radius:2px;border:1px solid var(--n-650);background:var(--n-800);color:var(--n-250);font-size:11.5px;cursor:pointer}
+.tg-tab.on{background:var(--cta-accent);color:var(--cta-ink);border-color:var(--cta-accent);font-weight:600}
+.tg-body{flex:1 1 auto;min-height:0;padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34%);gap:24px;align-items:start}
+@media (width <= 640px){.tg-body{grid-template-columns:1fr}}
+.tg-tag{display:inline-block;padding:2px 8px;border-radius:2px;clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px);background:var(--n-800);border:1px solid var(--sand-deep);color:var(--sand);font-size:11px;margin-bottom:6px}
+.tg-title{margin:0 0 10px;font-size:18px;color:var(--n-100)}
+.tg-list{margin:0;padding-left:18px;font-size:13px;line-height:1.8;color:var(--n-150)}
+.tg-badgebox{padding:14px 12px;border-radius:2px;border:1px solid var(--sand-deep);background:var(--n-900);text-align:center}
+.tg-badgebox small{display:block;font-size:10.5px;color:var(--n-250);margin-bottom:6px}
+.tg-badgebox b{font-size:12px;color:var(--sand);line-height:1.5}
+.tg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid var(--n-650);margin-top:auto}
+.tg-btn{padding:7px 12px;border-radius:2px;border:1px solid var(--n-650);background:var(--n-800);color:var(--n-100);font-size:12px;cursor:pointer}
+.tg-btn.pri{background:var(--cta-accent);color:var(--cta-ink);border-color:var(--cta-accent);font-weight:600}
+#tut-hud{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:10020;width:clamp(320px,38vw,520px);pointer-events:none;font-family:inherit}
+#tut-hud .th-box{pointer-events:auto;background:var(--tex-steel-tint) url('../../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode:multiply;background-size:256px 256px;border:1px solid var(--sand-deep);border-left:3px solid var(--sand);border-radius:2px;padding:9px 13px;color:var(--n-100)}
+#tut-hud .th-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+#tut-hud .th-step{padding:2px 7px;border-radius:2px;background:rgba(212,168,98,.16);border:1px solid rgba(212,168,98,.48);color:var(--sand);font-size:10.5px;font-weight:600}
+#tut-hud .th-title{font-size:13px;font-weight:600;color:var(--n-100);margin-left:6px}
+#tut-hud .th-desc{font-size:12px;line-height:1.6;color:var(--n-250);margin:0}
+#tut-hud .th-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+#tut-hud .th-cond{font-size:11px;color:var(--sand)}
+#tut-hud .th-btns{display:flex;gap:6px}
+#tut-hud .th-b{padding:4px 9px;border-radius:2px;border:1px solid var(--n-650);background:var(--n-800);color:var(--n-100);font-size:11px;cursor:pointer}
+#tut-hud .th-b.pri{background:var(--cta-accent);color:var(--cta-ink);border-color:var(--cta-accent);font-weight:600}
+/* 教程内联样式迁出（V4.9）：全部改为样式类，色值只走 tokens 令牌 */
+#tut-done-modal,#tut-deduct-modal,#tut-sub-modal{position:fixed;inset:0;background:var(--n-950);display:flex;align-items:center;justify-content:center;padding:0}
+#tut-done-modal{z-index:10065}#tut-deduct-modal{z-index:10060}#tut-sub-modal{z-index:10055}
+.tg-center{text-align:center}
+.tg-head-center{justify-content:center}
+.tg-p{margin:14px 0 16px;font-size:13.5px;line-height:1.75;color:var(--n-150)}
+.tg-pad{padding:12px 0;font-size:13px;line-height:1.75;color:var(--n-150)}
+.tg-p-lead{margin:0 0 8px}
+.tg-ask{margin:10px 0 6px;color:var(--sand)}
+.tg-hi{color:var(--sand)}
+.tg-bad{color:var(--red-bright)}
+.tg-foot-center{justify-content:center}
+.tg-foot-end{justify-content:flex-end}
+.tg-page{font-size:11.5px;color:var(--n-300)}
+.tg-subgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 0}
+@media (width <= 640px){.tg-subgrid{grid-template-columns:1fr}}
+.tg-subb{text-align:left;padding:12px;display:flex;flex-direction:column;gap:5px;border-radius:2px}
+.tg-tag-start{align-self:flex-start;margin:0}
+.tg-subb-t{font-size:13px;color:var(--n-100)}
+.tg-subb-d{font-size:11.5px;color:var(--n-300);line-height:1.5}

@@ -1033,8 +1033,8 @@
     if (!ctx || !SX || !SY) return;
     var s = scale || 24;
     var extrudeY = Math.max(5, s * 0.44);
-    var hullColor = isBlackout ? '#080D14' : '#101824';
-    var midColor = isBlackout ? '#0C131D' : '#182332';
+    var hullColor = isBlackout ? SKPal.n950 : SKPal.n800;
+    var midColor = isBlackout ? SKPal.n850 : SKPal.n700;
     var rimColor = isBlackout ? 'rgba(42, 58, 80, 0.34)' : 'rgba(92, 122, 156, 0.46)';
 
     ctx.save();
@@ -1193,7 +1193,7 @@
       if (mode === 'cut') {
         g.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, srcW, srcH);
         g.globalCompositeOperation = 'destination-in';
-        g.fillStyle = '#fff';
+        g.fillStyle = SKPal.n000;
       } else {
         g.fillStyle = 'rgba(0,0,0,1)';
       }
@@ -1278,9 +1278,9 @@
       ctx.fillStyle = ig;
       ctx.fillRect(-hl, th * 0.35, dLen, 0.62 * s);
       var bg = ctx.createLinearGradient(0, -th * 0.5, 0, th * 0.5);
-      bg.addColorStop(0, isBlackout ? '#1B232E' : '#33404E');
-      bg.addColorStop(0.55, isBlackout ? '#121922' : '#232D39');
-      bg.addColorStop(1, isBlackout ? '#0B1017' : '#161E28');
+      bg.addColorStop(0, isBlackout ? SKPal.n700 : SKPal.n550);
+      bg.addColorStop(0.55, isBlackout ? SKPal.n800 : SKPal.n650);
+      bg.addColorStop(1, isBlackout ? SKPal.n900 : SKPal.n750);
       ctx.fillStyle = bg;
       ctx.fillRect(-hl, -th * 0.5, dLen, th);
       ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.36 * dimK).toFixed(3) + ')';
@@ -1288,7 +1288,7 @@
       ctx.fillStyle = 'rgba(172, 208, 240, ' + (0.34 * dimK).toFixed(3) + ')';
       ctx.fillRect(-hl, -th * 0.5, dLen, Math.max(1, 0.035 * s));
       var capW = 0.18 * s;
-      ctx.fillStyle = isBlackout ? '#0D131B' : '#161D26';
+      ctx.fillStyle = isBlackout ? SKPal.n900 : SKPal.n750;
       ctx.fillRect(-hl, -th * 0.5 - 0.03 * s, capW, th + 0.06 * s);
       ctx.fillRect(hl - capW, -th * 0.5 - 0.03 * s, capW, th + 0.06 * s);
       ctx.fillStyle = 'rgba(196, 165, 108, ' + (0.55 * dimK).toFixed(3) + ')';

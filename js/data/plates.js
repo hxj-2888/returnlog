@@ -94,17 +94,17 @@
       ember: { r: 6.1, hit: 24 },
       wires: [
         {
-          id: 'w-blue', color: '#4FA3D8', width: 16,
+          id: 'w-blue', color: SKPal.n300, width: 16,
           path: 'M617,633 L603,640 L588,648 L576,663 L568,679 L561,696 L557,711',
           cut: { x: 575, y: 665, angle: 125 }
         },
         {
-          id: 'w-red', color: '#D8483C', width: 16,
+          id: 'w-red', color: SKPal.red, width: 16,
           path: 'M648,631 L639,651 L629,661 L621,669 L611,677 L600,688 L592,704 L589,720',
           cut: { x: 621, y: 669, angle: 148 }
         },
         {
-          id: 'w-amber', color: '#D9A227', width: 9,
+          id: 'w-amber', color: SKPal.sand, width: 9,
           path: 'M460,785 L477,784 L491,784 L507,783 L527,781',
           cut: { x: 491, y: 784, angle: -2 }
         },
@@ -112,12 +112,12 @@
            这两根是图中原本就有、但旧数据没用到的独立电线：
            w-rust 是左上方那条暗红竖线，w-ochre 是左下那条赭黄竖线。 */
         {
-          id: 'w-rust', color: '#B85C3A', width: 12,
+          id: 'w-rust', color: SKPal.sandDim, width: 12,
           path: 'M492,580 L495,600 L495,616 L493,635 L492,648',
           cut: { x: 495, y: 616, angle: 92 }
         },
         {
-          id: 'w-ochre', color: '#B07A3A', width: 11,
+          id: 'w-ochre', color: SKPal.sandDim, width: 11,
           path: 'M427,704 L425,717 L424,728 L420,741',
           cut: { x: 424, y: 725, angle: 92 }
         }

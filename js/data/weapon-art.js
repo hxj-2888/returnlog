@@ -18,19 +18,21 @@
  * ============================================================= */
 (function (global) {
   'use strict';
+  /* SKPal guard：Node 单测直接 require 本模块时自动装载画布色板 */
+  if (typeof SKPal === 'undefined' && typeof require === 'function') { try { require('../engine/palette.js'); } catch (e) {} }
 
   var C = {
-    dark: '#222A34',
-    mid: '#3A4657',
-    steel: '#516176',
-    light: '#8D9CAF',
-    hi: '#C7D2DE',
-    wood: '#7A5A38',
-    woodD: '#5C4227',
-    bronze: '#D4A862',
-    glow: '#F3DFB8',
-    red: '#D9534A',
-    gel: '#9DB8CC',
+    dark: SKPal.n700,
+    mid: SKPal.n550,
+    steel: SKPal.n450,
+    light: SKPal.n300,
+    hi: SKPal.n150,
+    wood: SKPal.sandDeep,
+    woodD: SKPal.sandDeep,
+    bronze: SKPal.sand,
+    glow: SKPal.sandBright,
+    red: SKPal.red,
+    gel: SKPal.n200,
   };
 
   function r(x0, x1, y0, y1, c, hl) { return { t: 'r', x0: x0, x1: x1, y0: y0, y1: y1, c: c, hl: hl || null }; }
@@ -118,8 +120,8 @@
     ],
     wall: [
       p([[0.08, 0.16], [0.92, 0.10], [0.96, 0.42], [0.88, 0.86], [0.12, 0.90], [0.04, 0.58]], C.gel),
-      p([[0.20, 0.24], [0.48, 0.18], [0.44, 0.80], [0.22, 0.82]], '#C4D6E4'),
-      p([[0.52, 0.18], [0.86, 0.16], [0.86, 0.80], [0.50, 0.78]], '#86A3BA'),
+      p([[0.20, 0.24], [0.48, 0.18], [0.44, 0.80], [0.22, 0.82]], SKPal.n150),
+      p([[0.52, 0.18], [0.86, 0.16], [0.86, 0.80], [0.50, 0.78]], SKPal.n250),
       r(0.0, 1.0, 0.86, 1.0, C.dark),
     ],
     tripmine: [
@@ -138,7 +140,7 @@
     ],
     molotov: [
       r(0.40, 0.60, 0.08, 0.32, C.light),
-      p([[0.22, 0.32], [0.78, 0.32], [0.82, 0.86], [0.18, 0.86]], '#8C5A2E'),
+      p([[0.22, 0.32], [0.78, 0.32], [0.82, 0.86], [0.18, 0.86]], SKPal.sandDeep),
       r(0.34, 0.66, 0.44, 0.62, C.bronze),
       p([[0.44, 0.02], [0.58, 0.02], [0.66, 0.16], [0.36, 0.16]], C.red),
     ],
@@ -156,7 +158,7 @@
     /* --- 主武器（5 把，顺序对齐 SKSanity.WEAPON_ECON.primaryOrder） --- */
     rifle: {
       id: 'rifle', name: '突击步枪', cls: 'primary', shape: 'ar',
-      sprite: 'assets/weapons/rifle.webp', icon: 'assets/weapons/rifle-icon.webp',
+      sprite: 'assets/weapons/rifle.webp', icon: 'assets/weapons/rifle.webp',
       frame: { w: 160, h: 56 }, hRatio: 0.38, worldLen: 0.78,
       hold: { frontX: -0.40, backX: -0.18, lift: 0.39, shoulderSide: 0.20 },
       anchors: { muzzle: { x: 0.988, y: 0.30 }, sight: { x: 0.38, y: 0.28 }, grip: { x: 0.28, y: 0.72 }, fore: { x: 0.68, y: 0.44 }, stock: { x: 0.02, y: 0.52 }, eject: { x: 0.52, y: 0.44 } },
@@ -167,7 +169,7 @@
     },
     smg: {
       id: 'smg', name: '冲锋枪', cls: 'primary', shape: 'smg',
-      sprite: 'assets/weapons/smg.webp', icon: 'assets/weapons/smg-icon.webp',
+      sprite: 'assets/weapons/smg.webp', icon: 'assets/weapons/smg.webp',
       frame: { w: 144, h: 64 }, hRatio: 0.53, worldLen: 0.64,
       hold: { frontX: -0.42, backX: -0.18, lift: 0.38, shoulderSide: 0.20 },
       anchors: { muzzle: { x: 0.985, y: 0.34 }, sight: { x: 0.36, y: 0.20 }, grip: { x: 0.38, y: 0.70 }, fore: { x: 0.76, y: 0.45 }, stock: { x: 0.02, y: 0.50 }, eject: { x: 0.50, y: 0.42 } },
@@ -178,7 +180,7 @@
     },
     shotgun: {
       id: 'shotgun', name: '双管霰弹枪', cls: 'primary', shape: 'shotgun',
-      sprite: 'assets/weapons/shotgun.webp', icon: 'assets/weapons/shotgun-icon.webp',
+      sprite: 'assets/weapons/shotgun.webp', icon: 'assets/weapons/shotgun.webp',
       frame: { w: 170, h: 56 }, hRatio: 0.31, worldLen: 0.74,
       hold: { frontX: -0.40, backX: -0.18, lift: 0.39, shoulderSide: 0.20 },
       anchors: { muzzle: { x: 0.985, y: 0.24 }, sight: { x: 0.32, y: 0.34 }, grip: { x: 0.31, y: 0.62 }, fore: { x: 0.72, y: 0.42 }, stock: { x: 0.03, y: 0.52 }, eject: { x: 0.20, y: 0.42 } },
@@ -189,7 +191,7 @@
     },
     lmg: {
       id: 'lmg', name: '轻机枪', cls: 'primary', shape: 'lmg',
-      sprite: 'assets/weapons/lmg.webp', icon: 'assets/weapons/lmg-icon.webp',
+      sprite: 'assets/weapons/lmg.webp', icon: 'assets/weapons/lmg.webp',
       frame: { w: 192, h: 72 }, hRatio: 0.41, worldLen: 0.92,
       hold: { frontX: -0.38, backX: -0.20, lift: 0.38, shoulderSide: 0.22 },
       anchors: { muzzle: { x: 0.985, y: 0.38 }, sight: { x: 0.46, y: 0.20 }, grip: { x: 0.31, y: 0.74 }, fore: { x: 0.64, y: 0.52 }, stock: { x: 0.02, y: 0.50 }, eject: { x: 0.56, y: 0.44 } },
@@ -200,7 +202,7 @@
     },
     dmr: {
       id: 'dmr', name: '连狙', cls: 'primary', shape: 'dmr',
-      sprite: 'assets/weapons/dmr.webp', icon: 'assets/weapons/dmr-icon.webp',
+      sprite: 'assets/weapons/dmr.webp', icon: 'assets/weapons/dmr.webp',
       frame: { w: 200, h: 52 }, hRatio: 0.33, worldLen: 1.00,
       hold: { frontX: -0.38, backX: -0.20, lift: 0.39, shoulderSide: 0.21 },
       anchors: { muzzle: { x: 0.988, y: 0.40 }, sight: { x: 0.42, y: 0.20 }, grip: { x: 0.28, y: 0.74 }, fore: { x: 0.64, y: 0.48 }, stock: { x: 0.02, y: 0.58 }, eject: { x: 0.54, y: 0.46 } },
@@ -212,7 +214,7 @@
     /* --- 副武器 --- */
     pistol: {
       id: 'pistol', name: '沙鹰', cls: 'secondary', shape: 'pistol',
-      sprite: 'assets/weapons/pistol.webp', icon: 'assets/weapons/pistol-icon.webp',
+      sprite: 'assets/weapons/pistol.webp', icon: 'assets/weapons/pistol.webp',
       frame: { w: 96, h: 72 }, hRatio: 0.78, worldLen: 0.42,
       hold: { frontX: -0.22, backX: -0.12, lift: 0.40, shoulderSide: 0.17 },
       anchors: { muzzle: { x: 0.97, y: 0.31 }, sight: { x: 0.34, y: 0.20 }, grip: { x: 0.22, y: 0.66 }, stock: { x: 0.05, y: 0.42 }, eject: { x: 0.56, y: 0.34 } },
@@ -223,10 +225,10 @@
     },
     revolver: {
       id: 'revolver', name: '左轮', cls: 'secondary', shape: 'revolver',
-      sprite: 'assets/weapons/revolver.webp', icon: 'assets/weapons/revolver-icon.webp',
-      frame: { w: 100, h: 64 }, hRatio: 0.62, worldLen: 0.46, reserved: true,
+      sprite: 'assets/weapons/revolver.webp', icon: 'assets/weapons/revolver.webp',
+      frame: { w: 120, h: 70 }, hRatio: 0.59, worldLen: 0.46,
       hold: { frontX: -0.18, backX: -0.10, lift: 0.34, shoulderSide: 0.18 },
-      anchors: { muzzle: { x: 0.985, y: 0.46 }, sight: { x: 0.62, y: 0.26 }, grip: { x: 0.18, y: 0.66 }, stock: { x: 0.04, y: 0.50 }, eject: { x: 0.46, y: 0.46 } },
+      anchors: { muzzle: { x: 0.985, y: 0.26 }, sight: { x: 0.47, y: 0.10 }, grip: { x: 0.14, y: 0.72 }, stock: { x: 0.04, y: 0.60 }, eject: { x: 0.40, y: 0.40 } },
       flash: { len: 0.26, width: 0.12, style: 'standard' },
       shell: { kind: 'none', count: 0 },
       recoil: { kick: 0.15, climb: 0.17 },
@@ -235,14 +237,14 @@
     /* --- 道具/战术装备（战备演习仓道具卡与局内站位预留） --- */
     wall: {
       id: 'wall', name: '凝墙', cls: 'gadget', shape: 'wall',
-      sprite: 'assets/weapons/gadget-wall.webp', icon: 'assets/weapons/gadget-wall-icon.webp',
+      sprite: 'assets/weapons/gadget-wall.webp', icon: 'assets/weapons/gadget-wall.webp',
       frame: { w: 120, h: 96 }, hRatio: 1.0, worldLen: 1.0,
       anchors: { center: { x: 0.50, y: 0.50 } },
       assetState: 'placeholder',
     },
     tripmine: {
       id: 'tripmine', name: '绊雷', cls: 'gadget', shape: 'tripmine',
-      sprite: 'assets/weapons/gadget-tripmine.webp', icon: 'assets/weapons/gadget-tripmine-icon.webp',
+      sprite: 'assets/weapons/gadget-tripmine.webp', icon: 'assets/weapons/gadget-tripmine.webp',
       frame: { w: 96, h: 96 }, hRatio: 1.0, worldLen: 0.30,
       anchors: { center: { x: 0.50, y: 0.55 } },
       assetState: 'placeholder',
@@ -348,7 +350,7 @@
       ctx.drawImage(sheet, sx, sy, sw, sh, tipX - drawW * 0.15, tipY - drawH * 0.5, drawW, drawH);
     } else {
       ctx.globalAlpha = alpha * 0.95;
-      ctx.fillStyle = '#FFF7CC';
+      ctx.fillStyle = SKPal.sandBright;
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
       ctx.lineTo(tipX + fLen * 0.55, tipY - fW);
@@ -442,7 +444,7 @@
       }
     }
     /* 枪口基准线：让「站位」一眼可辨（朝向与枪口点） */
-    ctx.fillStyle = 'rgba(184,168,138,0.92)';
+    ctx.fillStyle = 'rgba(237,187,99,0.92)';
     ctx.fillRect(px(0.975), py(-0.055), Math.max(2, L * 0.022), Math.max(2, L * 0.03));
     ctx.restore();
   }
@@ -499,18 +501,18 @@
     ctx.translate(x, y);
     ctx.rotate(ang);
     var x0 = -L * 0.5, y0 = -L * hr * 0.5, w = L, h = L * hr;
-    ctx.strokeStyle = 'rgba(212,168,98,0.55)';
+    ctx.strokeStyle = 'rgba(237,187,99,0.55)';
     ctx.lineWidth = 1;
     ctx.strokeRect(x0, y0, w, h);
     ctx.font = '600 ' + Math.max(9, 10 * (k || 1)) + 'px system-ui, sans-serif';
     for (var i = 0; i < names.length; i++) {
       var a = sl.anchors[names[i]];
       var ax = x0 + a.x * w, ay = y0 + a.y * h;
-      ctx.fillStyle = '#E2AE55';
+      ctx.fillStyle = SKPal.sand;
       ctx.beginPath();
       ctx.arc(ax, ay, Math.max(2.5, 3 * (k || 1)), 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#F3DFB8';
+      ctx.fillStyle = SKPal.sandBright;
       ctx.fillText(names[i], ax + 5, ay - 4);
     }
     ctx.restore();
@@ -524,7 +526,7 @@
     var o = opts || {};
     var cssW = o.w || canvas.clientWidth || 320;
     var cssH = o.h || canvas.clientHeight || 150;
-    var dpr = Math.max(1, Math.min(2, (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : 1)));
+    var dpr = Math.max(1, Number(typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : 1) || 1);
     var pw = Math.max(2, Math.round(cssW * dpr)), ph = Math.max(2, Math.round(cssH * dpr));
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     var ctx = canvas.getContext('2d');
@@ -593,7 +595,7 @@
     var o = opts || {};
     var cssW = o.w || canvas.clientWidth || 48;
     var cssH = o.h || canvas.clientHeight || 48;
-    var dpr = Math.max(1, Math.min(2, (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : 1)));
+    var dpr = Math.max(1, Number(typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : 1) || 1);
     var pw = Math.max(2, Math.round(cssW * dpr)), ph = Math.max(2, Math.round(cssH * dpr));
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     var ctx = canvas.getContext('2d');

@@ -3369,10 +3369,10 @@
         }
       };
       syncVoteHdr(cur);
-      const paint=(btn,v)=>{ if(cur===v)btn.style.borderColor='#F0C674'; };
+      const paint=(btn,v)=>{ if(cur===v)btn.style.borderColor=SKPal.sandBright; };
       /* 重置未选按钮的边框：同族队友保留暗红边框（与地图 ◆同族 名牌同色），
          其他人回默认灰；选中态仍由 paint / onclick 覆盖成金色。 */
-      const borderOf=c=>c.classList.contains('vote-mate')?'#7A2A2A':'#313B4B';
+      const borderOf=c=>c.classList.contains('vote-mate')?SKPal.redDeep:SKPal.n600;
       for(const a of G.agents){
         if(!a.alive||a===G.me)continue;
         const btn=document.createElement('button');
@@ -3396,7 +3396,7 @@
           if(prev!=null&&prev!==a.i&&G.stats)G.stats.voteChanges=(G.stats.voteChanges||0)+1;
           m.votes[G.me.i]=a.i;
           [...box.children].forEach(c=>{c.style.borderColor=borderOf(c);});
-          btn.style.borderColor='#F0C674';
+          btn.style.borderColor=SKPal.sandBright;
           syncVoteHdr(a.i);
         };
         box.appendChild(btn);
@@ -3409,7 +3409,7 @@
         if(prev!=null&&prev!==-1&&G.stats)G.stats.voteChanges=(G.stats.voteChanges||0)+1;
         m.votes[G.me.i]=-1;
         [...box.children].forEach(c=>{c.style.borderColor=borderOf(c);});
-        sk.style.borderColor='#F0C674';
+        sk.style.borderColor=SKPal.sandBright;
         syncVoteHdr(-1);
       };
       box.appendChild(sk);

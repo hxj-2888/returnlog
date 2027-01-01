@@ -125,7 +125,7 @@
         a._brawlHpMax = nm;
         const _hResEvo = SKSanity.hpHeal(a._brawlHp == null ? curMax : a._brawlHp, diff, nm);
         a._brawlHp = _hResEvo.hp;
-        if (_hResEvo.gained > 0 && pushDmgPopup) pushDmgPopup(a, '+' + _hResEvo.gained, { color: '#86EFAC', dur: 0.8 });
+        if (_hResEvo.gained > 0 && pushDmgPopup) pushDmgPopup(a, '+' + _hResEvo.gained, { color: SKPal.greenBright, dur: 0.8 });
       }
       if (!G.spectMode && a === G.me) {
         if (prev < n1 && a._brawlEvo >= n1) toast('僵尸进化 ' + n1 + ' 档：移速 +10% · 飞刀提速至 ' + (B.zombieEvo1KnifeSpeed || 20) + ' 米/秒！');
@@ -444,7 +444,7 @@
       v._throwBag = { grenade: 0, molotov: 0, smoke: 0 }; v._nadeAmmo = 0;
       v._hitFlashT = 0.18; v._hpHitT = 0.28;
       if (applyKnockback) applyKnockback(v, vang || 0, 0.45, 0.18);
-      if (pushDmgPopup) pushDmgPopup(v, '感染!', { crit: true, color: '#A896FF' });
+      if (pushDmgPopup) pushDmgPopup(v, '感染!', { crit: true, color: SKPal.n200 });
       if (!G.simMode && playerAudibleAt(v.x, v.y, SKSanity.SOUND.knifeR, true) && SND.knockdown) {
         SND.knockdown(SND.volAt(v.x, v.y, 0.85));
       }
@@ -550,7 +550,7 @@
         a._brawlHpMax = baseH + stepH;
         const _hResT2 = SKSanity.hpHeal(a._brawlHp == null ? baseH : a._brawlHp, stepH, a._brawlHpMax);
         a._brawlHp = _hResT2.hp;
-        if (_hResT2.gained > 0 && pushDmgPopup) pushDmgPopup(a, '+' + _hResT2.gained, { color: '#86EFAC', dur: 0.8 });
+        if (_hResT2.gained > 0 && pushDmgPopup) pushDmgPopup(a, '+' + _hResT2.gained, { color: SKPal.greenBright, dur: 0.8 });
         out.t2 = true;
       }
       return out;
@@ -642,7 +642,7 @@
             const hRes = SKSanity.hpHeal(picker._brawlHp == null ? hpMax : picker._brawlHp, (BRW.hpEvoStep || 100) * 2, hpMax);
             picker._brawlHp = hRes.hp;
             endlessHeal = hRes.gained;
-            if (hRes.gained > 0 && pushDmgPopup) pushDmgPopup(picker, '+' + hRes.gained, { color: '#86EFAC', dur: 0.85 });
+            if (hRes.gained > 0 && pushDmgPopup) pushDmgPopup(picker, '+' + hRes.gained, { color: SKPal.greenBright, dur: 0.85 });
           }
           const eHealTag = G.brawlEndless ? (endlessHeal > 0 ? (' · 生命 +' + endlessHeal + '（' + picker._brawlHp + '/' + picker._brawlHpMax + '）') : ' · 生命已满') : '';
           G.brawlSupplies.splice(si, 1);
@@ -695,7 +695,7 @@
                 picker._brawlHpMax = Math.max(picker._brawlHpMax || baseH, baseH + stepH);
                 const _hResAli = SKSanity.hpHeal(picker._brawlHp == null ? baseH : picker._brawlHp, stepH, picker._brawlHpMax);
                 picker._brawlHp = _hResAli.hp;
-                if (_hResAli.gained > 0 && pushDmgPopup) pushDmgPopup(picker, '+' + _hResAli.gained, { color: '#86EFAC', dur: 0.8 });
+                if (_hResAli.gained > 0 && pushDmgPopup) pushDmgPopup(picker, '+' + _hResAli.gained, { color: SKPal.greenBright, dur: 0.8 });
               }
               if (picker === G.me && !G.spectMode) {
                 const tierTag = picker._brawlEvo >= alienEvoT2 ? '（二档：血量上限+1·飞刀无冷却·蓄力不减速）' : (picker._brawlEvo >= alienEvoT1 ? '（一档：血量上限+1）' : '');
@@ -790,7 +790,8 @@
               a.draggedBy = null; a.drag = null; a.stunT = 0; a.path = null; a.moving = false;
               a.x = sp[0]; a.y = sp[1];
               if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
-                global.SKWeaponEcon.initAgent(G, a);
+                /* V4.7：乱斗玩家复活重跑 initAgent 应用最新背包并保留积分；生化人类沿用原 initAgent 规则 */
+                global.SKWeaponEcon.initAgent(G, a, { resetCredits: false });
               } else {
                 a.bullet = Math.min(_brawlHumanBulletMax(a), BRW.bulletStart || 2);
               }
@@ -798,6 +799,7 @@
               a._brawlMedT = medRegen;
               a._brawlHp = a._brawlHpMax || (BRW.hpBase || 100);
               a._brawlInvulnT = (BRW.respawnInvulnSec != null) ? BRW.respawnInvulnSec : 1.0;
+              a._respawnNoFire = true; /* V4.7：刚复活未开火前属于保护期，可按 B 立即换包 */
               a._brawlRespawnT = null;
               G.fx.push({ type: 'pipefx', x: sp[0], y: sp[1], t: 0.8, dur: 0.8 });
               if (a === G.me && !G.spectMode) toast('触发复活！已随机传送至 ' + roomNameById(rm.id) + ' · 获得 ' + a._brawlInvulnT + 's 无敌（剩余复活 0 次）');

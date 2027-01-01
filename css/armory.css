@@ -1,28 +1,28 @@
 /* =============================================================
  * 战备演习仓（SKArmory）样式 · 低饱和工业风（反 AI 味）
  * -------------------------------------------------------------
- * 色彩：中性炭黑阶梯 #0D0E10 / #151719 / #1D2024（Hover #25292E），全部靠明度分层；
- *      文字 #EAE8E3 / #8F9296 / #55585E；单一低饱和战术沙 #B8A88A 仅用于选中细线与主 CTA（占比 <5%）；
- *      差值：增益 #6B9E78 / 衰减 #B35C5C。
+ * 色彩：中性炭黑阶梯 var(--n-950) / var(--n-850) / var(--n-750)（Hover var(--n-700)），全部靠明度分层；
+ *      文字 var(--n-100) / var(--n-300) / var(--n-450)；单一低饱和战术沙 var(--sand) 仅用于选中细线与主 CTA（占比 <5%）；
+ *      差值：增益 var(--green) / 衰减 var(--red)。
  * 几何：0–2px 直角，1px 极细边 rgba(255,255,255,.08)，无发光阴影、无胶囊标签。
  * ============================================================= */
 html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 
 .ska {
-  --void: #0D0E10;
-  --panel: #151719;
-  --cell: #1D2024;
-  --cell-h: #25292E;
+  --void: var(--n-950);
+  --panel: var(--n-850);
+  --cell: var(--n-750);
+  --cell-h: var(--n-700);
   --line: rgba(255, 255, 255, 0.08);
   --line-hi: rgba(255, 255, 255, 0.28);
-  --ink: #EAE8E3;
-  --sub: #8F9296;
-  --dim: #55585E;
-  --accent: #B8A88A;
-  --up: #6B9E78;
-  --down: #B35C5C;
-  --track: #23262B;
-  --fill: #D4D8DD;
+  --ink: var(--n-100);
+  --sub: var(--n-300);
+  --dim: var(--n-450);
+  --accent: var(--sand);
+  --up: var(--green);
+  --down: var(--red);
+  --track: var(--n-700);
+  --fill: var(--n-150);
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   position: fixed; inset: 0; z-index: 12000; margin: 0; padding: 0;
   background: var(--void); color: var(--ink);
@@ -32,7 +32,7 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 .ska.hide { display: none; }
 .ska *, .ska *::before, .ska *::after { box-sizing: border-box; }
 .ska button { font-family: inherit; color: inherit; }
-.ska [id] { scrollbar-width: thin; scrollbar-color: #2A2D31 transparent; }
+.ska [id] { scrollbar-width: thin; scrollbar-color: var(--n-650) transparent; }
 
 .ska-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh; background: var(--void); }
 
@@ -65,8 +65,8 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 .ska-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 16px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0.8px; cursor: pointer; white-space: nowrap; transition: background 0.12s, border-color 0.12s, color 0.12s; }
 .ska-btn:hover { background: var(--cell); border-color: var(--line-hi); color: var(--ink); }
 .ska-btn.line { background: transparent; }
-.ska-btn.cta { border-color: var(--accent); background: var(--accent); color: #15130F; font-weight: 700; }
-.ska-btn.cta:hover { background: #C6B698; border-color: #C6B698; color: #15130F; }
+.ska-btn.cta { border-color: var(--accent); background: var(--accent); color: var(--n-900); font-weight: 700; }
+.ska-btn.cta:hover { background: var(--sand); border-color: var(--sand); color: var(--n-900); }
 .ska-sp { flex: 1 1 auto; }
 .ska-eq { display: inline-flex; align-items: center; gap: 8px; font: 600 10.5px var(--mono); letter-spacing: 1.4px; color: var(--accent); white-space: nowrap; }
 .ska-eq i { display: inline-block; width: 2px; height: 13px; background: var(--accent); }
@@ -93,7 +93,7 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 
 /* 主舞台 */
 .ska-stage { grid-column: 1; grid-row: 2; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px 28px 0; overflow: hidden; }
-.ska-stage::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(52% 76% at 50% 34%, rgba(255, 255, 255, 0.032), transparent 72%); }
+.ska-stage::before { display: none; }
 .ska-stage > * { position: relative; z-index: 1; }
 .ska-stage-head { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .ska-stage-id { min-width: 0; }
@@ -185,15 +185,17 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 .ska-rmsg { font-size: 10.5px; color: var(--sub); white-space: nowrap; }
 .ska-rstage { position: relative; flex: 1 1 auto; min-height: 0; margin-top: 12px; border: 1px solid var(--line); background: var(--void); overflow: hidden; }
 .ska-range-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
-.ska-hud { position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: stretch; pointer-events: none; background: linear-gradient(180deg, rgba(8, 9, 10, 0.66), rgba(8, 9, 10, 0)); }
+.ska-hud { position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: stretch; pointer-events: none; background: rgba(8, 9, 10, 0.46); }
 .ska-hud > span { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-right: 1px solid rgba(255, 255, 255, 0.07); white-space: nowrap; }
 .ska-hud > span:last-child { border-right: 0; }
 .ska-hud em { font-style: normal; font-size: 9.5px; letter-spacing: 1.4px; color: var(--sub); }
 .ska-hud b { font: 600 12px var(--mono); color: var(--ink); letter-spacing: 0.2px; }
 
 /* ---------------- 弹道明细弹层 ---------------- */
-.ska-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(6, 7, 8, 0.74); }
-.ska-modal-panel { width: min(580px, calc(100vw - 48px)); max-height: 78vh; overflow: auto; padding: 20px 22px 22px; border: 1px solid var(--line-hi); background: var(--panel); }
+.ska-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: stretch; justify-content: stretch; background: rgba(6, 7, 8, 0.86); }
+.ska-modal-panel { width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: auto; padding: 20px clamp(16px, 3vw, 40px) 24px; border: 0; background: var(--panel); box-sizing: border-box; }
+.ska-modal-panel .ska-ftable { width: 100%; }
+.ska-modal-panel .ska-notes { max-width: none; }
 .ska-modal-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .ska-modal-h b { font-size: 14px; font-weight: 700; letter-spacing: 1.8px; color: var(--ink); }
 .ska-modal-close { appearance: none; width: 26px; height: 26px; border: 1px solid var(--line); background: transparent; color: var(--sub); font: 400 15px/1 system-ui, sans-serif; cursor: pointer; }
@@ -218,7 +220,7 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
   .ska-rtool { flex-wrap: wrap; padding: 6px 2px; gap: 6px 10px; }
   .ska-ctawrap { margin-left: auto; }
 }
-@media (max-width: 860px) {
+@media (width <= 860px) {
   .ska-top { padding: 0 12px; gap: 10px; }
   .ska-tabs button { padding: 0 12px; letter-spacing: 0.8px; }
   .ska-bag { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr) 42% 76px; }

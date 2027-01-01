@@ -1902,12 +1902,12 @@
         if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
       });
       c.closePath();
-      c.fillStyle = isHover ? 'rgba(226, 174, 85, 0.28)'
-        : isCur ? 'rgba(212, 168, 98, 0.18)'
+      c.fillStyle = isHover ? 'rgba(237,187,99, 0.28)'
+        : isCur ? 'rgba(237,187,99, 0.18)'
         : term ? 'rgba(59, 130, 246, 0.15)' : 'rgba(28, 37, 50, 0.90)';
       c.fill();
       if (isHover || term) {
-        c.strokeStyle = isHover ? '#E2AE55' : 'rgba(96, 165, 250, 0.55)';
+        c.strokeStyle = isHover ? SKPal.sand : 'rgba(126, 147, 166, 0.55)';
         c.lineWidth = isHover ? 2.2 : 1.3;
         c.stroke();
       }
@@ -1919,7 +1919,7 @@
       if (cv.walkable) {
         if (cv.w > 0 && cv.h > 0) {
           c.save(); c.setLineDash([4, 3]);
-          c.strokeStyle = 'rgba(240, 198, 116, 0.55)'; c.lineWidth = 1.2;
+          c.strokeStyle = 'rgba(237,187,99, 0.55)'; c.lineWidth = 1.2;
           c.strokeRect(tf.ox + cv.x * tf.sc, tf.oy + cv.y * tf.sc, cv.w * tf.sc, cv.h * tf.sc);
           c.restore();
         }
@@ -1987,7 +1987,7 @@
       c.strokeStyle = 'rgba(7, 11, 18, 0.92)';
       c.lineWidth = 3.0;
       c.strokeText(r.name, cx, term ? cy - 8 : cy);
-      c.fillStyle = isHover ? '#FFF4D8' : '#E5E7EB';
+      c.fillStyle = isHover ? SKPal.sandBright : SKPal.n100;
       c.fillText(r.name, cx, term ? cy - 8 : cy);
 
       if (term) {
@@ -1999,15 +1999,15 @@
         var tx0 = Math.round(cx - tw * 0.5);
         c.fillStyle = 'rgba(12, 24, 42, 0.92)';
         c.fillRect(tx0, Math.round(cy + 2), tw, 16);
-        c.strokeStyle = '#60A5FA';
+        c.strokeStyle = SKPal.n300;
         c.lineWidth = 1;
         c.strokeRect(tx0 + 0.5, Math.round(cy + 2) + 0.5, tw - 1, 15);
         if (hasIco) {
           c.drawImage(icoIm, tx0 + 3, Math.round(cy + 3), 14, 14);
-          c.fillStyle = '#93C5FD';
+          c.fillStyle = SKPal.n150;
           c.fillText(tagTxt, cx + 7, cy + 10);
         } else {
-          c.fillStyle = '#93C5FD';
+          c.fillStyle = SKPal.n150;
           c.fillText(tagTxt, cx, cy + 10);
         }
       }
@@ -2016,8 +2016,8 @@
     var mx = tf.ox + state.px * tf.sc, my = tf.oy + state.py * tf.sc;
     if (Number.isFinite(state.ang)) {
       var cg = c.createRadialGradient(mx, my, 2, mx, my, 22);
-      cg.addColorStop(0, 'rgba(226, 174, 85, 0.45)');
-      cg.addColorStop(1, 'rgba(226, 174, 85, 0)');
+      cg.addColorStop(0, 'rgba(237,187,99, 0.45)');
+      cg.addColorStop(1, 'rgba(237,187,99, 0)');
       c.fillStyle = cg;
       c.beginPath();
       c.moveTo(mx, my);
@@ -2025,8 +2025,8 @@
       c.closePath();
       c.fill();
     }
-    c.fillStyle = '#E2AE55';
-    c.strokeStyle = '#07090C';
+    c.fillStyle = SKPal.sand;
+    c.strokeStyle = SKPal.n1000;
     c.lineWidth = 2;
     c.beginPath();
     c.arc(mx, my, 5.5, 0, Math.PI * 2);
@@ -2348,8 +2348,8 @@
     ctx.save();
     /* 1. 轻柔径向光学投射底晕（完全透出底图圆桌材质，绝不糊不透明黑圆饼） */
     var projGrad = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius);
-    projGrad.addColorStop(0, 'rgba(212, 168, 98, 0.22)');
-    projGrad.addColorStop(0.75, 'rgba(184, 139, 74, 0.14)');
+    projGrad.addColorStop(0, 'rgba(237,187,99, 0.22)');
+    projGrad.addColorStop(0.75, 'rgba(143,134,118, 0.14)');
     projGrad.addColorStop(1, 'rgba(92, 67, 33, 0.02)');
     ctx.fillStyle = projGrad;
     ctx.beginPath();
@@ -2385,7 +2385,7 @@
         var px = ox + p[0] * sc, py = oy + p[1] * sc;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = holoModelReady ? 'rgba(184, 139, 74, 0.16)' : 'rgba(212, 168, 98, 0.30)';
+      ctx.strokeStyle = holoModelReady ? 'rgba(143,134,118, 0.16)' : 'rgba(237,187,99, 0.30)';
       ctx.lineWidth = Math.max(1.0, M.scale.corridor_w * sc * 0.42);
       ctx.stroke();
     });
@@ -2404,14 +2404,14 @@
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
       ctx.closePath();
-      ctx.fillStyle = isHover ? 'rgba(226, 174, 85, 0.34)'
+      ctx.fillStyle = isHover ? 'rgba(237,187,99, 0.34)'
         : term ? ('rgba(96, 165, 250, ' + (0.12 + pulse * 0.06).toFixed(3) + ')')
-        : isHl ? ('rgba(212, 168, 98, ' + (0.10 + pulse * 0.05).toFixed(3) + ')')
+        : isHl ? ('rgba(237,187,99, ' + (0.10 + pulse * 0.05).toFixed(3) + ')')
         : (holoModelReady ? 'rgba(154, 166, 180, 0.03)' : 'rgba(154, 166, 180, 0.07)');
-      ctx.strokeStyle = isHover ? 'rgba(226, 174, 85, 0.96)'
+      ctx.strokeStyle = isHover ? 'rgba(237,187,99, 0.96)'
         : term ? 'rgba(96, 165, 250, 0.85)'
-        : isHl ? 'rgba(212, 168, 98, 0.72)'
-        : (holoModelReady ? 'rgba(184, 139, 74, 0.24)' : 'rgba(184, 139, 74, 0.40)');
+        : isHl ? 'rgba(237,187,99, 0.72)'
+        : (holoModelReady ? 'rgba(143,134,118, 0.24)' : 'rgba(143,134,118, 0.40)');
       ctx.lineWidth = isHover ? 1.8 : (term ? 1.25 : 0.85);
       ctx.fill();
       ctx.stroke();
@@ -2419,7 +2419,7 @@
       if (term) {
         var tx = ox + (r.rect[0] + r.rect[2] * 0.5) * sc;
         var ty = oy + (r.rect[1] + r.rect[3] * 0.5) * sc;
-        ctx.fillStyle = '#93C5FD';
+        ctx.fillStyle = SKPal.n150;
         ctx.beginPath();
         ctx.arc(tx, ty, 2.2, 0, Math.PI * 2);
         ctx.fill();
@@ -2433,20 +2433,20 @@
 
     /* 主角在沙盘上的实时光点 */
     var mx = ox + state.px * sc, my = oy + state.py * sc;
-    ctx.fillStyle = '#E2AE55';
+    ctx.fillStyle = SKPal.sand;
     ctx.beginPath();
     ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
     ctx.fill();
 
     /* 战术水平光栅细纹 + 柔和扫描光带 */
-    ctx.fillStyle = 'rgba(212, 168, 98, 0.045)';
+    ctx.fillStyle = 'rgba(237,187,99, 0.045)';
     for (var sy = cy - radius; sy < cy + radius; sy += 4) {
       ctx.fillRect(cx - radius, sy, radius * 2, 1);
     }
     var scanY = cy - radius + ((T * 22) % (radius * 2));
     var scanG = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 2);
-    scanG.addColorStop(0, 'rgba(212, 168, 98, 0)');
-    scanG.addColorStop(1, 'rgba(212, 168, 98, 0.24)');
+    scanG.addColorStop(0, 'rgba(237,187,99, 0)');
+    scanG.addColorStop(1, 'rgba(237,187,99, 0.24)');
     ctx.fillStyle = scanG;
     ctx.fillRect(cx - radius, scanY - 10, radius * 2, 12);
     ctx.restore();
@@ -2455,7 +2455,7 @@
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(T * 0.14);
-    ctx.strokeStyle = 'rgba(212, 168, 98, 0.46)';
+    ctx.strokeStyle = 'rgba(237,187,99, 0.46)';
     ctx.lineWidth = 1.1;
     for (var a = 0; a < 4; a++) {
       var a0 = a * Math.PI * 0.5 + 0.18;
@@ -2474,12 +2474,12 @@
       ctx.font = '600 11.5px system-ui,"Microsoft YaHei",sans-serif';
       var tw = Math.ceil(ctx.measureText(tipText).width + 18);
       var bx = Math.round(rx - tw * 0.5), by = ry - 30;
-      ctx.fillStyle = '#0E1217';
+      ctx.fillStyle = SKPal.n900;
       ctx.fillRect(bx, by, tw, 24);
-      ctx.strokeStyle = hTerm ? 'rgba(96, 165, 250, 0.9)' : 'rgba(212, 168, 98, 0.85)';
+      ctx.strokeStyle = hTerm ? 'rgba(96, 165, 250, 0.9)' : 'rgba(237,187,99, 0.85)';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 23);
-      ctx.fillStyle = '#E5E7EB';
+      ctx.fillStyle = SKPal.n100;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(tipText, rx, by + 12);
@@ -2501,7 +2501,7 @@
         ctx.drawImage(im, x - size * 0.5, y - size * 0.5, size, size);
       } else {
         ctx.fillStyle = 'rgba(14, 18, 23, 0.94)';
-        ctx.strokeStyle = 'rgba(212, 168, 98, 0.72)';
+        ctx.strokeStyle = 'rgba(237,187,99, 0.72)';
         ctx.lineWidth = 1.4;
         ctx.fillRect(x - 0.72 * s, y - 0.54 * s, 1.44 * s, 1.08 * s);
         ctx.strokeRect(x - 0.72 * s, y - 0.54 * s, 1.44 * s, 1.08 * s);
@@ -2541,7 +2541,7 @@
       if (doorAng) ctx.rotate(doorAng);
       ctx.fillStyle = 'rgba(6,9,13,.66)';
       ctx.fillRect(-len / 2 - 0.08 * s, -dep / 2, len + 0.16 * s, dep);
-      ctx.fillStyle = d.locked ? 'rgba(239,68,68,.38)' : 'rgba(212,168,98,.20)';
+      ctx.fillStyle = d.locked ? 'rgba(239,68,68,.38)' : 'rgba(237,187,99,.20)';
       ctx.fillRect(-len / 2, -dep / 2 + 0.5, len, Math.max(1, 0.03 * s));
       ctx.restore();
 
@@ -2573,9 +2573,9 @@
       } else {
         /* 仅当贴图未加载完时的工业钢板梯度降级 */
         var dg = ctx.createLinearGradient(0, -dep / 2, 0, dep / 2);
-        dg.addColorStop(0, '#3B4758');
-        dg.addColorStop(0.5, '#26303D');
-        dg.addColorStop(1, '#1A222D');
+        dg.addColorStop(0, SKPal.n550);
+        dg.addColorStop(0.5, SKPal.n650);
+        dg.addColorStop(1, SKPal.n750);
         ctx.fillStyle = dg;
         ctx.fillRect(-len / 2 - slide, -dep / 2, len / 2, dep);
         ctx.fillRect(slide, -dep / 2, len / 2, dep);
@@ -2583,7 +2583,7 @@
       if (d.open < 0.5) {
         ctx.strokeStyle = d.locked
           ? ('rgba(248,113,113,' + (0.68 + 0.30 * Math.sin(T * 7.0)).toFixed(2) + ')')
-          : ('rgba(224,182,110,' + (0.45 + 0.22 * Math.sin(T * 4.5 + d.x)).toFixed(2) + ')');
+          : ('rgba(237,187,99,' + (0.45 + 0.22 * Math.sin(T * 4.5 + d.x)).toFixed(2) + ')');
         ctx.lineWidth = d.locked ? 1.8 : 1.1;
         ctx.beginPath();
         ctx.moveTo(0, -dep / 2 + 1);
@@ -2593,7 +2593,7 @@
       ctx.restore();
 
       /* 门框状态指示灯（绿=通行，琥珀=待机，红=手动封门演示） */
-      var ledCol = d.locked ? '#EF4444' : (d.open > 0.35 ? '#4ADE80' : '#D4A862');
+      var ledCol = d.locked ? SKPal.red : (d.open > 0.35 ? SKPal.green : SKPal.sand);
       ctx.fillStyle = ledCol;
       ctx.fillRect(-len / 2 + 2, -dep / 2 - 2, 4, 2);
       ctx.fillRect(len / 2 - 6, -dep / 2 - 2, 4, 2);
@@ -2625,9 +2625,9 @@
 
       ctx.save();
       /* 1. 升降井深钢底座与重型外框 */
-      ctx.fillStyle = '#0B0F15';
+      ctx.fillStyle = SKPal.n950;
       ctx.fillRect(rx - 3, ry - 3, fw + 6, fh + 6);
-      ctx.fillStyle = '#1B222C';
+      ctx.fillStyle = SKPal.n750;
       ctx.fillRect(rx, ry, fw, fh);
 
       /* 2. 黄黑斜纹警戒边框（工业重型升降平台） */
@@ -2636,9 +2636,9 @@
       ctx.beginPath();
       ctx.rect(rx, ry, fw, fh);
       ctx.clip();
-      ctx.fillStyle = '#D99B16';
+      ctx.fillStyle = SKPal.sandDim;
       ctx.fillRect(rx, ry, fw, fh);
-      ctx.strokeStyle = '#12161D';
+      ctx.strokeStyle = SKPal.n850;
       ctx.lineWidth = Math.max(4, Math.round(0.22 * s));
       var span = fw + fh;
       var step = Math.max(10, Math.round(0.55 * s));
@@ -2653,7 +2653,7 @@
       /* 3. 内部防滑花纹钢甲板 */
       var ix = rx + stripeW, iy = ry + stripeW;
       var iw = Math.max(8, fw - stripeW * 2), ih = Math.max(8, fh - stripeW * 2);
-      ctx.fillStyle = active ? '#283241' : '#1E2632';
+      ctx.fillStyle = active ? SKPal.n600 : SKPal.n700;
       ctx.fillRect(ix, iy, iw, ih);
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
       ctx.lineWidth = 1;
@@ -2668,10 +2668,10 @@
 
       /* 4. 两侧重型垂直导轨与机械铆钉 */
       var railW = Math.max(3, Math.round(0.16 * s));
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = SKPal.n550;
       ctx.fillRect(rx - 2, ry + 2, railW, fh - 4);
       ctx.fillRect(rx + fw - railW + 2, ry + 2, railW, fh - 4);
-      ctx.fillStyle = '#64748B';
+      ctx.fillStyle = SKPal.n350;
       for (var rv = 0; rv < 4; rv++) {
         var rvy = ry + 6 + rv * ((fh - 12) / 3);
         ctx.fillRect(rx - 1, rvy - 1, 2, 2);
@@ -2681,7 +2681,7 @@
       /* 5. 东侧（或北侧）机械闸门（靠近时微启） */
       var gateGap = active ? Math.round(ih * 0.28) : 2;
       var gateX = isDeck2 ? (ix + iw * 0.5) : (rx + fw - 3);
-      ctx.fillStyle = active ? '#EAB308' : '#64748B';
+      ctx.fillStyle = active ? SKPal.sand : SKPal.n350;
       if (!isDeck2) {
         var halfG = Math.max(4, (ih - gateGap) * 0.5);
         ctx.fillRect(gateX, iy, 4, halfG);
@@ -2693,10 +2693,10 @@
       }
 
       /* 6. DECK 01 / DECK 02 工业指示灯与钢印铭牌 */
-      var ledOn = active ? '#4ADE80' : (pulse > 0.5 ? '#F59E0B' : '#B45309');
-      ctx.fillStyle = '#0A0E14';
+      var ledOn = active ? SKPal.green : (pulse > 0.5 ? SKPal.sand : SKPal.sandDeep);
+      ctx.fillStyle = SKPal.n950;
       ctx.fillRect(cx - 28, ry - 15, 56, 13);
-      ctx.strokeStyle = active ? '#EAB308' : '#475569';
+      ctx.strokeStyle = active ? SKPal.sand : SKPal.n500;
       ctx.lineWidth = 1;
       ctx.strokeRect(cx - 27.5, ry - 14.5, 55, 12);
       ctx.fillStyle = ledOn;
@@ -2704,10 +2704,10 @@
       ctx.font = '700 9px ui-monospace,Consolas,monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = active ? '#FEF08A' : '#CBD5E1';
+      ctx.fillStyle = active ? SKPal.sandBright : SKPal.n150;
       ctx.fillText(tun.deckTo || 'DECK 02', cx - 16, ry - 8.5);
 
-      ctx.strokeStyle = active ? '#FACC15' : 'rgba(148, 163, 184, 0.55)';
+      ctx.strokeStyle = active ? SKPal.sand : 'rgba(148, 163, 184, 0.55)';
       ctx.lineWidth = active ? 2 : 1.3;
       ctx.strokeRect(rx + 0.5, ry + 0.5, fw - 1, fh - 1);
 
@@ -2715,7 +2715,7 @@
         ctx.font = '600 10px system-ui,"Microsoft YaHei",sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = isHover ? '#FDE047' : 'rgba(203, 213, 225, 0.85)';
+        ctx.fillStyle = isHover ? SKPal.sand : 'rgba(203, 213, 225, 0.85)';
         ctx.fillText('重型升降梯 · ' + (tun.deckFrom || 'DECK 01') + '↔' + (tun.deckTo || 'DECK 02'), Math.round(cx), Math.round(ry + fh + 5));
       }
       ctx.restore();
@@ -2757,7 +2757,7 @@
           var p = wxToScreen(pt[0], pt[1]);
           if (idx === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
         });
-        ctx.strokeStyle = '#18212E';
+        ctx.strokeStyle = SKPal.n750;
         ctx.lineWidth = (M.scale && M.scale.corridor_w ? M.scale.corridor_w : 4) * s;
         ctx.stroke();
         ctx.strokeStyle = 'rgba(130, 152, 178, 0.28)';
@@ -2777,7 +2777,7 @@
         ctx.closePath();
         ctx.fillStyle = r.id === 'bridge' ? 'rgba(26, 36, 49, 0.92)' : 'rgba(18, 25, 35, 0.90)';
         ctx.fill();
-        ctx.strokeStyle = r.id === 'bridge' ? 'rgba(212, 168, 98, 0.65)' : 'rgba(116, 138, 162, 0.48)';
+        ctx.strokeStyle = r.id === 'bridge' ? 'rgba(237,187,99, 0.65)' : 'rgba(116, 138, 162, 0.48)';
         ctx.lineWidth = 2;
         ctx.stroke();
       });
@@ -2825,7 +2825,7 @@
       var bx = Math.round(sp[0] - pw * 0.5), by = Math.round(sp[1] - ph * 0.5);
       ctx.fillStyle = 'rgba(9, 13, 20, 0.80)';
       ctx.fillRect(bx, by, pw, ph);
-      ctx.strokeStyle = 'rgba(212, 168, 98, 0.48)';
+      ctx.strokeStyle = 'rgba(237,187,99, 0.48)';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx + 0.5, by + 0.5, pw - 1, ph - 1);
 
@@ -2834,7 +2834,7 @@
       if (wfIco && wfIco.naturalWidth > 0) {
         ctx.drawImage(wfIco, bx + 5, by + 3, 14, 14);
       } else {
-        ctx.fillStyle = '#D4A862';
+        ctx.fillStyle = SKPal.sand;
         ctx.beginPath();
         ctx.moveTo(bx + 11, by + 6);
         ctx.lineTo(bx + 15, by + 10);
@@ -2909,7 +2909,7 @@
         ctx.font = '600 11px system-ui,"Microsoft YaHei",sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = isHover ? '#F0C674' : 'rgba(226,232,240,0.86)';
+        ctx.fillStyle = isHover ? SKPal.sandBright : 'rgba(226,232,240,0.86)';
         ctx.fillText(t.label, Math.round(sp[0]), Math.round(sp[1] + bh * 0.5 + 6));
         ctx.restore();
       }
@@ -2999,7 +2999,7 @@
           ctx.shadowBlur = 0;
           ctx.fillStyle = 'rgba(14, 18, 23, 0.86)';
           ctx.fillRect(lx - 22, ly - 2, 44, 3);
-          ctx.fillStyle = amb.targetPt.kind === 'hard' ? '#D4A862' : '#9AA6B4';
+          ctx.fillStyle = amb.targetPt.kind === 'hard' ? SKPal.sand : SKPal.n250;
           ctx.fillRect(lx - 22, ly - 2, Math.round(44 * pct), 3);
         }
         ctx.restore();
@@ -3014,8 +3014,8 @@
         if (isSel || isHover || isNear) {
           var rad = (isSel || isNear ? 1.45 : 1.15) * s;
           var grad = ctx.createRadialGradient(sp[0], sp[1], 2, sp[0], sp[1], rad);
-          grad.addColorStop(0, isNear ? 'rgba(226,174,85,0.28)' : 'rgba(212,168,98,0.22)');
-          grad.addColorStop(1, 'rgba(212,168,98,0)');
+          grad.addColorStop(0, isNear ? 'rgba(237,187,99,0.28)' : 'rgba(237,187,99,0.22)');
+          grad.addColorStop(1, 'rgba(237,187,99,0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(sp[0], sp[1], rad, 0, Math.PI * 2);
@@ -3085,7 +3085,7 @@
         var psp = wxToScreen(state.px, state.py);
         ctx.save();
         /* 脚底定位圈 */
-        ctx.strokeStyle = 'rgba(240, 198, 116, 0.72)';
+        ctx.strokeStyle = 'rgba(237,187,99, 0.72)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.ellipse(psp[0], psp[1] + 0.04 * s, 0.40 * s, 0.16 * s, 0, 0, Math.PI * 2);
@@ -3102,7 +3102,7 @@
         ctx.font = '600 11.5px system-ui,"Microsoft YaHei",sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        ctx.fillStyle = '#F0C674';
+        ctx.fillStyle = SKPal.sandBright;
         ctx.shadowColor = 'rgba(5,8,13,0.95)';
         ctx.shadowBlur = 4;
         ctx.fillText(meName, Math.round(psp[0]), Math.round(psp[1] - BOX_H * s * 0.88));
@@ -3392,7 +3392,7 @@
       }
       SKHullBg.drawBackground(ctx, _hullOpts);
     } else {
-      ctx.fillStyle = '#121A26';
+      ctx.fillStyle = SKPal.n800;
       ctx.fillRect(0, 0, global.innerWidth, global.innerHeight);
     }
     var p0 = wxToScreen(0, 0);
@@ -3452,7 +3452,7 @@
         var sp = wxToScreen(pt[0], pt[1]);
         ctx.lineTo(sp[0], sp[1]);
       });
-      ctx.strokeStyle = 'rgba(212, 168, 98, 0.72)';
+      ctx.strokeStyle = 'rgba(237,187,99, 0.72)';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([10, 8]);
       ctx.lineDashOffset = -T * 42;
@@ -3466,7 +3466,7 @@
       ctx.save();
       ctx.translate(gp[0], gp[1]);
       ctx.rotate(Math.PI * 0.25);
-      ctx.strokeStyle = 'rgba(226, 174, 85, 0.78)';
+      ctx.strokeStyle = 'rgba(237,187,99, 0.78)';
       ctx.lineWidth = 1.4;
       ctx.strokeRect(-r * 0.5, -r * 0.5, r, r);
       ctx.restore();
@@ -3474,7 +3474,7 @@
     if (state.teleportPulse > 0) {
       var tp = wxToScreen(state.px, state.py);
       ctx.save();
-      ctx.strokeStyle = 'rgba(212, 168, 98, ' + state.teleportPulse.toFixed(2) + ')';
+      ctx.strokeStyle = 'rgba(237,187,99, ' + state.teleportPulse.toFixed(2) + ')';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(tp[0], tp[1], (1.8 - state.teleportPulse * 1.2) * s, 0, Math.PI * 2);

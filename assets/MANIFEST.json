@@ -1,14 +1,14 @@
 {
   "schema": 2,
-  "generated": "2027-01-01T03:24:41.054Z",
+  "generated": "2027-01-01T05:47:13.369Z",
   "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
-  "count": 239,
-  "totalBytes": 41118163,
+  "count": 240,
+  "totalBytes": 41255845,
   "packs": {
     "core": {
       "lazy": false,
-      "count": 96,
-      "totalBytes": 10672121,
+      "count": 97,
+      "totalBytes": 10809803,
       "files": [
         "assets/fx/crew-arm-fore.webp",
         "assets/fx/crew-arm-glove.webp",
@@ -100,6 +100,7 @@
         "assets/weapons/lmg.webp",
         "assets/weapons/pistol-icon.webp",
         "assets/weapons/pistol.webp",
+        "assets/weapons/revolver.webp",
         "assets/weapons/rifle-icon.webp",
         "assets/weapons/rifle.webp",
         "assets/weapons/shotgun-icon.webp",
@@ -1679,26 +1680,32 @@
     },
     {
       "path": "assets/weapons/pistol-icon.webp",
-      "bytes": 3328,
-      "sha256": "99f964a4fbc3a90a4e5617af2189e77526cc0d99ece881faa4bb214cfcee9eb8",
+      "bytes": 13162,
+      "sha256": "001070f5b6ebffc28311b09721e980f9070d37d37b29988bebaed98aedb188e9",
       "pack": "core"
     },
     {
       "path": "assets/weapons/pistol.webp",
-      "bytes": 3328,
-      "sha256": "99f964a4fbc3a90a4e5617af2189e77526cc0d99ece881faa4bb214cfcee9eb8",
+      "bytes": 45246,
+      "sha256": "b36864b9b952cdc9b19daa1c00db2090fae22aa5d5a1a5c677c5039967471af3",
+      "pack": "core"
+    },
+    {
+      "path": "assets/weapons/revolver.webp",
+      "bytes": 46606,
+      "sha256": "a9db8c2af7cd824135c4a3f4f86f1037571547a68741aebcf88a668ce5a49ce3",
       "pack": "core"
     },
     {
       "path": "assets/weapons/rifle-icon.webp",
-      "bytes": 9140,
-      "sha256": "3e7c768d4eddb1e9388838cb71fea7541fa3caa46c6bd51c52ef501fdb8dfb90",
+      "bytes": 10046,
+      "sha256": "dda5ee7ed8cf83b23c1ddefab0eabd3a5a6396e84b0354a9b1ea3641adf4bc46",
       "pack": "core"
     },
     {
       "path": "assets/weapons/rifle.webp",
-      "bytes": 9170,
-      "sha256": "44c54cf6836e92c127bcbc10f1b2290960901aee11e8b387abfd34f6489cec74",
+      "bytes": 47588,
+      "sha256": "9c0c6932f24f2b466048087197dff2350ea1331feb8bcb57a6385b1b1007e850",
       "pack": "core"
     },
     {

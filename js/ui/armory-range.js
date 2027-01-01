@@ -106,7 +106,7 @@
       state.hits += 1; state.dmgTotal += fo.dmg;
       var tx = targetDistNow() + LAYER_PLAYER_X;
       var cx = pxOf(tx), cy = pyOf(LANE_Y);
-      state.floaters.push({ x: cx, y: cy - 34, text: '-' + fo.dmg, col: fo.ratio >= 0.999 ? '#EAE8E3' : (fo.ratio >= 0.5 ? '#B8A88A' : '#B35C5C'), t: 0.8 });
+      state.floaters.push({ x: cx, y: cy - 34, text: '-' + fo.dmg, col: fo.ratio >= 0.999 ? SKPal.n100 : (fo.ratio >= 0.5 ? SKPal.sand : SKPal.red), t: 0.8 });
       if (state.shieldOn) {
         if (state.shieldStartT == null) state.shieldStartT = state.t;
         state.shieldHp = Math.max(0, state.shieldHp - fo.dmg);
@@ -167,7 +167,7 @@
       var sp = state.spec;
       if (!sp) return;
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#0D0E10'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = SKPal.n950; ctx.fillRect(0, 0, W, H);
       /* 自适应度量（画布越大目标/角色/字号同比放大） */
       var pmx = (W - padL - padR) / 30;
       var pmy = (H - 78) / 7.5;
@@ -197,20 +197,20 @@
         var inRange = d <= (sp.maxDist || 20);
         var x = pxOf(LAYER_PLAYER_X + d);
         if (x > W - 8) continue;
-        ctx.strokeStyle = inRange ? 'rgba(184,168,138,0.42)' : 'rgba(255,255,255,0.07)';
+        ctx.strokeStyle = inRange ? 'rgba(237,187,99,0.42)' : 'rgba(255,255,255,0.07)';
         ctx.setLineDash([3, 4]);
         ctx.beginPath(); ctx.moveTo(x + 0.5, hudH); ctx.lineTo(x + 0.5, H - 36); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = inRange ? '#B8A88A' : '#55585E';
+        ctx.fillStyle = inRange ? SKPal.sand : SKPal.n450;
         ctx.fillText(d + 'm', x, H - 18);
-        ctx.fillStyle = inRange ? (fo.ratio >= 0.999 ? '#8F9296' : (fo.ratio >= 0.5 ? '#B8A88A' : '#B35C5C')) : '#55585E';
+        ctx.fillStyle = inRange ? (fo.ratio >= 0.999 ? SKPal.n300 : (fo.ratio >= 0.5 ? SKPal.sand : SKPal.red)) : SKPal.n450;
         ctx.fillText(inRange ? String(dTotal) : '超程', x, hudH + fs + 4);
       }
       /* 靶位虚影（未选中的 6 个固定距离仍显示站位刻度） */
       for (var gi = 0; gi < DISTS.length; gi++) {
         var gd = DISTS[gi], gx2 = pxOf(LAYER_PLAYER_X + gd);
         if (gx2 > W - 8) continue;
-        ctx.fillStyle = (Math.abs(gd - state.dist) < 0.01 && !state.moving) ? 'rgba(184,168,138,0.12)' : 'rgba(255,255,255,0.035)';
+        ctx.fillStyle = (Math.abs(gd - state.dist) < 0.01 && !state.moving) ? 'rgba(237,187,99,0.12)' : 'rgba(255,255,255,0.035)';
         ctx.fillRect(gx2 - tw * 0.5, tyTop, tw, th);
       }
       /* 玩家 + 主武器/副武器（SKWeaponArt 成品图或占位轮廓）＋ 统一开火精灵（按 muzzle 锚点对齐） */
@@ -225,12 +225,12 @@
       var gunY = ppy - 0.02 * k;
       /* 玩家背影（简笔半身，位于枪身后方） */
       var pcx = ppx - 0.02 * k, pcy = ppy + 0.16 * k;
-      ctx.fillStyle = '#24272B';
+      ctx.fillStyle = SKPal.n700;
       ctx.beginPath(); ctx.arc(pcx, pcy, 0.3 * k, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(184,168,138,0.48)'; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.fillStyle = '#3A3D42';
+      ctx.strokeStyle = 'rgba(237,187,99,0.48)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = SKPal.n600;
       ctx.beginPath(); ctx.arc(pcx, pcy - 0.26 * k, 0.13 * k, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(184,168,138,0.92)';
+      ctx.fillStyle = 'rgba(237,187,99,0.92)';
       ctx.fillRect(ppx + 0.32 * k, ppy + 0.0 * k, 0.04 * k, 0.26 * k);
       var tipX = gunX + Lw * 0.5, tipY = gunY;
       if (global.SKWeaponArt) {
@@ -261,7 +261,7 @@
         ctx.save();
         ctx.translate(shx, shy); ctx.rotate(sh.rot);
         ctx.globalAlpha = Math.max(0, Math.min(1, sh.t / 0.2));
-        ctx.fillStyle = '#9C8D6E';
+        ctx.fillStyle = SKPal.sandDim;
         ctx.fillRect(-sSz, -sSz * 0.42, sSz * 2, sSz * 0.84);
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -272,26 +272,26 @@
       var barW = tw * 1.9, barH = Math.max(6, Math.round(7 * cm));
       if (state.shieldOn) {
         ctx.fillStyle = 'rgba(140,156,170,0.16)'; ctx.fillRect(tx - tw * 0.56, ty - 0.18 * th, tw * 1.12, th * 1.16);
-        ctx.strokeStyle = '#8C9CAA'; ctx.lineWidth = 2; ctx.strokeRect(tx - tw * 0.56, ty - 0.18 * th, tw * 1.12, th * 1.16);
-        ctx.fillStyle = '#0D0E10'; ctx.fillRect(tx - barW * 0.5, ty - 0.44 * th, barW, barH);
-        ctx.fillStyle = '#8C9CAA'; ctx.fillRect(tx - barW * 0.5, ty - 0.44 * th, barW * (state.shieldHp / state.shieldMax), barH);
-        ctx.fillStyle = '#E5E7EB'; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.strokeStyle = SKPal.n300; ctx.lineWidth = 2; ctx.strokeRect(tx - tw * 0.56, ty - 0.18 * th, tw * 1.12, th * 1.16);
+        ctx.fillStyle = SKPal.n950; ctx.fillRect(tx - barW * 0.5, ty - 0.44 * th, barW, barH);
+        ctx.fillStyle = SKPal.n300; ctx.fillRect(tx - barW * 0.5, ty - 0.44 * th, barW * (state.shieldHp / state.shieldMax), barH);
+        ctx.fillStyle = SKPal.n100; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('护盾 ' + Math.round(state.shieldHp), tx, ty - 0.44 * th - 8);
       } else {
-        ctx.fillStyle = state.dummyResetT > 0 ? 'rgba(85,88,94,0.55)' : '#3A3D42';
+        ctx.fillStyle = state.dummyResetT > 0 ? 'rgba(85,88,94,0.55)' : SKPal.n600;
         ctx.fillRect(tx - tw * 0.5, ty, tw, th);
-        ctx.fillStyle = '#0D0E10'; ctx.fillRect(tx - tw * 0.22, ty + th * 0.16, tw * 0.44, th * 0.34);
-        ctx.strokeStyle = '#B8A88A'; ctx.lineWidth = 1; ctx.strokeRect(tx - tw * 0.5 - 0.5, ty - 0.5, tw + 1, th + 1);
-        ctx.fillStyle = '#0D0E10'; ctx.fillRect(tx - barW * 0.5, ty - 0.17 * th, barW, barH);
-        ctx.fillStyle = '#D4D8DD'; ctx.fillRect(tx - barW * 0.5, ty - 0.17 * th, barW * (state.dummyHp / state.dummyMax), barH);
-        ctx.fillStyle = '#E5E7EB'; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = SKPal.n950; ctx.fillRect(tx - tw * 0.22, ty + th * 0.16, tw * 0.44, th * 0.34);
+        ctx.strokeStyle = SKPal.sand; ctx.lineWidth = 1; ctx.strokeRect(tx - tw * 0.5 - 0.5, ty - 0.5, tw + 1, th + 1);
+        ctx.fillStyle = SKPal.n950; ctx.fillRect(tx - barW * 0.5, ty - 0.17 * th, barW, barH);
+        ctx.fillStyle = SKPal.n150; ctx.fillRect(tx - barW * 0.5, ty - 0.17 * th, barW * (state.dummyHp / state.dummyMax), barH);
+        ctx.fillStyle = SKPal.n100; ctx.font = '600 ' + fs + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(Math.round(state.dummyHp) + ' HP', tx, ty - 0.17 * th - 8);
       }
       /* 子弹与飘字 */
       for (var bi = 0; bi < state.bullets.length; bi++) {
         var b = state.bullets[bi];
         var bx = pxOf(b.x), by = pyOf(LANE_Y) + Math.tan(b.ang) * (pxOf(b.x) - pxOf(LAYER_PLAYER_X + 0.9));
-        ctx.fillStyle = '#EAE8E3';
+        ctx.fillStyle = SKPal.n100;
         ctx.beginPath(); ctx.arc(bx, by, Math.max(2.4, 0.042 * k), 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = 'rgba(234,232,227,0.35)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(bx - Math.cos(b.ang) * 0.24 * k, by - Math.sin(b.ang) * 0.24 * k); ctx.lineTo(bx, by); ctx.stroke();

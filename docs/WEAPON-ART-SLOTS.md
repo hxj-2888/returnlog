@@ -8,18 +8,18 @@
 
 ## 1. 命名与尺寸一览
 
-> 当前落位状态（2027-01-01 更新）：`rifle / smg / shotgun / lmg / dmr / pistol` 六把枪的成品图与六张图标已放入 `assets/weapons/`；道具槽的 `grenade / molotov / smoke` 复用既有的 `assets/grenade-sprite.webp`、`assets/molotov-sprite.webp`、`assets/smoke-sprite.webp`（192×192 成品精灵，同为 `sprite` 与 `icon`），`SKWeaponArt.probe()` 对应槽位为 `ready`。`revolver / wall / tripmine` 仍为 `placeholder`，放入同名文件即自动接管。  
+> 当前落位状态（2027-01-01 更新）：`rifle / smg / shotgun / lmg / dmr / pistol / revolver` 七把枪的成品图已放入 `assets/weapons/`，展台/背包/候选项统一直接读取主图（不再依赖 `*-icon.webp` 缩略图）；V4.7 已把 `rifle.webp` / `pistol.webp` 替换为 840×311 / 640×436 高清透明主图，并把 `revolver.webp` 替换为 720×422 高清透明主图（左轮同步全数值解锁为现役副武器）；道具槽的 `grenade / molotov / smoke` 复用既有的 `assets/grenade-sprite.webp`、`assets/molotov-sprite.webp`、`assets/smoke-sprite.webp`（192×192 成品精灵，同为 `sprite` 与 `icon`），`SKWeaponArt.probe()` 对应槽位为 `ready`。`wall / tripmine` 仍为 `placeholder`，放入同名文件即自动接管。  
 > 成品图就位后**绘制高宽比按图片真实 `naturalHeight / naturalWidth` 计算**（`drawRatio`），`hRatio` 仅作缺图占位体比例参考；`frame` 为建议画布尺寸，演习仓底部契约行显示实际像素尺寸。
 
 | 槽位 id | 名称 | 成品图路径（放入即接管） | 实际/建议尺寸 (px) | `worldLen`（米） | `hRatio`（缺图为占位比例） | 图标路径 | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `rifle` | 突击步枪 | `assets/weapons/rifle.webp` | 256 × 98 | 0.78 | 0.38 | `assets/weapons/rifle-icon.webp` | 已就位 |
-| `smg` | 冲锋枪 | `assets/weapons/smg.webp` | 745 × 398 | 0.64 | 0.53 | `assets/weapons/smg-icon.webp` | 已就位 |
-| `shotgun` | 双管霰弹枪 | `assets/weapons/shotgun.webp` | 821 × 253 | 0.74 | 0.31 | `assets/weapons/shotgun-icon.webp` | 已就位 |
-| `lmg` | 轻机枪 | `assets/weapons/lmg.webp` | 830 × 342 | 0.92 | 0.41 | `assets/weapons/lmg-icon.webp` | 已就位 |
-| `dmr` | 连狙 | `assets/weapons/dmr.webp` | 1126 × 367 | 1.00 | 0.33 | `assets/weapons/dmr-icon.webp` | 已就位 |
-| `pistol` | 沙鹰 | `assets/weapons/pistol.webp` | 96 × 96 | 0.42 | 0.78 | `assets/weapons/pistol-icon.webp` | 已就位 |
-| `revolver` | 左轮（搁置） | `assets/weapons/revolver.webp` | 100 × 64（建议） | 0.46 | 0.62 | `assets/weapons/revolver-icon.webp` | 占位 |
+| `rifle` | 突击步枪 | `assets/weapons/rifle.webp` | 840 × 311 | 0.78 | 0.38 | `assets/weapons/rifle.webp` | 已就位（V4.7 HD 主图） |
+| `smg` | 冲锋枪 | `assets/weapons/smg.webp` | 745 × 398 | 0.64 | 0.53 | `assets/weapons/smg.webp` | 已就位 |
+| `shotgun` | 双管霰弹枪 | `assets/weapons/shotgun.webp` | 821 × 253 | 0.74 | 0.31 | `assets/weapons/shotgun.webp` | 已就位 |
+| `lmg` | 轻机枪 | `assets/weapons/lmg.webp` | 830 × 342 | 0.92 | 0.41 | `assets/weapons/lmg.webp` | 已就位 |
+| `dmr` | 连狙 | `assets/weapons/dmr.webp` | 1126 × 367 | 1.00 | 0.33 | `assets/weapons/dmr.webp` | 已就位 |
+| `pistol` | 沙鹰 | `assets/weapons/pistol.webp` | 640 × 436 | 0.42 | 0.78 | `assets/weapons/pistol.webp` | 已就位（V4.7 HD 主图） |
+| `revolver` | 左轮 | `assets/weapons/revolver.webp` | 720 × 422 | 0.46 | 0.59 | `assets/weapons/revolver.webp` | 已就位（V4.7 HD 主图 · 现役） |
 | `wall` | 凝墙（道具） | `assets/weapons/gadget-wall.webp` | 120 × 96（建议） | 1.00 | 1.00 | `assets/weapons/gadget-wall-icon.webp` | 占位 |
 | `tripmine` | 绊雷（道具） | `assets/weapons/gadget-tripmine.webp` | 96 × 96（建议） | 0.30 | 1.00 | `assets/weapons/gadget-tripmine-icon.webp` | 占位 |
 | `grenade` | 手雷（道具） | `assets/grenade-sprite.webp` | 192 × 192 | 0.22 | 1.00 | `assets/grenade-sprite.webp` | 已就位（复用既有精灵） |
@@ -45,7 +45,7 @@
 | `lmg` | 0.985, 0.38 | 0.46, 0.20 | 0.32, 0.74 | 0.02, 0.50 | 0.56, 0.44 |
 | `dmr` | 0.988, 0.40 | 0.42, 0.20 | 0.26, 0.72 | 0.02, 0.58 | 0.54, 0.46 |
 | `pistol` | 0.97, 0.31 | 0.34, 0.20 | 0.24, 0.62 | 0.05, 0.42 | 0.56, 0.34 |
-| `revolver` | 0.985, 0.46 | 0.62, 0.26 | 0.18, 0.66 | 0.04, 0.50 | 0.46, 0.46 |
+| `revolver` | 0.985, 0.26 | 0.47, 0.10 | 0.14, 0.72 | 0.04, 0.60 | 0.40, 0.40 |
 
 道具槽位只登记 `center`（0.50, 0.50）。
 

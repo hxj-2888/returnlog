@@ -726,13 +726,13 @@
       var shadeRight = outX > edgeLen * 0.15;
       var grad = ctx.createLinearGradient(midTopX, midTopY, midTopX, midTopY + extrudeH);
       if (shadeRight) {
-        grad.addColorStop(0, '#1D242E');
-        grad.addColorStop(0.62, '#161C24');
-        grad.addColorStop(1, '#10141B');
+        grad.addColorStop(0, SKPal.n700);
+        grad.addColorStop(0.62, SKPal.n750);
+        grad.addColorStop(1, SKPal.n850);
       } else {
-        grad.addColorStop(0, '#222933');
-        grad.addColorStop(0.58, '#1B212A');
-        grad.addColorStop(1, '#151A22');
+        grad.addColorStop(0, SKPal.n700);
+        grad.addColorStop(0.58, SKPal.n750);
+        grad.addColorStop(1, SKPal.n800);
       }
 
       ctx.save();
@@ -833,14 +833,14 @@
       ctx.fillRect(x0, y0, pw, ph);
     } else {
       /* 贴图未加载完成时的优雅回退：低饱和冷钢灰装甲顶盖 */
-      ctx.fillStyle = '#313B47';
+      ctx.fillStyle = SKPal.n600;
       ctx.fillRect(x0, y0, pw, ph);
 
       var bevel = Math.max(1.8, Math.min(pw, ph) * 0.22);
-      ctx.fillStyle = '#475464';
+      ctx.fillStyle = SKPal.n500;
       ctx.fillRect(x0 + 1, y0 + 1, Math.max(0, pw - 2), bevel);
 
-      ctx.fillStyle = '#202832';
+      ctx.fillStyle = SKPal.n700;
       ctx.fillRect(x0 + 1, y0 + ph - bevel, Math.max(0, pw - 2), bevel);
 
       ctx.strokeStyle = 'rgba(20, 26, 34, 0.72)';
@@ -858,7 +858,7 @@
       var r = Math.max(1.1, Math.min(pw, ph) * 0.065);
       var inset = Math.max(2.8, r * 2.3);
       if (pw > inset * 2.5 && ph > inset * 2.5) {
-        ctx.fillStyle = '#6E7F91';
+        ctx.fillStyle = SKPal.n350;
         var corners = [
           [x0 + inset, y0 + inset],
           [x0 + pw - inset, y0 + inset],

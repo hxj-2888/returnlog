@@ -433,23 +433,20 @@
 
     var ov = global.document.createElement('div');
     ov.id = 'exp-relic-modal';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:10015;display:flex;align-items:center;justify-content:center;background:rgba(8,11,16,0.88);font-family:system-ui,"Microsoft YaHei",sans-serif;color:#E5E7EB';
 
     var box = global.document.createElement('div');
-    box.style.cssText = 'width:min(760px,94vw);background:#121822;border:1px solid #B89B6E;border-top:3px solid #6FE3F2;padding:24px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)';
-    box.innerHTML = '<div style="font-size:11px;letter-spacing:2.4px;color:#6FE3F2;margin-bottom:4px">EXPEDITION · 第 ' + (st ? st.act : 1) + ' 幕节点构筑</div>' +
-      '<div style="font-size:18px;font-weight:700;color:#F0C674;margin-bottom:16px">选择一件战术遗物（经 SKStatus 实时生效）</div>' +
-      '<div id="exp-relic-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px"></div>';
+    box.className = 'exp-box';
+    box.innerHTML = '<div class="exp-kicker">EXPEDITION · 第 ' + (st ? st.act : 1) + ' 幕节点构筑</div>' +
+      '<div class="exp-title">选择一件战术遗物（经 SKStatus 实时生效）</div>' +
+      '<div id="exp-relic-grid"></div>';
     ov.appendChild(box);
 
     var grid = box.querySelector('#exp-relic-grid');
     choices.forEach(function (rel) {
       var card = global.document.createElement('button');
       card.type = 'button';
-      card.style.cssText = 'text-align:left;padding:16px;background:#1A222E;border:1px solid rgba(184,155,110,0.45);color:#E5E7EB;cursor:pointer;display:flex;flex-direction:column;gap:8px';
-      card.innerHTML = '<b style="font-size:15px;color:#F0C674">' + rel.name + '</b><span style="font-size:12px;color:#9AA6B4;line-height:1.55">' + rel.desc + '</span>';
-      card.onmouseenter = function () { card.style.borderColor = '#6FE3F2'; };
-      card.onmouseleave = function () { card.style.borderColor = 'rgba(184,155,110,0.45)'; };
+      card.className = 'exp-card';
+      card.innerHTML = '<b>' + rel.name + '</b><span>' + rel.desc + '</span>';
       card.onclick = function () {
         applyRelicChoice(st, actor, rel);
         ov.remove();
@@ -523,7 +520,7 @@
       owner: -1,
       mobOwner: ent.id,
       mobDmg: dmg || ent.dmg || 16,
-      mobColor: color || (ent.meta && ent.meta.color) || '#E0574F',
+      mobColor: color || (ent.meta && ent.meta.color) || SKPal.red,
       x: ent.x + Math.cos(ang) * ((ent.r || 0.5) * 0.7),
       y: ent.y + Math.sin(ang) * ((ent.r || 0.5) * 0.7),
       vx: Math.cos(ang) * spd,
@@ -599,7 +596,7 @@
         teamFilter: 'human',
         mode: 'channel',
         contestByEnemy: true,
-        color: '#6FE3F2',
+        color: SKPal.n250,
         label: '暗舱解码区'
       })
     ];
@@ -615,17 +612,17 @@
       spawnEntitySafe(ctx, M, rmLoot, {
         kind: 'guard', name: '舱段巡逻守卫', r: 0.48, maxHp: 140, speed: 2.2, dmg: 14,
         attackRange: 6.5, attackCd: 1.25, aggroRange: 10.5, team: 'pve',
-        meta: { act: 1, color: '#D4A862', rim: '#F0C674', returnHome: true }
+        meta: { act: 1, color: SKPal.sand, rim: SKPal.sandBright, returnHome: true }
       }),
       spawnEntitySafe(ctx, M, rmElite, {
         kind: 'guard', name: '失控重装炮台', r: 0.58, maxHp: 240, speed: 1.7, dmg: 18,
         attackRange: 8.2, attackCd: 1.05, aggroRange: 12.0, team: 'pve',
-        meta: { act: 1, elite: true, color: '#E0574F', rim: '#F0C674', returnHome: true }
+        meta: { act: 1, elite: true, color: SKPal.red, rim: SKPal.sandBright, returnHome: true }
       }),
       spawnEntitySafe(ctx, M, rmElite, {
         kind: 'drone', name: '侦察防卫机', r: 0.40, maxHp: 95, speed: 2.9, dmg: 11,
         attackRange: 6.8, attackCd: 1.15, aggroRange: 11.0, team: 'pve',
-        meta: { act: 1, color: '#6FE3F2', rim: '#9AA6B4', returnHome: true }
+        meta: { act: 1, color: SKPal.n250, rim: SKPal.n250, returnHome: true }
       })
     ];
     st.act1ZoneDone = false;
@@ -653,12 +650,12 @@
     st.zones = [
       createZoneSafe({
         id: 'exp_act2_brk1', x: b1.x, y: b1.y, r: 2.4, dur: 5.0, decayRate: 0.04,
-        teamFilter: 'human', mode: 'hold', contestByEnemy: true, color: '#F0C674',
+        teamFilter: 'human', mode: 'hold', contestByEnemy: true, color: SKPal.sandBright,
         label: b1.roomName + ' · 应急合闸'
       }),
       createZoneSafe({
         id: 'exp_act2_brk2', x: b2.x, y: b2.y, r: 2.4, dur: 5.0, decayRate: 0.04,
-        teamFilter: 'human', mode: 'hold', contestByEnemy: true, color: '#F0C674',
+        teamFilter: 'human', mode: 'hold', contestByEnemy: true, color: SKPal.sandBright,
         label: b2.roomName + ' · 应急合闸'
       })
     ];
@@ -674,12 +671,12 @@
       spawnEntitySafe(ctx, M, rm1, {
         kind: 'guard', name: '暗影猎手·甲', r: 0.50, maxHp: 175, speed: 2.85, dmg: 19,
         attackRange: 5.8, attackCd: 1.0, aggroRange: 12.5, team: 'pve',
-        meta: { act: 2, hunter: true, color: '#A896FF', rim: '#F0C674' }
+        meta: { act: 2, hunter: true, color: SKPal.n200, rim: SKPal.sandBright }
       }),
       spawnEntitySafe(ctx, M, rm2, {
         kind: 'guard', name: '暗影猎手·乙', r: 0.50, maxHp: 175, speed: 2.85, dmg: 19,
         attackRange: 5.8, attackCd: 1.0, aggroRange: 12.5, team: 'pve',
-        meta: { act: 2, hunter: true, color: '#A896FF', rim: '#F0C674' }
+        meta: { act: 2, hunter: true, color: SKPal.n200, rim: SKPal.sandBright }
       })
     ];
   }
@@ -704,7 +701,7 @@
     var bossEnt = spawnEntitySafe(ctx, M, rmBoss, {
       kind: 'boss', name: '虚空议长', r: 0.85, maxHp: 1100, speed: 2.25, dmg: 24,
       attackRange: 9.2, attackCd: 1.2, aggroRange: 15.0, team: 'pve',
-      meta: { act: 3, isOverlord: true, phase: 1, color: '#E0574F', rim: '#F0C674', burstT: 4.0, returnHome: true }
+      meta: { act: 3, isOverlord: true, phase: 1, color: SKPal.red, rim: SKPal.sandBright, burstT: 4.0, returnHome: true }
     });
     st.bossId = bossEnt.id;
 
@@ -713,7 +710,7 @@
       spawnEntitySafe(ctx, M, rmBoss, {
         kind: 'drone', name: '议长护卫机', r: 0.40, maxHp: 120, speed: 2.9, dmg: 12,
         attackRange: 7.2, attackCd: 1.15, aggroRange: 13.0, team: 'pve',
-        meta: { act: 3, color: '#6FE3F2', rim: '#B89B6E' }
+        meta: { act: 3, color: SKPal.n250, rim: SKPal.sand }
       })
     ];
 
@@ -740,7 +737,7 @@
         teamFilter: 'human',
         mode: 'extract',
         contestByEnemy: true,
-        color: '#6FE3F2',
+        color: SKPal.n250,
         label: extNode.roomName + ' · 气闸撤离点'
       })
     ];
@@ -1046,9 +1043,9 @@
         SX: SX,
         SY: SY,
         s: s,
-        color: '#6FE3F2',
+        color: SKPal.n250,
         fillColor: 'rgba(20, 28, 40, 0.24)',
-        borderColor: '#B89B6E',
+        borderColor: SKPal.sand,
         dashed: true,
         pulse: true,
         time: tNow,
@@ -1107,10 +1104,10 @@
       ctx.rect(bx, by, tw, 24);
     }
     ctx.fill();
-    ctx.strokeStyle = '#B89B6E';
+    ctx.strokeStyle = SKPal.sand;
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.fillStyle = '#6FE3F2';
+    ctx.fillStyle = SKPal.n250;
     ctx.fillText(txt, vw * 0.5, by + 12.5);
     ctx.restore();
   }
@@ -1126,7 +1123,7 @@
       var ox = mc.x + obj.x * k;
       var oy = mc.y + obj.y * k;
       c.save();
-      c.strokeStyle = '#6FE3F2';
+      c.strokeStyle = SKPal.n250;
       c.fillStyle = 'rgba(111, 227, 242, 0.28)';
       c.lineWidth = 1.4;
       c.beginPath();
@@ -1441,7 +1438,7 @@
                   ent.meta.burstT = st.bossPhase === 2 ? 3.5 : 5.2;
                   var nShots = st.bossPhase === 2 ? 8 : 5;
                   for (var bi = 0; bi < nShots; bi++) {
-                    spawnEntityBullet(ctx, ent, ent.ang + bi * (Math.PI * 2 / nShots), 12.5, Math.round(ent.dmg * 0.7), '#E0574F');
+                    spawnEntityBullet(ctx, ent, ent.ang + bi * (Math.PI * 2 / nShots), 12.5, Math.round(ent.dmg * 0.7), SKPal.red);
                   }
                 }
               }
@@ -1452,7 +1449,7 @@
             if (Math.hypot(tgt.x - ent.x, tgt.y - ent.y) <= 1.8) {
               applyDamageToAgent(ctx, tgt, effDmg, ent.name, ang);
             } else {
-              spawnEntityBullet(ctx, ent, ang + (Math.random() - 0.5) * 0.08, ent.kind === 'boss' ? 14.5 : 12.5, effDmg, (ent.meta && ent.meta.color) || '#E0574F');
+              spawnEntityBullet(ctx, ent, ang + (Math.random() - 0.5) * 0.08, ent.kind === 'boss' ? 14.5 : 12.5, effDmg, (ent.meta && ent.meta.color) || SKPal.red);
             }
           },
           onDeath: function (ent) {
@@ -1598,7 +1595,7 @@
                 ctx.addStat(owner, Math.max(1, Math.round(dr.dealt / 25) * 2), 'dmg', dr.dealt);
               }
               if (ctx && typeof ctx.pushDmgPopup === 'function' && dr.dealt > 0) {
-                ctx.pushDmgPopup(ent, '-' + dr.dealt, { color: dr.absorbed > 0 ? '#6FE3F2' : '#F0C674' });
+                ctx.pushDmgPopup(ent, '-' + dr.dealt, { color: dr.absorbed > 0 ? SKPal.n250 : SKPal.sandBright });
               }
             }
             return true;
@@ -1644,8 +1641,8 @@
             y: z.y,
             short: '加速推进',
             pill: '[E] 校准「' + (z.label || '节点') + '」（当前 ' + Math.round(z.progress * 100) + '%）',
-            accent: '#6FE3F2',
-            fg: '#E5E7EB',
+            accent: SKPal.n250,
+            fg: SKPal.n100,
             run: function () {
               z.progress = Math.min(1, z.progress + 0.18 * (me._expChannelMul || 1));
               if (ctx && ctx.toast) ctx.toast('节点校准加速至 ' + Math.round(z.progress * 100) + '%');
@@ -1682,7 +1679,7 @@
       if (!a) return null;
       return {
         camp: a.alien ? '堕落掠夺者' : '探险小队',
-        campCol: a.alien ? '#E0574F' : '#6FE3F2',
+        campCol: a.alien ? SKPal.red : SKPal.n250,
         extra: a.alien ? '阻击' : ('遗物 ' + (a._expRelicCount || 0))
       };
     },

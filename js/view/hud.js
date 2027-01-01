@@ -107,7 +107,7 @@
     }
     const bioVsEl = hudEl('bio-vs');
     if (bioVsEl) {
-      const showBv = !!(G.bioMode && !G.designMode);
+      const showBv = !!(G.bioMode && !G.designMode && !G.tabBoard);
       const disp = showBv ? 'flex' : 'none';
       if (bioVsEl.style.display !== disp) bioVsEl.style.display = disp;
       if (showBv) {
@@ -125,7 +125,7 @@
     /* 人类守卫核心（brawl，非生化）：顶部常驻倒计时/坚持时间 + 存活人类/击倒计数 */
     const brawlCoreEl = hudEl('brawl-core-hud');
     if (brawlCoreEl) {
-      const showBc = !!(G.brawlMode && !G.bioMode && !G.designMode);
+      const showBc = !!(G.brawlMode && !G.bioMode && !G.designMode && !G.tabBoard);
       const bcDisp = showBc ? 'flex' : 'none';
       if (brawlCoreEl.style.display !== bcDisp) brawlCoreEl.style.display = bcDisp;
       if (showBc) {
@@ -217,17 +217,17 @@
       if (kCount >= 1) {
         if (lock > 0) {
           kTxt = '禁刀 ' + Math.ceil(lock) + 's';
-          kCol = '#E0B66E';
+          kCol = SKPal.sand;
           knifeTag = '开夜禁刀 ' + Math.ceil(lock) + 's';
         } else {
           kTxt = kCount > 1 ? ('就绪×' + kCount) : '就绪';
-          kCol = '#C8A252';
+          kCol = SKPal.sand;
           knifeTag = kCount > 1 ? ('就绪×' + kCount) : '就绪';
         }
       } else {
         const cd = Math.max(0, Math.ceil(G.me.knifeCD || 0));
         kTxt = '冷却 ' + cd + 's';
-        kCol = '#D97724';
+        kCol = SKPal.sandDim;
         knifeTag = '冷却 ' + cd + 's';
       }
       if (kf) {
@@ -240,7 +240,7 @@
       hudText('mt', Math.max(0, (G.nightMeets || 0)));
       const cap = global.SKSanity.MEET.perNight;
       const full = (G.nightMeets || 0) >= cap;
-      const col = full ? '#C9443A' : '';
+      const col = full ? SKPal.red : '';
       if (mtEl.style.color !== col) mtEl.style.color = col;
     }
     const pwr = hudEl('pwr');
@@ -339,6 +339,10 @@
       tip.classList.add('hide');
     }
     syncTacticalHud(ctx, G, extMeta);
+    /* V4.7 全屏战备背包（B）：仅按 B 主动打开（阵亡倒计时不再自动弹出），独立模块 100vw × 100vh */
+    if (global.SKBackpackOverlay && typeof global.SKBackpackOverlay.sync === 'function') {
+      global.SKBackpackOverlay.sync(ctx, G);
+    }
     const dtEl = document.getElementById('dragtag');
     if (dtEl) {
       const want = '拖拽中 · 按 X 或点这里放下';
@@ -372,6 +376,14 @@
     return fb;
   }
 
+  /* 商店按钮内嵌 PC 白色键帽（label 形如 [Z]双弹匣 100） */
+  function _setBuyBtnLabel(bEl, label) {
+    if (bEl.__pcLabel === label) return;
+    bEl.__pcLabel = label;
+    const m = /^\[([A-Za-z])\](.*)$/.exec(String(label || ''));
+    bEl.innerHTML = m ? ('<span class="pc-keycap">' + m[1] + '</span>' + m[2]) : String(label || '');
+  }
+
   function _bindEconShopButtons(ctx) {
     const btns = hudEl('tac-econ-btns');
     if (!btns || btns.__boundEcon) return;
@@ -399,6 +411,10 @@
       let res = null;
       if (buy === 'ammo' && typeof econ.buyAmmo === 'function') {
         res = econ.buyAmmo(G, me);
+      } else if (buy === 'supplies' && typeof econ.buySupplies === 'function') {
+        res = econ.buySupplies(G, me);
+      } else if (buy === 'armor' && typeof econ.buyArmor === 'function') {
+        res = econ.buyArmor(G, me);
       } else if ((buy === 'grenade' || buy === 'molotov' || buy === 'smoke') && typeof econ.buyThrowable === 'function') {
         res = econ.buyThrowable(G, me, buy);
         if (res && res.ok) {
@@ -409,7 +425,11 @@
       }
       if (res && res.ok) {
         if (typeof global.SKHudToast === 'function') {
-          global.SKHudToast(buy === 'ammo' ? ('兑换 +10 步枪备弹（剩余积分 ' + (res.credits | 0) + '）') : ('兑换 ' + (res.name || '战术道具') + ' +1（剩余积分 ' + (res.credits | 0) + '）'));
+          let _msg = '购买成功（剩余积分 ' + (res.credits | 0) + '）';
+          if (buy === 'ammo') _msg = '两个弹匣 +' + (res.gained | 0) + ' 发（剩余积分 ' + (res.credits | 0) + '）';
+          else if (buy === 'supplies') _msg = '道具补齐：伤害与战术道具各 +1（剩余积分 ' + (res.credits | 0) + '）';
+          else if (buy === 'armor') _msg = '护甲板 +' + (res.added | 0) + '（' + (res.plates | 0) + '/2 层 · 剩余积分 ' + (res.credits | 0) + '）';
+          global.SKHudToast(_msg);
         }
       }
     });
@@ -426,9 +446,14 @@
     if (!root) return;
     const isMob = typeof document !== 'undefined' && document.documentElement.dataset.mobile === '1';
     /* 所有对局模式（经典、控制/热点、护送、乱斗、生化、探险）均稳定显示主状态栏 */
-    const hide = !G || !G.me || !!G.spectMode || !!G.designMode || !!G.camView || isMob;
+    const hide = !G || !G.me || !!G.spectMode || !!G.designMode || !!G.camView || !!G.tabBoard || isMob;
     root.classList.toggle('hide', hide);
-    if (hide) return;
+    if (hide) {
+      const _pb0 = document.getElementById('pc-hint-bar'); if (_pb0) _pb0.classList.add('hide');
+      const _ch0 = document.getElementById('pc-context-hint'); if (_ch0) _ch0.classList.add('hide');
+      const _rl0 = document.getElementById('tac-reload-hint'); if (_rl0) _rl0.classList.add('hide');
+      return;
+    }
 
     const me = G.me;
     const S = global.SKSanity || {};
@@ -441,6 +466,13 @@
     const isRifleMode = !!(econ && typeof econ.isRifleMode === 'function' && econ.isRifleMode(G));
     /* 积分商店开关：护送模式正式接入步枪弹道，但彻底隐藏积分与 Z/X/C/V 兑换 UI */
     const isShopOn = !!(econ && typeof econ.isShopEnabled === 'function' ? econ.isShopEnabled(G) : (isRifleMode && !isEscort));
+    /* V4.7 PC 低存在感白色操作提示：仅持枪人类/护卫显示；打开全屏背包时让位；移动端由 CSS 强制隐藏 */
+    const _bpOpen = !!(global.SKBackpackOverlay && SKBackpackOverlay.isOpen());
+    const _pcShow = isRifleMode && !me.alien && !me._isVip && !_bpOpen;
+    const _pcBar = document.getElementById('pc-hint-bar');
+    if (_pcBar) _pcBar.classList.toggle('hide', !_pcShow);
+    const _pcCtx = document.getElementById('pc-context-hint');
+    if (_pcCtx) _pcCtx.classList.toggle('hide', !(_pcShow && me.alive && !me.downed && me._nadeCharge));
     /* 护送模式：护卫方与伏击方均使用步枪弹药读数与槽位（博士不持枪） */
     const useRifleHud = isRifleMode && !me._isVip && (isControl || isEscort || (!me.alien && !(G.bioMode && me._brawlUlt)));
     const activeW = (me._activeSlot && me._activeSlot >= 3 && me._activeSlot <= 5)
@@ -472,12 +504,19 @@
       if (hpPips) {
         const pipCap = Math.min(8, hpMax);
         const pipOn = hpMax > 8 ? Math.ceil((hpCur / hpMax) * pipCap) : hpCur;
-        const pKey = pipCap + '|' + pipOn + '|' + (lowHp ? '1' : '0');
-        if (hpPips.__pk !== pKey || hpPips.children.length !== pipCap) {
+        /* V4.8 护甲板：血条右侧追加蓝色护甲段（每层 15 护盾，最多 2 层；只减不回复） */
+        const armHpNow = Math.max(0, Math.round(Number(me._armorHp) || 0));
+        const armCfgP = (econ && typeof econ.armorCfg === 'function') ? econ.armorCfg() : { perPlate: 15, maxPlates: 2 };
+        const armLayers = armHpNow > 0 ? Math.min(armCfgP.maxPlates, Math.ceil(armHpNow / armCfgP.perPlate)) : 0;
+        const pKey = pipCap + '|' + pipOn + '|' + (lowHp ? '1' : '0') + '|a' + armLayers + '|' + armHpNow;
+        if (hpPips.__pk !== pKey || hpPips.children.length !== (pipCap + armLayers)) {
           hpPips.__pk = pKey;
           let ph = '';
           for (let i = 0; i < pipCap; i++) {
             ph += '<i class="tac-hp-pip' + (i < pipOn ? (lowHp ? ' low' : ' on') : '') + '"></i>';
+          }
+          for (let ai = 0; ai < armLayers; ai++) {
+            ph += '<i class="tac-hp-pip armor on" title="护甲 ' + armHpNow + '"></i>';
           }
           hpPips.innerHTML = ph;
         }
@@ -557,6 +596,14 @@
       const _sid = (econ && typeof econ.getSecondaryId === 'function') ? econ.getSecondaryId(G, me) : 'pistol';
       const _pSp = (_econW.primaries && _econW.primaries[_wid]) || {};
       const _sSp = (_econW.secondaries && _econW.secondaries[_sid]) || {};
+      /* 弹匣 ≤ 25% 时在弹药读数旁淡入 [R] 换弹（换弹中 / 备弹为 0 不提示） */
+      const _rlHint = document.getElementById('tac-reload-hint');
+      if (_rlHint) {
+        const _pMagMax = Number(_pSp.magMax) || 0;
+        const _magNow = me._rifleMag | 0;
+        const _showRl = _pcShow && aliveReady && activeW === 1 && _pMagMax > 0 && _magNow > 0 && _magNow <= _pMagMax * 0.25 && (me._rifleReserve | 0) > 0 && (me._rifleReloadT || 0) <= 0;
+        _rlHint.classList.toggle('hide', !_showRl);
+      }
       const _pName = _pSp.shortName || _pSp.name || '主武器';
       const _sName = _sSp.shortName || _sSp.name || '副武器';
       const _artIcon = function (id, fb) {
@@ -570,14 +617,14 @@
       };
 
       slots.push({
-        id: 'rifle', key: '1', label: _pName, icon: 'rifle', img: _artIcon(_wid, 'assets/ui/rifle-icon.webp'),
+        id: 'rifle', key: '1', label: _pName, icon: 'rifle', img: _artIcon(_wid, 'assets/weapons/rifle.webp'),
         cd: rRelT, cdMax: Math.max(rRelT, rRelDur),
         state: !aliveReady ? 'empty' : (rRelT > 0 ? 'cooling' : ((rMag > 0 || rRes > 0) ? 'ready' : 'empty')),
         active: activeW === 1,
         count: rMag + '/' + rRes
       });
       slots.push({
-        id: 'pistol', key: '2', label: _sName, icon: 'pistol', img: _artIcon(_sid, 'assets/icon-gun.webp'),
+        id: 'pistol', key: '2', label: _sName, icon: 'pistol', img: _artIcon(_sid, 'assets/weapons/pistol.webp'),
         cd: 0, cdMax: 1,
         state: !aliveReady ? 'empty' : (pAmmo > 0 ? 'ready' : 'empty'),
         active: activeW === 2,
@@ -653,7 +700,7 @@
       const nadeMax = Math.max(0.1, BIO.ultGrenadeCD || 3.0);
       const activeW = (me._activeSlot === 2) ? 2 : 1;
       slots.push({
-        id: 'super_rifle', key: '1', label: '超级步枪', icon: 'rifle', img: 'assets/ui/rifle-icon.webp',
+        id: 'super_rifle', key: '1', label: '超级步枪', icon: 'rifle', img: 'assets/weapons/rifle.webp',
         cd: rRelT, cdMax: Math.max(rRelT, rRelDur),
         state: !aliveReady ? 'empty' : (rRelT > 0 ? 'cooling' : 'ready'),
         active: activeW === 1,
@@ -825,8 +872,9 @@
       const credits = Math.max(0, Math.floor(me._credits || 0));
       hudText('tac-credits', credits);
       const shopCfg = (S.WEAPON_ECON && S.WEAPON_ECON.shop) || {};
-      const ammoCost = shopCfg.ammoCost != null ? shopCfg.ammoCost : 50;
-      const throwCost = shopCfg.throwCost != null ? shopCfg.throwCost : 50;
+      const magCost = shopCfg.magPackCost != null ? shopCfg.magPackCost : 100;
+      const supCost = shopCfg.supplyCost != null ? shopCfg.supplyCost : 100;
+      const armCost = shopCfg.armorCost != null ? shopCfg.armorCost : 100;
       const rResMax = (S.WEAPON_ECON && S.WEAPON_ECON.rifle && S.WEAPON_ECON.rifle.reserveMax) || 80;
       const btnsWrap = hudEl('tac-econ-btns');
       if (btnsWrap) {
@@ -852,62 +900,45 @@
             const bEl = btnList[bi], d = defs[bi];
             bEl.style.display = '';
             if (bEl.getAttribute('data-buy') !== d.buy) bEl.setAttribute('data-buy', d.buy);
-            if (bEl.textContent !== d.label) bEl.textContent = d.label;
+            _setBuyBtnLabel(bEl, d.label);
             if (bEl.title !== d.title) bEl.title = d.title;
             const canBuy = aliveReady && credits >= d.cost && !d.maxed;
             bEl.disabled = !canBuy;
             bEl.classList.toggle('can-buy', canBuy);
-            /* 提亮禁用态文字与边框对比度，保持禁用态辨识度同时清晰可读 */
-            if (!canBuy) {
-              bEl.style.opacity = '0.88';
-              bEl.style.color = '#A9B6C7';
-              bEl.style.borderColor = '#3E4B5E';
-              bEl.style.background = '#151B24';
-            } else {
-              bEl.style.opacity = '';
-              bEl.style.color = '';
-              bEl.style.borderColor = '';
-              bEl.style.background = '';
-            }
+            /* 禁用态统一由 .is-locked 样式类接管（颜色走 tokens.css，禁止在 JS 里写裸色值） */
+            bEl.classList.toggle('is-locked', !canBuy);
           }
         } else {
-          /* V4.4+ 背包制：X = 当前伤害道具（lethal）、C = 当前战术道具（tactical）、Z = 弹药；V 在非生化模式用于取消投掷，不再售卖烟雾弹 */
-          const lId = (econ && typeof econ.resolveThrowType === 'function') ? econ.resolveThrowType(me, 'lethal') : 'grenade';
-          const tId = (econ && typeof econ.resolveThrowType === 'function') ? econ.resolveThrowType(me, 'tactical') : 'smoke';
+          /* V4.8 积分商城三件套（统一 100 积分）：Z 两个弹匣 / X 道具补齐（伤害+战术各 1）/ C 护甲板（+15 不可回复护盾，最多 2 层）；V 隐藏占位 */
+          const lId = (econ && typeof econ.resolveThrowType === 'function') ? econ.resolveThrowType(me, 'lethal') : (me._lethalId || 'grenade');
+          const tId = (econ && typeof econ.resolveThrowType === 'function') ? econ.resolveThrowType(me, 'tactical') : (me._tacticalId || 'smoke');
           const tName = (id) => ((econ && econ.THROW_NAMES && econ.THROW_NAMES[id]) || id);
           const pName = (me._primaryId && S.WEAPON_ECON && S.WEAPON_ECON.primaries && S.WEAPON_ECON.primaries[me._primaryId] && (S.WEAPON_ECON.primaries[me._primaryId].shortName || S.WEAPON_ECON.primaries[me._primaryId].name)) || '主武器';
+          const _armCfg = (econ && typeof econ.armorCfg === 'function') ? econ.armorCfg() : { perPlate: 15, maxPlates: 2 };
+          const _armMax = _armCfg.perPlate * _armCfg.maxPlates;
+          const _armHp = me._armorHp | 0;
+          const _armorOk = ((me._extHpMax != null && me._extHpMax > 0) ? me._extHpMax : ((me._brawlHpMax || 100))) >= 50;
+          const _bagNow = me._throwBag || {};
+          const _supFull = (_bagNow[lId] | 0) >= 2 && (_bagNow[tId] | 0) >= 2;
           const defs = [
-            { buy: 'ammo', label: '[Z]+10弹 ' + ammoCost, title: '按 Z 兑换 +10 发' + pName + '备弹' },
-            { buy: 'lethal', label: '[X]' + tName(lId) + ' ' + throwCost, title: '按 X 兑换当前伤害道具：' + tName(lId) + '（50 积分，携带上限 2）' },
-            { buy: 'tactical', label: '[C]' + tName(tId) + ' ' + throwCost, title: '按 C 兑换当前战术道具：' + tName(tId) + '（50 积分，携带上限 2）' },
+            { buy: 'ammo', label: '[Z]双弹匣 ' + magCost, title: '按 Z 购买两个弹匣：主武器备弹 +2×弹匣容量（不足溢出到当前弹匣，' + magCost + ' 积分）', cost: magCost, maxed: ((me._rifleReserve | 0) >= rResMax && (me._rifleMag | 0) >= ((econ && econ.getRifleSpec ? econ.getRifleSpec(G, me).magMax : 20) || 20)) },
+            { buy: 'supplies', label: '[X]道具补齐 ' + supCost, title: '按 X 补齐' + tName(lId) + '与' + tName(tId) + '各 1 件（' + supCost + ' 积分，各上限 2）', cost: supCost, maxed: _supFull },
+            { buy: 'armor', label: '[C]护甲板 ' + armCost, title: '按 C 补齐护甲板：+15 不可回复额外护盾，最多 2 层（' + armCost + ' 积分，当前 ' + _armHp + '/' + _armMax + '）', cost: armCost, maxed: (_armHp >= _armMax || !_armorOk) },
             { buy: 'cancel', label: '', title: '', hide: true }
           ];
           for (let bi = 0; bi < btnList.length; bi++) {
             const bEl = btnList[bi];
-            const d = defs[bi] || { buy: bEl.getAttribute('data-buy'), label: bEl.textContent, title: bEl.title };
+            const d = defs[bi] || { buy: bEl.getAttribute('data-buy'), label: bEl.textContent, title: bEl.title, hide: true };
             bEl.style.display = d.hide ? 'none' : '';
             if (d.hide) { bEl.disabled = true; continue; }
             if (bEl.getAttribute('data-buy') !== d.buy) bEl.setAttribute('data-buy', d.buy);
-            if (bEl.textContent !== d.label) bEl.textContent = d.label;
+            _setBuyBtnLabel(bEl, d.label);
             if (bEl.title !== d.title) bEl.title = d.title;
-            const bType = d.buy;
-            const cost = bType === 'ammo' ? ammoCost : throwCost;
-            const fullAmmo = (bType === 'ammo') && ((me._rifleReserve | 0) >= rResMax);
-            const canBuy = aliveReady && credits >= cost && !fullAmmo;
+            const canBuy = aliveReady && credits >= d.cost && !d.maxed;
             bEl.disabled = !canBuy;
             bEl.classList.toggle('can-buy', canBuy);
-            /* 提亮禁用态文字与边框对比度，保持禁用态辨识度同时清晰可读 */
-            if (!canBuy) {
-              bEl.style.opacity = '0.88';
-              bEl.style.color = '#A9B6C7';
-              bEl.style.borderColor = '#3E4B5E';
-              bEl.style.background = '#151B24';
-            } else {
-              bEl.style.opacity = '';
-              bEl.style.color = '';
-              bEl.style.borderColor = '';
-              bEl.style.background = '';
-            }
+            /* 禁用态统一由 .is-locked 样式类接管（颜色走 tokens.css，禁止在 JS 里写裸色值） */
+            bEl.classList.toggle('is-locked', !canBuy);
           }
         }
       }

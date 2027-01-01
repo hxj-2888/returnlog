@@ -266,6 +266,7 @@
       isRifle: !!res.isRifle,
       dmg: res.dmg,
       weaponSlot: res.slot || 1,
+      weaponId: res.weaponId || 'rifle',
       noHead: true,
       bulletSpeed: res.bulletSpeed,
       halfDmgDist: res.halfDmgDist,

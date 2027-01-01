@@ -40,7 +40,7 @@
       ' M' + x.toFixed(1) + ',' + (y + h - l).toFixed(1) + ' L' + x.toFixed(1) + ',' + (y + h).toFixed(1) + ' L' + (x + l).toFixed(1) + ',' + (y + h).toFixed(1) +
       ' M' + (x + w - l).toFixed(1) + ',' + (y + h).toFixed(1) + ' L' + (x + w).toFixed(1) + ',' + (y + h).toFixed(1) + ' L' + (x + w).toFixed(1) + ',' + (y + h - l).toFixed(1);
     return svgEl('path', {
-      d: d, fill: 'none', stroke: color || '#FF4B3E',
+      d: d, fill: 'none', stroke: color || SKPal.red,
       'stroke-width': sw || 2.4, 'stroke-linecap': 'square', 'pointer-events': 'none'
     });
   }
@@ -84,7 +84,7 @@
     var dotR = Math.max(4, Math.min(b.w, b.h) * 0.04);
     var lx = b.x + b.w - dotR * 2.2, ly = b.y + dotR * 2.2;
     var badge = svgEl('g', { 'class': 'spot-done-mark' });
-    badge.appendChild(svgEl('circle', { cx: lx, cy: ly, r: dotR, fill: '#7FB896', stroke: 'rgba(8,14,18,0.85)', 'stroke-width': 1.5 }));
+    badge.appendChild(svgEl('circle', { cx: lx, cy: ly, r: dotR, fill: SKPal.greenBright, stroke: 'rgba(8,14,18,0.85)', 'stroke-width': 1.5 }));
     S.fx.appendChild(badge);
   }
   /* 舞台：两层贴图 + 遮罩 + 三组反馈层 + 热点层 + 「按住看原图」。
@@ -125,15 +125,15 @@
       id: maskId, maskUnits: 'userSpaceOnUse',
       x: 0, y: 0, width: W, height: H
     });
-    mask.appendChild(svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: '#fff' }));
+    mask.appendChild(svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: SKPal.n000 }));
     var holes = svgEl('g', { 'class': 'plate-holes' });
     mask.appendChild(holes);
     defs.appendChild(mask);
 
     var grad = svgEl('radialGradient', { id: gradId });
-    grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#000' }));
-    grad.appendChild(svgEl('stop', { offset: '58%', 'stop-color': '#000' }));
-    grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#fff' }));
+    grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': SKPal.n1000 }));
+    grad.appendChild(svgEl('stop', { offset: '58%', 'stop-color': SKPal.n1000 }));
+    grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': SKPal.n000 }));
     defs.appendChild(grad);
 
     var src = svgEl('image', {
@@ -203,7 +203,7 @@
     var crop = (plate.crop && plate.crop.length === 4) ? plate.crop : [0, 0, W, H];
     var cx0 = crop[0], cy0 = crop[1], cw = crop[2], ch = crop[3];
     var skin = SKIN[spec.skin] || SKIN[plate.skin] || SKIN.cut;
-    var accent = spec.color || '#F0C674';
+    var accent = spec.color || SKPal.sandBright;
 
     var spots = (plate.spots || []).slice().sort(function (a, b) {
       return (a.order || 0) - (b.order || 0);
@@ -246,14 +246,14 @@
             msk.appendChild(svgEl('circle', {
               cx: box.x + box.w / 2, cy: box.y + box.h / 2,
               r: Math.max(10, Math.min(box.w, box.h) * 0.48),
-              fill: '#fff', filter: 'url(#' + fid + ')'
+              fill: SKPal.n000, filter: 'url(#' + fid + ')'
             }));
           } else {
             var pad = 6;
             msk.appendChild(svgEl('rect', {
               x: box.x + pad, y: box.y + pad,
               width: Math.max(12, box.w - pad * 2), height: Math.max(12, box.h - pad * 2),
-              rx: 10, fill: '#fff', filter: 'url(#' + fid + ')'
+              rx: 10, fill: SKPal.n000, filter: 'url(#' + fid + ')'
             }));
           }
           S.defs.appendChild(msk);
@@ -428,9 +428,9 @@
         var cx = st.box.x + st.box.w / 2, cy = st.box.y + st.box.h / 2;
         var rx = st.box.w * 0.42, ry = st.box.h * 0.36;
         var sg = svgEl('g', { 'class': 'spot-stain', opacity: '0.88' });
-        sg.appendChild(svgEl('ellipse', { cx: cx, cy: cy, rx: rx, ry: ry, fill: '#3B2818', opacity: '0.78' }));
-        sg.appendChild(svgEl('ellipse', { cx: cx - rx * 0.25, cy: cy + ry * 0.18, rx: rx * 0.65, ry: ry * 0.55, fill: '#26180C', opacity: '0.72' }));
-        sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.28, cy: cy - ry * 0.15, rx: rx * 0.48, ry: ry * 0.42, fill: '#5A3E24', opacity: '0.55' }));
+        sg.appendChild(svgEl('ellipse', { cx: cx, cy: cy, rx: rx, ry: ry, fill: SKPal.sand900, opacity: '0.78' }));
+        sg.appendChild(svgEl('ellipse', { cx: cx - rx * 0.25, cy: cy + ry * 0.18, rx: rx * 0.65, ry: ry * 0.55, fill: SKPal.sand950, opacity: '0.72' }));
+        sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.28, cy: cy - ry * 0.15, rx: rx * 0.48, ry: ry * 0.42, fill: SKPal.sandDeep, opacity: '0.55' }));
         S.fills.appendChild(sg);
         st.stainEl = sg;
       }
@@ -516,7 +516,7 @@
       });
       var barFill = svgEl('rect', {
         x: barX, y: barY, width: 0, height: 5,
-        fill: '#F0C674', 'pointer-events': 'none'
+        fill: SKPal.sandBright, 'pointer-events': 'none'
       });
       S.fx.appendChild(barBg);
       S.fx.appendChild(barFill);
@@ -610,13 +610,13 @@
         S.fills.appendChild(svgEl('line', {
           x1: (cx + Math.cos(rad) * (r * 0.55)).toFixed(1), y1: (cy + Math.sin(rad) * (r * 0.55)).toFixed(1),
           x2: (cx + Math.cos(rad) * (r + 10)).toFixed(1), y2: (cy + Math.sin(rad) * (r + 10)).toFixed(1),
-          stroke: '#5ADCA0', 'stroke-width': 1.8, 'stroke-dasharray': '4 3', opacity: '0.9', 'pointer-events': 'none'
+          stroke: SKPal.greenBright, 'stroke-width': 1.8, 'stroke-dasharray': '4 3', opacity: '0.9', 'pointer-events': 'none'
         }));
       });
       var bandLen = arcSpan * (hi - lo) / 100;
       var bandOffset = -(arcSpan * lo / 100);
       var stripe = svgEl('circle', {
-        cx: cx, cy: cy, r: r, fill: 'none', stroke: '#5ADCA0', opacity: 0.85,
+        cx: cx, cy: cy, r: r, fill: 'none', stroke: SKPal.greenBright, opacity: 0.85,
         'stroke-width': 6, 'stroke-linecap': 'round', 'class': 'pband-arc',
         'stroke-dasharray': bandLen.toFixed(2) + ' ' + circ.toFixed(2),
         'stroke-dashoffset': bandOffset.toFixed(2),
@@ -633,7 +633,7 @@
       /* 虚线指针引导射线（实时指向当前刻度，进绿色虚线边界时变翠绿） */
       var ptrRay = svgEl('line', {
         x1: cx, y1: cy, x2: cx, y2: (cy - r - 6).toFixed(1),
-        stroke: '#FF4B3E', 'stroke-width': 2, 'stroke-dasharray': '5 3', opacity: '0.88',
+        stroke: SKPal.red, 'stroke-width': 2, 'stroke-dasharray': '5 3', opacity: '0.88',
         transform: 'rotate(-135 ' + cx + ' ' + cy + ')', 'pointer-events': 'none'
       });
       S.fx.appendChild(ptrRay);
@@ -644,11 +644,11 @@
       if (!hScrub) {
         needle = svgEl('line', {
           x1: cx, y1: cy, x2: cx, y2: (cy - r * 0.78).toFixed(1),
-          stroke: '#F0C674', 'stroke-width': 3, 'stroke-linecap': 'round',
+          stroke: SKPal.sandBright, 'stroke-width': 3, 'stroke-linecap': 'round',
           transform: 'rotate(-135 ' + cx + ' ' + cy + ')'
         });
         S.fills.appendChild(needle);
-        S.fills.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 4.5, fill: '#DDE3EC', stroke: '#0D141D', 'stroke-width': 1.5 }));
+        S.fills.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 4.5, fill: SKPal.n100, stroke: SKPal.n850, 'stroke-width': 1.5 }));
       }
       st.fill = fill; st.stripe = stripe; st.needle = needle; st.ptrRay = ptrRay; st.outerRing = outerRing; st.scrubber = hScrub; st.cx = cx; st.cy = cy; st.arcSpan = arcSpan; st.circ = circ;
       st.v = 0; st.v0 = 0; st.h0 = 0;
@@ -697,15 +697,15 @@
         st.fill.setAttribute('stroke-dasharray', (st.arcSpan * st.v).toFixed(2) + ' ' + st.circ.toFixed(2));
         var val = st.v * 100;
         var inB = val >= st.lo && val <= st.hi;
-        st.fill.setAttribute('stroke', inB ? '#5ADCA0' : S.accent);
+        st.fill.setAttribute('stroke', inB ? SKPal.greenBright : S.accent);
         var ang = -135 + 270 * st.v;
         if (st.needle) {
           st.needle.setAttribute('transform', 'rotate(' + ang.toFixed(1) + ' ' + st.cx + ' ' + st.cy + ')');
-          st.needle.setAttribute('stroke', inB ? '#5ADCA0' : '#F0C674');
+          st.needle.setAttribute('stroke', inB ? SKPal.greenBright : SKPal.sandBright);
         }
         if (st.ptrRay) {
           st.ptrRay.setAttribute('transform', 'rotate(' + ang.toFixed(1) + ' ' + st.cx + ' ' + st.cy + ')');
-          st.ptrRay.setAttribute('stroke', inB ? '#5ADCA0' : '#FF4B3E');
+          st.ptrRay.setAttribute('stroke', inB ? SKPal.greenBright : SKPal.red);
         }
         if (st.scrubber) st.scrubber.set(st.v);
         st.node.classList.toggle('inband', inB);
@@ -737,7 +737,7 @@
       }
     }
     if (spec.wireDrag) {
-      var wireColors = spec.wireColors || ['#D93829', '#2E72D8', '#D9A726', '#2FA858'];
+      var wireColors = spec.wireColors || [SKPal.red, SKPal.n350, SKPal.sand, SKPal.green];
       list.forEach(function (p, i) {
         var st = S.spot(i, p, 'pdrag');
         var origCx = st.box.x + st.box.w / 2, origCy = st.box.y + st.box.h / 2;
@@ -752,10 +752,10 @@
         var cableBody = svgEl('path', { fill: 'none', stroke: wColor, 'stroke-width': 12, 'stroke-linecap': 'round' });
         var cableHi = svgEl('path', { fill: 'none', stroke: 'rgba(255,255,255,0.34)', 'stroke-width': 3, 'stroke-linecap': 'round' });
         var plugG = svgEl('g', {});
-        plugG.appendChild(svgEl('rect', { x: -16, y: -11, width: 22, height: 22, rx: 3, fill: '#1B222C', stroke: '#4A5568', 'stroke-width': 1.5 }));
-        plugG.appendChild(svgEl('rect', { x: 6, y: -7, width: 14, height: 4.5, rx: 1, fill: '#CBD5E1' }));
-        plugG.appendChild(svgEl('rect', { x: 6, y: 2.5, width: 14, height: 4.5, rx: 1, fill: '#CBD5E1' }));
-        var startBoot = svgEl('circle', { cx: startX, cy: startY, r: 8, fill: '#1B222C', stroke: wColor, 'stroke-width': 2.5 });
+        plugG.appendChild(svgEl('rect', { x: -16, y: -11, width: 22, height: 22, rx: 3, fill: SKPal.n750, stroke: SKPal.n450, 'stroke-width': 1.5 }));
+        plugG.appendChild(svgEl('rect', { x: 6, y: -7, width: 14, height: 4.5, rx: 1, fill: SKPal.n150 }));
+        plugG.appendChild(svgEl('rect', { x: 6, y: 2.5, width: 14, height: 4.5, rx: 1, fill: SKPal.n150 }));
+        var startBoot = svgEl('circle', { cx: startX, cy: startY, r: 8, fill: SKPal.n750, stroke: wColor, 'stroke-width': 2.5 });
         cableG.appendChild(cableShadow);
         cableG.appendChild(cableBody);
         cableG.appendChild(cableHi);
@@ -811,7 +811,7 @@
             drawCable(to[0] - 8, to[1]);
             plugG.setAttribute('transform', 'translate(' + (to[0] - 8).toFixed(1) + ' ' + to[1].toFixed(1) + ') rotate(0)');
             targetGlow.setAttribute('opacity', '0');
-            var spark = svgEl('circle', { cx: to[0], cy: to[1], r: 22, fill: '#F0C674', opacity: '0.85', 'class': 'spot-pop', 'pointer-events': 'none' });
+            var spark = svgEl('circle', { cx: to[0], cy: to[1], r: 22, fill: SKPal.sandBright, opacity: '0.85', 'class': 'spot-pop', 'pointer-events': 'none' });
             S.fx.appendChild(spark);
             S.mark(st, '已接通 ' + (S.done + 1) + ' / ' + S.need);
           } else {
@@ -891,12 +891,12 @@
       S.defs.appendChild(flt);
       var dmask = svgEl('mask', { id: dcid, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: S.img.w, height: S.img.h });
       dmask.appendChild(isRound
-        ? svgEl('circle', { cx: origCx, cy: origCy, r: Math.min(st.box.w, st.box.h) * 0.47, fill: '#fff', filter: 'url(#' + fId + ')' })
-        : svgEl('rect', { x: st.box.x + 2, y: st.box.y + 2, width: st.box.w - 4, height: st.box.h - 4, rx: 12, fill: '#fff', filter: 'url(#' + fId + ')' }));
+        ? svgEl('circle', { cx: origCx, cy: origCy, r: Math.min(st.box.w, st.box.h) * 0.47, fill: SKPal.n000, filter: 'url(#' + fId + ')' })
+        : svgEl('rect', { x: st.box.x + 2, y: st.box.y + 2, width: st.box.w - 4, height: st.box.h - 4, rx: 12, fill: SKPal.n000, filter: 'url(#' + fId + ')' }));
       S.defs.appendChild(dmask);
       var originShade = isRound
-        ? svgEl('circle', { cx: origCx, cy: origCy, r: Math.min(st.box.w, st.box.h) * 0.48, fill: '#070B10', opacity: '0', 'pointer-events': 'none' })
-        : svgEl('rect', { x: st.box.x + 2, y: st.box.y + 2, width: st.box.w - 4, height: st.box.h - 4, rx: 12, fill: '#070B10', opacity: '0', 'pointer-events': 'none' });
+        ? svgEl('circle', { cx: origCx, cy: origCy, r: Math.min(st.box.w, st.box.h) * 0.48, fill: SKPal.n1000, opacity: '0', 'pointer-events': 'none' })
+        : svgEl('rect', { x: st.box.x + 2, y: st.box.y + 2, width: st.box.w - 4, height: st.box.h - 4, rx: 12, fill: SKPal.n1000, opacity: '0', 'pointer-events': 'none' });
       S.moved.appendChild(originShade);
       var dragWrap = svgEl('g', { opacity: '0', 'pointer-events': 'none' });
       var dragClip = svgEl('g', { mask: 'url(#' + dcid + ')' });
@@ -920,9 +920,9 @@
         dragWrap.setAttribute('transform', 'translate(' + idx.toFixed(1) + ' ' + idy.toFixed(1) + ')');
         var near = isNearTarget(cur);
         tg.classList.toggle('snap', near);
-        tRing.setAttribute('stroke', near ? '#F0C674' : S.accent);
+        tRing.setAttribute('stroke', near ? SKPal.sandBright : S.accent);
         tRing.setAttribute('stroke-width', near ? '3.4' : '2.6');
-        dragRim.setAttribute('stroke', near ? '#F0C674' : S.accent);
+        dragRim.setAttribute('stroke', near ? SKPal.sandBright : S.accent);
       }
       function onUp(ev) {
         if (!grab || (pid != null && ev.pointerId !== pid)) return;
@@ -950,21 +950,21 @@
           var clampL = svgEl('path', {
             d: 'M' + (bx + 18) + ',' + (by + 4) + ' L' + (bx + 2) + ',' + (by + 4) +
                ' L' + (bx + 2) + ',' + (by + bayH - 4) + ' L' + (bx + 18) + ',' + (by + bayH - 4),
-            fill: 'none', stroke: '#5ADCA0', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: '0', 'pointer-events': 'none'
+            fill: 'none', stroke: SKPal.greenBright, 'stroke-width': 4, 'stroke-linecap': 'round', opacity: '0', 'pointer-events': 'none'
           });
           var clampR = svgEl('path', {
             d: 'M' + (bx + bayW - 18) + ',' + (by + 4) + ' L' + (bx + bayW - 2) + ',' + (by + 4) +
                ' L' + (bx + bayW - 2) + ',' + (by + bayH - 4) + ' L' + (bx + bayW - 18) + ',' + (by + bayH - 4),
-            fill: 'none', stroke: '#5ADCA0', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: '0', 'pointer-events': 'none'
+            fill: 'none', stroke: SKPal.greenBright, 'stroke-width': 4, 'stroke-linecap': 'round', opacity: '0', 'pointer-events': 'none'
           });
           S.moved.appendChild(clampL);
           S.moved.appendChild(clampR);
           var flash = svgEl('rect', {
             x: bx, y: by, width: bayW, height: bayH, rx: 12,
-            fill: '#5ADCA0', opacity: '0', 'pointer-events': 'none'
+            fill: SKPal.greenBright, opacity: '0', 'pointer-events': 'none'
           });
           S.moved.appendChild(flash);
-          dragRim.setAttribute('stroke', spec.lockClick ? '#F0C674' : '#5ADCA0');
+          dragRim.setAttribute('stroke', spec.lockClick ? SKPal.sandBright : SKPal.greenBright);
           dragRim.setAttribute('stroke-width', '2.2');
           function finishLock() {
             clampL.setAttribute('opacity', '1');
@@ -1047,7 +1047,7 @@
       var st = S.spot(i, p, 'pscan-tag');
       st.node.style.pointerEvents = 'none';
       var b = st.box;
-      var brk = makeBrackets(b.x, b.y, b.w, b.h, '#FF6B5E', 18, 2.4);
+      var brk = makeBrackets(b.x, b.y, b.w, b.h, SKPal.red, 18, 2.4);
       S.rings.appendChild(brk);
       st.brackets = brk;
       var prog = S.el('div', 'pscan-prog');
@@ -1106,7 +1106,7 @@
         if (st.done) return;
         var hit = barY >= st.box.y - 14 && barY <= st.box.y + st.box.h + 14;
         st.node.classList.toggle('scanning', hit);
-        if (st.brackets) st.brackets.setAttribute('stroke', hit ? '#9DF4FF' : '#FF6B5E');
+        if (st.brackets) st.brackets.setAttribute('stroke', hit ? SKPal.n100 : SKPal.red);
         if (hit) {
           st.v = Math.min(1, st.v + dt / scanDur);
           st.progEl.style.width = (st.v * 100).toFixed(1) + '%';
@@ -1165,15 +1165,15 @@
         ' M' + (rx - 10).toFixed(1) + ',' + targetTop.toFixed(1) + ' L' + rx.toFixed(1) + ',' + targetTop.toFixed(1) +
         ' L' + rx.toFixed(1) + ',' + (targetTop + targetH).toFixed(1) + ' L' + (rx - 10).toFixed(1) + ',' + (targetTop + targetH).toFixed(1);
       var tickBracket = svgEl('path', {
-        d: tickPath, fill: 'none', stroke: '#F0C674', 'stroke-width': 2.2, 'stroke-linecap': 'square', opacity: '0.9'
+        d: tickPath, fill: 'none', stroke: SKPal.sandBright, 'stroke-width': 2.2, 'stroke-linecap': 'square', opacity: '0.9'
       });
       var triL = svgEl('polygon', {
         points: (lx - 7).toFixed(1) + ',' + (targetMid - 5).toFixed(1) + ' ' + (lx - 7).toFixed(1) + ',' + (targetMid + 5).toFixed(1) + ' ' + (lx + 1).toFixed(1) + ',' + targetMid.toFixed(1),
-        fill: '#F0C674', opacity: '0.92'
+        fill: SKPal.sandBright, opacity: '0.92'
       });
       var triR = svgEl('polygon', {
         points: (rx + 7).toFixed(1) + ',' + (targetMid - 5).toFixed(1) + ' ' + (rx + 7).toFixed(1) + ',' + (targetMid + 5).toFixed(1) + ' ' + (rx - 1).toFixed(1) + ',' + targetMid.toFixed(1),
-        fill: '#F0C674', opacity: '0.92'
+        fill: SKPal.sandBright, opacity: '0.92'
       });
       bandTicks.appendChild(tickBracket);
       bandTicks.appendChild(triL);
@@ -1187,13 +1187,13 @@
       var dirArrow = svgEl('path', {
         d: 'M' + (midX - 11).toFixed(1) + ',' + (arrY - 6 * arrSign).toFixed(1) + ' L' + midX.toFixed(1) + ',' + (arrY + 5 * arrSign).toFixed(1) + ' L' + (midX + 11).toFixed(1) + ',' + (arrY - 6 * arrSign).toFixed(1) +
            ' M' + (midX - 11).toFixed(1) + ',' + (arrY + 6 * arrSign).toFixed(1) + ' L' + midX.toFixed(1) + ',' + (arrY + 17 * arrSign).toFixed(1) + ' L' + (midX + 11).toFixed(1) + ',' + (arrY + 6 * arrSign).toFixed(1),
-        fill: 'none', stroke: '#F0C674', 'stroke-width': 2.4, 'stroke-linecap': 'square', opacity: '0.78', 'pointer-events': 'none'
+        fill: 'none', stroke: SKPal.sandBright, 'stroke-width': 2.4, 'stroke-linecap': 'square', opacity: '0.78', 'pointer-events': 'none'
       });
       S.fx.appendChild(dirArrow);
 
       var dwellFill = svgEl('rect', {
         x: targetX, y: targetTop + targetH - 3, width: 0, height: 3,
-        rx: 1, fill: '#D4A959', 'pointer-events': 'none'
+        rx: 1, fill: SKPal.sand, 'pointer-events': 'none'
       });
       S.fills.appendChild(dwellFill);
 
@@ -1211,11 +1211,11 @@
       S.fx.appendChild(cursorLine);
       var cursorEdgeL = svgEl('line', {
         x1: (lx - 4).toFixed(1), y1: travelBot + hh * 0.5, x2: (lx + 6).toFixed(1), y2: travelBot + hh * 0.5,
-        stroke: '#FF6B5E', 'stroke-width': 2.6, 'stroke-linecap': 'square', 'pointer-events': 'none'
+        stroke: SKPal.red, 'stroke-width': 2.6, 'stroke-linecap': 'square', 'pointer-events': 'none'
       });
       var cursorEdgeR = svgEl('line', {
         x1: (rx - 6).toFixed(1), y1: travelBot + hh * 0.5, x2: (rx + 4).toFixed(1), y2: travelBot + hh * 0.5,
-        stroke: '#FF6B5E', 'stroke-width': 2.6, 'stroke-linecap': 'square', 'pointer-events': 'none'
+        stroke: SKPal.red, 'stroke-width': 2.6, 'stroke-linecap': 'square', 'pointer-events': 'none'
       });
       S.fx.appendChild(cursorEdgeL);
       S.fx.appendChild(cursorEdgeR);
@@ -1223,8 +1223,8 @@
       var bubDot = null;
       if (bubble) {
         var bCx = b.x + b.w / 2, bCy = b.y - 110;
-        S.fills.appendChild(svgEl('line', { x1: bCx, y1: bCy - 18, x2: bCx, y2: bCy + 18, stroke: '#5ADCA0', 'stroke-width': 2, opacity: '0.8' }));
-        bubDot = svgEl('ellipse', { cx: bCx, cy: bCy, rx: 16, ry: 9, fill: '#9EFFC8', stroke: '#0A2418', 'stroke-width': 2 });
+        S.fills.appendChild(svgEl('line', { x1: bCx, y1: bCy - 18, x2: bCx, y2: bCy + 18, stroke: SKPal.greenBright, 'stroke-width': 2, opacity: '0.8' }));
+        bubDot = svgEl('ellipse', { cx: bCx, cy: bCy, rx: 16, ry: 9, fill: SKPal.greenBright, stroke: SKPal.green950, 'stroke-width': 2 });
         S.fx.appendChild(bubDot);
       }
 
@@ -1260,23 +1260,23 @@
           }
         }
         var inT = isInTarget();
-        var tickCol = (st.done || inT) ? '#7FB896' : '#F0C674';
+        var tickCol = (st.done || inT) ? SKPal.greenBright : SKPal.sandBright;
         tickBracket.setAttribute('stroke', tickCol);
         triL.setAttribute('fill', tickCol);
         triR.setAttribute('fill', tickCol);
-        cursorEdgeL.setAttribute('stroke', (st.done || inT) ? '#7FB896' : '#FF6B5E');
-        cursorEdgeR.setAttribute('stroke', (st.done || inT) ? '#7FB896' : '#FF6B5E');
+        cursorEdgeL.setAttribute('stroke', (st.done || inT) ? SKPal.greenBright : SKPal.red);
+        cursorEdgeR.setAttribute('stroke', (st.done || inT) ? SKPal.greenBright : SKPal.red);
         if (bubDot) {
           var offX = (t - 0.5) * 110;
           var ok = Math.abs(t - 0.5) <= 0.1;
           bubDot.setAttribute('transform', 'translate(' + offX.toFixed(1) + ' 0)');
-          bubDot.setAttribute('fill', ok ? '#5ADCA0' : '#F0C674');
-          cursorLine.setAttribute('stroke', ok ? '#5ADCA0' : S.accent);
+          bubDot.setAttribute('fill', ok ? SKPal.greenBright : SKPal.sandBright);
+          cursorLine.setAttribute('stroke', ok ? SKPal.greenBright : S.accent);
         } else if (band) {
-          cursorLine.setAttribute('stroke', inT ? '#7FB896' : S.accent);
+          cursorLine.setAttribute('stroke', inT ? SKPal.greenBright : S.accent);
         } else {
           var donePos = dir === 'down' ? t <= 0.18 : t >= 0.82;
-          cursorLine.setAttribute('stroke', donePos ? '#7FB896' : S.accent);
+          cursorLine.setAttribute('stroke', donePos ? SKPal.greenBright : S.accent);
         }
         if (dwellNeed > 0) {
           var frac = st.done ? 1 : Math.min(1, dwellAcc / dwellNeed);
@@ -1305,7 +1305,7 @@
         t = bubble ? 0.5 : tGoal;
         dwellAcc = dwellNeed;
         if (useSeq) nextOrd++;
-        cursorLine.setAttribute('stroke', '#7FB896');
+        cursorLine.setAttribute('stroke', SKPal.greenBright);
         if (dirArrow && dirArrow.parentNode) dirArrow.parentNode.removeChild(dirArrow);
         if (bandTicks && bandTicks.parentNode) bandTicks.parentNode.removeChild(bandTicks);
         if (cursorEdgeL && cursorEdgeL.parentNode) cursorEdgeL.parentNode.removeChild(cursorEdgeL);
@@ -1316,7 +1316,7 @@
             var ax = b.x + b.w * (0.28 + a * 0.22);
             S.fx.appendChild(svgEl('line', {
               x1: ax, y1: b.y + b.h * 0.85, x2: ax, y2: b.y + b.h * 0.12,
-              stroke: '#5ADCA0', 'stroke-width': 2.6, 'class': 'vent-air'
+              stroke: SKPal.greenBright, 'stroke-width': 2.6, 'class': 'vent-air'
             }));
           }
         }
@@ -1472,7 +1472,7 @@
         var span = (tb[1] - tb[0]) / 360 * circ;
         var off = -(tb[0] / 360 * circ);
         S.fills.appendChild(svgEl('circle', {
-          cx: cx, cy: cy, r: r, fill: 'none', stroke: '#5ADCA0', 'stroke-width': 7, opacity: '0.78',
+          cx: cx, cy: cy, r: r, fill: 'none', stroke: SKPal.greenBright, 'stroke-width': 7, opacity: '0.78',
           'stroke-dasharray': span.toFixed(1) + ' ' + circ.toFixed(1),
           'stroke-dashoffset': off.toFixed(1),
           transform: 'rotate(-90 ' + cx + ' ' + cy + ')'
@@ -1483,7 +1483,7 @@
           S.fills.appendChild(svgEl('line', {
             x1: (cx + Math.cos(radB) * (r * 0.58)).toFixed(1), y1: (cy + Math.sin(radB) * (r * 0.58)).toFixed(1),
             x2: (cx + Math.cos(radB) * (r + 11)).toFixed(1), y2: (cy + Math.sin(radB) * (r + 11)).toFixed(1),
-            stroke: '#5ADCA0', 'stroke-width': 1.8, 'stroke-dasharray': '4 3', opacity: '0.92', 'pointer-events': 'none'
+            stroke: SKPal.greenBright, 'stroke-width': 1.8, 'stroke-dasharray': '4 3', opacity: '0.92', 'pointer-events': 'none'
           }));
         });
       }
@@ -1496,10 +1496,10 @@
       /* 指针虚线引导射线：随手轮同步旋转，进入目标虚线边界变翠绿 */
       var ptrRay = svgEl('line', {
         x1: cx, y1: cy, x2: cx, y2: (cy - r - 6).toFixed(1),
-        stroke: '#FF4B3E', 'stroke-width': 2, 'stroke-dasharray': '5 3', opacity: '0.88', 'pointer-events': 'none'
+        stroke: SKPal.red, 'stroke-width': 2, 'stroke-dasharray': '5 3', opacity: '0.88', 'pointer-events': 'none'
       });
       S.fx.appendChild(ptrRay);
-      var dot = svgEl('circle', { cx: cx, cy: (cy - r).toFixed(1), r: 6, fill: S.accent, stroke: '#081018', 'stroke-width': 1.8 });
+      var dot = svgEl('circle', { cx: cx, cy: (cy - r).toFixed(1), r: 6, fill: S.accent, stroke: SKPal.n900, 'stroke-width': 1.8 });
       S.fills.appendChild(dot);
       var staticOverlay = null;
       if (spec.staticNoise) {
@@ -1522,11 +1522,11 @@
         var gWrap = svgEl('g', { 'pointer-events': 'none' });
         gaugeNeedle = svgEl('line', {
           x1: gx, y1: gy + gr * 0.16, x2: gx, y2: gy - gr * 0.82,
-          stroke: '#F0C674', 'stroke-width': Math.max(3, gr * 0.055).toFixed(1), 'stroke-linecap': 'round',
+          stroke: SKPal.sandBright, 'stroke-width': Math.max(3, gr * 0.055).toFixed(1), 'stroke-linecap': 'round',
           transform: 'rotate(-110 ' + gx + ' ' + gy + ')'
         });
         gWrap.appendChild(gaugeNeedle);
-        gWrap.appendChild(svgEl('circle', { cx: gx, cy: gy, r: Math.max(5, gr * 0.095).toFixed(1), fill: '#1A232E', stroke: '#DDE3EC', 'stroke-width': 1.8 }));
+        gWrap.appendChild(svgEl('circle', { cx: gx, cy: gy, r: Math.max(5, gr * 0.095).toFixed(1), fill: SKPal.n750, stroke: SKPal.n100, 'stroke-width': 1.8 }));
         S.fx.appendChild(gWrap);
       }
       var degEl = S.el('div', 'pturn-deg', '↻ 0°');
@@ -1541,7 +1541,7 @@
         bflt.appendChild(svgEl('feGaussianBlur', { stdDeviation: '2.2' }));
         S.defs.appendChild(bflt);
         var bmsk = svgEl('mask', { id: bmid, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: S.img.w, height: S.img.h });
-        bmsk.appendChild(svgEl('circle', { cx: cx, cy: cy, r: Math.min(st.box.w, st.box.h) * 0.30, fill: '#fff', filter: 'url(#' + bfid + ')' }));
+        bmsk.appendChild(svgEl('circle', { cx: cx, cy: cy, r: Math.min(st.box.w, st.box.h) * 0.30, fill: SKPal.n000, filter: 'url(#' + bfid + ')' }));
         S.defs.appendChild(bmsk);
         var bwrap = svgEl('g', { mask: 'url(#' + bmid + ')', 'pointer-events': 'none' });
         boltRotor = svgEl('image', { href: S.image, x: 0, y: 0, width: S.img.w, height: S.img.h });
@@ -1558,12 +1558,12 @@
         var frac = tb ? (curDeg / 350) : Math.min(1, acc / targetDeg);
         var ok = inBand();
         if (!tb) arc.setAttribute('stroke-dasharray', (circ * frac).toFixed(1) + ' ' + circ.toFixed(1));
-        arc.setAttribute('stroke', ok ? '#5ADCA0' : S.accent);
+        arc.setAttribute('stroke', ok ? SKPal.greenBright : S.accent);
         var rot = tb ? curDeg : acc;
         dot.setAttribute('transform', 'rotate(' + rot.toFixed(1) + ' ' + cx + ' ' + cy + ')');
-        dot.setAttribute('fill', ok ? '#5ADCA0' : S.accent);
+        dot.setAttribute('fill', ok ? SKPal.greenBright : S.accent);
         ptrRay.setAttribute('transform', 'rotate(' + rot.toFixed(1) + ' ' + cx + ' ' + cy + ')');
-        ptrRay.setAttribute('stroke', (st.done || ok) ? '#5ADCA0' : '#FF4B3E');
+        ptrRay.setAttribute('stroke', (st.done || ok) ? SKPal.greenBright : SKPal.red);
         degEl.textContent = st.done ? '' : (tb ? (ok ? '松手锁定' : Math.round(curDeg) + '°') : Math.round(acc) + '°');
         if (st.done) {
           degEl.style.display = 'none';
@@ -1579,7 +1579,7 @@
           var diff = curDeg - midBand;
           var needleAng = Math.max(-125, Math.min(125, diff * 0.72));
           gaugeNeedle.setAttribute('transform', 'rotate(' + needleAng.toFixed(1) + ' ' + p.gauge.cx + ' ' + p.gauge.cy + ')');
-          gaugeNeedle.setAttribute('stroke', ok ? '#5ADCA0' : '#F0C674');
+          gaugeNeedle.setAttribute('stroke', ok ? SKPal.greenBright : SKPal.sandBright);
         }
         if (turnScrubber) {
           /* 连续有符号角度映射：绝不跨 0° 跳变到尾帧，过冲时继续自然推进 */
@@ -1684,15 +1684,15 @@
         'class': 'spot-stain', opacity: '0.92', filter: 'url(#' + blurId + ')',
         transform: 'rotate(' + sv.rot + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')'
       });
-      sg.appendChild(svgEl('ellipse', { cx: cx, cy: cy, rx: rx, ry: ry, fill: '#3B2614', opacity: '0.88' }));
-      sg.appendChild(svgEl('ellipse', { cx: cx - rx * 0.26, cy: cy + ry * 0.18, rx: rx * 0.64, ry: ry * 0.54, fill: '#221409', opacity: '0.82' }));
-      sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.24, cy: cy - ry * 0.16, rx: rx * 0.50, ry: ry * 0.44, fill: '#6B4926', opacity: '0.68' }));
-      sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.12, cy: cy + ry * 0.28, rx: rx * 0.34, ry: ry * 0.26, fill: '#4A2F16', opacity: '0.72' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx, cy: cy, rx: rx, ry: ry, fill: SKPal.sand900, opacity: '0.88' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx - rx * 0.26, cy: cy + ry * 0.18, rx: rx * 0.64, ry: ry * 0.54, fill: SKPal.sand950, opacity: '0.82' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.24, cy: cy - ry * 0.16, rx: rx * 0.50, ry: ry * 0.44, fill: SKPal.sandDeep, opacity: '0.68' }));
+      sg.appendChild(svgEl('ellipse', { cx: cx + rx * 0.12, cy: cy + ry * 0.28, rx: rx * 0.34, ry: ry * 0.26, fill: SKPal.sand900, opacity: '0.72' }));
       S.fills.appendChild(sg);
 
       /* 未擦净餐盘的工业定位括弧 + 底部清洁进度细条（一眼识别剩余脏污与擦净度） */
       var pad = 8;
-      var brk = makeBrackets(b.x + pad, b.y + pad, b.w - pad * 2, b.h - pad * 2, '#FF6B5E', 18, 2.4);
+      var brk = makeBrackets(b.x + pad, b.y + pad, b.w - pad * 2, b.h - pad * 2, SKPal.red, 18, 2.4);
       S.rings.appendChild(brk);
       var barW = Math.max(44, b.w * 0.54);
       var barX = b.x + (b.w - barW) / 2;
@@ -1703,7 +1703,7 @@
       });
       var barFill = svgEl('rect', {
         x: barX, y: barY, width: 0, height: 4,
-        fill: '#F0C674', 'pointer-events': 'none'
+        fill: SKPal.sandBright, 'pointer-events': 'none'
       });
       S.fx.appendChild(barBg);
       S.fx.appendChild(barFill);
@@ -1728,13 +1728,13 @@
       '</pattern>' +
       '</defs>' +
       '<path d="M12 18 L50 11 L56 46 L16 54 Z" fill="rgba(4,8,14,0.48)" transform="translate(2,4)"/>' +
-      '<path d="M10 16 L49 9 L55 44 L15 52 Z" fill="#EAE2CE" stroke="#2B333E" stroke-width="2.2" stroke-linejoin="miter"/>' +
+      '<path d="M10 16 L49 9 L55 44 L15 52 Z" fill=SKPal.sandBright stroke=SKPal.n650 stroke-width="2.2" stroke-linejoin="miter"/>' +
       '<path d="M10 16 L49 9 L55 44 L15 52 Z" fill="url(#ptRagWeave_' + clipSeq + ')"/>' +
-      '<path d="M12 18 L47 12 L48 17 L13 23 Z" fill="#D4A959" opacity="0.92"/>' +
-      '<path d="M16 47 L52 40 L53 43 L17 50 Z" fill="#D4A959" opacity="0.85"/>' +
-      '<path d="M18 26 Q32 23 46 25" fill="none" stroke="#B7AC93" stroke-width="1.8"/>' +
-      '<path d="M19 36 Q34 39 48 34" fill="none" stroke="#C5BAA2" stroke-width="1.6"/>' +
-      '<path d="M39 10 L49 9 L51 20 L42 18 Z" fill="#CFC5AE" stroke="#2B333E" stroke-width="1.4"/>' +
+      '<path d="M12 18 L47 12 L48 17 L13 23 Z" fill=SKPal.sand opacity="0.92"/>' +
+      '<path d="M16 47 L52 40 L53 43 L17 50 Z" fill=SKPal.sand opacity="0.85"/>' +
+      '<path d="M18 26 Q32 23 46 25" fill="none" stroke=SKPal.sand stroke-width="1.8"/>' +
+      '<path d="M19 36 Q34 39 48 34" fill="none" stroke=SKPal.sandBright stroke-width="1.6"/>' +
+      '<path d="M39 10 L49 9 L51 20 L42 18 Z" fill=SKPal.sandBright stroke=SKPal.n650 stroke-width="1.4"/>' +
       '</svg>';
     scrubLayer.appendChild(cloth);
     S.layer.appendChild(scrubLayer);
@@ -1801,7 +1801,7 @@
         if (st.done) return;
         var b = st.box;
         var hit = cur.x >= b.x - 24 && cur.x <= b.x + b.w + 24 && cur.y >= b.y - 24 && cur.y <= b.y + b.h + 24;
-        if (st.brackets) st.brackets.setAttribute('stroke', hit ? '#F0C674' : '#FF6B5E');
+        if (st.brackets) st.brackets.setAttribute('stroke', hit ? SKPal.sandBright : SKPal.red);
         if (hit) {
           st.dirt = Math.max(0, st.dirt - dist / 210);
           st.stainEl.setAttribute('opacity', (st.dirt * 0.92).toFixed(2));
@@ -1809,7 +1809,7 @@
           if ((++bubTick) % 2 === 0) {
             var bub = svgEl('circle', {
               cx: cur.x + (Math.random() - 0.5) * 24, cy: cur.y + (Math.random() - 0.5) * 22,
-              r: 3.5 + Math.random() * 5.5, fill: 'rgba(205,248,255,0.72)', stroke: '#FFFFFF', 'stroke-width': 1.2,
+              r: 3.5 + Math.random() * 5.5, fill: 'rgba(205,248,255,0.72)', stroke: SKPal.n000, 'stroke-width': 1.2,
               'class': 'scrub-bubble'
             });
             S.fx.appendChild(bub);
@@ -1830,7 +1830,7 @@
       rubbing = false; lastPt = null; clothTilt = -8;
       cloth.classList.remove('rubbing');
       stains.forEach(function (st) {
-        if (!st.done && st.brackets) st.brackets.setAttribute('stroke', '#FF6B5E');
+        if (!st.done && st.brackets) st.brackets.setAttribute('stroke', SKPal.red);
       });
       renderCloth();
     };

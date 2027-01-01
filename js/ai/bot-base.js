@@ -155,8 +155,9 @@
       rifleInterval: rf.fireInterval != null ? rf.fireInterval : 0.125,
       pistolInterval: pi.fireInterval != null ? pi.fireInterval : 0.34,
       pistolCloseDist: 5.5,
-      ammoCost: sh.ammoCost != null ? sh.ammoCost : 50,
-      throwCost: sh.throwCost != null ? sh.throwCost : 50,
+      ammoCost: sh.magPackCost != null ? sh.magPackCost : (sh.ammoCost != null ? sh.ammoCost : 100),
+      throwCost: sh.supplyCost != null ? sh.supplyCost : (sh.throwCost != null ? sh.throwCost : 100),
+      armorCost: sh.armorCost != null ? sh.armorCost : 100,
       lowAmmoThreshold: sh.lowAmmoThreshold != null ? sh.lowAmmoThreshold : 30
     };
   }
@@ -238,7 +239,7 @@
     return want;
   }
 
-  /* AI 积分自动消费决策（节流 0.7~1.0s，玩家与 AI 公平共用 50 积分汇率） */
+  /* AI 积分自动消费决策（节流 0.7~1.0s，玩家与 AI 公平共用三件套 100 积分汇率） */
   /* ---------------- 母体 AI 统一帧入口与模式子体适配器注册表 ----------------
      架构：母体 SKBotBase 负责所有非经典模式 AI 的公共帧前置（冷却推进 + 积分购买 + 难度感知 + 开火原语），
      各模式作为子体只注册一个 think(ctx, a, dt) 钩子承接特化决策（走位/角色/下包/管道/生化等）。
@@ -285,10 +286,9 @@
 
   /* AI 积分自动购买（统一挂 game.js AI 帧入口，内部 0.7~1.0s 节流）：
      · 严格遵从商城开放开关 isShopEnabled(G)（护送模式与经典推理未开放商城时一律不买）；
-     · 价格/数量/得分倍率全部复用 SKWeaponEcon.buyAmmo / buyThrowable，与玩家完全同规则；
-     · 子弹：步枪总余弹 < lowAmmoThreshold（默认 30）且积分够即补弹；
-     · 投掷物：仅在 AI 具备 _throwBag 投掷消费链路的模式（热点 control / 爆破 demolition）
-       按目标类型余量判断补购，总持有 < 2 颗防囤雷浪费积分。 */
+     · V4.8 三件套：econ.buyAmmo（两个弹匣 100）/ buySupplies（伤害+战术道具各 +1，100）/ buyArmor（护甲板 +15，最多 2 层，100），
+       与玩家同价同规则；选品由 SKAiTactics.chooseShopAction 按缺弹 / 缺道具 / 护甲层数 / 职责 / 敌方火圈加权，
+       不再固定顺序买弹；保护期（复活未开火）还会按当前态势即时换包（同人类 B 键切包规则）。 */
   function tickWeaponEconAI(ctx, a, dt, opts) {
     var G = ctx && ctx.G;
     opts = opts || {};
@@ -371,43 +371,59 @@
       return null;
     }
 
+    /* 保护期内（复活未开火）按当前态势即时换包：与人类按 B 切包同规则（initAgent 重刷弹药，保留积分/护甲） */
+    var tactMod = global.SKAiTactics;
+    if (tactMod && typeof tactMod.maybeSwapBag === 'function') {
+      try { if (tactMod.maybeSwapBag(G, a)) return { action: 'swapbag', res: { ok: true } }; } catch (e) {}
+    }
+
     var cfg = weaponEconCfg();
     var ecRead = (global.SKWeaponEcon && typeof econ.getConfig === 'function') ? (econ.getConfig() || {}) : {};
     var rifleResMax = (ecRead.rifle && ecRead.rifle.reserveMax) || 80;
 
-    /* 模式子体可选特化：adapter.econPolicy 只返回消费阈值偏好（备弹目标 / 补弹线 / 背包上限 / 选品函数），
-       实际扣费与发货仍唯一走下方 econ.buyAmmo / econ.buyThrowable（同价同源，不在模式里重复造购买轮子）。 */
+    /* 模式子体可选特化：adapter.econPolicy 只返回消费阈值偏好（备弹目标 / 补弹线 / 道具上限 / 护甲目标），
+       实际选品由 SKAiTactics.chooseShopAction 加权，扣费与发货仍唯一走 econ.buyAmmo / buySupplies / buyArmor。 */
     var policy = null;
     var modeId = G && (G.extMode || (G.bioMode ? 'bio' : (G.brawlMode ? 'brawl' : null)));
     var adapter = (modeId && typeof getModeAdapter === 'function') ? getModeAdapter(modeId) : null;
     if (adapter && typeof adapter.econPolicy === 'function') {
-      try { policy = adapter.econPolicy(ctx, a, { reserveMax: rifleResMax, ammoCost: cfg.ammoCost, throwCost: cfg.throwCost }) || null; } catch (e) { policy = null; }
+      try { policy = adapter.econPolicy(ctx, a, { reserveMax: rifleResMax, ammoCost: cfg.ammoCost, throwCost: cfg.throwCost, armorCost: cfg.armorCost }) || null; } catch (e) { policy = null; }
     }
 
     var credits = a._credits | 0;
-    if (credits < Math.min(cfg.ammoCost, cfg.throwCost)) return null;
+    var minCost = Math.min(cfg.ammoCost, cfg.throwCost, cfg.armorCost);
+    if (credits < minCost) return null;
 
-    var totalRifle = (a._rifleMag | 0) + (a._rifleReserve | 0);
-    var lowAmmoTh = (policy && policy.lowAmmoThreshold != null) ? policy.lowAmmoThreshold : cfg.lowAmmoThreshold;
-    var reserveTarget = (policy && policy.reserveTarget != null) ? policy.reserveTarget : Math.floor(rifleResMax / 2);
-    if (reserveTarget > rifleResMax) reserveTarget = rifleResMax;
-    if (reserveTarget < 0) reserveTarget = 0;
-    var reserveLow = (a._rifleReserve | 0) < reserveTarget;
-    if ((totalRifle < lowAmmoTh || reserveLow) && credits >= cfg.ammoCost && typeof econ.buyAmmo === 'function') {
-      var resAmmo = econ.buyAmmo(G, a);
-      if (resAmmo && resAmmo.ok) return { action: 'ammo', res: resAmmo };
-    }
-    var canUseBagNades = !!(G && (G.extMode === 'control' || G.extMode === 'demolition'));
-    if (canUseBagNades) {
-      var bagTarget = (policy && policy.bagTarget != null) ? Math.max(0, policy.bagTarget | 0) : 2;
-      var tType = (policy && typeof policy.throwableType === 'function' ? policy.throwableType(ctx, a) : null) || pickEconThrowableType(G, a);
-      var bag = a._throwBag || {};
-      var bagTotal = (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0);
-      var typeLeft = bag[tType] | 0;
-      if (typeLeft <= 0 && bagTotal < bagTarget && credits >= cfg.throwCost && typeof econ.buyThrowable === 'function') {
-        var resThrow = econ.buyThrowable(G, a, tType);
-        if (resThrow && resThrow.ok) return { action: 'throwable', type: tType, res: resThrow };
+    var tryAction = function (act) {
+      if (!act) return null;
+      if (act === 'ammo') {
+        if (typeof econ.buyAmmo !== 'function') return null;
+        var rA = econ.buyAmmo(G, a);
+        return (rA && rA.ok) ? { action: 'ammo', res: rA } : null;
       }
+      if (act === 'supplies') {
+        if (typeof econ.buySupplies !== 'function') return null;
+        var rS = econ.buySupplies(G, a);
+        return (rS && rS.ok) ? { action: 'supplies', res: rS } : null;
+      }
+      if (act === 'armor') {
+        if (typeof econ.buyArmor !== 'function') return null;
+        var rR = econ.buyArmor(G, a);
+        return (rR && rR.ok) ? { action: 'armor', res: rR } : null;
+      }
+      return null;
+    };
+
+    var pickAct = (tactMod && typeof tactMod.chooseShopAction === 'function')
+      ? tactMod.chooseShopAction(G, a, policy) : null;
+    var out = tryAction(pickAct);
+    if (out) return out;
+    /* 选中项临时不可买（如刚好满了/并发消耗）→ 顺延尝试其余两件，避免整拍空过 */
+    var fallbackOrder = ['ammo', 'supplies', 'armor'];
+    for (var fi = 0; fi < fallbackOrder.length; fi++) {
+      if (fallbackOrder[fi] === pickAct) continue;
+      out = tryAction(fallbackOrder[fi]);
+      if (out) return out;
     }
     return null;
   }

@@ -1841,6 +1841,7 @@
       vipHp: 3000,               /* V4.3.1（仅 Map 2 护送）：博士连续血由 4000 下调至 3000 */
       vipKnifeDmg: 50,
       vipBulletDmg: 50,          /* 伏击手子弹对博士伤害（50 枪倒，与旧完全等比） */
+      vipLmgDamageTakenMul: 0.75, /* V4.9：博士对轻机枪（lmg）子弹减伤 25%（最终伤害 ×0.75，四舍五入） */
       bulletDmg: 50,             /* 护卫/伏击枪伤 50（2 枪倒） */
       knifeDmg: 50,              /* 伏击近战刀伤 50（2 刀倒） */
       vipSpeedMul: 0.625,        /* V4.3.1（仅 Map 2 护送）：基础 4.0 米/秒 × 0.625 = 2.5 米/秒 */
@@ -2490,12 +2491,12 @@
         unlockCost: 0,
       },
       smg: {
-        id: 'smg', name: '冲锋枪', shortName: '冲锋枪', role: '0–6m 房区跑打',
-        magMax: 30, reserveStart: 30, reserveMax: 120, ammoPackGain: 30,
+        id: 'smg', name: '冲锋枪', shortName: '冲锋枪', role: '0–7m 房区跑打',
+        magMax: 25, reserveStart: 25, reserveMax: 120, ammoPackGain: 25,
         fireRate: 12, fireInterval: 0.083, dmg: 17, pelletCount: 1,
-        reloadSec: 1.35, bulletSpeed: 38, halfDmgDist: 3.0, maxDist: 15.0, minDmgRatio: 0.412,
-        /* V4.4+ 修订：收紧至 3/6m 两段（17/14/7），3–5m 步枪原生 TTK 0.50s 反超冲锋枪 0.58s，6m+ 步枪全面压制 */
-        falloffBands: [{ upTo: 3, ratio: 1.0 }, { upTo: 6, ratio: 0.824 }, { upTo: 15, ratio: 0.412 }],
+        reloadSec: 1.35, bulletSpeed: 38, halfDmgDist: 3.5, maxDist: 15.0, minDmgRatio: 7/17,
+        /* V4.9 削弱：优势距离 4m→3.5m、第二段 8m→7m、弹匣 30→25——0–3.5m 17 伤 / 3.5–7m 14 伤 / 7–15m 7 伤（maxDist 15m 不变，玩家/AI 同源） */
+        falloffBands: [{ upTo: 3.5, ratio: 1.0 }, { upTo: 7, ratio: 14/17 }, { upTo: 15, ratio: 7/17 }],
         spreadRad: 0.032, defaultScatter: 0.010, maxScatter: 0.068, scatterGrow: 0.012, scatterRecover: 0.18, moveScatterAdd: 0.008,
         adsSpreadMul: 0.65, adsMoveMul: 0.88, moveSpeedDelta: 0.6, fireMoveSlow: 0.08, fireSlowHoldSec: 0.18,
         unlockCost: 200,
@@ -2531,9 +2532,9 @@
         unlockCost: 400,
       },
     },
-    /* 副武器：沙鹰现役；左轮为搁置备忘（status:'reserved'，不进入可选池，待平衡确认后改 'active' 即可启用） */
+    /* 副武器：沙鹰 / 左轮均为现役（V4.7 左轮全数值解锁：可选、可装配、可出战、可靶场实弹，数值真源即下方 revolver 段） */
     secondaryOrder: ['pistol', 'revolver'],
-    activeSecondaries: ['pistol'],
+    activeSecondaries: ['pistol', 'revolver'],
     secondaries: {
       pistol: {
         id: 'pistol', name: '沙鹰', shortName: '沙鹰', status: 'active',
@@ -2543,7 +2544,7 @@
         adsSpreadMul: 0.50, adsMoveMul: 0.78, moveSpeedDelta: 0, fireMoveSlow: 0.10, fireSlowHoldSec: 0.22,
       },
       revolver: {
-        id: 'revolver', name: '左轮', shortName: '左轮', status: 'reserved',
+        id: 'revolver', name: '左轮', shortName: '左轮', status: 'active', role: '12–20m 高伤单发',
         magMax: 5, reserveMax: 0, ammoPackGain: 5, fireInterval: 0.80, reloadSec: 2.0, dmg: 55, pelletCount: 1,
         bulletSpeed: 40, halfDmgDist: 12.0, maxDist: 20.0, minDmgRatio: 0.818,
         falloffBands: [{ upTo: 12, ratio: 1.0 }, { upTo: 20, ratio: 0.818 }],
@@ -2559,9 +2560,14 @@
     },
     shop: {
       scoreMul: 3,
-      ammoCost: 50,
-      ammoGain: 10,
-      throwCost: 50,
+      /* V4.8 积分商城三件套（统一 100 积分/件；玩家与 AI 同价同规则）：
+         Z 两个弹匣 / X 道具补齐（伤害+战术各 1）/ C 护甲板（+15 不可回复护盾，最多 2 层） */
+      magPackCost: 100,
+      magPackCount: 2,
+      supplyCost: 100,
+      armorCost: 100,
+      armorPerPlate: 15,
+      armorMaxPlates: 2,
       lowAmmoThreshold: 30, /* AI 购买决策触发线（仅决策时机，不改商城价格/数量真源） */
     },
     /* 生化模式专属经济与人类成长（2026-12-28 用户裁定；玩家与人类 AI 同规则）：
@@ -2587,7 +2593,7 @@
   /* ================= V4.4+ 背包制道具槽真源（《投掷物与战术道具设计规格》+《伤害道具与战术道具设计规格·背包制》） =================
      - 伤害道具槽 lethals（3 选 1）：手雷 grenade / 燃烧瓶 molotov / 绊雷 tripmine
      - 战术道具槽 tacticals（2 选 1）：烟雾弹 smoke / 凝墙 wall
-     - 局内常规商店仍按 throwCost 售卖「当前背包绑定的伤害道具(X)与战术道具(C)」，单槽上限 2；
+     - 局内常规商店（V4.8）三件套：Z 两个弹匣 100 / X 补齐伤害与战术道具各 1 件 100 / C 护甲板 +15 护盾 100（各槽上限 2）；
      - 三栏旧投掷物图标/逻辑保留在 THROWABLES 中作为数值真源，本表只新增字段与角色定位。 */
   const ITEM_SLOTS = {
     lethalsOrder: ['grenade', 'molotov', 'tripmine'],
@@ -2660,7 +2666,7 @@
     killBonus: 2,                 /* 每击杀额外功勋 */
     objBonus: 3,                  /* 每点占点/护送贡献额外功勋 */
     bonusCap: 60,                 /* 战绩挂钩部分上限，防单局刷爆 */
-    aiArsenal: false,             /* true：AI 按模式权重从同一配装池抽包（满配五主武器）；false：现役全步枪兼容态 */
+    aiArsenal: true,              /* V4.8：AI 按战术（模式/职责/射程/队伍搭配/战局态势）从同一配装池动态选枪，不再全员步枪 */
     aiWeights: {
       control:    { rifle: 35, smg: 30, shotgun: 20, lmg: 10, dmr: 5 },
       demolition: { rifle: 30, smg: 15, shotgun: 10, lmg: 15, dmr: 30 },
@@ -2669,8 +2675,8 @@
       escort:     { rifle: 35, smg: 25, shotgun: 15, lmg: 15, dmr: 10 },
       default:    { rifle: 40, smg: 25, shotgun: 15, lmg: 10, dmr: 10 },
     },
-    aiLethalPool: ['grenade', 'molotov', 'tripmine'],
-    aiTacticalPool: ['smoke', 'wall'],
+    aiLethalPool: ['grenade', 'molotov'],
+    aiTacticalPool: ['smoke'],
   };
 
   global.SKSanity = {

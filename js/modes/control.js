@@ -363,20 +363,23 @@
   }
 
   function getPlayerSavedThrowType() {
-    if (global.SKLoadoutChoice && (global.SKLoadoutChoice === 'grenade' || global.SKLoadoutChoice === 'molotov' || global.SKLoadoutChoice === 'smoke')) {
-      return global.SKLoadoutChoice;
+    /* V4.7：局内外真源唯一——直接读取当前出战背包的伤害/战术道具，不再使用旧 SKLoadoutChoice */
+    if (global.SKLoadout && typeof global.SKLoadout.getActiveBag === 'function') {
+      var _bag = global.SKLoadout.getActiveBag() || {};
+      if (_bag.lethal === 'grenade' || _bag.lethal === 'molotov' || _bag.lethal === 'smoke') return _bag.lethal;
+      if (_bag.tactical === 'smoke') return _bag.tactical;
     }
-    try {
-      var saved = global.localStorage && global.localStorage.getItem('sk_ctrl_throw');
-      if (saved === 'grenade' || saved === 'molotov' || saved === 'smoke') return saved;
-    } catch (_) {}
     return 'grenade';
   }
 
   function setPlayerThrowType(ctx, a, nextType) {
     if (nextType !== 'grenade' && nextType !== 'molotov' && nextType !== 'smoke') return false;
-    global.SKLoadoutChoice = nextType;
-    try { if (global.localStorage) global.localStorage.setItem('sk_ctrl_throw', nextType); } catch (_) {}
+    /* V4.7：写回 SKLoadout 当前出战背包对应槽位（smoke → tactical，grenade/molotov → lethal），保证局内外同源 */
+    if (global.SKLoadout && typeof global.SKLoadout.setBagField === 'function') {
+      var _idx = (typeof global.SKLoadout.getActiveBagIndex === 'function') ? global.SKLoadout.getActiveBagIndex() : 0;
+      var _slot = (nextType === 'smoke') ? 'tactical' : 'lethal';
+      global.SKLoadout.setBagField(_idx, _slot, nextType);
+    }
     if (!a) return true;
     a._wantThrowType = nextType;
     var tc = getThrowCfg(nextType);
@@ -444,6 +447,7 @@
     agent._nadeCharge = null;
     agent._aiNadeCD = 3.0 + Math.random() * 4.0;
     agent._respawnT = 0;
+    agent._respawnNoFire = true; /* V4.7：刚复活未开火前属于保护期，可按 B 立即换包 */
     agent._bRegenT = 0;
     agent._lastHp = cfg.hpStart;
     agent._regenDelay = cfg.regenDelaySec;
@@ -462,13 +466,22 @@
     agent.rushT = 0;
     agent.pipeRushT = 0;
     if (global.SKWeaponEcon && typeof global.SKWeaponEcon.initAgent === 'function') {
-      global.SKWeaponEcon.initAgent(G, agent, { resetCredits: !!isInit });
-      agent._throwType = isPlayer ? (agent._wantThrowType || getPlayerSavedThrowType()) : agent._throwType;
-      agent._nadeAmmo = 1;
-      agent._ctrlNades = 1;
-      agent._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
-      agent._throwBag[agent._throwType || 'grenade'] = 1;
+      /* V4.7 复活换背包：开局初始化重置积分；阵亡复活强制重跑 initAgent(resetCredits:false) 保留本局积分并应用最新背包 */
+      if (isInit) global.SKWeaponEcon.initAgent(G, agent, { resetCredits: true });
+      else global.SKWeaponEcon.initAgent(G, agent, { resetCredits: false });
+      /* V4.8 补充：每次复活按当前背包各持 1 件伤害道具与战术道具（如 手雷 + 烟雾弹），不再只带单一种类 */
+      var _spawnThrow = isPlayer ? (agent._wantThrowType || getPlayerSavedThrowType()) : agent._throwType;
+      if (typeof global.SKWeaponEcon.initBagThrowables === 'function') {
+        global.SKWeaponEcon.initBagThrowables(G, agent, { throwType: _spawnThrow });
+      } else {
+        agent._throwType = _spawnThrow;
+        agent._nadeAmmo = 1;
+        agent._ctrlNades = 1;
+        agent._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
+        agent._throwBag[agent._throwType || 'grenade'] = 1;
+      }
     }
+    agent._aiSwappedLife = false; /* V4.8：每条命保护期仅允许 AI 即时换包一次（同人类 B 键规则） */
     /* 注意：_pipeCD 不在这里清零——管道冷却不随复活重置 */
   }
 
@@ -1795,6 +1808,16 @@
     if (a._ctrlSubRole && a._ctrlSubRole !== 'flank') a._ctrlSubRole = null;
     a._ctrlPushMode = null;
 
+    /* V4.8：与人类一致的背包投掷物切换——按实有道具有无与当前态势（灭火 / 争夺 / 职责）动态选型 */
+    if (global.SKAiTactics && a._throwBag) {
+      var _pt = SKAiTactics.pickThrowType(G, a, hot);
+      if (_pt && (a._throwBag[_pt] | 0) > 0) {
+        a._throwType = _pt;
+        a._ctrlNades = a._throwBag[_pt] | 0;
+      } else if (a._throwType && (a._throwBag[a._throwType] | 0) <= 0) {
+        a._ctrlNades = 0;
+      }
+    }
     /* 克制使用手雷：≥2 敌聚集或热点内残血敌人时投掷（每人每命 1 颗） */
     aiTryThrowGrenade(ctx, st, a, hot, dt);
 
@@ -2532,7 +2555,7 @@
     if (holds > 0) ex.push('控点' + holds);
     return {
       camp: a.alien ? '反叛军' : '建制军',
-      campCol: a.alien ? '#E0574F' : '#5AA9FF',
+      campCol: a.alien ? SKPal.red : SKPal.n250,
       extra: ex.join(' · ')
     };
   }
@@ -2545,16 +2568,16 @@
   /* ---------------- 叠加层 ---------------- */
 
   function ctrlColor(ctrl) {
-    if (ctrl === 'human') return '#5AA9FF';
-    if (ctrl === 'alien') return '#E0574F';
-    if (ctrl === 'contested') return '#F0C674';
-    return '#8FA6C0';
+    if (ctrl === 'human') return SKPal.n250;
+    if (ctrl === 'alien') return SKPal.red;
+    if (ctrl === 'contested') return SKPal.sandBright;
+    return SKPal.n250;
   }
 
   function ctrlFill(ctrl) {
     if (ctrl === 'human') return 'rgba(90,169,255,.14)';
     if (ctrl === 'alien') return 'rgba(224,87,79,.14)';
-    if (ctrl === 'contested') return 'rgba(240,198,116,.13)';
+    if (ctrl === 'contested') return 'rgba(237,187,99,.13)';
     return 'rgba(143,166,192,.07)';
   }
 
@@ -2573,7 +2596,7 @@
       c.strokeStyle = 'rgba(6,10,16,.6)';
       c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke();
       if (k > 0.005) {
-        c.strokeStyle = '#FFE8B0';
+        c.strokeStyle = SKPal.sandBright;
         c.lineWidth = 3.2;
         c.lineCap = 'round';
         c.beginPath(); c.arc(x, y, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); c.stroke();
@@ -2629,7 +2652,7 @@
         c.strokeStyle = 'rgba(8,12,18,.88)';
         var ntag = '下一热点 · ' + (nx.name || nx.id) + ' · ' + Math.ceil(st.hotT) + 's';
         c.strokeText(ntag, ntx, nty);
-        c.fillStyle = '#9FB0C4';
+        c.fillStyle = SKPal.n250;
         c.fillText(ntag, ntx, nty);
         c.restore();
       }
@@ -2646,7 +2669,7 @@
       c.fill();
       c.lineWidth = 2.4;
       c.strokeStyle = ctrl === 'contested'
-        ? 'rgba(240,198,116,' + (0.55 + 0.4 * Math.sin(T * 8)).toFixed(2) + ')'
+        ? 'rgba(237,187,99,' + (0.55 + 0.4 * Math.sin(T * 8)).toFixed(2) + ')'
         : col;
       c.stroke();
       /* CoD 式边界标记点：每条边的顶点画小圆点，强调这是"区域边界"而不是圆形光圈 */
@@ -2674,7 +2697,7 @@
       c.lineWidth = 3;
       c.strokeStyle = 'rgba(8,12,18,.88)';
       c.strokeText(tag, lx, ly);
-      c.fillStyle = ctrl === 'contested' ? '#F0C674' : col;
+      c.fillStyle = ctrl === 'contested' ? SKPal.sandBright : col;
       c.fillText(tag, lx, ly);
       c.restore();
     }
@@ -2921,7 +2944,7 @@
     var left = (a._throwBag && a._throwBag[tType] != null) ? (a._throwBag[tType] | 0) : (a._ctrlNades | 0);
     if (left <= 0) {
       if (ctx.G && !ctx.G.spectMode && a === ctx.G.me && ctx.toast) {
-        ctx.toast((tc.name || '投掷物') + '已耗尽（可按 X / C 花 50 积分兑换）');
+        ctx.toast((tc.name || '投掷物') + '已耗尽（按 X 花 100 积分补齐伤害与战术道具各 1 件）');
       }
       return false;
     }
@@ -3097,6 +3120,17 @@
     var knockMul = (opts && opts.knockMul != null) ? opts.knockMul : 1;
     var coverBlocked = !!(opts && opts.coverBlocked);
     var hpMax = Math.max(1, Math.round(tg._extHpMax || getCfg(ctx).hpMax || 100));
+    /* V4.8 护甲板：先扣不可回复的额外护盾，溢出伤害才结算本体血量 */
+    if (global.SKWeaponEcon && typeof SKWeaponEcon.absorbArmor === 'function' && (tg._armorHp | 0) > 0) {
+      var _armHit = SKWeaponEcon.absorbArmor(tg, dmg);
+      if (_armHit && _armHit.absorbed > 0) {
+        dmg = _armHit.remain;
+        var _armAng = Math.atan2(tg.y - gy, tg.x - gx);
+        if (ctx.triggerHitFeedback) ctx.triggerHitFeedback(tg, _armAng, { shield: true, text: '护甲 -' + _armHit.absorbed, knockDist: 0, knockDur: 0, muteSnd: true });
+        if (!G.spectMode && tg === G.me && ctx.toast) ctx.toast('护甲板吸收 -' + _armHit.absorbed + '（剩余护甲 ' + (tg._armorHp | 0) + '）');
+        if (dmg <= 0) return;
+      }
+    }
     var dRes = (global.SKSanity && global.SKSanity.hpDamage)
       ? global.SKSanity.hpDamage(tg._extHp == null ? hpMax : tg._extHp, dmg, hpMax)
       : { hp: Math.max(0, Math.round((tg._extHp == null ? hpMax : tg._extHp) - dmg)), dealt: Math.round(dmg), dead: false };
@@ -3147,13 +3181,13 @@
       if (ctx.triggerHitFeedback) {
         if (cause === 'molotov') {
           var moloAllyHit = _isAllyFire(G, owner && owner.alien);
-          ctx.triggerHitFeedback(tg, hitAng, { dmg: dRes.dealt, knockDist: 0, knockDur: 0, muteSnd: true, color: moloAllyHit ? '#38BDF8' : '#FB923C' });
+          ctx.triggerHitFeedback(tg, hitAng, { dmg: dRes.dealt, knockDist: 0, knockDur: 0, muteSnd: true, color: moloAllyHit ? SKPal.n300 : SKPal.sandDim });
         } else {
           ctx.triggerHitFeedback(tg, hitAng, { dmg: dRes.dealt, knockDist: 0.48 * knockMul, knockDur: 0.20 });
         }
       }
       if (!G.spectMode && owner === G.me && ctx.pushCombatFeedback && (cause === 'grenade' || (cause === 'molotov' && dPts > 0))) {
-        ctx.pushCombatFeedback('hit', (label || '手雷') + (cause === 'molotov' ? '灼烧 ' : (coverBlocked ? '冲击波 ' : '命中 ')) + tg.name + (cause === 'grenade' ? (' -' + dRes.dealt) : '') + (dPts > 0 ? ('（+' + dPts + ' 分）') : ''), cause === 'molotov' ? '#38BDF8' : (dRes.dealt >= 50 ? '#FB923C' : '#FACC15'));
+        ctx.pushCombatFeedback('hit', (label || '手雷') + (cause === 'molotov' ? '灼烧 ' : (coverBlocked ? '冲击波 ' : '命中 ')) + tg.name + (cause === 'grenade' ? (' -' + dRes.dealt) : '') + (dPts > 0 ? ('（+' + dPts + ' 分）') : ''), cause === 'molotov' ? SKPal.n300 : (dRes.dealt >= 50 ? SKPal.sandDim : SKPal.sandBright));
       } else if (!G.spectMode && tg === G.me && ctx.toast && cause === 'grenade') {
         ctx.toast((coverBlocked ? '掩体抵挡 70% 爆炸伤害 -' : '被手雷炸中 -') + dRes.dealt + '！剩余生命 ' + tg._extHp + '/' + hpMax);
       }
@@ -3531,8 +3565,8 @@
         if (spA <= 0.04) continue;
         c.globalAlpha = spA;
         c.fillStyle = isAllyFire
-          ? (spk % 3 === 0 ? '#BAE6FD' : (spk % 3 === 1 ? '#38BDF8' : '#0EA5E9'))
-          : (spk % 2 === 0 ? '#FACC15' : '#FB923C');
+          ? (spk % 3 === 0 ? SKPal.n150 : (spk % 3 === 1 ? SKPal.n300 : SKPal.n350))
+          : (spk % 2 === 0 ? SKPal.sandBright : SKPal.sandDim);
         c.beginPath();
         c.arc(spX, spY, 1.4 + (1 - spLife) * 1.6, 0, Math.PI * 2);
         c.fill();
@@ -3701,7 +3735,7 @@
           c.lineWidth = 1.6;
           c.beginPath(); c.arc(txp0, typ0, NADE_INNER_R * S, 0, Math.PI * 2); c.fill(); c.stroke();
           if (isFuse) {
-            c.strokeStyle = '#5AA9FF';
+            c.strokeStyle = SKPal.n250;
             c.lineWidth = 2.2;
             c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S * fRatio, 0, Math.PI * 2); c.stroke();
           }
@@ -3718,10 +3752,10 @@
           c.lineWidth = 1.6;
           c.beginPath(); c.arc(txp0, typ0, NADE_INNER_R * S, 0, Math.PI * 2); c.fill(); c.stroke();
           if (isFuse) {
-            c.strokeStyle = '#FDE047';
+            c.strokeStyle = SKPal.sand;
             c.lineWidth = 2.4;
             c.beginPath(); c.arc(txp0, typ0, NADE_RADIUS * S * fRatio, 0, Math.PI * 2); c.stroke();
-            c.fillStyle = '#FF4D4F';
+            c.fillStyle = SKPal.red;
             c.font = '800 13px system-ui';
             c.textAlign = 'center';
             c.textBaseline = 'middle';
@@ -3776,26 +3810,26 @@
         var spSize = isFuse ? 30 : 34;
         c.drawImage(img, -spSize / 2, -spSize / 2, spSize, spSize);
       } else if (g.tType === 'molotov') {
-        c.fillStyle = isAllyFire ? '#0EA5E9' : '#FB923C';
-        c.strokeStyle = isAllyFire ? '#BAE6FD' : '#FACC15';
+        c.fillStyle = isAllyFire ? SKPal.n350 : SKPal.sandDim;
+        c.strokeStyle = isAllyFire ? SKPal.n150 : SKPal.sandBright;
         c.lineWidth = 2.0;
         c.beginPath(); c.arc(0, 0, 8.0, 0, Math.PI * 2); c.fill(); c.stroke();
       } else if (g.tType === 'smoke') {
-        c.fillStyle = '#CBD5E1';
-        c.strokeStyle = '#64748B';
+        c.fillStyle = SKPal.n150;
+        c.strokeStyle = SKPal.n350;
         c.lineWidth = 2.0;
         c.beginPath(); c.arc(0, 0, 8.0, 0, Math.PI * 2); c.fill(); c.stroke();
       } else {
-        c.fillStyle = '#4ADE80';
-        c.strokeStyle = '#FACC15';
+        c.fillStyle = SKPal.green;
+        c.strokeStyle = SKPal.sandBright;
         c.lineWidth = 2.0;
         c.beginPath(); c.arc(0, 0, 8.5, 0, Math.PI * 2); c.fill(); c.stroke();
       }
       if (Math.sin((T || 0) * (isFuse ? 40 : 28)) > 0) {
         if (g.tType === 'molotov') {
-          c.fillStyle = isAllyFire ? (isFuse ? '#BAE6FD' : '#38BDF8') : (isFuse ? '#FACC15' : '#FB923C');
+          c.fillStyle = isAllyFire ? (isFuse ? SKPal.n150 : SKPal.n300) : (isFuse ? SKPal.sandBright : SKPal.sandDim);
         } else {
-          c.fillStyle = isFuse ? '#FEF08A' : '#FF4D4F';
+          c.fillStyle = isFuse ? SKPal.sandBright : SKPal.red;
         }
         c.beginPath(); c.arc(0, -3, isFuse ? 2.8 : 2.2, 0, Math.PI * 2); c.fill();
       }
@@ -3846,20 +3880,20 @@
         var it = 1 - tt;
         var dxp = it * it * mx + 2 * it * tt * cpx + tt * tt * ex;
         var dyp = it * it * my + 2 * it * tt * cpy + tt * tt * ey;
-        c.fillStyle = isMoloCharge ? '#BAE6FD' : '#FEF08A';
+        c.fillStyle = isMoloCharge ? SKPal.n150 : SKPal.sandBright;
         c.beginPath(); c.arc(dxp, dyp, 2.5, 0, Math.PI * 2); c.fill();
       }
       var previewDist = Math.hypot(tx - me.x, ty - me.y).toFixed(1) + 'm';
       c.font = '700 11px system-ui';
       c.textAlign = 'center';
-      c.fillStyle = '#0A0E16';
+      c.fillStyle = SKPal.n950;
       c.fillText(previewDist, ex + 1, ey - 10);
-      c.fillStyle = isMoloCharge ? '#BAE6FD' : '#FEF08A';
+      c.fillStyle = isMoloCharge ? SKPal.n150 : SKPal.sandBright;
       c.fillText(previewDist, ex, ey - 11);
       var bw = 42, bh = 5;
       c.fillStyle = 'rgba(0,0,0,.65)';
       c.fillRect(mx - bw / 2, my + 24, bw, bh);
-      c.fillStyle = isMoloCharge ? (ratio > 0.75 ? '#38BDF8' : '#0EA5E9') : (ratio > 0.75 ? '#FF6B61' : '#FACC15');
+      c.fillStyle = isMoloCharge ? (ratio > 0.75 ? SKPal.n300 : SKPal.n350) : (ratio > 0.75 ? SKPal.red : SKPal.sandBright);
       c.fillRect(mx - bw / 2, my + 24, bw * ratio, bh);
       c.restore();
     }
@@ -3887,7 +3921,7 @@
 
     c.save();
     c.fillStyle = 'rgba(17,21,28,.92)';
-    c.strokeStyle = 'rgba(184,139,74,.45)';
+    c.strokeStyle = 'rgba(143,134,118,.45)';
     c.lineWidth = 1.2;
     c.beginPath();
     c.rect(x0, y0, w, h);
@@ -3898,13 +3932,13 @@
     c.font = '700 12.5px system-ui';
     c.textBaseline = 'middle';
     c.textAlign = 'left';
-    c.fillStyle = '#5AA9FF';
+    c.fillStyle = SKPal.n250;
     c.fillText('建制军 ' + humS, x0 + 12, y0 + 14);
     c.textAlign = 'right';
-    c.fillStyle = '#E0574F';
+    c.fillStyle = SKPal.red;
     c.fillText(aliS + ' 反叛军', x0 + w - 12, y0 + 14);
     c.textAlign = 'center';
-    c.fillStyle = '#DDE3EC';
+    c.fillStyle = SKPal.n100;
     c.font = '600 11.5px system-ui';
     var tShown = st.timeLeft <= 0 ? 0 : Math.ceil(st.timeLeft || 0);
     c.fillText('热点 ' + ((st.hotIdx | 0) + 1) + '/' + n + ' · ' + Math.max(0, Math.ceil(st.hotT || 0)) + 's · 全场 ' + tShown + 's', x0 + w / 2, y0 + 14);
@@ -3917,8 +3951,8 @@
     c.fillRect(bx, by, barW, 4);
     var hFill = Math.min(0.5, (st.humScore || 0) / winS * 0.5) * barW;
     var aFill = Math.min(0.5, (st.aliScore || 0) / winS * 0.5) * barW;
-    if (hFill > 0) { c.fillStyle = '#5AA9FF'; c.fillRect(bx, by, hFill, 4); }
-    if (aFill > 0) { c.fillStyle = '#E0574F'; c.fillRect(bx + barW - aFill, by, aFill, 4); }
+    if (hFill > 0) { c.fillStyle = SKPal.n250; c.fillRect(bx, by, hFill, 4); }
+    if (aFill > 0) { c.fillStyle = SKPal.red; c.fillRect(bx + barW - aFill, by, aFill, 4); }
 
     /* 4 个热点胶囊（轮转顺序）：当前高亮 / 下一个带箭头 / 其余暗 */
     var gap = 5;
@@ -3935,7 +3969,7 @@
       var pbg = isHot
         ? (p.controller === 'human' ? 'rgba(90,169,255,.20)'
           : (p.controller === 'alien' ? 'rgba(224,87,79,.20)'
-            : (p.controller === 'contested' ? 'rgba(240,198,116,.20)' : 'rgba(255,255,255,.06)')))
+            : (p.controller === 'contested' ? 'rgba(237,187,99,.20)' : 'rgba(255,255,255,.06)')))
         : (isNext ? 'rgba(143,166,192,.07)' : 'rgba(255,255,255,.03)');
       c.fillStyle = pbg;
       c.strokeStyle = pc;
@@ -3953,7 +3987,7 @@
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       while (label.length > 2 && c.measureText(label).width > pw - 6) label = label.slice(0, -1);
-      c.fillStyle = isHot ? pc : (isNext ? '#9FB0C4' : '#7E8FA3');
+      c.fillStyle = isHot ? pc : (isNext ? SKPal.n250 : SKPal.n300);
       c.fillText(label, px + pw / 2, py + ph / 2 + 0.5);
     }
 
@@ -3966,38 +4000,38 @@
       if (!siteTxt) return;
       c.font = '600 10px system-ui';
       c.textAlign = 'right';
-      c.fillStyle = '#9FB0C4';
+      c.fillStyle = SKPal.n250;
       c.fillText(siteTxt, x0 + w - 10, y0 + 66);
       c.textAlign = 'center';
       c.font = '600 10.5px system-ui';
     };
     if ((st.openT || 0) > 0) {
-      c.fillStyle = '#F0C674';
+      c.fillStyle = SKPal.sandBright;
       c.fillText('准备阶段 ' + Math.max(0, st.openT).toFixed(1) + 's · 双方原地待命', x0 + w / 2, y0 + 66);
       drawSiteRight();
     } else if (st.timeLeft <= 0) {
-      c.fillStyle = '#F0C674';
+      c.fillStyle = SKPal.sandBright;
       c.fillText('加时骤死 · 下一分获胜', x0 + w / 2, y0 + 66);
       drawSiteRight();
     } else if (st.hotT <= cfg.hotspotWarnSec) {
       var nxt = pts[(st.hotIdx + 1) % n];
       if (nxt) {
-        c.fillStyle = '#F0C674';
+        c.fillStyle = SKPal.sandBright;
         c.fillText('即将转移 → ' + (nxt.name || nxt.id) + '（' + Math.ceil(st.hotT) + 's）', x0 + w / 2, y0 + 66);
         drawSiteRight();
       }
     } else {
       var hN = hot.humN | 0, aN = hot.aliN | 0;
-      var stCol = '#9FB0C4';
+      var stCol = SKPal.n250;
       var stTxt = '◆ 热点无人占领 · 前往抢点';
       if (hot.contested) {
-        stCol = '#F0C674';
+        stCol = SKPal.sandBright;
         stTxt = '◆ 热点争夺中（建制军 ' + hN + ' : ' + aN + ' 反叛军）· 双方停分';
       } else if (hot.controller === 'human') {
-        stCol = '#5AA9FF';
+        stCol = SKPal.n250;
         stTxt = '◆ 建制军控点 +1/s（建制军 ' + hN + ' : 0 反叛军）';
       } else if (hot.controller === 'alien') {
-        stCol = '#E0574F';
+        stCol = SKPal.red;
         stTxt = '◆ 反叛军控点 +1/s（0 : ' + aN + ' 反叛军）';
       }
       if (!G.spectMode && G.me && G.me.alive && !G.me.downed) {
@@ -4015,7 +4049,7 @@
       var rx = cw / 2;
       var ry = ch - 96;   /* 位于唯一底栏 #tac-hud 上方，绝不叠压 */
       c.fillStyle = 'rgba(17,21,28,.92)';
-      c.strokeStyle = 'rgba(212,168,98,.65)';
+      c.strokeStyle = 'rgba(237,187,99,.65)';
       c.beginPath();
       c.rect(rx - 90, ry - 14, 180, 28);
       c.fill();
@@ -4023,7 +4057,7 @@
       c.font = '600 12px system-ui';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillStyle = '#F0C674';
+      c.fillStyle = SKPal.sandBright;
       c.fillText('复活倒计时 ' + Math.ceil(G.me._respawnT) + 's', rx, ry);
     }
 
@@ -4045,7 +4079,7 @@
           c.save();
           c.translate(ax, ay);
           c.rotate(ang);
-          c.fillStyle = '#F0C674';
+          c.fillStyle = SKPal.sandBright;
           c.beginPath();
           c.moveTo(13, 0); c.lineTo(-7, -8); c.lineTo(-3, 0); c.lineTo(-7, 8);
           c.closePath();
@@ -4060,7 +4094,7 @@
           c.lineWidth = 3;
           c.strokeStyle = 'rgba(8,12,18,.85)';
           c.strokeText(lab, _labX, ay + 18);
-          c.fillStyle = '#F0C674';
+          c.fillStyle = SKPal.sandBright;
           c.fillText(lab, _labX, ay + 18);
         }
       }
@@ -4098,7 +4132,7 @@
         var pulse = 0.55 + 0.35 * Math.sin((T || 0) * 6);
         c.fillStyle = p.controller === 'human' ? ('rgba(90,169,255,' + (0.24 + 0.16 * pulse).toFixed(2) + ')')
           : (p.controller === 'alien' ? ('rgba(224,87,79,' + (0.24 + 0.16 * pulse).toFixed(2) + ')')
-            : (p.controller === 'contested' ? ('rgba(240,198,116,' + (0.24 + 0.16 * pulse).toFixed(2) + ')')
+            : (p.controller === 'contested' ? ('rgba(237,187,99,' + (0.24 + 0.16 * pulse).toFixed(2) + ')')
               : 'rgba(220,228,240,.16)'));
         traceZone(c, p.poly, toMini);
         c.fill();
@@ -4108,7 +4142,7 @@
         var warn = st.hotT <= cfg.hotspotWarnSec;
         if (isNext && warn) c.setLineDash([3, 2]);
         traceZone(c, p.poly, toMini);
-        c.strokeStyle = (isNext && warn) ? 'rgba(240,198,116,.95)' : (isNext ? 'rgba(220,228,240,.8)' : 'rgba(220,228,240,.42)');
+        c.strokeStyle = (isNext && warn) ? 'rgba(237,187,99,.95)' : (isNext ? 'rgba(220,228,240,.8)' : 'rgba(220,228,240,.42)');
         c.lineWidth = isNext ? 1.3 : 0.9;
         c.stroke();
         c.setLineDash([]);

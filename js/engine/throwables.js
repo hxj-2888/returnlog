@@ -781,7 +781,7 @@
       }
       ctx.strokeStyle = isAllyVisual(bl, me, spectMode)
         ? ('rgba(111,227,242,' + ((1 - k) * 0.85).toFixed(2) + ')')
-        : ('rgba(212,168,98,' + ((1 - k) * 0.85).toFixed(2) + ')');
+        : ('rgba(237,187,99,' + ((1 - k) * 0.85).toFixed(2) + ')');
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(bx, by, rad, 0, Math.PI * 2);
@@ -807,9 +807,9 @@
 
       ctx.translate(px, py - arc);
       ctx.fillStyle = p.type === 'molotov'
-        ? (allyP ? '#38BDF8' : '#FB923C')
-        : (p.type === 'smoke' ? '#CBD5E1' : '#B89B6E');
-      ctx.strokeStyle = '#141C28';
+        ? (allyP ? SKPal.n300 : SKPal.sandDim)
+        : (p.type === 'smoke' ? SKPal.n150 : SKPal.sand);
+      ctx.strokeStyle = SKPal.n750;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(0, 0, Math.max(4, 0.22 * S), 0, Math.PI * 2);

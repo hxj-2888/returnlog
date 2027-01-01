@@ -41,7 +41,7 @@
   var ANCHOR = {
     human: {
       rooms: ['ecosys', 'engine', 'power', 'med', 'armory', 'cam', 'warehouse', 'transit', 'fun', 'airlock'],
-      what: 'point', acc: '#8FA6C0',
+      what: 'point', acc: SKPal.n250,
       note: '<h4>人类 · 你在这艘船上要做什么</h4>每人派发 <b>1 高难 + 3 普通</b>共 4 个任务点，' +
         '站桩维修（普通 5~8 秒 / 高难 9~12 秒 / 电路维修 13 秒）。' +
         '亮舱整间可见，暗舱只有 ' + HL_R + ' 米手电锥 + <b>' + HD_R + ' 米</b>近身视野。' +
@@ -55,7 +55,7 @@
       }).join(' / ');
       return {
         rooms: pipeRooms,
-        what: 'pipe', acc: '#E0574F',
+        what: 'pipe', acc: SKPal.red,
         note: '<h4>内鬼 · 猎杀与破坏</h4>入夜解锁 1 把刀（随后每 ' + KNIFE_CD + ' 秒回复 1 把，上限 1）、每夜一次破坏技，可以钻这 ' + M.pipes.length + ' 个管道口' +
           '（<b>' + pipeNames + '</b>，冷却 ' + PIPE_CD + ' 秒）瞬移。' +
           '__MATE_RULE__' +
@@ -63,14 +63,14 @@
       };
     })(),
     spect: {
-      rooms: ['bridge'], what: 'none', acc: '#9AA6B4',
+      rooms: ['bridge'], what: 'none', acc: SKPal.n250,
       note: '<h4>旁观者 · 第 16 人</h4>不占 15 席，全知无迷雾，9 米/秒的相机幽灵。' +
         '能看不能动：不发言、不投票、不做任何局内动作，只能快进讨论。'
     },
     design: {
       rooms: ['bridge', 'cam', 'ecosys', 'power', 'transit', 'fun', 'engine',
         'med', 'armory', 'warehouse', 'airlock'],
-      what: 'all', acc: '#E0B66E',
+      what: 'all', acc: SKPal.sand,
       note: '<h4>设计者 · 纯净视图</h4>给做地图和任务点的人用的静态沙盒：' +
         '<b>15 个席位不绘制</b>，画面只剩船体、掩体、门、管道口与 <b>26 个任务点</b>。' +
         '本人是幽灵，<b>直线穿墙</b>、全船无迷雾；夜钟不走、AI 不动、不开会、不结算。' +
@@ -83,17 +83,17 @@
   var MODE_ANCHOR = {
     expedition: {
       rooms: ['warehouse', 'armory', 'power', 'engine', 'ecosys', 'airlock', 'bridge'],
-      what: 'all', acc: '#F0C674',
+      what: 'all', acc: SKPal.sandBright,
       note: '<h4>探险模式 · 多幕飞船探索</h4>' +
         '单人深入失联飞船，按多幕舱段逐层推进：<b>暗舱搜刮物资 → 断电应急拉闸突围 → 高危舱段清剿 → 中央会议室首领终战</b>，每推进一幕可三选一装配<b>战术遗物</b>强化战力，最终由气闸撤离。'
     },
     brawl: {
-      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#E0574F',
+      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: SKPal.red,
       note: '<h4>人类守卫核心 · 硬核战术防御</h4>' +
         '<b>人类守卫小队</b>死守飞船中央核心，抵御<b>无限复活波次内鬼</b>的围攻；击倒内鬼可进化强化火力与回血，撑过倒计时或守住核心即胜。'
     },
     bio: {
-      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: '#D97724',
+      rooms: ['bridge', 'fun', 'med'], what: 'none', acc: SKPal.sandDim,
       note: '<h4>生化模式 · 感染失控</h4>' +
         '<b>上层舰岛</b>为改造体样本失控扩散，<b>下层战区</b>为前线改造体全面失控、多路封锁线告急。' +
         '开局 15 人全是人类，<b>10 秒后随机 3 人爆发为僵尸</b>；僵尸感染船员扩军，' +
@@ -102,21 +102,21 @@
     },
     extract: {
       rooms: ['warehouse', 'armory', 'engine', 'transit', 'airlock'],
-      what: 'point', acc: '#F0C674',
+      what: 'point', acc: SKPal.sandBright,
       note: '<h4>暗舱搜打撤 · 搜刮与撤离</h4>' +
         '<b>15 人各自为战</b>：高价值物资集中于<b>货仓 / 军火库 / 引擎室</b>，搜刮装包后护送至<b>交通站</b>撤离点，' +
         '守满倒计时即可携宝撤离。阵亡会掉落背包战利品，注意交火与声纹动向。'
     },
     escape: {
       rooms: ['power', 'cam', 'engine', 'transit'],
-      what: 'none', acc: '#A896FF',
+      what: 'none', acc: SKPal.n200,
       note: '<h4>黑夜逃生 · 极暗断电突围</h4>' +
         '全船锁定<b>迷雾断电</b>！幸存者需在<b>配电室 / 监控室 / 引擎室</b>拉响 2 座应急电闸解锁逃生门，' +
         '随后全速冲向<b>交通站</b>撤离；2 名<b>猎手</b>移速更快且持续追猎。'
     },
     control: {
       rooms: ['bridge', 'armory', 'med', 'fun', 'ecosys', 'warehouse', 'airlock'],
-      what: 'none', acc: '#5AA9FF',
+      what: 'none', acc: SKPal.n250,
       note: '<h4>热点争夺 · 下层战区（5v5 / 6v6 / 7v7 可选）</h4>' +
         '<b>建制军（守备与控点）vs 反叛军（突击与夺点）</b>纯枪战：下层战区已陷入建制军与反叛军的正面拉锯，外部威胁同时逼近。' +
         '开局从下层主控大厅 / 仓库 / 食堂 / 军械库 / 医疗间 / 引擎室等舱室抽取 4 个热点并排成固定路线，' +
@@ -125,35 +125,35 @@
     },
     escort: {
       rooms: ['bridge', 'warehouse', 'cam', 'transit', 'fun', 'armory', 'med', 'airlock', 'engine', 'ecosys', 'power'],
-      what: 'none', acc: '#D4A862',
+      what: 'none', acc: SKPal.sand,
       note: '<h4>护送 VIP · 全船环线护航与破盾截杀</h4>' +
         '<b>10 名护卫 + 3000 HP 博士（11 人）vs 4 名伏击手（4v11）</b>：博士自<b>中央会议室</b>出发，沿全 11 舱单圈环线经仓库→监控室→食堂→娱乐室→军械库→医疗间→气闸→引擎→生态舱→配电室后<b>返回中央会议室</b>（共 11 段航程）。' +
         '双方使用<b>主武器/副武器（右键开镜 ADS）</b>，无出刀、无积分商店、无尸体交互；伏击方自带手雷破阵与破盾，博士以 <b>ADS 主动防御</b>拦截近身手雷。位于博士光环内的护卫持续获得护航积分。'
     },
     boss: {
       rooms: ['bridge', 'warehouse', 'ecosys', 'fun', 'engine', 'med', 'armory', 'power', 'cam', 'transit', 'airlock'],
-      what: 'all', acc: '#E0574F',
+      what: 'all', acc: SKPal.red,
       note: '<h4>头目模式 · 全船样本怪围剿（原型）</h4>' +
         '15 名船员全部编入<b>围剿小队</b>：<b>中央会议室</b>驻守唯一 <b>大头目「虚空议长」</b>，' +
         '其余 9 个房间各驻守 1 只 <b>小头目</b>。躲避弹幕与近战、集火清除全部目标；阵亡可自动复活，超时未清完则失败。'
     },
     demolition: {
       rooms: ['ecosys', 'cam', 'warehouse', 'armory'],
-      what: 'point', acc: '#F59E0B',
+      what: 'point', acc: SKPal.sand,
       note: '<h4>爆破模式 · 下层战区硬核攻防（BO7 · 5v5 / 6v6 / 7v7 可选）</h4>' +
         '<b>建制军防守方（仓库）vs 反叛军进攻方（军械库）</b>单命回合制（先赢 4 回合胜，第 4 回合半场换边）：每回合 6 秒买枪准备期，进攻方携带 C4 突击依托掩体展开的 <b>A 点（生态舱）</b> 或 <b>B 点（监控室）</b> 安放并守满引爆；' +
         '防守方阻止下包、全歼进攻方或在引爆前拆除炸弹即胜该回合。'
     },
     trio: {
       rooms: ['bridge', 'armory', 'med', 'cam', 'warehouse', 'ecosys', 'power', 'transit', 'fun', 'engine', 'airlock'],
-      what: 'point', acc: '#8FA6C0',
+      what: 'point', acc: SKPal.n250,
       note: '<h4>经典局 · 上层舰岛社会推理</h4>' +
         '<b>上层舰岛</b>表面维持运转，但巨构遭到入侵，已混入<b>吸收了身体改造、潜伏在人群中的内鬼</b>。' +
         '本局 <b>3 名内鬼互相认脸</b>；人类阵营（含混入其中的外部来客）通过维修任务推进返航进度或搜证投票驱逐内鬼，内鬼通过隐蔽猎杀与破坏瓦解船员。'
     },
     classic: {
       rooms: ['bridge', 'armory', 'med', 'cam', 'warehouse', 'ecosys', 'power', 'transit', 'fun', 'engine', 'airlock'],
-      what: 'point', acc: '#8FA6C0',
+      what: 'point', acc: SKPal.n250,
       note: '<h4>盲鬼局 · 上层舰岛社会推理</h4>' +
         '<b>上层舰岛</b>的 15 人中潜伏着 <b>4 名互不相识的改造内鬼</b>——他们吸收了身体改造、藏在人群里，同类之间也只能靠亲眼所见辨认。全员猜疑链极限博弈，人类需维修推进度或搜证投票清出全部内鬼。'
     }
@@ -546,15 +546,13 @@
       if (row) row.style.display = 'none';
       return;
     }
+    /* V4.7：局外热点道具选择改为直接读写 SKLoadout 当前出战背包，与局内真源统一（不再使用 SKLoadoutChoice） */
     var cur = 'grenade';
-    try {
-      var saved = window.localStorage && window.localStorage.getItem('sk_ctrl_throw');
-      if (saved === 'grenade' || saved === 'molotov' || saved === 'smoke') cur = saved;
-    } catch (_) {}
-    if (window.SKLoadoutChoice === 'grenade' || window.SKLoadoutChoice === 'molotov' || window.SKLoadoutChoice === 'smoke') {
-      cur = window.SKLoadoutChoice;
+    if (window.SKLoadout && typeof window.SKLoadout.getActiveBag === 'function') {
+      var _bag = window.SKLoadout.getActiveBag() || {};
+      if (_bag.lethal === 'grenade' || _bag.lethal === 'molotov') cur = _bag.lethal;
+      else if (_bag.tactical === 'smoke') cur = 'smoke';
     }
-    window.SKLoadoutChoice = cur;
     if (!row) {
       row = document.createElement('div');
       row.id = 'home-ctrl-loadout';
@@ -567,8 +565,11 @@
         var b = ev.target && ev.target.closest ? ev.target.closest('[data-ctrl-pick]') : null;
         if (!b) return;
         var val = b.getAttribute('data-ctrl-pick');
-        window.SKLoadoutChoice = val;
-        try { if (window.localStorage) window.localStorage.setItem('sk_ctrl_throw', val); } catch (_) {}
+        if (window.SKLoadout && typeof window.SKLoadout.setBagField === 'function') {
+          var idx = (typeof window.SKLoadout.getActiveBagIndex === 'function') ? window.SKLoadout.getActiveBagIndex() : 0;
+          if (val === 'smoke') window.SKLoadout.setBagField(idx, 'tactical', 'smoke');
+          else window.SKLoadout.setBagField(idx, 'lethal', val);
+        }
         syncControlLoadoutUi('control');
       });
       host.appendChild(row);

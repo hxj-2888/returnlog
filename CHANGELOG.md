@@ -3,6 +3,94 @@
 > 版本口径：**返航录V4.7**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9 · 出征按钮文字修复 / 博士对机枪 25% 减伤 / 地图场景色调大幅回调] — 2027-01-01
+
+- **依据**：用户裁定 —— ① 选模式页「立即出击」方框文字消失，必要文字表述必须保留；② 护送模式中博士对机枪（LMG）有 25% 减伤；③ 地图整体色调被压得太灰暗、信息难辨，需大幅回调。
+- **本批改动**：
+  1. **出征按钮文字修复（`css/lobby.css`）**：V4.9 令牌迁移时 `#pick #lobby-pop-config .cfg-launch-btn` 规则内出现重复 `background-color`，后写的深色 `--n-850` 覆盖了实心沙底 `--cta-accent`，而文字色 `--cta-ink` 仍是深色导致「立 即 出 击」不可见。删除被覆盖的重复深色底，恢复实心 `--cta-accent` 底 + `--cta-ink` 反字（hover `--cta-accent-hi`），并清理 `.launch-cta`、`.cfg-launch-btn[disabled]` 等同类重复背景声明；无头实测按钮 `color rgb(20,22,26)` / `bg rgb(196,180,151)`、可见宽 635×56。
+  2. **博士对轻机枪减伤 25%**：`js/ai/sanity.js#MODES_EXT.escort` 新增 `vipLmgDamageTakenMul: 0.75`；`js/game.js#applyBrawlBulletHit` 在爆头倍率之后、护盾/护甲吸收之前，若 `tg._isVip && G.extMode==='escort' && bulletObj.weaponId==='lmg'` 则 `bDmg = max(1, round(bDmg*0.75))`；`js/ai/bot-alert.js#blindBurst` 盲射子弹补传 `weaponId: res.weaponId || 'rifle'`（避免盲射机枪丢失武器标识）。`tests/weapon-systems-check.cjs` 增断言（85 项）。
+  3. **地图场景色调大幅回调（`js/engine/palette.js` → `window.SKPal`）**：CSS 界面令牌（弱白炭黑）保持不动，仅 JS 画布/场景色板恢复鲜亮口径 —— 中性灰阶改为偏冷亮钢白（`n000 #FFFFFF … n100 #EEF3F8、n150 #DCE6F0、n250 #A9BACB、n300 #8FA3B6、n600 #354656、n900 #0E151B、n1000 #06080C`）；行动金 `sand #EDBB63 / sandBright #FFD98A`；警示红 `red #F0645A / redBright #FF9C93`；治疗绿 `green #52D08B / greenBright #8FF0BE`；护盾蓝 `armor #62B8EE`；透明助手 `sandA/redA/greenA/armorA/inkA` 同步。JS 中 118 处 `rgba(196,180,151,…)` 同步到 `rgba(237,187,99,…)`（15 个文件）。地图底图、角色标记/名条、血条、任务图标、特效、小地图、大厅船体图、小游戏强调色统一受益。
+  4. **派生/资源**：`tests/plate/panel-fix.plate.json` 随新 `SKPal` 重建；`index.html` 资源版本串统一 `20270102c`。
+- **读数变化**（2027-01-01）：无头实测护送模式（`SKV3._t` 固定博士与射手 0.9m 对射、攻击方无敌）：机枪对博士单发 **22→17**（`round(22×0.75)`，4 发 68 伤、5 发 85 伤），步枪单发 **20**、冲锋枪单发 **17**（未受减伤）；`npm run check:weapons` → **85 PASS / 0 FAIL**；`npm run ui:lint` → PASS 0 违规；`npm run smoke:modes` → 59 PASS / 0 FAIL；`node tests/ui-e2e-audit.cjs` → 84 通过 / 0 失败；`npm run plate:check` → 0 错误；回调后实测截图 `tests/screenshots/tokens-v49/04-control-vivid.png`、`05-trio-vivid.png`、`06-escort-vivid.png`、`07-cfg-launch-fixed.png`，`pageerror 0`。
+- **下一批立项依据**：① 若博士对机枪减伤需在结算/受击反馈中显式标注，可在命中飘字追加「机枪减伤」；② 小地图/场景中仍有部分写死的 rgba 蓝灰底色（如雷达房间底 `rgba(56,71,90,.90)`），可按需继续提亮；③ 界面 CSS 仍走低饱和弱白，如玩家觉得 UI 与场景反差过大，可只调 `--tex-steel-tint` 与强调色。
+
+## [返航录V4.9 · 人物放大 1.0 / 倒地同模型 / 界面灰暗度二次回调] — 2027-01-01
+
+- **依据**：用户裁定 —— ① 人物显得太小，视觉放大倍数定为 **1.0**（原 0.84）；② 被击倒时突然变成另一个人物模型；③ 前端界面整体灰暗度再做一定幅度回调。**持枪换贴图（机枪等按武器 1:1 裁切叠加）经用户看样张后判定不可接受，本轮搁置**（样张与参数脚本仅本地留存，未进游戏代码）。
+- **本批改动**：
+  1. **人物视觉放大 `AGENT_SPR = 1.00`（`js/view/render.js`）**：站立持枪 `rw = AGENT_SPR*VIEW.s`（0.84→1.00，可见身高约 0.93s→1.10s，+19%），`rh` 随比例；非持枪模型 `_w = 1.08*(AGENT_SPR/0.84)*VIEW.s` 同步；血条/名条 `topY` 系数、`getWeaponMuzzleWorld` 枪口 OFF、倒地标记圈与名牌距离同步乘 `AGENT_SPR_K=1.00/0.84`。碰撞半径 `SKGeo.AGENT_R=0.30m` 与相机米宽 `VIEW_TILES=21` 未动（平衡/寻路/视野不变）。
+  2. **倒地不再换模型（`js/view/render.js#drawAgents` 倒地分支）**：倒地/阵亡优先绘制站立同一张四向持枪表 `crewHoldSheetOf(G,a)`（按当前 `aim/dirAng` 选行 `crewHoldRowOf`），尺寸同站立 `AGENT_SPR*VIEW.s`、宽度/比例与四向帧一致；仅当该角色不是持枪模型（异形 / 生化异形 / 护送博士）或四向表未加载时才回退旧 `cr_` 行走图。修复“站着是深蓝迷彩持枪、倒地秒变另一套人物”的跳变。
+  3. **界面灰暗度二次回调（`css/tokens.css`，唯一色源）**：中性灰阶整档提亮（`--n-1000 #0E1217`、`--n-950 #151A20`、`--n-900 #1C2229`、`--n-850 #232A32`、`--n-800 #29313A`、`--n-750 #303841`、`--n-650 #414850`、`--n-300 #A9ACB0`、`--n-100 #F4F4F2` 等，约 +8~12 亮度）；遮罩组减淡（`--veil-soft 0.45`、`--veil-mid 0.66`、`--veil-strong 0.82`、`--panel-tint 0.76`、`--cfg-veil-soft 0.42`、`--cfg-veil-strong 0.78`、`--cfg-vignette-dark 0.84`）；`--tex-steel-tint #90969E → #A6AEB8`（钢板纹理合成色约 `rgb(38,41,42)`）；`index.html` `theme-color` 改 `#151A20`。画布色板 `js/engine/palette.js` 维持上轮鲜亮口径不动。
+- **读数变化**（2027-01-01）：`npm run ui:lint` PASS 0 违规；`npm run check:weapons` 85 PASS / 0 FAIL；`npm run test:ui` 84 通过 / 0 失败；`npm run smoke:modes` 59 PASS / 0 FAIL；`npm run plate:check` 0 错误；无头令牌抽检（1920×1080）→ 设置/反馈页满屏、主按钮 `rgb(196,180,151)` + 反字 `rgb(20,22,26)`、`pageerror []`；无头实测 `brawl` 模式强制一名人类野外倒地：倒地者与站立者同为深蓝持枪四向模型（本地验证截图），未再切换 `cr_` 行走图。
+- **遗留/下一批**：① 持枪贴图按武器替换已搁置（需更干净的独立四向素材才可重提）；② 倒地尺寸/姿态若需再调，只改 `AGENT_SPR` 与倒地 rotate 参数即可。
+
+## [返航录V4.9 · 冲锋枪削弱（3.5m / 7m / 25 发）与令牌压灰回调] — 2027-01-01
+
+- **依据**：用户裁定 —— ① 削弱冲锋枪：第一段优势距离 4m→3.5m、第二段 8m→7m、弹匣 30→25；② 上一批令牌收口后部分页面压灰偏狠，做小幅回调。
+- **本批改动**：
+  1. **冲锋枪数值（`js/ai/sanity.js#WEAPON_ECON.primaries.smg`，玩家/AI 同源）**：`halfDmgDist 4.0→3.5`；`falloffBands` 改 `3.5m(1.0) / 7m(14/17) / 15m(7/17)`（满伤 17 / 中段 14 / 末段 7，`maxDist 15m` 不变）；`magMax 30→25`、`reserveStart 30→25`、`ammoPackGain 30→25`（与其它主武器「弹药包=1 个弹匣」口径一致），备弹上限 120 不变；`role` 改「0–7m 房区跑打」。
+  2. **文案/测试**：`js/ui/armory.js` `BEST_DIST.smg 4→3.5`、`ROLE_TIPS.smg` 改写为「0–7m：3.5m 内 17 伤，3.5–7m 14，7m 后衰减至 7；25 发弹匣」；`tests/weapon-systems-check.cjs` 三处断言同步（弹药 25/120、衰减采样点 `3.5/4/7/8/12m`、初始化 `25/25/120`）。
+  3. **压灰回调（唯一色源 `css/tokens.css` + `js/engine/palette.js` 同步）**：
+     - 中性灰阶整体提亮一档：`--n-300 #8F9296→#A1A4A9`、`--n-400→#7B7E83`、`--n-450→#6D7075`、`--n-650→#383C42`、`--n-750→#262A2F`、`--n-850→#1A1D21`、`--n-950→#0F1114` 等；弱白主文字 `--n-100→#F1EFEA`。
+     - 哑光沙/语义色同步提亮：`--sand #B8A88A→#C4B497`、`--sand-bright→#DDD0B6`、`--red→#C06666`、`--green→#77AB84`、`--armor-blue→#6B9BC2`；全部半透明 `rgba()` 基色在 CSS/JS 中一并对齐（148+ 处）。
+     - **根治钢板纹理页压到近黑**：实测 `assets/ui/panel-steel-bg.webp` 平均色仅 `(59,60,58)`，与旧底色 `#2F3134` multiply 后只有 `rgb(14,15,16)`；`--tex-steel-tint` 改 `#90969E`，相乘后约 `rgb(33,35,36)` 的深炭钢板纹理（settings / feedback / replay / tutorial / 会议 / 监控 / 结算 / 探险 / 小游戏面板同步生效）。
+     - `index.html` `theme-color` 随 `#0F1114`。
+  4. **派生数据**：`tests/plate/panel-fix.plate.json` 随 `SKPal` 新色值 `npm run plate:build` 重建。
+- **读数变化**（2027-01-01）：`npm run ui:lint` → PASS 0 违规；`npm run check:weapons` → 84 PASS / 0 FAIL；`npm run plate:check` → 0 错误；`npm run test:ui` → 84 通过 / 0 失败；`npm run smoke:modes` → 59 PASS / 0 FAIL；无头令牌抽检（1920×1080）→ 设置/反馈页满屏、主按钮 `rgb(196,180,151)` + 反字 `rgb(20,22,26)`、`pageerror []`；设置页背景合成色由 `rgb(14,15,16)` 回调到约 `rgb(33,35,36)`。
+- **下一批立项依据**：① 若 SMG 仍需调整，可继续看 `AI_ADS.forWeapon('smg')` 与 `ai-tactics` 权重；② 出征配置页右侧与底部留白仍偏多，可做信息填充；③ 钢板纹理底色已改浅灰基色，若后续新增非纹理面板引用 `--tex-steel-tint` 作纯色底需改走 `--n-850`。
+
+## [返航录V4.9 · 前端令牌收口（CSS/HTML/JS 裸色值清零 · 画布色板 · 小游戏 CSS 外置 · JS 内联样式清退）] — 2027-01-01
+
+- **依据**：延续《Returnlog Anti Slop Frontend Skill》第二批 —— 收口「令牌层之外禁止裸色值」「禁止 CSS 塞进 JS 字符串」两条红线，并把残留的亮金/高饱和画布色统一收敛到低饱和哑光沙/炭黑体系。
+- **本批改动**：
+  1. **令牌真源重写（`css/tokens.css`）**：新增中性灰阶 `--n-000…--n-1000`（炭黑→弱白，唯一中性色源）、哑光沙族 `--sand*`、语义红/绿/护盾蓝族、叠层透明度令牌；历史令牌（`--bg-* / --bronze-* / --holo-* / --steel-* / --team-*`）全部降为别名指向同一套色值；钢板纹理压暗底色统一 `--tex-steel-tint #2F3134`。
+  2. **全站 CSS 裸 hex 清零**：`css/{armory,lobby,mobile}.css`、`css/screens/{game,templates,tutorial,backpack}.css` 共 170 个唯一色值 / 588 处十六进制 → `var(--token)`（`scripts/tokenize-colors.cjs`）；主行动按钮统一为实心 `--cta-accent` + `--cta-ink` 反字；`index.html` 删除全部内联 `style`（设置下拉 → `.set-sel`、反馈行距 → `.fb-row-gap`），`theme-color` 改 `#0D0E10`。
+  3. **画布/JS 色板（新增 `js/engine/palette.js` → `window.SKPal`）**：与 `tokens.css` 同值的 37 个色常量 + `sandA/redA/greenA/armorA/inkA/whiteA` 透明助手；`index.html` 在 `version.js` 之后第一时间加载；`js/**` 共 937 处独立引号 hex → `SKPal.*`，144 处旧金色 `rgba()` 基色重映射为沙/红/绿同族；`js/data/weapon-art.js`、`js/engine/tactical-gadgets.js` 加 Node 单测 `require` 兜底。
+  4. **小游戏 CSS 外置**：`js/t2/minigame.js` 内联 `const CSS = …`（225 行）整体外置为 `css/screens/minigame.css` 并由 `index.html` 引用；渐变→纯色、box-shadow 发光清零（`mgpulse/mgRedPulse` 改边框明度脉冲）、圆角钳到 2px、亮金/青/紫→沙色/语义色/中性灰；多拉杆舞台内联 `cssText` → `.mlev-*` 样式类。
+  5. **其余 JS 内联样式清退**：`js/ui/tutorial.js`（14 处 `style="…"` → `.tg-*` 样式类，落入 `css/screens/tutorial.css`）；`js/modes/expedition.js` 遗物三选一 → 新增 `css/screens/expedition.css`；`js/modes/demolition.js` C4 终端小窗、`js/engine/assets.js` 贴图重试条、`js/game.js` FPS 浮层 → `css/screens/templates.css`；`js/view/hud.js` 商店锁定态内联色 → `.tac-buy-btn.is-locked`；注释里的 hex 改令牌口径。
+  6. **门禁升级**：`scripts/ui-lint.py` 新增「禁止裸十六进制色值」规则（豁免 `tokens.css` / `palette.js`，`meta theme-color` 特判）；`scripts/ui-lint-all.cjs` 改为递归扫描 `js/**` 全部脚本（此前不含 `js/t2`、`js/game.js` 等）；新增 `scripts/ui-token-probe.cjs` 无头令牌抽检；`tests/plate/{validate,build}.cjs` 与 `tools/plate-overlay.cjs` 的 vm 沙箱先装载 `palette.js`；`tests/plate/panel-fix.plate.json` 随新色值 `npm run plate:build` 重建；`index.html` 资源版本串统一 `20270102b`，新增 `minigame.css / expedition.css / palette.js` 引用。
+- **读数变化**（2027-01-01）：`npm run ui:lint`（CSS + index.html + 递归 js/**）→ **PASS 0 违规**（含裸 hex 新规则）；`npm run check:weapons` → 84 PASS / 0 FAIL；`npm run plate:check` → 0 错误；`npm run smoke:modes` → 59 PASS / 0 FAIL；`node tests/ui-e2e-audit.cjs` → 84 通过 / 0 失败；无头令牌抽检（Edge 1920×1080）→ `#settings .sc` / `#feedback .fc` 均 1920×1080 铺满、主按钮 `rgb(184,168,138)` + 反字 `rgb(20,22,26)`、`pageerror []`；`css` 变量定义审计 192 个令牌仅 `--cd-deg`（JS 运行时注入）非常量。
+- **下一批立项依据**：① `js/game.js` / `lobby-walk.js` / `home.js` 仍有内联 `style.cssText` 与 canvas 绘制色参数，可继续迁至 `SKPal` 与 `.css` 类；② `home.js` 模式卡 `acc` 强调色仍为逐卡硬编码色值，可统一收敛到 `SKPal` 语义槽；③ 设置页 1080p 下信息集中在顶部约 1/5 高度，可按「左侧分区导航 + 右侧分组双列」重构填满视口。
+
+## [返航录V4.8 · 复活背包按 B 弹出 / 积分商城三件套与护甲板 / AI 战术选枪与同规则购买] — 2027-01-02
+
+- **依据**：用户本轮四项裁定 —— ① 阵亡复活期不再自动弹出背包，仅按 B 主动打开；② 积分商城改三件套（两个弹匣 100 / 伤害+战术道具各补 1 件 100 / 护甲板 +15 不可回复护盾 100，最多 2 层，血条显示蓝色段）；③ 每次复活按背包各持 1 件伤害道具与战术道具；④ AI 按战术选枪、按战局加权购买、与人类同规则使用积分/投掷物/换包并随机应变。
+- **本批改动**：
+  1. **背包弹出**：`js/view/backpack-overlay.js#sync` 删除阵亡倒计时自动 `show(G)`；阵亡期按 B 才打开（`deadNoAuto.open=false` / `deadAfterB.open=true` 实测）。
+  2. **积分商城三件套**：`SKSanity.WEAPON_ECON.shop` / `SKWeaponEcon.DEFAULT_CFG.shop` 改为 `magPackCost 100 / magPackCount 2 / supplyCost 100 / armorCost 100 / armorPerPlate 15 / armorMaxPlates 2`；`SKWeaponEcon` 新增 `buySupplies`（伤害+战术各 +1，各上限 2）、`buyArmor`（护甲 +15，最多 30）、`armorCfg / getArmor / ensureArmor / resetArmor / absorbArmor / initBagThrowables`；`buyAmmo` 改为两弹匣（+2×弹匣容量，溢出填当前弹匣）。
+  3. **护甲板**：`js/game.js` 子弹/刀击/飞刀、`js/modes/control.js#applyThrowableDamage`、`js/modes/demolition.js` 火池与爆炸、`js/modes/boss.js` 头目伤害全部接入 `absorbArmor`（先扣护甲，不可回复，复活清零，保护期换包保留）；HUD 血条右端追加蓝色护甲格（`hud.js` `armor` pips），角色头顶血条右侧延展蓝色护甲段（`render.js` `armW`）。
+  4. **复活投掷物规则**：`initBagThrowables` 在每次复活/回合开局按背包 `_lethalId` + `_tacticalId` 各给 1 件；`control.js#resetCombatStats`、`demolition.js` 回合重置、`backpack-overlay.js#switchThrowToBag` 同步改走该入口。
+  5. **AI 战术化**：新增 `js/ai/ai-tactics.js`（`SKAiTactics`：`primaryScores / pickBag / pickThrowType / chooseShopAction / maybeSwapBag`）；`MERIT.aiArsenal` 默认改 `true`，`applyToAgent` 对 AI 走 `pickBag`（职责倍率 + 队伍射程互补 + 热点态势 + 个人偏好，每次复活换包）；`rollAiLoadout` 过滤 `pending` 道具。
+  6. **AI 购买/道具/换包**：`js/ai/bot-base.js#tickWeaponEconAI` 非生化段改为 `chooseShopAction` 加权选品（缺弹/缺道具/护甲层/职责/敌火）+ `buyAmmo / buySupplies / buyArmor` 同价扣费 + 保护期 `maybeSwapBag`；`base-move.js` 回退决策同步；`control.js#aiTick` 投掷前用 `pickThrowType` 按实有道具与态势动态切换 `_throwType`。
+  7. **文案/门禁/文档**：`game.js` `quickBuyWeaponEcon` 与 Z/X/C 键位映射、toast 价格文案；`hud.js` 商店三按钮与 `_setBuyBtnLabel`；`templates.js` 商店静态标记 + `templates.css` `.tac-hp-pip.armor` 蓝色样式；`tests/weapon-systems-check.cjs` 更新为 84 项（新增 AI 战术选枪、复活双道具、两弹匣、道具补齐、护甲板/吸收/AI 选品断言）；`docs/WEAPON-SYSTEMS-V44.md`、`index.html` 版本串 `20270102a`、`assets/MANIFEST.json` 同步。
+- **读数变化**（2027-01-02）：`node tests/weapon-systems-check.cjs` → 84 PASS / 0 FAIL；`npm run ui:lint` → PASS 0 违规；`npm run t3:check` → PASS 7 / WARN 5（存量）/ FAIL 0；无头探针（Edge 1280×720，control）：阵亡 `open=false`、按 B `open=true`；`Z` 400→300 积分备弹 +40、`X` 200 道具 1→2/1→2、`C` 100 护甲 15/1 层 → 再购 0 积分护甲 30/2 层且 `bluePips=2`；AI 16s 内主武器分布 `{rifle,smg,lmg,shotgun,dmr}` 全谱、`buyAmmo/buySupplies/buyArmor` 均发生、`pageerror []`；按用户要求未跑 Monte Carlo / 完整对局模拟。
+- **下一批立项依据**：① 若需 AI 在 bio 模式也用三件套，需把生化商店与常规商店合并；② 护甲板在 escape 等低血量上限模式已禁用（`mode_unsupported`）；③ AI 换包目前限 control/demolition 保护期，可扩展到 brawl/bio 复活保护窗口。
+
+## [返航录V4.7 · 前端反 AI 味与全屏重构第一批（CSS 外置 / 全屏硬边壳子 / 低饱和弱白令牌）] — 2027-01-01
+
+- **依据**：用户提供《Returnlog Anti Slop Frontend Skill》，要求全站前端按「低饱和弱白 / 炭黑硬边工业 / 100% 全屏」红线重构并以 `scripts/ui-lint.py` 0 违规验收。
+- **设计确认**：① 涉及 `index.html`、`css/*.css`、`js/ui/{templates,tutorial,armory,home,lobby-walk}.js`、`js/view/{backpack-overlay,render,player-cd-rings}.js`、`js/modes/*.js`；② 删除 `index.html` 内联 `<style>`、`templates.js` CSS 常量与 `game.js` 运行时 `<style>` 注入、`tutorial.js` / `backpack-overlay.js` 的 JS 样式注入；③ 统一全屏壳子：`100vw × 100dvh`，顶栏 + 主区（100% 铺满多栏）+ 底栏，取消所有居中窄弹窗与局促内部滚动框。
+- **本批改动**：
+  1. **CSS 外置**：`index.html` 内联样式 → `css/screens/game.css`；`templates.js` 运行时注入样式 → `css/screens/templates.css`；`tutorial.js` → `css/screens/tutorial.css`；`backpack-overlay.js` → `css/screens/backpack.css`；`index.html` 统一 `<link>` 引入 4 个新样式表（含版本串 `20270101b`），`game.js` 删除 `#v3-style` 注入。
+  2. **令牌收敛**：`css/tokens.css` 把 `--cta-accent` 由 `#E2AE55` 收敛为砂岩 `#B8A88A`，新增 `--accent-sand / --sem-up / --sem-down / --line-subtle / --line-strong`；全站 `#E2AE55 / #F59E0B / #60A5FA / #7CC0FF / #FF8075 / #38BDF8 / #BAE6FD / #FACC15` 等亮色统一替换为炭黑体系中性色或语义色（JS 画布颜色同步替换）。
+  3. **全屏化**：`#tut-guide-modal/.tg-card`、`#feedback/.fc`、`#replay/.rp-card`、`#settings`（左分类右双列）、通用 `#body/#pipe/#sabot/#pause` 的 `.ov/.card`、`#meet/.mtg`（三栏铺满）、`#cam/.cam-panel`（顶栏+全宽监控画面+底栏）、`.wheel-card`（全屏径向轮盘）、`#pick .minimap-panel`、`#pick .pop-frame`、`#lobby-pop-config` 旧二级弹层、探索遗物弹窗全部改为 `100vw × 100dvh` 全屏；`.dlg-frame` 放宽至 `min(1180px, calc(100vw - 32px))`；`mobile.css` 手机卡片同步全屏。
+  4. **去渐变/去阴影/去毛玻璃/硬边圆角**：全站 `linear-gradient / radial-gradient / repeating-linear-gradient` 装饰性渐变改为纯色 + `background-blend-mode: multiply` 保留 `panel-steel-bg.webp` 金属肌理；`box-shadow` 归零（表格高亮改用 `border-left`）；`backdrop-filter: blur()` 删除；`border-radius >= 4px / 50% / 999px` 统一 0–2px；媒体查询改用 `(width <= Npx)` 范围语法，避免被窄弹窗规则误判。
+  5. **门禁**：新增 `scripts/ui-lint.py`（规范原文 8 条规则）与 `scripts/ui-lint-all.cjs` 运行器，`package.json` 增 `npm run ui:lint`；`assets/MANIFEST.json` 刷新。
+- **读数变化**（2027-01-01）：`npm run ui:lint`（全站 CSS / index.html / JS 共 40+ 文件）→ **[PASS] 0 违规**；`node tests/weapon-systems-check.cjs` → 72 PASS / 0 FAIL；`npm run t3:check` → PASS 7 / WARN 5（存量）/ FAIL 0；`node tools/asset-guard.cjs` → PASS；无头实机（Edge 1280×720）：`#pause .card`、`.wheel-card`、`#meet .mtg`、`#cam .cam-panel` 均 1280×720 铺满，`#tut-guide-modal .tg-card` 1280×720，`#sk-backpack` 1280×720，`pageerror []`。
+- **下一批立项依据**：① 复盘/设置/反馈/监控/HUD 的内部信息层级可继续按「顶栏 48 / 底栏 52 / 多栏」细化（本批先完成结构全屏与违规清零）；② `lobby-walk.js` 场景内 HUD 与 `game.js` 中少数内联 `style.cssText` 可继续抽离到 `css/screens/*.css`；③ 若后续新增页面，须先按 `ui-screen` 壳子落位并过 `npm run ui:lint`。
+
+## [返航录V4.7 · 左轮全数值解锁 + 720×422 高清左轮主图] — 2027-01-01
+
+- **依据**：用户提供左轮高清透明成品图并要求「把左轮的所有数值系解锁」，明确不进行对局模拟。
+- **本批改动**：
+  1. **美术**：新增 `assets/weapons/revolver.webp`（720×422 RGBA 透明底、枪口朝 +X），`js/data/weapon-art.js` 左轮槽位移除 `reserved: true`，`hRatio` 0.62 → 0.59，锚点按新图实测更新（`muzzle 0.985/0.26`、`sight 0.47/0.10`、`grip 0.14/0.72`、`stock 0.04/0.60`、`eject 0.40/0.40`）。
+  2. **数值解锁**：`js/ai/sanity.js` 左轮 `status: 'reserved' → 'active'`、补 `role: '12–20m 高伤单发'`、`activeSecondaries: ['pistol', 'revolver']`；左轮真源数值保持 5 发 / 55 伤 / 0.80s 间隔 / 2.0s 换弹 / 12m 全额 · 12–20m ×0.818 / ADS 散布 ×0.40 / 开火 -15% 滞留 0.30s。
+  3. **副武器取值修正**：`js/engine/weapon-economy.js` 新增 `getSecondarySpec(G,a)` 并导出；`initAgent` 弹匣、`consumeShot` 的 `fireInterval / dmg`、`pickupAmmoPack` 与 `refillBioHuman` 的副武器补满全部改按当前副武器真源取值（原硬编码 `cfg.pistol` 会让左轮误用沙鹰 4 发 / 35 伤 / 0.34s）。
+  4. **文案 / UI**：`js/ui/armory.js` 左轮 ROLE_TIPS 改写为现役射程与衰减口径（去除「草案搁置」）；`js/view/backpack-overlay.js` 左轮副武器说明为「高单发重击 · 5 发弹匣」。
+  5. **门禁**：`tests/weapon-systems-check.cjs` 两条左轮断言改为「启用 + 12/20m 衰减 55/55/45/45」与「左轮可选并入包」；`docs/WEAPON-ART-SLOTS.md` / `docs/WEAPON-SYSTEMS-V44.md` 同步；`index.html` 相关脚本版本串升 `20270101g`；`assets/MANIFEST.json` 刷新。
+- **读数变化**（2027-01-01）：`node tests/weapon-systems-check.cjs` → 72 PASS / 0 FAIL；`npm run t3:check` → PASS 7 / WARN 5（存量）/ FAIL 0；`node tools/asset-guard.cjs` → PASS（发布包 348 文件 / 47.04 MB）；无头探针（Edge headless，`file://?index.html?test`）：左轮 `status=active`、`activeSecondaries=[pistol,revolver]`、`SKWeaponArt.getSlot('revolver').assetState=ready`，演习仓装备左轮成功且无「草案 / 搁置」文案，靶场切左轮读数 `5 / ∞`、12m ×1，`pageerror []`；按用户要求未运行 Monte Carlo / 对局模拟。
+- **下一批立项依据**：左轮 0.80s 单发间隔下 100 HP 需 2 发（TTK 0.80s），如需与沙鹰 35 伤 4 发形成更清晰分工，可在实机试射后再调 `fireInterval / adsMoveMul`。
+
 ## [返航录V4.7 · V4.4+ 正式收口：五主武器 / 战备演习仓 / 背包制道具 / 文案对齐与稳定性修复] — 2027-01-01
 
 - **依据**：用户要求「把该项目上传 GitHub 并升版本号为 v4.7」；本版将 2027-01-01 同日五批 V4.4+ 改动（前置真源 / 演习仓与靶场 / 美术与开火精灵 / 演习仓改版 / 人机卡死修复 / 文案与物品对齐）正式收口为 `返航录V4.7`，版本真源三处同步。
