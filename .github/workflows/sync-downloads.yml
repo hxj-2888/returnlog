@@ -4,6 +4,9 @@
 # 在 Actions 里完成，发布新 Release 或手动 dispatch 即可刷新下载口。
 name: sync-downloads
 
+# 当前仓库 secret 的 CF_API_TOKEN 只有 Pages 权限、没有 R2 Edit，所以先只留手动触发
+# （避免每次发 Release 都跑一条红叉）。等把带 R2 Edit 的令牌写回 secrets.CF_API_TOKEN 后，
+# 再取消下面 release 触发的注释即可全自动。
 on:
   workflow_dispatch:
     inputs:
@@ -11,8 +14,8 @@ on:
         description: 要同步的 Release tag（留空用最新 Release）
         required: false
         default: ''
-  release:
-    types: [published]
+  # release:
+  #   types: [published]
 
 permissions:
   contents: read
