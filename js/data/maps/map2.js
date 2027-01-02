@@ -886,13 +886,16 @@
       seCluster: ['med', 'armory', 'transit'],
       /* 2027-01-01 缩圈后的 6 个热点多边形（均不切核心掩体）：
          ecosys 167.4 m²/净可站立 117.0 m²，包住中段弧形灌木带，东/南门各留 3.2–3.4m 进舱缓冲 */
+      /* 2027-01-02 热点零切割回调（P0）：bridge 八边形收直边包全 4 根承重立柱、armory 横向压减 5.5m
+         并剥离东侧装配站与北侧弹药盒、med 脱开诊疗台转椅、ecosys 脱开西北/西南高花槽并紧贴南通道；
+         全部 6 个 poly 已通过与同舱 cover 的顶点/边零切割门禁（tests/check-hotspot-zones.cjs） */
       zones: {
-        bridge:    { poly: [[47.8, 32.8], [56.0, 32.8], [58.4, 35.2], [58.4, 42.8], [56.0, 45.2], [47.8, 45.2], [45.4, 42.8], [45.4, 35.2]] },
-        warehouse: { poly: [[40.8, 12.5], [62.8, 12.5], [62.8, 22.8], [40.8, 22.8]] },
+        bridge:    { poly: [[46.0, 33.4], [57.8, 33.4], [58.2, 34.4], [58.2, 43.8], [57.2, 44.8], [46.62, 44.8], [45.6, 43.8], [45.6, 34.4]] },
+        warehouse: { poly: [[41.0, 12.7], [62.6, 12.7], [62.6, 22.6], [41.0, 22.6]] },
         transit:   { poly: [[67.2, 31.0], [77.6, 31.0], [77.6, 47.3], [67.2, 47.3]] },
-        armory:    { poly: [[60.4, 55.6], [81.6, 55.6], [81.6, 63.6], [75.6, 64.8], [60.4, 64.8]] },
-        med:       { poly: [[36.4, 55.6], [49.4, 55.6], [49.4, 64.8], [36.4, 64.8]] },
-        ecosys:    { poly: [[16.8, 10.8], [31.6, 10.8], [31.6, 20.6], [23.8, 20.6], [23.8, 23.8], [16.8, 23.8]] }
+        armory:    { poly: [[60.5, 55.8], [76.2, 55.8], [76.2, 65.0], [60.5, 65.0]] },
+        med:       { poly: [[36.4, 55.8], [49.4, 55.8], [49.4, 64.8], [36.4, 64.8]] },
+        ecosys:    { poly: [[16.8, 12.8], [31.2, 12.8], [31.2, 20.5], [23.6, 20.5], [23.6, 23.6], [17.6, 23.6], [17.6, 21.0], [16.8, 21.0]] }
       },
       /* 2027-01-01 复活点特调（respawnSec 保持 5s 不动，靠拉大劣活返场路程差压僵持）：
          · engine 释放为西翼纯复活/转点枢纽（与东侧 fun 对称），airlock 继续承担西南象限客流；
@@ -1096,6 +1099,10 @@
       try { im = (isBlackout ? (SA.rtImg('base_dark') || (SA.IMG && SA.IMG.base_dark)) : null) || SA.rtImg('base'); } catch (_e) {}
     }
     if ((!im || !(im.naturalWidth || im.width)) && SA && SA.IMG) im = (isBlackout && SA.IMG.base_dark) || SA.IMG.base;
+    /* complete 守卫：未完整解码的底图严禁参与前景抠图（防止半解码残图被烤进 _craneFgCache/_airlockArmFgCache） */
+    if (im && typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement) {
+      if (!im.complete || !im.naturalWidth || !im.naturalHeight) return null;
+    }
     return im || null;
   }
   function _buildCraneFg(img, M) {

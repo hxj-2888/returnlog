@@ -603,10 +603,13 @@ function rectOverlapArea(a, b) {
   await browser.close();
 
   if (!SKIP_PLATE) {
-    console.log('\n== 5. 板数据快照校验 (plate:check) ==');
+    console.log('\n== 5. 板数据快照校验 (plate:check) + Map2 热点零切割门禁 (check:zones) ==');
     const r = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'plate', 'validate.cjs')], { encoding: 'utf8' });
     const errLine = (r.stdout + '\n' + r.stderr).split(/\r?\n/).find(l => l.includes('[plate:check]')) || '';
     assert(r.status === 0, '快照校验', 'npm run plate:check 通过', errLine.trim());
+    const z = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'check-hotspot-zones.cjs')], { encoding: 'utf8' });
+    const zLine = (z.stdout + '\n' + z.stderr).split(/\r?\n/).find(l => l.includes('[PASS]') || l.includes('[FAIL]')) || '';
+    assert(z.status === 0, '热点零切割', 'Map2 六大热点 zone 与同舱 cover 零切割', zLine.trim());
   }
 
   const passed = checks.filter(c => c.ok).length;

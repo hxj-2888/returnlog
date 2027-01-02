@@ -63,7 +63,17 @@
   }
   var ALIST = audioList();
 
-  function ok(im) { return !!im && (im.naturalWidth ? im.naturalWidth > 0 : im.width > 0); }
+  /* 2027-01-02 P0：ok() 必须区分 Image / Canvas 并校验 complete ——
+     大图（map2-lit 2.96MB / base-lit 1.56MB）读完文件头 naturalWidth 即 >0，
+     但像素尚未解码（complete === false）；此时 drawImage 会把「半解码残图」
+     烤进离屏缓存并永久复用。Canvas 走 width/height 判定。 */
+  function ok(im) {
+    if (!im) return false;
+    if (typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) {
+      return im.width > 0 && im.height > 0;
+    }
+    return im.complete === true && im.naturalWidth > 0 && im.naturalHeight > 0;
+  }
   /* 2026-12-15：CDN 前缀（Cloudflare R2 自定义域）。由 index.html 里的 window.SK_CDN_BASE 注入，
      留空 = 全走相对路径（file:// 与 Pages 同源照旧）。CDN 首次失败后的重试一律回退本地相对路径。 */
   var CDN = String(global.SK_CDN_BASE || '').replace(/\/+$/, '');
@@ -707,6 +717,10 @@
 
   function rtImg(k) {
     var src = IMG[k];
+    /* 2027-01-02 P0：complete 守卫 —— 未完整解码前严禁把残图写入 RTIMG[k] 永久缓存 */
+    if (src && typeof HTMLImageElement !== 'undefined' && src instanceof HTMLImageElement) {
+      if (!src.complete || !src.naturalWidth || !src.naturalHeight) return null;
+    }
     var sw = src ? (src.naturalWidth || src.width || 0) : 0;
     var sh = src ? (src.naturalHeight || src.height || 0) : 0;
     if (!sw || !sh) return src;

@@ -338,7 +338,8 @@
         ? global.SKMaps.current() : null;
       if (curMap && !curMap.darkImg) return null;
       const dynDark = (typeof rtImg === 'function' ? rtImg('base_dark') : null) || (IMG && IMG.base_dark) || null;
-      if (dynDark && (dynDark.naturalWidth > 0 || dynDark.width > 0)) return dynDark;
+      /* complete 守卫：未完整解码的暗图不参与绘制（防止半解码残图被叠进底图缓存） */
+      if (dynDark && dynDark.complete === true && ((dynDark.naturalWidth || dynDark.width || 0) > 0) && ((dynDark.naturalHeight || dynDark.height || 0) > 0)) return dynDark;
       return null;
     }
 
@@ -391,18 +392,30 @@
       const M = curM();
       const hooks = _resolveHullHooks();
       const base = rtImg('base');
-      if (!mapReady(base)) { drawLegacyMap(G); return; }
+      if (!mapReady(base)) {
+        /* 2027-01-02 P0：切图瞬间新 base 未完整解码 —— 清掉旧地图缓存键并保持暗幕过渡，
+           绝不回退绘制素模旧线框图（drawLegacyMap）闪帧；待 ok(base) 成立后再解锁首帧 */
+        if (WBG.key) { WBG.key = ''; WBG.mRef = null; WBG.baseImg = null; }
+        drawBackground(G);
+        return;
+      }
       const isBlackout = (G.lightState === 2);
       const darkImg = _resolveDarkImg();
       const hasDark = !!darkImg;
       /* 静态世界层位图缓存：3 组 o.save()/o.restore() 严格平衡 + 暗房合并单次 clip */
       const useBgCache = !isBlackout && !global.__SK_NO_BG_CACHE__;
       if (useBgCache) {
-        const MARGIN = 256, Wo = innerWidth + MARGIN * 2, Ho = innerHeight + MARGIN * 2;
+        /* Wo/Ho 以主画布真实像素为真源：innerWidth 与 cv.width/dpr 在系统缩放（125%/150%）、
+           移动端地址栏伸缩下可能差 1px，曾导致裁切框判 false 落入整图硬贴回退（256px 错位） */
+        const viewW = Math.max(1, Math.round(cv.width / dpr));
+        const viewH = Math.max(1, Math.round(cv.height / dpr));
+        const MARGIN = 256, Wo = viewW + MARGIN * 2, Ho = viewH + MARGIN * 2;
         const litSig = M.rooms.map(r => G.lit[r.id] ? 1 : 0).join(',');
         const curFullW = M.bounds.w * VIEW.s, curFullH = M.bounds.h * VIEW.s;
-        const tileSig = _tileReadySig(M, VIEW.ox + MARGIN, VIEW.oy + MARGIN, curFullW, curFullH, Wo, Ho);
-        const key = [Wo, Ho, dpr.toFixed(3), VIEW.s.toFixed(3), G.corrLit ? 1 : 0, G.lightState, hasDark ? 1 : 0, litSig, (M.hullBg && M.hullBg.src) || '', tileSig].join('|');
+        /* 瓦片签名双基准：当前视口 + 已缓存覆盖区（WBG.ox0/oy0），任一区域新瓦片就绪立即触发重建 */
+        const tileSigNow = _tileReadySig(M, VIEW.ox + MARGIN, VIEW.oy + MARGIN, curFullW, curFullH, Wo, Ho);
+        const tileSigCache = _tileReadySig(M, (WBG.ox0 != null ? WBG.ox0 : VIEW.ox) + MARGIN, (WBG.oy0 != null ? WBG.oy0 : VIEW.oy) + MARGIN, curFullW, curFullH, Wo, Ho);
+        const key = [Wo, Ho, dpr.toFixed(3), VIEW.s.toFixed(3), G.corrLit ? 1 : 0, G.lightState, hasDark ? 1 : 0, litSig, (M.hullBg && M.hullBg.src) || '', tileSigNow, tileSigCache].join('|');
         if (!WBG.c) WBG.c = document.createElement('canvas');
         if (WBG.c.width !== Math.round(Wo * dpr) || WBG.c.height !== Math.round(Ho * dpr)) {
           WBG.c.width = Math.round(Wo * dpr); WBG.c.height = Math.round(Ho * dpr); WBG.key = '';
@@ -413,6 +426,11 @@
           shiftDevX = Math.round((VIEW.ox - WBG.ox0) * dpr);
           shiftDevY = Math.round((VIEW.oy - WBG.oy0) * dpr);
           if (Math.abs(shiftDevX) > (MARGIN - 48) * dpr || Math.abs(shiftDevY) > (MARGIN - 48) * dpr) needBuild = true;
+        }
+        /* 裁切框合法性前置校验：越界直接纳入重建条件，从源头杜绝「越界后整图硬贴」的错误回退 */
+        if (!needBuild) {
+          const preSx = WBG.margin - shiftDevX, preSy = WBG.margin - shiftDevY;
+          if (preSx < 0 || preSy < 0 || preSx + cv.width > WBG.c.width || preSy + cv.height > WBG.c.height) needBuild = true;
         }
         if (needBuild) {
           WBG.mRef = M; WBG.ox0 = VIEW.ox; WBG.oy0 = VIEW.oy;
@@ -445,7 +463,12 @@
         if (sxDev >= 0 && syDev >= 0 && sxDev + swDev <= WBG.c.width && syDev + shDev <= WBG.c.height) {
           ctx.drawImage(WBG.c, sxDev, syDev, swDev, shDev, 0, 0, swDev / dpr, shDev / dpr);
         } else {
-          ctx.drawImage(WBG.c, 0, 0, WBG.c.width, WBG.c.height, 0, 0, WBG.c.width / dpr, WBG.c.height / dpr);
+          /* 理论不可达（越界已在上方提前触发重建）；兜底只裁合法交集，绝不整图硬贴造成 256px 错位露黑 */
+          const sx = Math.max(0, Math.min(sxDev, WBG.c.width - 1));
+          const sy = Math.max(0, Math.min(syDev, WBG.c.height - 1));
+          const sw = Math.max(1, Math.min(swDev, WBG.c.width - sx));
+          const sh = Math.max(1, Math.min(shDev, WBG.c.height - sy));
+          ctx.drawImage(WBG.c, sx, sy, sw, sh, 0, 0, sw / dpr, sh / dpr);
         }
         ctx.imageSmoothingEnabled = prevSmooth;
         if (prevQ !== undefined) ctx.imageSmoothingQuality = prevQ;

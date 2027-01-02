@@ -1,0 +1,331 @@
+{
+  "meta": {
+    "label": "run",
+    "seeds": [
+      20270101,
+      20270102,
+      20270103,
+      20270104,
+      20270105
+    ],
+    "dt": 0.1,
+    "maxSteps": 7000,
+    "workers": 5,
+    "generatedAt": "2027-01-02T04:45:50.404Z",
+    "method": "纯 Node vm + worker_threads（无 Playwright）· SKV3.start(spect, control) · simGame 真实逻辑"
+  },
+  "aggregate": {
+    "games": 5,
+    "wins": {
+      "human": 3,
+      "alien": 2,
+      "timeout": 0
+    },
+    "completed150": 1,
+    "avgHumScore": 114.9,
+    "avgAliScore": 96.16,
+    "avgWinnerScore": 128.6,
+    "avgContestedPct": 47.7,
+    "avgEmptyPct": 6.24,
+    "avgHumanPct": 25.52,
+    "avgAlienPct": 20.52,
+    "contestedAvgSec": 220.7,
+    "emptyAvgSec": 28.9,
+    "shop": {
+      "ammo": 198,
+      "supplies": 187,
+      "armor": 156,
+      "total": 541,
+      "ammoPct": 36.6,
+      "suppliesPct": 34.6,
+      "armorPct": 28.8
+    }
+  },
+  "results": [
+    {
+      "seed": 20270101,
+      "winner": "human",
+      "why": "建制军率先拿到 150 分！",
+      "steps": 3864,
+      "durationSec": 386.4,
+      "humScore": 150,
+      "aliScore": 47.4,
+      "completed150": true,
+      "rotCount": 6,
+      "hotOrder": [
+        "warehouse",
+        "med",
+        "ecosys",
+        "bridge"
+      ],
+      "hotTime": {
+        "human": 150.1,
+        "alien": 47.4,
+        "contested": 165.7,
+        "empty": 20.2,
+        "total": 383.4
+      },
+      "contestedPct": 43.2,
+      "emptyPct": 5.3,
+      "humanPct": 39.1,
+      "alienPct": 12.4,
+      "roomTime": {
+        "warehouse": 119.89999999999746,
+        "med": 119.99999999999746,
+        "ecosys": 83.49999999999953,
+        "bridge": 60.00000000000058
+      },
+      "rotations": 6,
+      "respawn": {
+        "total": 175,
+        "human": 72,
+        "alien": 103,
+        "good": 73,
+        "bad": 102,
+        "flips": 83
+      },
+      "shop": {
+        "ammo": 28,
+        "supplies": 31,
+        "armor": 31,
+        "total": 90,
+        "ammoPct": 31.1,
+        "suppliesPct": 34.4,
+        "armorPct": 34.4
+      },
+      "kills": {
+        "human": 101,
+        "alien": 66
+      },
+      "demo": null
+    },
+    {
+      "seed": 20270102,
+      "winner": "alien",
+      "why": "时间到 · 建制军 93 : 113 反叛军",
+      "steps": 4830,
+      "durationSec": 483,
+      "humScore": 93.4,
+      "aliScore": 113.9,
+      "completed150": false,
+      "rotCount": 8,
+      "hotOrder": [
+        "warehouse",
+        "med",
+        "ecosys",
+        "bridge"
+      ],
+      "hotTime": {
+        "human": 93.4,
+        "alien": 113.9,
+        "contested": 226.1,
+        "empty": 46.6,
+        "total": 480
+      },
+      "contestedPct": 47.1,
+      "emptyPct": 9.7,
+      "humanPct": 19.5,
+      "alienPct": 23.7,
+      "roomTime": {
+        "warehouse": 119.99999999999746,
+        "med": 119.99999999999746,
+        "ecosys": 119.99999999999746,
+        "bridge": 119.99999999999746
+      },
+      "rotations": 8,
+      "respawn": {
+        "total": 238,
+        "human": 120,
+        "alien": 118,
+        "good": 86,
+        "bad": 152,
+        "flips": 133
+      },
+      "shop": {
+        "ammo": 45,
+        "supplies": 39,
+        "armor": 33,
+        "total": 117,
+        "ammoPct": 38.5,
+        "suppliesPct": 33.3,
+        "armorPct": 28.2
+      },
+      "kills": {
+        "human": 115,
+        "alien": 114
+      },
+      "demo": null
+    },
+    {
+      "seed": 20270103,
+      "winner": "human",
+      "why": "时间到 · 建制军 146 : 102 反叛军",
+      "steps": 4830,
+      "durationSec": 483,
+      "humScore": 146.4,
+      "aliScore": 102.7,
+      "completed150": false,
+      "rotCount": 8,
+      "hotOrder": [
+        "warehouse",
+        "armory",
+        "ecosys",
+        "bridge"
+      ],
+      "hotTime": {
+        "human": 146.4,
+        "alien": 102.7,
+        "contested": 207.3,
+        "empty": 23.6,
+        "total": 480
+      },
+      "contestedPct": 43.2,
+      "emptyPct": 4.9,
+      "humanPct": 30.5,
+      "alienPct": 21.4,
+      "roomTime": {
+        "warehouse": 119.99999999999746,
+        "armory": 119.99999999999746,
+        "ecosys": 119.99999999999746,
+        "bridge": 119.99999999999746
+      },
+      "rotations": 8,
+      "respawn": {
+        "total": 204,
+        "human": 87,
+        "alien": 117,
+        "good": 65,
+        "bad": 139,
+        "flips": 104
+      },
+      "shop": {
+        "ammo": 37,
+        "supplies": 36,
+        "armor": 33,
+        "total": 106,
+        "ammoPct": 34.9,
+        "suppliesPct": 34,
+        "armorPct": 31.1
+      },
+      "kills": {
+        "human": 115,
+        "alien": 84
+      },
+      "demo": null
+    },
+    {
+      "seed": 20270104,
+      "winner": "human",
+      "why": "时间到 · 建制军 106 : 90 反叛军",
+      "steps": 4830,
+      "durationSec": 483,
+      "humScore": 106.1,
+      "aliScore": 90.4,
+      "completed150": false,
+      "rotCount": 8,
+      "hotOrder": [
+        "bridge",
+        "ecosys",
+        "med",
+        "warehouse"
+      ],
+      "hotTime": {
+        "human": 106.1,
+        "alien": 90.4,
+        "contested": 257.4,
+        "empty": 26.1,
+        "total": 480
+      },
+      "contestedPct": 53.6,
+      "emptyPct": 5.4,
+      "humanPct": 22.1,
+      "alienPct": 18.8,
+      "roomTime": {
+        "bridge": 119.99999999999746,
+        "ecosys": 119.99999999999746,
+        "med": 119.99999999999746,
+        "warehouse": 119.99999999999746
+      },
+      "rotations": 8,
+      "respawn": {
+        "total": 230,
+        "human": 121,
+        "alien": 109,
+        "good": 72,
+        "bad": 158,
+        "flips": 125
+      },
+      "shop": {
+        "ammo": 41,
+        "supplies": 43,
+        "armor": 31,
+        "total": 115,
+        "ammoPct": 35.7,
+        "suppliesPct": 37.4,
+        "armorPct": 27
+      },
+      "kills": {
+        "human": 106,
+        "alien": 118
+      },
+      "demo": null
+    },
+    {
+      "seed": 20270105,
+      "winner": "alien",
+      "why": "时间到 · 建制军 78 : 126 反叛军",
+      "steps": 4830,
+      "durationSec": 483,
+      "humScore": 78.6,
+      "aliScore": 126.4,
+      "completed150": false,
+      "rotCount": 8,
+      "hotOrder": [
+        "warehouse",
+        "transit",
+        "ecosys",
+        "bridge"
+      ],
+      "hotTime": {
+        "human": 78.6,
+        "alien": 126.4,
+        "contested": 246.8,
+        "empty": 28.2,
+        "total": 480
+      },
+      "contestedPct": 51.4,
+      "emptyPct": 5.9,
+      "humanPct": 16.4,
+      "alienPct": 26.3,
+      "roomTime": {
+        "warehouse": 119.99999999999746,
+        "transit": 119.99999999999746,
+        "ecosys": 119.99999999999746,
+        "bridge": 119.99999999999746
+      },
+      "rotations": 8,
+      "respawn": {
+        "total": 232,
+        "human": 126,
+        "alien": 106,
+        "good": 76,
+        "bad": 156,
+        "flips": 131
+      },
+      "shop": {
+        "ammo": 47,
+        "supplies": 38,
+        "armor": 28,
+        "total": 113,
+        "ammoPct": 41.6,
+        "suppliesPct": 33.6,
+        "armorPct": 24.8
+      },
+      "kills": {
+        "human": 101,
+        "alien": 124
+      },
+      "demo": null
+    }
+  ]
+}

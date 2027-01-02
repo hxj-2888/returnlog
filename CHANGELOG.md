@@ -3,6 +3,18 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 场景渲染残缺 P0 修复 + Map 2 热点零切割收口 + 自动化门禁] — 2027-01-02
+
+- **依据**：用户提供《Returnlog Render And Hotspot Fix》修复清单（两项 P0）。
+- **本批改动**：
+  1. **渲染残缺 P0（`js/engine/assets.js`）**：`ok(im)` 区分 `HTMLCanvasElement`（width/height）与 `HTMLImageElement`（`complete===true && naturalWidth>0 && naturalHeight>0`），大图读完文件头、像素未解码（`complete===false`）的状态不再视为可用；`rtImg(k)` 顶部加 `complete` 守卫，未完整解码严禁写入 `RTIMG[k]` 永久缓存（此前半解码残图会被 `drawImage` 烤进降采样缓存并整局复用）；`ensureBaseTile` 经新 `ok()` 未解码瓦片返回 `null`，不参与 `allReady`。
+  2. **渲染残缺 P0（`js/view/render-world-bg.js`）**：① `Wo/Ho` 改以主画布真实像素为真源（`cv.width/dpr` 取整），消除浏览器缩放 / 移动端地址栏伸缩下 `innerWidth` 与 `cv.width` 的 1px 舍入偏差；② 删除越界后「整图 0,0 硬贴」的错误回退，改为**越界前置校验直接纳入 `needBuild`**，兜底分支只裁合法交集；③ 瓦片签名改双基准（当前视口 + 已缓存覆盖区 `WBG.ox0/oy0`），任一区域新瓦片由未就绪变就绪立即触发离屏重建；④ 切图瞬间新 `base` 未就绪时清空 `WBG.key` 并保持暗幕过渡，不再回退绘制素模旧线框图闪帧。关联：`js/data/maps/map2.js#_craneBaseImg` 补 `complete` 守卫，防半解码底图被烤进天车 / 吊臂前景缓存。
+  3. **Map 2 热点零切割（`js/data/maps/map2.js#modeAnchors.control.zones`）**：6 个热点 poly 重定界——bridge 收直边完整包入 4 根承重立柱与中央圆桌（八边形斜角外推避开西南 / 东南控制台座椅，142.2㎡）、warehouse 剥离贴墙货箱（213.8㎡）、transit 不变（169.5㎡）、armory 横向压减 5.5m 剥离东侧装配站 / 转椅与北侧弹药盒（144.4㎡）、med 脱开诊疗台转椅（117.0㎡）、ecosys 脱开西北 / 西南高花槽并紧贴南通道（129.9㎡，带缺口多边形）。
+  4. **新增门禁 `tests/check-hotspot-zones.cjs`（`npm run check:zones`）**：纯 Node vm 加载 map2 定义，遍历 6 个 zone poly × 同舱全部 cover，校验「顶点全含或全不含 + 边零相交」（含共线段判定修正）；已用旧 bridge 八边形做负向验证（可捕获 4 根立柱切割）。同步接入 `tests/ui-e2e-audit.cjs` §5。
+  5. **资源串**：`assets.js / render-world-bg.js / map2.js` → `20270102r`。
+- **读数变化**（2027-01-02）：`node --check` 改动 JS 全过；`node tests/check-hotspot-zones.cjs` → 6 热点全 0 切割 PASS（负向用例可复现旧版 bridge 4 立柱切割）；`node tests/sim-map2-control.cjs` 5 局全跑通（contested 220.7s/47.7%、均分 114.9:96.2、人 3 胜 / 异 2 胜，无 NaN 无卡局）；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**（含新增热点零切割门禁）；无头渲染探针——进场后跨 5 个舱室瞬移共 644 次离屏底图绘制 **0 次越界裁切**、`rtImg('base')` `complete=true`、瓦片按需加载完整，零 pageerror。
+- **下一批立项依据**：① 弱网（Slow 3G）+ 缩放联动的人肉回归清单仍建议发布前跑一轮（无头环境无法完全模拟限速）；② `npm run smoke:modes` 仍引用已删除的 `[data-role="spect"]`（存量失效待同步）；③ 发布包 52.85 MB 仍超 50 MB 上限。
+
 ## [返航录V4.9.1 · 大厅全量台词改写（剧情中段口径）+ 老周双层站位联动] — 2027-01-02
 
 - **依据**：用户提供《Returnlog Lobby Dialogue Rewrite》定稿，要求同步修改游戏文案；叙事基线上移至剧情中段（上下两层全员信任主角、两层自由通行），老周（`core_bio`）改为上下两层同时出现（`deck:'both'`），Astra 按所在甲板区分「下去 / 回上层」电梯方向。
