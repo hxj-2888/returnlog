@@ -617,7 +617,7 @@
       if (!a) return null;
       return {
         camp: a._extracted ? '已撤离' : '搜刮者',
-        campCol: a._extracted ? SKPal.green : SKPal.sand,
+        campCol: a._extracted ? SKPal.endExtract : SKPal.endGold,
         extra: '价值 $' + (a._bagVal || 0)
       };
     },

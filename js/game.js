@@ -4379,12 +4379,12 @@
             :(G.extMode==='escort'?(a._isVip?'博士':(a.alien?'伏击':'护卫'))
               :(G.extMode==='boss'?'小队'
                 :(a.alien?'内鬼':'人类'))));
+        /* 结算页阵营列鲜亮色（V4.9 压灰完全回调：还原压灰前蓝/红/金/琥珀口径） */
         let campCol=G.bioMode
-          ?(a._bioMother?SKPal.red:(a._bioWasHero?SKPal.sandBright:(a.alien?SKPal.redBright:SKPal.n250)))
-          :((G.extMode==='control')?(a.alien?SKPal.red:SKPal.n250)
-            :(G.extMode==='demolition'?(a.alien?SKPal.red:SKPal.armor) /* 2027-01-01 爆破建制军统一建制蓝 */
-            :(G.extMode==='escort'?(a._isVip?SKPal.sand:(a.alien?SKPal.red:SKPal.n250))
-              :(a.alien?SKPal.redBright:SKPal.n250))));
+          ?(a._bioMother?SKPal.endBioMother:(a._bioWasHero?SKPal.endVip:(a.alien?SKPal.endHunt:SKPal.endSurvivor)))
+          :((G.extMode==='control'||G.extMode==='demolition')?(a.alien?SKPal.endRedTeam:SKPal.endBlueTeam)
+            :(G.extMode==='escort'?(a._isVip?SKPal.endVip:(a.alien?SKPal.endHunt:SKPal.endBlueTeam))
+              :(a.alien?SKPal.endHunt:SKPal.endSurvivor)));
         const extras=[];
         if(_miScore&&_miScore.scoreMeta){
           const _sm=_miScore.scoreMeta(_extCtx(),a);
@@ -4506,7 +4506,7 @@
         tr.innerHTML='<td class="col-rank">'+(idx+1)+'</td>'+
           '<td class="col-name">'+_escHtml(tagName(a))+bHtml+'</td>'+
           '<td style="color:'+m.campCol+';white-space:nowrap">'+_escHtml(m.camp)+'</td>'+
-          '<td style="color:'+(a.alive&&!a.downed?SKPal.greenBright:SKPal.n250)+';white-space:nowrap">'+fateOf(a)+'</td>'+
+          '<td style="color:'+(a.alive&&!a.downed?SKPal.endAlive:SKPal.endDead)+';white-space:nowrap">'+fateOf(a)+'</td>'+
           '<td class="col-c">'+(st.k|0)+'/'+(st.d|0)+'/'+(st.a|0)+'</td>'+
           '<td class="col-r">'+(st.dmg|0)+'</td>'+
           '<td class="col-extra">'+_escHtml(m.extras.join(' · ')||'—')+'</td>'+
@@ -4603,7 +4603,7 @@
       const mvpIt=(mvpAgent&&list.find(it=>it.a===mvpAgent))||list[0];
       if(mvpIt){
         const a=mvpIt.a, st=mvpIt.st, m=metaOf(mvpIt,list.indexOf(mvpIt));
-        const avaCol=a.color||m.campCol||SKPal.sand;
+        const avaCol=a.color||m.campCol||SKPal.endGoldDim;
         const numTxt=(a.i!=null)?('#'+(a.i+1)):'M';
         const extraTxt=m.extras.length?(' · '+m.extras.join(' / ')):'';
         mvpEl.innerHTML='<div class="end-mvp-ava" style="background:'+_escHtml(avaCol)+'">'+_escHtml(numTxt)+'</div>'+

@@ -2555,7 +2555,7 @@
     if (holds > 0) ex.push('控点' + holds);
     return {
       camp: a.alien ? '反叛军' : '建制军',
-      campCol: a.alien ? SKPal.red : SKPal.teamBlue,
+      campCol: a.alien ? SKPal.endRebel : SKPal.endBlueTeam,
       extra: ex.join(' · ')
     };
   }

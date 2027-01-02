@@ -3,6 +3,17 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 战绩结算页压灰完全回调（恢复鲜亮战报色）] — 2027-01-02
+
+- **依据**：用户裁定「战绩结算页面的压灰处理完全回调」。
+- **本批改动**：
+  1. `css/tokens.css`：新增「结算战绩页鲜亮战报色」令牌组（`--end-*`，仅 `#end` 结算页使用）——胜金 `#F3D28A` / 负红 `#FF8B80` / 平蓝 `#93C5FD`、蓝队 `#7CC0FF` / 红队 `#FF8A80` / 琥珀 `#F59E0B`、蓝红对比条渐变、页眉三套胜/负/平渐变与页脚渐变，均还原 V4.9 压灰前色值。
+  2. `css/screens/templates.css`：重写 `#end` 样式段——删除 V4.9「哑光炭灰」压灰覆盖块（页眉/标题/阵营条/对比条/勋章/MVP 头像去饱和 filter/时间线标签/页脚按钮全部改回鲜亮色）；保留全屏布局、`bg-terminal.webp` 底图与半透明面板；原 `box-shadow` 发光改用 3px 左边框 / 2px 琥珀描边（遵守 ui:lint 禁阴影），渐变统一收敛到 tokens 变量；`.end-body` 恢复可滚动（矮屏不再硬裁切）。
+  3. JS 侧鲜亮色：`js/engine/palette.js` 新增 `SKPal.end*` 战报色（`endRebel/endBlueTeam/endRedTeam/endHunt/endSurvivor/endVip/endGold/endGoldDim/endTeal/endExtract/endAlive/endDead/endBioMother`）；`js/game.js` 结算表「阵营」列 `campCol`、「存活/阵亡」列（`#86EFAC` / `#94A3B8`）、MVP 头像兜底色改回鲜亮色；`js/modes/{boss,control,demolition,escape,escort,expedition,extract}.js` 的 `scoreMeta.campCol`（仅结算页消费）同步还原压灰前色值。
+  4. `index.html` 资源串：`tokens.css / templates.css / palette.js / game.js` 与 7 个模式脚本 → `20270102p`。
+- **读数变化**（2027-01-02）：改动 10 个 JS `node --check` 全过；`npm run ui:lint` PASS（89 文件）；`node tests/check-t3.cjs` PASS 7 / WARN 5 / FAIL 0；`node tests/ui-e2e-audit.cjs --skip-tasks` 69 通过 / 0 失败；实拍结算页（control@map2 1920×1080 & 1280×720、trio@map1 1920×1080）计算色实测：胜标题 `rgb(243,210,138)` / 负 `rgb(255,139,128)` / 平 `rgb(147,197,253)`，阵营列蓝 `rgb(124,192,255)` 红 `rgb(255,138,128)`，对比条恢复蓝/红渐变，勋章 `rgb(246,215,148)`，MVP 头像 `filter:none` + 琥珀描边 `rgb(245,158,11)`，主按钮 `rgb(77,55,24)/rgb(255,244,216)`；trio 结算表 人类 `rgb(154,166,180)` / 存活 `rgb(134,239,172)`。
+- **下一批立项依据**：结算页 1280×720 下「我的战报」勋章行贴近页脚（存量布局，`.end-body` 已恢复滚动），可继续按矮屏收紧或折叠。
+
 ## [返航录V4.9.1 · UI 审计修复：局内覆层层级 / 暂停页终端布局 / 矮屏滚动 / 门禁补盲] — 2027-01-02
 
 - **依据**：`Returnlog Ui Audit B0dce69.md`（P0-1、P0-2、P1-1、P1-2、P2-1、P2-2 六项）。

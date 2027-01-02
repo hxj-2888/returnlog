@@ -772,7 +772,7 @@
 
   function scoreMeta(ctx, a) {
     if (!a) return null;
-    return { camp: '围剿小队', campCol: SKPal.sand, extra: '' };
+    return { camp: '围剿小队', campCol: SKPal.endGold, extra: '' };
   }
 
   function drawWorldMob(rc, m, T) {

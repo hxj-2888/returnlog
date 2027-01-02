@@ -1679,7 +1679,7 @@
       if (!a) return null;
       return {
         camp: a.alien ? '堕落掠夺者' : '探险小队',
-        campCol: a.alien ? SKPal.red : SKPal.n250,
+        campCol: a.alien ? SKPal.endRebel : SKPal.endTeal,
         extra: a.alien ? '阻击' : ('遗物 ' + (a._expRelicCount || 0))
       };
     },

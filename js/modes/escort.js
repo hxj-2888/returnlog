@@ -3881,14 +3881,14 @@
       if (a._isVip) {
         return {
           camp: '博士',
-          campCol: SKPal.sandBright,
+          campCol: SKPal.endVip,
           extra: (st && st.vipArrived) ? '全船巡检完成' : ((st && st.vipDead) ? '中途阵亡' : '全船巡检中')
         };
       }
       if (a.alien) {
-        return { camp: '伏击方', campCol: SKPal.redBright };
+        return { camp: '伏击方', campCol: SKPal.endHunt };
       }
-      return { camp: '护卫方', campCol: SKPal.n250 };
+      return { camp: '护卫方', campCol: SKPal.endBlueTeam };
     },
 
     drawMiniOverlay: function (mc, T) {

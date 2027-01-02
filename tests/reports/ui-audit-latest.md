@@ -1,8 +1,8 @@
 # 新返航录 · 全自动 UI & 全模式 & 全任务端到端实测报告
 
-- 生成时间：2027-01-02T03:37:05.389Z
-- 耗时：54.8s
-- 结果：**96 通过 / 0 失败**
+- 生成时间：2027-01-02T03:52:55.109Z
+- 耗时：38.8s
+- 结果：**69 通过 / 0 失败**
 - 截图目录：`tests/screenshots/ui-audit/`
 
 ## 失败项汇总
@@ -77,31 +77,4 @@
 - [PASS] (局内暂停覆层) 暂停页点「设置」→ 设置层(>=10010)盖在暂停页之上，关闭后暂停仍在，继续后恢复 — {"opened":true,"zSet":10010,"closed":true,"pauseStill":true,"resumed":true,"bp":{"z":10005,"h":1080,"winH":1080},"zTac":4}
 - [PASS] (局内覆层层级) 战备背包 100dvh 满屏且层级压过局内常驻 HUD — {"z":10005,"h":1080,"winH":1080}
 - [PASS] (局内覆层层级) 暂停/设置/背包开关全流程零 pageerror
-- [PASS] (任务审计) 引擎组同步 [engine-sync/turn]
-- [PASS] (任务审计) 温控面板 [thermal-coils/turn]
-- [PASS] (任务审计) 消毒循环 [sterilize-chamber/turn]
-- [PASS] (任务审计) 电路维修 [panel-fix-wide/drag]
-- [PASS] (任务审计) 保险盘接线 [panel-fix/undefined]
-- [PASS] (任务审计) 零件车 [parts-cart/drag]
-- [PASS] (任务审计) 变压器换芯 [transformer-core/drag]
-- [PASS] (任务审计) 外门气密 [airlock-seal/turn]
-- [PASS] (任务审计) 工作台 [armory-bench/turn]
-- [PASS] (任务审计) 氧气循环 [oxygen-vents/slide]
-- [PASS] (任务审计) 培养罐补液 [tank-fill/holdBand]
-- [PASS] (任务审计) 药柜 [med-case/slide]
-- [PASS] (任务审计) 手术台校准 [surgery-cal/drag]
-- [PASS] (任务审计) 餐台清洁 [galley-clean/scrub]
-- [PASS] (任务审计) 配餐台盘点 [galley-ration/tapSeq]
-- [PASS] (任务审计) 娱乐桌 [rec-board/drag]
-- [PASS] (任务审计) 点唱机 [jukebox-panel/slide]
-- [PASS] (任务审计) 监控墙重连 [cam-wall/turn]
-- [PASS] (任务审计) 操作台 [bridge-console/slide]
-- [PASS] (任务审计) 录像归档 [archive-desk/hold]
-- [PASS] (任务审计) 弹药清点 [ammo-load/slide]
-- [PASS] (任务审计) 靶道校准 [target-lane/aim]
-- [PASS] (任务审计) 库存盘点 [inventory-bay/scan]
-- [PASS] (任务审计) 舱压均衡 [airlock-pressure/turn]
-- [PASS] (任务审计) 货箱封条 [cargo-seal/slide]
-- [PASS] (任务审计) 出库扫描 [outbound-scan/scan]
-- [PASS] (任务审计) 配电室电闸 [breaker/lever]
 - [PASS] (快照校验) npm run plate:check 通过 — [plate:check] 通过（0 错误）

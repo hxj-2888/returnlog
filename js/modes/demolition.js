@@ -1664,7 +1664,7 @@
     var atk = isAttacker(st, a);
     return {
       camp: (a.alien ? '反叛军' : '建制军') + (atk ? '·攻' : '·守'),
-      campCol: a.alien ? SKPal.red : SKPal.armor
+      campCol: a.alien ? SKPal.endRedTeam : SKPal.endBlueTeam
     };
   }
 

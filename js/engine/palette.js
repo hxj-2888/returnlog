@@ -27,6 +27,11 @@
     armor: '#62B8EE', armorDim: '#3F7098', armor950: '#18293A',
     /* 建制军/蓝队语义色（V4.10：此前压灰误用 n250/n300 灰阶，导致「建制军占点」与「无人占领」同灰） */
     teamBlue: '#5AA9FF', teamBlueBright: '#A8D2FF', teamBlueDim: '#3E7BB8',
+    /* 结算战绩页鲜亮战报色（V4.9 压灰完全回调：仅 #end 阵营列 / 生死列 / MVP 底色使用，还原压灰前色值） */
+    endRebel: '#E0574F', endBlueTeam: '#5AA9FF', endRedTeam: '#FF6B61', endHunt: '#FF8A7A',
+    endSurvivor: '#9AA6B4', endVip: '#F0C674', endGoldDim: '#E0B66E', endGold: '#D4A862',
+    endTeal: '#6FE3F2', endExtract: '#8FA86B', endAlive: '#86EFAC', endDead: '#94A3B8',
+    endBioMother: '#FF5E57',
     /* 半透明叠层常用色（与上方 rgb 主色一致） */
     sandA: function (a) { return 'rgba(237,187,99,' + a + ')'; },
     redA: function (a) { return 'rgba(240,100,90,' + a + ')'; },

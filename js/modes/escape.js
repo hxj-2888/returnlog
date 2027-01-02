@@ -858,13 +858,13 @@
       if (a.alien) {
         return {
           camp: '猎手',
-          campCol: SKPal.redBright,
+          campCol: SKPal.endHunt,
           extra: (a.stunT || 0) > 0 ? '受击瘫痪' : '狩猎'
         };
       }
       return {
         camp: '幸存者',
-        campCol: SKPal.n250,
+        campCol: SKPal.endSurvivor,
         extra: a._escaped ? '已撤离' : ((a.downed || !a.alive) ? '已淘汰' : '未撤离')
       };
     },
