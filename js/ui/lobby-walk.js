@@ -167,7 +167,25 @@
       }
     }
   };
+  var RELEASE = global.SKRelease || null;
+  function releasePeerLabel() {
+    if (!RELEASE) return '';
+    return RELEASE.id === 'deck1' ? '前往下层战区' : '返回上层舰岛';
+  }
+  function openReleasePeer() {
+    if (!RELEASE || !RELEASE.peerUrl) return false;
+    var url = String(RELEASE.peerUrl);
+    try {
+      var w = global.open(url, '_blank', 'noopener');
+      if (!w && global.location) global.location.href = url;
+    } catch (_) {
+      if (global.location) global.location.href = url;
+    }
+    return true;
+  }
+
   function currentMapId() {
+    if (RELEASE && RELEASE.mapId) return String(RELEASE.mapId);
     if (M && M.id) return M.id;
     var cur = (global.SKMaps && typeof global.SKMaps.current === 'function') ? global.SKMaps.current() : null;
     return (cur && cur.id) || 'map1';
@@ -319,7 +337,7 @@
     '垂直升降 · 中央会议室西墙外侧设有重型垂直升降梯，走近即可下潜至「下层工业甲板（DECK 02）」',
     '航行日志 · 遇到断电警报时，优先结伴前往配电室合闸并留意走廊盲区',
     '武器贴士 · 3/4/5 键可切换手雷、燃烧瓶与烟雾弹，按住左键蓄力远投',
-    '舰桥简报 · 点击中央全息沙盘可瞬移至任意舱室，或开启全船导览巡检'
+    '舰桥简报 · 中央全息沙盘实时投影全船舱室布局与当前所在位置'
   ];
 
   (function initBootCover() {
@@ -403,7 +421,10 @@
   var baseMapId = (M && M.id) || 'map1';
   function resolveLobbyBaseSrc(mapObj) {
     var src = mapObj && mapObj.baseImg;
-    if (!src) return { src: 'assets/scene/v4/base-lit.webp', fallback: true };
+    if (!src) {
+      var fbSrc = (RELEASE && RELEASE.mapId === 'map2') ? 'assets/scene/v4/map2-lit.webp' : 'assets/scene/v4/base-lit.webp';
+      return { src: fbSrc, fallback: true };
+    }
     var full = /^(assets\/|https?:|file:)/.test(src) ? src : ('assets/scene/' + src);
     return { src: full, fallback: false };
   }
@@ -431,7 +452,7 @@
           baseMapId = targetMapId;
           baseReady = true;
         };
-        fb.src = 'assets/scene/v4/base-lit.webp';
+        fb.src = (RELEASE && RELEASE.mapId === 'map2') ? 'assets/scene/v4/map2-lit.webp' : 'assets/scene/v4/base-lit.webp';
       }
     };
     im.src = info.src;
@@ -492,7 +513,8 @@
   });
 
   var spaceBgPreload = new Image();
-  trackAsset(spaceBgPreload, 'assets/scene/v4/space-bg.webp', '同步深空星域背景…', null);
+  var _spaceBgSrc = (RELEASE && RELEASE.mapId === 'map2') ? 'assets/scene/v4/space-bg-map2.webp' : 'assets/scene/v4/space-bg.webp';
+  trackAsset(spaceBgPreload, _spaceBgSrc, '同步深空星域背景…', null);
 
   var pipeImgs = {};
   (M.pipes || []).forEach(function (q) {
@@ -918,7 +940,7 @@
 
   /* 双战区 Tab 互斥视图切换：Tab 与地图的唯一调度在 main.js；此处只做 DOM 显隐与兜底选中 */
   function setActiveConfigGroup(group, opts) {
-    var grp = normGroup(group);
+    var grp = (RELEASE && RELEASE.id) ? normGroup(RELEASE.id) : normGroup(group);
     pickEl.querySelectorAll('#home-mode-groups [data-mode-group]').forEach(function (btn) {
       var on = btn.getAttribute('data-mode-group') === grp;
       btn.classList.toggle('sel', on);
@@ -1812,6 +1834,14 @@
   function triggerTunnelTransfer() {
     var tun = getActiveTunnel();
     if (!tun) return;
+    if (RELEASE && RELEASE.peerUrl) {
+      var nowPeer = performance.now();
+      if (state.tunnelBusy || nowPeer < state.tunnelCooldownUntil) return;
+      state.tunnelCooldownUntil = nowPeer + 1200;
+      playDoorSfx('open');
+      openReleasePeer();
+      return;
+    }
     var nowMs = performance.now();
     if (state.tunnelBusy || nowMs < state.tunnelCooldownUntil) return;
     state.tunnelBusy = true;
@@ -2236,25 +2266,20 @@
     if (!isLobbyVisible()) return;
     var rect = canvas.getBoundingClientRect();
     var sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
-    var hr = hitTestHoloRoom(sx, sy);
-    var hs = hr ? null : hitTestSeat(sx, sy);
-    var htn = (hr || hs) ? null : hitTestTunnel(sx, sy);
-    var ht = (hr || hs || htn) ? null : hitTestTerminal(sx, sy);
-    state.hoverRoomId = hr ? hr.id : null;
+    var hs = hitTestSeat(sx, sy);
+    var htn = hs ? null : hitTestTunnel(sx, sy);
+    var ht = (hs || htn) ? null : hitTestTerminal(sx, sy);
+    state.hoverRoomId = null;
     state.hoverSeatId = hs ? hs.id : null;
     state.hoverTunnel = !!htn;
     state.hoverTermId = ht ? ht.id : null;
-    canvas.style.cursor = (hr || hs || htn || ht) ? 'pointer' : 'crosshair';
+    canvas.style.cursor = (hs || htn || ht) ? 'pointer' : 'crosshair';
   });
 
   canvas.addEventListener('click', function (ev) {
     if (!isLobbyVisible()) return;
     var rect = canvas.getBoundingClientRect();
     var sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
-
-    var hr = hitTestHoloRoom(sx, sy);
-    /* 2027-01-01 大厅精简：圆桌全息沙盘点击瞬移关闭 */
-    if (hr && interactablesOn()) { markGuide('holo'); teleportToRoom(hr.id); return; }
 
     var hs = hitTestSeat(sx, sy);
     if (hs && npcDialogOn()) { activateSeat(hs); return; }
@@ -2453,29 +2478,24 @@
       ctx.stroke();
     });
 
-    /* 5. SKMaps 真实房间多边形轮廓与交互高亮 */
+    /* 5. SKMaps 真实房间多边形轮廓（中央全息沙盘仅作展示，不响应舱室悬停/点击瞬移） */
     var pulse = 0.5 + 0.5 * Math.sin(T * 2.6);
-    var hoveredRoom = null;
     M.rooms.forEach(function (r) {
-      var isHover = state.hoverRoomId === r.id;
       var isHl = !!hlSet[r.id];
       var term = interactablesOn() ? TERMINAL_BY_ROOM[r.id] : null;
-      if (isHover) hoveredRoom = r;
       ctx.beginPath();
       r.poly.forEach(function (p, i) {
         var px = ox + p[0] * sc, py = oy + p[1] * sc;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
       ctx.closePath();
-      ctx.fillStyle = isHover ? 'rgba(196, 180, 151, 0.34)'
-        : term ? ('rgba(107, 155, 194, ' + (0.14 + pulse * 0.06).toFixed(3) + ')')
+      ctx.fillStyle = term ? ('rgba(107, 155, 194, ' + (0.14 + pulse * 0.06).toFixed(3) + ')')
         : isHl ? ('rgba(196, 180, 151, ' + (0.10 + pulse * 0.05).toFixed(3) + ')')
         : (hasRealBase ? 'rgba(107, 155, 194, 0.05)' : 'rgba(154, 166, 180, 0.12)');
-      ctx.strokeStyle = isHover ? 'rgba(221, 208, 182, 0.96)'
-        : term ? 'rgba(107, 155, 194, 0.85)'
+      ctx.strokeStyle = term ? 'rgba(107, 155, 194, 0.85)'
         : isHl ? 'rgba(196, 180, 151, 0.72)'
         : 'rgba(148, 178, 206, 0.42)';
-      ctx.lineWidth = isHover ? 1.8 : (term ? 1.25 : 0.9);
+      ctx.lineWidth = term ? 1.25 : 0.9;
       ctx.fill();
       ctx.stroke();
 
@@ -2546,26 +2566,6 @@
       ctx.stroke();
     }
     ctx.restore();
-
-    if (hoveredRoom) {
-      var info = ROOM_INFO[hoveredRoom.id] || { title: hoveredRoom.name, desc: '点击瞬移' };
-      var hTerm = TERMINAL_BY_ROOM[hoveredRoom.id];
-      var tipText = info.title + (hTerm ? (' · [' + hTerm.label + '] ' + hTerm.desc) : (info.desc ? (' · ' + info.desc) : '')) + ' · 点击瞬移';
-      var rx = Math.round(ox + (hoveredRoom.rect[0] + hoveredRoom.rect[2] * 0.5) * sc);
-      var ry = Math.round(oy + hoveredRoom.rect[1] * sc);
-      ctx.font = '600 11.5px system-ui,"Microsoft YaHei",sans-serif';
-      var tw = Math.ceil(ctx.measureText(tipText).width + 18);
-      var bx = Math.round(rx - tw * 0.5), by = ry - 30;
-      ctx.fillStyle = SKPal.n900;
-      ctx.fillRect(bx, by, tw, 24);
-      ctx.strokeStyle = hTerm ? 'rgba(107, 155, 194, 0.9)' : 'rgba(196, 180, 151, 0.85)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 23);
-      ctx.fillStyle = SKPal.n100;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tipText, rx, by + 12);
-    }
     ctx.restore();
   }
 
@@ -2807,7 +2807,9 @@
     if (tunnelTagEl) {
       var dlgOpen = !!(state.dlg || minimapState.open);
       var showTag = onScreen && !dlgOpen && (isNear || isHover);
-      tunnelTagEl.textContent = '重型升降梯 · 前往「' + tun.targetName + '」[E]';
+      tunnelTagEl.textContent = (RELEASE && RELEASE.peerUrl)
+        ? ('重型升降梯 · ' + releasePeerLabel() + ' [E] ↗')
+        : ('重型升降梯 · 前往「' + tun.targetName + '」[E]');
       tunnelTagEl.classList.toggle('show', showTag);
       tunnelTagEl.style.display = showTag ? '' : 'none';
       if (showTag) {
@@ -3359,19 +3361,25 @@
     state.camY += (camTy - state.camY) * k;
     state.camScale += (state.targetScale - state.camScale) * k;
 
-    /* 实体跨舰换乘隧道：直接走入核心区（<= 1.05 米）自动触发切图（带 1.2s 防抖冷却） */
+    /* 实体跨舰换乘隧道：开发态直接走入核心区（<= 1.05 米）自动触发切图；分包发版态改为走近显示外链按钮，避免误触外跳 */
     var activeTun = getActiveTunnel();
     var distTun = activeTun ? Math.hypot(state.px - activeTun.x, state.py - activeTun.y) : 999;
-    if (activeTun && distTun <= 1.05 && !state.tunnelBusy && performance.now() >= state.tunnelCooldownUntil) {
+    if (!(RELEASE && RELEASE.peerUrl) && activeTun && distTun <= 1.05 && !state.tunnelBusy && performance.now() >= state.tunnelCooldownUntil) {
       triggerTunnelTransfer();
     }
 
     /* 探测最近交互实体 */
     var best = null, bestD = 2.6;
-    /* 2027-01-01 大厅精简：升降梯交互、NPC 对话、功能终端提示全部关闭 */
-    if (interactablesOn() && activeTun && distTun <= 2.6) {
+    /* 2027-01-01 大厅精简：升降梯交互、NPC 对话、功能终端提示全部关闭；分包发版态保留外链升降梯提示 */
+    if ((interactablesOn() || (RELEASE && RELEASE.peerUrl)) && activeTun && distTun <= 2.6) {
       bestD = distTun;
-      best = { type: 'tunnel', item: activeTun, label: '重型升降梯 · 前往「' + activeTun.targetName + '」[E]' };
+      best = {
+        type: 'tunnel',
+        item: activeTun,
+        label: (RELEASE && RELEASE.peerUrl)
+          ? ('重型升降梯 · ' + releasePeerLabel() + ' [E] ↗')
+          : ('重型升降梯 · 前往「' + activeTun.targetName + '」[E]')
+      };
     }
     if (npcDialogOn()) activeSeats().forEach(function (seat) {
       var d = Math.hypot(state.px - seat.x, state.py - seat.y);

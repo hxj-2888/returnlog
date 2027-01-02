@@ -79,10 +79,15 @@
     return out;
   }
 
+  function storageKey() {
+    var prefix = (global.SKRelease && global.SKRelease.storagePrefix) ? String(global.SKRelease.storagePrefix) : '';
+    return prefix + mcfg().storageKey;
+  }
+
   function load() {
     if (MEM) return MEM;
     var raw = null;
-    try { if (global.localStorage) raw = global.localStorage.getItem(mcfg().storageKey); } catch (_) { raw = null; }
+    try { if (global.localStorage) raw = global.localStorage.getItem(storageKey()); } catch (_) { raw = null; }
     var parsed = null;
     if (raw) {
       try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
@@ -93,7 +98,7 @@
 
   function save() {
     if (!MEM) return false;
-    try { if (global.localStorage) global.localStorage.setItem(mcfg().storageKey, JSON.stringify(MEM)); } catch (_) { return false; }
+    try { if (global.localStorage) global.localStorage.setItem(storageKey(), JSON.stringify(MEM)); } catch (_) { return false; }
     return true;
   }
 

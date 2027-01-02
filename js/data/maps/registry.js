@@ -16,16 +16,20 @@
   var _currentId = null;
   var _listeners = [];
 
+  function lockedMapId() {
+    return (global.SKRelease && global.SKRelease.mapId) ? String(global.SKRelease.mapId) : null;
+  }
+
   /* V4.2 双战区大厅唯一真源：战区 Tab ↔ 强制地图 ↔ 可玩模式清单（lobby / main / game 只读引用，禁止各自硬编码） */
   var ZONE_POLICY = Object.freeze({
     deck2: Object.freeze({
-      id: 'deck2', name: '下层战区', title: '下层战区 · DECK 02',
-      mapId: 'map2', tag: 'DECK 02 · 下层战区', defaultMode: 'control',
+      id: 'deck2', name: '火并', title: '火并 · DECK 02',
+      mapId: 'map2', tag: 'DECK 02 · 火并', defaultMode: 'control',
       modes: Object.freeze(['control', 'demolition', 'brawl', 'escort', 'bio'])
     }),
     deck1: Object.freeze({
-      id: 'deck1', name: '上层舰岛', title: '上层舰岛 · DECK 01',
-      mapId: 'map1', tag: 'DECK 01 · 上层舰岛', defaultMode: 'trio',
+      id: 'deck1', name: '暗流', title: '暗流 · DECK 01',
+      mapId: 'map1', tag: 'DECK 01 · 暗流', defaultMode: 'trio',
       modes: Object.freeze(['trio', 'classic', 'bio'])
     })
   });
@@ -92,6 +96,8 @@
   }
 
   function use(id) {
+    var locked = lockedMapId();
+    if (locked && id !== locked) return null;
     if (!id || !REG[id]) return null;
     var prevId = _currentId;
     var mapDef = REG[id];
@@ -119,8 +125,13 @@
     REG[id] = normalized;
     if (isNew) ORDER.push(id);
 
-    /* 首个注册地图自动激活（默认优先 'map1'） */
-    if (!_currentId) {
+    /* 首个注册地图自动激活；若注入了 SKRelease.mapId，则仅激活锁定地图 */
+    var locked = lockedMapId();
+    if (locked) {
+      if (id === locked) {
+        use(id);
+      }
+    } else if (!_currentId) {
       use(id);
     } else if (_currentId === id) {
       global.SKMapData = normalized;
@@ -129,7 +140,9 @@
   }
 
   function list() {
-    return ORDER.map(function (id) {
+    var locked = lockedMapId();
+    var ids = locked ? (REG[locked] ? [locked] : []) : ORDER;
+    return ids.map(function (id) {
       var m = REG[id];
       return {
         id: m.id,
@@ -214,8 +227,11 @@
       register(global._SKMapDefs[di]);
     }
   }
-  /* 若存在默认 map1 且尚未激活，确保默认指向 map1 */
-  if (!_currentId && REG.map1) {
+  /* 若注入 SKRelease.mapId，优先锁定；否则默认指向 map1 */
+  var _initLock = lockedMapId();
+  if (_initLock && REG[_initLock]) {
+    use(_initLock);
+  } else if (!_currentId && REG.map1) {
     use('map1');
   }
 
@@ -226,6 +242,7 @@
   global.SKMaps = Object.freeze({
     register: register,
     use: use,
+    select: use,
     get: get,
     current: current,
     list: list,

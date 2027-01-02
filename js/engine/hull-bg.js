@@ -12,7 +12,9 @@
 (function (global) {
   'use strict';
 
-  var SRC = 'assets/scene/v4/space-bg.webp';
+  var SRC = (global.SKRelease && global.SKRelease.mapId === 'map2')
+    ? 'assets/scene/v4/space-bg-map2.webp'
+    : 'assets/scene/v4/space-bg.webp';
   var _cache = Object.create(null);
 
   /* 按 src 键控的图片缓存表：每张背景只加载一次；加载失败记录 error 状态，绘制时无缝回退默认 SRC */

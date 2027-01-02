@@ -114,9 +114,19 @@
     } catch (e) {}
     return null;
   }
+  function releaseId() {
+    return (global.SKRelease && global.SKRelease.id) ? String(global.SKRelease.id) : null;
+  }
+  function releaseMapId() {
+    return (global.SKRelease && global.SKRelease.mapId) ? String(global.SKRelease.mapId) : null;
+  }
+  function defaultSpaceBg() {
+    return releaseMapId() === 'map2' ? 'assets/scene/v4/space-bg-map2.webp' : 'assets/scene/v4/space-bg.webp';
+  }
   function getMapBaseSrc(mapId) {
     var def = mapId ? getMapDef(mapId) : currentMapDef();
-    return (def && def.baseImg) ? def.baseImg : 'v4/base-lit.webp';
+    if (def && def.baseImg) return def.baseImg;
+    return releaseMapId() === 'map2' ? 'v4/map2-lit.webp' : 'v4/base-lit.webp';
   }
   function getMapDarkSrc(mapId) {
     var def = mapId ? getMapDef(mapId) : currentMapDef();
@@ -131,14 +141,14 @@
 
   /* 船体外景与走廊阻断墙贴图注册表（统一加载，清理退役四向回退图） */
   var CORR_WALL_ASSETS = {
-    space_bg: 'assets/scene/v4/space-bg.webp',
+    space_bg: defaultSpaceBg(),
     corr_bulkhead: 'assets/scene/v4/facility/corr-bulkhead.webp'
   };
 
   /* 分级预加载清单（Tier 1 阻塞 #boot-loader 尽快进大厅；Tier 2 进大厅后空闲后台静默加载） */
   var TIER1_IMGS = {
     base: getMapBaseSrc(),
-    space_bg: 'assets/scene/v4/space-bg.webp',
+    space_bg: defaultSpaceBg(),
     door: 'v4/tex/door-panel.webp',
     holo_ship: 'v4/holo-ship-model.webp',
     cr_1: 'crew/crew-01.webp',
@@ -195,6 +205,8 @@
   function buildPackItems(packId) {
     var items = [];
     var push = function (k, src, opt) { items.push({ k: k, src: src, opt: !!opt }); };
+    var relId = releaseId();
+    var relMap = releaseMapId();
     if (packId === 'core') {
       push('ui_boot_poster', 'assets/ui/boot-poster.webp', false);
       push('ui_panel_steel', 'assets/ui/panel-steel-bg.webp', false);
@@ -206,7 +218,7 @@
       push('ui_rifle_icon', 'assets/ui/rifle-icon.webp', false);
       push('icon_gun', 'assets/icon-gun.webp', false);
       push('icon_knife', 'assets/icon-knife.webp', false);
-      push('c4_bomb', 'assets/ui/c4-bomb.png', false); /* 爆破模式 C4 正统美术（2027-01-01 入库，256×256 透明底） */
+      if (relId !== 'deck1') push('c4_bomb', 'assets/ui/c4-bomb.png', false); /* 爆破模式 C4 正统美术（2027-01-01 入库，256×256 透明底） */
       push('ammo_pack', 'assets/ui/ammo-pack.png', false); /* 遗体掉落战术弹药包正统美术（2027-01-01 入库，256×256 透明底） */
       push('knife_throw', 'assets/ui/knife-throw.png', false); /* 飞刀刀身正统美术（2027-01-02 入库，320×56 透明底，飞行中自转） */
       push('grenade_sprite', 'assets/grenade-sprite.webp', false);
@@ -244,11 +256,11 @@
       push('crew_arm_fore', 'assets/fx/crew-arm-fore.webp', true);
       push('crew_arm_glove', 'assets/fx/crew-arm-glove.webp', true);
     } else if (packId === 'lobby') {
-      push('space_bg', 'assets/scene/v4/space-bg.webp', true);
+      push('space_bg', defaultSpaceBg(), true);
       push('door', 'v4/tex/door-panel.webp', false);
       push('holo_ship', 'v4/holo-ship-model.webp', true);
-      push('npc_social', 'assets/npc/npc-social.webp', true);
-      push('npc_tactical', 'assets/npc/npc-tactical.webp', true);
+      if (relMap !== 'map2') push('npc_social', 'assets/npc/npc-social.webp', true);
+      if (relMap !== 'map1') push('npc_tactical', 'assets/npc/npc-tactical.webp', true);
       push('npc_core', 'assets/npc/npc-core.webp', true);
       push('npc_expedition', 'assets/npc/npc-expedition.webp', true);
       push('cr_1', 'crew/crew-01.webp', false);
@@ -270,6 +282,7 @@
         push('ui_mode_' + modeCovers[mci], 'assets/ui/modes/' + modeCovers[mci] + '.webp', true);
       }
     } else if (packId === 'map1') {
+      if (relMap === 'map2') return items;
       push('base', getMapBaseSrc('map1'), false);
       var m1Dark = getMapDarkSrc('map1');
       if (m1Dark) push('base_dark', m1Dark, true);
@@ -295,6 +308,7 @@
       push('fx_supply_ammo', 'v4/facility/supply-ammo.webp', false);
       push('fx_supply_med', 'v4/facility/supply-med.webp', false);
     } else if (packId === 'map2') {
+      if (relMap === 'map1') return items;
       var m2 = getMapDef('map2');
       if (m2 && m2.baseImg) push('base', m2.baseImg, false);
       if (allowLocalBaseTiles() && m2 && m2.baseTiles && m2.baseTiles.dir) {
@@ -318,6 +332,8 @@
     } else if (packId === 'minigame') {
       for (var mi = 0; mi < MINIGAME_FILES.length; mi++) {
         var mf = MINIGAME_FILES[mi];
+        if (relId === 'deck2' && mf !== 'c4-plant-sheet.webp') continue;
+        if (relId === 'deck1' && mf === 'c4-plant-sheet.webp') continue;
         var mk = 'mg_' + mf.replace(/\.webp$/i, '').replace(/[^a-z0-9]+/gi, '_');
         push(mk, 'assets/minigame/' + mf, true);
       }
@@ -329,7 +345,7 @@
       push('fx_arc', 'v4/facility/fx-arc.webp', true);
       push('fx_weld', 'v4/facility/fx-weld.webp', true);
       push('fx_task', 'v4/facility/fx-task.webp', true);
-      push('mg_c4_plant_sheet', 'assets/minigame/c4-plant-sheet.webp', true);
+      if (relId !== 'deck1') push('mg_c4_plant_sheet', 'assets/minigame/c4-plant-sheet.webp', true);
     }
     return items;
   }
@@ -701,6 +717,7 @@
   function allowLocalBaseTiles() {
     try {
       if (global.__SK_FORCE_TILES__) return true;
+      if (global.SKRelease) return false;
       return !!(global.location && global.location.protocol === 'file:');
     } catch (e) {
       return false;

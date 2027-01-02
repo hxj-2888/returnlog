@@ -329,9 +329,11 @@
     ensureOpt('corr_wall_d2','v4/facility/corr-wall-d2.webp');
     ensure('door','v4/tex/door-panel.webp');
     /* BUG-16：map2-door-panel.webp 不在受控资产清单内，Map 2 统一复用 door-panel.webp，避免每次进图必发 404 */
-    for(const k in FLOOR) ensure('fl_'+k,FLOOR[k]);
-    const FSET=new Set(Object.values(FURN));
-    for(const f of FSET) ensure('fu_'+f,'cozy/furniture/'+f+'.webp');
+    if (!(global.SKRelease && global.SKRelease.mapId === 'map2')) {
+      for(const k in FLOOR) ensure('fl_'+k,FLOOR[k]);
+      const FSET=new Set(Object.values(FURN));
+      for(const f of FSET) ensure('fu_'+f,'cozy/furniture/'+f+'.webp');
+    }
     for(let i=1;i<=15;i++) ensure('cr_'+i,'crew/crew-'+String(i).padStart(2,'0')+'.webp');
     /* 设施 2.5D 贴图（tools/gen-facility-sprites.py · SDXL 出图 + 统一调色抠图）：
        与 Blender 底图共用同一套冷暗配色；未就绪时 drawFacilities 自动回退到
@@ -357,7 +359,7 @@
     /* 2027-01-01 正统美术落地：c4_bomb / ammo_pack 虽登记在 SKAssets core 包，
        但运行时加载只走 TIER1/TIER2/preloadSceneAssets 三条链，此前漏接导致 IMG 恒空、
        demolition.js 与 render.js 长期走代码兜底方块。在此真正 loadImg 加载生效。 */
-    ensure('c4_bomb','assets/ui/c4-bomb.png');
+    if (!(global.SKRelease && global.SKRelease.id === 'deck1')) ensure('c4_bomb','assets/ui/c4-bomb.png');
     ensure('ammo_pack','assets/ui/ammo-pack.png');
     ensure('knife_throw','assets/ui/knife-throw.png');
     /* R4 多材质受击动画与持久弹孔贴花（真 RGBA 透明 WebP） */

@@ -121,7 +121,7 @@
         '<b>建制军（守备与控点）vs 反叛军（突击与夺点）</b>纯枪战：下层战区已陷入建制军与反叛军的正面拉锯，外部威胁同时逼近。' +
         '开局从下层主控大厅 / 仓库 / 食堂 / 军械库 / 医疗间 / 引擎室等舱室抽取 4 个热点并排成固定路线，' +
         '同一时刻只有 1 个激活；<b>热点是舱内一片带掩体的区域</b>，区域内只剩一方存活成员时每秒 +1 队伍分，争夺中双方停分，先到 150 分获胜（8 分钟保底，平分骤死）。' +
-        '全员 <b>100 HP 连续血量</b>（3 枪倒）、<b>4 发弹匣</b>（走过自动拾取子弹包补弹）、连续 5 秒未受伤后呼吸回血、单槽投掷物（手雷 / 燃烧瓶 / 烟雾弹三选一，按 3/4/5 切换或 G 快捷抛投）、可钻管道（无尸体交互）。'
+        '全员 <b>100 HP 连续血量</b>（3 枪倒）、<b>4 发弹匣</b>（走过自动拾取子弹包补弹）、连续 5 秒未受伤后呼吸回血、可钻管道（无尸体交互）。'
     },
     escort: {
       rooms: ['bridge', 'warehouse', 'cam', 'transit', 'fun', 'armory', 'med', 'airlock', 'engine', 'ecosys', 'power'],
@@ -204,7 +204,7 @@
     control: {
       label: '热点争夺', hideAlien: false,
       human: { title: '建 制 军', desc: '守备与控点 · 抢占热点 · 清掉反叛军 · 守住区域拿分', where: '7 人 · 对称竞技',
-        note: '<h4>建制军 · 守备与控点</h4>下层战区已陷入建制军与反叛军的正面拉锯。纯枪战（5v5 / 6v6 / 7v7 可选）：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的建制军队员各 +1 站点分（计入个人总分）。<b>100 HP 连续血量</b>（3 枪倒）、<b>4 发弹匣</b>、连续 5 秒未受伤后呼吸回血、单槽投掷物（手雷 / 燃烧瓶 / 烟雾弹）、钻管道、走过自动拾取子弹包补弹（无尸体交互）。' },
+        note: '<h4>建制军 · 守备与控点</h4>下层战区已陷入建制军与反叛军的正面拉锯。纯枪战（5v5 / 6v6 / 7v7 可选）：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的建制军队员各 +1 站点分（计入个人总分）。<b>100 HP 连续血量</b>（3 枪倒）、<b>4 发弹匣</b>、连续 5 秒未受伤后呼吸回血、钻管道、走过自动拾取子弹包补弹（无尸体交互）。' },
       alien: { title: '反 叛 军', desc: '突击与夺点 · 争夺热点 · 击杀建制军 · 阻止对方控点', where: '7 人 · 对称竞技',
         note: '<h4>反叛军 · 突击与夺点</h4>与建制军完全同配置的纯枪战：独占热点区域每秒 +1 队伍分，队伍每得 1 分、当时仍在区域内的反叛军队员各 +1 站点分（计入个人总分）。先到 150 分或 8 分钟分高者胜。' },
       rules: '<b>建制军 vs 反叛军（5v5 / 6v6 / 7v7 可选，默认 7v7）</b>下层战区纯枪战：按住右键开镜精准爆头（2x 伤害）、[3/4/5] 切雷或按 G 快捷蓄力抛投、钻管道、走过自动拾取子弹包补弹（本模式无搜尸交互）。每局从下层甲板舱室抽 4 个热点排成固定路线轮换；独占热点区域每秒 +1 队伍分，先到 150 分或 8 分钟保底分高者胜。队伍每得 1 分，当时仍在区域内的该队存活队员各 +1 站点分并计入个人总分。'
@@ -470,13 +470,16 @@
   }
 
   function pickedModeFromDom() {
+    var rel = global.SKRelease || null;
     /* 双战区：只读当前可见战区面板里的选中模式（bio 两张卡各属 deck2/deck1，用面板作用域区分） */
     var secs = document.querySelectorAll('#home-mode [data-cfg-sec]');
     for (var i = 0; i < secs.length; i++) {
       if (secs[i].hidden) continue;
       var b = secs[i].querySelector('[data-mode].sel:not(.mode-dev)');
-      if (b) return b.getAttribute('data-mode');
+      if (b && !b.hidden) return b.getAttribute('data-mode');
     }
+    if (rel && rel.id === 'deck1') return 'trio';
+    if (rel && rel.id === 'deck2') return 'control';
     var gsel = document.querySelector('#home-mode-groups [data-mode-group].sel');
     var grp = gsel ? gsel.getAttribute('data-mode-group') : 'deck2';
     return grp === 'deck1' ? 'trio' : 'control';
@@ -538,47 +541,10 @@
     applyHighlight(a, html);
   }
 
-  function syncControlLoadoutUi(mode) {
-    var host = document.getElementById('home-tactical-panel');
-    if (!host) return;
+  function syncControlLoadoutUi() {
+    /* 选模式面板已移除「热点战术道具」挑选区，配装统一在战备演习仓管理 */
     var row = document.getElementById('home-ctrl-loadout');
-    if (mode !== 'control') {
-      if (row) row.style.display = 'none';
-      return;
-    }
-    /* V4.7：局外热点道具选择改为直接读写 SKLoadout 当前出战背包，与局内真源统一（不再使用 SKLoadoutChoice） */
-    var cur = 'grenade';
-    if (window.SKLoadout && typeof window.SKLoadout.getActiveBag === 'function') {
-      var _bag = window.SKLoadout.getActiveBag() || {};
-      if (_bag.lethal === 'grenade' || _bag.lethal === 'molotov') cur = _bag.lethal;
-      else if (_bag.tactical === 'smoke') cur = 'smoke';
-    }
-    if (!row) {
-      row = document.createElement('div');
-      row.id = 'home-ctrl-loadout';
-      row.className = 'ctrl-loadout';
-      row.innerHTML = '<span class="ctrl-loadout-lbl">热点战术道具：</span>' +
-        '<button type="button" class="ctrl-loadout-btn" data-ctrl-pick="grenade">手雷</button>' +
-        '<button type="button" class="ctrl-loadout-btn" data-ctrl-pick="molotov">燃烧瓶</button>' +
-        '<button type="button" class="ctrl-loadout-btn" data-ctrl-pick="smoke">烟雾弹</button>';
-      row.addEventListener('click', function (ev) {
-        var b = ev.target && ev.target.closest ? ev.target.closest('[data-ctrl-pick]') : null;
-        if (!b) return;
-        var val = b.getAttribute('data-ctrl-pick');
-        if (window.SKLoadout && typeof window.SKLoadout.setBagField === 'function') {
-          var idx = (typeof window.SKLoadout.getActiveBagIndex === 'function') ? window.SKLoadout.getActiveBagIndex() : 0;
-          if (val === 'smoke') window.SKLoadout.setBagField(idx, 'tactical', 'smoke');
-          else window.SKLoadout.setBagField(idx, 'lethal', val);
-        }
-        syncControlLoadoutUi('control');
-      });
-      host.appendChild(row);
-    }
-    row.style.display = 'flex';
-    var btns = row.querySelectorAll('[data-ctrl-pick]');
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle('sel', btns[i].getAttribute('data-ctrl-pick') === cur);
-    }
+    if (row && row.parentNode) row.parentNode.removeChild(row);
   }
 
   function highlightMode(mode) {
@@ -712,7 +678,8 @@
      玩家名 + 14 个 AI 名；只写 localStorage（sk.roster.v1），不进对局状态。
      对局侧通过 SKHome.roster() 取一份**已去重、已补位**的名单。
      新输入的名字会并入本机名字库，供「随机名字」继续抽到。 */
-  var RKEY = 'sk.roster.v1';
+  var _relPrefix = (global.SKRelease && global.SKRelease.storagePrefix) ? String(global.SKRelease.storagePrefix) : '';
+  var RKEY = _relPrefix + 'sk.roster.v1';
   var DN = (global.SKNames && global.SKNames.DEFAULT) || ['星尘'];
   var EX = (global.SKNames && global.SKNames.EXTRA) || [];
   var R = loadRoster();

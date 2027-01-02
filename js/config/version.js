@@ -22,8 +22,19 @@
 (function (global) {
   'use strict';
 
+  var rel = global.SKRelease || null;
+  var relId = rel && rel.id ? String(rel.id) : '';
+  var defaultSubtitle = relId === 'deck1'
+    ? 'DECK 01 · 暗流'
+    : (relId === 'deck2' ? 'DECK 02 · 火并' : '');
+  var displayName = (rel && rel.title)
+    ? String(rel.title)
+    : (relId === 'deck1' ? '新返航录 · 暗流' : (relId === 'deck2' ? '新返航录 · 火并' : '新返航录'));
+
   global.SKConfig = Object.freeze({
-    name: '新返航录',
+    name: displayName,
+    subtitle: (rel && rel.subtitle) ? String(rel.subtitle) : defaultSubtitle,
+    releaseId: relId,
     version: '返航录V4.9.5',
     build: '2027-01-02',
     license: 'MIT',

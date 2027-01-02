@@ -1,6 +1,7 @@
 # 新返航录 Cloudflare Pages 配置
+# 说明：移除 pages_build_output_dir，避免根目录 wrangler.toml 覆盖 Cloudflare Pages 控制台
+# 对双项目（returnlog → dist/deck1，returnlog-deck2 → dist/deck2）的构建输出目录设置。
 name = "returnlog"
-pages_build_output_dir = "."
 compatibility_date = "2026-01-01"
 
 [[d1_databases]]

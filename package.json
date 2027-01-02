@@ -13,11 +13,33 @@
     "url": "https://github.com/hxj-2888/returnlog.git"
   },
   "scripts": {
+    "start": "node tools/serve.cjs",
+    "dev": "node tools/serve.cjs",
+    "guard": "node tools/asset-guard.cjs",
+    "guard:expired": "node tools/asset-guard.cjs --expired",
+    "t3:check": "node tests/check-t3.cjs",
+    "t3:check:strict": "node tests/check-t3.cjs --strict",
+    "test": "node tests/e2e-full.cjs",
+    "smoke:modes": "node tests/smoke-modes.cjs",
+    "ci:gate": "node tests/e2e-full.cjs",
     "sim": "node tests/monte-carlo.cjs",
     "sim:control": "node tests/sim-map2-control.cjs",
+    "check:weapons": "node tests/weapon-systems-check.cjs",
+    "ship": "node tools/ship.cjs",
+    "ship:fast": "node tools/ship.cjs --fast",
+    "ship:web": "node tools/ship.cjs --only=web,portfolio",
+    "plate:build": "node tests/plate/build.cjs",
+    "plate:check": "node tests/plate/validate.cjs",
     "test:ui": "node tests/ui-e2e-audit.cjs",
     "check:zones": "node tests/check-hotspot-zones.cjs",
-    "ui:lint": "python3 scripts/ui-lint.py"
+    "e2e": "node tests/e2e-full.cjs",
+    "e2e:full": "node tests/e2e-full.cjs --full",
+    "check:ai-stuck": "node tests/ai-stuck-check.cjs",
+    "ui:lint": "python3 scripts/ui-lint.py",
+    "ui:lint:js": "node scripts/ui-lint-all.cjs",
+    "build:deck1": "node scripts/build-split.cjs deck1",
+    "build:deck2": "node scripts/build-split.cjs deck2",
+    "build:split": "node scripts/build-split.cjs all"
   },
   "devDependencies": {
     "playwright-core": "^1.64.1"

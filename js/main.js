@@ -20,7 +20,17 @@
 (function () {
   'use strict';
 
-  var KEY = 'sk.settings.v1';
+  var RELEASE = window.SKRelease || null;
+  var STORAGE_PREFIX = (RELEASE && RELEASE.storagePrefix) ? String(RELEASE.storagePrefix) : '';
+  function skKey(k) { return STORAGE_PREFIX + k; }
+  function releaseAllowedMode(m) {
+    if (!RELEASE || !Array.isArray(RELEASE.allowedModes)) return true;
+    return RELEASE.allowedModes.indexOf(m) >= 0;
+  }
+
+  var KEY = skKey('sk.settings.v1');
+  var FPS_KEY = skKey('sk_fps');
+  var SETTINGS_REV_KEY = skKey('sk.settings.rev');
   var VALID_FPS_CAPS = [0, 30, 60, 90, 120, 144];
   function normFpsCap(v) {
     var n = Number(v) | 0;
@@ -55,9 +65,9 @@
   function load() {
     try {
       var raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-      var fpsRaw = localStorage.getItem('sk_fps');
+      var fpsRaw = localStorage.getItem(FPS_KEY);
       var rev = '';
-      try { rev = localStorage.getItem('sk.settings.rev') || ''; } catch (e0) {}
+      try { rev = localStorage.getItem(SETTINGS_REV_KEY) || ''; } catch (e0) {}
       var migrated = rev !== SETTINGS_REV;
       var cmRaw = raw.controlMode;
       var enRaw = raw.enemyAiDiff;
@@ -89,7 +99,7 @@
       if (migrated) {
         try {
           localStorage.setItem(KEY, JSON.stringify(loaded));
-          localStorage.setItem('sk.settings.rev', SETTINGS_REV);
+          localStorage.setItem(SETTINGS_REV_KEY, SETTINGS_REV);
         } catch (e1) {}
       }
       return loaded;
@@ -100,7 +110,7 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(S));
-      localStorage.setItem('sk_fps', S.fps ? '1' : '0');
+      localStorage.setItem(FPS_KEY, S.fps ? '1' : '0');
     } catch (e) {}
   }
   function $(id) { return document.getElementById(id); }
@@ -110,6 +120,12 @@
     document.querySelectorAll('[data-version]').forEach(function (el) {
       el.textContent = window.SKConfig.version;
     });
+    if (RELEASE && RELEASE.title) {
+      var bt = document.querySelector('.boot-title');
+      if (bt) bt.textContent = RELEASE.title;
+      var ht = document.querySelector('.hud-brand-title');
+      if (ht) ht.textContent = RELEASE.title;
+    }
   }
 
   /* ---------------- 音乐 / 音效 ---------------- */
@@ -479,8 +495,8 @@
      唯一真源读取 SKMaps.zonePolicy；main / home / lobby-walk / game 只读引用同一张矩阵。 */
   var PLAYABLE_MODES = ['trio', 'classic', 'control', 'demolition', 'brawl', 'escort', 'bio'];
   var ZONE_FALLBACK = {
-    deck2: { id: 'deck2', name: '下层战区', title: '下层战区 · DECK 02', mapId: 'map2', tag: 'DECK 02 · 下层战区', defaultMode: 'control', modes: ['control', 'demolition', 'brawl', 'escort', 'bio'] },
-    deck1: { id: 'deck1', name: '上层舰岛', title: '上层舰岛 · DECK 01', mapId: 'map1', tag: 'DECK 01 · 上层舰岛', defaultMode: 'trio', modes: ['trio', 'classic', 'bio'] }
+    deck2: { id: 'deck2', name: '火并', title: '火并 · DECK 02', mapId: 'map2', tag: 'DECK 02 · 火并', defaultMode: 'control', modes: ['control', 'demolition', 'brawl', 'escort', 'bio'] },
+    deck1: { id: 'deck1', name: '暗流', title: '暗流 · DECK 01', mapId: 'map1', tag: 'DECK 01 · 暗流', defaultMode: 'trio', modes: ['trio', 'classic', 'bio'] }
   };
   function zonePolicyMap() {
     var zp = (window.SKMaps && window.SKMaps.zonePolicy) ? window.SKMaps.zonePolicy : null;
@@ -513,9 +529,9 @@
   }
 
   /* 对局模式（V4.2：默认首屏 下层战区 DECK 02 → 热点争夺 control@map2；
-     上层舰岛 DECK 01 默认经典局 trio@map1；显式传入 trio/classic 等完全兼容） */
-  var pickedGroup = 'deck2';
-  var pickedMode = 'control';
+     上层舰岛 DECK 01 默认经典局 trio@map1；若注入 SKRelease 则按站点锁定默认战区与模式） */
+  var pickedGroup = (RELEASE && RELEASE.id === 'deck1') ? 'deck1' : 'deck2';
+  var pickedMode = (RELEASE && RELEASE.id === 'deck1') ? 'trio' : 'control';
   var zoneMode = { deck2: 'control', deck1: 'trio' };
   var pickedBrawlDur = 120;
   var pickedCoreDur = 90;
@@ -625,7 +641,7 @@
     var tag = document.getElementById('cfg-cur-map-tag');
     if (!tag) return;
     var z = zonePolicyMap()[normZone(zoneId)];
-    tag.textContent = (z && (z.tag || z.title)) || (normZone(zoneId) === 'deck1' ? 'DECK 01 · 上层舰岛' : 'DECK 02 · 下层战区');
+    tag.textContent = (z && (z.tag || z.title)) || (normZone(zoneId) === 'deck1' ? 'DECK 01 · 暗流' : 'DECK 02 · 火并');
   }
 
   /* 切图调度：战区 Tab / 模式卡 / 开局前统一经由此处切换地图；
@@ -704,6 +720,7 @@
 
   function applyMode(m, silent, opts) {
     if (PLAYABLE_MODES.indexOf(m) < 0) return false;
+    if (!releaseAllowedMode(m)) return false;
     opts = opts || {};
     var mapId = opts.mapId || null;
     var zone = opts.zoneId ? normZone(opts.zoneId) : null;
@@ -712,12 +729,15 @@
     if (m === 'trio' || m === 'classic') { zone = 'deck1'; mapId = 'map1'; }
     else if (m === 'control' || m === 'demolition' || m === 'brawl' || m === 'escort') { zone = 'deck2'; mapId = 'map2'; }
     else if (m === 'bio') {
-      if (mapId !== 'map1' && mapId !== 'map2') {
+      if (RELEASE && RELEASE.mapId) {
+        mapId = String(RELEASE.mapId);
+      } else if (mapId !== 'map1' && mapId !== 'map2') {
         var curId = currentMapId();
         mapId = zone === 'deck1' ? 'map1' : (zone === 'deck2' ? 'map2' : (curId === 'map1' ? 'map1' : 'map2'));
       }
       zone = (mapId === 'map1') ? 'deck1' : 'deck2';
     }
+    if (RELEASE && RELEASE.mapId && mapId && mapId !== RELEASE.mapId) return false;
     if (!zone) zone = zoneOfMode(m, mapId);
     if (mapId) applyMapForZone(mapId, zone);
     syncUiForMode(m, zone);
@@ -727,6 +747,7 @@
 
   function selectGroup(group, silent) {
     var g = normZone(group);
+    if (RELEASE && RELEASE.id && g !== normZone(RELEASE.id)) return;
     var zp = zonePolicyMap()[g] || ZONE_FALLBACK[g];
     var allowed = (zp && zp.modes) || PLAYABLE_MODES;
     var remembered = zoneMode[g];
@@ -1017,7 +1038,7 @@
     var curMapId = (window.SKMaps && typeof SKMaps.currentId === 'function')
       ? SKMaps.currentId()
       : ((window.SKMaps && typeof SKMaps.current === 'function' && SKMaps.current() && SKMaps.current().id) || 'map2');
-    var zoneName = (curMapId === 'map1') ? '上层舰岛 · DECK 01' : '下层战区 · DECK 02';
+    var zoneName = (curMapId === 'map1') ? '暗流 · DECK 01' : '火并 · DECK 02';
     if ($('fb-kv-ver')) $('fb-kv-ver').textContent = meta.version;
     if ($('fb-kv-zone')) $('fb-kv-zone').textContent = zoneName;
     if ($('fb-kv-mode')) $('fb-kv-mode').textContent = FB_MODE_LABELS[meta.mode] || meta.mode;
@@ -1195,10 +1216,55 @@
     alignZoneToMap(id);
   });
 
+  function applyReleaseLockUI() {
+    if (!RELEASE) return;
+    var relDeck = RELEASE.id === 'deck1' ? 'deck1' : 'deck2';
+    var nav = $('home-mode-groups');
+    if (nav) {
+      nav.querySelectorAll('[data-mode-group]').forEach(function (btn) {
+        if (btn.getAttribute('data-mode-group') !== relDeck) {
+          btn.hidden = true;
+        }
+      });
+      if (RELEASE.peerUrl && !nav.querySelector('[data-release-peer]')) {
+        var peerBtn = document.createElement('button');
+        peerBtn.type = 'button';
+        peerBtn.className = 'cfg-grp-btn cfg-peer-link';
+        peerBtn.setAttribute('data-release-peer', '1');
+        peerBtn.innerHTML = relDeck === 'deck1'
+          ? '<b>前往火并 ↗</b><span>DECK 02 · 外链</span>'
+          : '<b>前往暗流 ↗</b><span>DECK 01 · 外链</span>';
+        peerBtn.addEventListener('click', function () {
+          var url = String(RELEASE.peerUrl);
+          try {
+            var w = window.open(url, '_blank', 'noopener');
+            if (!w) window.location.href = url;
+          } catch (_) {
+            window.location.href = url;
+          }
+        });
+        nav.appendChild(peerBtn);
+      }
+    }
+    document.querySelectorAll('#home-mode [data-cfg-sec]').forEach(function (sec) {
+      if (sec.getAttribute('data-cfg-sec') !== relDeck) sec.hidden = true;
+    });
+    if (Array.isArray(RELEASE.allowedModes)) {
+      document.querySelectorAll('#home-mode [data-mode]').forEach(function (el) {
+        var m = el.getAttribute('data-mode');
+        if (m && RELEASE.allowedModes.indexOf(m) < 0 && !el.classList.contains('mode-dev')) {
+          el.hidden = true;
+        }
+      });
+    }
+    selectGroup(relDeck, true);
+  }
+
   function boot() {
     fillVersion();
     bindLoader();
     bindMode();
+    applyReleaseLockUI();
     applyUrlLaunchParams();
     bindRoles();
     bindSettings();
@@ -1220,7 +1286,7 @@
      独立 localStorage 键 sk.lastPlay.v1：每次正常出发（startRole）时落盘一份完整配置快照
      （模式/身份/队伍规模/视野/时长/敌我 AI 难度）；跳过时按快照还原——统一走 DOM 控件 click，
      与玩家手动点选走同一套 applyMode / select* / SKSettings.setAiDiff，杜绝两套状态。 */
-  var LAST_PLAY_KEY = 'sk.lastPlay.v1';
+  var LAST_PLAY_KEY = skKey('sk.lastPlay.v1');
   var LAST_PLAY_MODES = ['trio', 'classic', 'bio', 'brawl', 'expedition', 'control', 'escort', 'demolition'];
   var LAST_PLAY_MODE_LABELS = {
     trio: '经典局', classic: '盲鬼局', bio: '生化模式', brawl: '人类守卫核心',

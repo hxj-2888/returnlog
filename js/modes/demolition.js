@@ -1746,6 +1746,127 @@
     return isAttacker(st, a) ? '进攻方' : '防守方';
   }
 
+  function drawGroundedC4(c, c4Img, x, y, sz, isPlanted, fuseT, T) {
+    var tilt = -0.66; /* 贴合 assets/ui/c4-bomb.png 等距斜角（约 -38°） */
+    var blink = 0, phase = 0;
+    if (isPlanted) {
+      var freq = fuseT <= 5 ? 4.8 : (fuseT <= 15 ? 2.4 : 1.25);
+      phase = ((T || 0) * freq) % 1;
+      blink = Math.pow(Math.max(0, 1 - phase * 2.4), 2);
+    }
+
+    /* 1) 方向性投射软影（主光左上 -> 阴影右下偏移） */
+    c.save();
+    c.translate(x + sz * 0.08, y + sz * 0.16);
+    c.rotate(tilt);
+    c.scale(sz * 0.56, sz * 0.28);
+    var castGrad = c.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+    castGrad.addColorStop(0, 'rgba(4, 7, 12, 0.44)');
+    castGrad.addColorStop(0.62, 'rgba(4, 7, 12, 0.24)');
+    castGrad.addColorStop(1, 'rgba(4, 7, 12, 0)');
+    c.fillStyle = castGrad;
+    c.beginPath();
+    c.arc(0, 0, 1, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    /* 2) 底部紧贴环境光遮蔽接触影（AO，消除浮空贴图感） */
+    c.save();
+    c.translate(x + sz * 0.01, y + sz * 0.09);
+    c.rotate(tilt);
+    c.scale(sz * 0.47, sz * 0.22);
+    var aoGrad = c.createRadialGradient(0, 0, 0.05, 0, 0, 1);
+    aoGrad.addColorStop(0, 'rgba(2, 4, 8, 0.78)');
+    aoGrad.addColorStop(0.68, 'rgba(2, 4, 8, 0.46)');
+    aoGrad.addColorStop(1, 'rgba(2, 4, 8, 0)');
+    c.fillStyle = aoGrad;
+    c.beginPath();
+    c.arc(0, 0, 1, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    /* 3) 已安放态：地面红色反射光晕 + 节拍同步战术脉冲环 */
+    if (isPlanted) {
+      var glowR = sz * (0.95 + 0.24 * blink);
+      var glowGrad = c.createRadialGradient(x + sz * 0.04, y + sz * 0.02, sz * 0.08, x + sz * 0.04, y + sz * 0.02, glowR);
+      glowGrad.addColorStop(0, 'rgba(239, 68, 68, ' + (0.12 + 0.24 * blink).toFixed(3) + ')');
+      glowGrad.addColorStop(0.55, 'rgba(239, 68, 68, ' + (0.04 + 0.09 * blink).toFixed(3) + ')');
+      glowGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      c.fillStyle = glowGrad;
+      c.beginPath();
+      c.arc(x + sz * 0.04, y + sz * 0.02, glowR, 0, Math.PI * 2);
+      c.fill();
+
+      var ringRx = sz * (0.46 + phase * 0.56);
+      var ringRy = ringRx * 0.54;
+      c.strokeStyle = 'rgba(239, 68, 68, ' + ((1 - phase) * 0.42).toFixed(3) + ')';
+      c.lineWidth = 1.25;
+      c.beginPath();
+      c.ellipse(x, y + sz * 0.06, ringRx, ringRy, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+
+    /* 4) C4 本体 + 边缘微投影（强化机身立体分离度） */
+    c.save();
+    c.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    c.shadowBlur = Math.max(4, sz * 0.14);
+    c.shadowOffsetX = Math.max(1.5, sz * 0.04);
+    c.shadowOffsetY = Math.max(2.5, sz * 0.08);
+    if (c4Img) {
+      c.drawImage(c4Img, x - sz / 2, y - sz / 2, sz, sz);
+    } else {
+      c.fillStyle = isPlanted ? SKPal.red : SKPal.sand;
+      c.strokeStyle = SKPal.n950;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.rect(x - 7, y - 5, 14, 10);
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
+
+    /* 5) 已安放态：机身原生红色指示灯（sprite 归一化坐标 0.575, 0.195）节拍闪烁 */
+    if (isPlanted && c4Img) {
+      var ledX = x + sz * 0.075;
+      var ledY = y - sz * 0.305;
+      var ledGlowR = Math.max(4, sz * (0.14 + 0.12 * blink));
+      var ledGrad = c.createRadialGradient(ledX, ledY, 0.5, ledX, ledY, ledGlowR);
+      ledGrad.addColorStop(0, 'rgba(255, 120, 120, ' + (0.45 + 0.55 * blink).toFixed(3) + ')');
+      ledGrad.addColorStop(0.45, 'rgba(239, 68, 68, ' + (0.22 + 0.42 * blink).toFixed(3) + ')');
+      ledGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      c.fillStyle = ledGrad;
+      c.beginPath();
+      c.arc(ledX, ledY, ledGlowR, 0, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = blink > 0.35 ? '#fff1f2' : '#ef4444';
+      c.beginPath();
+      c.arc(ledX, ledY, Math.max(1.5, sz * 0.042), 0, Math.PI * 2);
+      c.fill();
+    }
+
+    /* 6) 顶部暗底战术标签胶囊（保证亮/暗甲板背景均可清晰读取） */
+    var label = isPlanted ? (Math.max(0, Math.ceil(fuseT)) + 's') : 'C4';
+    c.font = '700 11px system-ui';
+    var tw = c.measureText(label).width;
+    var pw = Math.max(26, tw + 10), ph = 16;
+    var py = y - (c4Img ? Math.max(20, sz * 0.60) : 14);
+    var px = x - pw * 0.5;
+    c.fillStyle = 'rgba(10, 14, 22, 0.86)';
+    c.strokeStyle = isPlanted ? 'rgba(239, 68, 68, 0.85)' : 'rgba(245, 158, 11, 0.78)';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    if (typeof c.roundRect === 'function') c.roundRect(px, py - ph * 0.5, pw, ph, 4);
+    else c.rect(px, py - ph * 0.5, pw, ph);
+    c.fill();
+    c.stroke();
+
+    c.fillStyle = isPlanted ? SKPal.redBright : SKPal.sand;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(label, x, py + 0.5);
+  }
+
   function drawOverlay(rc, layer, T) {
     var G = rc && rc.G;
     var st = G && G.modeState;
@@ -1823,66 +1944,52 @@
       }
 
       if (bomb && bomb.state === 'dropped') {
-        /* 掉落态（2027-01-01）：落点贴地静态 C4 图标（约 26px 居中）+ 上方静态字样，不加震动圈 */
+        /* 掉落态：贴地双层阴影（方向软影 + 紧贴 AO）与战术胶囊标识 */
         var bx = rc.SX(bomb.x), by = rc.SY(bomb.y);
         c.save();
-        if (c4Img) {
-          var dSz = Math.max(26, s * 1.3);
-          c.drawImage(c4Img, bx - dSz / 2, by - dSz / 2, dSz, dSz);
-        } else {
-          c.fillStyle = SKPal.sand;
-          c.strokeStyle = SKPal.n950;
-          c.lineWidth = 2;
-          c.beginPath();
-          c.rect(bx - 7, by - 5, 14, 10);
-          c.fill();
-          c.stroke();
-        }
-        c.fillStyle = SKPal.sand;
-        c.font = '700 11px system-ui';
-        c.textAlign = 'center';
-        c.fillText('C4', bx, by - (c4Img ? Math.max(18, s * 0.85) : 10));
+        drawGroundedC4(c, c4Img, bx, by, Math.max(26, s * 1.3), false, 0, T);
         c.restore();
       }
 
       if (bomb && bomb.state === 'planted') {
-        /* 安放态：同款 C4 图标 + 剩余引爆倒计时 */
+        /* 安放态：贴地双层阴影 + 地面红色反射光 + 随倒计时加速的机身 LED 脉冲 + 倒计时胶囊 */
         var bx2 = rc.SX(bomb.x), by2 = rc.SY(bomb.y);
         c.save();
-        if (c4Img) {
-          var pSz = Math.max(26, s * 1.3);
-          c.drawImage(c4Img, bx2 - pSz / 2, by2 - pSz / 2, pSz, pSz);
-        } else {
-          c.fillStyle = SKPal.red;
-          c.strokeStyle = SKPal.n950;
-          c.lineWidth = 2;
-          c.beginPath();
-          c.rect(bx2 - 7, by2 - 5, 14, 10);
-          c.fill();
-          c.stroke();
-        }
-        c.fillStyle = SKPal.redBright;
-        c.font = '700 11px system-ui';
-        c.textAlign = 'center';
-        c.fillText(Math.max(0, Math.ceil(bomb.fuseT)) + 's', bx2, by2 - (c4Img ? Math.max(18, s * 0.85) : 10));
+        drawGroundedC4(c, c4Img, bx2, by2, Math.max(26, s * 1.3), true, bomb.fuseT, T);
         c.restore();
       }
 
       if (bomb && bomb.state === 'carried' && bomb.carrier != null) {
-        /* 携带态（2027-01-01）：彻底移除脚下 arc 圆圈与震动/脉冲——仅在己方与观战视角下
-           于带包者头顶/肩侧渲染小型静态 C4 图标（约 18px） */
+        /* 携带态：不再把 C4 贴在人物身上，仅在己方与观战视角下于带包者身旁绘制醒目的红色菱形战术标记 */
         var car = G.agents[bomb.carrier];
         if (car && isAliveActive(car) && (G.spectMode || (G.me && isAttacker(st, G.me)))) {
           var cx = rc.SX(car.x), cy = rc.SY(car.y);
+          var mx = cx + Math.max(12, s * 0.56);
+          var my = cy - Math.max(10, s * 0.44);
+          var mr = Math.max(5.2, Math.min(7.5, s * 0.24));
           c.save();
-          if (c4Img) {
-            var cSz = Math.max(18, s * 0.9);
-            c.drawImage(c4Img, cx + Math.max(9, s * 0.4), cy - Math.max(15, s * 0.72), cSz, cSz);
-          }
-          c.fillStyle = SKPal.sand;
-          c.font = '700 10px system-ui';
-          c.textAlign = 'center';
-          if (!c4Img) c.fillText('C4', cx, cy - Math.max(16, s * 0.82));
+          /* 外层微弱红晕，提升暗/亮甲板背景下的即时辨识度 */
+          c.fillStyle = 'rgba(239, 68, 68, 0.28)';
+          c.beginPath();
+          c.arc(mx, my, mr * 1.55, 0, Math.PI * 2);
+          c.fill();
+          /* 红色菱形主体 + 深色高对比描边 */
+          c.beginPath();
+          c.moveTo(mx, my - mr);
+          c.lineTo(mx + mr * 0.86, my);
+          c.lineTo(mx, my + mr);
+          c.lineTo(mx - mr * 0.86, my);
+          c.closePath();
+          c.fillStyle = SKPal.red;
+          c.fill();
+          c.lineWidth = 1.6;
+          c.strokeStyle = 'rgba(10, 14, 22, 0.94)';
+          c.stroke();
+          /* 中心高光点 */
+          c.fillStyle = '#fecaca';
+          c.beginPath();
+          c.arc(mx, my - mr * 0.12, Math.max(1.3, mr * 0.26), 0, Math.PI * 2);
+          c.fill();
           c.restore();
         }
       }

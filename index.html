@@ -99,7 +99,7 @@
         <ul class="guide-list">
           <li data-guide-step="move"><i></i><span>按 WASD 或点击地面走动</span></li>
           <li data-guide-step="talk"><i></i><span>走近圆桌船员按 E 或点击对话</span></li>
-          <li data-guide-step="holo"><i></i><span>点击全息沙盘瞬移或开启游览</span></li>
+          <li data-guide-step="holo"><i></i><span>查看全息沙盘或开启全船导览</span></li>
         </ul>
         <div class="guide-acts">
           <button type="button" id="lobby-guide-tour">开启全船导览</button>
@@ -195,7 +195,7 @@
     <!-- 兼容桥接节点（供 main.js / home.js / replay.js 静默绑定，不占视觉） -->
     <div hidden aria-hidden="true">
       <button type="button" id="btn-go"></button>
-      <span id="lobby-drawer-cat">下层战区</span>
+      <span id="lobby-drawer-cat">火并</span>
       <button type="button" id="btn-settings"></button>
       <button type="button" id="btn-feedback"></button>
       <a id="home-replay"></a>
@@ -214,21 +214,21 @@
         <div class="cfg-head-left">
           <button type="button" class="cfg-back" data-close-drawer>← 返回大厅 [ESC]</button>
           <div class="cfg-title">
-            <strong id="cfg-header-title">战术出征 · 下层战区</strong>
+            <strong id="cfg-header-title">战术出征 · 火并</strong>
             <span>RETURN LOG · TACTICAL DEPLOYMENT</span>
           </div>
         </div>
         <nav class="cfg-head-tabs" id="home-mode-groups" role="tablist" aria-label="战区切换">
           <button type="button" class="cfg-grp-btn sel" role="tab" aria-selected="true" data-mode-group="deck2">
-            <b>下层战区</b><span>DECK 02 · 5</span>
+            <b>火并</b><span>DECK 02 · 5</span>
           </button>
           <button type="button" class="cfg-grp-btn" role="tab" aria-selected="false" data-mode-group="deck1">
-            <b>上层舰岛</b><span>DECK 01 · 3</span>
+            <b>暗流</b><span>DECK 01 · 3</span>
           </button>
         </nav>
         <div class="cfg-head-right" id="cfg-header-status">
           <span class="cfg-tag" id="cfg-cur-mode-tag">热点争夺</span>
-          <span class="cfg-tag cfg-tag-map" id="cfg-cur-map-tag">DECK 02 · 下层战区</span>
+          <span class="cfg-tag cfg-tag-map" id="cfg-cur-map-tag">DECK 02 · 火并</span>
         </div>
       </header>
 
@@ -239,7 +239,7 @@
             <!-- 下层战区 DECK 02：上 2 大卡（热点争夺 / 爆破模式）+ 下 3 小卡（核心守卫 / 护送 VIP / 下层生化） -->
             <div class="cfg-group-sec cfg-sec-deck2" data-cfg-sec="deck2">
               <div class="cfg-sec-head">
-                <h3>下层战区 · DECK 02</h3>
+                <h3>火并 · DECK 02</h3>
                 <span>建制军 vs 反叛军 · 前线对抗 · 下层生化失控</span>
               </div>
               <div class="modebar cfg-grid cfg-grid-deck2" data-group-panel="deck2">
@@ -274,7 +274,7 @@
             <!-- 上层舰岛 DECK 01：上排 2 张推理宽卡 + 下排 1 张上层生化横幅卡 -->
             <div class="cfg-group-sec cfg-sec-deck1" data-cfg-sec="deck1" hidden>
               <div class="cfg-sec-head">
-                <h3>上层舰岛 · DECK 01</h3>
+                <h3>暗流 · DECK 01</h3>
                 <span>巨构遭入侵 · 改造潜伏者混入人群 · 上层生化扩散</span>
               </div>
               <div class="modebar cfg-grid cfg-grid-deck1" data-group-panel="deck1">
@@ -362,7 +362,7 @@
                   </div>
                 </div>
 
-                <!-- 硬核战术参数（下层对抗模式显示；兼容 home.js 动态挂载 #home-ctrl-loadout） -->
+                <!-- 硬核战术参数（下层对抗模式显示） -->
                 <div id="home-tactical-panel" class="cfg-param-box">
                   <div id="home-team-size">
                     <div class="modecap" id="home-team-size-cap">对 局 规 模 · 队 伍 规 模</div>
@@ -548,7 +548,7 @@
             </div>
             <div class="roster-summary-card">
               <div class="roster-sum-title">当前编组摘要</div>
-              <div class="roster-sum-row"><span>所属战区</span><b id="roster-sum-zone">下层战区 · DECK 02</b></div>
+              <div class="roster-sum-row"><span>所属战区</span><b id="roster-sum-zone">火并 · DECK 02</b></div>
               <div class="roster-sum-row"><span>出击模式</span><b id="roster-sum-mode">热点争夺</b></div>
               <div class="roster-sum-row"><span>总参战人数</span><b>1 玩家 + 14 AI</b></div>
             </div>
@@ -827,7 +827,7 @@
             <p class="fb-diag-desc">提交工单时会自动打包以下只读运行环境参数，帮助作者快速定位问题，无需手动填写。</p>
             <dl class="fb-diag-list">
               <div class="fb-diag-row"><dt>客户端版本</dt><dd id="fb-kv-ver">返航录V4.9.5</dd></div>
-              <div class="fb-diag-row"><dt>当前战区</dt><dd id="fb-kv-zone">下层战区 · DECK 02</dd></div>
+              <div class="fb-diag-row"><dt>当前战区</dt><dd id="fb-kv-zone">火并 · DECK 02</dd></div>
               <div class="fb-diag-row"><dt>当前模式</dt><dd id="fb-kv-mode">热点争夺</dd></div>
               <div class="fb-diag-row"><dt>操控方式</dt><dd id="fb-kv-ctrl">WASD + 鼠标瞄准</dd></div>
               <div class="fb-diag-row"><dt>视口分辨率</dt><dd id="fb-kv-screen">--</dd></div>
@@ -946,16 +946,16 @@
 <script src="js/modes/escort.js?v=20270102y"></script>
 <script src="js/modes/boss.js?v=20270102p"></script>
 <script src="js/modes/expedition.js?v=20270102p"></script>
-<script src="js/modes/demolition.js?v=20270102x"></script>
+<script src="js/modes/demolition.js?v=20270102y"></script>
 <script src="js/game.js?v=20270102z5"></script>
 <script src="js/ui/tutorial.js?v=20270102x"></script>
 <script src="js/main.js?v=20270102i"></script>
-<script src="js/ui/home.js?v=20270102t"></script>
+<script src="js/ui/home.js?v=20270102u"></script>
 <script src="js/ui/armory-range.js?v=20270102g"></script>
 <script src="js/ui/armory.js?v=20270102z5"></script>
 <script src="js/ui/replay.js?v=20270102g"></script>
 <script src="js/data/lobby-story.js?v=20270102q"></script>
-<script src="js/ui/lobby-walk.js?v=20270102z"></script>
+<script src="js/ui/lobby-walk.js?v=20270102z1"></script>
 <script>
 (function(){
   /* 原生 1:1 device-width 渲染（不再改写 viewport），手机端由 css/mobile.css + js/ui/mobile.js 专调；
