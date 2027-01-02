@@ -8,7 +8,7 @@
 
 ## 1. 命名与尺寸一览
 
-> 当前落位状态（2027-01-01 更新）：`rifle / smg / shotgun / lmg / dmr / pistol / revolver` 七把枪的成品图已放入 `assets/weapons/`，展台/背包/候选项统一直接读取主图（不再依赖 `*-icon.webp` 缩略图）；V4.7 已把 `rifle.webp` / `pistol.webp` 替换为 840×311 / 640×436 高清透明主图，并把 `revolver.webp` 替换为 720×422 高清透明主图（左轮同步全数值解锁为现役副武器）；道具槽的 `grenade / molotov / smoke` 复用既有的 `assets/grenade-sprite.webp`、`assets/molotov-sprite.webp`、`assets/smoke-sprite.webp`（192×192 成品精灵，同为 `sprite` 与 `icon`），`SKWeaponArt.probe()` 对应槽位为 `ready`。`wall / tripmine` 仍为 `placeholder`，放入同名文件即自动接管。  
+> 当前落位状态（2027-01-01 更新）：`rifle / smg / shotgun / lmg / dmr / pistol / revolver` 七把枪的成品图已放入 `assets/weapons/`，展台/背包/候选项统一直接读取主图（不再依赖 `*-icon.webp` 缩略图）；V4.7 已把 `rifle.webp` / `pistol.webp` 替换为 840×311 / 640×436 高清透明主图，并把 `revolver.webp` 替换为 720×422 高清透明主图（左轮同步全数值解锁为现役副武器）；道具槽的 `grenade / molotov / smoke` 复用既有的 `assets/grenade-sprite.webp`、`assets/molotov-sprite.webp`、`assets/smoke-sprite.webp`（192×192 成品精灵，同为 `sprite` 与 `icon`），`SKWeaponArt.probe()` 对应槽位为 `ready`。原 `wall / tripmine`（凝墙 / 绊雷）废案已于 2027-01-02 移除，站位注册表不再包含这两项。  
 > 成品图就位后**绘制高宽比按图片真实 `naturalHeight / naturalWidth` 计算**（`drawRatio`），`hRatio` 仅作缺图占位体比例参考；`frame` 为建议画布尺寸，演习仓底部契约行显示实际像素尺寸。
 
 | 槽位 id | 名称 | 成品图路径（放入即接管） | 实际/建议尺寸 (px) | `worldLen`（米） | `hRatio`（缺图为占位比例） | 图标路径 | 状态 |
@@ -20,8 +20,6 @@
 | `dmr` | 连狙 | `assets/weapons/dmr.webp` | 1126 × 367 | 1.00 | 0.33 | `assets/weapons/dmr.webp` | 已就位 |
 | `pistol` | 沙鹰 | `assets/weapons/pistol.webp` | 640 × 436 | 0.42 | 0.78 | `assets/weapons/pistol.webp` | 已就位（V4.7 HD 主图） |
 | `revolver` | 左轮 | `assets/weapons/revolver.webp` | 720 × 422 | 0.46 | 0.59 | `assets/weapons/revolver.webp` | 已就位（V4.7 HD 主图 · 现役） |
-| `wall` | 凝墙（道具） | `assets/weapons/gadget-wall.webp` | 120 × 96（建议） | 1.00 | 1.00 | `assets/weapons/gadget-wall-icon.webp` | 占位 |
-| `tripmine` | 绊雷（道具） | `assets/weapons/gadget-tripmine.webp` | 96 × 96（建议） | 0.30 | 1.00 | `assets/weapons/gadget-tripmine-icon.webp` | 占位 |
 | `grenade` | 手雷（道具） | `assets/grenade-sprite.webp` | 192 × 192 | 0.22 | 1.00 | `assets/grenade-sprite.webp` | 已就位（复用既有精灵） |
 | `molotov` | 燃烧瓶（道具） | `assets/molotov-sprite.webp` | 192 × 192 | 0.24 | 1.00 | `assets/molotov-sprite.webp` | 已就位（复用既有精灵） |
 | `smoke` | 烟雾弹（道具） | `assets/smoke-sprite.webp` | 192 × 192 | 0.24 | 1.00 | `assets/smoke-sprite.webp` | 已就位（复用既有精灵） |

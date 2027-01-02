@@ -2967,7 +2967,7 @@
         const _wShort={
           rifle:'步枪', smg:'冲锋枪', shotgun:'双管霰弹', lmg:'轻机枪', dmr:'连狙',
           revolver:'左轮', pistol:'沙鹰', gun:'手枪', knife:'近战', throw:'飞刀',
-          grenade:'手雷', molotov:'燃烧瓶', smoke:'烟雾弹', tripmine:'绊雷', wall:'凝墙'
+          grenade:'手雷', molotov:'燃烧瓶', smoke:'烟雾弹'
         };
         const _wTone={ grenade:SKPal.sand, molotov:SKPal.sand, smoke:SKPal.n200, knife:SKPal.n100, throw:SKPal.n100 };
         // 动态避让左上角 HUD / 建制军框框底部，留 14px 呼吸间距

@@ -62,10 +62,6 @@
       "max_lines": 600,
       "role": "T2 战备背包/功勋解锁/本地存档与 AI 抽包（SKLoadout），V4.4+ 新增"
     },
-    "js/engine/tactical-gadgets.js": {
-      "max_lines": 800,
-      "role": "T2 独立战术道具引擎（SKGadgets：凝墙 / 绊雷 / 手雷联动 / 子弹命中），V4.4+ 新增"
-    },
     "js/ui/armory.js": {
       "max_lines": 740,
       "role": "T2 战备演习仓遮罩（反 AI 味低饱和工业风：01 战备背包 + 02 实弹靶场双视图；主舞台 / 5 条性能细条 / 4 槽位卡 / 候选抽屉 / 弹道明细弹层 / 靶场遥测 HUD），V4.4+ 新增（2027-01-01 第三次改版实测 702 行，棘轮锁定，后续拆细则外提 armory 子模块）"
@@ -73,6 +69,10 @@
     "js/ui/armory-range.js": {
       "max_lines": 600,
       "role": "T2 实弹靶场（距离标尺 / 横移靶 / 护盾靶 / TTK），复用真实衰减口径，V4.4+ 新增"
+    },
+    "js/engine/slow-cc.js": {
+      "max_lines": 600,
+      "role": "T2 通用减速 CC 通道（SKSlowCC：applySlow / getSlowFactor / tickAgentEffects），2027-01-02 自 SKGadgets 抽离"
     }
   },
   "rules": {

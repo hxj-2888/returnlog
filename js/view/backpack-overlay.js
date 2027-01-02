@@ -105,8 +105,7 @@
     if (kind === 'primary') { var p = primaries()[id] || {}; return p.role || '均衡火力'; }
     if (kind === 'secondary') return ({ pistol: '高单发伤害 · 8 发弹匣', revolver: '0–8m 高伤重击 · 5 发弹匣' })[id] || '2 号位补枪';
     return ({
-      grenade: '范围爆炸 · 可拆凝墙', molotov: '持续火区 · 封锁通道', smoke: '大范围遮蔽视野',
-      tripmine: '引擎就绪 · 局内暂未开放', wall: '引擎就绪 · 局内暂未开放'
+      grenade: '范围爆炸 · 半径 2.5m', molotov: '持续火区 · 封锁通道', smoke: '大范围遮蔽视野'
     })[id] || '战术道具';
   }
 
@@ -219,10 +218,8 @@
 
   function glyphSvg(id, kind) {
     if (kind === 'tactical') {
-      if (id === 'wall') return '<svg viewBox="0 0 48 48"><path d="M8 12h32v24H8z"/><path d="M8 24h32M20 12v12M32 24v12"/></svg>';
       return '<svg viewBox="0 0 48 48"><rect x="16" y="20" width="16" height="20"/><path d="M20 20v-6h8v6M18 30h12"/></svg>';
     }
-    if (id === 'tripmine') return '<svg viewBox="0 0 48 48"><circle cx="24" cy="26" r="12"/><circle cx="24" cy="26" r="4"/><path d="M12 40h24M24 8v10"/></svg>';
     return '<svg viewBox="0 0 48 48"><circle cx="24" cy="28" r="10"/><path d="M24 18v-5h7M20 28h8M18 10l4 4"/></svg>';
   }
 
@@ -325,7 +322,7 @@
       } else {
         var lethal = bag.lethal || 'grenade';
         var tact = bag.tactical || 'smoke';
-        me._throwBag = { grenade: 0, molotov: 0, smoke: 0, tripmine: 0, wall: 0 };
+        me._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
         me._throwBag[lethal] = 1;
         me._throwBag[tact] = 1;
         me._throwType = me._throwBag[want] > 0 ? want : lethal;

@@ -38,5 +38,5 @@
 | [docs/AI-TRUST-EMOTION-MODEL.md](docs/AI-TRUST-EMOTION-MODEL.md) | 推理模式信任分（T）与情绪分（E）模型 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 版本路线图 |
 | [docs/WEAPON-ART-SLOTS.md](docs/WEAPON-ART-SLOTS.md) | V4.4+ 枪械/道具站位与美术拼接契约（`SKWeaponArt`） |
-| [docs/WEAPON-SYSTEMS-V44.md](docs/WEAPON-SYSTEMS-V44.md) | V4.4+ 五主武器/背包道具/凝墙绊雷/演习仓落位与待接入清单 |
+| [docs/WEAPON-SYSTEMS-V44.md](docs/WEAPON-SYSTEMS-V44.md) | V4.4+ 五主武器/背包道具/演习仓落位与待接入清单（绊雷/凝墙废案已移除） |
 | [CHANGELOG.md](CHANGELOG.md) | V3.0+ 变更与实跑读数台账（早期归档见 `docs/archive/CHANGELOG-v1-v2.md`） |

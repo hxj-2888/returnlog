@@ -374,7 +374,7 @@
     ultGrenadeKbSec: 0.22,     /* 英雄手雷径向击退时长（秒） */
     ultRifleKbDist: 0.45,      /* 2027-01-02 用户裁定：英雄步枪命中附带击退（普通 0.45m / 爆头 ×1.22≈0.55m）；走 applyKnockback（三档母体常态减半、冲刺霸体免击退） */
     ultRifleKbSec: 0.16,       /* 击退时长（普通 0.16s / 爆头 ×1.15） */
-    ultRifleSlowRatio: 0.45,   /* 英雄步枪命中减速 45%（爆头 ×1.22≈55%）；走 SKGadgets._gadgetSlow 通用减速通道，zombieEvo3CCImmune 三档母体免疫 */
+    ultRifleSlowRatio: 0.45,   /* 英雄步枪命中减速 45%（爆头 ×1.22≈55%）；走 SKSlowCC 通用减速通道，zombieEvo3CCImmune 三档母体免疫 */
     ultRifleSlowSec: 1.2,      /* 减速持续（普通 1.2s / 爆头 ×1.25=1.5s） */
     /* 击杀回血：普通人类与英雄统一每 3 杀回复 100 血（生化专用；人鬼大战仍用 BRAWL.killHealKills=4） */
     killHealKills: 3,
@@ -2269,7 +2269,6 @@
       minDist: 1.4, maxDist: 9.0, fuseSec: 0.50,
       radius: 2.5, innerR: 1.0,
       innerDmg: 68, outerDmg: 34,     /* 中心 ≤1.0 米 68 伤，1.0→2.5 米线性衰减至 34 伤 */
-      wallDmgMul: 2.0,                /* V4.4+：对凝墙伤害翻倍（中心 136 / 边缘 68），爆炸同步摧毁绊雷 */
     },
     molotov: {
       id: 'molotov', name: '燃烧瓶', shortName: '燃烧瓶',
@@ -2619,20 +2618,20 @@
   };
 
   /* ================= V4.4+ 背包制道具槽真源（《投掷物与战术道具设计规格》+《伤害道具与战术道具设计规格·背包制》） =================
-     - 伤害道具槽 lethals（3 选 1）：手雷 grenade / 燃烧瓶 molotov / 绊雷 tripmine
-     - 战术道具槽 tacticals（2 选 1）：烟雾弹 smoke / 凝墙 wall
+     - 伤害道具槽 lethals（2 选 1）：手雷 grenade / 燃烧瓶 molotov
+     - 战术道具槽 tacticals（固定 1 项）：烟雾弹 smoke
+     - 2027-01-02 用户裁定：绊雷 tripmine / 凝墙 wall 作为废案整体移除（引擎、真源、背包槽、商店、演习仓文案一并清理）；
      - 局内常规商店（V4.8）三件套：Z 两个弹匣 100 / X 补齐伤害与战术道具各 1 件 100 / C 护甲板 +15 护盾 100（各槽上限 2）；
      - 三栏旧投掷物图标/逻辑保留在 THROWABLES 中作为数值真源，本表只新增字段与角色定位。 */
   const ITEM_SLOTS = {
-    lethalsOrder: ['grenade', 'molotov', 'tripmine'],
-    tacticalsOrder: ['smoke', 'wall'],
+    lethalsOrder: ['grenade', 'molotov'],
+    tacticalsOrder: ['smoke'],
     lethals: {
       grenade: {
         id: 'grenade', name: '手雷', shortName: '手雷', slot: 'lethal',
         max: 1, regenSec: 15.0, chargeSec: 0.95,
         minDist: 1.4, maxDist: 9.0, fuseSec: 0.50,
         radius: 2.5, innerR: 1.0, innerDmg: 68, outerDmg: 34,
-        wallDmgMul: 2.0,            /* 对凝墙 2×（中心 136 / 边缘 68）；爆炸范围同步摧毁 20 HP 绊雷 */
       },
       molotov: {
         id: 'molotov', name: '燃烧瓶', shortName: '燃烧瓶', slot: 'lethal',
@@ -2641,19 +2640,6 @@
         radius: 2.70,               /* 原 2.35 → 2.70（覆盖 +32%） */
         durSec: 6.0,                /* 原 5.5 → 6.0（+0.5s） */
         tickSec: 0.25, dmgPerTick: 8,
-      },
-      tripmine: {
-        id: 'tripmine', name: '绊雷', shortName: '绊雷', slot: 'lethal',
-        status: 'pending',           /* V4.4+ 引擎已就绪，局内模式暂未接入部署：不可装配 / 不可商店购买，演习仓标注「局内暂未开放」 */
-        max: 1, regenSec: 18.0, maxActive: 1,
-        deployDist: 2.5, canAttachWall: true, canAttachFloor: true,
-        armDelaySec: 0.25,          /* 部署 0.25s 后激活进入感应待机 */
-        redGlowHint: true,          /* 激活后微弱红光提示 */
-        hp: 20,                     /* 任意枪械 1–2 发或手雷范围爆炸均可拆除 */
-        triggerRadius: 1.0,         /* 背包制终稿：1.0m 半径圆（需 LOS，可波及多名敌人） */
-        requireLOS: true,
-        aoeMultiTarget: true,
-        dmg: 80, slowRatio: 0.90, slowSec: 1.0,
       },
     },
     tacticals: {
@@ -2665,24 +2651,7 @@
         closeSeeR: 1.35,
         breatheAnim: false,         /* 取消稳态呼吸动画，仅保留开场展开 + 收尾淡出 */
       },
-      wall: {
-        id: 'wall', name: '凝墙', shortName: '凝墙', slot: 'tactical',
-        status: 'pending',           /* V4.4+ 引擎已就绪，局内模式暂未接入部署：不可装配 / 不可商店购买，演习仓标注「局内暂未开放」 */
-        max: 1, regenSec: 18.0, chargeSec: 0.75,
-        minDist: 1.2, maxDist: 8.0,
-        deployDelaySec: 1.5,        /* 落地 1.5s 后成型（展示半透明投影与倒计时） */
-        width: 1.0, thickness: 0.25, heightTier: 'medium',
-        hp: 250, durSec: 12.0,
-        grenadeDmgMul: 2.0,         /* 手雷对凝墙伤害翻倍 */
-        ejectOnForm: true,          /* 成型瞬间与角色重叠则沿法线平滑挤出，禁止卡死玩家或 AI */
-      },
     },
-  };
-  /* 《投掷物与战术道具规格》旧命名兼容别名：GADGETS.wall / GADGETS.tripmine 与 ITEM_SLOTS 同对象（单一真源，不复制数值） */
-  const GADGETS = {
-    order: ['wall', 'tripmine'],
-    wall: ITEM_SLOTS.tacticals.wall,
-    tripmine: ITEM_SLOTS.lethals.tripmine,
   };
 
   /* ================= V4.4+ 战备背包与功勋（局外演习仓存档轻量 JSON） ================= */
@@ -2711,7 +2680,7 @@
     TRAIT_GAIN,
     clamp, witnessWeight, escapeCost, exposure,
     HP, hpClamp, hpDamage, hpHeal, hpDisplay,
-    LOADOUT, THROWABLES, WEAPON_ECON, ITEM_SLOTS, GADGETS, MERIT,
+    LOADOUT, THROWABLES, WEAPON_ECON, ITEM_SLOTS, MERIT,
     KNIFE, RED_BODY, RUSH, SIGHT, HUNT, TURN, TASK_ABORT, TASK_FOCUS, SABOTAGE, BREAKER, DISGUISE, AXIS, IDENTITY, ACCOUNT, FRAME, WARM, GRATITUDE, TESTIFY, LEADER, WITNESS, EMOTE, HEARD, MAPPING, MODE,
     GAME_PREP, COVER_AI,
     LENS, trustEndorseAt, trustObeyGate, rollCharisma,

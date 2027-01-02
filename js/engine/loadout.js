@@ -3,7 +3,7 @@
  * -------------------------------------------------------------
  * 真源：SKSanity.WEAPON_ECON.primaries[*].unlockCost、SKSanity.ITEM_SLOTS、SKSanity.MERIT
  * 存档：localStorage[sk_v44_loadout_v1] 轻量 JSON { merit, unlockedWeapons, bags[5], activeBag }
- * 背包 4 格：primary（主武器）/ secondary（副武器）/ lethal（伤害道具 3 选 1）/ tactical（战术道具 2 选 1）
+ * 背包 4 格：primary（主武器）/ secondary（副武器）/ lethal（伤害道具 2 选 1：手雷 / 燃烧瓶）/ tactical（战术道具：烟雾弹）
  * R20：applyToAgent 同时服务玩家与 AI；V4.8 起 aiArsenal 默认开启，AI 经 SKAiTactics 按战术（模式/职责/队伍/态势）选枪与配装。
  * 对外：window.SKLoadout
  * ============================================================= */
@@ -23,16 +23,11 @@
       aiWeights: { default: { rifle: 100 } }, aiLethalPool: ['grenade', 'molotov'], aiTacticalPool: ['smoke'],
     };
   }
-  function lethalOrder() { return (items().lethalsOrder && items().lethalsOrder.slice()) || ['grenade', 'molotov', 'tripmine']; }
-  function tacticalOrder() { return (items().tacticalsOrder && items().tacticalsOrder.slice()) || ['smoke', 'wall']; }
+  function lethalOrder() { return (items().lethalsOrder && items().lethalsOrder.slice()) || ['grenade', 'molotov']; }
+  function tacticalOrder() { return (items().tacticalsOrder && items().tacticalsOrder.slice()) || ['smoke']; }
   function itemRec(id) {
     var it = items();
     return (it.lethals && it.lethals[id]) || (it.tacticals && it.tacticals[id]) || null;
-  }
-  /* 真源 status==='pending'（凝墙 / 绊雷）：引擎已就绪但局内暂未接入部署，不可装配 */
-  function isPendingItem(id) {
-    var rec = itemRec(id);
-    return !!(rec && rec.status === 'pending');
   }
   function primaryOrder() {
     var ec = sanity().WEAPON_ECON;
@@ -76,8 +71,8 @@
       var bag = copyBag(rawBags[b]);
       if (!wcfg()[bag.primary] || !seen[bag.primary]) bag.primary = 'rifle';
       if (activeSecondaries().indexOf(bag.secondary) < 0) bag.secondary = 'pistol';
-      if (lethalOrder().indexOf(bag.lethal) < 0 || isPendingItem(bag.lethal)) bag.lethal = 'grenade';
-      if (tacticalOrder().indexOf(bag.tactical) < 0 || isPendingItem(bag.tactical)) bag.tactical = 'smoke';
+      if (lethalOrder().indexOf(bag.lethal) < 0) bag.lethal = 'grenade';
+      if (tacticalOrder().indexOf(bag.tactical) < 0) bag.tactical = 'smoke';
       out.bags.push(bag);
     }
     out.activeBag = Math.max(0, Math.min(n - 1, Math.round(Number(st.activeBag) || 0)));
@@ -184,11 +179,9 @@
       bag.secondary = value;
     } else if (field === 'lethal') {
       if (lethalOrder().indexOf(value) < 0) return { ok: false, reason: 'unknown' };
-      if (isPendingItem(value)) return { ok: false, reason: 'pending' };
       bag.lethal = value;
     } else if (field === 'tactical') {
       if (tacticalOrder().indexOf(value) < 0) return { ok: false, reason: 'unknown' };
-      if (isPendingItem(value)) return { ok: false, reason: 'pending' };
       bag.tactical = value;
     } else {
       return { ok: false, reason: 'bad_field' };
@@ -220,7 +213,7 @@
   }
 
   /* AI 配装抽取（兼容入口）：与玩家同一套背包模板池，按模式权重区分主武器偏好；
-     过滤 pending 道具（绊雷/凝墙未接入不可入包）；战术化选枪主入口为 SKAiTactics.pickBag */
+     战术化选枪主入口为 SKAiTactics.pickBag */
   function rollAiLoadout(modeKey, rndFn) {
     var m = mcfg();
     var rnd = typeof rndFn === 'function' ? rndFn : Math.random;
@@ -230,10 +223,10 @@
     if (!Object.keys(pool).length) pool = { rifle: 100 };
     var primary = weightedPick(pool, rnd);
     var lethalSrc = (m.aiLethalPool && m.aiLethalPool.length) ? m.aiLethalPool : lethalOrder();
-    var lethalPool = lethalSrc.filter(function (id) { return lethalOrder().indexOf(id) >= 0 && !isPendingItem(id); });
+    var lethalPool = lethalSrc.filter(function (id) { return lethalOrder().indexOf(id) >= 0; });
     if (!lethalPool.length) lethalPool = ['grenade'];
     var tactSrc = (m.aiTacticalPool && m.aiTacticalPool.length) ? m.aiTacticalPool : tacticalOrder();
-    var tactPool = tactSrc.filter(function (id) { return tacticalOrder().indexOf(id) >= 0 && !isPendingItem(id); });
+    var tactPool = tactSrc.filter(function (id) { return tacticalOrder().indexOf(id) >= 0; });
     if (!tactPool.length) tactPool = ['smoke'];
     var lethal = lethalPool[Math.floor(rnd() * lethalPool.length)] || 'grenade';
     var tactical = tactPool[Math.floor(rnd() * tactPool.length)] || 'smoke';
@@ -323,7 +316,6 @@
     applyToAgent: applyToAgent,
     weaponList: weaponList,
     itemLabel: itemLabel,
-    isPendingItem: isPendingItem,
     modeKeyOf: modeKeyOf,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

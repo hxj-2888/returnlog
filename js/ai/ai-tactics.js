@@ -234,7 +234,7 @@
     else lethal = (lRoll < 0.55) ? 'grenade' : 'molotov';
     if (mode === 'bio' || mode === 'brawl') lethal = (lRoll < 0.72) ? 'grenade' : 'molotov';
 
-    /* 战术道具：当前仅烟雾弹为现役（凝墙 pending） */
+    /* 战术道具：固定烟雾弹（2027-01-02 凝墙废案已移除） */
     var tactical = 'smoke';
     return { primary: primary, secondary: secondary, lethal: lethal, tactical: tactical };
   }

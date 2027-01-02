@@ -54,7 +54,7 @@ const SCRIPTS = [
   'js/engine/entities.js',
   'js/engine/respawn.js',
   'js/engine/throwables.js',
-  'js/engine/tactical-gadgets.js',
+  'js/engine/slow-cc.js',
   'js/engine/bots.js',
   'js/engine/sabotage.js',
   'js/engine/ship-sys.js',

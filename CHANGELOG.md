@@ -3,6 +3,22 @@
 > 版本口径：**返航录V4.9.5**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.5 · 移除：绊雷与凝墙废案整体下线（删除 SKGadgets 引擎，通用减速抽离为 SKSlowCC）] — 2027-01-02
+
+- **依据**：用户裁定 —— 绊雷（`tripmine`）与凝墙（`wall`）作为废案从代码中整体移除。
+- **本批改动**：
+  1. **删除引擎（`js/engine/tactical-gadgets.js` 整文件移除）**：`SKGadgets` 的凝墙部署/成型挤出/时长/挡弹、绊雷激活/感应/多人伤害/减速/拆除、子弹与手雷联动、绘制全部下线；原文件中的通用减速能力抽离为 **`js/engine/slow-cc.js#SKSlowCC`**（`applySlow / getSlowFactor / tickAgentEffects`，字段 `_slowT / _slowRatio`，上限 95%），`index.html` 同一脚本位替换为 `slow-cc.js`（`?v=20270102z5`）。
+  2. **真源清理（`js/ai/sanity.js`）**：`ITEM_SLOTS.lethalsOrder` → `['grenade','molotov']`、`tacticalsOrder` → `['smoke']`，删除 `lethals.tripmine`、`tacticals.wall`、`GADGETS` 兼容别名及其导出、`THROWABLES.grenade.wallDmgMul`；注释同步「绊雷 / 凝墙废案已移除」。
+  3. **背包与商店（`js/engine/loadout.js`、`js/engine/weapon-economy.js`）**：删除 `isPendingItem` 及其在 `normalize / setBagField / rollAiLoadout / initBagThrowables / buySupplies / buyThrowable` 的全部分支与导出；`VALID_THROWS / THROW_NAMES` 仅保留 `grenade / molotov / smoke`；`_throwBag` 不再含 `tripmine / wall` 字段；旧存档里的 `tripmine / wall` 由 `normalize` 自动回落为 `grenade / smoke`；`tickAgent` 改调 `SKSlowCC.tickAgentEffects`。
+  4. **主循环（`js/game.js`）**：删除 `SKGadgets.tick(G,dt)` 与 `tickBullets` 内的 `SKGadgets.bulletHit` 求交分支；`moveSpeed` 减速因子与生化人类英雄步枪命中减速改走 `SKSlowCC.getSlowFactor / applySlow`。
+  5. **演习仓与背包 UI（`js/ui/armory.js`、`js/view/backpack-overlay.js`）**：删除 `tripmine / wall` 的 `ITEM_TIPS / GADGET_SHORT / gadgetStats` 条目、`pendingOf` 判定与「局内暂未开放 · 引擎已就绪」「待接入」状态 / 提示；手雷提示第二条改为「落地引信 0.50s；可越过矮掩体（中高抛），撞墙 / 关门会回退到最近合法落点」；`mechanism` 文案与背包 SVG 图标去除两项。
+  6. **美术表与播报（`js/data/weapon-art.js`、`js/view/render.js`）**：`SLOTS` 删除 `wall / tripmine` 站位与 `drawShape` 形状，`ORDER` 收口为 10 项；击杀播报武器名称表去除两项；`js/ai/ai-tactics.js` 注释同步。
+  7. **测试（`tests/weapon-systems-check.cjs`、`tests/sim-map2-control.cjs`）**：第 4 节由 `SKGadgets` 改为 `SKSlowCC` 断言（施加 / 衰减 / 到期恢复 / 叠加取强 / 95% 上限），新增「绊雷 / 凝墙废案已移除」「不可装配 / 购买」断言，道具槽位与站位断言同步（72 PASS）；模拟脚本清单 `tactical-gadgets.js` → `slow-cc.js`。
+  8. **文档**：`README.md`、`AGENTS.md`、`docs/WEAPON-SYSTEMS-V44.md`（范围 / 真源表 / 模块表 / API 段 / 待接入清单 / 自检命令）、`docs/WEAPON-ART-SLOTS.md`（移除两行站位）、`docs/file-budgets-js.json`（删 `tactical-gadgets.js` 条目，新增 `slow-cc.js`）。
+  9. **资源串**：`sanity / ai-tactics / weapon-art / loadout / weapon-economy / slow-cc / game / armory / backpack-overlay / render` → `20270102z5`。
+- **读数变化**（2027-01-02）：全量 `node --check` 100 文件 0 失败；`python3 scripts/ui-lint.py` PASS（89 文件）；`tests/check-hotspot-zones.cjs` PASS；`node tests/weapon-systems-check.cjs` **72 PASS / 0 FAIL**；`node tools/asset-guard.cjs` PASS（MANIFEST 276 项双向 0 差异，发布包 393 文件 / 49.86 MB）；`node tests/check-t3.cjs` PASS 7 / WARN 5 / FAIL 0；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；`node tests/sim-map2-control.cjs --seeds 20270101` 与移除前逐位一致（建制军 150 : 94.1 · contested 41.6% · 商店 40/28/36），零异常；无头演习仓探针：伤害道具候选 `[grenade, molotov]`、战术道具候选 `[smoke]`，页面全文不含「凝墙 / 绊雷 / 局内暂未开放」，全程零 pageerror。
+- **下一批立项依据**：① 公开仓 `package.json` 的 `sim:control` / `check:weapons` 等仍以 dev 仓为准，公开仓脚本由 `_public-release/sync-returnlog-pkg.cjs` 精简；② 发布包 49.86 MB 仍贴近 50 MB 上限，新增运行时美术前先压缩大图；③ 若后续要做新的战术道具，需按新真源重新立项（本次不保留任何废案钩子）。
+
 ## [返航录V4.9.5 · 美术：飞刀刀身正统美术接入 + 飞行自转（参照演示视频）] — 2027-01-02
 
 - **依据**：用户提供飞刀美术截图与飞行演示视频，裁定「飞刀飞出时参照视频，刀身保持旋转」。

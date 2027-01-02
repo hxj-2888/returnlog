@@ -1907,7 +1907,7 @@
         if(SKWeaponEcon.applyMoveModifiers)sp=SKWeaponEcon.applyMoveModifiers(G,a,sp);
         else if(a&&a._ads)sp*=0.78;
       }else if(a&&a._ads)sp*=((a._aiAds&&SKSanity.AI_ADS&&SKSanity.AI_ADS.moveMul!=null)?SKSanity.AI_ADS.moveMul:0.78);
-      if(a&&(a._gadgetSlowT||0)>0&&global.SKGadgets&&SKGadgets.getSlowFactor)sp*=SKGadgets.getSlowFactor(a);
+      if(a&&(a._slowT||0)>0&&global.SKSlowCC)sp*=SKSlowCC.getSlowFactor(a);
       return sp;
     }
     /* 击杀加速的唯一授予入口：只由"把人放倒"的结算调用（knife / fireShot）。
@@ -3383,8 +3383,6 @@
           }
         }
       }
-      /* V4.4+ 凝墙/绊雷：存在即随主循环推进（成型延迟 / 激活 / 感应引爆 / 存在时长） */
-      if(!DZ&&global.SKGadgets&&G._gadgetState)SKGadgets.tick(G,dt);
       if(!DZ)tickBullets(dt);
       if(me){
         const adsOn=!!(G._adsHeld&&canAds(me));
@@ -6157,11 +6155,6 @@
         const nx=ox+bl.vx*dt, ny=oy+bl.vy*dt;
         const stepDist=Math.hypot(nx-ox,ny-oy);
         bl.traveled=(bl.traveled||0)+stepDist;
-        /* V4.4+ 凝墙/绊雷：子弹优先与战术道具求交（凝墙挡弹可破拆；绊雷 1–2 发拆除），命中即消耗子弹 */
-        if(global.SKGadgets&&(G._gadgetState||G.gadgetState)){
-          const _gh=SKGadgets.bulletHit(G,ox,oy,nx,ny,{dmg:bl.dmg||18});
-          if(_gh){emitWallImpact(ox,oy,nx,ny,bl.ang);G.bullets.splice(i,1);continue;}
-        }
         const overDist=bl.maxDist>0&&bl.traveled>=bl.maxDist;
         let hitWall=!losBulletNow(ox,oy,nx,ny)||(!roomAt(nx,ny)&&!inCorr(nx,ny));
         /* 单帧跨房硬门禁：同帧从房间 A 跨入房间 B 必须穿过开启的共享门洞，否则按撞墙处理 */
@@ -6502,7 +6495,7 @@
             : {dmg:bRes.dealt,knockDist:0.28,knockDur:0.14});
           /* 2027-01-02 用户裁定：生化人类英雄步枪命中僵尸附带「击退 + 减速」（在 triggerHitFeedback 通用击退之后覆盖为英雄口径）：
              击退走 applyKnockback（三档母体常态距离减半、冲刺期间霸体免击退）；
-             减速走 SKGadgets._gadgetSlow 通用通道（zombieEvo3CCImmune 三档母体免疫） */
+             减速走 SKSlowCC 通用通道（zombieEvo3CCImmune 三档母体免疫） */
           if(G.bioMode&&!shooter.alien&&shooter._brawlUlt){
             const BIOB=SKSanity.BIO||{};
             const _hKd=(BIOB.ultRifleKbDist!=null?BIOB.ultRifleKbDist:0.45)*(_isHead?1.22:1);
@@ -6510,7 +6503,7 @@
             const _ccImmune=!!(BIOB.zombieEvo3CCImmune&&(tg._brawlEvo|0)>=((BIOB.zombieEvoNeed3)||8));
             const _hSr=Math.min(0.9,(BIOB.ultRifleSlowRatio!=null?BIOB.ultRifleSlowRatio:0.45)*(_isHead?1.22:1));
             const _hSs=(BIOB.ultRifleSlowSec!=null?BIOB.ultRifleSlowSec:1.2)*(_isHead?1.25:1);
-            if(!_ccImmune&&global.SKGadgets&&SKGadgets.applySlow)SKGadgets.applySlow(tg,_hSr,_hSs);
+            if(!_ccImmune&&global.SKSlowCC)SKSlowCC.applySlow(tg,_hSr,_hSs);
             applyKnockback(tg,tang,_hKd,_hKs);
           }
           if(!G.spectMode&&tg===G.me)toast((_isHead?'被爆头 -':'被击中 -')+bRes.dealt+'！剩余血量 '+tg._brawlHp+'/'+bHpMax);

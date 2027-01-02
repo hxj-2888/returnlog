@@ -96,14 +96,8 @@
     },
   };
 
-  var VALID_THROWS = { grenade: true, molotov: true, smoke: true, tripmine: true, wall: true };
-  var THROW_NAMES = { grenade: '手雷', molotov: '燃烧瓶', smoke: '烟雾弹', tripmine: '绊雷', wall: '凝墙' };
-  /* 道具是否处于「引擎就绪 · 局内暂未接入」状态（真源 ITEM_SLOTS.*.status === 'pending'）：不可商店购买 */
-  function isPendingItem(id) {
-    var IS = (global.SKSanity && global.SKSanity.ITEM_SLOTS) || {};
-    var rec = (IS.lethals && IS.lethals[id]) || (IS.tacticals && IS.tacticals[id]) || null;
-    return !!(rec && rec.status === 'pending');
-  }
+  var VALID_THROWS = { grenade: true, molotov: true, smoke: true };
+  var THROW_NAMES = { grenade: '手雷', molotov: '燃烧瓶', smoke: '烟雾弹' };
 
   function getConfig() {
     var src = global.SKSanity && global.SKSanity.WEAPON_ECON;
@@ -207,10 +201,10 @@
   function initBagThrowables(G, a, opts) {
     if (!a) return null;
     var lethal = a._lethalId;
-    if (!VALID_THROWS[lethal] || isPendingItem(lethal)) lethal = 'grenade';
+    if (!VALID_THROWS[lethal]) lethal = 'grenade';
     var tact = a._tacticalId;
-    if (!VALID_THROWS[tact] || isPendingItem(tact)) tact = 'smoke';
-    var bag = { grenade: 0, molotov: 0, smoke: 0, tripmine: 0, wall: 0 };
+    if (!VALID_THROWS[tact]) tact = 'smoke';
+    var bag = { grenade: 0, molotov: 0, smoke: 0 };
     bag[lethal] = 1;
     if (tact !== lethal) bag[tact] = 1;
     a._throwBag = bag;
@@ -369,8 +363,6 @@
     if (!a._throwBag || typeof a._throwBag !== 'object') {
       a._throwBag = { grenade: 0, molotov: 0, smoke: 0 };
     }
-    if (a._throwBag.tripmine == null) a._throwBag.tripmine = 0;
-    if (a._throwBag.wall == null) a._throwBag.wall = 0;
     return a._throwBag;
   }
 
@@ -409,7 +401,7 @@
     if (!(opts && opts.resetArmor === false)) resetArmor(a);
     if (isBioHuman) {
       /* 生化人类：沿用现役三栏投掷物各 1 颗满装（生化商城 X/C/V 三升级键位保持兼容） */
-      a._throwBag = { grenade: 1, molotov: 1, smoke: 1, tripmine: 0, wall: 0 };
+      a._throwBag = { grenade: 1, molotov: 1, smoke: 1 };
       a._nadeAmmo = 3;
       a._throwType = a._throwType || 'grenade';
     } else {
@@ -584,9 +576,9 @@
       a.fireSlowTimer = Math.max(0, a.fireSlowTimer - d);
       if (a.fireSlowTimer < 1e-6) a.fireSlowTimer = 0;
     }
-    /* 绊雷 90% 减速等道具减速效果统一衰减（与 SKGadgets.getSlowFactor 配套） */
-    if (global.SKGadgets && typeof global.SKGadgets.tickAgentEffects === 'function') {
-      global.SKGadgets.tickAgentEffects(a, d);
+    /* 通用减速 CC（英雄步枪命中减速等）逐帧衰减，与 SKSlowCC.getSlowFactor 配套 */
+    if (global.SKSlowCC && typeof global.SKSlowCC.tickAgentEffects === 'function') {
+      global.SKSlowCC.tickAgentEffects(a, d);
     }
     /* 动态散布随时间回缩至 defaultScatter */
     var profS = getBallisticProfile(G, a);
@@ -862,11 +854,11 @@
     var lethal = resolveThrowType(a, 'lethal');
     var tact = resolveThrowType(a, 'tactical');
     var addL = 0, addT = 0;
-    if (!isPendingItem(lethal) && VALID_THROWS[lethal] && (bag[lethal] | 0) < 2) {
+    if (VALID_THROWS[lethal] && (bag[lethal] | 0) < 2) {
       bag[lethal] = Math.min(2, (bag[lethal] | 0) + 1);
       addL = 1;
     }
-    if (!isPendingItem(tact) && VALID_THROWS[tact] && (bag[tact] | 0) < 2) {
+    if (VALID_THROWS[tact] && (bag[tact] | 0) < 2) {
       bag[tact] = Math.min(2, (bag[tact] | 0) + 1);
       addT = 1;
     }
@@ -914,7 +906,7 @@
     return { ok: true, added: arm2.hp - arm.hp, armorHp: arm2.hp, plates: arm2.plates, credits: a._credits };
   }
 
-  /* 背包槽位别名解析：'lethal' → agent._lethalId（手雷/燃烧瓶/绊雷）；'tactical' → agent._tacticalId（烟雾弹/凝墙） */
+  /* 背包槽位别名解析：'lethal' → agent._lethalId（手雷 / 燃烧瓶）；'tactical' → agent._tacticalId（烟雾弹） */
   function resolveThrowType(a, type) {
     if (type === 'lethal') return (a && a._lethalId) || 'grenade';
     if (type === 'tactical') return (a && a._tacticalId) || 'smoke';
@@ -926,9 +918,6 @@
     var resolved = resolveThrowType(a, type);
     if (!VALID_THROWS[resolved]) {
       return { ok: false, reason: 'bad_type', type: type, credits: curCredits };
-    }
-    if (isPendingItem(resolved)) {
-      return { ok: false, reason: 'pending', type: resolved, credits: curCredits };
     }
     if (a && isRifleMode(G) && !isShopEnabled(G)) {
       return { ok: false, reason: 'shop_disabled', type: resolved, credits: curCredits };
@@ -1061,7 +1050,6 @@
   global.SKWeaponEcon = {
     CFG: DEFAULT_CFG,
     THROW_NAMES: THROW_NAMES,
-    isPendingItem: isPendingItem,
     getConfig: getConfig,
     isBioHero: isBioHero,
     getPrimaryId: getPrimaryId,

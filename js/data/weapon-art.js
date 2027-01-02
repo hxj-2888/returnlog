@@ -118,20 +118,6 @@
       c(0.460, -0.035, 0.030, C.light),
       r(0.180, 0.360, -0.050, 0.040, C.mid),
     ],
-    wall: [
-      p([[0.08, 0.16], [0.92, 0.10], [0.96, 0.42], [0.88, 0.86], [0.12, 0.90], [0.04, 0.58]], C.gel),
-      p([[0.20, 0.24], [0.48, 0.18], [0.44, 0.80], [0.22, 0.82]], SKPal.n150),
-      p([[0.52, 0.18], [0.86, 0.16], [0.86, 0.80], [0.50, 0.78]], SKPal.n250),
-      r(0.0, 1.0, 0.86, 1.0, C.dark),
-    ],
-    tripmine: [
-      c(0.50, 0.55, 0.40, C.dark),
-      c(0.50, 0.55, 0.26, C.mid),
-      c(0.50, 0.55, 0.10, C.red),
-      r(0.44, 0.56, 0.05, 0.20, C.light),
-      r(0.10, 0.28, 0.82, 0.92, C.steel),
-      r(0.72, 0.90, 0.82, 0.92, C.steel),
-    ],
     grenade: [
       c(0.50, 0.58, 0.34, C.mid),
       c(0.50, 0.58, 0.20, C.light),
@@ -234,23 +220,7 @@
       recoil: { kick: 0.15, climb: 0.17 },
       assetState: 'placeholder',
     },
-    /* --- 道具/战术装备（战备演习仓道具卡与局内站位预留） --- */
-    wall: {
-      id: 'wall', name: '凝墙', cls: 'gadget', shape: 'wall',
-      /* 2027-01-02 BUG-12：对应 webp 资源尚未入库，清空路径避免军械库预加载必发 404；渲染走 drawShape 占位轮廓 */
-      sprite: '', icon: '',
-      frame: { w: 120, h: 96 }, hRatio: 1.0, worldLen: 1.0,
-      anchors: { center: { x: 0.50, y: 0.50 } },
-      assetState: 'placeholder',
-    },
-    tripmine: {
-      id: 'tripmine', name: '绊雷', cls: 'gadget', shape: 'tripmine',
-      /* 2027-01-02 BUG-12：对应 webp 资源尚未入库，清空路径避免军械库预加载必发 404；渲染走 drawShape 占位轮廓 */
-      sprite: '', icon: '',
-      frame: { w: 96, h: 96 }, hRatio: 1.0, worldLen: 0.30,
-      anchors: { center: { x: 0.50, y: 0.55 } },
-      assetState: 'placeholder',
-    },
+    /* --- 道具/战术装备（战备演习仓道具卡与局内站位预留；2027-01-02 绊雷/凝墙废案已移除） --- */
     grenade: {
       id: 'grenade', name: '手雷', cls: 'gadget', shape: 'grenade',
       /* 复用既有投掷物成品精灵（assets/grenade-sprite.webp，192×192 透明底，手雷居中） */
@@ -281,7 +251,7 @@
     scatter: { key: 'fx_muzzle_scatter', src: 'assets/fx/muzzle-flash-scatter.webp', cols: 4, rows: 4, img: null, tried: false },
     brake: { key: 'fx_muzzle_brake', src: 'assets/fx/muzzle-flash-brake.webp', cols: 4, rows: 4, img: null, tried: false },
   };
-  var ORDER = ['rifle', 'smg', 'shotgun', 'lmg', 'dmr', 'pistol', 'revolver', 'grenade', 'molotov', 'tripmine', 'smoke', 'wall'];
+  var ORDER = ['rifle', 'smg', 'shotgun', 'lmg', 'dmr', 'pistol', 'revolver', 'grenade', 'molotov', 'smoke'];
 
   function _resolveFlashStyle(idOrStyle) {
     if (idOrStyle && MUZZLE_SHEETS[idOrStyle]) return idOrStyle;

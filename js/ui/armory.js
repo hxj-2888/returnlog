@@ -39,15 +39,13 @@
     revolver: ['12–20m 高伤单发：5 发 55 伤，12m 内全额，12–20m 衰减至 ×0.818（约 45 伤）', 'ADS 散布 ×0.40，开火 -15% 滞留 0.30s；单发间隔 0.80s，换弹 2.0s'],
   };
   var ITEM_TIPS = {
-    grenade: ['爆炸半径 2.5m：中心 ≤1.0m 68 伤，向外线性衰减至 34 伤', '对凝墙 ×2 伤害（中心 136 / 边缘 68），爆炸同步清除 20 HP 绊雷', '投掷蓄力 0.95s · 冷却 15s · 携带上限 1'],
+    grenade: ['爆炸半径 2.5m：中心 ≤1.0m 68 伤，向外线性衰减至 34 伤', '落地引信 0.50s；可越过矮掩体（中高抛），撞墙 / 关门会回退到最近合法落点', '投掷蓄力 0.95s · 冷却 15s · 携带上限 1'],
     molotov: ['落地生成 2.70m 火圈，持续 6.0s，每 0.25s 结算 8 伤（32 HP/s）', '走过吃 16–24 伤，原地站立约 3.25s 烧倒；烟雾可熄灭火焰', '投掷蓄力 0.85s · 冷却 16s · 携带上限 1'],
-    tripmine: ['【局内暂未开放 · 引擎已就绪】部署 0.25s 后激活，1.0m 感应圈需视线（LOS），可波及多名敌人', '触发造成 80 伤 + 90% 减速 1.0s；本体 20 HP，枪械 1–2 发或爆炸可拆', '部署距离 2.5m · 冷却 18s · 同时最多存在 1 个'],
     smoke: ['2.6m 烟幕持续 8.0s（最后 1.8s 渐散），1.35m 内贴近可互见', '可熄灭燃烧瓶火圈（热点 / 爆破 / 生化 / 探险）；开场展开 + 收尾淡出，无稳态呼吸动画', '投掷蓄力 0.85s · 冷却 15s · 携带上限 1'],
-    wall: ['【局内暂未开放 · 引擎已就绪】落地 1.5s 后成型（半透明投影 + 倒计时提示）', '成型墙体 250 HP · 1.0×0.25m · 12s 后消散；成型前受击半伤（步枪 26 发）；成型后步枪近距离 13 发、5–10m 17 发；手雷中心 ×2（两颗中心雷可拆）', '成型时把重叠单位沿法线挤出 · 冷却 18s'],
   };
   var GADGET_SHORT = {
-    grenade: '68/34 伤 · 破墙 ×2', molotov: '2.70m 火圈 · 6.0s', tripmine: '80 伤 · 90% 减速 · 待接入',
-    smoke: '2.6m 烟幕 · 8.0s', wall: '250 HP · 12s · 待接入',
+    grenade: '68/34 伤 · 半径 2.5m', molotov: '2.70m 火圈 · 6.0s',
+    smoke: '2.6m 烟幕 · 8.0s',
   };
 
   function LO() { return global.SKLoadout; }
@@ -77,11 +75,6 @@
   function reservedOf(id) {
     var s = WECON().secondaries && WECON().secondaries[id];
     return !!(s && s.status === 'reserved');
-  }
-  /* 道具真源 status==='pending'（凝墙 / 绊雷）：引擎已就绪但局内暂未接入部署，不可装配、不可兑换 */
-  function pendingOf(id) {
-    var it = itemOf(id);
-    return !!(it && it.status === 'pending');
   }
   function nameOf(id) {
     var wp = weaponOf(id);
@@ -157,9 +150,7 @@
   function gadgetStats(id, g) {
     if (id === 'grenade') return [[g.innerDmg + ' / ' + g.outerDmg, '中心 / 边缘伤害'], [g.radius + 'm', '爆炸半径'], [g.fuseSec + 's', '引信'], [g.regenSec + 's', '冷却恢复']];
     if (id === 'molotov') return [[g.dmgPerTick + '×4', '每秒伤害'], [g.radius + 'm', '火圈半径'], [g.durSec + 's', '持续时间'], [g.regenSec + 's', '冷却恢复']];
-    if (id === 'tripmine') return [[g.dmg, '触发伤害'], [Math.round((g.slowRatio || 0) * 100) + '% / ' + g.slowSec + 's', '减速'], [g.triggerRadius + 'm', '感应半径'], [g.hp, '自身耐久']];
     if (id === 'smoke') return [[g.radius + 'm', '烟幕半径'], [g.durSec + 's', '持续时间'], [g.closeSeeR + 'm', '贴脸可见'], [g.regenSec + 's', '冷却恢复']];
-    if (id === 'wall') return [[g.hp || 250, '墙体耐久'], [(g.width != null ? g.width : 1.0) + '×' + (g.thickness != null ? g.thickness : 0.25) + 'm', '墙体尺寸'], [g.deployDelaySec + 's', '成型延迟'], [g.durSec || 12, '秒后消散']];
   }
   function falloffOf(sp, dist) {
     if (global.SKWeaponEcon && typeof global.SKWeaponEcon.evalDamageFalloff === 'function') {
@@ -301,7 +292,6 @@
     var name = nameOf(id);
     var stateHtml;
     if (reserved) stateHtml = '<span class="ska-lockinfo">草案搁置 · 仅靶场试射</span>';
-    else if (pendingOf(id)) stateHtml = '<span class="ska-lockinfo">局内暂未开放 · 引擎已就绪</span>';
     else if (locked) stateHtml = '<span class="ska-lockinfo"><span class="ska-lock-ico"></span>未解锁 · ' + L.unlockCost(id) + '</span>';
     else if (id === eqId) stateHtml = '<span class="ska-eq ska-eq-lg"><i></i>EQUIPPED</span>';
     else stateHtml = '<span class="ska-lockinfo">预览对比中</span>';
@@ -326,14 +316,12 @@
     } else {
       var g = itemOf(id) || {};
       var stats = gadgetStats(id, g);
-      var isPend = pendingOf(id);
       mid = '<div class="ska-gstats">' + stats.map(function (kv) {
         return '<div class="ska-gstat"><b>' + esc(kv[0]) + '</b><span>' + esc(kv[1]) + '</span></div>';
       }).join('') + '</div>' +
         '<ul class="ska-gnotes">' + (ITEM_TIPS[id] || []).slice(0, 2).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
         '<div class="ska-delta-note">槽位用途：局内按 X / C 商店兑换当前道具；初始携带按模式规则（热点 / 爆破 / 生化三栏投掷物，护送固定手雷）。</div>';
-      if (isPend) cta = '<span class="ska-lockinfo">局内暂未开放 · 引擎已就绪</span>';
-      else if (id !== eqId) cta = '<button type="button" class="ska-btn cta" data-ska-act="equip">装配到「' + sd.label + '」</button>';
+      if (id !== eqId) cta = '<button type="button" class="ska-btn cta" data-ska-act="equip">装配到「' + sd.label + '」</button>';
       else cta = '<span class="ska-eq"><i></i>当前背包已装配</span>';
       cta += '<span class="ska-sp"></span>';
       cta += '<button type="button" class="ska-btn line" data-ska-act="detail">机制说明</button>';
@@ -360,14 +348,12 @@
       var wp = weaponOf(id);
       var locked = !!(wp && wp.kind === 'primary' && !L.isUnlocked(id));
       var reserved = reservedOf(id);
-      var pending = pendingOf(id);
       var eqC = id === eq;
       var cost = locked ? L.unlockCost(id) : 0;
       var st = eqC ? '<span class="ska-cand-st eqst"><span class="bar"></span>EQUIPPED</span>'
         : locked ? '<span class="ska-cand-st"><span class="ska-lock-ico"></span>' + cost + '</span>'
-          : pending ? '<span class="ska-cand-st">待接入</span>'
-            : reserved ? '<span class="ska-cand-st">草案</span>' : '';
-      return '<button type="button" class="ska-cand' + (eqC ? ' eq' : '') + (locked ? ' locked' : '') + (reserved || pending ? ' reserved' : '') + '" data-ska-cand="' + esc(id) + '">' +
+          : reserved ? '<span class="ska-cand-st">草案</span>' : '';
+      return '<button type="button" class="ska-cand' + (eqC ? ' eq' : '') + (locked ? ' locked' : '') + (reserved ? ' reserved' : '') + '" data-ska-cand="' + esc(id) + '">' +
         '<span class="ska-cand-key">' + pad2(idx + 1) + '</span>' +
         '<span class="ska-cand-thumb"><canvas class="ska-thumb" data-thumb="' + esc(id) + '"></canvas></span>' +
         '<span class="ska-cand-body"><b>' + esc(nameOf(id)) + '</b><small>' + esc(statLine(id)) + '</small></span>' +
@@ -422,13 +408,8 @@
     if (id === bag[activeSlot]) { previewId = null; notice = ''; noticeCls = ''; renderBag(); return; }
     var wp = weaponOf(id);
     if (!wp) {
-      if (pendingOf(id)) {
-        previewId = id; markPv(); paintStage();
-        setNote('「' + nameOf(id) + '」局内暂未开放（引擎已就绪），暂不可装配', 'warn');
-        return;
-      }
       var rg = L.setBagField(selBag, activeSlot, id);
-      notice = rg.ok ? ('已装配「' + nameOf(id) + '」') : (rg.reason === 'pending' ? '该道具局内暂未开放，暂不可装配' : '该道具无法装配'); noticeCls = '';
+      notice = rg.ok ? ('已装配「' + nameOf(id) + '」') : '该道具无法装配'; noticeCls = '';
       previewId = null; renderBag(); return;
     }
     if (reservedOf(id)) {
