@@ -1,7 +1,7 @@
 # 新返航录 · 全自动 UI & 全模式 & 全任务端到端实测报告
 
-- 生成时间：2027-01-02T03:52:55.109Z
-- 耗时：38.8s
+- 生成时间：2027-01-02T04:28:13.771Z
+- 耗时：41.1s
 - 结果：**69 通过 / 0 失败**
 - 截图目录：`tests/screenshots/ui-audit/`
 
@@ -52,7 +52,7 @@
 - [PASS] (置灰扩展) 点击 expedition / online 置灰条不触发切模式或开局 — map=map1 sel=bio@map1
 - [PASS] (1080p 配置台) 右栏默认无需滚动即可点击底部实心「立即出击」 — {"open":true,"inView":true,"scrollFree":true,"ctaH":56,"bg":"rgb(196, 180, 151)"}
 - [PASS] (大厅切层) 抵达 map1 刷新 3 名 NPC（伊泽/老周/Astra） — {"ids":["social","expedition","core_bio"],"vis":3}
-- [PASS] (大厅切层) 抵达 map2 仅刷新 2 名 NPC（Kesa/Astra，伊泽与老周不绘制/不参与交互） — {"ids":["tactical_pvp","expedition"],"vis":2}
+- [PASS] (大厅切层) 抵达 map2 刷新 3 名 NPC（Kesa/老周/Astra，伊泽留守上层不绘制/不参与交互） — {"ids":["tactical_pvp","expedition","core_bio"],"vis":3}
 - [PASS] (大厅切层) 切层后战区 Tab 与顶栏地图标签随所在甲板同步 — deck1/DECK 01 · 上层舰岛 → deck2/DECK 02 · 下层战区
 - [PASS] (大厅切层) 垂梯往返切层零 pageerror / console.error
 - [PASS] (NPC 对话态 UI) 对话态隐藏底边 HUD 防撞车、居中宽度 <=860px、退出自动恢复 — {"openOk":true,"width":862,"hintHidden":true,"dockHidden":true,"restored":true}

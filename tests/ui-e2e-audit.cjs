@@ -269,7 +269,7 @@ function rectOverlapArea(a, b) {
     await page.waitForTimeout(180);
   }
 
-  /* 实景大厅重型垂梯切层（map1↔map2）NPC 过滤：map1 3 名（伊泽/老周/Astra），map2 2 名（Kesa/Astra） */
+  /* 实景大厅重型垂梯切层（map1↔map2）NPC 过滤：map1 3 名（伊泽/老周/Astra），map2 3 名（Kesa/老周/Astra） */
   {
     const errBefore = pageErrors.length;
     const npcOnMap = async (mid) => {
@@ -295,8 +295,8 @@ function rectOverlapArea(a, b) {
     const m1b = await npcOnMap('map1');
     assert(m1.map === 'map1' && m1.ids.length === 3 && m1.ids.includes('social') && m1.ids.includes('core_bio') && m1.ids.includes('expedition') && !m1.ids.includes('tactical_pvp') && m1.visLabels.length <= 3,
       '大厅切层', '抵达 map1 刷新 3 名 NPC（伊泽/老周/Astra）', JSON.stringify({ ids: m1.ids, vis: m1.visLabels.length }));
-    assert(m2.map === 'map2' && m2.ids.length === 2 && m2.ids.includes('tactical_pvp') && m2.ids.includes('expedition') && !m2.ids.includes('social') && !m2.ids.includes('core_bio') && !m2.socialTagVis && m2.visLabels.every(l => l.indexOf('伊泽') < 0) && m2.visLabels.length <= 2,
-      '大厅切层', '抵达 map2 仅刷新 2 名 NPC（Kesa/Astra，伊泽与老周不绘制/不参与交互）', JSON.stringify({ ids: m2.ids, vis: m2.visLabels.length }));
+    assert(m2.map === 'map2' && m2.ids.length === 3 && m2.ids.includes('tactical_pvp') && m2.ids.includes('expedition') && m2.ids.includes('core_bio') && !m2.ids.includes('social') && !m2.socialTagVis && m2.visLabels.every(l => l.indexOf('伊泽') < 0) && m2.visLabels.length <= 3,
+      '大厅切层', '抵达 map2 刷新 3 名 NPC（Kesa/老周/Astra，伊泽留守上层不绘制/不参与交互）', JSON.stringify({ ids: m2.ids, vis: m2.visLabels.length }));
     assert(m2.grp === 'deck2' && m2.tag === 'DECK 02 · 下层战区' && m1b.grp === 'deck1' && m1b.tag === 'DECK 01 · 上层舰岛',
       '大厅切层', '切层后战区 Tab 与顶栏地图标签随所在甲板同步', `${m1b.grp}/${m1b.tag} → ${m2.grp}/${m2.tag}`);
     assert(pageErrors.length === errBefore, '大厅切层', '垂梯往返切层零 pageerror / console.error', pageErrors.slice(errBefore).join('; '));

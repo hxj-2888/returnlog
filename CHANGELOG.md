@@ -3,6 +3,17 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 大厅全量台词改写（剧情中段口径）+ 老周双层站位联动] — 2027-01-02
+
+- **依据**：用户提供《Returnlog Lobby Dialogue Rewrite》定稿，要求同步修改游戏文案；叙事基线上移至剧情中段（上下两层全员信任主角、两层自由通行），老周（`core_bio`）改为上下两层同时出现（`deck:'both'`），Astra 按所在甲板区分「下去 / 回上层」电梯方向。
+- **本批改动**：
+  1. `js/data/lobby-story.js`：全量替换 4 名 NPC 定稿台词——伊泽（`舰桥大副`，`map1` 3 气泡 / 3 主对话 / modePrompt / 3 选项）、老周（`动力轮机长`，`both`，`barksByDeck / linesByDeck / modePromptByDeck` 各含 `map1` 上层生态泄露与 `map2` 下层生态区异变两套）、Kesa（`下层战区教官`，`map2`）、Astra（`跨层气闸联络`，`both`，两层换层方向台词各 3 条）；`GREETINGS` 两层迎宾、6 站 `TOUR_STOPS` 导览全部换为去导游腔定稿；新增分甲板读取门面 `npcBarks / npcLines / npcModePrompt`（优先 `*ByDeck[mapId]`，回退扁平字段）。
+  2. `js/ui/lobby-walk.js`：① `LOBBY_MAP_PRESETS.map2.seats` 新增 `core_bio`（`pos [47.2,34.0]` + 4 巡游路点，避开 Kesa / Astra）；② `getNpcBarks / getNpcModePrompt` 与新增 `getNpcLines` 统一走分甲板门面，`openNpcLoreChat / openExpeditionDlcDialog / openNpcHub / triggerCaptainWelcome` 全部按当前甲板取台词；③ `seatTarget` 老周下层改指 `{ zone:'deck2', mode:'bio' }`（原误指 `brawl`）；④ 首进迎宾 `step` 由「外部来客接驳」改为「上层甲板 · 汇合」，`showDeck02BriefingOnce` 按 `greet.npcId` 选角；⑤ 铭牌「伊泽 · 上层推演 → 伊泽 · 舰桥大副」「Astra · 气闸值守 → Astra · 气闸联络」；⑥ 删除 Astra「二级封锁」兜底与 Kesa「相对下层结构」兜底、对话步骤名改「气闸联络」，同步替换旧选项兜底文案与注释。
+  3. `tests/ui-e2e-audit.cjs`：大厅切层断言更新为 map2 3 名 NPC（Kesa / 老周 / Astra，伊泽留守上层不绘制不参与交互）。
+  4. `index.html`：`lobby-story.js` 与 `lobby-walk.js` 资源串 → `20270102q`。
+- **读数变化**（2027-01-02）：`node --check` 两脚本通过；`npm run ui:lint` PASS（89 文件）；无头实测——`npcsForDeck` map1=`social/core_bio/expedition`、map2=`core_bio/expedition/tactical_pvp`；老周/Astra 的 lines/barks/modePrompt 两层逐项不同；map1 老周对话 `老周 · 动力轮机长` + 上层首句、map2 老周下层首句 + 「调整参数」打开 `bio@map2`（deck2 分组正确）、map2 Astra `气闸联络 1/3` 下层首句、Kesa 新首句均渲染正确；`node tests/ui-e2e-audit.cjs --skip-tasks` 69 通过 / 0 失败；实拍 `tests/screenshots/bg-audit/lobby-map2-seats.png` 下层圆桌三名 NPC 站位互不重叠。
+- **下一批立项依据**：`NPC_MODE_LIST.core_bio` 仍为 `['bio','brawl']`（定稿未要求改动，下层如需只推 `bio` 可再收）。
+
 ## [返航录V4.9.1 · 战绩结算页压灰完全回调（恢复鲜亮战报色）] — 2027-01-02
 
 - **依据**：用户裁定「战绩结算页面的压灰处理完全回调」。

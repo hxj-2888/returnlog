@@ -29,11 +29,11 @@
     fun:       { title: '娱乐室',     desc: '本局 15 人名单终端' }
   };
 
-  /* 圆桌常驻剧情 NPC（按分甲板真源 SKLobbyStory.npcsForDeck 过滤：map1 伊泽/老周/Astra，map2 Kesa/Astra） */
+  /* 圆桌常驻剧情 NPC（按分甲板真源 SKLobbyStory.npcsForDeck 过滤：map1 伊泽/老周/Astra，map2 Kesa/老周/Astra） */
   var SEATS = [
     {
       id: 'social',
-      name: '伊泽 · 上层推演',
+      name: '伊泽 · 舰桥大副',
       group: 'deck1',
       defaultMode: 'trio',
       crewFile: 'crew-02.webp',
@@ -55,7 +55,7 @@
     },
     {
       id: 'expedition',
-      name: 'Astra · 气闸值守',
+      name: 'Astra · 气闸联络',
       group: 'both',
       defaultMode: 'expedition',
       crewFile: 'crew-08.webp',
@@ -104,9 +104,19 @@
   var TERMINAL_BY_ROOM = {};
   TERMINALS.forEach(function (t) { TERMINAL_BY_ROOM[t.room] = t; });
 
-  /* 圆桌 NPC 走近（<= 3.5 米）头顶气泡：统一从 SKLobbyStory.npcs[id].barks 读取 */
+  /* 对话正文按当前甲板读取（老周/Astra 分甲板台词）；与 barks / modePrompt 同一套门面 */
+  function getNpcLines(seatId) {
+    var ST = global.SKLobbyStory;
+    if (ST && typeof ST.npcLines === 'function') return ST.npcLines(seatId, currentMapId());
+    var npc = ST && ST.npcs && ST.npcs[seatId];
+    return (npc && Array.isArray(npc.lines)) ? npc.lines : [];
+  }
+
+  /* 圆桌 NPC 走近（<= 3.5 米）头顶气泡：按当前甲板从 SKLobbyStory.npcBarks(id, mapId) 读取（老周/Astra 分甲板） */
   function getNpcBarks(seatId) {
-    var npc = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seatId];
+    var ST = global.SKLobbyStory;
+    if (ST && typeof ST.npcBarks === 'function') return ST.npcBarks(seatId, currentMapId());
+    var npc = ST && ST.npcs && ST.npcs[seatId];
     return (npc && Array.isArray(npc.barks)) ? npc.barks : [];
   }
 
@@ -149,10 +159,11 @@
         x: 20.4, y: 61.0, visualX: 20.4, visualY: 61.0, exitX: 25.8, exitY: 60.5,
         deckFrom: 'DECK 02', deckTo: 'DECK 01', nextMapId: 'map1', targetName: '返航号 · DECK 01'
       },
-      /* 下层战区仅站 Kesa / Astra（伊泽、老周留守上层甲板） */
+      /* 下层战区站 Kesa / 老周 / Astra（老周 deck:'both' 上下两层同时出现，伊泽留守上层甲板） */
       seats: {
         tactical_pvp: { pos: [55.7, 44.4], waypoints: [[55.7, 44.4], [58.4, 41.6], [53.8, 45.2]] },
-        expedition:   { pos: [47.2, 44.9], waypoints: [[47.2, 44.9], [45.0, 41.6], [49.4, 45.2]] }
+        expedition:   { pos: [47.2, 44.9], waypoints: [[47.2, 44.9], [45.0, 41.6], [49.4, 45.2]] },
+        core_bio:     { pos: [47.2, 34.0], waypoints: [[47.2, 34.0], [45.4, 36.2], [48.8, 33.4], [46.2, 36.0]] }
       }
     }
   };
@@ -657,12 +668,13 @@
     var greet = (global.SKLobbyStory && global.SKLobbyStory.greetings && global.SKLobbyStory.greetings[mid]) || null;
     var storyNpc = (global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[cap.id]) || {};
     var speaker = (greet && greet.speaker) || (storyNpc.name ? (storyNpc.name + (storyNpc.title ? ' · ' + storyNpc.title : '')) : cap.name);
-    var text = (greet && greet.text) || (storyNpc.lines && storyNpc.lines[0]) || '';
+    var firstLine = getNpcLines(cap.id)[0] || '';
+    var text = (greet && greet.text) || firstLine;
     renderDlg({
       kind: 'npc',
       seat: cap,
       speaker: speaker,
-      step: '外部来客接驳',
+      step: '上层甲板 · 汇合',
       portrait: (greet && greet.portrait) || storyNpc.portrait || (isDeck2 ? 'assets/npc/npc-tactical.webp' : 'assets/npc/npc-social.webp'),
       fallbackCrew: (greet && greet.fallbackCrew) || ('assets/scene/crew/' + cap.crewFile),
       text: text,
@@ -1092,7 +1104,7 @@
   /* ---------------- NPC 实时对话选模式（intro → 挑模式 → 配置问答 → 确认出发） ----------------
      每个 NPC 认领一组模式；选中后 NPC 逐轮追问该模式的配置（人数/身份/时长/视野/敌我 AI 难度），
      每一步都可「跳过 · 按上次的来」直接套用上次登船的快照（SKLastPlay）。 */
-  /* Astra 负责跨层气闸值守：封锁令解除前仅引导进入当前甲板演习配置 */
+  /* Astra：跨层气闸联络（两层通行权限已开），按所在甲板提示换层或进入当前甲板演习配置 */
   var NPC_MODE_LIST = {
     social: ['trio', 'classic'],
     tactical_pvp: ['control', 'demolition', 'escort', 'brawl'],
@@ -1100,7 +1112,10 @@
     expedition: []
   };
   function getNpcModePrompt(seatId) {
-    var npc = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seatId];
+    var ST = global.SKLobbyStory;
+    var t = (ST && typeof ST.npcModePrompt === 'function') ? ST.npcModePrompt(seatId, currentMapId()) : '';
+    if (t) return t;
+    var npc = ST && ST.npcs && ST.npcs[seatId];
     return (npc && npc.modePrompt) ? npc.modePrompt : '想练哪一项？';
   }
   var FLOW_VIS_OPTS = [
@@ -1224,11 +1239,12 @@
   function openNpcLoreChat(seat, lineIdx) {
     var meta = npcMeta(seat);
     var story = meta.story;
-    if (!story || !story.lines || !story.lines.length) { openNpcHub(seat); return; }
+    var lines = getNpcLines(seat.id);
+    if (!story || !lines.length) { openNpcHub(seat); return; }
     state.activeSeatId = seat.id;
     markGuide('talked');
-    var idx = Math.max(0, Math.min(story.lines.length - 1, lineIdx || 0));
-    var hasNext = idx < story.lines.length - 1;
+    var idx = Math.max(0, Math.min(lines.length - 1, lineIdx || 0));
+    var hasNext = idx < lines.length - 1;
     var btns = [];
     if (hasNext) {
       btns.push({ label: story.choices && story.choices[0] ? story.choices[0].label : '继续聊聊', primary: true, onClick: function () { openNpcLoreChat(seat, idx + 1); } });
@@ -1237,18 +1253,18 @@
     btns.push({ label: '返回选项', onClick: function () { openNpcHub(seat); } });
     renderDlg({
       kind: 'npc', seat: seat, idx: idx,
-      speaker: meta.speaker, step: '近况 ' + (idx + 1) + ' / ' + story.lines.length,
+      speaker: meta.speaker, step: '近况 ' + (idx + 1) + ' / ' + lines.length,
       portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
-      text: story.lines[idx], buttons: btns
+      text: lines[idx], buttons: btns
     });
   }
 
-  /* 圆桌 NPC → 目标战区/模式（core_bio 依当前甲板：map1→deck1 bio，map2→deck2 brawl） */
+  /* 圆桌 NPC → 目标战区/模式（core_bio 上下两层均指向生化：map1→deck1 bio，map2→deck2 bio） */
   function seatTarget(seat) {
     var mid = currentMapId();
     if (seat.id === 'social') return { zone: 'deck1', mode: 'trio' };
     if (seat.id === 'tactical_pvp') return { zone: 'deck2', mode: 'control' };
-    if (seat.id === 'core_bio') return mid === 'map1' ? { zone: 'deck1', mode: 'bio' } : { zone: 'deck2', mode: 'brawl' };
+    if (seat.id === 'core_bio') return mid === 'map1' ? { zone: 'deck1', mode: 'bio' } : { zone: 'deck2', mode: 'bio' };
     return { zone: mid === 'map1' ? 'deck1' : 'deck2', mode: mid === 'map1' ? 'trio' : 'control' };
   }
   function openSeatConfig(seat) {
@@ -1267,24 +1283,25 @@
   function openCurrentDeckConfig() {
     openConfigGroup(currentMapId() === 'map1' ? 'deck1' : 'deck2');
   }
-  /* Astra：西南气闸二级封锁值守，封锁解除前引导玩家进入当前甲板演习配置 */
+  /* Astra：跨层气闸联络（两层权限已开），按所在甲板引导换层或进入当前甲板演习配置 */
   function openExpeditionDlcDialog(seat, lineIdx) {
     var meta = npcMeta(seat);
     var story = meta.story;
-    var lines = (story && story.lines && story.lines.length) ? story.lines : ['西南气闸目前处于二级封锁状态，先在当前甲板的演习里热身。'];
+    var deckLines = getNpcLines(seat.id);
+    var lines = deckLines.length ? deckLines : ['上下两层权限都给你开着，想换层直接去西南气闸坐电梯。'];
     var choices = (story && story.choices) || [];
     state.activeSeatId = seat.id;
     markGuide('talked');
     var idx = Math.max(0, Math.min(lines.length - 1, lineIdx || 0));
     var btns = [];
     if (idx < lines.length - 1) {
-      btns.push({ label: (choices[0] && choices[0].label) || '问问气闸封锁情况', primary: true, onClick: function () { openExpeditionDlcDialog(seat, idx + 1); } });
+      btns.push({ label: (choices[0] && choices[0].label) || '问问换层和后续', primary: true, onClick: function () { openExpeditionDlcDialog(seat, idx + 1); } });
     }
-    btns.push({ label: (choices[2] && choices[2].label) || '进入演习配置', primary: idx === lines.length - 1, onClick: openCurrentDeckConfig });
-    btns.push({ label: (choices[1] && choices[1].label) || '先看一圈甲板动线', onClick: function () { markGuide('holo'); startTour(); } });
+    btns.push({ label: (choices[2] && choices[2].label) || '挑一场开局', primary: idx === lines.length - 1, onClick: openCurrentDeckConfig });
+    btns.push({ label: (choices[1] && choices[1].label) || '绕甲板看一圈', onClick: function () { markGuide('holo'); startTour(); } });
     renderDlg({
       kind: 'npc', seat: seat, idx: idx,
-      speaker: meta.speaker, step: '气闸值守 ' + (idx + 1) + ' / ' + lines.length,
+      speaker: meta.speaker, step: '气闸联络 ' + (idx + 1) + ' / ' + lines.length,
       portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
       text: lines[idx], buttons: btns
     });
@@ -1325,7 +1342,7 @@
       kind: 'npc', seat: seat, idx: 0,
       speaker: meta.speaker, step: '通讯接通',
       portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
-      text: story.lines[0] || '随时可以整装出发，或者调整本局战术参数。',
+      text: getNpcLines(seat.id)[0] || '随时可以整装出发，或者调整本局战术参数。',
       buttons: btns
     });
   }
@@ -1678,13 +1695,15 @@
     try {
       if (global.localStorage && localStorage.getItem('rl_deck02_brief_seen') === '1') return;
     } catch (_) {}
-    var cap = SEATS[1] || SEATS[0];
+    var greet = (global.SKLobbyStory && global.SKLobbyStory.greetings && global.SKLobbyStory.greetings.map2) || null;
+    var cap = null;
+    if (greet && greet.npcId) cap = SEATS.find(function (s) { return s.id === greet.npcId; }) || null;
+    if (!cap) cap = SEATS[1] || SEATS[0];
     var storyNpc = (global.SKLobbyStory && global.SKLobbyStory.npcs && cap && global.SKLobbyStory.npcs[cap.id]) || {};
     function markSeen() {
       try { if (global.localStorage) localStorage.setItem('rl_deck02_brief_seen', '1'); } catch (_) {}
       closeAllDrawers();
     }
-    var greet = (global.SKLobbyStory && global.SKLobbyStory.greetings && global.SKLobbyStory.greetings.map2) || null;
     renderDlg({
       kind: 'npc',
       seat: cap || null,
@@ -1692,7 +1711,7 @@
       step: 'DECK 02 首次抵达',
       portrait: (greet && greet.portrait) || storyNpc.portrait || 'assets/npc/npc-tactical.webp',
       fallbackCrew: (greet && greet.fallbackCrew) || (cap ? ('assets/scene/crew/' + cap.crewFile) : 'assets/scene/crew/crew-04.webp'),
-      text: (greet && greet.text) || '欢迎来到相对下层结构。这里不像上层还讲究体面，建制军和反抗军的交火早就成了常态。中央沙盘能看清整片战区的连通口，挑一项实弹战例演习进去热身吧。',
+      text: (greet && greet.text) || '下层最近骚动得很厉害，你来得正好。对面盯着来巡检的博士想下手，往舱室里装炸弹，甚至直接强抢舱室——正好缺你这把老手帮忙压场。',
       buttons: [
         { label: '了解 · 开始探索', primary: true, onClick: markSeen },
         { label: '跳过简报', onClick: markSeen }
