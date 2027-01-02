@@ -3108,8 +3108,8 @@
           a._nadeDodgeForG = null;
         }
 
-        /* 武器状态机（切手枪 / 换弹 / 换弹时近距切手枪由 manageWeaponState 统一处理） */
-        const wsInit = (B && (bestEnemy || alertActive)) ? B.manageWeaponState(ctx, a, bestEnemy || null, bestEnemy ? bestDist : 1e9) : null;
+        /* 武器状态机（切手枪机动 / 换弹 / 换弹时近距切手枪由 manageWeaponState 统一处理） */
+        const wsInit = (B && B.manageWeaponState) ? B.manageWeaponState(ctx, a, bestEnemy || null, bestEnemy ? bestDist : 1e9) : null;
         /* 步枪主备弹均空且手枪有弹：显式切至副武器槽位 */
         if (econ && (a._rifleMag | 0) <= 0 && (a._rifleReserve | 0) <= 0 && (a._pistolAmmo | 0) > 0 && a._weaponSlot !== 2) {
           econ.switchSlot(G, a, 2);
@@ -3566,6 +3566,8 @@
           if (B && B.manageWeaponState) B.manageWeaponState(ctx, a, tgtA, dTgtA);
           if (vip && vip.alive && !vip.downed) aiAmbushTryGrenade(ctx, G, a, vip, ap);
           if (escortLos(ctx, a.x, a.y, tgtA.x, tgtA.y)) aiBurstFire(ctx, a, tgtA, dTgtA, ap, fireRange);
+        } else if (B && B.manageWeaponState) {
+          B.manageWeaponState(ctx, a, null, 1e9);
         }
         const whMin = ap.whMinDist != null ? ap.whMinDist : 5.0;
         const spotA = a._whSpot;

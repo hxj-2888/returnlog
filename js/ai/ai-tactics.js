@@ -151,38 +151,59 @@
         if (id === 'dmr' || id === 'shotgun') s *= 0.92;
         if (id === 'lmg') s *= 1.08;
       }
-      /* 终极档最优阵容选枪（同武器池、零数值改动）：
-         兼顾机动移速（moveSpeedDelta / fireMoveSlow）、换弹节奏与交火距离段真实 DPS：
-         - 据点模式（高频转点 + 0-7m 房区交火）：主力冲锋枪（+0.6 移速、204/168 DPS、1.35s 换弹）+ 突击步枪；
-         - 爆破模式（快攻/回防 + 全距对枪）：主力突击步枪（零移速惩罚）+ 轻机枪（守点架枪持续压制），
-           压低冲锋枪 / 双管霰弹（中远距离衰减明显）与连狙（射速节奏偏慢），与下方权重逐一对应；
-         - 护送模式（6-14m 中远对射 + 护盾压制）：主力突击步枪（零移速惩罚），辅以适量轻机枪/连狙，规避近距衰减的冲锋枪与双管霰弹 */
+      /* 新数值环境全档位策略红利 + 终极档最优阵容选枪（手枪加强 + LMG 回调 adsMaxScatter=0.096 + SMG 3.5m/7m）：
+         - 低/中/高三档也享受新数值下的合理配枪红利（不再高频选弱势枪种送头）；
+         - 终极档吃满最优阵容：据点主力 SMG(前压)+步枪+LMG(锚点架枪)，爆破主力 步枪+LMG(配合手枪跑图消除慢腿)，护送主力 步枪+LMG+少量DMR。 */
       var isUltPick = !!(global.SKBotBase && typeof global.SKBotBase.isTacticalUltimate === 'function' && global.SKBotBase.isTacticalUltimate(G, a));
       if (isUltPick) {
         if (mode === 'control') {
-          if (id === 'smg') s *= 2.20;
-          else if (id === 'rifle') s *= 1.75;
-          else if (id === 'dmr') s *= 0.45;
-          else if (id === 'lmg') s *= 0.25;
-          else if (id === 'shotgun') s *= 0.20;
+          if (role === 'anchor') {
+            if (id === 'lmg') s *= 2.40;
+            else if (id === 'rifle') s *= 2.15;
+            else if (id === 'smg') s *= 0.85;
+            else if (id === 'dmr') s *= 0.35;
+            else if (id === 'shotgun') s *= 0.12;
+          } else {
+            if (id === 'smg') s *= 2.10;
+            else if (id === 'rifle') s *= 2.00;
+            else if (id === 'lmg') s *= 1.15;
+            else if (id === 'dmr') s *= 0.25;
+            else if (id === 'shotgun') s *= 0.15;
+          }
         } else if (mode === 'demolition') {
-          if (id === 'rifle') s *= 2.80;
-          else if (id === 'lmg') s *= 1.95;
-          else if (id === 'smg') s *= 0.25;
-          else if (id === 'dmr') s *= 0.15;
-          else if (id === 'shotgun') s *= 0.08;
+          if (id === 'rifle') s *= 2.70;
+          else if (id === 'lmg') s *= (role === 'anchor' ? 2.65 : 1.75);
+          else if (id === 'smg') s *= (role === 'push' ? 0.80 : 0.25);
+          else if (id === 'dmr') s *= 0.14;
+          else if (id === 'shotgun') s *= 0.06;
         } else if (mode === 'escort') {
-          if (id === 'rifle') s *= 2.10;
-          else if (id === 'lmg') s *= 1.05;
-          else if (id === 'dmr') s *= 0.95;
-          else if (id === 'smg') s *= 0.25;
-          else if (id === 'shotgun') s *= 0.15;
+          if (id === 'rifle') s *= 2.35;
+          else if (id === 'lmg') s *= 1.85;
+          else if (id === 'dmr') s *= 0.85;
+          else if (id === 'smg') s *= 0.18;
+          else if (id === 'shotgun') s *= 0.08;
         } else {
-          if (id === 'rifle') s *= 1.85;
-          else if (id === 'smg') s *= 1.40;
-          else if (id === 'lmg') s *= 0.85;
-          else if (id === 'dmr') s *= 0.70;
-          else if (id === 'shotgun') s *= 0.25;
+          if (id === 'rifle') s *= 1.95;
+          else if (id === 'lmg') s *= 1.45;
+          else if (id === 'smg') s *= 1.30;
+          else if (id === 'dmr') s *= 0.65;
+          else if (id === 'shotgun') s *= 0.22;
+        }
+      } else {
+        /* 低/中/高档共享新数值策略红利（温和版）：适度偏向步枪与回调后的轻机枪，略压低极弱场景枪种 */
+        if (mode === 'control') {
+          if (id === 'rifle') s *= 1.25;
+          else if (id === 'lmg') s *= (role === 'anchor' ? 1.40 : 1.05);
+          else if (id === 'smg') s *= 1.15;
+          else if (id === 'shotgun') s *= 0.65;
+        } else if (mode === 'demolition') {
+          if (id === 'rifle') s *= 1.35;
+          else if (id === 'lmg') s *= 1.30;
+          else if (id === 'shotgun') s *= 0.55;
+        } else if (mode === 'escort') {
+          if (id === 'rifle') s *= 1.30;
+          else if (id === 'lmg') s *= 1.25;
+          else if (id === 'shotgun') s *= 0.55;
         }
       }
       /* 个人偏好（0.86 ~ 1.20）+ 本局内轻量记忆：上一命用的枪略降，鼓励按态势轮换 */
@@ -216,13 +237,18 @@
     var scores = primaryScores(G, a);
     var primary = weightedPick(scores, rnd) || 'rifle';
 
-    /* 副武器：远距主武器配沙鹰补近战；近距主武器配左轮/沙鹰补中距 */
+    /* 副武器：新数值下沙鹰 8发×35伤 +0.8m/s 综合收割能力极强，终极档优先沙鹰（88%+），其余档位也提高沙鹰占比 */
+    var isUltBag = !!(global.SKBotBase && typeof global.SKBotBase.isTacticalUltimate === 'function' && global.SKBotBase.isTacticalUltimate(G, a));
     var secRoll = rnd();
     var secondary;
-    if (primary === 'dmr' || primary === 'lmg' || primary === 'rifle') {
-      secondary = (secRoll < 0.20) ? 'revolver' : 'pistol';
+    if (isUltBag) {
+      secondary = (primary === 'smg' || primary === 'shotgun')
+        ? ((secRoll < 0.25) ? 'revolver' : 'pistol')
+        : ((secRoll < 0.10) ? 'revolver' : 'pistol');
+    } else if (primary === 'dmr' || primary === 'lmg' || primary === 'rifle') {
+      secondary = (secRoll < 0.15) ? 'revolver' : 'pistol';
     } else {
-      secondary = (secRoll < 0.45) ? 'revolver' : 'pistol';
+      secondary = (secRoll < 0.35) ? 'revolver' : 'pistol';
     }
 
     /* 伤害道具：前压/突破带手雷，锚点/守点带燃烧瓶，转点两者均衡 */
@@ -362,15 +388,14 @@
     var hpScale = (a._extHpMax != null && a._extHpMax > 0) ? Number(a._extHpMax)
       : ((a._brawlHpMax != null && a._brawlHpMax > 0) ? Number(a._brawlHpMax) : 100);
     if (credits >= armCost && hpScale >= 50 && armHp < armMax && armHp < armTarget * ac.perPlate) {
-      /* 2027-01-01 Map2 平衡批：空甲起步 52（旧 36+12）、有甲 32，加职责权重
-         （anchor +10 / push +6），抬护甲相对道具的比分占比 */
-      var sArm = armHp <= 0 ? 52 : 32;
+      /* 全档位共享经济策略红利：空甲优先垫护甲（+15 有效 HP 直接提升对枪胜率），高档/中低档均受益 */
+      var sArm = armHp <= 0 ? 64 : 42;
       var roleA = a._ctrlRole || '';
       if (roleA === 'anchor') sArm += 10;
-      else if (roleA === 'push') sArm += 6;
+      else if (roleA === 'push') sArm += 8;
       var hpCurA = (a._extHp != null) ? Number(a._extHp) : ((a._brawlHp != null) ? Number(a._brawlHp) : hpScale);
-      if (hpCurA / hpScale < 0.6) sArm += 10;
-      if (scores.ammo >= 72) sArm *= 0.5;
+      if (hpCurA / hpScale < 0.65) sArm += 12;
+      if (scores.ammo >= 78) sArm *= 0.55;
       scores.armor = sArm;
     }
 

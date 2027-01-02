@@ -1847,10 +1847,10 @@
 
     /* 6) 顶部暗底战术标签胶囊（保证亮/暗甲板背景均可清晰读取） */
     var label = isPlanted ? (Math.max(0, Math.ceil(fuseT)) + 's') : 'C4';
-    c.font = '700 11px system-ui';
+    c.font = '700 10px system-ui';
     var tw = c.measureText(label).width;
-    var pw = Math.max(26, tw + 10), ph = 16;
-    var py = y - (c4Img ? Math.max(20, sz * 0.60) : 14);
+    var pw = Math.max(24, tw + 8), ph = 14;
+    var py = y - (c4Img ? Math.max(16, sz * 0.58) : 13);
     var px = x - pw * 0.5;
     c.fillStyle = 'rgba(10, 14, 22, 0.86)';
     c.strokeStyle = isPlanted ? 'rgba(239, 68, 68, 0.85)' : 'rgba(245, 158, 11, 0.78)';
@@ -1947,7 +1947,7 @@
         /* 掉落态：贴地双层阴影（方向软影 + 紧贴 AO）与战术胶囊标识 */
         var bx = rc.SX(bomb.x), by = rc.SY(bomb.y);
         c.save();
-        drawGroundedC4(c, c4Img, bx, by, Math.max(26, s * 1.3), false, 0, T);
+        drawGroundedC4(c, c4Img, bx, by, Math.max(18, s * 0.72), false, 0, T);
         c.restore();
       }
 
@@ -1955,44 +1955,11 @@
         /* 安放态：贴地双层阴影 + 地面红色反射光 + 随倒计时加速的机身 LED 脉冲 + 倒计时胶囊 */
         var bx2 = rc.SX(bomb.x), by2 = rc.SY(bomb.y);
         c.save();
-        drawGroundedC4(c, c4Img, bx2, by2, Math.max(26, s * 1.3), true, bomb.fuseT, T);
+        drawGroundedC4(c, c4Img, bx2, by2, Math.max(18, s * 0.72), true, bomb.fuseT, T);
         c.restore();
       }
 
-      if (bomb && bomb.state === 'carried' && bomb.carrier != null) {
-        /* 携带态：不再把 C4 贴在人物身上，仅在己方与观战视角下于带包者身旁绘制醒目的红色菱形战术标记 */
-        var car = G.agents[bomb.carrier];
-        if (car && isAliveActive(car) && (G.spectMode || (G.me && isAttacker(st, G.me)))) {
-          var cx = rc.SX(car.x), cy = rc.SY(car.y);
-          var mx = cx + Math.max(12, s * 0.56);
-          var my = cy - Math.max(10, s * 0.44);
-          var mr = Math.max(5.2, Math.min(7.5, s * 0.24));
-          c.save();
-          /* 外层微弱红晕，提升暗/亮甲板背景下的即时辨识度 */
-          c.fillStyle = 'rgba(239, 68, 68, 0.28)';
-          c.beginPath();
-          c.arc(mx, my, mr * 1.55, 0, Math.PI * 2);
-          c.fill();
-          /* 红色菱形主体 + 深色高对比描边 */
-          c.beginPath();
-          c.moveTo(mx, my - mr);
-          c.lineTo(mx + mr * 0.86, my);
-          c.lineTo(mx, my + mr);
-          c.lineTo(mx - mr * 0.86, my);
-          c.closePath();
-          c.fillStyle = SKPal.red;
-          c.fill();
-          c.lineWidth = 1.6;
-          c.strokeStyle = 'rgba(10, 14, 22, 0.94)';
-          c.stroke();
-          /* 中心高光点 */
-          c.fillStyle = '#fecaca';
-          c.beginPath();
-          c.arc(mx, my - mr * 0.12, Math.max(1.3, mr * 0.26), 0, Math.PI * 2);
-          c.fill();
-          c.restore();
-        }
-      }
+      /* 携带态红色菱形标记已迁至 js/view/render.js 血条右侧（与角色血条共用插值坐标，行走无颤动） */
     }
 
     if (layer === 'hud') {

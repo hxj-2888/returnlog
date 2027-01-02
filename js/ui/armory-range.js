@@ -77,7 +77,16 @@
       state.shots += 1;
       if (state.firstShotT == null) state.firstShotT = state.t;
       var adsMul = (state.ads && sp.adsSpreadMul > 0) ? sp.adsSpreadMul : 1;
-      var scatterNow = (state.scatter + (state.moving ? 0 : 0)) * adsMul;
+      var scatterNow;
+      if (state.ads) {
+        var defSc = (sp.defaultScatter != null) ? sp.defaultScatter : 0.016;
+        var burstSc = Math.max(0, state.scatter - defSc);
+        var adsBurstMul = (sp.adsBurstSpreadMul > 0) ? sp.adsBurstSpreadMul : adsMul;
+        var adsCap = (sp.adsMaxScatter > 0) ? sp.adsMaxScatter : (sp.maxScatter * adsMul);
+        scatterNow = Math.min(adsCap, Math.max(defSc * adsMul, defSc * adsMul + burstSc * adsBurstMul));
+      } else {
+        scatterNow = state.scatter;
+      }
       var n = Math.max(1, sp.pelletCount | 0);
       var fan = sp.spreadRad || 0.05;
       for (var i = 0; i < n; i++) {

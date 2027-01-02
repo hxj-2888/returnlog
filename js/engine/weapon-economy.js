@@ -60,7 +60,7 @@
       pelletCount: 1,
       adsSpreadMul: 0.50,
       adsMoveMul: 0.78,
-      moveSpeedDelta: 0,
+      moveSpeedDelta: 0.8,
       fireMoveSlow: 0.10,
       fireSlowHoldSec: 0.22,
     },
@@ -437,6 +437,9 @@
         spreadRad: (sec.spreadRad != null) ? sec.spreadRad : 0.03,
         pelletCount: sec.pelletCount || 1,
         adsSpreadMul: (sec.adsSpreadMul != null) ? sec.adsSpreadMul : 0.5,
+        adsBurstSpreadMul: (sec.adsBurstSpreadMul != null) ? sec.adsBurstSpreadMul : null,
+        adsMaxScatter: (sec.adsMaxScatter != null) ? sec.adsMaxScatter : null,
+        adsScatterGrowMul: (sec.adsScatterGrowMul != null) ? sec.adsScatterGrowMul : null,
         adsMoveMul: (sec.adsMoveMul != null) ? sec.adsMoveMul : 0.78,
         moveSpeedDelta: sec.moveSpeedDelta || 0,
         fireMoveSlow: (sec.fireMoveSlow != null) ? sec.fireMoveSlow : 0.10,
@@ -462,6 +465,9 @@
       spreadRad: (p.spreadRad != null) ? p.spreadRad : 0.045,
       pelletCount: p.pelletCount || 1,
       adsSpreadMul: (p.adsSpreadMul != null) ? p.adsSpreadMul : 0.5,
+      adsBurstSpreadMul: (p.adsBurstSpreadMul != null) ? p.adsBurstSpreadMul : null,
+      adsMaxScatter: (p.adsMaxScatter != null) ? p.adsMaxScatter : null,
+      adsScatterGrowMul: (p.adsScatterGrowMul != null) ? p.adsScatterGrowMul : null,
       adsMoveMul: (p.adsMoveMul != null) ? p.adsMoveMul : 0.78,
       moveSpeedDelta: p.moveSpeedDelta || 0,
       fireMoveSlow: (p.fireMoveSlow != null) ? p.fireMoveSlow : 0.20,
@@ -486,8 +492,11 @@
     var total = base + (moving ? prof.moveScatterAdd : 0);
     var adsMul = (prof.adsSpreadMul > 0 && prof.adsSpreadMul <= 1) ? prof.adsSpreadMul : 0.5;
     if (a._aiAds || a._ads) {
-      var v = total * adsMul;
-      return Math.min(prof.maxScatter * adsMul, Math.max(prof.defaultScatter * adsMul, v));
+      var burst = Math.max(0, base - prof.defaultScatter);
+      var adsBurstMul = (prof.adsBurstSpreadMul > 0) ? prof.adsBurstSpreadMul : adsMul;
+      var adsCap = (prof.adsMaxScatter > 0) ? prof.adsMaxScatter : (prof.maxScatter * adsMul);
+      var v = (prof.defaultScatter + (moving ? prof.moveScatterAdd : 0)) * adsMul + burst * adsBurstMul;
+      return Math.min(adsCap, Math.max(prof.defaultScatter * adsMul, v));
     }
     return Math.min(prof.maxScatter + prof.moveScatterAdd, Math.max(prof.defaultScatter, total));
   }
@@ -659,7 +668,7 @@
       var rProf = getBallisticProfile(G, a);
       var rSpreadNow = getCurrentScatter(G, a);
       var rAdsPlayer = !!a._ads && !a._aiAds;
-      var rGrowMul = rAdsPlayer ? 0.55 : 1.0;
+      var rGrowMul = rAdsPlayer ? ((rProf.adsScatterGrowMul != null) ? rProf.adsScatterGrowMul : 0.55) : 1.0;
       a._scatter = Math.min(rProf.maxScatter, Math.max(rProf.defaultScatter, (a._scatter != null ? a._scatter : rProf.defaultScatter)) + rProf.scatterGrow * rGrowMul);
       a._scatterPunch = Math.min(1, (a._scatterPunch || 0) + (rAdsPlayer ? 0.33 : 0.55));
       /* 开火减速滞留计时：每次开火刷新，全自动无缝维持（英雄超级步枪不减速） */

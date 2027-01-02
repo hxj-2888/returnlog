@@ -2303,6 +2303,25 @@
                 ctx.fillRect(sbx+barW*(tk/hpMax),sby,1,barH);
               }
             }
+            /* 爆破模式 C4 携带者标记：直接锚定在血条右侧（与血条共用同一插值坐标，行走零颤动） */
+            if(G.extMode==='demolition'&&G.modeState&&G.modeState.bomb&&G.modeState.bomb.state==='carried'&&G.modeState.bomb.carrier===a.i){
+              const _st=G.modeState;
+              const _canSeeCarrier=G.spectMode||(G.me&&((G.me.alien?'red':'blue')===_st.atkSide));
+              if(_canSeeCarrier){
+                const mx=Math.round(sbx+barTot+8);
+                const my=Math.round(sby+barH*0.5);
+                const mr=4.6;
+                ctx.fillStyle='rgba(239, 68, 68, 0.28)';
+                ctx.beginPath();ctx.arc(mx,my,mr*1.5,0,Math.PI*2);ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(mx,my-mr);ctx.lineTo(mx+mr*0.86,my);
+                ctx.lineTo(mx,my+mr);ctx.lineTo(mx-mr*0.86,my);ctx.closePath();
+                ctx.fillStyle=SKPal.red;ctx.fill();
+                ctx.lineWidth=1.4;ctx.strokeStyle='rgba(10, 14, 22, 0.94)';ctx.stroke();
+                ctx.fillStyle='#fecaca';
+                ctx.beginPath();ctx.arc(mx,my-mr*0.12,1.25,0,Math.PI*2);ctx.fill();
+              }
+            }
             ctx.restore();
           }
         }

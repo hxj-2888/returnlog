@@ -571,6 +571,141 @@
     return null;
   }
 
+  /* 估算 AI 当前剩余寻路距离（上限采样前 12 个路点，零分配、O(1)） */
+  function _remainingPathDist(a) {
+    if (!a || !Array.isArray(a.path) || !a.path.length) return 0;
+    var sum = 0;
+    var px = a.x, py = a.y;
+    var lim = Math.min(a.path.length, 12);
+    for (var i = 0; i < lim; i++) {
+      var pt = a.path[i];
+      if (!pt) break;
+      var nx = pt[0], ny = pt[1];
+      sum += Math.hypot(nx - px, ny - py);
+      px = nx; py = ny;
+    }
+    return sum;
+  }
+
+  /* 手枪机动策略（持手枪 +0.8 m/s 移速增益 → 脱战转点 / 躲雷撤离 / 重枪跑图 / 生化守卫拉扯）：
+     - 全四档（low / medium / high / ultimate）均享受手枪跑图策略红利，按档位分级触发积极度；
+     - 终极档在爆破/据点/护送/生化中吃满重枪（LMG/步枪）跑图红利，遇敌零延迟秒切主枪。 */
+  function shouldUsePistolMobility(ctx, a, tgt, nowW) {
+    var G = ctx && ctx.G;
+    if (!G || !a || G._disablePistolMobility || global._SK_DISABLE_PISTOL_MOBILITY) return false;
+    var disSide = G._disablePistolMobilitySide || global._SK_DISABLE_PISTOL_MOBILITY_SIDE;
+    if (disSide && (a.alien ? 'alien' : 'human') === disSide) return false;
+    var econ = global.SKWeaponEcon;
+    if (!econ || (typeof econ.isBioHero === 'function' && econ.isBioHero(G, a))) return false;
+    if ((a._rifleReloadT || 0) > 0) return false;
+
+    /* 校验副手枪移速确实高于当前主武器 */
+    var cfg = (typeof econ.getConfig === 'function') ? econ.getConfig() : null;
+    var primSpec = (typeof econ.getRifleSpec === 'function') ? econ.getRifleSpec(G, a) : null;
+    var secId = (typeof econ.getSecondaryId === 'function') ? econ.getSecondaryId(G, a) : (a._secondaryId || 'pistol');
+    var secSpec = (cfg && cfg.secondaries && cfg.secondaries[secId]) || (cfg && cfg.pistol) || null;
+    var primDelta = primSpec ? (Number(primSpec.moveSpeedDelta) || 0) : 0;
+    var secDelta = secSpec ? (Number(secSpec.moveSpeedDelta) || 0) : 0;
+    var speedGain = secDelta - primDelta;
+    if (!(speedGain > 0.1)) return false;
+
+    var isUlt = isTacticalUltimate(G, a);
+    var isHigh = isTacticalHigh(G, a);
+    var diffP = getDiffProfile(G, a);
+    var isLow = !!(diffP && diffP.label === '低');
+    var isDemo = (G.extMode === 'demolition');
+    var isEscort = (G.extMode === 'escort');
+    var isBrawlBio = !!G.brawlMode;
+    var dodgingBlast = !!(a._covPhase === 'blast' || (a._nadeDodgePt && (a._nadeDodgeT || 0) > 0.08));
+    var brawlFlee = !!(isBrawlBio && ctx && ctx._brawlFleeing);
+
+    /* 有可见敌人：非终极绝不切手枪（生化/守卫纯拉扯逃命除外）；终极仅在躲雷撤离或生化/守卫拉扯逃跑时加速 */
+    if (tgt) {
+      if (brawlFlee && !a._aiAds) return true;
+      if (isUlt && dodgingBlast && !a._aiAds && !isEscort) return true;
+      return false;
+    }
+
+    /* 近期受袭警报：切回主枪戒备（终极躲雷/生化拉扯除外；护送贴车交火密，适当延长警戒窗口） */
+    var alertWin = isDemo
+      ? (isUlt ? 1.05 : (isHigh ? 1.45 : 1.75))
+      : (isEscort
+        ? (isUlt ? 1.85 : (isHigh ? 2.15 : 2.45))
+        : (isUlt ? 1.25 : (isHigh ? 1.75 : 2.10)));
+    var alertHot = !!(a._aiAlert && (nowW - (a._aiAlert.t || -99)) < alertWin);
+    if (alertHot && !(isUlt && dodgingBlast && !isEscort) && !brawlFlee) return false;
+
+    var remDist = _remainingPathDist(a);
+    var inPistolRun = (a._weaponSlot === 2 && a._aiPistolRun === true);
+    if (brawlFlee && remDist >= 1.5) return true;
+
+    var enterD, exitD, minOut;
+    if (isUlt) {
+      if (dodgingBlast && remDist >= (isEscort ? 2.6 : 1.2)) return true;
+      var outSec = nowW - (a._aiLastCombatT || -99);
+      var hpPair = _readHpPair(a);
+      /* 残血脱战快撤：优先用手枪移速脱离危险区回掩体/医疗光环（护送需明确脱战且长距离才切） */
+      if (hpPair.frac < (isDemo ? 0.48 : 0.44) && outSec > (isEscort ? 0.95 : 0.30) && remDist >= (isEscort ? 4.8 : 2.0)) return true;
+      if (isDemo) {
+        enterD = speedGain >= 1.15 ? 2.2 : (speedGain >= 0.75 ? 3.0 : 4.4);
+        exitD  = speedGain >= 1.15 ? 1.1 : (speedGain >= 0.75 ? 1.5 : 2.1);
+        minOut = speedGain >= 1.15 ? 0.35 : (speedGain >= 0.75 ? 0.45 : 0.65);
+      } else if (isBrawlBio) {
+        enterD = speedGain >= 1.15 ? 2.2 : (speedGain >= 0.75 ? 2.8 : 4.2);
+        exitD  = speedGain >= 1.15 ? 1.1 : (speedGain >= 0.75 ? 1.4 : 2.0);
+        minOut = speedGain >= 1.15 ? 0.30 : (speedGain >= 0.75 ? 0.40 : 0.60);
+      } else if (isEscort) {
+        /* 护送模式：贴车高密度交火，收紧切手枪阈值，仅在长距离返场/转点且明确脱战后切手枪 */
+        enterD = speedGain >= 1.15 ? 5.8 : (speedGain >= 0.75 ? 7.6 : 9.8);
+        exitD  = speedGain >= 1.15 ? 2.8 : (speedGain >= 0.75 ? 3.8 : 4.8);
+        minOut = speedGain >= 1.15 ? 1.15 : (speedGain >= 0.75 ? 1.45 : 1.80);
+      } else {
+        /* 热点争夺：LMG（speedGain=1.6）更积极切手枪抵消慢腿，步枪中长距转点切手枪 */
+        enterD = speedGain >= 1.15 ? 3.8 : (speedGain >= 0.75 ? 5.2 : 7.0);
+        exitD  = speedGain >= 1.15 ? 1.8 : (speedGain >= 0.75 ? 2.4 : 3.2);
+        minOut = speedGain >= 1.15 ? 0.60 : (speedGain >= 0.75 ? 0.80 : 1.00);
+      }
+      if (outSec < minOut) return false;
+      if (inPistolRun) {
+        if ((nowW - (a._aiPistolRunT || -99)) < 0.35 && remDist >= (isEscort ? 2.4 : 1.1)) return true;
+        return remDist >= exitD;
+      }
+      return remDist >= enterD;
+    }
+
+    var outSecN = nowW - (a._aiLastCombatT || -99);
+    if (isHigh) {
+      if (isDemo || isBrawlBio) {
+        if (outSecN < 0.80) return false;
+        return inPistolRun ? (remDist >= 1.9) : (remDist >= 3.8);
+      }
+      if (isEscort) {
+        if (outSecN < 1.65) return false;
+        var ehEnter = speedGain >= 1.15 ? 6.8 : 8.5;
+        var ehExit  = speedGain >= 1.15 ? 3.4 : 4.2;
+        return inPistolRun ? (remDist >= ehExit) : (remDist >= ehEnter);
+      }
+      if (outSecN < 1.25) return false;
+      var hEnter = speedGain >= 1.15 ? 5.0 : 6.5;
+      var hExit  = speedGain >= 1.15 ? 2.4 : 3.2;
+      return inPistolRun ? (remDist >= hExit) : (remDist >= hEnter);
+    }
+
+    /* 中档 / 低档共享手枪跑图策略红利（分层阈值：中档比低档略更积极；护送更保守） */
+    var minOutML = isEscort ? (isLow ? 1.85 : 1.55) : (isLow ? 1.35 : 1.05);
+    if (outSecN < minOutML) return false;
+    if (isDemo || isBrawlBio) {
+      var mlEnterD = isLow ? 5.6 : 4.6;
+      var mlExitD  = isLow ? 2.8 : 2.3;
+      return inPistolRun ? (remDist >= mlExitD) : (remDist >= mlEnterD);
+    }
+    var mlEnterO = isEscort
+      ? (isLow ? (speedGain >= 1.15 ? 8.6 : 10.0) : (speedGain >= 1.15 ? 7.6 : 9.0))
+      : (isLow ? (speedGain >= 1.15 ? 6.8 : 8.2) : (speedGain >= 1.15 ? 5.8 : 7.2));
+    var mlExitO  = isEscort ? (isLow ? 4.4 : 3.8) : (isLow ? 3.6 : 3.0);
+    return inPistolRun ? (remDist >= mlExitO) : (remDist >= mlEnterO);
+  }
+
   /* 智能切副手枪 vs 缩掩体换弹 + 换弹完成/脱离危急后自动切回主步枪 */
   function manageWeaponState(ctx, a, tgt, dist) {
     var G = ctx && ctx.G;
@@ -592,13 +727,16 @@
     var pistol = a._pistolAmmo | 0;
     var reloading = (a._rifleReloadT || 0) > 0;
     var d = dist != null ? dist : (tgt ? Math.hypot(tgt.x - a.x, tgt.y - a.y) : 1e9);
-    var closeEnemy = !!(tgt && d < cfg.pistolCloseDist);
-    /* 高强度 / 终极残血斩杀切枪：主武器空匣或换弹时，残血果断切副手枪补刀 */
+    var isUltW = isTacticalUltimate(G, a);
+    var isHighW = isTacticalHigh(G, a);
+    /* 新数值手枪红利（沙鹰 0-7.5m 满伤 35×8 发，左轮 0-8m 满伤 55×5 发）：
+       主武器换弹/空匣时，近中距直接切手枪反打收割（尤其 LMG 3.4s 长换弹） */
+    var pistolCloseR = isUltW ? ((a._primaryId === 'lmg') ? 8.5 : 7.5) : (isHighW ? 6.5 : 5.8);
+    var closeEnemy = !!(tgt && d < pistolCloseR);
     var finishPistol = false;
-    if (!closeEnemy && tgt && pistol > 0 && isTacticalHigh(G, a)) {
-      var isUltW = isTacticalUltimate(G, a);
-      var finDist = isUltW ? 11.0 : 8.5;
-      var finHp = isUltW ? 65 : 42;
+    if (!closeEnemy && tgt && pistol > 0) {
+      var finDist = isUltW ? 11.5 : (isHighW ? 9.0 : 7.2);
+      var finHp = isUltW ? 72 : (isHighW ? 48 : 35);
       if (d < finDist && canReadEnemyState(ctx, a, tgt)) {
         var tPair = _readHpPair(tgt);
         if ((tPair.hp + (tgt._armorHp | 0)) <= finHp) finishPistol = true;
@@ -618,20 +756,31 @@
     var nowW = (G && G.playT != null) ? G.playT : 0;
     if (tgt) a._aiLastCombatT = nowW;
     /* 2. 步枪弹匣有弹：换弹完成或脱离近身危急后自动切回主步枪；
-          终极档真正脱战（>2.2s 无可见目标）且弹匣 <=35% 时才安全战术换弹，绝不在对枪掩体闪烁间误换弹送头 */
+          终极档真正脱战（>2.2s 无可见目标）且弹匣 <=35% 时才安全战术换弹，绝不在对枪掩体闪烁间误换弹送头；
+          脱战长距离赶路 / 躲雷撤离时，高/终极按手枪 +1.0 m/s 移速策略切 2 号位提速 */
     if (mag > 0) {
       if (!tgt && res > 0 && isTacticalUltimate(G, a) && (nowW - (a._aiLastCombatT || -99)) > 2.2 && econ && typeof econ.startReload === 'function') {
         var rSpecU = (typeof econ.getRifleSpec === 'function') ? econ.getRifleSpec(G, a) : null;
         var mMaxU = (rSpecU && rSpecU.magMax > 0) ? rSpecU.magMax : 20;
         if (mag <= Math.floor(mMaxU * 0.35)) {
+          a._aiPistolRun = false;
           if (a._weaponSlot !== 1) switchAgentSlot(G, a, 1);
           econ.startReload(G, a);
           return { rifleMode: true, slot: 1, reloading: true, needsCover: false, canFire: false, fireInterval: cfg.rifleInterval, outOfAmmo: false };
         }
       }
+      if (shouldUsePistolMobility(ctx, a, tgt, nowW)) {
+        if (!a._aiPistolRun) a._aiPistolRunT = nowW;
+        a._aiPistolRun = true;
+        a._aiAds = false;
+        if (a._weaponSlot !== 2) switchAgentSlot(G, a, 2);
+        return { rifleMode: true, slot: 2, reloading: false, needsCover: false, canFire: false, pistolRun: true, fireInterval: cfg.pistolInterval, outOfAmmo: false };
+      }
+      a._aiPistolRun = false;
       if (a._weaponSlot !== 1) switchAgentSlot(G, a, 1);
       return { rifleMode: true, slot: 1, reloading: false, needsCover: false, canFire: true, fireInterval: cfg.rifleInterval, outOfAmmo: false };
     }
+    a._aiPistolRun = false;
 
     /* 3. 步枪弹匣打空（mag <= 0） */
     if ((closeEnemy || finishPistol) && pistol > 0) {
@@ -1064,7 +1213,7 @@
       var hpLowU = _readHpPair(a).frac < 0.28;
       var dodgingU = (a._dodgeT || 0) > 0;
       if (widU === 'shotgun' || widU === 'smg' || hpLowU || dodgingU) { clearAiAds(a); return false; }
-      var thU = (widU === 'dmr') ? 3.2 : ((widU === 'lmg') ? 4.2 : ((widU === 'pistol' || widU === 'revolver') ? 5.0 : 5.2));
+      var thU = (widU === 'dmr') ? 3.2 : ((widU === 'lmg') ? 3.5 : ((widU === 'pistol' || widU === 'revolver') ? 4.5 : 4.8));
       var exitU = Math.max(2.2, thU - 0.8);
       if (a._aiAds) {
         a._aiAdsTouchT = now;

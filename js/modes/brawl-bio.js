@@ -1344,6 +1344,11 @@
         }
         if (!nearest) {
           a._brawlAimT = 0; a._brawlAimTgt = null; a._aiLosOk = false;
+          const BB0 = global.SKBotBase;
+          const covCtx0 = { G: G, M: M, free: free, losNow: losNow, stepMove: stepMove, moveSpeed: moveSpeed };
+          if (BB0 && typeof BB0.manageWeaponState === 'function') {
+            BB0.manageWeaponState(covCtx0, a, null, 1e9);
+          }
           if (G.bioMode && a._brawlUlt && G.brawlFog) {
             let mateH = null, md = 1e9;
             for (const h of G.agents) {
@@ -1375,6 +1380,10 @@
         /* 背身转身延迟与首次反应延迟（复用 SKBotBase.tickBackTurn / tickAiReaction，无 tickAiReaction 时回退固定 aimDelay） */
         const BB = global.SKBotBase;
         const covCtx = { G: G, M: M, free: free, losNow: losNow, stepMove: stepMove, moveSpeed: moveSpeed };
+        /* 生化/守卫人类武器状态机：有视线接敌瞬切主武器/换弹近身切手枪补刀，隔墙拉扯/跑图时触发手枪 +0.8 m/s 提速 */
+        if (BB && typeof BB.manageWeaponState === 'function') {
+          BB.manageWeaponState(covCtx, a, hasLosToNearest ? nearest : null, bd);
+        }
         const covBlocked = !!(BB && BB.coverBlocksSeg && BB.coverBlocksSeg(a.x, a.y, nearest.x, nearest.y, null, M));
         const hasTickReact = !!(BB && typeof BB.tickAiReaction === 'function');
         const diffBt = (BB && typeof BB.getDiffProfile === 'function') ? BB.getDiffProfile(G, a) : null;
@@ -1527,6 +1536,12 @@
           didWalkTo = true;
         }
         const hadPath = !!(a.path && a.path.length);
+        /* 纯拉扯逃跑/换房帧（无近身对枪）：启用手枪 +0.8 m/s 移速加速甩开僵尸/内鬼 */
+        if (hadPath && BB && typeof BB.manageWeaponState === 'function' && (!hasGunAmmo || !hasLosToNearest || bd > range)) {
+          covCtx._brawlFleeing = true;
+          BB.manageWeaponState(covCtx, a, hasLosToNearest ? nearest : null, bd);
+          covCtx._brawlFleeing = false;
+        }
         if (hadPath && BB && BB.avoidCorridorCover) {
           BB.avoidCorridorCover(covCtx, a, dt, a.path[0][0], a.path[0][1]);
         }
