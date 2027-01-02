@@ -1,5 +1,5 @@
 /* 局内全屏战备背包（外置自 js/view/backpack-overlay.js） */
-#sk-backpack{position:fixed;inset:0;width:100vw;height:100vh;z-index:7;display:flex;flex-direction:column;overflow:hidden;background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;color:var(--n-100);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;box-sizing:border-box}
+#sk-backpack{position:fixed;inset:0;width:100vw;height:100dvh;z-index:10005;display:flex;flex-direction:column;overflow:hidden;background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;color:var(--n-100);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 #sk-backpack.hide{display:none !important}
 #sk-backpack *{box-sizing:border-box}
 #sk-backpack .sk-bp-top{flex:0 0 56px;height:56px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 32px;background:var(--fs-bar-bg);border-bottom:1px solid rgba(255,255,255,.12)}

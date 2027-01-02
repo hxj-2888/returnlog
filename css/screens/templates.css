@@ -149,7 +149,9 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   /* 设计者纯净模式：26 个任务点全列出来，必须可滚动，否则把左半屏盖满 */
   #tasks.design{max-height:72vh;overflow-y:auto;scrollbar-width:thin}
   #tasks.design .th{color:var(--sand)}
-  .ov{position:fixed;inset:0;background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
+  /* 局内全屏覆层统一层级：高于常驻 HUD（tac-hud 4 / pc-hint-bar 5 / dev 6）与 #fps-hud(10004)，
+     低于 #end(10006) / #settings(10010) / #exp-relic-modal(10015) / #feedback(10020) / 教程弹窗(10050+) */
+  .ov{position:fixed;inset:0;z-index:10005;background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
     background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;
     display:flex;align-items:stretch;justify-content:stretch}
   /* V4.7 反 AI 味：通用对局面板一律 100vw×100dvh 全屏硬边页（不再使用居中窄弹窗） */
@@ -451,7 +453,6 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   #hud #ali{color:var(--red)}
   #pwr.off{color:var(--red) !important}
   #pwr.full{color:var(--sand) !important}
-  #cam{z-index:8}
   /* V4.7 反 AI 味：全船监控 100vw×100dvh 铺满（顶栏 + 全宽画面 + 底栏） */
   #cam .cam-panel{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100vw;height:100dvh;
     background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
@@ -471,7 +472,7 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
     margin-top:9px;font-size:11px;color:var(--n-250)}
   .cam-foot b{color:var(--sand);font-weight:500}
   .cam-foot button{padding:5px 10px;font-size:11.5px}
-  #wheel{z-index:9;background:rgba(5,7,10,.72)}
+  #wheel{background:rgba(5,7,10,.72)}
   /* V4.7 反 AI 味：交互轮盘改为 100vw×100dvh 全屏径向选择层（选项按 50%±34% 环布） */
   .wheel-card{position:relative;width:100vw;height:100dvh;border-radius:0;clip-path:none;
     background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
@@ -488,7 +489,6 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
     clip-path:polygon(3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%,0 3px);
     justify-content:center;background:rgba(212,168,98,.20);color:var(--sand);font-size:10px;flex:0 0 auto}
   #wheel-opts .pl{font-size:12px;color:var(--n-100);overflow:hidden;text-overflow:ellipsis}
-  #pipe{z-index:8}
   .pipe-card{width:100vw;min-width:0}
   .pipe-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
   .pipe-list button{display:flex;align-items:center;gap:9px;text-align:left;padding:10px 11px}
@@ -612,6 +612,9 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   font:600 11px/1.25 var(--font-mono);letter-spacing:.2px;color:var(--n-100);
   background:rgba(15,17,20,.78);border:1px solid var(--line-mid);border-radius:2px;
   padding:3px 8px;white-space:nowrap;text-shadow:0 1px 2px var(--n-1000)}
+/* 局内全屏覆层（.ov：暂停 / 会议 / 监控 / 轮盘 / 尸检 / 管路 / 破坏）或战备背包打开时隐藏 FPS 浮层，避免压住终端边框 */
+body:has(#v3-root .ov:not(.hide)) #fps-hud,
+body:has(#v3-root #sk-backpack:not(.hide)) #fps-hud{display:none !important}
 /* 爆破 C4 激活终端小窗（自 js/modes/demolition.js 内联样式外置 · V4.9） */
 #demo-c4-video-pip{position:fixed;right:20px;bottom:108px;width:272px;background:rgba(15,17,20,.94);
   border:1px solid var(--sand);border-top:3px solid var(--sand);padding:6px;z-index:9000;display:none;pointer-events:none;

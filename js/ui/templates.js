@@ -231,18 +231,26 @@
   </div>
 </div></div>
 
-<div id="pause" class="ov hide"><div class="card">
-  <h2>已暂停</h2><div class="sub">单机模式 · 夜里的倒计时和 AI 都已冻结</div>
-  <div class="row"><span>继续游戏</span><b>ESC / P</b></div>
-  <div class="row"><span>当前进度</span><b id="p-info">—</b></div>
-  <div class="row"><span>AI 难度</span><b id="p-aidiff">敌中 / 友中</b></div>
-  <div class="row"><span>版本</span><b data-version>返航录V1.0</b></div>
-  <div class="btns">
-    <button class="p" id="p-resume">继续</button>
-    <button id="p-set">设置</button>
-    <button id="p-feedback">提交反馈</button>
-    <button id="p-restart">重开本局</button>
-    <button id="p-exit">退出到开始页</button>
+<div id="pause" class="ov hide"><div class="card pause-card">
+  <div class="pause-head">
+    <span class="pause-kicker">TACTICAL PAUSE · 战术暂停</span>
+    <h2>已暂停</h2>
+    <div class="sub">单机模式 · 夜里的倒计时和 AI 都已冻结</div>
+  </div>
+  <div class="pause-rows">
+    <div class="row"><span>继续游戏</span><b>ESC / P</b></div>
+    <div class="row"><span>当前进度</span><b id="p-info">—</b></div>
+    <div class="row"><span>AI 难度</span><b id="p-aidiff">敌中 / 友中</b></div>
+    <div class="row"><span>版本</span><b data-version>返航录V1.0</b></div>
+  </div>
+  <div class="pause-acts">
+    <button class="p pause-resume" id="p-resume">继 续 游 戏</button>
+    <div class="pause-grid">
+      <button id="p-set">设置</button>
+      <button id="p-feedback">提交反馈</button>
+      <button id="p-restart">重开本局</button>
+      <button id="p-exit">退出到开始页</button>
+    </div>
   </div>
 </div></div>`;
 

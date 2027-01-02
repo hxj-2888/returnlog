@@ -322,35 +322,70 @@ function rectOverlapArea(a, b) {
       'NPC 对话态 UI', '对话态隐藏底边 HUD 防撞车、居中宽度 <=860px、退出自动恢复', JSON.stringify(dlgUiCheck));
   }
 
-  console.log('\n== 2. 主页弹窗交互（设置 / 反馈）实测 ==');
+  console.log('\n== 2. 全屏功能页弹窗交互 + 1280×720 矮屏几何实测（设置 / 反馈 / 名单 / 教程 / 配置台） ==');
   {
     const errBefore = pageErrors.length;
-    const modalsOk = await page.evaluate(() => {
-      const res = { settings: false, feedback: false };
-      const sBtn = document.getElementById('home-set') || document.querySelector('[data-open-settings]');
-      const sOv = document.getElementById('settings');
-      if (sBtn && sOv) {
-        sBtn.click();
-        res.settings = !sOv.classList.contains('hide');
-        const sClose = sOv.querySelector('#set-close, .close, button');
-        if (sClose) sClose.click();
-      } else {
-        res.settings = true;
-      }
-      const fBtn = document.getElementById('home-fb') || document.querySelector('[data-open-feedback]');
-      const fOv = document.getElementById('feedback');
-      if (fBtn && fOv) {
-        fBtn.click();
-        res.feedback = !fOv.classList.contains('hide');
-        const fClose = fOv.querySelector('#fb-close, .close, button');
-        if (fClose) fClose.click();
-      } else {
-        res.feedback = true;
-      }
-      return res;
-    });
+    const pageSpecs = [
+      ['settings', '[data-lobby-action="settings"]', '#settings', '#set-exit'],
+      ['feedback', '[data-lobby-action="feedback"]', '#feedback', '#fb-submit'],
+      ['roster', '[data-lobby-action="roster"]', '#lobby-pop-roster', ''],
+      ['tutorial', '[data-lobby-action="tutorial"]', '#lobby-pop-tut', '.tut-card-cta'],
+      ['config', '[data-lobby-action="allmodes"]', '#lobby-pop-config', '#cfg-launch-btn']
+    ];
+    const geo = {};
+    for (const [key, opener, ovSel, bottomSel] of pageSpecs) {
+      const opened = await page.evaluate(([openSel]) => {
+        if (window.SKLobbyWalk && window.SKLobbyWalk.closeAllDrawers) window.SKLobbyWalk.closeAllDrawers();
+        const b = document.querySelector(openSel);
+        if (b) b.click();
+        return !!b;
+      }, [opener]);
+      await page.waitForTimeout(120);
+      geo[key] = await page.evaluate(([oSel, bSel, clicked]) => {
+        const ov = document.querySelector(oSel);
+        if (!ov) return { open: false, clicked };
+        const cs = getComputedStyle(ov);
+        const open = !ov.hidden && cs.display !== 'none' && !ov.classList.contains('hide');
+        const rect = ov.getBoundingClientRect();
+        const main = ov.querySelector('.fs-main') || ov.querySelector('.cfg-body') || ov;
+        const header = ov.querySelector('.fs-header, .cfg-header');
+        const hr = header ? header.getBoundingClientRect() : null;
+        const first = main ? main.querySelector(':scope > *') : null;
+        const fr = first ? first.getBoundingClientRect() : null;
+        let bottomBtn = bSel ? (Array.from(ov.querySelectorAll(bSel)).filter(x => x.getClientRects().length).pop() || null) : null;
+        if (!bottomBtn && main) {
+          const cands = Array.from(main.querySelectorAll('button,input')).filter(x => x.getClientRects().length);
+          bottomBtn = cands[cands.length - 1] || null;
+        }
+        let reach = null;
+        if (main && bottomBtn) {
+          main.scrollTop = main.scrollHeight;
+          const br = bottomBtn.getBoundingClientRect();
+          reach = { top: Math.round(br.top), bottom: Math.round(br.bottom), visible: br.width > 0 && br.top >= 0 && br.bottom <= window.innerHeight + 1 && br.right <= window.innerWidth + 1 };
+          main.scrollTop = 0;
+        }
+        return {
+          open, clicked,
+          full: rect.left <= 1 && rect.top <= 1 && rect.width >= window.innerWidth - 2 && rect.height >= window.innerHeight - 2,
+          headerTop: hr ? Math.round(hr.top) : null,
+          firstTop: fr ? Math.round(fr.top) : null,
+          mainScroll: main ? { oy: getComputedStyle(main).overflowY, sh: main.scrollHeight, ch: main.clientHeight } : null,
+          reach
+        };
+      }, [ovSel, bottomSel, opened]);
+      await page.evaluate(() => {
+        if (window.SKLobbyWalk && window.SKLobbyWalk.closeAllDrawers) window.SKLobbyWalk.closeAllDrawers();
+        ['set-close-top', 'fb-close-top'].forEach(id => { const b = document.getElementById(id); if (b && b.offsetParent) b.click(); });
+      });
+      await page.waitForTimeout(80);
+    }
     const newErrs = pageErrors.slice(errBefore);
-    assert(modalsOk.settings && modalsOk.feedback && newErrs.length === 0, '主页弹窗', '设置/反馈弹窗开关正常且零报错', newErrs.join('; '));
+    for (const key of Object.keys(geo)) {
+      const g = geo[key];
+      const ok = g.open && g.full && g.headerTop >= 0 && g.firstTop >= 0 && g.reach && g.reach.visible;
+      assert(ok, '全屏功能页几何', `1280×720 下 ${key} 全屏铺满、无顶部负溢出、底部操作滚动可达`, JSON.stringify(g));
+    }
+    assert(newErrs.length === 0, '全屏功能页几何', '五页依次开关零 pageerror / console.error', newErrs.join('; '));
   }
 
   console.log(`\n== 3. 全部 ${allPlayableModes.length} 个可玩模式真实进局烟雾测试 ==`);
@@ -396,6 +431,81 @@ function rectOverlapArea(a, b) {
     if (testCase.mode === 'trio') {
       assert(launched.airlockLit, '局内光照', '经典局开局气闸(airlock)默认点亮 (G.lit.airlock=true)');
     }
+  }
+
+  console.log('\n== 3b. 局内全屏覆层层级与暂停页布局实测（1280×720 / 1366×768 / 1920×1080） ==');
+  {
+    const errBefore = pageErrors.length;
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { const b = document.getElementById('home-go'); if (b) b.click(); });
+    await page.waitForTimeout(1400);
+    const pauseRes = [];
+    for (const vp of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(220);
+      const r = await page.evaluate(() => {
+        const G = window.SKV3 && SKV3._t && SKV3._t.G && SKV3._t.G();
+        if (!G) return { err: 'no-game' };
+        if (!G.paused) SKV3._t.pause();
+        const pause = document.getElementById('pause');
+        const card = pause ? pause.querySelector('.pause-card') : null;
+        const tac = document.getElementById('tac-hud');
+        const hint = document.getElementById('pc-hint-bar');
+        const z = (el) => { if (!el) return null; const c = getComputedStyle(el); if (c.display === 'none' || c.visibility === 'hidden') return -1; return parseInt(c.zIndex, 10) || 0; };
+        const pr = pause ? pause.getBoundingClientRect() : null;
+        const cr = card ? card.getBoundingClientRect() : null;
+        const w = window.innerWidth, h = window.innerHeight;
+        return {
+          paused: !!G.paused,
+          pauseVisible: !!(pause && !pause.classList.contains('hide') && getComputedStyle(pause).display !== 'none'),
+          full: !!(pr && pr.width >= w - 2 && pr.height >= h - 2),
+          zPause: z(pause), zTac: z(tac), zHint: z(hint),
+          card: cr ? { left: Math.round(cr.left), top: Math.round(cr.top), width: Math.round(cr.width), height: Math.round(cr.height) } : null,
+          w, h
+        };
+      });
+      pauseRes.push(vp.width + 'x' + vp.height);
+      const card = r.card || { left: 0, width: 0, top: 0, height: 0 };
+      const centered = Math.abs((card.left + card.width / 2) - r.w / 2) <= 8;
+      const vertOk = card.top >= r.h * 0.14 && (card.top + card.height) <= r.h * 0.86;
+      const widthOk = card.width >= r.w * 0.34 && card.width <= r.w * 0.60;
+      const ok = !!r.paused && !!r.pauseVisible && !!r.full && r.zPause > r.zTac && r.zPause > r.zHint && centered && vertOk && widthOk;
+      assert(ok, '局内暂停覆层', `${vp.width}×${vp.height} 暂停页压过 tac-hud / 按键提示条，内容居中落在终端中央暗屏区`, JSON.stringify(r));
+    }
+    const jump = await page.evaluate(() => {
+      const G = window.SKV3 && SKV3._t && SKV3._t.G && SKV3._t.G();
+      const set = document.getElementById('settings');
+      const pause = document.getElementById('pause');
+      const pset = document.getElementById('p-set');
+      if (pset) pset.click();
+      const opened = !!(set && !set.classList.contains('hide') && getComputedStyle(set).display !== 'none');
+      const zSet = set ? (parseInt(getComputedStyle(set).zIndex, 10) || 0) : 0;
+      const sc = document.getElementById('set-close-top'); if (sc) sc.click();
+      const closed = !!(set && set.classList.contains('hide'));
+      const pauseStill = !!(pause && !pause.classList.contains('hide'));
+      if (G && G.paused) SKV3._t.pause();
+      const resumed = !!(pause && pause.classList.contains('hide'));
+      // 战备背包：层级压过局内常驻 HUD，且高度按 100dvh 满屏
+      let bp = null;
+      if (G && window.SKBackpackOverlay && SKBackpackOverlay.open) {
+        const ok = SKBackpackOverlay.open(G);
+        const el = document.getElementById('sk-backpack');
+        if (ok && el) {
+          const cs = getComputedStyle(el);
+          bp = { z: parseInt(cs.zIndex, 10) || 0, h: Math.round(el.getBoundingClientRect().height), winH: window.innerHeight };
+          SKBackpackOverlay.close();
+        }
+      }
+      return { opened, zSet, closed, pauseStill, resumed, bp, zTac: (() => { const t = document.getElementById('tac-hud'); return t ? (parseInt(getComputedStyle(t).zIndex, 10) || 0) : 0; })() };
+    });
+    assert(jump.opened && jump.zSet >= 10010 && jump.closed && jump.pauseStill && jump.resumed,
+      '局内暂停覆层', '暂停页点「设置」→ 设置层(>=10010)盖在暂停页之上，关闭后暂停仍在，继续后恢复', JSON.stringify(jump));
+    assert(!!(jump.bp && jump.bp.z > jump.zTac && jump.bp.z >= 10005 && Math.abs(jump.bp.h - jump.bp.winH) <= 1),
+      '局内覆层层级', '战备背包 100dvh 满屏且层级压过局内常驻 HUD', JSON.stringify(jump.bp));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const newErrs = pageErrors.slice(errBefore);
+    assert(newErrs.length === 0, '局内覆层层级', '暂停/设置/背包开关全流程零 pageerror', newErrs.join('; '));
   }
 
   if (!SKIP_TASKS) {

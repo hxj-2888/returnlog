@@ -1,8 +1,8 @@
 # 新返航录 · 全自动 UI & 全模式 & 全任务端到端实测报告
 
-- 生成时间：2027-01-02T03:02:32.571Z
-- 耗时：33.8s
-- 结果：**58 通过 / 0 失败**
+- 生成时间：2027-01-02T03:37:05.389Z
+- 耗时：54.8s
+- 结果：**96 通过 / 0 失败**
 - 截图目录：`tests/screenshots/ui-audit/`
 
 ## 失败项汇总
@@ -56,7 +56,12 @@
 - [PASS] (大厅切层) 切层后战区 Tab 与顶栏地图标签随所在甲板同步 — deck1/DECK 01 · 上层舰岛 → deck2/DECK 02 · 下层战区
 - [PASS] (大厅切层) 垂梯往返切层零 pageerror / console.error
 - [PASS] (NPC 对话态 UI) 对话态隐藏底边 HUD 防撞车、居中宽度 <=860px、退出自动恢复 — {"openOk":true,"width":862,"hintHidden":true,"dockHidden":true,"restored":true}
-- [PASS] (主页弹窗) 设置/反馈弹窗开关正常且零报错
+- [PASS] (全屏功能页几何) 1280×720 下 settings 全屏铺满、无顶部负溢出、底部操作滚动可达 — {"open":true,"clicked":true,"full":true,"headerTop":0,"firstTop":84,"mainScroll":{"oy":"auto","sh":600,"ch":600},"reach":{"top":676,"bottom":710,"visible":true}}
+- [PASS] (全屏功能页几何) 1280×720 下 feedback 全屏铺满、无顶部负溢出、底部操作滚动可达 — {"open":true,"clicked":true,"full":true,"headerTop":0,"firstTop":84,"mainScroll":{"oy":"auto","sh":702,"ch":600},"reach":{"top":585,"bottom":619,"visible":true}}
+- [PASS] (全屏功能页几何) 1280×720 下 roster 全屏铺满、无顶部负溢出、底部操作滚动可达 — {"open":true,"clicked":true,"full":true,"headerTop":0,"firstTop":78,"mainScroll":{"oy":"auto","sh":600,"ch":600},"reach":{"top":584,"bottom":618,"visible":true}}
+- [PASS] (全屏功能页几何) 1280×720 下 tutorial 全屏铺满、无顶部负溢出、底部操作滚动可达 — {"open":true,"clicked":true,"full":true,"headerTop":0,"firstTop":154,"mainScroll":{"oy":"auto","sh":600,"ch":600},"reach":{"top":529,"bottom":573,"visible":true}}
+- [PASS] (全屏功能页几何) 1280×720 下 config 全屏铺满、无顶部负溢出、底部操作滚动可达 — {"open":true,"clicked":true,"full":true,"headerTop":4,"firstTop":62,"mainScroll":{"oy":"hidden","sh":658,"ch":658},"reach":{"top":646,"bottom":702,"visible":true}}
+- [PASS] (全屏功能页几何) 五页依次开关零 pageerror / console.error
 - [PASS] (全模式进局) 热点争夺(control@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=control@map2 agents=14
 - [PASS] (全模式进局) 爆破模式(demolition@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=demolition@map2 agents=14
 - [PASS] (全模式进局) 人类守卫核心(brawl@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=brawl@map2 agents=15
@@ -66,4 +71,37 @@
 - [PASS] (局内光照) 经典局开局气闸(airlock)默认点亮 (G.lit.airlock=true)
 - [PASS] (全模式进局) 盲鬼局 · 4 盲鬼(classic@map1) 进局渲染正常、地图绑定正确且零报错 — map=map1 sel=classic@map1 agents=15
 - [PASS] (全模式进局) 上层生化 · 内部扩散(bio@map1) 进局渲染正常、地图绑定正确且零报错 — map=map1 sel=bio@map1 agents=15
+- [PASS] (局内暂停覆层) 1280×720 暂停页压过 tac-hud / 按键提示条，内容居中落在终端中央暗屏区 — {"paused":true,"pauseVisible":true,"full":true,"zPause":10005,"zTac":4,"zHint":5,"card":{"left":333,"top":144,"width":614,"height":433},"w":1280,"h":720}
+- [PASS] (局内暂停覆层) 1366×768 暂停页压过 tac-hud / 按键提示条，内容居中落在终端中央暗屏区 — {"paused":true,"pauseVisible":true,"full":true,"zPause":10005,"zTac":4,"zHint":5,"card":{"left":355,"top":168,"width":656,"height":433},"w":1366,"h":768}
+- [PASS] (局内暂停覆层) 1920×1080 暂停页压过 tac-hud / 按键提示条，内容居中落在终端中央暗屏区 — {"paused":true,"pauseVisible":true,"full":true,"zPause":10005,"zTac":4,"zHint":5,"card":{"left":600,"top":324,"width":720,"height":433},"w":1920,"h":1080}
+- [PASS] (局内暂停覆层) 暂停页点「设置」→ 设置层(>=10010)盖在暂停页之上，关闭后暂停仍在，继续后恢复 — {"opened":true,"zSet":10010,"closed":true,"pauseStill":true,"resumed":true,"bp":{"z":10005,"h":1080,"winH":1080},"zTac":4}
+- [PASS] (局内覆层层级) 战备背包 100dvh 满屏且层级压过局内常驻 HUD — {"z":10005,"h":1080,"winH":1080}
+- [PASS] (局内覆层层级) 暂停/设置/背包开关全流程零 pageerror
+- [PASS] (任务审计) 引擎组同步 [engine-sync/turn]
+- [PASS] (任务审计) 温控面板 [thermal-coils/turn]
+- [PASS] (任务审计) 消毒循环 [sterilize-chamber/turn]
+- [PASS] (任务审计) 电路维修 [panel-fix-wide/drag]
+- [PASS] (任务审计) 保险盘接线 [panel-fix/undefined]
+- [PASS] (任务审计) 零件车 [parts-cart/drag]
+- [PASS] (任务审计) 变压器换芯 [transformer-core/drag]
+- [PASS] (任务审计) 外门气密 [airlock-seal/turn]
+- [PASS] (任务审计) 工作台 [armory-bench/turn]
+- [PASS] (任务审计) 氧气循环 [oxygen-vents/slide]
+- [PASS] (任务审计) 培养罐补液 [tank-fill/holdBand]
+- [PASS] (任务审计) 药柜 [med-case/slide]
+- [PASS] (任务审计) 手术台校准 [surgery-cal/drag]
+- [PASS] (任务审计) 餐台清洁 [galley-clean/scrub]
+- [PASS] (任务审计) 配餐台盘点 [galley-ration/tapSeq]
+- [PASS] (任务审计) 娱乐桌 [rec-board/drag]
+- [PASS] (任务审计) 点唱机 [jukebox-panel/slide]
+- [PASS] (任务审计) 监控墙重连 [cam-wall/turn]
+- [PASS] (任务审计) 操作台 [bridge-console/slide]
+- [PASS] (任务审计) 录像归档 [archive-desk/hold]
+- [PASS] (任务审计) 弹药清点 [ammo-load/slide]
+- [PASS] (任务审计) 靶道校准 [target-lane/aim]
+- [PASS] (任务审计) 库存盘点 [inventory-bay/scan]
+- [PASS] (任务审计) 舱压均衡 [airlock-pressure/turn]
+- [PASS] (任务审计) 货箱封条 [cargo-seal/slide]
+- [PASS] (任务审计) 出库扫描 [outbound-scan/scan]
+- [PASS] (任务审计) 配电室电闸 [breaker/lever]
 - [PASS] (快照校验) npm run plate:check 通过 — [plate:check] 通过（0 错误）

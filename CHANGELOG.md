@@ -3,6 +3,20 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · UI 审计修复：局内覆层层级 / 暂停页终端布局 / 矮屏滚动 / 门禁补盲] — 2027-01-02
+
+- **依据**：`Returnlog Ui Audit B0dce69.md`（P0-1、P0-2、P1-1、P1-2、P2-1、P2-2 六项）。
+- **本批改动**：
+  1. **P0-1 局内覆层层级（`css/screens/templates.css`）**：`.ov` 统一 `z-index:10005`（高于 `#tac-hud` 4 / `#pc-hint-bar` 5 / `#dev` 6），删除 `#cam`(8) / `#wheel`(9) / `#pipe`(8) 的单独低层级；新增 `body:has(#v3-root .ov:not(.hide)) #fps-hud` 与 `body:has(#v3-root #sk-backpack:not(.hide)) #fps-hud` 隐藏 FPS 浮层，避免压住终端边框。`#end`(10006) / `#settings`(10010) / `#exp-relic-modal`(10015) / `#feedback`(10020) / 教程弹窗(10050+) 仍依次高于 `.ov`。
+  2. **P0-2 暂停页改版（`js/ui/templates.js` + `css/screens/overlays.css`）**：`#pause` 独立 `.pause-card` 布局——约 48% 屏宽（`min(48vw,720px)`）、垂直居中，落在 `bg-terminal.webp` 21%~79% 的中央暗色雷达屏区内；四行战局状态左右对齐；「继续游戏」实心主按钮 + 2×2 次级按钮网格（设置 / 提交反馈 / 重开本局 / 退出到开始页）；窄屏/矮屏回落 `min(92vw,720px)`。
+  3. **P1-1 本局名单矮屏（`css/screens/overlays.css`）**：`.roster-main` 桌面端改 `overflow-y:auto`、`.roster-layout` 补 `min-height:0`；新增 `@media (height <= 820px)` 收紧名单卡内边距、头像 `min-height:112px`、AI 卡行高与输入框高度。
+  4. **P1-2 反馈页矮屏（`css/screens/overlays.css`）**：`.fb-main` 改 `align-items:flex-start`，`.fb-container` 改 `margin:auto`（空间够时居中、超高时从顶部起排并可滚动到底部提交按钮）。
+  5. **P2-1 背包（`css/screens/backpack.css`）**：`#sk-backpack` 高度 `100vh → 100dvh`，`z-index 7 → 10005`（压过局内常驻 HUD）。
+  6. **P2-2 门禁补盲**：`scripts/ui-lint.py` 无参数时默认全扫 `css/*.css`、`css/screens/*.css`、`index.html`、`js/**/*.js`，目标为空报 FAIL 拒绝空跑假绿；`tests/ui-e2e-audit.cjs` 新增「全屏功能页几何」5 页断言（1280×720 全屏铺满、header/first 子项 `top>=0`、底部操作滚动可达、零报错）与「局内暂停覆层 / 局内覆层层级」断言（1280×720 / 1366×768 / 1920×1080 下 `zPause(10005) > zTac(4)/zHint(5)`、暂停卡居中落在 14%~86% 高度且宽 34%~60%、暂停→设置 10010 覆盖→关闭回暂停→继续恢复、背包 100dvh 满屏且层级 > tac-hud）。
+  7. **资源串**：`index.html` 中 `overlays.css / templates.css / backpack.css / js/ui/templates.js` 升至 `20270102n`。
+- **读数变化**（2027-01-02）：`node --check` 改动 JS 全过；`npm run ui:lint` PASS（89 文件，无参数默认全扫同结果）；`node tests/ui-e2e-audit.cjs` **96 通过 / 0 失败**（新增 11 项断言，含全量 26 任务实拍）；实拍暂停页 1920×1080 卡 720×433 @ (600,324)、1366×768 卡 656×433 @ (355,168)、1280×720 卡 614×433 @ (333,144)，`#tac-hud` / `#pc-hint-bar` 不再穿帮；1280×620 矮屏下本局名单 sh=ch=500 全量可见、反馈页 `firstTop=84` 不再向上溢出。
+- **下一批立项依据**：① `tests/smoke-modes.cjs` 仍引用已删除的 `[data-role="spect"]` 选择器，需同步到精简后的大厅入口；② 发布包体积 52.85 MB 仍超 50 MB 上限，需压缩或裁剪。
+
 ## [返航录V4.9.1 · Map2 气闸舱吊臂前景遮挡 + 全屏界面实景美术底图接入] — 2027-01-02
 
 - **依据**：用户裁定 —— ① Map 2 气闸舱 3 条吊臂悬臂在 cover 数组里只是隐形碰撞框而非素材，按仓库龙门吊（`_drawRealCraneFg`）标准方案两步配齐：碰撞层移除 3 条悬臂掩体、前景层用真实底图像素抠图叠在角色头顶；② 选模式配置台与各全屏界面仍是纯黑底板，接入新的实景美术背景图（`assets/ui/bg-terminal.webp` / `bg-deck1-ops.webp` / `bg-deck2-tactical.webp`）。

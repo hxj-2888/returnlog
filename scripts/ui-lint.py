@@ -22,13 +22,44 @@ ALLOW_BACKDROP = re.compile(r'(?:-webkit-)?backdrop-filter\s*:\s*var\(--fs-l0-fi
 SHEET_SUFFIXES = (".css", ".html", ".htm", ".js")
 TOKEN_FILES = ("tokens.css", "palette.js")
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def default_targets():
+    """未传文件参数时默认全扫：css/*.css、css/screens/*.css、index.html、js/**/*.js（避免空跑假绿）。"""
+    out = []
+    css_dir = ROOT / "css"
+    if css_dir.is_dir():
+        out.extend(sorted(css_dir.glob("*.css")))
+        screens = css_dir / "screens"
+        if screens.is_dir():
+            out.extend(sorted(screens.glob("*.css")))
+    index = ROOT / "index.html"
+    if index.is_file():
+        out.append(index)
+    js_dir = ROOT / "js"
+    if js_dir.is_dir():
+        out.extend(sorted(p for p in js_dir.rglob("*.js") if p.is_file()))
+    return out
+
+
+args = sys.argv[1:]
+if args:
+    targets = [Path(a) for a in args]
+else:
+    targets = default_targets()
+    if not targets:
+        print("[FAIL] 未传文件参数且默认扫描目录为空，拒绝空跑")
+        sys.exit(1)
+
 failed = False
-for arg in sys.argv[1:]:
-    p = Path(arg)
+scanned = 0
+for p in targets:
     if not p.is_file():
         continue
     if p.name in TOKEN_FILES:
         continue  # 令牌真源（CSS 变量 / JS 画布色板）本身允许声明裸色值
+    scanned += 1
     text = p.read_text(encoding="utf-8", errors="ignore")
     rules = list(RULES)
     if p.suffix.lower() in SHEET_SUFFIXES:
@@ -45,4 +76,7 @@ for arg in sys.argv[1:]:
 
 if failed:
     sys.exit(1)
-print("[PASS] 静态反 AI 味检查全部通过")
+if scanned == 0:
+    print("[FAIL] 未扫描到任何文件（参数路径均不存在），拒绝空跑假绿")
+    sys.exit(1)
+print(f"[PASS] 静态反 AI 味检查全部通过（{scanned} 个文件）")
