@@ -1,0 +1,69 @@
+# 新返航录 · 全自动 UI & 全模式 & 全任务端到端实测报告
+
+- 生成时间：2027-01-02T03:02:32.571Z
+- 耗时：33.8s
+- 结果：**58 通过 / 0 失败**
+- 截图目录：`tests/screenshots/ui-audit/`
+
+## 失败项汇总
+- 全部通过，无失败项。
+
+## 全量检查明细
+- [PASS] (默认设置) 新玩家默认 WASD 操控且敌我 AI 均为低难度（首页与设置面板同步选中） — {"s":{"music":0.35,"sfx":0.8,"controlMode":"wasd","enemyAiDiff":"low","allyAiDiff":"low"},"homeEnemy":"low","homeAlly":"low","ctrl":"wasd"}
+- [PASS] (主页结构) 模式卡唯一绑定战区与地图（bio 双层各一张且以 data-map 区分）
+- [PASS] (信息架构) 顶栏仅「下层战区 · DECK 02」「上层舰岛 · DECK 01」2 个战区 Tab — deck2,deck1
+- [PASS] (信息架构) 默认选中 deck2（下层战区）且地图同步为 map2 — def=deck2 map=map2
+- [PASS] (信息架构) 右栏已移除「选择地图」模块（无 #home-map / #cfg-map-list）
+- [PASS] (信息架构) 底部共享置灰扩展区同时存在 expedition（独立 DLC）与 online（联机预告） — expedition,online
+- [PASS] (主页文案) 无残留旧名“人鬼大战”
+- [PASS] (模式合并) 黑夜逃生已合并进肉鸽探险，主页无独立 escape 按钮
+- [PASS] (地图光照) 气闸(airlock)在 SKMapData 中为默认亮房 (light=bright)
+- [PASS] (分组切换) 切换到分组 deck2 仅当前面板可见 — visible=deck2
+- [PASS] (默认选中) 分组 deck2 切换后恰有 1 个默认选中子模式 — control
+- [PASS] (战区切图) 切换到 deck2 同步 SKMaps.current()=map2 与顶栏地图标签 — map=map2 tag=DECK 02 · 下层战区
+- [PASS] (模式不跳组) 点击 deck2/热点争夺(control) 留在当前分组 — activeGrp=deck2, visible=deck2
+- [PASS] (子模式选中) deck2/热点争夺(control) 正确高亮（全页唯一选中，bio 不串层） — sel=control@map2
+- [PASS] (模式锁图) 点击 deck2/热点争夺(control) 将出征地图锁定为 map2 — map=map2 tag=DECK 02 · 下层战区
+- [PASS] (模式不跳组) 点击 deck2/爆破模式(demolition) 留在当前分组 — activeGrp=deck2, visible=deck2
+- [PASS] (子模式选中) deck2/爆破模式(demolition) 正确高亮（全页唯一选中，bio 不串层） — sel=demolition@map2
+- [PASS] (模式锁图) 点击 deck2/爆破模式(demolition) 将出征地图锁定为 map2 — map=map2 tag=DECK 02 · 下层战区
+- [PASS] (模式不跳组) 点击 deck2/人类守卫核心(brawl) 留在当前分组 — activeGrp=deck2, visible=deck2
+- [PASS] (子模式选中) deck2/人类守卫核心(brawl) 正确高亮（全页唯一选中，bio 不串层） — sel=brawl@map2
+- [PASS] (模式锁图) 点击 deck2/人类守卫核心(brawl) 将出征地图锁定为 map2 — map=map2 tag=DECK 02 · 下层战区
+- [PASS] (守卫核心子项) 选中人类守卫核心时展开守卫时长选项
+- [PASS] (模式不跳组) 点击 deck2/护送 VIP(escort) 留在当前分组 — activeGrp=deck2, visible=deck2
+- [PASS] (子模式选中) deck2/护送 VIP(escort) 正确高亮（全页唯一选中，bio 不串层） — sel=escort@map2
+- [PASS] (模式锁图) 点击 deck2/护送 VIP(escort) 将出征地图锁定为 map2 — map=map2 tag=DECK 02 · 下层战区
+- [PASS] (模式不跳组) 点击 deck2/下层生化 · 前线失控(bio) 留在当前分组 — activeGrp=deck2, visible=deck2
+- [PASS] (子模式选中) deck2/下层生化 · 前线失控(bio) 正确高亮（全页唯一选中，bio 不串层） — sel=bio@map2
+- [PASS] (模式锁图) 点击 deck2/下层生化 · 前线失控(bio) 将出征地图锁定为 map2 — map=map2 tag=DECK 02 · 下层战区
+- [PASS] (分组切换) 切换到分组 deck1 仅当前面板可见 — visible=deck1
+- [PASS] (默认选中) 分组 deck1 切换后恰有 1 个默认选中子模式 — trio
+- [PASS] (战区切图) 切换到 deck1 同步 SKMaps.current()=map1 与顶栏地图标签 — map=map1 tag=DECK 01 · 上层舰岛
+- [PASS] (模式不跳组) 点击 deck1/经典局 · 3 明鬼(trio) 留在当前分组 — activeGrp=deck1, visible=deck1
+- [PASS] (子模式选中) deck1/经典局 · 3 明鬼(trio) 正确高亮（全页唯一选中，bio 不串层） — sel=trio@map1
+- [PASS] (模式锁图) 点击 deck1/经典局 · 3 明鬼(trio) 将出征地图锁定为 map1 — map=map1 tag=DECK 01 · 上层舰岛
+- [PASS] (模式不跳组) 点击 deck1/盲鬼局 · 4 盲鬼(classic) 留在当前分组 — activeGrp=deck1, visible=deck1
+- [PASS] (子模式选中) deck1/盲鬼局 · 4 盲鬼(classic) 正确高亮（全页唯一选中，bio 不串层） — sel=classic@map1
+- [PASS] (模式锁图) 点击 deck1/盲鬼局 · 4 盲鬼(classic) 将出征地图锁定为 map1 — map=map1 tag=DECK 01 · 上层舰岛
+- [PASS] (模式不跳组) 点击 deck1/上层生化 · 内部扩散(bio) 留在当前分组 — activeGrp=deck1, visible=deck1
+- [PASS] (子模式选中) deck1/上层生化 · 内部扩散(bio) 正确高亮（全页唯一选中，bio 不串层） — sel=bio@map1
+- [PASS] (模式锁图) 点击 deck1/上层生化 · 内部扩散(bio) 将出征地图锁定为 map1 — map=map1 tag=DECK 01 · 上层舰岛
+- [PASS] (置灰扩展) 点击 expedition / online 置灰条不触发切模式或开局 — map=map1 sel=bio@map1
+- [PASS] (1080p 配置台) 右栏默认无需滚动即可点击底部实心「立即出击」 — {"open":true,"inView":true,"scrollFree":true,"ctaH":56,"bg":"rgb(196, 180, 151)"}
+- [PASS] (大厅切层) 抵达 map1 刷新 3 名 NPC（伊泽/老周/Astra） — {"ids":["social","expedition","core_bio"],"vis":3}
+- [PASS] (大厅切层) 抵达 map2 仅刷新 2 名 NPC（Kesa/Astra，伊泽与老周不绘制/不参与交互） — {"ids":["tactical_pvp","expedition"],"vis":2}
+- [PASS] (大厅切层) 切层后战区 Tab 与顶栏地图标签随所在甲板同步 — deck1/DECK 01 · 上层舰岛 → deck2/DECK 02 · 下层战区
+- [PASS] (大厅切层) 垂梯往返切层零 pageerror / console.error
+- [PASS] (NPC 对话态 UI) 对话态隐藏底边 HUD 防撞车、居中宽度 <=860px、退出自动恢复 — {"openOk":true,"width":862,"hintHidden":true,"dockHidden":true,"restored":true}
+- [PASS] (主页弹窗) 设置/反馈弹窗开关正常且零报错
+- [PASS] (全模式进局) 热点争夺(control@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=control@map2 agents=14
+- [PASS] (全模式进局) 爆破模式(demolition@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=demolition@map2 agents=14
+- [PASS] (全模式进局) 人类守卫核心(brawl@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=brawl@map2 agents=15
+- [PASS] (全模式进局) 护送 VIP(escort@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=escort@map2 agents=15
+- [PASS] (全模式进局) 下层生化 · 前线失控(bio@map2) 进局渲染正常、地图绑定正确且零报错 — map=map2 sel=bio@map2 agents=15
+- [PASS] (全模式进局) 经典局 · 3 明鬼(trio@map1) 进局渲染正常、地图绑定正确且零报错 — map=map1 sel=trio@map1 agents=15
+- [PASS] (局内光照) 经典局开局气闸(airlock)默认点亮 (G.lit.airlock=true)
+- [PASS] (全模式进局) 盲鬼局 · 4 盲鬼(classic@map1) 进局渲染正常、地图绑定正确且零报错 — map=map1 sel=classic@map1 agents=15
+- [PASS] (全模式进局) 上层生化 · 内部扩散(bio@map1) 进局渲染正常、地图绑定正确且零报错 — map=map1 sel=bio@map1 agents=15
+- [PASS] (快照校验) npm run plate:check 通过 — [plate:check] 通过（0 错误）

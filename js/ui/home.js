@@ -752,6 +752,27 @@
     for (i = 2; i < 99; i++) if (used.indexOf('席位' + i) < 0) return '席位' + i;
     return '席位';
   }
+  function syncRosterSummary() {
+    var zoneEl = document.getElementById('roster-sum-zone');
+    var modeEl = document.getElementById('roster-sum-mode');
+    if (zoneEl) {
+      var mapTag = document.getElementById('cfg-cur-map-tag');
+      if (mapTag && mapTag.textContent) zoneEl.textContent = mapTag.textContent;
+    }
+    if (modeEl) {
+      var modeTag = document.getElementById('cfg-cur-mode-tag');
+      if (modeTag && modeTag.textContent) modeEl.textContent = modeTag.textContent;
+    }
+  }
+  function rollSingleAi(k) {
+    if (!(k >= 0) || k >= 14) return;
+    var used = [R.me].concat(R.ai);
+    var cands = R.pool.filter(function (n) { return n && used.indexOf(n) < 0; });
+    var picked = cands.length ? cands[Math.floor(Math.random() * cands.length)] : nextName(used);
+    R.ai[k] = picked;
+    saveRoster();
+    fillRosterInputs();
+  }
   function fillRosterInputs() {
     var me = document.getElementById('home-name-me');
     if (me) me.value = R.me;
@@ -759,12 +780,21 @@
     if (!grid) return;
     var out = [];
     R.ai.forEach(function (n, k) {
-      out.push('<label><input data-ai="' + k + '" maxlength="6" autocomplete="off" ' +
-        'spellcheck="false" value="' + esc(n) + '" aria-label="AI ' + (k + 1) + ' 的名字"></label>');
+      var seatNo = k + 2;
+      var numStr = seatNo < 10 ? ('0' + seatNo) : String(seatNo);
+      out.push(
+        '<div class="roster-card">' +
+          '<span class="roster-card-num">' + numStr + '</span>' +
+          '<div class="roster-card-ava roster-ava-sprite" role="img" aria-label="席位 ' + numStr + ' 头像" style="background-image:url(\'assets/scene/crew/crew-' + numStr + '.webp\')"></div>' +
+          '<input data-ai="' + k + '" maxlength="6" autocomplete="off" spellcheck="false" value="' + esc(n) + '" aria-label="AI ' + (k + 1) + ' 的名字">' +
+          '<button type="button" class="roster-roll-btn" data-ai-roll="' + k + '" title="随机此席位代号" aria-label="随机席位 ' + numStr + ' 代号">↻</button>' +
+        '</div>'
+      );
     });
     grid.innerHTML = out.join('');
     var cnt = document.getElementById('home-names-count');
-    if (cnt) cnt.textContent = '你 + 14 AI';
+    if (cnt) cnt.textContent = '1 玩家 + 14 AI';
+    syncRosterSummary();
   }
   function collectRoster() {
     var meEl = document.getElementById('home-name-me');
@@ -815,16 +845,25 @@
       addPool(R.me); saveRoster();
     });
     var grid = document.getElementById('home-name-ai');
-    if (grid) grid.addEventListener('change', function (e) {
-      var el = e.target;
-      if (!el || !el.getAttribute) return;
-      var k = +el.getAttribute('data-ai');
-      if (!(k >= 0) || k >= 14) return;
-      var n = cleanName(el.value);
-      if (n) addPool(n);
-      R.ai[k] = n;
-      saveRoster();
-    });
+    if (grid) {
+      grid.addEventListener('change', function (e) {
+        var el = e.target;
+        if (!el || !el.getAttribute) return;
+        var k = +el.getAttribute('data-ai');
+        if (!(k >= 0) || k >= 14) return;
+        var n = cleanName(el.value);
+        if (n) addPool(n);
+        R.ai[k] = n;
+        saveRoster();
+      });
+      grid.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-ai-roll]') : null;
+        if (!btn) return;
+        var k = +btn.getAttribute('data-ai-roll');
+        if (k >= 0 && k < 14) rollSingleAi(k);
+      });
+    }
+    global.addEventListener('sk:mode', syncRosterSummary);
     var rb = document.getElementById('home-names-random');
     if (rb) rb.addEventListener('click', randomRoster);
     var rs = document.getElementById('home-names-reset');

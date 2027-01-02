@@ -72,19 +72,30 @@
       MEDBOT_CHARGES, MEDBOT_COOLDOWN, MEDBOT_HEAL_TIME, SEC_ARC, SEC_RANGE, SEC_USES_MAX
     } = R;
     const _losBulletNow = typeof losBulletNow === 'function' ? losBulletNow : losNow;
-    /* V4.9 枪口视觉锚点：按 CREW_RIFLE_4DIR 四向持枪表逐帧实测（帧宽 192px=1m，脚底基准帧 y=230.4）。
-       down / up / left / right 四行的枪口高度与横向偏移各不相同；子弹、曳光、枪口焰统一按行取值，
-       不再用固定 0.38m（旧值会让子弹和枪口焰从人物腰部射出、偏离枪管约 0.5 个身位）。 */
+    /* V4.9+ 枪口视觉锚点：按武器 ID 查四向持枪表逐帧实测（帧宽 192px=1m，脚底基准帧 y=230~236）。
+       down / up / left / right 四行的枪口高度与横向偏移按武器各自实测，缺省回落 rifle。 */
     const MUZZLE_ROW_Z   = [0.75, 1.07, 0.87, 0.87];
     const MUZZLE_ROW_X   = [0.19, -0.12, -0.33, 0.33];
     const MUZZLE_ROW_FWD = [0.15, 0.05, 0.33, 0.33];
+    const MUZZLE_BY_WEAPON = {
+      rifle:   { z: MUZZLE_ROW_Z, x: MUZZLE_ROW_X, fwd: MUZZLE_ROW_FWD },
+      pistol:  { z: [0.91, 1.06, 0.91, 0.94], x: [0.16, 0.14, -0.31, 0.24], fwd: [0.14, 0.06, 0.31, 0.24] },
+      shotgun: { z: [0.83, 1.13, 0.89, 0.91], x: [0.13, -0.18, -0.25, 0.23], fwd: [0.13, 0.06, 0.25, 0.23] },
+      lmg:     { z: [0.81, 1.15, 0.92, 0.88], x: [0.01,  0.04, -0.33, 0.33], fwd: [0.14, 0.06, 0.33, 0.33] },
+      smg:     { z: [0.80, 1.08, 0.88, 0.92], x: [0.25, -0.20, -0.41, 0.34], fwd: [0.15, 0.06, 0.41, 0.34] }
+    };
+    MUZZLE_BY_WEAPON.revolver = MUZZLE_BY_WEAPON.pistol;
+    function muzzleTableOf(weaponId){
+      return (weaponId && MUZZLE_BY_WEAPON[weaponId]) || MUZZLE_BY_WEAPON.rifle;
+    }
     function gunRowOf(ang){
       const rc = Math.cos(ang), rs = Math.sin(ang);
       return (Math.abs(rc) >= Math.abs(rs)) ? (rc < 0 ? 2 : 3) : (rs > 0 ? 0 : 1);
     }
-    function gunZFor(ang){
-      if (!Number.isFinite(ang)) return MUZZLE_ROW_Z[3];
-      return MUZZLE_ROW_Z[gunRowOf(ang)];
+    function gunZFor(ang, weaponId){
+      const tbl = muzzleTableOf(weaponId);
+      if (!Number.isFinite(ang)) return tbl.z[3];
+      return tbl.z[gunRowOf(ang)];
     }
     let BREAKER_LEVER=0;
     /* A3 拆分子层：世界底图与离屏缓存（SKRenderWorldBg）、交火与声波特效（SKRenderFx） */
@@ -1153,20 +1164,24 @@
       ctx.restore();
     }
 
-    /* 按武器 ID 查四向持枪表：默认全部回落 CREW_RIFLE_4DIR；后续独立精灵表只需登记 CREW_WEAPON_4DIR[id] */
-    function crewHoldSheetOf(G,a){
+    /* 按武器 ID 查四向持枪表：默认回落 CREW_RIFLE_4DIR；独立精灵表登记在 CREW_WEAPON_4DIR[id] */
+    function crewWeaponIdOf(G,a){
       let id='rifle';
       if(global.SKWeaponEcon){
         if((a&&a._weaponSlot||1)===2 && typeof SKWeaponEcon.getSecondaryId==='function') id=SKWeaponEcon.getSecondaryId(G,a)||'pistol';
         else if(typeof SKWeaponEcon.getPrimaryId==='function') id=SKWeaponEcon.getPrimaryId(G,a)||'rifle';
       }
+      return id;
+    }
+    function crewHoldSheetOf(G,a){
+      const id=crewWeaponIdOf(G,a);
       return CREW_WEAPON_4DIR[id]||CREW_RIFLE_4DIR;
     }
     function crewHoldRowOf(angHold){
       const rc=Math.cos(angHold), rs=Math.sin(angHold);
       return (Math.abs(rc)>=Math.abs(rs))?(rc<0?2:3):(rs>0?0:1);
     }
-    /* 玩家瞄准虚线起点：按当前持枪四向帧的枪口所在屏幕位置近似（与 drawRiflePose 同源姿态角/行号） */
+    /* 玩家瞄准虚线起点：按当前持枪武器四向帧的实测枪口位置计算（与 drawRiflePose 同源姿态角/行号） */
     function getWeaponMuzzleWorld(a,T){
       if(!a)return null;
       const shootAct=!!(a.act&&a.act.kind==='shoot');
@@ -1175,14 +1190,10 @@
       const off=actOffset(a);
       const fx=SX(ixOf(a))+(off?off.x:0), fy=SY(iyOf(a))+(off?off.y:0);
       const s=VIEW.s;
-      /* V4.9：与 MUZZLE_ROW_* 同源的精灵实测枪口锚点（单位：米，帧宽=1m；AGENT_SPR=1.0 时 1 米 = s 像素） */
-      const OFF=[
-        {x: 0.19, y:-0.75},  /* down  枪口朝画面下方 */
-        {x:-0.12, y:-1.07},  /* up    枪口朝画面上方 */
-        {x:-0.33, y:-0.87},  /* left  枪口朝画面左侧 */
-        {x: 0.33, y:-0.87}   /* right 枪口朝画面右侧 */
-      ][row]||{x:0.33,y:-0.87};
-      return { x:fx+OFF.x*AGENT_SPR*s, y:fy+OFF.y*AGENT_SPR*s };
+      const tbl=muzzleTableOf(crewWeaponIdOf(G,a));
+      const ox=tbl.x[row]!=null?tbl.x[row]:0.33;
+      const oz=tbl.z[row]!=null?tbl.z[row]:0.87;
+      return { x:fx+ox*AGENT_SPR*s, y:fy-oz*AGENT_SPR*s };
     }
 
     /* 交火/任务/设施特效层（drawFx / paintFx*）已迁至 js/view/render-fx.js#SKRenderFx */
@@ -1477,9 +1488,38 @@
       }
       return out;
     })();
-    /* V4.7 收口：所有持枪武器（5 主武器 + 副武器）统一复用 CREW_RIFLE_4DIR 真实四向持枪帧；
-       预留按武器 ID 查表接口，后续 360° 独立精灵表就绪后只需往 CREW_WEAPON_4DIR 填映射。 */
-    const CREW_WEAPON_4DIR = {};
+    /* 15 席位 → 6 套底模映射（与 crew-rifle-01..15 实测哈希完全一致，杜绝冗余副本） */
+    const SEAT_TO_BASE = [0, 1, 2, 3, 4, 5, 6, 1, 3, 4, 1, 3, 5, 2, 4, 5];
+    function makeCrewWeapon4Dir(prefix){
+      if(typeof Image==='undefined')return {};
+      const out={};
+      for(let i=1;i<=15;i++){
+        (function(idx){
+          const base=SEAT_TO_BASE[idx]||1;
+          const pad=String(base).padStart(2,'0');
+          const key='crew_'+prefix+'_'+pad;
+          const src='assets/fx/crew-'+prefix+'-'+pad+'.webp';
+          let localIm=null;
+          Object.defineProperty(out, idx, {
+            enumerable: true,
+            get: function(){
+              if(global.SKAssets && global.SKAssets.IMG && global.SKAssets.IMG[key]) return global.SKAssets.IMG[key];
+              if(global.SKAssets && typeof global.SKAssets.loadOptional==='function') return global.SKAssets.loadOptional(key, src);
+              if(!localIm){ localIm=new Image(); localIm.src=src; }
+              return localIm;
+            }
+          });
+        })(i);
+      }
+      return out;
+    }
+    const CREW_WEAPON_4DIR = {
+      pistol: makeCrewWeapon4Dir('pistol'),
+      shotgun: makeCrewWeapon4Dir('shotgun'),
+      lmg: makeCrewWeapon4Dir('lmg'),
+      smg: makeCrewWeapon4Dir('smg')
+    };
+    CREW_WEAPON_4DIR.revolver = CREW_WEAPON_4DIR.pistol;
     /* 掩体与走廊墙的快速射线检测 + 烟雾/火圈可见多边形裁剪（与 @combat-physics 遮挡规则一致） */
     const _WALKABLE_COVER={rug:1,carpet:1,pond:1,floor:1,mat:1,grate:1};
     function _rayHitsAABB(x0,y0,x1,y1,rx,ry,rw,rh){
@@ -2363,7 +2403,7 @@
       }
       if(G.bullets&&G.bullets.length){
         for(const bl of G.bullets){
-          const bz=(bl.z!=null?bl.z:gunZFor(bl.ang))*VIEW.s;
+          const bz=(bl.z!=null?bl.z:gunZFor(bl.ang,bl.weaponId))*VIEW.s;
           const bx=SX(bl.x), by=SY(bl.y)-bz;
           /* 借鉴 Duckov Projectile.TrailRenderer：按真实飞行距离截断尾迹，杜绝出膛倒穿枪身 */
           const maxTailTile=bl.isRifle?3.4:(bl.isBurst?2.6:2.8);
@@ -2560,7 +2600,7 @@
           if(!_losBulletNow(me.x,me.y,px,py)){midT=Math.max(0.15,st-0.07);midBlocked=true;break;}
         }
         const ex=mwx+Math.cos(a0)*midT, ey=mwy+Math.sin(a0)*midT;
-        const gz=gunZFor(a0)*VIEW.s;
+        const gz=gunZFor(a0,crewWeaponIdOf(G,me))*VIEW.s;
         /* V4.7：虚线瞄准线起点直接取 drawWeapon 同源枪口世界坐标（含朝左 flipY 镜像），不再从身体中心/弹匣下方发出 */
         const _muzW=getWeaponMuzzleWorld(me,T,me._crewPose);
         const _aimSx=_muzW?_muzW.x:SX(mwx);

@@ -53,15 +53,74 @@
     return !!(global.SKSettings && global.SKSettings.get && global.SKSettings.get().controlMode === 'wasd');
   }
 
-  /* ---------------- 4 页图文指南弹窗 ---------------- */
+  /* ---------------- 4 页图文指南弹窗（支持按甲板切换上层/下层手册） ---------------- */
   var guidePage = 0;
-  function buildGuidePages() {
+  var guideDeck = 'map1';
+
+  function getActiveDeckId() {
+    var cur = (global.SKMaps && typeof global.SKMaps.current === 'function') ? global.SKMaps.current() : null;
+    if (cur && cur.id) return cur.id;
+    return (global.SKMapData && global.SKMapData.id) || 'map2';
+  }
+
+  function buildDeck2GuidePages() {
+    return [
+      {
+        tag: '热点争夺',
+        title: '下层战区 · 热点轮换与站点得分',
+        badge: '5v5 / 6v6 / 7v7 · 150 分制胜 · 8 分钟保底',
+        note: '建制军与反叛军对称纯枪战，无搜尸交互，优先围绕当前激活热点建立交叉火力。',
+        points: [
+          '开局从下层战区舱室抽取 4 个热点排成固定路线轮换，同一时刻仅 1 个热点激活。',
+          '区域内仅剩己方存活队员时每秒 +1 队伍分，双方同在则停分争夺；先到 150 分或超时分高者胜。',
+          '全员 100 HP 连续血量，连续 5 秒未受伤开始呼吸回血；走过子弹包自动补弹。',
+        ],
+      },
+      {
+        tag: '爆破攻防',
+        title: '单命回合制 · 买枪准备与 C4 拆装',
+        badge: 'BO7 先胜 4 局 · A/B 双包点 · 半场换边',
+        note: '每回合 6 秒准备期可在战备栏快速配装，阵亡需等下一回合复活，切忌单走送首杀。',
+        points: [
+          '反叛军携带 C4 突击 A 点（生态舱）或 B 点（监控室），贴近包点按 [E] 读条 3.5 秒安放并守满 35 秒引爆。',
+          '建制军阻止下包、全歼进攻方或在引爆前按 [E] 读条 4.5 秒拆除 C4 即可赢下回合。',
+          '第 4 回合结束后双方半场换边，合理利用掩体与烟雾弹封锁枪线。',
+        ],
+      },
+      {
+        tag: '护送与生化',
+        title: '护送 VIP 环线与生化感染防线',
+        badge: '4v11 护送博士 · 生化 10s 爆发母体',
+        note: '下层战区同步开放护送 VIP、人类守卫核心与前线生化感染模式，节奏更紧凑。',
+        points: [
+          '护送 VIP：护卫留在 3000 HP 博士 4.5 米光环内持续推进并得分；伏击手善用手雷打穿 200 治疗盾并避开博士 ADS 拦截窗口。',
+          '生化模式：开局 10 秒爆发 3 只僵尸，人类按 [Z/X/C/V] 在积分商城强化战力，剩 ≤2 人变身人类英雄。',
+          '人类守卫核心：抵御无限复活波次内鬼围攻，击倒敌人拾取物资进化回血。',
+        ],
+      },
+      {
+        tag: '枪械与投掷',
+        title: '开镜 ADS、距离衰减与三栏投掷物',
+        badge: '[1/2] 主副武器 · 右键开镜 · [3/4/5/G] 投掷',
+        note: '在「战备演习仓 · 实弹靶场」可随时测试每把枪的伤害衰减与移动散布，推荐开局前校准。',
+        points: [
+          '按住右键开启 ADS 瞄准镜：显著收束散布并解锁 2× 精准爆头倍率，中远距离对枪必备。',
+          '按 [3/4/5] 切换手雷、燃烧瓶或烟雾弹，或直接按 [G] 快捷蓄力抛投；长按可拉远投掷距离。',
+          '按 [R] 主动换弹，贴近掩体利用低掩体减伤机制对枪，避免在开阔通道空枪换弹。',
+        ],
+      },
+    ];
+  }
+
+  function buildGuidePages(deckId) {
+    if (deckId === 'map2') return buildDeck2GuidePages();
     var N = nums();
     return [
       {
         tag: '基础节奏',
         title: '昼夜循环、双模式与操控键位',
         badge: N.night + 's 夜晚 ⇄ 会议 · ' + N.win + ' 分返航',
+        note: '上层舰岛经典局（3 明鬼）与盲鬼局（4 盲鬼）通用规则，局内可随时按 ESC 查看设置。',
         points: [
           '每夜 ' + N.night + ' 秒实时行动（做任务、潜行、破坏与救援）；夜尽进入白天会议讨论投票。',
           '人类修满 ' + N.win + ' 分或清出全部内鬼即胜利；人类全灭则内鬼获胜。每人全局限 2 次主动报告。',
@@ -72,6 +131,7 @@
         tag: '信息与射击',
         title: '视野、声纹、弹道与倒地致盲',
         badge: '亮舱全视 · 30米/s 飞弹 · 强辅助瞄准',
+        note: '暗舱听声辨位、亮舱记清路线，搜尸前先确认周围有无埋伏。',
         points: [
           '玩家与 AI 视野完全同源：亮舱整间可见，暗舱靠 7 米 60° 手电锥 + 近身圆；视野外声纹环提示方位。',
           '枪械为 30 米/秒实体飞行弹（射程 8 米、墙门遮挡），带强辅助瞄准：准星 ±25°（贴脸 2.2 米内 ±70°）强力吸附，偏移过大不命中。',
@@ -82,6 +142,7 @@
         tag: '生存与幽灵',
         title: '自救、' + N.stun + 's 瘫痪与幽灵续战',
         badge: '自救 ' + N.selfRev + 's · 瘫痪 ' + N.stun + 's · 幽灵不退场',
+        note: '淘汰不等于挂机：人类幽灵继续做任务依然可以帮队伍攒满返航分翻盘。',
         points: [
           '持医疗包可按 [F] 施救队友（' + N.revive + 's）或濒死自救（' + N.selfRev + 's）；救起后均带 ' + N.stun + 's 瘫痪，且自救时医疗包被偷会立刻打断。',
           '人类幽灵：被淘汰后可穿墙继续按 [E] 做任务、修故障，帮队友攒满 ' + N.win + ' 分仍可翻盘。',
@@ -89,13 +150,14 @@
         ],
       },
       {
-        tag: '对抗与娱乐',
-        title: '内鬼能力、治安与双娱乐模式',
-        badge: N.knifeCD + 's 回刀 · ' + N.pipeCD + 's 管道 · 人类守卫核心 / 生化',
+        tag: '对抗与治安',
+        title: '内鬼能力、保安巡逻与故障抢修',
+        badge: N.knifeCD + 's 回刀 · ' + N.pipeCD + 's 管道 · 故障 ' + N.fault + 's 扣分',
+        note: '内鬼需避开保安机器人正面扇形视野，人类收到断电警报后应结伴前往配电室合闸。',
         points: [
-          '经典/盲鬼：内鬼每 ' + N.knifeCD + 's 回 1 刀，钻道冷却 ' + N.pipeCD + 's；破坏使舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分）。保安扇形区内行凶会被拘留 30s。',
-          '人类守卫核心（60/90/120s）：明牌 3v12 无限复活，含医疗包救人、独存加速、飞刀蓄力、物资箱与进化（内鬼一档血量上限 +1）。',
-          '生化模式（90/120/150s）：3 僵尸开局感染传染，人类 3/6/9 档进化；剩 2 人触发终极人类（[Q] 3 米横扫 / 长按 [空格] 0.5s 8 发扫射）。',
+          '经典/盲鬼：内鬼每 ' + N.knifeCD + 's 回 1 刀，钻道冷却 ' + N.pipeCD + 's；破坏使舱室断电 ' + N.fault + 's（超时 -' + N.pen + ' 分）。',
+          '保安机器人扇形区内行凶会被立刻拘留 30 秒；内鬼可绕后出刀拆解或停摆医疗无人机。',
+          '上层生化模式（90/120/150s）：3 僵尸开局感染传染，人类靠积分商城强化，剩 ≤2 人触发人类英雄。',
         ],
       },
     ];
@@ -103,57 +165,110 @@
 
   /* 样式已外置至 css/screens/tutorial.css（由 index.html 统一加载），此处不再注入样式表 */
   function ensureTutStyle() {}
+  function returnToTutHub() {
+    var hub = document.getElementById('lobby-pop-tut');
+    if (hub) {
+      hub.hidden = false;
+      syncDeck();
+    }
+  }
   function ensureGuideModal() {
     ensureTutStyle();
     var el = document.getElementById('tut-guide-modal');
     if (el) return el;
     el = document.createElement('div');
     el.id = 'tut-guide-modal';
-    el.className = 'hide';
+    el.className = 'fs-overlay hide';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', '四页图文速查');
     el.innerHTML =
-      '<div class="tg-card">' +
-      '  <div class="tg-head"><h3>新返航录 · 4 页图文指南</h3><div class="tg-tabs" id="tg-tabs"></div></div>' +
-      '  <div class="tg-body" id="tg-body"></div>' +
-      '  <div class="tg-foot">' +
-      '    <div><button type="button" class="tg-btn" id="tg-prev">上一页</button> ' +
-      '         <button type="button" class="tg-btn pri" id="tg-next">下一页</button></div>' +
-      '    <span id="tg-page" class="tg-page">1 / 4</span>' +
-      '    <div><button type="button" class="tg-btn" id="tg-train">去训练关试玩</button> ' +
-      '         <button type="button" class="tg-btn" id="tg-close">关闭</button></div>' +
-      '  </div>' +
+      '<div class="tg-shell">' +
+      '  <header class="fs-header">' +
+      '    <div class="fs-head-left">' +
+      '      <strong class="fs-title" id="tg-head-title">四页图文速查</strong>' +
+      '      <span class="fs-sub" id="tg-head-sub">FIELD MANUAL · 4-PAGE QUICK GUIDE</span>' +
+      '    </div>' +
+      '    <div class="fs-head-right">' +
+      '      <button type="button" class="fs-esc-btn" id="tg-close-top">[ESC] 关闭</button>' +
+      '    </div>' +
+      '  </header>' +
+      '  <main class="fs-main tg-main-center">' +
+      '    <div class="tg-guide-wrap">' +
+      '      <div class="tg-tabs" id="tg-tabs"></div>' +
+      '      <div class="tg-body" id="tg-body"></div>' +
+      '    </div>' +
+      '  </main>' +
+      '  <footer class="fs-footer">' +
+      '    <div class="fs-foot-left">' +
+      '      <button type="button" class="fs-btn" id="tg-prev">上一页</button>' +
+      '      <span id="tg-page" class="tg-page">1 / 4</span>' +
+      '      <button type="button" class="fs-btn fs-btn-primary" id="tg-next">下一页</button>' +
+      '    </div>' +
+      '    <div class="fs-foot-right">' +
+      '      <button type="button" class="fs-btn" id="tg-train">去训练关试玩</button>' +
+      '      <button type="button" class="fs-btn" id="tg-back">返回上一级</button>' +
+      '      <button type="button" class="fs-btn" id="tg-close">[ESC] 关闭</button>' +
+      '    </div>' +
+      '  </footer>' +
       '</div>';
     document.body.appendChild(el);
-    el.addEventListener('click', function (e) { if (e.target === el) closeGuide(); });
     el.querySelector('#tg-close').onclick = closeGuide;
+    el.querySelector('#tg-close-top').onclick = closeGuide;
+    el.querySelector('#tg-back').onclick = function () {
+      closeGuide();
+      returnToTutHub();
+    };
     el.querySelector('#tg-prev').onclick = function () { guidePage = (guidePage + 3) % 4; renderGuide(); };
     el.querySelector('#tg-next').onclick = function () { guidePage = (guidePage + 1) % 4; renderGuide(); };
     el.querySelector('#tg-train').onclick = function () {
       closeGuide();
-      startTraining();
+      var hub = document.getElementById('lobby-pop-tut');
+      if (hub) hub.hidden = true;
+      if (guideDeck === 'map2' && global.SKArmory && typeof global.SKArmory.open === 'function') {
+        global.SKArmory.open();
+        if (typeof global.SKArmory.setTab === 'function') global.SKArmory.setTab('range');
+      } else {
+        startTraining();
+      }
     };
     return el;
   }
 
   function renderGuide() {
-    var pages = buildGuidePages();
+    var pages = buildGuidePages(guideDeck);
     var p = pages[guidePage];
     var modal = ensureGuideModal();
+    var hTitle = modal.querySelector('#tg-head-title');
+    var hSub = modal.querySelector('#tg-head-sub');
+    var trainBtn = modal.querySelector('#tg-train');
+    if (hTitle) hTitle.textContent = guideDeck === 'map2' ? '下层战区 · 四页图文速查' : '上层舰岛 · 四页图文速查';
+    if (hSub) hSub.textContent = guideDeck === 'map2' ? 'DECK 02 FIELD MANUAL · 下层模式规则速览' : 'DECK 01 FIELD MANUAL · 推理机制速览';
+    if (trainBtn) trainBtn.textContent = guideDeck === 'map2' ? '去实弹靶场试枪' : '去训练关试玩';
     var tabs = modal.querySelector('#tg-tabs');
     tabs.innerHTML = pages.map(function (it, idx) {
       return '<button type="button" class="tg-tab' + (idx === guidePage ? ' on' : '') + '" data-gp="' + idx + '">' +
-        (idx + 1) + '. ' + it.tag + '</button>';
+        '0' + (idx + 1) + ' · ' + it.tag + '</button>';
     }).join('');
     tabs.querySelectorAll('[data-gp]').forEach(function (b) {
       b.onclick = function () { guidePage = +b.getAttribute('data-gp'); renderGuide(); };
     });
     modal.querySelector('#tg-body').innerHTML =
-      '<div><span class="tg-tag">' + p.tag + '</span><h4 class="tg-title">' + p.title + '</h4>' +
-      '<ul class="tg-list">' + p.points.map(function (pt) { return '<li>' + pt + '</li>'; }).join('') + '</ul></div>' +
-      '<div class="tg-badgebox"><small>核心记忆点</small><b>' + p.badge + '</b></div>';
+      '<div class="tg-reading-card">' +
+      '  <span class="tg-tag">' + p.tag + '</span>' +
+      '  <h4 class="tg-title">' + p.title + '</h4>' +
+      '  <ul class="tg-list">' + p.points.map(function (pt) { return '<li>' + pt + '</li>'; }).join('') + '</ul>' +
+      '</div>' +
+      '<aside class="tg-badgebox">' +
+      '  <small>KEY TAKEAWAY · 核心记忆点</small>' +
+      '  <b>' + p.badge + '</b>' +
+      '  <p class="tg-badge-note">' + (p.note || '') + '</p>' +
+      '</aside>';
     modal.querySelector('#tg-page').textContent = (guidePage + 1) + ' / ' + pages.length;
   }
 
-  function openGuide(idx) {
+  function openGuide(idx, deckOverride) {
+    guideDeck = deckOverride || getActiveDeckId();
     guidePage = Math.max(0, Math.min(3, idx | 0));
     renderGuide();
     ensureGuideModal().classList.remove('hide');
@@ -161,6 +276,9 @@
   function closeGuide() {
     var el = document.getElementById('tut-guide-modal');
     if (el) el.classList.add('hide');
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      try { document.activeElement.blur(); } catch (_) {}
+    }
   }
 
   function startTraining(track) {
@@ -551,15 +669,27 @@
       ghost: '恭喜完成<b class="tg-hi">幽灵态续战（人类幽灵 & 内鬼幽灵）</b>专项训练！',
       human: '恭喜完成<b class="tg-hi">人类右半圈训练</b>！已掌握领单补给、拖尸救援、开枪、躲避、修故障与会议投票。',
     };
+    m.className = 'fs-overlay';
     m.innerHTML =
-      '<div class="tg-card tg-center">' +
-      '  <div class="tg-head tg-head-center"><h3>教程结束 · 训练已完成</h3></div>' +
-      '  <p class="tg-p">' +
-      (summaryMap[track] || summaryMap.human) +
-      '  </p>' +
-      '  <div class="tg-foot tg-foot-center">' +
-      '    <button type="button" class="tg-btn pri" id="tdone-home">结束并返回主页</button>' +
-      '  </div>' +
+      '<div class="tg-shell">' +
+      '  <header class="fs-header">' +
+      '    <div class="fs-head-left">' +
+      '      <strong class="fs-title">训练已完成</strong>' +
+      '      <span class="fs-sub">TRAINING COMPLETE · 科目达标</span>' +
+      '    </div>' +
+      '  </header>' +
+      '  <main class="fs-main tg-main-center">' +
+      '    <div class="tg-modal-box tg-center">' +
+      '      <p class="tg-p">' + (summaryMap[track] || summaryMap.human) + '</p>' +
+      '      <div class="tg-act-row tg-center">' +
+      '        <button type="button" class="fs-btn fs-btn-primary" id="tdone-home">结束并返回主页</button>' +
+      '      </div>' +
+      '    </div>' +
+      '  </main>' +
+      '  <footer class="fs-footer">' +
+      '    <div class="fs-foot-left"><span class="fs-hint">可在新手教程中随时重练任意科目</span></div>' +
+      '    <div class="fs-foot-right"></div>' +
+      '  </footer>' +
       '</div>';
     m.querySelector('#tdone-home').onclick = function () {
       if (m.parentNode) m.parentNode.removeChild(m);
@@ -655,22 +785,35 @@
       m.id = 'tut-deduct-modal';
       document.body.appendChild(m);
     }
+    m.className = 'fs-overlay';
     m.innerHTML =
-      '<div class="tg-card">' +
-      '  <div class="tg-head"><h3>紧急会议 · 小剧情推演</h3><span class="tg-tag">按 R 报告触发</span></div>' +
-      '  <div class="tg-p tg-pad">' +
-      '    <p class="tg-p-lead"><b class="tg-hi">案发现场：</b>监控室通往中央会议室的走廊发现尸体。</p>' +
-      '    <ul class="tg-list">' +
-      '      <li><b>线索 1（你的目击）：</b>刚才一进监控室就发生故障，有黑影直接往走廊逃跑。</li>' +
-      '      <li><b>线索 2（食堂证言）：</b>1 号船员一直在食堂修机械，有完整不在场证明。</li>' +
-      '      <li><b>线索 3（监控回放）：</b>3 号目标曾在监控室与走廊交界徘徊且无任务记录。</li>' +
-      '    </ul>' +
-      '    <p class="tg-ask"><b>请结合线索投票放逐最可疑的目标：</b></p>' +
-      '  </div>' +
-      '  <div class="tg-foot tg-foot-end">' +
-      '    <button type="button" class="tg-btn" id="td-v1">投 1 号（食堂船员）</button>' +
-      '    <button type="button" class="tg-btn pri" id="td-v3">投 3 号（监控室逃窜者）</button>' +
-      '  </div>' +
+      '<div class="tg-shell">' +
+      '  <header class="fs-header">' +
+      '    <div class="fs-head-left">' +
+      '      <strong class="fs-title">紧急会议 · 小剧情推演</strong>' +
+      '      <span class="fs-sub">EMERGENCY MEETING · 按 R 报告触发</span>' +
+      '    </div>' +
+      '  </header>' +
+      '  <main class="fs-main tg-main-center">' +
+      '    <div class="tg-modal-box">' +
+      '      <span class="tg-tag">推演演练</span>' +
+      '      <p class="tg-p tg-p-lead"><b class="tg-hi">案发现场：</b>监控室通往中央会议室的走廊发现尸体。</p>' +
+      '      <ul class="tg-list">' +
+      '        <li><b>线索 1（你的目击）：</b>刚才一进监控室就发生故障，有黑影直接往走廊逃跑。</li>' +
+      '        <li><b>线索 2（食堂证言）：</b>1 号船员一直在食堂修机械，有完整不在场证明。</li>' +
+      '        <li><b>线索 3（监控回放）：</b>3 号目标曾在监控室与走廊交界徘徊且无任务记录。</li>' +
+      '      </ul>' +
+      '      <p class="tg-p tg-ask"><b>请结合线索投票放逐最可疑的目标：</b></p>' +
+      '      <div class="tg-act-row">' +
+      '        <button type="button" class="fs-btn" id="td-v1">投 1 号（食堂船员）</button>' +
+      '        <button type="button" class="fs-btn fs-btn-primary" id="td-v3">投 3 号（监控室逃窜者）</button>' +
+      '      </div>' +
+      '    </div>' +
+      '  </main>' +
+      '  <footer class="fs-footer">' +
+      '    <div class="fs-foot-left"><span class="fs-hint">结合线索选出最可疑目标完成本步训练</span></div>' +
+      '    <div class="fs-foot-right"></div>' +
+      '  </footer>' +
       '</div>';
     m.querySelector('#td-v1').onclick = function () {
       var p = m.querySelector('p:last-of-type');
@@ -688,55 +831,135 @@
     if (!m) {
       m = document.createElement('div');
       m.id = 'tut-sub-modal';
+      m.className = 'fs-overlay';
+      m.setAttribute('role', 'dialog');
+      m.setAttribute('aria-modal', 'true');
+      m.setAttribute('aria-label', '子教程栏目');
       document.body.appendChild(m);
-      m.addEventListener('click', function (e) { if (e.target === m) closeSubModal(); });
     }
     var items = [
-      { track: 'alien_medbot', tag: '内鬼专项', title: '刀掉医疗无人机', desc: '潜入医疗间击毁医疗无人机，瘫痪本夜远程自动救援。' },
-      { track: 'alien_secbot', tag: '内鬼专项', title: '保安机器人对抗（3 关）', desc: '不被逮捕下分别用刀、用枪击杀游荡船员，再绕后刀掉保安机器人。' },
-      { track: 'self_revive', tag: '人类专项', title: '倒地自救与 6s 完全瘫痪', desc: '领医疗包被击伤后抢在人机拖走前按 [F] 自救，并体验 6 秒完全瘫痪。' },
-      { track: 'ghost', tag: '通用专项', title: '幽灵态续战', desc: '体验人类幽灵穿墙修任务与内鬼幽灵全局 1 次幽灵破坏。' },
+      { num: '01', track: 'alien_medbot', tag: '内鬼专项', title: '刀掉医疗无人机', desc: '潜入医疗间击毁医疗无人机，瘫痪本夜远程自动救援，阻断人类伤员自愈通道。' },
+      { num: '02', track: 'alien_secbot', tag: '内鬼专项', title: '保安机器人对抗（3 关）', desc: '避开正面扇形视野分别用刀、用枪击杀游荡船员，再绕后拆解保安机器人。' },
+      { num: '03', track: 'self_revive', tag: '人类专项', title: '倒地自救与 6s 完全瘫痪', desc: '领取医疗包被击倒后抢在人机拖走前按 [F] 完成自救，并体验 6 秒起身瘫痪期。' },
+      { num: '04', track: 'ghost', tag: '通用专项', title: '幽灵态续战', desc: '分别体验人类幽灵穿墙修任务攒分翻盘，以及内鬼幽灵全局 1 次「幽灵破坏」。' },
     ];
+    m.className = 'fs-overlay';
     m.innerHTML =
-      '<div class="tg-card">' +
-      '  <div class="tg-head"><h3>子教程栏目</h3><button type="button" class="tg-btn" id="tsub-close">关闭</button></div>' +
-      '  <div class="tg-subgrid">' +
+      '<div class="tg-shell">' +
+      '  <header class="fs-header">' +
+      '    <div class="fs-head-left">' +
+      '      <strong class="fs-title">专项子教程</strong>' +
+      '      <span class="fs-sub">DECK 01 SPECIALIST DRILLS · 上层舰岛 4 项专项训练</span>' +
+      '    </div>' +
+      '    <div class="fs-head-right">' +
+      '      <button type="button" class="fs-esc-btn" id="tsub-close-top">[ESC] 关闭</button>' +
+      '    </div>' +
+      '  </header>' +
+      '  <main class="fs-main tg-main-center">' +
+      '    <div class="tg-sub-wrap">' +
+      '      <div class="tg-subgrid">' +
       items.map(function (it) {
-        return '<button type="button" class="tg-btn tg-subb" data-sub="' + it.track + '">' +
-          '<span class="tg-tag tg-tag-start">' + it.tag + '</span>' +
-          '<b class="tg-subb-t">' + it.title + '</b>' +
-          '<span class="tg-subb-d">' + it.desc + '</span>' +
-          '</button>';
+        return '<article class="tg-subcard">' +
+          '  <div class="tg-subcard-top">' +
+          '    <div class="tg-subcard-meta"><span class="tg-tag">' + it.tag + '</span><span class="tg-subcard-num">' + it.num + '</span></div>' +
+          '    <h4 class="tg-subb-t">' + it.title + '</h4>' +
+          '    <p class="tg-subb-d">' + it.desc + '</p>' +
+          '  </div>' +
+          '  <button type="button" class="tg-subcard-cta" data-sub="' + it.track + '">开始专项训练</button>' +
+          '</article>';
       }).join('') +
-      '  </div>' +
+      '      </div>' +
+      '    </div>' +
+      '  </main>' +
+      '  <footer class="fs-footer">' +
+      '    <div class="fs-foot-left"><span class="fs-hint">上层舰岛专项科目 · 每项约 30–60 秒独立实战演练</span></div>' +
+      '    <div class="fs-foot-right">' +
+      '      <button type="button" class="fs-btn" id="tsub-back">返回上一级</button>' +
+      '      <button type="button" class="fs-btn" id="tsub-close">[ESC] 关闭</button>' +
+      '    </div>' +
+      '  </footer>' +
       '</div>';
     m.classList.remove('hide');
     m.style.display = 'flex';
     m.querySelector('#tsub-close').onclick = closeSubModal;
+    m.querySelector('#tsub-close-top').onclick = closeSubModal;
+    m.querySelector('#tsub-back').onclick = function () {
+      closeSubModal();
+      returnToTutHub();
+    };
     m.querySelectorAll('[data-sub]').forEach(function (b) {
       b.onclick = function () {
         var tr = b.getAttribute('data-sub');
         closeSubModal();
+        var hub = document.getElementById('lobby-pop-tut');
+        if (hub) hub.hidden = true;
         startTraining(tr);
       };
     });
   }
   function closeSubModal() {
     var m = document.getElementById('tut-sub-modal');
-    if (m) m.style.display = 'none';
+    if (m) {
+      m.classList.add('hide');
+      m.style.display = 'none';
+    }
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      try { document.activeElement.blur(); } catch (_) {}
+    }
+  }
+
+  function syncDeck() {
+    var deckId = getActiveDeckId();
+    var isDeck2 = deckId === 'map2';
+    var grid = document.getElementById('tut-hub-grid');
+    if (grid) {
+      grid.classList.toggle('is-deck2', isDeck2);
+      var cards = grid.querySelectorAll('[data-tut-deck]');
+      for (var i = 0; i < cards.length; i++) {
+        var want = cards[i].getAttribute('data-tut-deck');
+        cards[i].hidden = (want !== deckId);
+      }
+    }
+    var sub = document.getElementById('tut-hub-sub');
+    if (sub) {
+      sub.textContent = isDeck2
+        ? 'DECK 02 · 下层战区演习中心（实弹靶场与模式速查）'
+        : 'DECK 01 · 上层舰岛训练中心（社会推理与专项科目）';
+    }
+    var autoWrap = document.getElementById('tut-auto-guide-wrap');
+    if (autoWrap) autoWrap.hidden = isDeck2;
   }
 
   function bindHome() {
     var cfg = loadCfg();
     var chk = document.getElementById('home-auto-guide');
+    var seg = document.getElementById('tut-auto-guide-seg');
+    function syncAutoGuideSeg(on) {
+      if (!seg) return;
+      seg.querySelectorAll('button[data-val]').forEach(function (b) {
+        var sel = (b.getAttribute('data-val') === '1') === !!on;
+        b.classList.toggle('sel', sel);
+        b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      });
+    }
     if (chk) {
       chk.checked = cfg.auto;
+      syncAutoGuideSeg(cfg.auto);
       chk.onchange = function () {
         var c = loadCfg();
         c.auto = !!chk.checked;
         if (c.auto) { c.doneHuman = false; c.doneAlien = false; }
         saveCfg(c);
+        syncAutoGuideSeg(c.auto);
       };
+    }
+    if (seg) {
+      seg.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('button[data-val]') : null;
+        if (!b || !chk) return;
+        chk.checked = b.getAttribute('data-val') === '1';
+        if (typeof chk.onchange === 'function') chk.onchange();
+      });
     }
     var btnHuman = document.getElementById('btn-tut-human') || document.getElementById('btn-tut-train');
     if (btnHuman) btnHuman.onclick = function () { startTraining('human'); };
@@ -745,7 +968,38 @@
     var btnSub = document.getElementById('btn-tut-sub');
     if (btnSub) btnSub.onclick = openSubModal;
     var btnGuide = document.getElementById('btn-tut-guide');
-    if (btnGuide) btnGuide.onclick = function () { openGuide(0); };
+    if (btnGuide) btnGuide.onclick = function () { openGuide(0, 'map1'); };
+    var btnRange = document.getElementById('btn-tut-range');
+    if (btnRange) {
+      btnRange.onclick = function () {
+        var hub = document.getElementById('lobby-pop-tut');
+        if (hub) hub.hidden = true;
+        if (global.SKArmory && typeof global.SKArmory.open === 'function') {
+          global.SKArmory.open();
+          if (typeof global.SKArmory.setTab === 'function') global.SKArmory.setTab('range');
+        }
+      };
+    }
+    var btnGuideM2 = document.getElementById('btn-tut-guide-m2');
+    if (btnGuideM2) btnGuideM2.onclick = function () { openGuide(0, 'map2'); };
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      var subM = document.getElementById('tut-sub-modal');
+      if (subM && !subM.classList.contains('hide') && subM.style.display !== 'none') {
+        closeSubModal();
+        ev.stopPropagation();
+        return;
+      }
+      var guideM = document.getElementById('tut-guide-modal');
+      if (guideM && !guideM.classList.contains('hide')) {
+        closeGuide();
+        ev.stopPropagation();
+      }
+    }, true);
+
+    global.addEventListener('sk:mapchange', syncDeck);
+    syncDeck();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindHome);
@@ -754,6 +1008,9 @@
   global.SKTutorial = {
     openGuide: openGuide,
     closeGuide: closeGuide,
+    openSubModal: openSubModal,
+    closeSubModal: closeSubModal,
+    syncDeck: syncDeck,
     startTraining: startTraining,
     onReportBody: onReportBody,
     onGameStart: onGameStart,

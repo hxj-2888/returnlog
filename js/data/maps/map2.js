@@ -721,16 +721,15 @@
     /* 9. airlock（重型升降梯与气闸舱 · Batch 3 精细对齐：升降平台 + 3 吊臂底座/悬臂 + 4 控制箱 + 2 斜货箱 + 双警示灯柱） */
     { room: 'airlock', x: 16.4, y: 56.6, w: 8.6, h: 8.6, kind: 'airlock_vent', label: 'DECK 01↔02 重型升降梯平台', tier: 'knee', walkable: true },
     { room: 'airlock', x: 10.6, y: 52.9, w: 3.1, h: 2.9, kind: 'airlock_manifold', label: '西北吊臂底座', tier: 'high' },
-    { room: 'airlock', x: 13.7, y: 53.7, w: 3.9, h: 1.0, kind: 'airlock_console',  label: '西北吊臂悬臂', tier: 'low' },
+    /* 3 条吊臂悬臂（西北 / 东北 / 东南）已从掩体层移除：仅保留 high 底座，
+       悬臂真实像素改由 drawDeck2Foreground 的前景抠图层叠在角色头顶（不再有隐形空气墙）。 */
     { room: 'airlock', x: 14.1, y: 51.9, w: 2.0, h: 1.1, kind: 'airlock_console',  label: '北壁西控制箱', tier: 'low' },
     { room: 'airlock', x: 23.8, y: 52.0, w: 3.5, h: 1.7, kind: 'airlock_console',  label: '北壁东配电箱', tier: 'low' },
     polyCover('airlock', 'airlock_manifold', '东北吊臂底座', 'high',
       [[28.7, 52.4], [30.1, 52.4], [30.7, 53.0], [30.7, 54.4], [30.1, 54.9], [28.7, 54.9], [28.2, 54.4], [28.2, 53.0]]),
-    rotRectCover('airlock', 'airlock_console', '东北吊臂悬臂', 'low', 27.6, 54.8, 3.6, 1.0, -42),
     { room: 'airlock', x: 29.7, y: 55.6, w: 1.5, h: 1.6, kind: 'airlock_console',  label: '东壁北警示箱', tier: 'low' },
     { room: 'airlock', x: 29.6, y: 64.2, w: 1.6, h: 3.2, kind: 'airlock_console',  label: '东壁南控制柜组', tier: 'low' },
     { room: 'airlock', x: 27.8, y: 68.4, w: 2.5, h: 2.6, kind: 'airlock_manifold', label: '东南吊臂底座', tier: 'high' },
-    rotRectCover('airlock', 'airlock_console', '东南吊臂悬臂', 'low', 27.9, 67.1, 4.6, 1.0, 58),
     rotRectCover('airlock', 'airlock_console', '西南重货箱①', 'low', 12.4, 67.7, 2.4, 2.2, 45),
     rotRectCover('airlock', 'airlock_console', '西南重货箱②', 'low', 14.3, 69.5, 2.4, 2.2, 45),
     { room: 'airlock', x: 16.7, y: 70.1, w: 0.7, h: 1.1, kind: 'bridge_chair',     label: '南闸西警示灯柱', tier: 'knee' },
@@ -806,7 +805,7 @@
       '西壁北沙发', '西壁南沙发', '西北茶几', '东北斜茶几', '东南斜茶几',
       /* transit 7 */
       '中央配餐吧台', '东北 L 型厨台', '东南 L 型厨台', '北排长餐桌', '南排长餐桌', '西北 L 型卡座', '西南 L 型卡座',
-      /* airlock 6（吊臂悬臂保留 low，不切碎主通道） */
+      /* airlock 6（控制箱/西南货箱保留 low；3 条吊臂悬臂已撤出碰撞层，改走 drawDeck2Foreground 前景抠图遮挡） */
       '北壁西控制箱', '北壁东配电箱', '东壁北警示箱', '东壁南控制柜组', '西南重货箱①', '西南重货箱②',
       /* med 9 */
       '北壁诊疗化验台', '北壁斜置仪器柜', '西壁北医疗推车', '中央青白手术台', '手术台北监护仪',
@@ -1151,6 +1150,85 @@
     ctx.drawImage(_craneFgCache.cut, dx, dy, dw, dh);
   }
 
+  /* 气闸舱 3 条吊臂悬臂前景遮挡（真实底图像素抠图，非手绘）：
+     碰撞层已移除 3 条悬臂掩体（仅保留西北 / 东北 / 东南三个 high 底座），角色可从悬臂与吊钩下穿过；
+     此处把底图上悬臂的真实像素按旧碰撞的旋转多边形顶点裁出，叠在角色头顶并补低透明落影。
+     蒙版顶点与已撤除的碰撞多边形一一对应（西北轴对齐矩形 + 东北 -42° + 东南 58°）。 */
+  var _airlockArmFgCache = { img: null, cut: null, sil: null };
+  var AIRLOCK_ARM_SRC = { x0: 13.50, y0: 53.05, x1: 29.70, y1: 69.45 };
+  function _rotRectPoly(cx, cy, w, h, deg) {
+    var rad = deg * Math.PI / 180;
+    var cs = Math.cos(rad), sn = Math.sin(rad);
+    var hw = w * 0.5, hh = h * 0.5;
+    var cr = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+    var pts = [];
+    for (var i = 0; i < 4; i++) {
+      pts.push([r2(cx + cr[i][0] * cs - cr[i][1] * sn), r2(cy + cr[i][0] * sn + cr[i][1] * cs)]);
+    }
+    return pts;
+  }
+  var AIRLOCK_ARM_POLYS = [
+    [[13.70, 53.70], [17.60, 53.70], [17.60, 54.70], [13.70, 54.70]], /* 西北吊臂悬臂（轴对齐） */
+    _rotRectPoly(27.6, 54.8, 3.6, 1.0, -42),                          /* 东北吊臂悬臂（-42° 斜臂） */
+    _rotRectPoly(27.9, 67.1, 4.6, 1.0, 58)                            /* 东南吊臂悬臂（58° 斜臂） */
+  ];
+  function _buildAirlockArmFg(img, M) {
+    if (!img || !(img.naturalWidth || img.width)) return null;
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    var sx = iw / M.bounds.w, sy = ih / M.bounds.h;
+    var srcX = Math.round(AIRLOCK_ARM_SRC.x0 * sx), srcY = Math.round(AIRLOCK_ARM_SRC.y0 * sy);
+    var srcW = Math.max(1, Math.round((AIRLOCK_ARM_SRC.x1 - AIRLOCK_ARM_SRC.x0) * sx));
+    var srcH = Math.max(1, Math.round((AIRLOCK_ARM_SRC.y1 - AIRLOCK_ARM_SRC.y0) * sy));
+    function makeCanvas(mode) {
+      var c = document.createElement('canvas');
+      c.width = srcW; c.height = srcH;
+      var g = c.getContext('2d');
+      if (mode === 'cut') {
+        g.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, srcW, srcH);
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = SKPal.n000;
+      } else {
+        g.fillStyle = 'rgba(0,0,0,1)';
+      }
+      /* destination-in 必须合并为单次 path fill：三条悬臂顶点 moveTo/lineTo 一次填充，
+         逐条 fill 会把前面已保留的区域擦掉（与仓库天车同一写法） */
+      g.beginPath();
+      for (var i = 0; i < AIRLOCK_ARM_POLYS.length; i++) {
+        var pts = AIRLOCK_ARM_POLYS[i];
+        for (var j = 0; j < pts.length; j++) {
+          var px = (pts[j][0] - AIRLOCK_ARM_SRC.x0) * sx, py = (pts[j][1] - AIRLOCK_ARM_SRC.y0) * sy;
+          if (j === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath();
+      }
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+      return c;
+    }
+    return { cut: makeCanvas('cut'), sil: makeCanvas('sil') };
+  }
+  function _drawAirlockArmsFg(ctx, M, SX, SY, s, isBlackout, padCull) {
+    var img = _craneBaseImg(isBlackout);
+    if (!img) return;
+    if (_airlockArmFgCache.img !== img || !_airlockArmFgCache.cut || !_airlockArmFgCache.sil) {
+      var built = _buildAirlockArmFg(img, M);
+      if (!built) return;
+      _airlockArmFgCache.img = img; _airlockArmFgCache.cut = built.cut; _airlockArmFgCache.sil = built.sil;
+    }
+    var dx = SX(AIRLOCK_ARM_SRC.x0), dy = SY(AIRLOCK_ARM_SRC.y0);
+    var dw = (AIRLOCK_ARM_SRC.x1 - AIRLOCK_ARM_SRC.x0) * s, dh = (AIRLOCK_ARM_SRC.y1 - AIRLOCK_ARM_SRC.y0) * s;
+    var vw = (typeof global.innerWidth === 'number') ? global.innerWidth : 1280;
+    var vh = (typeof global.innerHeight === 'number') ? global.innerHeight : 720;
+    if (dx + dw < -padCull || dx > vw + padCull || dy + dh < -padCull || dy > vh + padCull) return;
+    /* 极柔和低透明落影：偏右下 (+0.20, +0.30) 格，与仓库天车同一口径 */
+    ctx.save();
+    ctx.globalAlpha = isBlackout ? 0.14 : 0.20;
+    ctx.drawImage(_airlockArmFgCache.sil, dx + 0.20 * s, dy + 0.30 * s, dw, dh);
+    ctx.restore();
+    /* 真实底图像素：按世界坐标叠在角色之上，形成从悬臂 / 吊钩下方穿过的头顶遮挡 */
+    ctx.drawImage(_airlockArmFgCache.cut, dx, dy, dw, dh);
+  }
+
   function drawDeck2Foreground(ctx, M, SX, SY, scale, isBlackout, camX, camY) {
     if (!ctx || !M || !SX || !SY) return;
     var s = scale || 24;
@@ -1161,6 +1239,9 @@
 
     /* ---- A. 真实纵向天车前景遮挡（底图像素抠图，非手绘） ---- */
     _drawRealCraneFg(ctx, M, SX, SY, s, isBlackout, 1.4 * s);
+
+    /* ---- A2. 气闸舱 3 条吊臂悬臂前景遮挡（底图像素抠图，叠在角色头顶） ---- */
+    _drawAirlockArmsFg(ctx, M, SX, SY, s, isBlackout, 1.4 * s);
 
     /* B. 代码绘制的 16 处门洞顶梁（lintel）已移除：该层本就是代码擅绘的假横梁，
        不属于底图美术资产；门洞保留为底图原有的敞开通口，不再叠加任何手绘杆件。 */

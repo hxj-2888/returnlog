@@ -3,6 +3,18 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · Map2 气闸舱吊臂前景遮挡 + 全屏界面实景美术底图接入] — 2027-01-02
+
+- **依据**：用户裁定 —— ① Map 2 气闸舱 3 条吊臂悬臂在 cover 数组里只是隐形碰撞框而非素材，按仓库龙门吊（`_drawRealCraneFg`）标准方案两步配齐：碰撞层移除 3 条悬臂掩体、前景层用真实底图像素抠图叠在角色头顶；② 选模式配置台与各全屏界面仍是纯黑底板，接入新的实景美术背景图（`assets/ui/bg-terminal.webp` / `bg-deck1-ops.webp` / `bg-deck2-tactical.webp`）。
+- **本批改动**：
+  1. **碰撞层（`js/data/maps/map2.js` airlock cover）**：移除「西北吊臂悬臂 / 东北吊臂悬臂 / 东南吊臂悬臂」3 条 low 掩体，仅保留「西北 / 东北 / 东南吊臂底座」3 个 high 碰撞体；角色可从悬臂与吊钩下正常穿过（`SKGeo.canStand` 于三条悬臂中心均为 true，三个底座均为 false）。
+  2. **前景遮挡层（`js/data/maps/map2.js#_drawAirlockArmsFg`）**：复用 `_drawRealCraneFg` 抠图管线（底图按世界坐标裁切 → `destination-in` 单次 path fill 合成蒙版 → 离屏缓存 cut/sil 双画布）；蒙版顶点直接取三条悬臂旧碰撞多边形（西北轴对齐矩形 + `_rotRectPoly(27.6,54.8,3.6,1.0,-42)` + `_rotRectPoly(27.9,67.1,4.6,1.0,58)`），一次 `g.fill()` 合并避免互相擦除；`drawDeck2Foreground` 中先叠 alpha 0.14（断电）/0.20（正常）、偏移 (+0.20,+0.30) 格的落影，再叠真实底图像素。无头冻结帧开/关对比：角色位于悬臂中心时下半身被悬臂遮挡、上半身露出，三条悬臂均无接缝/错位。
+  3. **选模式配置台底图失效修复（`css/lobby.css`）**：文件末尾 V4.2 重构段残留的 `#pick #lobby-pop-config .cfg-shell{--cfg-bg-img:none;background-image:旧钢纹…}` 覆盖了前段底图规则，导致底图被压回纯黑；删除该覆盖块（仅保留 `::before` 装饰条），`bg-deck2-tactical.webp`（deck2）/ `bg-deck1-ops.webp`（deck1）恢复显示。
+  4. **全屏界面统一接入 bg-terminal（`css/tokens.css` + 各样式表）**：`tokens.css` 增补 `--fs-l0-bg` 压暗罩层与底图路径说明；`overlays.css`（设置 / 本局名单 / 教程中心 / 反馈）、`tutorial.css`（教程二级全屏弹窗）、`templates.css`（`.ov`、`.card`、`#end .card`、`.mtg` 会议、`#cam .cam-panel`、`.wheel-card`）、`game.css`（`#replay .rp-card`）、`backpack.css`（`#sk-backpack`）、`armory.css`（`.ska` 战备演习仓）、`expedition.css`（`#exp-relic-modal`）、`lobby.css`（迷你图面板）全部改为「底色 + `--fs-l0-bg` 径向压暗 + `bg-terminal.webp` cover」两层叠底；相关大面板（背包舞台/顶底栏、战备仓顶栏/抽屉/配装条/靶场舞台、复盘左右栏、结算面板）改为半透明让底图透出，保持文字可读。
+  5. **资源串与清单**：`index.html` 改动样式与 `map2.js` 版本串 → `20270102m`；`assets/MANIFEST.json` 重建为 275 项（含 3 张新底图与新增武器贴图）。
+- **读数变化**（2027-01-02）：`node --check js/data/maps/map2.js` 通过；`npm run ui:lint` PASS 0 违规；`npm run plate:check` 0 错误；`node tests/ui-e2e-audit.cjs --skip-tasks` 58 通过 / 0 失败；无头截图逐页核对（配置台 deck2/deck1、教程中心、名单、设置、反馈、演习仓、暂停、会议、监控、轮盘、结算、尸检、背包、复盘、迷你图、三悬臂前景）零 pageerror，底图均正常加载；`node tools/asset-guard.cjs` 双向校验 0 未登记（发布包 52.85 MB 超 50 MB 上限为存量问题，另有 `tests/smoke-modes.cjs` 仍引用已删除的 `[data-role="spect"]` 选择器为存量失效）。
+- **下一批立项依据**：① 发布包体积需回到 ≤50 MB（大图压缩或裁剪 L3 备份/新增贴图）；② `tests/smoke-modes.cjs` 入口选择器同步到精简后的大厅；③ 若需更强底图存在感，可继续下调 `--fs-l0-bg` 压暗系数或按战区分发 deck1/deck2 底图。
+
 ## [返航录V4.9.1 · Map 2 热点缩圈调权 + 爆破模式改造 + C4/弹药包正统美术 + 大厅精简] — 2027-01-01
 
 - **依据**：用户指令——Map 2 热点争夺 contested ~78% 僵持与 AI 商店 79/20.5/0.5 严重偏科需平衡；爆破模式经济连败膨胀与建制军灰阶阵营色需整改；C4 与遗体弹药包改用正统美术资产（禁代码手画，掉落态留图）；大厅暂时精简交互；升版本并推送 GitHub。

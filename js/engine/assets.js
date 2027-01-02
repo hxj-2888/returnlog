@@ -150,6 +150,14 @@
       var pad = (i < 10 ? '0' : '') + i;
       m['crew_rifle_' + pad] = 'assets/fx/crew-rifle-' + pad + '.webp';
     }
+    var CREW_WEAPON_PREFIXES = ['pistol', 'shotgun', 'lmg', 'smg'];
+    for (var wi = 0; wi < CREW_WEAPON_PREFIXES.length; wi++) {
+      var wp = CREW_WEAPON_PREFIXES[wi];
+      for (var bi = 1; bi <= 6; bi++) {
+        var bpad = '0' + bi;
+        m['crew_' + wp + '_' + bpad] = 'assets/fx/crew-' + wp + '-' + bpad + '.webp';
+      }
+    }
     return m;
   })();
 
@@ -204,6 +212,12 @@
         push('cr_' + ci, 'crew/crew-' + cpad + '.webp', false);
         push('crew_rifle_' + cpad, 'assets/fx/crew-rifle-' + cpad + '.webp', true);
       }
+      ['pistol', 'shotgun', 'lmg', 'smg'].forEach(function (wp) {
+        for (var bi = 1; bi <= 6; bi++) {
+          var bpad = '0' + bi;
+          push('crew_' + wp + '_' + bpad, 'assets/fx/crew-' + wp + '-' + bpad + '.webp', true);
+        }
+      });
       push('fx_impact_steel', 'assets/fx/impact-steel-sheet.webp', false);
       push('fx_impact_glass', 'assets/fx/impact-glass-sheet.webp', false);
       push('fx_impact_wood', 'assets/fx/impact-wood-sheet.webp', false);

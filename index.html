@@ -5,18 +5,19 @@
 <link rel="preload" as="image" href="assets/ui/boot-poster.webp">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#151A20">
-<meta name="description" content="《新返航录》V4.7 双战区 2.5D 战术对抗：上层舰岛社会推理与生化 · 下层战区建制军对反叛军的热点争夺/爆破/核心守卫/护送，零依赖网页本体，支持横竖屏自由切换">
-<title>新返航录 · V4.7（2.5D）</title>
-<link rel="stylesheet" href="css/tokens.css?v=20270102g">
-<link rel="stylesheet" href="css/lobby.css?v=20270102g">
+<meta name="description" content="《新返航录》V4.9.1 双战区 2.5D 战术对抗：上层舰岛社会推理与生化 · 下层战区建制军对反叛军的热点争夺/爆破/核心守卫/护送，零依赖网页本体，支持横竖屏自由切换">
+<title>新返航录 · V4.9.1（2.5D）</title>
+<link rel="stylesheet" href="css/tokens.css?v=20270102m">
+<link rel="stylesheet" href="css/lobby.css?v=20270102m">
 <link rel="stylesheet" href="css/mobile.css?v=20270102g">
-<link rel="stylesheet" href="css/armory.css?v=20270102g">
-<link rel="stylesheet" href="css/screens/game.css?v=20270102g">
-<link rel="stylesheet" href="css/screens/templates.css?v=20270102g">
-<link rel="stylesheet" href="css/screens/tutorial.css?v=20270102g">
+<link rel="stylesheet" href="css/armory.css?v=20270102m">
+<link rel="stylesheet" href="css/screens/game.css?v=20270102m">
+<link rel="stylesheet" href="css/screens/overlays.css?v=20270102m">
+<link rel="stylesheet" href="css/screens/templates.css?v=20270102m">
+<link rel="stylesheet" href="css/screens/tutorial.css?v=20270102m">
 <link rel="stylesheet" href="css/screens/minigame.css?v=20270102g">
-<link rel="stylesheet" href="css/screens/expedition.css?v=20270102g">
-<link rel="stylesheet" href="css/screens/backpack.css?v=20270102g">
+<link rel="stylesheet" href="css/screens/expedition.css?v=20270102m">
+<link rel="stylesheet" href="css/screens/backpack.css?v=20270102m">
 </head>
 <body>
 <!-- 极简实景资源预加载条（Tier 1 核心资源就绪后自动淡出，直接落地「返航号」大厅） -->
@@ -119,29 +120,11 @@
           </div>
           <div class="dlg-body">
             <div class="dlg-head">
-              <span class="dlg-name" id="lobby-dlg-name">林默 · 舰桥大副</span>
+              <span class="dlg-name" id="lobby-dlg-name">伊泽 · 舰桥大副</span>
               <span class="dlg-step" id="lobby-dlg-step">1 / 3</span>
             </div>
             <p class="dlg-text" id="lobby-dlg-text"></p>
             <div class="dlg-acts" id="lobby-dlg-acts"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. 新手教程抽屉 -->
-      <div class="pop-frame" id="lobby-pop-tut" hidden>
-        <div class="pop-inner" id="home-tut-card">
-          <div class="pop-head">
-            <strong>新手教程 · 1 分钟上手</strong>
-            <button type="button" class="pop-close" data-close-drawer>收起 [ESC]</button>
-          </div>
-          <p class="tut-desc">先试 1 分钟交互训练关，或翻看 4 页图文速览，快速掌握视野声纹、申请单补给、自救与破坏。</p>
-          <div class="tut-acts">
-            <button type="button" class="tut-go" id="btn-tut-human">人类主线</button>
-            <button type="button" class="tut-sec" id="btn-tut-alien">内鬼主线</button>
-            <button type="button" class="tut-sec" id="btn-tut-sub">子教程</button>
-            <button type="button" class="tut-sec" id="btn-tut-guide">4 页图文指南</button>
-            <label class="tut-chk"><input type="checkbox" id="home-auto-guide" checked><span>首次开局轻引导</span></label>
           </div>
         </div>
       </div>
@@ -164,23 +147,6 @@
               <span><b>设计者 · 纯净</b><span>静态沙盒：穿墙直达 26 任务点与全部管道</span></span>
               <span class="where">静态沙盒</span>
             </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. 本局 15 人名单抽屉 -->
-      <div class="pop-frame" id="lobby-pop-roster" hidden>
-        <div class="pop-inner names" id="home-names">
-          <div class="pop-head">
-            <strong>本局名单 · <span id="home-names-count">15 人</span></strong>
-            <button type="button" class="pop-close" data-close-drawer>收起 [ESC]</button>
-          </div>
-          <div class="nrow"><label for="home-name-me">你的名字</label>
-            <input id="home-name-me" maxlength="6" autocomplete="off" spellcheck="false"></div>
-          <div class="ngrid" id="home-name-ai"></div>
-          <div class="nbtns">
-            <button type="button" id="home-names-random">随机名字</button>
-            <button type="button" id="home-names-reset">恢复默认</button>
           </div>
         </div>
       </div>
@@ -242,7 +208,7 @@
   </div>
 
   <!-- 全屏两栏战术指令台（#pick 直接子节点，脱离 .hud-bottom-center 避免 transform 包含块位移） -->
-  <div class="cfg-overlay" id="lobby-pop-config" role="dialog" aria-modal="true" aria-label="战术出征 · 双战区配置" hidden>
+  <div class="cfg-overlay" id="lobby-pop-config" data-deck="deck2" role="dialog" aria-modal="true" aria-label="战术出征 · 双战区配置" hidden>
     <div class="cfg-shell">
       <header class="cfg-header">
         <div class="cfg-head-left">
@@ -455,77 +421,425 @@
       </div>
     </div>
   </div>
+
+  <!-- 全屏训练中心：新手教程（统一三段式全屏工业终端，脱离 .hud-bottom-center） -->
+  <div class="fs-overlay" id="lobby-pop-tut" role="dialog" aria-modal="true" aria-label="新手教程 · 战术训练中心" hidden>
+    <div class="fs-shell" id="home-tut-card">
+      <header class="fs-header">
+        <div class="fs-head-left">
+          <strong class="fs-title">新手教程</strong>
+          <span class="fs-sub" id="tut-hub-sub">TRAINING HUB · 战术训练中心</span>
+        </div>
+        <div class="fs-head-right">
+          <button type="button" class="fs-esc-btn" data-close-drawer>[ESC] 关闭</button>
+        </div>
+      </header>
+      <main class="fs-main tut-hub-main">
+        <div class="tut-hub-wrap">
+          <div class="tut-hub-grid" id="tut-hub-grid">
+            <!-- Map 1 上层舰岛：推理主线 + 专项子教程 + 四页图文速查 -->
+            <article class="tut-card" data-tut-deck="map1">
+              <div class="tut-card-meta"><span class="tut-num">01</span><span class="tut-eta">~1 MIN · DECK 01</span></div>
+              <div class="tut-card-thumb"><img class="tut-crop-m1-human" src="assets/scene/v4/base-lit.webp" alt="上层舰岛人类主线训练场景" loading="lazy"></div>
+              <div class="tut-card-body">
+                <h3>人类主线</h3>
+                <p>领单补给、食堂维修、拖尸救援、军械库反击与会议投票，完整掌握上层人类节奏。</p>
+              </div>
+              <button type="button" class="tut-card-cta tut-card-cta-primary" id="btn-tut-human">进入人类主线</button>
+            </article>
+            <article class="tut-card" data-tut-deck="map1">
+              <div class="tut-card-meta"><span class="tut-num">02</span><span class="tut-eta">~1 MIN · DECK 01</span></div>
+              <div class="tut-card-thumb"><img class="tut-crop-m1-alien" src="assets/scene/v4/base-lit.webp" alt="上层舰岛内鬼主线训练场景" loading="lazy"></div>
+              <div class="tut-card-body">
+                <h3>内鬼主线</h3>
+                <p>落单猎杀、钻管脱身、舱室破坏、伪装维修与拉闸藏尸，演练上层潜伏博弈。</p>
+              </div>
+              <button type="button" class="tut-card-cta" id="btn-tut-alien">进入内鬼主线</button>
+            </article>
+            <article class="tut-card" data-tut-deck="map1">
+              <div class="tut-card-meta"><span class="tut-num">03</span><span class="tut-eta">4 项科目 · DECK 01</span></div>
+              <div class="tut-card-thumb"><img class="tut-crop-m1-sub" src="assets/scene/v4/base-lit.webp" alt="上层舰岛专项子教程场景" loading="lazy"></div>
+              <div class="tut-card-body">
+                <h3>专项子教程</h3>
+                <p>刀掉医疗无人机、保安机器人对抗、倒地自救与 6s 瘫痪、幽灵态续战，逐项专精。</p>
+              </div>
+              <button type="button" class="tut-card-cta" id="btn-tut-sub">打开专项训练</button>
+            </article>
+            <article class="tut-card" data-tut-deck="map1">
+              <div class="tut-card-meta"><span class="tut-num">04</span><span class="tut-eta">~30 SEC · DECK 01</span></div>
+              <div class="tut-card-thumb"><img class="tut-crop-m1-guide" src="assets/scene/v4/base-lit.webp" alt="上层舰岛四页图文速查手册" loading="lazy"></div>
+              <div class="tut-card-body">
+                <h3>四页图文速查</h3>
+                <p>零实战干扰的机制速览手册，快速核对昼夜节奏、手电视野、自救幽灵与内鬼规则。</p>
+              </div>
+              <button type="button" class="tut-card-cta" id="btn-tut-guide">翻阅图文速查</button>
+            </article>
+            <!-- Map 2 下层战区：实弹靶场 + 下层模式图文速查 -->
+            <article class="tut-card" data-tut-deck="map2" hidden>
+              <div class="tut-card-meta"><span class="tut-num">01</span><span class="tut-eta">FREE RANGE · DECK 02</span></div>
+              <div class="tut-card-thumb"><img class="tut-crop-m2-range" src="assets/scene/v4/map2-lit.webp" alt="下层战区战备演习仓实弹靶场" loading="lazy"></div>
+              <div class="tut-card-body">
+                <h3>战备演习仓 · 实弹靶场</h3>
+                <p>自由测试主副武器弹道、开镜衰减、移动散布与护甲 TTK，随时校准下层战区配装。</p>
+              </div>
+              <button type="button" class="tut-card-cta tut-card-cta-primary" id="btn-tut-range">进入实弹靶场</button>
+            </article>
+            <article class="tut-card" data-tut-deck="map2" hidden>
+              <div class="tut-card-meta"><span class="tut-num">02</span><span class="tut-eta">~30 SEC · DECK 02</span></div>
+              <div class="tut-card-thumb"><img class="tut-crop-m2-guide" src="assets/scene/v4/map2-lit.webp" alt="下层战区模式图文速查" loading="lazy"></div>
+              <div class="tut-card-body">
+                <h3>下层模式图文速查</h3>
+                <p>速览下层战区热点争夺、爆破攻防、护送 VIP 与生化感染核心规则、枪械开镜与投掷要点。</p>
+              </div>
+              <button type="button" class="tut-card-cta" id="btn-tut-guide-m2">翻阅下层速查</button>
+            </article>
+          </div>
+        </div>
+      </main>
+      <footer class="fs-footer">
+        <div class="fs-foot-left tut-foot-toggle" id="tut-auto-guide-wrap">
+          <span class="tut-foot-lbl">局外常驻引导</span>
+          <input type="checkbox" id="home-auto-guide" class="sr-only-ctrl" checked aria-hidden="true" tabindex="-1">
+          <div class="seg-toggle" id="tut-auto-guide-seg" role="group" aria-label="局外常驻引导">
+            <button type="button" data-val="0" aria-pressed="false">关</button>
+            <button type="button" data-val="1" class="sel" aria-pressed="true">开</button>
+          </div>
+        </div>
+        <div class="fs-foot-right">
+          <button type="button" class="fs-btn" data-close-drawer>[ESC] 关闭</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- 全屏花名册：本局名单（左玩家档案 28% + 右 14 AI 卡片网格 72%） -->
+  <div class="fs-overlay" id="lobby-pop-roster" role="dialog" aria-modal="true" aria-label="本局名单 · 船员花名册" hidden>
+    <div class="fs-shell names" id="home-names">
+      <header class="fs-header">
+        <div class="fs-head-left">
+          <strong class="fs-title">本局名单</strong>
+          <span class="fs-sub">CREW MANIFEST · <span id="home-names-count">1 玩家 + 14 AI</span></span>
+        </div>
+        <div class="fs-head-right">
+          <button type="button" class="fs-esc-btn" data-close-drawer>[ESC] 关闭</button>
+        </div>
+      </header>
+      <main class="fs-main roster-main">
+        <div class="roster-layout">
+          <aside class="roster-me-col" aria-label="你的席位档案">
+            <div class="roster-me-card">
+              <div class="roster-me-head">
+                <span class="roster-seat-code">SEAT 01</span>
+                <span class="roster-seat-role">指挥官 · 你</span>
+              </div>
+              <div class="roster-me-portrait">
+                <div class="roster-me-sprite roster-ava-sprite" role="img" aria-label="玩家席位头像" style="background-image:url('assets/scene/crew/crew-01.webp')"></div>
+              </div>
+              <div class="roster-me-field">
+                <label for="home-name-me">玩家代号（最多 6 字）</label>
+                <input id="home-name-me" maxlength="6" autocomplete="off" spellcheck="false" placeholder="输入代号">
+              </div>
+              <div class="roster-me-acts nbtns">
+                <button type="button" id="home-names-random">随机名字</button>
+                <button type="button" id="home-names-reset">恢复默认</button>
+              </div>
+            </div>
+            <div class="roster-summary-card">
+              <div class="roster-sum-title">当前编组摘要</div>
+              <div class="roster-sum-row"><span>所属战区</span><b id="roster-sum-zone">下层战区 · DECK 02</b></div>
+              <div class="roster-sum-row"><span>出击模式</span><b id="roster-sum-mode">热点争夺</b></div>
+              <div class="roster-sum-row"><span>总参战人数</span><b>1 玩家 + 14 AI</b></div>
+            </div>
+          </aside>
+          <section class="roster-ai-col" aria-label="14 名 AI 花名册">
+            <div class="roster-ai-head">
+              <span>AI 席位编组（02 – 15）</span>
+              <span class="roster-ai-tip">点击代号可直接编辑 · 点击右侧骰子单独随机</span>
+            </div>
+            <div class="ngrid roster-ai-grid" id="home-name-ai"></div>
+          </section>
+        </div>
+      </main>
+      <footer class="fs-footer">
+        <div class="fs-foot-left"><span class="fs-hint">所有代号实时保存至本机，留空将自动补全</span></div>
+        <div class="fs-foot-right">
+          <button type="button" class="fs-btn" data-close-drawer>[ESC] 关闭</button>
+        </div>
+      </footer>
+    </div>
+  </div>
 </div>
 
-<div id="settings" class="hide"><div class="sc">
-  <div class="set-head">
-    <h2>设置</h2><div class="ss">音量、显示与对局控制 · 自动保存在本机</div>
+<!-- 全屏系统设置（三栏架构：左分类导航 + 中选项区 + 右动态说明面板） -->
+<div id="settings" class="fs-overlay hide" role="dialog" aria-modal="true" aria-label="系统设置">
+  <div class="sc fs-shell">
+    <header class="set-head fs-header">
+      <div class="fs-head-left">
+        <h2 class="fs-title">系统设置</h2>
+        <span class="ss fs-sub">SYSTEM SETTINGS · 自动保存在本机</span>
+      </div>
+      <div class="fs-head-right">
+        <button type="button" class="fs-esc-btn" id="set-close-top">[ESC] 关闭</button>
+      </div>
+    </header>
+
+    <main class="set-body fs-main">
+      <div class="set-tri-layout">
+        <!-- 左栏：分类导航 -->
+        <nav class="set-nav" id="set-nav" aria-label="设置分类">
+          <button type="button" class="set-nav-btn sel" data-set-cat="audio"><span class="set-nav-idx">01</span><b>音频</b></button>
+          <button type="button" class="set-nav-btn" data-set-cat="display"><span class="set-nav-idx">02</span><b>画面与性能</b></button>
+          <button type="button" class="set-nav-btn" data-set-cat="control"><span class="set-nav-idx">03</span><b>操作控制</b></button>
+          <button type="button" class="set-nav-btn" data-set-cat="match"><span class="set-nav-idx">04</span><b>对局与 AI</b></button>
+        </nav>
+
+        <!-- 中栏：选项主区（左标签 40% | 右控件 60%，零原生 checkbox/select） -->
+        <section class="set-options" id="set-options" aria-label="设置项列表">
+          <div class="set-group" data-set-panel="audio">
+            <div class="set-group-title">01 音频控制</div>
+            <div class="sr" data-help-key="musicOn">
+              <span class="sr-lbl">音乐开关</span>
+              <div class="sr-ctrl">
+                <input id="set-music-on" type="checkbox" class="sr-only-ctrl" checked aria-hidden="true" tabindex="-1">
+                <div class="seg-toggle" data-bind-chk="set-music-on" role="group" aria-label="音乐开关">
+                  <button type="button" data-val="0">关</button>
+                  <button type="button" data-val="1" class="sel">开</button>
+                </div>
+                <b id="set-music-on-v" class="sr-only-ctrl">开</b>
+              </div>
+            </div>
+            <div class="sr" data-help-key="music">
+              <span class="sr-lbl">音乐音量</span>
+              <div class="sr-ctrl sr-ctrl-range">
+                <input id="set-music" type="range" min="0" max="100" step="1" value="35">
+                <b id="set-music-v" class="sr-num">35</b>
+              </div>
+            </div>
+            <div class="sr" data-help-key="sfxOn">
+              <span class="sr-lbl">音效开关</span>
+              <div class="sr-ctrl">
+                <input id="set-sfx-on" type="checkbox" class="sr-only-ctrl" checked aria-hidden="true" tabindex="-1">
+                <div class="seg-toggle" data-bind-chk="set-sfx-on" role="group" aria-label="音效开关">
+                  <button type="button" data-val="0">关</button>
+                  <button type="button" data-val="1" class="sel">开</button>
+                </div>
+                <b id="set-sfx-on-v" class="sr-only-ctrl">开</b>
+              </div>
+            </div>
+            <div class="sr" data-help-key="sfx">
+              <span class="sr-lbl">音效音量</span>
+              <div class="sr-ctrl sr-ctrl-range">
+                <input id="set-sfx" type="range" min="0" max="100" step="1" value="80">
+                <b id="set-sfx-v" class="sr-num">80</b>
+              </div>
+            </div>
+          </div>
+
+          <div class="set-group" data-set-panel="display" hidden>
+            <div class="set-group-title">02 画面与性能</div>
+            <div class="sr" data-help-key="fps">
+              <span class="sr-lbl">性能监控</span>
+              <div class="sr-ctrl">
+                <input id="set-fps" type="checkbox" class="sr-only-ctrl" aria-hidden="true" tabindex="-1">
+                <div class="seg-toggle" data-bind-chk="set-fps" role="group" aria-label="性能监控">
+                  <button type="button" data-val="0" class="sel">关</button>
+                  <button type="button" data-val="1">开</button>
+                </div>
+                <b id="set-fps-v" class="sr-only-ctrl">关</b>
+              </div>
+            </div>
+            <div class="sr" data-help-key="fpsCap">
+              <span class="sr-lbl">帧率上限</span>
+              <div class="sr-ctrl">
+                <input id="set-fps-cap" type="hidden" value="0">
+                <div class="seg-bar seg-bar-4" data-bind-val="set-fps-cap" role="group" aria-label="帧率上限">
+                  <button type="button" data-val="60">60 FPS</button>
+                  <button type="button" data-val="90">90 FPS</button>
+                  <button type="button" data-val="120">120 FPS</button>
+                  <button type="button" data-val="0" class="sel">不限</button>
+                </div>
+                <b id="set-fps-cap-v" class="sr-only-ctrl">自动</b>
+              </div>
+            </div>
+          </div>
+
+          <div class="set-group" data-set-panel="control" hidden>
+            <div class="set-group-title">03 操作控制</div>
+            <div class="sr" data-help-key="controlMode">
+              <span class="sr-lbl">操控模式</span>
+              <div class="sr-ctrl">
+                <input id="set-control-mode" type="hidden" value="wasd">
+                <div class="seg-bar seg-bar-2" data-bind-val="set-control-mode" role="group" aria-label="操控模式">
+                  <button type="button" data-val="wasd" class="sel">WASD + 鼠标瞄准</button>
+                  <button type="button" data-val="click">点击移动</button>
+                </div>
+                <b id="set-control-mode-v" class="sr-only-ctrl">WASD</b>
+              </div>
+            </div>
+            <div class="sr" data-help-key="spectDev">
+              <span class="sr-lbl">旁观者 DEV</span>
+              <div class="sr-ctrl">
+                <input id="set-spect-dev" type="checkbox" class="sr-only-ctrl" checked aria-hidden="true" tabindex="-1">
+                <div class="seg-toggle" data-bind-chk="set-spect-dev" role="group" aria-label="旁观者 DEV">
+                  <button type="button" data-val="0">关</button>
+                  <button type="button" data-val="1" class="sel">开</button>
+                </div>
+                <b id="set-spect-dev-v" class="sr-only-ctrl">开</b>
+              </div>
+            </div>
+          </div>
+
+          <div class="set-group" data-set-panel="match" hidden>
+            <div class="set-group-title">04 对局与 AI</div>
+            <div class="sr sr-ai" data-help-key="enemyAi">
+              <span class="sr-lbl">敌方 AI</span>
+              <div class="sr-ctrl">
+                <div class="set-ai-seg seg-bar seg-bar-3" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度">
+                  <button type="button" data-ai-diff="low" class="sel">低</button>
+                  <button type="button" data-ai-diff="medium">中</button>
+                  <button type="button" data-ai-diff="high">高</button>
+                </div>
+                <b id="set-ai-enemy-v" class="sr-only-ctrl">低</b>
+              </div>
+            </div>
+            <div class="sr sr-ai" data-help-key="allyAi">
+              <span class="sr-lbl">友方 AI</span>
+              <div class="sr-ctrl">
+                <div class="set-ai-seg seg-bar seg-bar-3" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度">
+                  <button type="button" data-ai-diff="low" class="sel">低</button>
+                  <button type="button" data-ai-diff="medium">中</button>
+                  <button type="button" data-ai-diff="high">高</button>
+                </div>
+                <b id="set-ai-ally-v" class="sr-only-ctrl">低</b>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右栏：动态说明面板 -->
+        <aside class="set-help" aria-label="设置项说明">
+          <div class="set-help-kicker">SETTING INSPECTOR</div>
+          <h3 class="set-help-title" id="set-help-title">音乐开关</h3>
+          <div class="set-help-val-row">
+            <span>当前状态</span>
+            <b id="set-help-val">开</b>
+          </div>
+          <p class="set-help-desc" id="set-help-desc">控制大厅与对局背景音乐的全局播放。关闭后立即静音 BGM，不影响枪声、脚步与警报等战术音效。</p>
+          <div class="set-help-note" id="set-help-note">所有变更即时生效并自动写入本机存储。</div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="sbtns fs-footer">
+      <div class="fs-foot-left">
+        <button type="button" class="fs-btn" id="set-close">[ESC] 返回</button>
+      </div>
+      <div class="fs-foot-right">
+        <button type="button" class="fs-btn" id="set-reset">恢复默认</button>
+        <button type="button" class="fs-btn" id="set-pause">暂停游戏</button>
+        <button type="button" class="fs-btn fs-btn-danger" id="set-exit">退出到开始页</button>
+      </div>
+    </footer>
   </div>
-  <div class="set-body"><div class="set-body-inner">
-    <div class="sr"><span>音乐开关</span><input id="set-music-on" type="checkbox" checked><b id="set-music-on-v">开</b></div>
-    <div class="sr"><span>音乐音量</span><input id="set-music" type="range" min="0" max="100" step="1" value="35"><b id="set-music-v">35</b></div>
-    <div class="sr"><span>音效开关</span><input id="set-sfx-on" type="checkbox" checked><b id="set-sfx-on-v">开</b></div>
-    <div class="sr"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="1" value="80"><b id="set-sfx-v">80</b></div>
-    <div class="sr"><span>性能监控</span><input id="set-fps" type="checkbox"><b id="set-fps-v">关</b></div>
-    <div class="sr"><span>帧率上限</span><select id="set-fps-cap" class="set-sel"><option value="0">自动（原生刷新率）</option><option value="30">30 FPS（省电）</option><option value="60">60 FPS（标准）</option><option value="90">90 FPS（高刷）</option><option value="120">120 FPS（高刷）</option><option value="144">144 FPS（电竞）</option></select><b id="set-fps-cap-v">自动</b></div>
-    <div class="sr"><span>旁观者 DEV</span><input id="set-spect-dev" type="checkbox" checked><b id="set-spect-dev-v">开</b></div>
-    <div class="sr"><span>操作系统</span><select id="set-control-mode" class="set-sel"><option value="wasd" selected>WASD 移动 + 鼠标瞄准</option><option value="click">鼠标点击式</option></select><b id="set-control-mode-v">WASD</b></div>
-    <div class="sr sr-ai"><span>敌方 AI</span><div class="set-ai-seg" data-ai-diff-group="enemy" role="group" aria-label="设置敌方 AI 难度"><button type="button" data-ai-diff="low" class="sel">低</button><button type="button" data-ai-diff="medium">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-enemy-v">低</b></div>
-    <div class="sr sr-ai"><span>友方 AI</span><div class="set-ai-seg" data-ai-diff-group="ally" role="group" aria-label="设置友方 AI 难度"><button type="button" data-ai-diff="low" class="sel">低</button><button type="button" data-ai-diff="medium">中</button><button type="button" data-ai-diff="high">高</button></div><b id="set-ai-ally-v">低</b></div>
-  </div></div>
-  <div class="sbtns">
-    <button class="p" id="set-close">关闭</button>
-    <button id="set-pause">暂停游戏</button>
-    <button id="set-exit">退出到开始页</button>
+</div>
+
+<!-- 全屏反馈工单终端（居中受控双栏 max-width: 1080px，65% / 35%） -->
+<div id="feedback" class="fs-overlay hide" role="dialog" aria-modal="true" aria-labelledby="fb-title">
+  <div class="fc fs-shell">
+    <header class="fs-header">
+      <div class="fs-head-left">
+        <h2 id="fb-title" class="fs-title">提交反馈工单</h2>
+        <span class="fs fs-sub">FEEDBACK TERMINAL · 直连云端工单库</span>
+      </div>
+      <div class="fs-head-right">
+        <button type="button" class="fs-esc-btn" id="fb-close-top">[ESC] 关闭</button>
+      </div>
+    </header>
+
+    <main class="fs-main fb-main">
+      <div class="fb-container">
+        <!-- 左栏（65%）：工单输入主区 -->
+        <section class="fb-form-col" aria-label="工单表单">
+          <div class="fb-field">
+            <span class="fb-lbl">反馈类型</span>
+            <input type="hidden" id="fb-kind" value="bug">
+            <div class="seg-bar seg-bar-4" id="fb-kind-seg" role="group" aria-label="反馈类型">
+              <button type="button" data-val="bug" class="sel" aria-pressed="true">Bug 反馈</button>
+              <button type="button" data-val="balance" aria-pressed="false">数值平衡</button>
+              <button type="button" data-val="ux" aria-pressed="false">操作手感</button>
+              <button type="button" data-val="idea" aria-pressed="false">功能建议</button>
+            </div>
+          </div>
+
+          <div class="fb-field">
+            <span class="fb-lbl">关联模式</span>
+            <input type="hidden" id="fb-mode" value="control">
+            <div class="fb-picker" id="fb-mode-picker">
+              <button type="button" class="fb-picker-trigger" id="fb-mode-trigger" aria-expanded="false" aria-controls="fb-mode-menu">
+                <span id="fb-mode-label">热点争夺</span>
+                <i class="fb-picker-caret" aria-hidden="true">▾</i>
+              </button>
+              <div class="fb-picker-menu" id="fb-mode-menu" hidden>
+                <button type="button" data-val="control" class="sel">热点争夺</button>
+                <button type="button" data-val="demolition">爆破模式</button>
+                <button type="button" data-val="brawl">人类守卫核心</button>
+                <button type="button" data-val="escort">护送 VIP</button>
+                <button type="button" data-val="bio">生化模式</button>
+                <button type="button" data-val="trio">经典局 · 3 明鬼</button>
+                <button type="button" data-val="classic">盲鬼局 · 4 盲鬼</button>
+                <button type="button" data-val="tutorial">新手教程</button>
+                <button type="button" data-val="other">其他 / 全局</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="fb-field">
+            <div class="fb-lbl-row">
+              <label for="fb-text" class="fb-lbl">具体内容（5–1500 字）</label>
+              <span class="fb-char-count" id="fb-char-count">0 / 1500</span>
+            </div>
+            <textarea id="fb-text" maxlength="1500" placeholder="请描述遇到的问题或修改建议，例如：哪个模式、哪一步操作、你期望的效果…"></textarea>
+          </div>
+
+          <div class="fb-field">
+            <label for="fb-contact" class="fb-lbl">昵称 / 联系方式（选填）</label>
+            <input id="fb-contact" type="text" maxlength="80" autocomplete="off" placeholder="选填，如 QQ / 邮箱 / 游戏昵称">
+          </div>
+
+          <input id="fb-hp" class="fhp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="fmsg" id="fb-msg" aria-live="polite"></div>
+
+          <div class="fbtns">
+            <button type="button" class="fs-btn" id="fb-close">关闭</button>
+            <button type="button" class="fs-btn fs-btn-primary p" id="fb-submit">提交工单</button>
+          </div>
+        </section>
+
+        <!-- 右栏（35%）：自动附带环境参数回执卡 -->
+        <aside class="fb-diag-col" aria-label="自动附带诊断参数">
+          <div class="fb-diag-card">
+            <div class="fb-diag-kicker">DIAGNOSTIC RECEIPT</div>
+            <h3 class="fb-diag-title">自动附带环境参数</h3>
+            <p class="fb-diag-desc">提交工单时会自动打包以下只读运行环境参数，帮助作者快速定位问题，无需手动填写。</p>
+            <dl class="fb-diag-list">
+              <div class="fb-diag-row"><dt>客户端版本</dt><dd id="fb-kv-ver">返航录V4.9.1</dd></div>
+              <div class="fb-diag-row"><dt>当前战区</dt><dd id="fb-kv-zone">下层战区 · DECK 02</dd></div>
+              <div class="fb-diag-row"><dt>当前模式</dt><dd id="fb-kv-mode">热点争夺</dd></div>
+              <div class="fb-diag-row"><dt>操控方式</dt><dd id="fb-kv-ctrl">WASD + 鼠标瞄准</dd></div>
+              <div class="fb-diag-row"><dt>视口分辨率</dt><dd id="fb-kv-screen">--</dd></div>
+            </dl>
+            <div class="fmeta sr-only-ctrl" id="fb-meta"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="fs-footer">
+      <div class="fs-foot-left"><span class="fs-hint">[ESC] 关闭 · 工单将加密提交至云端工单库</span></div>
+      <div class="fs-foot-right"><span class="fs-hint" data-version>返航录V4.9.1</span></div>
+    </footer>
   </div>
-</div></div>
-<div id="feedback" class="hide" role="dialog" aria-modal="true" aria-labelledby="fb-title"><div class="fc">
-  <h2 id="fb-title">提交反馈工单</h2>
-  <div class="fs">Bug、数值平衡、操作手感或新想法都可直接发往云端，作者会在后台日志与工单库里查看。</div>
-  <div class="frow">
-    <div>
-      <label for="fb-kind">反馈类型</label>
-      <select id="fb-kind">
-        <option value="bug">Bug 反馈</option>
-        <option value="balance">平衡性建议</option>
-        <option value="ux">操作与体验</option>
-        <option value="copy">文案错误</option>
-        <option value="idea">新功能想法</option>
-        <option value="other">其他</option>
-      </select>
-    </div>
-    <div>
-      <label for="fb-mode">相关模式</label>
-      <select id="fb-mode">
-        <option value="classic">经典盲鬼局</option>
-        <option value="trio">三人协同局</option>
-        <option value="expedition">探险模式</option>
-        <option value="brawl">人类守卫核心</option>
-        <option value="bio">生化模式</option>
-        <option value="extract">暗舱搜打撤</option>
-        <option value="escape">黑夜逃生</option>
-        <option value="control">热点争夺</option>
-        <option value="escort">护送 VIP</option>
-        <option value="boss">头目围剿（Boss 战）</option>
-        <option value="tutorial">新手教程</option>
-        <option value="other">其他 / 全局</option>
-      </select>
-    </div>
-  </div>
-  <label for="fb-text">具体内容（5–1500 字）</label>
-  <textarea id="fb-text" maxlength="1500" placeholder="请描述遇到的问题或修改建议，例如：哪个模式、哪一步操作、你期望的效果…"></textarea>
-  <div class="fb-row-gap">
-    <label for="fb-contact">昵称 / 联系方式（选填）</label>
-    <input id="fb-contact" type="text" maxlength="80" autocomplete="off" placeholder="选填，如 QQ / 邮箱 / 游戏昵称">
-  </div>
-  <input id="fb-hp" class="fhp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
-  <div class="fmeta" id="fb-meta"></div>
-  <div class="fmsg" id="fb-msg" aria-live="polite"></div>
-  <div class="fbtns">
-    <button type="button" id="fb-close">关闭</button>
-    <button type="button" class="p" id="fb-submit">提交工单</button>
-  </div>
-</div></div>
+</div>
 <audio id="bgm" src="audio/music-bgm.m4a" loop preload="metadata"></audio>
 <div id="orient-hint" role="status" aria-live="polite">
   <span>横屏视野更佳，旋转手机自动切换</span>
@@ -560,7 +874,7 @@
 <script src="js/engine/palette.js?v=20270102g"></script>
 <script src="js/data/map.js?v=20270102g"></script>
 <script src="js/data/maps/map1.js?v=20270102g"></script>
-<script src="js/data/maps/map2.js?v=20270102g"></script>
+<script src="js/data/maps/map2.js?v=20270102m"></script>
 <script src="js/data/maps/registry.js?v=20270102g"></script>
 <script src="js/engine/corridor-cover.js?v=20270102g"></script>
 <script src="js/data/plates.js?v=20270102g"></script>
@@ -630,14 +944,14 @@
 <script src="js/modes/expedition.js?v=20270102g"></script>
 <script src="js/modes/demolition.js?v=20270102g"></script>
 <script src="js/game.js?v=20270102g"></script>
-<script src="js/ui/tutorial.js?v=20270102g"></script>
-<script src="js/main.js?v=20270102g"></script>
+<script src="js/ui/tutorial.js?v=20270102i"></script>
+<script src="js/main.js?v=20270102i"></script>
 <script src="js/ui/home.js?v=20270102g"></script>
 <script src="js/ui/armory-range.js?v=20270102g"></script>
 <script src="js/ui/armory.js?v=20270102g"></script>
 <script src="js/ui/replay.js?v=20270102g"></script>
 <script src="js/data/lobby-story.js?v=20270102g"></script>
-<script src="js/ui/lobby-walk.js?v=20270102g"></script>
+<script src="js/ui/lobby-walk.js?v=20270102j"></script>
 <script>
 (function(){
   /* 原生 1:1 device-width 渲染（不再改写 viewport），手机端由 css/mobile.css + js/ui/mobile.js 专调；

@@ -157,6 +157,72 @@
     } catch (e) {}
   }
 
+  var SET_HELP = {
+    musicOn: {
+      title: '音乐开关',
+      val: function () { return S.musicOn ? '开' : '关'; },
+      desc: '控制大厅与对局背景音乐的全局播放。关闭后立即静音 BGM，不影响枪声、脚步与警报等战术音效。'
+    },
+    music: {
+      title: '音乐音量',
+      val: function () { return Math.round(S.music * 100) + '%'; },
+      desc: '调节背景音乐输出响度（0–100）。建议设为 25%–45%，确保枪声、脚步与声纹提示保持清晰主次。'
+    },
+    sfxOn: {
+      title: '音效开关',
+      val: function () { return S.sfxOn ? '开' : '关'; },
+      desc: '控制枪械射击、装填、舱门开关、脚步声与战术警报等全部交互音效。'
+    },
+    sfx: {
+      title: '音效音量',
+      val: function () { return Math.round(S.sfx * 100) + '%'; },
+      desc: '调节局内战斗与交互音效响度（0–100），实时作用于开火、命中反馈与机械舱门提示音。'
+    },
+    fps: {
+      title: '性能监控',
+      val: function () { return S.fps ? '开' : '关'; },
+      desc: '在画面角落显示实时帧率（FPS）与帧耗时，便于排查笔记本核显或高负载战斗场景的性能瓶颈。'
+    },
+    fpsCap: {
+      title: '帧率上限',
+      val: function () { return S.fpsCap > 0 ? (S.fpsCap + ' FPS') : '不限'; },
+      desc: '限制渲染最高帧率。笔记本核显推荐 60 FPS 以降低发热与功耗；高刷屏可设为 90/120 FPS 或不限以获得更低输入延迟。'
+    },
+    controlMode: {
+      title: '操控模式',
+      val: function () { return S.controlMode === 'wasd' ? 'WASD + 鼠标瞄准' : '点击移动'; },
+      desc: 'WASD + 鼠标瞄准适合硬核战术对枪与掩体探头；点击移动适合单手轻松巡检与推理探索。'
+    },
+    spectDev: {
+      title: '旁观者 DEV',
+      val: function () { return S.spectDev ? '开' : '关'; },
+      desc: '开启后在旁观与沙盒模式下显示 AI 路径、视野与状态调试信息，便于复盘战术与测试地图。'
+    },
+    enemyAi: {
+      title: '敌方 AI 难度',
+      val: function () { return aiDiffLabel(S.enemyAiDiff); },
+      desc: '调节敌方 AI 的反应速度、转身瞄准精度与战术协同强度。三档武器射速与血量完全平等，绝不作弊加血。'
+    },
+    allyAi: {
+      title: '友方 AI 难度',
+      val: function () { return aiDiffLabel(S.allyAiDiff); },
+      desc: '调节友方队友 AI 的补枪反应、掩体走位与目标执行效率，变更后对当前对局即刻生效。'
+    }
+  };
+  var activeHelpKey = 'musicOn';
+  function updateSetHelp(key) {
+    var k = (key && SET_HELP[key]) ? key : activeHelpKey;
+    if (!SET_HELP[k]) k = 'musicOn';
+    activeHelpKey = k;
+    var info = SET_HELP[k];
+    if ($('set-help-title')) $('set-help-title').textContent = info.title;
+    if ($('set-help-val')) $('set-help-val').textContent = info.val();
+    if ($('set-help-desc')) $('set-help-desc').textContent = info.desc;
+    document.querySelectorAll('#settings .sr[data-help-key]').forEach(function (row) {
+      row.classList.toggle('is-active', row.getAttribute('data-help-key') === k);
+    });
+  }
+
   function syncSettings() {
     var mm = Math.round(S.music * 100), ss = Math.round(S.sfx * 100);
     var m = $('set-music'), s = $('set-sfx');
@@ -176,6 +242,24 @@
     if ($('set-spect-dev-v')) $('set-spect-dev-v').textContent = S.spectDev ? '开' : '关';
     if ($('set-control-mode')) $('set-control-mode').value = S.controlMode === 'wasd' ? 'wasd' : 'click';
     if ($('set-control-mode-v')) $('set-control-mode-v').textContent = S.controlMode === 'wasd' ? 'WASD' : '点击';
+    document.querySelectorAll('#settings [data-bind-chk]').forEach(function (grp) {
+      var chk = $(grp.getAttribute('data-bind-chk'));
+      var on = !!(chk && chk.checked);
+      grp.querySelectorAll('button[data-val]').forEach(function (b) {
+        var sel = (b.getAttribute('data-val') === '1') === on;
+        b.classList.toggle('sel', sel);
+        b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      });
+    });
+    document.querySelectorAll('#settings [data-bind-val]').forEach(function (grp) {
+      var inp = $(grp.getAttribute('data-bind-val'));
+      var cur = inp ? String(inp.value) : '';
+      grp.querySelectorAll('button[data-val]').forEach(function (b) {
+        var sel = b.getAttribute('data-val') === cur;
+        b.classList.toggle('sel', sel);
+        b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      });
+    });
     document.querySelectorAll('[data-ai-diff-group]').forEach(function (grp) {
       var kind = grp.getAttribute('data-ai-diff-group');
       var cur = (kind === 'ally') ? S.allyAiDiff : S.enemyAiDiff;
@@ -196,6 +280,7 @@
       pb.style.display = live ? '' : 'none';   /* 只藏「暂停游戏」，别把整排按钮藏掉 */
       pb.textContent = (window.SKV3 && SKV3.isPaused && SKV3.isPaused()) ? '继续游戏' : '暂停游戏';
     }
+    updateSetHelp(activeHelpKey);
   }
 
   /* 敌我 AI 难度独立切换：立即写入 sk.settings.v1 并同步全部入口与局内轻提示（对当前对局即刻生效） */
@@ -219,6 +304,9 @@
   function closeSettings() {
     var el = $('settings');
     if (el) el.classList.add('hide');
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      try { document.activeElement.blur(); } catch (_) {}
+    }
   }
   function settingsOpen() {
     var el = $('settings');
@@ -240,6 +328,80 @@
     if (btn) btn.addEventListener('click', function () { playBgm(); openSettings(); });
     var close = $('set-close');
     if (close) close.addEventListener('click', closeSettings);
+    var closeTop = $('set-close-top');
+    if (closeTop) closeTop.addEventListener('click', closeSettings);
+    var resetBtn = $('set-reset');
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      S = {
+        music: DEFAULTS.music, sfx: DEFAULTS.sfx,
+        musicOn: DEFAULTS.musicOn, sfxOn: DEFAULTS.sfxOn,
+        fps: DEFAULTS.fps, fpsCap: DEFAULTS.fpsCap,
+        spectDev: DEFAULTS.spectDev, controlMode: DEFAULTS.controlMode,
+        enemyAiDiff: DEFAULTS.enemyAiDiff, allyAiDiff: DEFAULTS.allyAiDiff
+      };
+      apply(); save(); syncSettings();
+      if (window.SKV3 && SKV3.playSfx) SKV3.playSfx('click');
+    });
+    var setNav = $('set-nav');
+    if (setNav) {
+      setNav.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-set-cat]') : null;
+        if (!btn) return;
+        var cat = btn.getAttribute('data-set-cat');
+        setNav.querySelectorAll('[data-set-cat]').forEach(function (b) {
+          b.classList.toggle('sel', b === btn);
+        });
+        var firstKey = null;
+        document.querySelectorAll('#set-options [data-set-panel]').forEach(function (p) {
+          var show = p.getAttribute('data-set-panel') === cat;
+          p.hidden = !show;
+          if (show) {
+            var firstRow = p.querySelector('.sr[data-help-key]');
+            if (firstRow) firstKey = firstRow.getAttribute('data-help-key');
+          }
+        });
+        if (firstKey) updateSetHelp(firstKey);
+      });
+    }
+    var setOpts = $('set-options');
+    if (setOpts) {
+      var onInspect = function (ev) {
+        var row = ev.target && ev.target.closest ? ev.target.closest('.sr[data-help-key]') : null;
+        if (row) updateSetHelp(row.getAttribute('data-help-key'));
+      };
+      setOpts.addEventListener('mouseover', onInspect);
+      setOpts.addEventListener('focusin', onInspect);
+      setOpts.addEventListener('click', function (ev) {
+        onInspect(ev);
+        var chkBtn = ev.target && ev.target.closest ? ev.target.closest('[data-bind-chk] button[data-val]') : null;
+        if (chkBtn) {
+          var grp = chkBtn.closest('[data-bind-chk]');
+          var chk = $(grp.getAttribute('data-bind-chk'));
+          if (chk) {
+            chk.checked = chkBtn.getAttribute('data-val') === '1';
+            chk.dispatchEvent(new Event('change'));
+            syncSettings();
+          }
+          return;
+        }
+        var valBtn = ev.target && ev.target.closest ? ev.target.closest('[data-bind-val] button[data-val]') : null;
+        if (valBtn) {
+          var grp2 = valBtn.closest('[data-bind-val]');
+          var inp = $(grp2.getAttribute('data-bind-val'));
+          if (inp) {
+            inp.value = valBtn.getAttribute('data-val');
+            inp.dispatchEvent(new Event('change'));
+            syncSettings();
+          }
+        }
+      });
+    }
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && settingsOpen()) {
+        ev.stopPropagation();
+        closeSettings();
+      }
+    }, true);
     var mOn = $('set-music-on');
     if (mOn) mOn.addEventListener('change', function () {
       S.musicOn = !!mOn.checked;
@@ -527,6 +689,8 @@
     document.querySelectorAll('[data-group-panel]').forEach(function (p) {
       p.hidden = p.getAttribute('data-group-panel') !== grp;
     });
+    var cfgOv = document.getElementById('lobby-pop-config');
+    if (cfgOv) cfgOv.setAttribute('data-deck', grp);
     syncModeCardSelection(m, targetMap);
     document.querySelectorAll('[data-arcade-rule]').forEach(function (x) {
       x.classList.toggle('sel', x.getAttribute('data-arcade-rule') === m);
@@ -801,15 +965,64 @@
     m.textContent = text || '';
     m.className = 'fmsg' + (cls ? (' ' + cls) : '');
   }
+  var FB_MODE_LABELS = {
+    control: '热点争夺', demolition: '爆破模式', brawl: '人类守卫核心',
+    escort: '护送 VIP', bio: '生化模式', trio: '经典局 · 3 明鬼',
+    classic: '盲鬼局 · 4 盲鬼', tutorial: '新手教程', other: '其他 / 全局',
+    expedition: '探险模式', extract: '暗舱搜打撤', escape: '黑夜逃生', boss: '头目围剿'
+  };
+  function syncFbModeUI(val) {
+    var modeEl = $('fb-mode');
+    if (modeEl && val) modeEl.value = val;
+    var cur = (modeEl && modeEl.value) || 'control';
+    var lbl = $('fb-mode-label');
+    if (lbl) lbl.textContent = FB_MODE_LABELS[cur] || cur;
+    var menu = $('fb-mode-menu');
+    if (menu) {
+      menu.querySelectorAll('button[data-val]').forEach(function (b) {
+        b.classList.toggle('sel', b.getAttribute('data-val') === cur);
+      });
+    }
+  }
+  function syncFbKindUI(val) {
+    var kindEl = $('fb-kind');
+    if (kindEl && val) kindEl.value = val;
+    var cur = (kindEl && kindEl.value) || 'bug';
+    var seg = $('fb-kind-seg');
+    if (seg) {
+      seg.querySelectorAll('button[data-val]').forEach(function (b) {
+        var on = b.getAttribute('data-val') === cur;
+        b.classList.toggle('sel', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+  }
+  function syncFbCount() {
+    var ta = $('fb-text');
+    var c = $('fb-char-count');
+    if (ta && c) c.textContent = (ta.value || '').length + ' / 1500';
+  }
   function openFeedback(presetMode) {
     var el = $('feedback');
     if (!el) return;
     var meta = getFeedbackMeta();
-    var modeEl = $('fb-mode');
-    if (modeEl) {
-      var want = presetMode || meta.mode;
-      if (['classic', 'trio', 'expedition', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'demolition', 'boss', 'tutorial', 'other'].indexOf(want) >= 0) modeEl.value = want;
+    var want = presetMode || meta.mode;
+    if (['classic', 'trio', 'expedition', 'brawl', 'bio', 'extract', 'escape', 'control', 'escort', 'demolition', 'boss', 'tutorial', 'other'].indexOf(want) >= 0) {
+      syncFbModeUI(want);
+    } else {
+      syncFbModeUI('other');
     }
+    syncFbKindUI();
+    syncFbCount();
+    var curMapId = (window.SKMaps && typeof SKMaps.currentId === 'function')
+      ? SKMaps.currentId()
+      : ((window.SKMaps && typeof SKMaps.current === 'function' && SKMaps.current() && SKMaps.current().id) || 'map2');
+    var zoneName = (curMapId === 'map1') ? '上层舰岛 · DECK 01' : '下层战区 · DECK 02';
+    if ($('fb-kv-ver')) $('fb-kv-ver').textContent = meta.version;
+    if ($('fb-kv-zone')) $('fb-kv-zone').textContent = zoneName;
+    if ($('fb-kv-mode')) $('fb-kv-mode').textContent = FB_MODE_LABELS[meta.mode] || meta.mode;
+    if ($('fb-kv-ctrl')) $('fb-kv-ctrl').textContent = meta.controlMode === 'wasd' ? 'WASD + 鼠标瞄准' : '点击移动';
+    if ($('fb-kv-screen')) $('fb-kv-screen').textContent = meta.screen.replace('x', '×');
     var metaEl = $('fb-meta');
     if (metaEl) {
       metaEl.textContent = '自动附带上下文：' + meta.version + ' · 操控 ' + (meta.controlMode === 'wasd' ? 'WASD' : '点击') + ' · 视野 ' + meta.visionMode + ' · 屏幕 ' + meta.screen;
@@ -822,6 +1035,13 @@
   function closeFeedback() {
     var el = $('feedback');
     if (el) el.classList.add('hide');
+    var menu = $('fb-mode-menu');
+    var trig = $('fb-mode-trigger');
+    if (menu) menu.hidden = true;
+    if (trig) trig.setAttribute('aria-expanded', 'false');
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      try { document.activeElement.blur(); } catch (_) {}
+    }
   }
   function feedbackOpen() {
     var el = $('feedback');
@@ -830,8 +1050,39 @@
   function bindFeedback() {
     var close = $('fb-close');
     if (close) close.addEventListener('click', closeFeedback);
+    var closeTop = $('fb-close-top');
+    if (closeTop) closeTop.addEventListener('click', closeFeedback);
+    var kindSeg = $('fb-kind-seg');
+    if (kindSeg) kindSeg.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('button[data-val]') : null;
+      if (!b) return;
+      syncFbKindUI(b.getAttribute('data-val'));
+    });
+    var modeTrig = $('fb-mode-trigger');
+    var modeMenu = $('fb-mode-menu');
+    if (modeTrig && modeMenu) {
+      modeTrig.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var next = !modeMenu.hidden;
+        modeMenu.hidden = next;
+        modeTrig.setAttribute('aria-expanded', String(!next));
+      });
+      modeMenu.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('button[data-val]') : null;
+        if (!b) return;
+        syncFbModeUI(b.getAttribute('data-val'));
+        modeMenu.hidden = true;
+        modeTrig.setAttribute('aria-expanded', 'false');
+      });
+    }
+    var taEl = $('fb-text');
+    if (taEl) taEl.addEventListener('input', syncFbCount);
     var modal = $('feedback');
     if (modal) modal.addEventListener('click', function (ev) {
+      if (modeMenu && !modeMenu.hidden && (!ev.target.closest || !ev.target.closest('#fb-mode-picker'))) {
+        modeMenu.hidden = true;
+        if (modeTrig) modeTrig.setAttribute('aria-expanded', 'false');
+      }
       if (ev.target === modal) closeFeedback();
     });
     // 统一委托首页、暂停页与结算页的「提交反馈」按钮（模板在 boot 后注入）

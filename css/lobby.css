@@ -313,6 +313,15 @@
   text-shadow: var(--shadow-text);
   letter-spacing: var(--track-tight);
   pointer-events: none;
+  transition: opacity 150ms ease, visibility 150ms ease;
+}
+
+/* 进入 NPC 对话态：临时隐藏左下操控提示、左侧引导卡与右下出击坞站，避免底边三方撞车 */
+#pick.dlg-open .hud-walk-hint,
+#pick.dlg-open .hud-launch-dock,
+#pick.dlg-open .guide-card {
+  display: none;
+  pointer-events: none;
 }
 
 /* 左侧轻量化登船引导清单（硬边切角，可一键隐藏，老玩家零打扰） */
@@ -521,7 +530,19 @@
   text-shadow: var(--shadow-text);
   white-space: nowrap;
   pointer-events: auto;
-  transition: color var(--ease-fast), border-color var(--ease-fast), background-color var(--ease-fast);
+  transition: opacity 150ms ease, color var(--ease-fast), border-color var(--ease-fast), background-color var(--ease-fast);
+}
+
+#pick .seat-tag.is-dlg-dim {
+  opacity: 0.25;
+}
+
+#pick .seat-tag.is-dlg-focus {
+  opacity: 1;
+  color: var(--sand-bright);
+  border-color: var(--sand);
+  border-left-color: var(--sand);
+  background-color: rgba(18, 23, 32, 0.94);
 }
 
 #pick .seat-tag:hover,
@@ -841,6 +862,7 @@
   display: flex;
   align-items: stretch;
   gap: 8px;
+  transition: opacity 150ms ease, visibility 150ms ease;
 }
 
 #pick .launch-modes-btn {
@@ -964,9 +986,11 @@
   max-height: none;
   display: flex;
   flex-direction: column;
-  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
-  
-  background-size: auto, 256px 256px;
+  background-color: var(--n-950);
+  background-image: var(--fs-l0-bg), url('../assets/ui/bg-terminal.webp');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
   border: 1px solid var(--border-active);
 
   overflow: hidden;
@@ -1051,7 +1075,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--n-1000);
+  background-color: transparent;
 }
 
 #pick #lobby-minimap-canvas {
@@ -1192,9 +1216,9 @@
   color: var(--holo-100);
 }
 
-/* ---------------- 硬边通讯对白框（NPC 闲聊 / 游览解说） ---------------- */
+/* ---------------- 硬边通讯对白框（NPC 闲聊 / 游览解说：860px 居中，左 88px 头像 + 右上下两段） ---------------- */
 #pick .dlg-frame {
-  width: min(1180px, calc(100vw - 32px));
+  width: min(var(--dlg-max-w), calc(100vw - 48px));
   padding: var(--border-w);
   background-color: var(--border-active);
   clip-path: var(--clip-oct-sm);
@@ -1204,14 +1228,14 @@
 #pick .dlg-inner {
   position: relative;
   display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 14px;
+  grid-template-columns: 88px 1fr;
+  gap: 16px;
   background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
   
   background-size: auto, 256px 256px;
   clip-path: var(--clip-oct-sm);
-  padding: 18px 14px 12px;
-  align-items: stretch;
+  padding: 18px 18px 14px;
+  align-items: start;
 }
 #pick .dlg-inner::before {
   content: "";
@@ -1227,8 +1251,8 @@
 
 #pick .dlg-portrait {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 88px;
+  height: 88px;
   border: 1px solid var(--border-mid);
   background-color: var(--bg-void);
   overflow: hidden;
@@ -1263,7 +1287,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   border-bottom: 1px solid var(--border-subtle);
   padding-bottom: 5px;
 }
@@ -1277,32 +1301,36 @@
 
 #pick .dlg-step {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 #pick .dlg-text {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.65;
+  max-width: 44em;
+  font-size: 13.5px;
+  line-height: 1.7;
   color: var(--text-primary);
-  min-height: 42px;
+  min-height: 44px;
   cursor: pointer;
 }
 
 #pick .dlg-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: auto;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 #pick .dlg-btn {
-  padding: 6px 11px;
+  padding: 6px 14px;
   border: 1px solid var(--border-mid);
   background-color: var(--bg-plate);
   color: var(--text-primary);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.5px;
   transition: border-color var(--ease-fast), background var(--ease-fast), color var(--ease-fast);
 }
@@ -1314,14 +1342,16 @@
 }
 
 #pick .dlg-btn.primary {
-  margin-left: auto;
-  border-color: var(--border-active);
-  color: var(--cta-accent);
+  border-color: var(--sand);
+  background-color: var(--sand-wash-strong);
+  color: var(--sand-bright);
+  font-weight: 600;
 }
 
 #pick .dlg-btn.primary:hover {
-  border-color: var(--cta-accent);
-  background-color: var(--holo-15);
+  border-color: var(--sand-bright);
+  background-color: var(--sand-wash-strong);
+  color: var(--n-000);
 }
 
 /* 大厅配置抽屉内：敌我 AI 难度紧凑两行工业分段按钮（哑光暗铜金，零胶囊零磨砂） */
@@ -1441,17 +1471,25 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  --cfg-bg-img: none; /* 预留背景图槽位：放置 assets/ui/cfg-bg.webp 后设 url('../assets/ui/cfg-bg.webp')，缺失时零 404 平滑回退 */
-  background: var(--tex-steel-tint) url('../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode: multiply;
-  
-  background-size: auto, cover, 256px 256px;
-  background-position: center, center, 0 0;
-  background-repeat: no-repeat, no-repeat, repeat;
+  --cfg-bg-img: url('../assets/ui/bg-deck2-tactical.webp');
+  background-color: var(--n-1000);
+  background-image: var(--cfg-backdrop-scrim), var(--cfg-bg-img);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
   border: none;
   border-radius: 0;
   clip-path: none;
 
   box-sizing: border-box;
+}
+
+#pick #lobby-pop-config[data-deck="deck2"] .cfg-shell {
+  --cfg-bg-img: url('../assets/ui/bg-deck2-tactical.webp');
+}
+
+#pick #lobby-pop-config[data-deck="deck1"] .cfg-shell {
+  --cfg-bg-img: url('../assets/ui/bg-deck1-ops.webp');
 }
 
 #pick #lobby-pop-config .cfg-shell::before {
@@ -1867,7 +1905,7 @@
   padding: 0 0 11px;
   overflow: hidden;
   border: 1px solid rgba(154, 166, 180, 0.24);
-  background-color: rgba(12, 16, 23, 0.98);
+  background-color: rgba(12, 16, 23, 0.88);
   text-align: left;
   transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
@@ -2358,17 +2396,8 @@
   background-color: var(--surface-0);
 }
 
-/* 背景氛围层：低不透明度 boot-poster + 径向暗角压暗，容器叠加 panel-steel 细微金属肌理 */
-#pick #lobby-pop-config .cfg-shell {
-  --cfg-bg-img: none;
-  background-color: var(--surface-0);
-  background-image: var(--cfg-vignette-dark), var(--cfg-veil-strong), var(--cfg-backdrop-image), var(--cfg-steel-image);
-  background-color: var(--cfg-veil-strong);
-  background-size: cover, cover, cover, var(--cfg-steel-size);
-  background-position: center, center, center, 0 0;
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
-}
-
+/* 背景氛围层：全屏实景美术底图（上层战区 bg-deck1-ops / 下层战区 bg-deck2-tactical）+ 水平压暗罩层
+   注意：此处只保留伪元素装饰，禁止再写 background / --cfg-bg-img 覆盖上方主规则（曾把底图压回纯黑底板） */
 #pick #lobby-pop-config .cfg-shell::before {
   height: 3px;
   background-color: var(--surface-1);

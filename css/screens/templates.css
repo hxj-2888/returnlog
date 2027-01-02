@@ -149,12 +149,14 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   /* 设计者纯净模式：26 个任务点全列出来，必须可滚动，否则把左半屏盖满 */
   #tasks.design{max-height:72vh;overflow-y:auto;scrollbar-width:thin}
   #tasks.design .th{color:var(--sand)}
-  .ov{position:fixed;inset:0;background:var(--n-950);display:flex;
-    align-items:stretch;justify-content:stretch}
+  .ov{position:fixed;inset:0;background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
+    background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;
+    display:flex;align-items:stretch;justify-content:stretch}
   /* V4.7 反 AI 味：通用对局面板一律 100vw×100dvh 全屏硬边页（不再使用居中窄弹窗） */
   .card{position:relative;display:flex;flex-direction:column;box-sizing:border-box;
-    background:var(--tex-steel-tint) url('../../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode:multiply;
-    background-size:256px 256px;border:0;border-radius:0;padding:20px clamp(16px,3vw,40px);
+    background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
+    background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;
+    border:0;border-radius:0;padding:20px clamp(16px,3vw,40px);
     width:100vw;height:100dvh;min-width:0;max-width:none;max-height:none;overflow-y:auto}
   .card::before{content:"";display:block;flex:0 0 auto;height:8px;margin:-20px clamp(-40px,-3vw,-16px) 14px;
     background:url('../../assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid var(--sand-deep)}
@@ -336,14 +338,15 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   #end .end-foot button.end-btn-primary:active{background:var(--sand-900);border-color:var(--sand-dim)}
   #end .end-foot button.end-btn-primary:disabled{opacity:.45;cursor:not-allowed}
   /* ===== V4.7 结算战绩页收口：100vw×100vh 全屏 + 哑光炭灰工业风 + 零内部滚动框 ===== */
-  #end{background:var(--n-950)}
-  #end .card{background:var(--n-950) !important;background-image:none !important}
+  #end{background-color:var(--n-950)}
+  #end .card{background-color:var(--n-950) !important;background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp') !important;
+    background-size:cover,cover !important;background-position:center,center !important;background-repeat:no-repeat,no-repeat !important}
   #end .end-head,#end .card[data-outcome="win"] .end-head,#end .card[data-outcome="lose"] .end-head,#end .card[data-outcome="draw"] .end-head{
     border-top:2px solid var(--sand);border-bottom:1px solid rgba(255,255,255,.08);background:var(--n-850)}
   #end #e-t,#end .card[data-outcome="win"] #e-t,#end .card[data-outcome="lose"] #e-t,#end .card[data-outcome="draw"] #e-t{color:var(--n-100)}
   #end #e-meta,#end #e-s{color:var(--n-300)}
   #end .end-body{overflow:hidden;padding:12px 24px;gap:10px}
-  #end .end-team-box{background:var(--n-850);border-color:rgba(255,255,255,.08);border-radius:2px}
+  #end .end-team-box{background:rgba(22,27,34,.84);border-color:rgba(255,255,255,.08);border-radius:2px}
   #end .end-team-box.team-a{border-top:2px solid var(--n-300)}
   #end .end-team-box.team-b{border-top:2px solid var(--red)}
   #end .end-team-hdr{background:var(--n-750);border-bottom:1px solid rgba(255,255,255,.08);color:var(--n-150)}
@@ -360,7 +363,7 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   #end .end-badge-mvp{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.22);color:var(--n-150)}
   #end .end-badge-title{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14);color:var(--n-250)}
   #end .end-post-report{gap:10px}
-  #end .end-panel,#end .eblk{background:var(--n-850);border-color:rgba(255,255,255,.08)}
+  #end .end-panel,#end .eblk{background:rgba(22,27,34,.84);border-color:rgba(255,255,255,.08)}
   #end .end-panel-hdr{color:var(--sand);border-bottom-color:rgba(255,255,255,.08)}
   #end .end-panel-hdr em{color:var(--n-400)}
   #end .end-kpi{background:var(--n-750);border-color:rgba(255,255,255,.08)}
@@ -424,7 +427,8 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   .hide{display:none}
   /* V4.7 反 AI 味：紧急会议三栏铺满 100vw×100dvh（左记录 / 中讨论 / 右投票） */
   .mtg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,.95fr);gap:0;width:100vw;
-    height:100dvh;margin:0;padding:0;background:var(--tex-steel-tint) url('../../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode:multiply;background-size:256px 256px;border:0;border-radius:0}
+    height:100dvh;margin:0;padding:0;background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
+    background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;border:0;border-radius:0}
   .mtg .col{background:transparent;border:0;border-right:1px solid var(--n-650);border-top:2px solid var(--sand-dim);border-radius:0;padding:16px 20px;
     display:flex;flex-direction:column;min-height:0}
   .mtg .col:last-child{border-right:0}
@@ -450,7 +454,8 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   #cam{z-index:8}
   /* V4.7 反 AI 味：全船监控 100vw×100dvh 铺满（顶栏 + 全宽画面 + 底栏） */
   #cam .cam-panel{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100vw;height:100dvh;
-    background:var(--tex-steel-tint) url('../../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode:multiply;background-size:256px 256px;border:0;border-radius:0;
+    background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
+    background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;border:0;border-radius:0;
     padding:0 20px 12px;max-width:none}
   #cam .cam-panel::before{content:"";display:block;flex:0 0 auto;height:8px;margin:0 -20px 10px;
     background:url('../../assets/ui/frame-bronze-bar.webp') center/cover no-repeat;border-bottom:1px solid var(--sand-deep)}
@@ -469,8 +474,8 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
   #wheel{z-index:9;background:rgba(5,7,10,.72)}
   /* V4.7 反 AI 味：交互轮盘改为 100vw×100dvh 全屏径向选择层（选项按 50%±34% 环布） */
   .wheel-card{position:relative;width:100vw;height:100dvh;border-radius:0;clip-path:none;
-    background:var(--tex-steel-tint) url('../../assets/ui/panel-steel-bg.webp') repeat;background-blend-mode:multiply;
-    background-size:256px 256px;border:0}
+    background-color:var(--n-950);background-image:var(--fs-l0-bg),url('../../assets/ui/bg-terminal.webp');
+    background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat;border:0}
   .wheel-title{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--sand);
     font-size:14px;letter-spacing:3px;text-align:center;line-height:1.6;pointer-events:none}
   .wheel-sub{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);color:var(--n-250);

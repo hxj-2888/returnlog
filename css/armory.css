@@ -25,7 +25,10 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
   --fill: var(--n-150);
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   position: fixed; inset: 0; z-index: 12000; margin: 0; padding: 0;
-  background: var(--void); color: var(--ink);
+  background-color: var(--n-950);
+  background-image: var(--fs-l0-bg), url('../assets/ui/bg-terminal.webp');
+  background-size: cover, cover; background-position: center, center; background-repeat: no-repeat, no-repeat;
+  color: var(--ink);
   font: 13px/1.45 "Barlow", system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -34,10 +37,10 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 .ska button { font-family: inherit; color: inherit; }
 .ska [id] { scrollbar-width: thin; scrollbar-color: var(--n-650) transparent; }
 
-.ska-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh; background: var(--void); }
+.ska-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh; background: transparent; }
 
 /* ---------------- 顶栏 52px ---------------- */
-.ska-top { flex: 0 0 52px; height: 52px; display: flex; align-items: center; gap: 22px; padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.ska-top { flex: 0 0 52px; height: 52px; display: flex; align-items: center; gap: 22px; padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--fs-bar-bg); }
 .ska-brand { display: flex; align-items: center; gap: 10px; padding-right: 18px; border-right: 1px solid var(--line); height: 26px; }
 .ska-brand-mark { width: 2px; height: 22px; background: var(--accent); }
 .ska-brand-t { font-size: 14px; font-weight: 700; letter-spacing: 2.4px; color: var(--ink); line-height: 1.1; white-space: nowrap; }
@@ -131,7 +134,7 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 .ska-stage-cta { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 
 /* 右侧候选抽屉 */
-.ska-drawer { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
+.ska-drawer { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: rgba(20,25,32,.84); }
 .ska-drawer-h { flex: 0 0 42px; height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .ska-drawer-h span { font-size: 12px; font-weight: 600; letter-spacing: 2px; color: var(--ink); }
 .ska-drawer-h em { font-style: normal; font: 600 9px var(--mono); letter-spacing: 1.6px; color: var(--dim); }
@@ -155,7 +158,7 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 .ska-drawer-f.warn { color: var(--down); }
 
 /* 底部 4 槽位配装条 */
-.ska-slots { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.ska-slots { grid-column: 1; grid-row: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); background: rgba(20,25,32,.84); min-width: 0; }
 .ska-slot { appearance: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-left: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; min-width: 0; transition: background 0.1s; }
 .ska-slot:first-child { border-left: 0; }
 .ska-slot:hover { background: var(--cell); }
@@ -183,7 +186,7 @@ html.ska-lock, html.ska-lock body { overflow: hidden !important; }
 .ska-ctawrap { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
 .ska-ctawrap .ska-btn { height: 30px; padding: 0 14px; font-size: 11.5px; }
 .ska-rmsg { font-size: 10.5px; color: var(--sub); white-space: nowrap; }
-.ska-rstage { position: relative; flex: 1 1 auto; min-height: 0; margin-top: 12px; border: 1px solid var(--line); background: var(--void); overflow: hidden; }
+.ska-rstage { position: relative; flex: 1 1 auto; min-height: 0; margin-top: 12px; border: 1px solid var(--line); background: rgba(12,16,21,.66); overflow: hidden; }
 .ska-range-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 .ska-hud { position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: stretch; pointer-events: none; background: rgba(8, 9, 10, 0.46); }
 .ska-hud > span { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-right: 1px solid rgba(255, 255, 255, 0.07); white-space: nowrap; }

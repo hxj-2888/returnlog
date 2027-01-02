@@ -70,6 +70,20 @@
   --veil-soft: rgba(13, 14, 16, 0.45);
   --veil-mid: rgba(13, 14, 16, 0.66);
   --veil-strong: rgba(13, 14, 16, 0.82);
+  --veil-overlay: rgba(14, 17, 21, 0.94);
+  /* 全屏终端三级固定色阶（L0 实景底图压暗罩层 / L1 卡片分栏 / L2 控件凹槽） */
+  --fs-l0-bg: radial-gradient(ellipse at 50% 48%, rgba(10, 14, 19, 0.56), rgba(8, 11, 15, 0.78));
+  --cfg-backdrop-scrim: linear-gradient(90deg, rgba(10, 14, 19, 0.54) 0%, rgba(10, 14, 19, 0.44) 55%, rgba(10, 14, 19, 0.70) 100%);
+  --fs-l0-filter: none;
+  --fs-l1-bg: rgba(22, 27, 34, 0.86);
+  --fs-l1-border: rgba(255, 255, 255, 0.08);
+  --fs-l2-bg: rgba(11, 14, 19, 0.92);
+  --fs-l2-border: rgba(255, 255, 255, 0.12);
+  --fs-bar-bg: rgba(10, 14, 19, 0.82);
+  /* 全屏界面实景美术底图：assets/ui/bg-terminal.webp（功能页/局内全屏页）
+     · bg-deck1-ops.webp（上层战区配置台）· bg-deck2-tactical.webp（下层战区配置台）
+     注：CSS 变量里的 url() 会按「引用该变量的样式表」解析相对路径，故各表直接写相对路径，
+     统一用 --fs-l0-bg 压暗罩层叠在底图之上。 */
   --ink-shadow: rgba(6, 7, 9, 0.94);
   --tex-steel-tint: #A6AEB8; /* 钢板纹理 multiply 底色：纹理均值≈(59,60,58)，相乘后≈rgb(38,41,42) 炭板（V4.9 二次回调：原 #2F3134 压到近黑 → #90969E → #A6AEB8） */
   --panel-steel-image: url('../assets/ui/panel-steel-bg.webp');
@@ -221,6 +235,7 @@
   --cfg-backdrop-image: url('../assets/ui/boot-poster.webp');
   --cfg-steel-image: var(--panel-steel-image);
   --cfg-steel-size: 256px 256px;
+  --dlg-max-w: 860px;
 
   /* 动效曲线 */
   --ease-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);

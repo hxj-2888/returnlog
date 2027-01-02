@@ -1,18 +1,36 @@
 {
   "schema": 2,
-  "generated": "2027-01-01T13:53:28.497Z",
+  "generated": "2027-01-02T03:01:47.456Z",
   "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
-  "count": 242,
-  "totalBytes": 41397187,
+  "count": 275,
+  "totalBytes": 47191059,
   "packs": {
     "core": {
       "lazy": false,
-      "count": 99,
-      "totalBytes": 10951145,
+      "count": 132,
+      "totalBytes": 16745017,
       "files": [
         "assets/fx/crew-arm-fore.webp",
         "assets/fx/crew-arm-glove.webp",
         "assets/fx/crew-arm-upper.webp",
+        "assets/fx/crew-dmr-01.webp",
+        "assets/fx/crew-dmr-02.webp",
+        "assets/fx/crew-dmr-03.webp",
+        "assets/fx/crew-dmr-04.webp",
+        "assets/fx/crew-dmr-05.webp",
+        "assets/fx/crew-dmr-06.webp",
+        "assets/fx/crew-lmg-01.webp",
+        "assets/fx/crew-lmg-02.webp",
+        "assets/fx/crew-lmg-03.webp",
+        "assets/fx/crew-lmg-04.webp",
+        "assets/fx/crew-lmg-05.webp",
+        "assets/fx/crew-lmg-06.webp",
+        "assets/fx/crew-pistol-01.webp",
+        "assets/fx/crew-pistol-02.webp",
+        "assets/fx/crew-pistol-03.webp",
+        "assets/fx/crew-pistol-04.webp",
+        "assets/fx/crew-pistol-05.webp",
+        "assets/fx/crew-pistol-06.webp",
         "assets/fx/crew-rifle-01.webp",
         "assets/fx/crew-rifle-02.webp",
         "assets/fx/crew-rifle-03.webp",
@@ -28,6 +46,18 @@
         "assets/fx/crew-rifle-13.webp",
         "assets/fx/crew-rifle-14.webp",
         "assets/fx/crew-rifle-15.webp",
+        "assets/fx/crew-shotgun-01.webp",
+        "assets/fx/crew-shotgun-02.webp",
+        "assets/fx/crew-shotgun-03.webp",
+        "assets/fx/crew-shotgun-04.webp",
+        "assets/fx/crew-shotgun-05.webp",
+        "assets/fx/crew-shotgun-06.webp",
+        "assets/fx/crew-smg-01.webp",
+        "assets/fx/crew-smg-02.webp",
+        "assets/fx/crew-smg-03.webp",
+        "assets/fx/crew-smg-04.webp",
+        "assets/fx/crew-smg-05.webp",
+        "assets/fx/crew-smg-06.webp",
         "assets/fx/decal-armor.webp",
         "assets/fx/decal-glass.webp",
         "assets/fx/decal-steel.webp",
@@ -70,6 +100,9 @@
         "assets/smoke-cloud-sheet.webp",
         "assets/smoke-sprite.webp",
         "assets/ui/ammo-pack.png",
+        "assets/ui/bg-deck1-ops.webp",
+        "assets/ui/bg-deck2-tactical.webp",
+        "assets/ui/bg-terminal.webp",
         "assets/ui/boot-poster.webp",
         "assets/ui/bubble-bark-9slice.webp",
         "assets/ui/c4-bomb.png",
@@ -313,6 +346,114 @@
       "pack": "core"
     },
     {
+      "path": "assets/fx/crew-dmr-01.webp",
+      "bytes": 178026,
+      "sha256": "90a9be6d9b685ad070d19ae86b6be04dfa5b843db4e24cbc1fbc6eb1c4394644",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-dmr-02.webp",
+      "bytes": 160852,
+      "sha256": "ffb33f6bb964dfbb4043ee405a5cfbef62956c7c729a98bdd8a45a18601f3e16",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-dmr-03.webp",
+      "bytes": 207492,
+      "sha256": "c5eaa4d9c7afbe69a369ec520f37bf19cd6cab8e880609fdf4ebc9b734653e54",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-dmr-04.webp",
+      "bytes": 176422,
+      "sha256": "b004ff8f20ab73c741540b27c23289e61269ce7965f1d83d8ccd4a8962aea5ba",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-dmr-05.webp",
+      "bytes": 213536,
+      "sha256": "e9222430243b0d1a5e41bfc38cb869804c0d224ccc897b8dfbfbfaa50fb1b0ea",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-dmr-06.webp",
+      "bytes": 168480,
+      "sha256": "9c76986ee6626653ccc93de5c1e8b28aa7aaac5caeebd80acb4b4be71ad1d062",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-lmg-01.webp",
+      "bytes": 197790,
+      "sha256": "784817f994e15ee6bab880be2835c5e7399cc4e4b68048c540b244726333212b",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-lmg-02.webp",
+      "bytes": 167614,
+      "sha256": "7da3349a16d697fd6b5eba1aa88e0541d67ee09cc5e10f438fb4ae1e1b3fed99",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-lmg-03.webp",
+      "bytes": 224440,
+      "sha256": "5f46e0bc6aaa7f4aee83fc30313e5cc5e2afda24bff6d8055fa24de5693fea5c",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-lmg-04.webp",
+      "bytes": 193534,
+      "sha256": "8531143cebf702c73a18b4d7ca369505d7209c2336ff1eeb37e6b4884d4fceb4",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-lmg-05.webp",
+      "bytes": 217724,
+      "sha256": "0dd9e0b4729b021837db6abc8d449d1ab1175d98922d16c34aee9cf8331aab26",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-lmg-06.webp",
+      "bytes": 176294,
+      "sha256": "729862fe2056e29fc3a8cdf4451df5eb2feffa7adf5654648be83dd6faecff59",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-pistol-01.webp",
+      "bytes": 218828,
+      "sha256": "9b4a61b1020e1980e13ca466048a7c68b3714f83b0b7b4dc55860e7dca110e75",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-pistol-02.webp",
+      "bytes": 185212,
+      "sha256": "b909cdf1a2724dfb82ad0068ce160ee2f4b8bd2d6ac2ed4fb271888169d63b0d",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-pistol-03.webp",
+      "bytes": 213330,
+      "sha256": "1579df518b4a193c7732e4be09571e92483e4c8ae68db9a4d7e23aeaf6780a39",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-pistol-04.webp",
+      "bytes": 216752,
+      "sha256": "59fca1c62ce394e4fe7813a96f6e21273e4efca9979298610da1f3892d5d20b0",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-pistol-05.webp",
+      "bytes": 230612,
+      "sha256": "adba0852b0def1852d9b41285201e2843ec93530c02cb013da9bf0bde0e3d6d2",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-pistol-06.webp",
+      "bytes": 188652,
+      "sha256": "16a1682a2dba11e3f90d3756417891e4cdefe5ab9c047c675470bc505148146b",
+      "pack": "core"
+    },
+    {
       "path": "assets/fx/crew-rifle-01.webp",
       "bytes": 190602,
       "sha256": "af26f2ed29d43a186ecba25bcb98b59beac153b5705d1bc5b8124af1a223b456",
@@ -400,6 +541,78 @@
       "path": "assets/fx/crew-rifle-15.webp",
       "bytes": 210268,
       "sha256": "3f9a63fc862ad64bbffd8a5eef69564804e0c50e6a79a90678b574096f399662",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-shotgun-01.webp",
+      "bytes": 128870,
+      "sha256": "4782afab6cedc8eaac16b3dddc245dd68de1dc15f759e0f4735f986570111643",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-shotgun-02.webp",
+      "bytes": 117350,
+      "sha256": "1b7553863b4b6f72f560716e5b9ec47850d39b684b120ada880ac2a3c87b730a",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-shotgun-03.webp",
+      "bytes": 146090,
+      "sha256": "e4c906a5d42dd1ed6ed3e6becdd32fe04a9f6851722c250fda5f610c81c8615d",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-shotgun-04.webp",
+      "bytes": 137596,
+      "sha256": "12537f8e3c4cce2d7f46d91f2de742162462375a78cdf319fac85af4b4b117dd",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-shotgun-05.webp",
+      "bytes": 150316,
+      "sha256": "60ab293951b87868c995608f9b9adf99b5c939bea54ebd6bf48c970269d1b678",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-shotgun-06.webp",
+      "bytes": 127788,
+      "sha256": "d9301f435421867c318c77762e35969474b3851ec45127bbe5c99d23e21cef3d",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-smg-01.webp",
+      "bytes": 174236,
+      "sha256": "9fee4a7410bc9e5cf8c542b5fc38a012af0827729fcc1e9eb277a0ea063f0c6f",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-smg-02.webp",
+      "bytes": 158802,
+      "sha256": "ff42bdd5e055b1acf94c450806a9643e49924c352a6745948d4c142d5216ace3",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-smg-03.webp",
+      "bytes": 199234,
+      "sha256": "d4d3799f14698045b660fcb219f82cd9477a6452b0dacdaa338a6cc7a894447c",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-smg-04.webp",
+      "bytes": 173166,
+      "sha256": "77ce0249d0862f99602efc6d47d9cc2cd40ccc6a6feeedf0988a468fcb1db256",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-smg-05.webp",
+      "bytes": 204816,
+      "sha256": "53d86384c8ef759581b43558a5e3280042a0e38eea905303a23fef67a963d3c7",
+      "pack": "core"
+    },
+    {
+      "path": "assets/fx/crew-smg-06.webp",
+      "bytes": 162696,
+      "sha256": "a00fd8f7bbf7e1186b7dbfeecff549dad498ae75f91f029f618bc37c4e6e3970",
       "pack": "core"
     },
     {
@@ -1510,6 +1723,24 @@
       "path": "assets/ui/ammo-pack.png",
       "bytes": 80840,
       "sha256": "0629e97cc156a89cec67ca409650bc5f17561384dc101b267cae92aa8c6b9659",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/bg-deck1-ops.webp",
+      "bytes": 155384,
+      "sha256": "dfef5f2adfed24635e5b9af94981a4a812b37731c601f4bf330eb33e1f0a64a1",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/bg-deck2-tactical.webp",
+      "bytes": 110422,
+      "sha256": "bdc370487a6825bd6049ed60374b556fe64f7359f6d854a475783219ffeb5152",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/bg-terminal.webp",
+      "bytes": 111516,
+      "sha256": "d2b039d67d860d1a76cdbc88bd4ac4bf81f9764526bfc3d1083e85bf1f6da194",
       "pack": "core"
     },
     {

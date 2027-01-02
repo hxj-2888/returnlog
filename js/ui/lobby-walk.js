@@ -29,11 +29,11 @@
     fun:       { title: '娱乐室',     desc: '本局 15 人名单终端' }
   };
 
-  /* 圆桌 4 常驻剧情 NPC（全部位于圆桌与 6 把椅子外围的开阔过道，经 A* 寻路走动，彻底不踩不卡椅子） */
+  /* 圆桌常驻剧情 NPC（按分甲板真源 SKLobbyStory.npcsForDeck 过滤：map1 伊泽/老周/Astra，map2 Kesa/Astra） */
   var SEATS = [
     {
       id: 'social',
-      name: '林默 · 上层推理',
+      name: '伊泽 · 上层推演',
       group: 'deck1',
       defaultMode: 'trio',
       crewFile: 'crew-02.webp',
@@ -44,7 +44,7 @@
     },
     {
       id: 'tactical_pvp',
-      name: '陈骁 · 下层战区',
+      name: 'Kesa · 下层战区',
       group: 'deck2',
       defaultMode: 'control',
       crewFile: 'crew-04.webp',
@@ -55,8 +55,8 @@
     },
     {
       id: 'expedition',
-      name: '苏岚 · 跨层战役筹备',
-      group: 'deck2',
+      name: 'Astra · 气闸值守',
+      group: 'both',
       defaultMode: 'expedition',
       crewFile: 'crew-08.webp',
       row: 1,
@@ -66,8 +66,8 @@
     },
     {
       id: 'core_bio',
-      name: '老周 · 守卫 / 生化',
-      group: 'deck2',
+      name: '老周 · 生态与防化',
+      group: 'deck1',
       defaultMode: 'bio',
       crewFile: 'crew-12.webp',
       row: 0,
@@ -86,11 +86,12 @@
     { id: 'amb-5', crewFile: 'crew-10.webp', name: '仓储盘点员', rooms: ['warehouse', 'transit', 'airlock'] }
   ];
 
-  /* 2027-01-01 大厅精简：暂时关闭全部可交互物（地面功能终端 / 圆桌全息沙盘点击瞬移 /
-     重型升降梯交互 / 圆桌 NPC 对话与走近气泡 / 游览条）。恢复交互时改回 true 即可，
-     不暴力破坏底层架构；被关闭的绘制与交互分支全部走统一开关，不留死代码引用 */
+  /* 2027-01-01 大厅精简：地面功能终端 / 圆桌全息沙盘点击瞬移 / 重型升降梯交互 / 游览条
+     保持精简开关；圆桌 NPC 对话、铭牌与走近情境气泡走独立开关保持开启 */
   var LOBBY_INTERACTABLES_ENABLED = false;
+  var LOBBY_NPC_DIALOG_ENABLED = true;
   function interactablesOn() { return LOBBY_INTERACTABLES_ENABLED === true; }
+  function npcDialogOn() { return LOBBY_NPC_DIALOG_ENABLED === true; }
 
   /* 全船功能舱室地面交互终端（走近按 E 或直接点击触发） */
   var TERMINALS = [
@@ -103,29 +104,11 @@
   var TERMINAL_BY_ROOM = {};
   TERMINALS.forEach(function (t) { TERMINAL_BY_ROOM[t.room] = t; });
 
-  /* 4 位圆桌 NPC 走近（<= 3.5 米）情境短句气泡（双危机世界观口径） */
-  var NPC_BARKS = {
-    social: [
-      '巨构已经被入侵了，上层混进了改造潜伏者。',
-      '十五个人里，至少有几个只是长得像我们。',
-      '先认认各舱门禁，随时准备拉铃开会。'
-    ],
-    tactical_pvp: [
-      '卡住掩体再探头，别在走廊里站桩对枪。',
-      '建制军守点、反叛军突击，下层战区已经打成一锅粥。',
-      '热点、爆破、护送还是核心守卫？挑一项直接开打。'
-    ],
-    expedition: [
-      '跨层探险战役会以独立 DLC 扩展包形式推出。',
-      '多幕跨层路线还在筹备，当前大厅暂不出击。',
-      '想出发的话，先从当前甲板的战区面板挑一场。'
-    ],
-    core_bio: [
-      '上层样本失控扩散，下层前线改造体全面失控。',
-      '守核心别光撤，抢物资箱叠火力才扛得住。',
-      '上层生化还是下层生化？看你站在哪一层。'
-    ]
-  };
+  /* 圆桌 NPC 走近（<= 3.5 米）头顶气泡：统一从 SKLobbyStory.npcs[id].barks 读取 */
+  function getNpcBarks(seatId) {
+    var npc = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seatId];
+    return (npc && Array.isArray(npc.barks)) ? npc.barks : [];
+  }
 
   function resolveTerminals() {
     TERMINALS.forEach(function (t) {
@@ -140,37 +123,36 @@
   }
   resolveTerminals();
 
-  var HOLO = { x: 53.0, y: 32.98, r: 2.52 };
+  var HOLO = { x: 53.0, y: 33.0, r: 2.48, ryRatio: 0.84 };
   var SPAWN = G.nearestFree(53.0, 38.4);
 
   /* 双层甲板大厅空间预设（圆桌全息沙盘 / 出生点 / 西侧重型垂直升降梯 / 圆桌 NPC 安全落位） */
   var LOBBY_MAP_PRESETS = {
     map1: {
-      holo: { x: 53.0, y: 32.98, r: 2.52 },
+      holo: { x: 53.0, y: 33.0, r: 2.48, ryRatio: 0.84 },
       spawn: [53.0, 38.4],
       tunnel: {
         x: 32.2, y: 33.0, visualX: 31.0, visualY: 33.0, exitX: 34.6, exitY: 33.0,
         deckFrom: 'DECK 01', deckTo: 'DECK 02', nextMapId: 'map2', targetName: '下层工业甲板'
       },
+      /* 上层甲板仅站伊泽 / 老周 / Astra（Kesa 仅下层战区出现） */
       seats: {
-        social:       { pos: [57.8, 28.2], waypoints: [[57.8, 28.2], [59.4, 29.8], [56.8, 27.8], [59.2, 28.2]] },
-        tactical_pvp: { pos: [57.8, 37.6], waypoints: [[57.8, 37.6], [59.4, 34.4], [59.2, 37.8], [56.8, 38.0]] },
-        expedition:   { pos: [48.2, 37.6], waypoints: [[48.2, 37.6], [46.8, 34.4], [47.2, 38.0], [49.2, 38.0]] },
-        core_bio:     { pos: [48.2, 28.2], waypoints: [[48.2, 28.2], [46.8, 29.8], [49.2, 27.8], [47.2, 28.2]] }
+        social:     { pos: [57.8, 28.2], waypoints: [[57.8, 28.2], [59.4, 29.8], [56.8, 27.8], [59.2, 28.2]] },
+        expedition: { pos: [48.2, 37.6], waypoints: [[48.2, 37.6], [46.8, 34.4], [47.2, 38.0], [49.2, 38.0]] },
+        core_bio:   { pos: [48.2, 28.2], waypoints: [[48.2, 28.2], [46.8, 29.8], [49.2, 27.8], [47.2, 28.2]] }
       }
     },
     map2: {
-      holo: { x: 51.8, y: 38.5, r: 2.3 },
+      holo: { x: 51.98, y: 39.15, r: 2.52, ryRatio: 1.0 },
       spawn: [51.8, 44.6],
       tunnel: {
         x: 20.4, y: 61.0, visualX: 20.4, visualY: 61.0, exitX: 25.8, exitY: 60.5,
         deckFrom: 'DECK 02', deckTo: 'DECK 01', nextMapId: 'map1', targetName: '返航号 · DECK 01'
       },
-      /* 下层战区仅 3 名 NPC：林默（social）严格留守上层舰岛，不在 map2 刷新/绘制/碰撞/交互 */
+      /* 下层战区仅站 Kesa / Astra（伊泽、老周留守上层甲板） */
       seats: {
         tactical_pvp: { pos: [55.7, 44.4], waypoints: [[55.7, 44.4], [58.4, 41.6], [53.8, 45.2]] },
-        expedition:   { pos: [47.2, 44.9], waypoints: [[47.2, 44.9], [45.0, 41.6], [49.4, 45.2]] },
-        core_bio:     { pos: [47.6, 32.0], waypoints: [[47.6, 32.0], [45.2, 34.8], [49.8, 30.8]] }
+        expedition:   { pos: [47.2, 44.9], waypoints: [[47.2, 44.9], [45.0, 41.6], [49.4, 45.2]] }
       }
     }
   };
@@ -182,12 +164,15 @@
   function getActivePreset(mapId) {
     return LOBBY_MAP_PRESETS[mapId || currentMapId()] || LOBBY_MAP_PRESETS.map1;
   }
-  /* 上层推理 NPC 林默（social）上层独占：仅 map1 出现；其余 NPC 需在目标地图预设中存在才启用 */
+  /* 按 SKLobbyStory.npcsForDeck 分甲板过滤 NPC 站位（map1: 伊泽/老周/Astra，map2: Kesa/Astra） */
   function seatAllowedOnMap(seatOrId, mapId) {
     var id = (typeof seatOrId === 'string') ? seatOrId : (seatOrId && seatOrId.id);
     if (!id) return false;
     var mid = mapId || currentMapId();
-    if (mid === 'map2' && id === 'social') return false;
+    if (global.SKLobbyStory && typeof global.SKLobbyStory.npcsForDeck === 'function') {
+      var allowed = global.SKLobbyStory.npcsForDeck(mid);
+      if (allowed.indexOf(id) < 0) return false;
+    }
     var preset = LOBBY_MAP_PRESETS[mid];
     if (preset && preset.seats && !preset.seats[id]) return false;
     return true;
@@ -351,7 +336,7 @@
     if (global.SKAssets && typeof global.SKAssets.preloadTier2 === 'function') {
       global.SKAssets.preloadTier2();
     }
-    /* 首次游玩新玩家：船长林默主动迎新带队熟悉飞船 */
+    /* 首次游玩新玩家：当前甲板值守 NPC 主动迎新带队熟悉飞船 */
     try {
       if (!localStorage.getItem('rl_captain_onboard_v1')) {
         setTimeout(function () {
@@ -404,20 +389,24 @@
   var baseReady = false;
   var baseIsFallback = false;
   var baseLoadSeq = 0;
+  var baseMapId = (M && M.id) || 'map1';
   function resolveLobbyBaseSrc(mapObj) {
     var src = mapObj && mapObj.baseImg;
-    if (!src) return { src: 'assets/scene/v4/holo-ship-model.webp', fallback: true };
+    if (!src) return { src: 'assets/scene/v4/base-lit.webp', fallback: true };
     var full = /^(assets\/|https?:|file:)/.test(src) ? src : ('assets/scene/' + src);
     return { src: full, fallback: false };
   }
   function loadLobbyBaseImg(mapObj) {
     var seq = ++baseLoadSeq;
+    var targetMapId = (mapObj && mapObj.id) || 'map1';
     var info = resolveLobbyBaseSrc(mapObj);
+    if (baseMapId !== targetMapId) baseReady = false;
     baseIsFallback = info.fallback;
     var im = new Image();
     im.onload = function () {
       if (seq !== baseLoadSeq) return;
       baseImg = im;
+      baseMapId = targetMapId;
       baseReady = true;
     };
     im.onerror = function () {
@@ -428,9 +417,10 @@
         fb.onload = function () {
           if (seq !== baseLoadSeq) return;
           baseImg = fb;
+          baseMapId = targetMapId;
           baseReady = true;
         };
-        fb.src = 'assets/scene/v4/holo-ship-model.webp';
+        fb.src = 'assets/scene/v4/base-lit.webp';
       }
     };
     im.src = info.src;
@@ -481,8 +471,14 @@
   }
 
   var _initBase = resolveLobbyBaseSrc(M);
+  var _initBaseSeq = baseLoadSeq;
+  var _initBaseMapId = (M && M.id) || 'map1';
   baseIsFallback = _initBase.fallback;
-  trackAsset(baseImg, _initBase.src, '加载飞船实景甲板…', function () { baseReady = true; });
+  trackAsset(baseImg, _initBase.src, '加载飞船实景甲板…', function () {
+    if (_initBaseSeq !== baseLoadSeq) return;
+    baseMapId = _initBaseMapId;
+    baseReady = true;
+  });
 
   var spaceBgPreload = new Image();
   trackAsset(spaceBgPreload, 'assets/scene/v4/space-bg.webp', '同步深空星域背景…', null);
@@ -502,9 +498,7 @@
   doorMap2Img.onload = function () { doorMap2Ready = true; };
   doorMap2Img.src = 'assets/scene/v4/tex/map2-door-panel.webp';
 
-  var holoModelImg = new Image();
-  var holoModelReady = false;
-  trackAsset(holoModelImg, 'assets/scene/v4/holo-ship-model.webp', '加载 11 舱室全景沙盘…', function () { holoModelReady = true; });
+  /* 全息沙盘直接使用当前战区真实底图（base-lit.webp / map2-lit.webp）与 SKMaps 多边形真源，已废弃静态假图 holo-ship-model.webp */
 
   var playerImg = new Image();
   trackAsset(playerImg, 'assets/scene/crew/crew-01.webp', '同步主角船员档案…', null);
@@ -658,19 +652,19 @@
     var list = activeSeats();
     var cap = list[0];
     if (!cap) return;
-    var isDeck2 = currentMapId() === 'map2';
+    var mid = currentMapId();
+    var isDeck2 = mid === 'map2';
+    var greet = (global.SKLobbyStory && global.SKLobbyStory.greetings && global.SKLobbyStory.greetings[mid]) || null;
     var storyNpc = (global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[cap.id]) || {};
-    var speaker = isDeck2 ? '陈骁 · 下层战区接驳员' : '林默 · 上层舰岛代理大副';
-    var text = isDeck2
-      ? '刚接驳进场的外部来客？这里已经打成一锅粥了：下层战区是建制军与反叛军的正面拉锯，上层舰岛还混进了改造潜伏者。悬停圆桌的沙盘或点右下角「全部模式」就能挑战区，要我先带你转一圈下层甲板也行。'
-      : '刚接驳进场的外部来客？先别急着站队。上层舰岛表面照常运转，其实巨构早被入侵、人群里混进了吸收身体改造的潜伏者。中央圆桌上是全船 11 个舱室的实时全景沙盘，我可以带你走一圈，或者你直接挑一场开局。';
+    var speaker = (greet && greet.speaker) || (storyNpc.name ? (storyNpc.name + (storyNpc.title ? ' · ' + storyNpc.title : '')) : cap.name);
+    var text = (greet && greet.text) || (storyNpc.lines && storyNpc.lines[0]) || '';
     renderDlg({
       kind: 'npc',
       seat: cap,
       speaker: speaker,
       step: '外部来客接驳',
-      portrait: storyNpc.portrait || (isDeck2 ? 'assets/npc/npc-tactical.webp' : 'assets/npc/npc-social.webp'),
-      fallbackCrew: 'assets/scene/crew/' + cap.crewFile,
+      portrait: (greet && greet.portrait) || storyNpc.portrait || (isDeck2 ? 'assets/npc/npc-tactical.webp' : 'assets/npc/npc-social.webp'),
+      fallbackCrew: (greet && greet.fallbackCrew) || ('assets/scene/crew/' + cap.crewFile),
       text: text,
       buttons: [
         {
@@ -783,16 +777,28 @@
       state.dlg.timer = 0;
     }
   }
+  function blurActiveEl() {
+    var ae = document.activeElement;
+    if (ae && ae !== document.body && typeof ae.blur === 'function') {
+      try { ae.blur(); } catch (_) {}
+    }
+  }
   function closeAllDrawers(exceptId) {
     if (exceptId !== 'lobby-dlg') {
       stopTypewriter();
       state.dlg = null;
+      if (pickEl) pickEl.classList.remove('dlg-open');
     }
+    var closedAny = false;
     DRAWER_IDS.forEach(function (id) {
       if (id === exceptId) return;
       var el = document.getElementById(id);
-      if (el) el.hidden = true;
+      if (el && !el.hidden) {
+        el.hidden = true;
+        closedAny = true;
+      }
     });
+    if (closedAny) blurActiveEl();
     var trig = document.getElementById('lobby-mode-trigger');
     var cfg = document.getElementById('lobby-pop-config');
     if (trig && cfg) {
@@ -807,12 +813,15 @@
     var willOpen = el.hidden;
     closeAllDrawers(willOpen ? id : null);
     el.hidden = !willOpen;
+    if (!willOpen) blurActiveEl();
     if (id === 'lobby-pop-config') {
       var trig = document.getElementById('lobby-mode-trigger');
       if (trig) trig.setAttribute('aria-expanded', String(willOpen));
       var c = document.getElementById('lobby-drawer-caret');
       if (c) c.textContent = willOpen ? '▾' : '▴';
       if (willOpen) syncConfigPanel();
+    } else if (id === 'lobby-pop-tut' && willOpen && global.SKTutorial && typeof global.SKTutorial.syncDeck === 'function') {
+      global.SKTutorial.syncDeck();
     }
   }
   function openDrawer(id) {
@@ -820,6 +829,9 @@
     if (!el) return;
     closeAllDrawers(id);
     el.hidden = false;
+    if (id === 'lobby-pop-tut' && global.SKTutorial && typeof global.SKTutorial.syncDeck === 'function') {
+      global.SKTutorial.syncDeck();
+    }
     if (id === 'lobby-pop-config') {
       var trig = document.getElementById('lobby-mode-trigger');
       if (trig) trig.setAttribute('aria-expanded', 'true');
@@ -903,6 +915,8 @@
     pickEl.querySelectorAll('#home-mode [data-group-panel]').forEach(function (p) {
       p.hidden = (p.getAttribute('data-group-panel') !== grp);
     });
+    var cfgOv = document.getElementById('lobby-pop-config');
+    if (cfgOv) cfgOv.setAttribute('data-deck', grp);
     var hdrTitle = document.getElementById('cfg-header-title');
     if (hdrTitle) hdrTitle.textContent = '战术出征 · ' + (GROUP_NAMES[grp] || '下层战区');
     var leftPane = pickEl.querySelector('#lobby-pop-config .cfg-left');
@@ -997,11 +1011,13 @@
       ? (' · ' + tsEl.getAttribute('data-team-size') + 'v' + tsEl.getAttribute('data-team-size')) : '';
     if (subEl) subEl.textContent = modeShortFor(mode, grp) + tsTxt + ' · ' + roleTxt;
 
-    /* 同步圆桌高亮：林默仅上层存在；map2 下任何模式都不把焦点落到 social */
-    if (mode === 'trio' || mode === 'classic') state.activeSeatId = seatAllowedOnMap('social') ? 'social' : 'tactical_pvp';
-    else if (mode === 'control' || mode === 'escort' || mode === 'demolition' || mode === 'brawl') state.activeSeatId = 'tactical_pvp';
-    else if (mode === 'expedition' || mode === 'extract' || mode === 'escape' || mode === 'boss') state.activeSeatId = seatAllowedOnMap('expedition') ? 'expedition' : 'tactical_pvp';
-    else state.activeSeatId = 'core_bio';
+    /* 同步圆桌高亮：严格遵循分甲板站位，不把焦点落到本层不存在的 NPC */
+    var fallbackSeat = (activeSeats()[0] && activeSeats()[0].id) || 'social';
+    var wantSeat = 'core_bio';
+    if (mode === 'trio' || mode === 'classic') wantSeat = 'social';
+    else if (mode === 'control' || mode === 'escort' || mode === 'demolition' || mode === 'brawl') wantSeat = 'tactical_pvp';
+    else if (mode === 'expedition' || mode === 'extract' || mode === 'escape' || mode === 'boss') wantSeat = 'expedition';
+    state.activeSeatId = seatAllowedOnMap(wantSeat) ? wantSeat : fallbackSeat;
     syncConfigPanel();
   }
 
@@ -1035,13 +1051,14 @@
 
     closeAllDrawers('lobby-dlg');
     box.hidden = false;
+    if (pickEl) pickEl.classList.add('dlg-open');
     setPortrait(img, opts.portrait, opts.fallbackCrew);
     if (nameEl) nameEl.textContent = opts.speaker || '';
     if (stepEl) stepEl.textContent = opts.step || '';
 
     stopTypewriter();
     var full = opts.text || '';
-    /* 首帧立即渲染前段文本，杜绝林默开场台词等首帧空白闪烁 */
+    /* 首帧立即渲染前段文本，杜绝开场台词首帧空白闪烁 */
     var initShown = Math.min(full.length, 10);
     state.dlg = { kind: opts.kind, seat: opts.seat || null, idx: opts.idx || 0, fullText: full, shown: initShown, timer: 0 };
     textEl.textContent = full.slice(0, initShown);
@@ -1075,18 +1092,17 @@
   /* ---------------- NPC 实时对话选模式（intro → 挑模式 → 配置问答 → 确认出发） ----------------
      每个 NPC 认领一组模式；选中后 NPC 逐轮追问该模式的配置（人数/身份/时长/视野/敌我 AI 难度），
      每一步都可「跳过 · 按上次的来」直接套用上次登船的快照（SKLastPlay）。 */
-  /* expedition 已剥离为独立 DLC：大厅仅保留苏岚作为预告 NPC，不参与可玩模式流程 */
+  /* Astra 负责跨层气闸值守：封锁令解除前仅引导进入当前甲板演习配置 */
   var NPC_MODE_LIST = {
     social: ['trio', 'classic'],
     tactical_pvp: ['control', 'demolition', 'escort', 'brawl'],
     core_bio: ['bio', 'brawl'],
     expedition: []
   };
-  var FLOW_MODE_ASKS = {
-    social: '上层舰岛现在能开两种局：经典局三名内鬼互相认脸，盲鬼局四名内鬼谁也不认识谁。这次开哪一局？',
-    tactical_pvp: '下层战区打成一片：热点争夺、爆破模式、护送 VIP，还有人类守卫核心。想打哪一项？',
-    core_bio: '上层样本失控扩散、下层前线全面失控，核心守卫也吃紧。你打算打哪一场？'
-  };
+  function getNpcModePrompt(seatId) {
+    var npc = global.SKLobbyStory && global.SKLobbyStory.npcs && global.SKLobbyStory.npcs[seatId];
+    return (npc && npc.modePrompt) ? npc.modePrompt : '想练哪一项？';
+  }
   var FLOW_VIS_OPTS = [
     { v: 1, label: '正常版 · 经典视野' },
     { v: 2, label: '迷雾版 · 全船断电' },
@@ -1251,23 +1267,24 @@
   function openCurrentDeckConfig() {
     openConfigGroup(currentMapId() === 'map1' ? 'deck1' : 'deck2');
   }
-  /* 苏岚：跨层探险战役已剥离为独立 DLC 扩展包，仅保留大厅预告对话，不提供出击入口 */
+  /* Astra：西南气闸二级封锁值守，封锁解除前引导玩家进入当前甲板演习配置 */
   function openExpeditionDlcDialog(seat, lineIdx) {
     var meta = npcMeta(seat);
     var story = meta.story;
-    var lines = (story && story.lines && story.lines.length) ? story.lines : ['跨层探险战役将以独立 DLC 扩展包形式推出，敬请期待。'];
+    var lines = (story && story.lines && story.lines.length) ? story.lines : ['西南气闸目前处于二级封锁状态，先在当前甲板的演习里热身。'];
+    var choices = (story && story.choices) || [];
     state.activeSeatId = seat.id;
     markGuide('talked');
     var idx = Math.max(0, Math.min(lines.length - 1, lineIdx || 0));
     var btns = [];
     if (idx < lines.length - 1) {
-      btns.push({ label: '继续了解', primary: true, onClick: function () { openExpeditionDlcDialog(seat, idx + 1); } });
+      btns.push({ label: (choices[0] && choices[0].label) || '问问气闸封锁情况', primary: true, onClick: function () { openExpeditionDlcDialog(seat, idx + 1); } });
     }
-    btns.push({ label: '跳过 · 直接选模式', primary: idx === lines.length - 1, onClick: openCurrentDeckConfig });
-    btns.push({ label: '开启全船导览', onClick: function () { markGuide('holo'); startTour(); } });
+    btns.push({ label: (choices[2] && choices[2].label) || '进入演习配置', primary: idx === lines.length - 1, onClick: openCurrentDeckConfig });
+    btns.push({ label: (choices[1] && choices[1].label) || '先看一圈甲板动线', onClick: function () { markGuide('holo'); startTour(); } });
     renderDlg({
       kind: 'npc', seat: seat, idx: idx,
-      speaker: meta.speaker, step: 'DLC 预告 ' + (idx + 1) + ' / ' + lines.length,
+      speaker: meta.speaker, step: '气闸值守 ' + (idx + 1) + ' / ' + lines.length,
       portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
       text: lines[idx], buttons: btns
     });
@@ -1333,7 +1350,7 @@
       kind: 'npc', seat: seat, idx: 0,
       speaker: meta.speaker, step: '挑模式',
       portrait: meta.portrait, fallbackCrew: meta.fallbackCrew,
-      text: FLOW_MODE_ASKS[seat.id] || '想练哪一项？', buttons: btns
+      text: getNpcModePrompt(seat.id), buttons: btns
     });
   }
 
@@ -1609,8 +1626,10 @@
 
   /* ---------------- 全息沙盘命中与绘制 ---------------- */
   function getHoloTransform(cx, cy, radius) {
-    var sc = (radius * 1.66) / Math.max(M.bounds.w, M.bounds.h);
-    return { scale: sc, ox: cx - M.bounds.w * 0.5 * sc, oy: cy - M.bounds.h * 0.5 * sc };
+    var rx = radius;
+    var ry = radius * (HOLO.ryRatio || 1.0);
+    var sc = Math.max((rx * 2) / M.bounds.w, (ry * 2) / M.bounds.h) * 1.04;
+    return { scale: sc, ox: cx - M.bounds.w * 0.5 * sc, oy: cy - M.bounds.h * 0.5 * sc, rx: rx, ry: ry };
   }
   function hitTestHoloRoom(sx, sy) {
     var hp = wxToScreen(HOLO.x, HOLO.y);
@@ -1665,14 +1684,15 @@
       try { if (global.localStorage) localStorage.setItem('rl_deck02_brief_seen', '1'); } catch (_) {}
       closeAllDrawers();
     }
+    var greet = (global.SKLobbyStory && global.SKLobbyStory.greetings && global.SKLobbyStory.greetings.map2) || null;
     renderDlg({
       kind: 'npc',
       seat: cap || null,
-      speaker: '陈骁 · 下层战区简报',
+      speaker: (greet && greet.speaker) || 'Kesa · 下层战区教官',
       step: 'DECK 02 首次抵达',
-      portrait: storyNpc.portrait || 'assets/npc/npc-tactical.webp',
-      fallbackCrew: cap ? ('assets/scene/crew/' + cap.crewFile) : 'assets/scene/crew/crew-04.webp',
-      text: '已抵达「下层战区（DECK 02）」：建制军与反叛军正在这片甲板正面拉锯，外部威胁也在逼近；热点争夺、爆破、核心守卫与护送 VIP 都集中在这里，下层生化前线已全面失控。西南气闸的重型升降梯可随时返回上层舰岛（DECK 01）。',
+      portrait: (greet && greet.portrait) || storyNpc.portrait || 'assets/npc/npc-tactical.webp',
+      fallbackCrew: (greet && greet.fallbackCrew) || (cap ? ('assets/scene/crew/' + cap.crewFile) : 'assets/scene/crew/crew-04.webp'),
+      text: (greet && greet.text) || '欢迎来到相对下层结构。这里不像上层还讲究体面，建制军和反抗军的交火早就成了常态。中央沙盘能看清整片战区的连通口，挑一项实弹战例演习进去热身吧。',
       buttons: [
         { label: '了解 · 开始探索', primary: true, onClick: markSeen },
         { label: '跳过简报', onClick: markSeen }
@@ -1686,14 +1706,14 @@
     if (!map) return;
     M = map;
     var preset = getActivePreset(M.id);
-    HOLO = { x: preset.holo.x, y: preset.holo.y, r: preset.holo.r };
+    HOLO = { x: preset.holo.x, y: preset.holo.y, r: preset.holo.r, ryRatio: preset.holo.ryRatio || 1.0 };
     SPAWN = G.nearestFree(preset.spawn[0], preset.spawn[1]);
 
     resolveTerminals();
     rebuildLobbyDoors(M);
     loadLobbyBaseImg(M);
 
-    /* 重定位当前甲板生效的圆桌 NPC：map1 刷新 4 名（含林默），map2 仅 3 名（林默严格留守上层） */
+    /* 重定位当前甲板生效的圆桌 NPC：按 SKLobbyStory.npcsForDeck 过滤（map1 3 名，map2 2 名） */
     SEATS.forEach(function (s, idx) {
       var allow = seatAllowedOnMap(s, M.id);
       if (!allow) {
@@ -1722,8 +1742,11 @@
       s.wait = 1.2 + idx * 0.7;
     });
 
-    /* 焦点兜底：切到 map2 时若 activeSeatId 仍指向林默，自动回退为陈骁；悬停 / 对话同步失效清理 */
-    if (!seatAllowedOnMap(state.activeSeatId, M.id)) state.activeSeatId = 'tactical_pvp';
+    /* 焦点兜底：切层时若 activeSeatId 不在本层，自动回退为本层首位值守 NPC；悬停 / 对话同步失效清理 */
+    if (!seatAllowedOnMap(state.activeSeatId, M.id)) {
+      var firstAllowed = activeSeats(M.id)[0];
+      state.activeSeatId = firstAllowed ? firstAllowed.id : 'tactical_pvp';
+    }
     if (state.hoverSeatId && !seatAllowedOnMap(state.hoverSeatId, M.id)) state.hoverSeatId = null;
     if (state.dlg && state.dlg.seat && !seatAllowedOnMap(state.dlg.seat, M.id)) closeAllDrawers();
     if (state.nearPrompt && state.nearPrompt.type === 'seat' && !seatAllowedOnMap(state.nearPrompt.item, M.id)) state.nearPrompt = null;
@@ -1803,13 +1826,14 @@
   var tagsHost = document.getElementById('lobby-seat-tags');
   var tagEls = {};
   var barkEls = {};
-  /* 2027-01-01 大厅精简：不创建 NPC 铭牌/气泡与升降梯交互标签，并隐藏宿主容器 */
-  if (tagsHost && interactablesOn()) {
+  /* 空间铭牌与走近情境气泡：由独立开关 npcDialogOn() 控制，初始隐藏避免非本甲板 NPC 首帧闪现 */
+  if (tagsHost && npcDialogOn()) {
     SEATS.forEach(function (seat) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'seat-tag';
       btn.textContent = seat.name;
+      btn.style.display = 'none';
       btn.addEventListener('click', function () { activateSeat(seat); });
       tagsHost.appendChild(btn);
       tagEls[seat.id] = btn;
@@ -1817,6 +1841,7 @@
       var bk = document.createElement('div');
       bk.className = 'npc-bark';
       bk.setAttribute('aria-hidden', 'true');
+      bk.style.display = 'none';
       tagsHost.appendChild(bk);
       barkEls[seat.id] = bk;
       seat.barkIdx = 0;
@@ -2209,8 +2234,7 @@
     if (hr && interactablesOn()) { markGuide('holo'); teleportToRoom(hr.id); return; }
 
     var hs = hitTestSeat(sx, sy);
-    /* 2027-01-01 大厅精简：圆桌 NPC 对话交互关闭 */
-    if (hs && interactablesOn()) { activateSeat(hs); return; }
+    if (hs && npcDialogOn()) { activateSeat(hs); return; }
 
     var htn = hitTestTunnel(sx, sy);
     if (htn) {
@@ -2349,7 +2373,7 @@
   global.addEventListener('sk:mode', function () { setTimeout(syncDockSummary, 0); });
   global.addEventListener('sk:teamsize', function () { setTimeout(syncDockSummary, 0); });
 
-  /* ---------------- 光学透叠战术沙盘（融入圆桌暗铜金属光环，零黑饼贴图感） ---------------- */
+  /* ---------------- 真实地图真源全息沙盘（Map 1 / Map 2 1:1 坐标严格对齐） ---------------- */
   function drawHoloShip(T, cx, cy, radius) {
     if (radius < 12) return;
     var tf = getHoloTransform(cx, cy, radius);
@@ -2357,59 +2381,62 @@
     var seat = SEATS.find(function (s) { return s.id === state.activeSeatId; });
     var hlSet = {};
     if (seat && seat.rooms) seat.rooms.forEach(function (id) { hlSet[id] = true; });
+    var hasRealBase = !!(baseReady && !baseIsFallback && baseImg && baseImg.naturalWidth > 0);
 
     ctx.save();
-    /* 1. 轻柔径向光学投射底晕（完全透出底图圆桌材质，绝不糊不透明黑圆饼） */
-    var projGrad = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius);
-    projGrad.addColorStop(0, 'rgba(237,187,99, 0.22)');
-    projGrad.addColorStop(0.75, 'rgba(143,134,118, 0.14)');
-    projGrad.addColorStop(1, 'rgba(92, 67, 33, 0.02)');
-    ctx.fillStyle = projGrad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fill();
-
+    /* 1. 全息桌内圈裁剪区（严格贴合原全息发光内圈，不做额外圆心偏移、不铺纯黑实心底圆） */
+    var rxTable = tf.rx, ryTable = tf.ry;
     ctx.save();
-    /* 按底图圆桌 60° 俯视微椭圆内框精准裁剪，严丝合缝嵌入亮铜金发光环内 */
-    var rxTable = radius * 1.04, ryTable = radius * 0.90;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rxTable, ryTable, 0, 0, Math.PI * 2);
     ctx.clip();
 
-    /* 优先渲染 Google Flow 制作的 11 舱室实体全景沙盘模型图，无缝嵌入圆桌 */
-    if (holoModelReady) {
-      ctx.drawImage(holoModelImg, cx - rxTable, cy - ryTable, rxTable * 2, ryTable * 2);
-      /* 柔和边缘压暗使沙盘自然沉入金属圆桌凹槽 */
-      var rimShade = ctx.createRadialGradient(cx, cy, ryTable * 0.62, cx, cy, rxTable);
-      rimShade.addColorStop(0, 'rgba(7, 9, 12, 0)');
-      rimShade.addColorStop(1, 'rgba(7, 9, 12, 0.58)');
-      ctx.fillStyle = rimShade;
-      ctx.fillRect(cx - rxTable, cy - ryTable, rxTable * 2, ryTable * 2);
+    /* 2. 当前战区真实底图铺满内圈（无黑边），叠加 0.78 透明度与低饱和青灰滤层融进台面光效 */
+    if (hasRealBase) {
+      ctx.save();
+      ctx.globalAlpha = 0.78;
+      ctx.drawImage(baseImg, ox, oy, M.bounds.w * sc, M.bounds.h * sc);
+      ctx.restore();
     }
 
-    /* 叠加精准的 11 舱室交互热点层（悬停清晰高亮、点击直接瞬移对应舱室） */
-    ctx.globalCompositeOperation = 'screen';
+    /* 3. 低饱和青灰滤层 + 细坐标网格（透出原发光全息台面质感） */
+    ctx.fillStyle = 'rgba(22, 46, 60, 0.28)';
+    ctx.fillRect(cx - rxTable, cy - ryTable, rxTable * 2, ryTable * 2);
 
-    /* 走廊微光连线（有实体模型图时降低透明度仅作拓扑辅助） */
+    var gridStep = Math.max(8, Math.round(radius * 0.14));
+    ctx.strokeStyle = 'rgba(138, 168, 196, 0.09)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var gx = Math.floor((cx - rxTable) / gridStep) * gridStep; gx <= cx + rxTable; gx += gridStep) {
+      ctx.moveTo(gx + 0.5, cy - ryTable);
+      ctx.lineTo(gx + 0.5, cy + ryTable);
+    }
+    for (var gy = Math.floor((cy - ryTable) / gridStep) * gridStep; gy <= cy + ryTable; gy += gridStep) {
+      ctx.moveTo(cx - rxTable, gy + 0.5);
+      ctx.lineTo(cx + rxTable, gy + 0.5);
+    }
+    ctx.stroke();
+
+    /* 4. 走廊拓扑线（与 SKMaps 1:1 同源） */
     ctx.lineCap = 'butt';
-    M.corridors.forEach(function (c) {
+    (M.corridors || []).forEach(function (c) {
       ctx.beginPath();
       c.pts.forEach(function (p, i) {
         var px = ox + p[0] * sc, py = oy + p[1] * sc;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = holoModelReady ? 'rgba(143,134,118, 0.16)' : 'rgba(237,187,99, 0.30)';
-      ctx.lineWidth = Math.max(1.0, M.scale.corridor_w * sc * 0.42);
+      ctx.strokeStyle = hasRealBase ? 'rgba(148, 178, 206, 0.24)' : 'rgba(196, 180, 151, 0.34)';
+      ctx.lineWidth = Math.max(1.0, ((M.scale && M.scale.corridor_w) || 4) * sc * 0.36);
       ctx.stroke();
     });
 
-    /* 11 舱室交互热区 + 5 大功能终端同步标注 */
+    /* 5. SKMaps 真实房间多边形轮廓与交互高亮 */
     var pulse = 0.5 + 0.5 * Math.sin(T * 2.6);
     var hoveredRoom = null;
     M.rooms.forEach(function (r) {
       var isHover = state.hoverRoomId === r.id;
       var isHl = !!hlSet[r.id];
-      var term = interactablesOn() ? TERMINAL_BY_ROOM[r.id] : null; /* 2027-01-01 大厅精简：终端标注关闭 */
+      var term = interactablesOn() ? TERMINAL_BY_ROOM[r.id] : null;
       if (isHover) hoveredRoom = r;
       ctx.beginPath();
       r.poly.forEach(function (p, i) {
@@ -2417,15 +2444,15 @@
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
       ctx.closePath();
-      ctx.fillStyle = isHover ? 'rgba(237,187,99, 0.34)'
-        : term ? ('rgba(96, 165, 250, ' + (0.12 + pulse * 0.06).toFixed(3) + ')')
-        : isHl ? ('rgba(237,187,99, ' + (0.10 + pulse * 0.05).toFixed(3) + ')')
-        : (holoModelReady ? 'rgba(154, 166, 180, 0.03)' : 'rgba(154, 166, 180, 0.07)');
-      ctx.strokeStyle = isHover ? 'rgba(237,187,99, 0.96)'
-        : term ? 'rgba(96, 165, 250, 0.85)'
-        : isHl ? 'rgba(237,187,99, 0.72)'
-        : (holoModelReady ? 'rgba(143,134,118, 0.24)' : 'rgba(143,134,118, 0.40)');
-      ctx.lineWidth = isHover ? 1.8 : (term ? 1.25 : 0.85);
+      ctx.fillStyle = isHover ? 'rgba(196, 180, 151, 0.34)'
+        : term ? ('rgba(107, 155, 194, ' + (0.14 + pulse * 0.06).toFixed(3) + ')')
+        : isHl ? ('rgba(196, 180, 151, ' + (0.10 + pulse * 0.05).toFixed(3) + ')')
+        : (hasRealBase ? 'rgba(107, 155, 194, 0.05)' : 'rgba(154, 166, 180, 0.12)');
+      ctx.strokeStyle = isHover ? 'rgba(221, 208, 182, 0.96)'
+        : term ? 'rgba(107, 155, 194, 0.85)'
+        : isHl ? 'rgba(196, 180, 151, 0.72)'
+        : 'rgba(148, 178, 206, 0.42)';
+      ctx.lineWidth = isHover ? 1.8 : (term ? 1.25 : 0.9);
       ctx.fill();
       ctx.stroke();
 
@@ -2444,31 +2471,50 @@
       }
     });
 
-    /* 主角在沙盘上的实时光点 */
+    /* 6. 关键战术点位标注（热点区 / 爆破点，仅当当前地图声明时绘制） */
+    var anchors = M.modeAnchors || {};
+    var tacPts = [];
+    if (anchors.control && Array.isArray(anchors.control.zones)) {
+      anchors.control.zones.forEach(function (z, idx) {
+        if (z && typeof z.x === 'number' && typeof z.y === 'number') {
+          tacPts.push({ x: z.x, y: z.y, tag: 'H' + (idx + 1), color: 'rgba(107, 155, 194, 0.82)' });
+        }
+      });
+    }
+    if (anchors.demolition && Array.isArray(anchors.demolition.sites)) {
+      anchors.demolition.sites.forEach(function (sObj, idx) {
+        if (sObj && typeof sObj.x === 'number' && typeof sObj.y === 'number') {
+          tacPts.push({ x: sObj.x, y: sObj.y, tag: sObj.id || (idx === 0 ? 'A' : 'B'), color: 'rgba(192, 102, 102, 0.86)' });
+        }
+      });
+    }
+    tacPts.forEach(function (pt) {
+      var px = ox + pt.x * sc, py = oy + pt.y * sc;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(px - 2), Math.round(py - 2), 4, 4);
+    });
+
+    /* 7. 主角在沙盘上的实时光点 */
     var mx = ox + state.px * sc, my = oy + state.py * sc;
     ctx.fillStyle = SKPal.sand;
     ctx.beginPath();
     ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
     ctx.fill();
 
-    /* 战术水平光栅细纹 + 柔和扫描光带 */
-    ctx.fillStyle = 'rgba(237,187,99, 0.045)';
-    for (var sy = cy - radius; sy < cy + radius; sy += 4) {
-      ctx.fillRect(cx - radius, sy, radius * 2, 1);
-    }
-    var scanY = cy - radius + ((T * 22) % (radius * 2));
-    var scanG = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 2);
-    scanG.addColorStop(0, 'rgba(237,187,99, 0)');
-    scanG.addColorStop(1, 'rgba(237,187,99, 0.24)');
-    ctx.fillStyle = scanG;
-    ctx.fillRect(cx - radius, scanY - 10, radius * 2, 12);
+    /* 8. 轻度边缘柔化使沙盘自然融入原发光台面内圈 */
+    var rimShade = ctx.createRadialGradient(cx, cy, ryTable * 0.72, cx, cy, Math.max(rxTable, ryTable));
+    rimShade.addColorStop(0, 'rgba(14, 28, 38, 0)');
+    rimShade.addColorStop(1, 'rgba(14, 28, 38, 0.26)');
+    ctx.fillStyle = rimShade;
+    ctx.fillRect(cx - rxTable, cy - ryTable, rxTable * 2, ryTable * 2);
     ctx.restore();
 
-    /* 2. 缓慢旋转的 4 段暗铜断弧光环 */
+    /* 9. 缓慢旋转的 4 段低饱和暗铜断弧外环（贴合当前地图椭圆比例） */
     ctx.save();
     ctx.translate(cx, cy);
+    ctx.scale(1, (HOLO.ryRatio || 1.0));
     ctx.rotate(T * 0.14);
-    ctx.strokeStyle = 'rgba(237,187,99, 0.46)';
+    ctx.strokeStyle = 'rgba(196, 180, 151, 0.42)';
     ctx.lineWidth = 1.1;
     for (var a = 0; a < 4; a++) {
       var a0 = a * Math.PI * 0.5 + 0.18;
@@ -2489,7 +2535,7 @@
       var bx = Math.round(rx - tw * 0.5), by = ry - 30;
       ctx.fillStyle = SKPal.n900;
       ctx.fillRect(bx, by, tw, 24);
-      ctx.strokeStyle = hTerm ? 'rgba(96, 165, 250, 0.9)' : 'rgba(237,187,99, 0.85)';
+      ctx.strokeStyle = hTerm ? 'rgba(107, 155, 194, 0.9)' : 'rgba(196, 180, 151, 0.85)';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 23);
       ctx.fillStyle = SKPal.n100;
@@ -2998,11 +3044,13 @@
         var arow = amb.moving ? amb.facing : (amb.working ? amb.facing : 2);
         var acol = amb.moving ? (Math.floor(amb.walkT * (ambCols * 1.45)) % ambCols) : (Math.floor(T * 2.5) % ambCols);
         drawGroundedSprite(amb.img, acol, arow, asp[0], asp[1], amb.x, amb.y, s, amb.moving, amb.walkT, 0.96, ambPal, amb.yaw);
-        /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条（整像素对齐防颤动） */
+        /* NPC 正在维修任务点时：头顶显示极简工况短签 + 2px 哑光进度细条（对话态压暗至 0.25 聚焦主轴） */
         if (amb.working && amb.targetPt) {
           var pct = Math.max(0, Math.min(1, 1 - amb.workLeft / Math.max(0.5, amb.workDur)));
           var lx = Math.round(asp[0]);
           var ly = Math.round(asp[1] - BOX_H * s * 0.92);
+          ctx.save();
+          if (state.dlg) ctx.globalAlpha = 0.25;
           ctx.font = '500 10px system-ui,"Microsoft YaHei",sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
@@ -3015,6 +3063,7 @@
           ctx.fillRect(lx - 22, ly - 2, 44, 3);
           ctx.fillStyle = amb.targetPt.kind === 'hard' ? SKPal.sand : SKPal.n250;
           ctx.fillRect(lx - 22, ly - 2, Math.round(44 * pct), 3);
+          ctx.restore();
         }
         ctx.restore();
       } else if (a.kind === 'npc') {
@@ -3046,9 +3095,13 @@
         var tag = tagEls[seat.id];
         if (tag) {
           var onScreen = sp[0] > -40 && sp[0] < global.innerWidth + 40 && sp[1] > -40 && sp[1] < global.innerHeight + 40;
+          var dlgActive = !!state.dlg;
+          var dlgSeatId = (state.dlg && state.dlg.seat && state.dlg.seat.id) || null;
           tag.style.display = onScreen ? '' : 'none';
           tag.classList.toggle('sel', isSel);
           tag.classList.toggle('hovered', isHover || isNear);
+          tag.classList.toggle('is-dlg-dim', dlgActive && seat.id !== dlgSeatId);
+          tag.classList.toggle('is-dlg-focus', dlgActive && seat.id === dlgSeatId);
           /* 浮标只保留纯粹名字，[E] 交互由底部交互栏统一承担，杜绝重复注释 */
           tag.textContent = seat.name;
           if (onScreen) {
@@ -3070,10 +3123,9 @@
         if (bk) {
           var distBark = Math.hypot(state.px - seat.x, state.py - seat.y);
           var dlgOpen = !!(state.dlg || minimapState.open);
-          /* 2027-01-01 大厅精简：NPC 走近气泡关闭 */
-          var showBark = interactablesOn() && onScreen && !dlgOpen && distBark <= 3.5;
+          var showBark = npcDialogOn() && onScreen && !dlgOpen && distBark <= 3.5;
           if (showBark && !seat.wasNearBark) {
-            var lines = NPC_BARKS[seat.id] || [];
+            var lines = getNpcBarks(seat.id);
             if (lines.length) {
               bk.textContent = lines[seat.barkIdx % lines.length];
               seat.barkIdx = (seat.barkIdx + 1) % lines.length;
@@ -3111,9 +3163,10 @@
         var pcol = state.moving ? (Math.floor(state.walkT * (pCols * 1.6)) % pCols) : (Math.floor(T * 2.2) % pCols);
         drawGroundedSprite(playerImg, pcol, prow, psp[0], psp[1], state.px, state.py, s, state.moving, state.walkT, 1, 0, state.yaw);
 
-        /* 玩家自定义名称牌（整像素对齐杜绝移动颤动） */
+        /* 玩家自定义名称牌（对话态压暗至 0.25 避免抢夺焦点） */
         var meInput = document.getElementById('home-name-me');
         var meName = (meInput && meInput.value.trim()) || '船员 01';
+        if (state.dlg) ctx.globalAlpha = 0.25;
         ctx.font = '600 11.5px system-ui,"Microsoft YaHei",sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
@@ -3297,7 +3350,7 @@
       bestD = distTun;
       best = { type: 'tunnel', item: activeTun, label: '重型升降梯 · 前往「' + activeTun.targetName + '」[E]' };
     }
-    if (interactablesOn()) activeSeats().forEach(function (seat) {
+    if (npcDialogOn()) activeSeats().forEach(function (seat) {
       var d = Math.hypot(state.px - seat.x, state.py - seat.y);
       if (d < bestD) { bestD = d; best = { type: 'seat', item: seat, label: '按 E 与「' + seat.name + '」对话' }; }
     });
@@ -3421,7 +3474,7 @@
       : (global.SKHullBg && SKHullBg.traceShipClipPath ? SKHullBg.traceShipClipPath : null);
     var _drawRealism = (_mh && typeof _mh.drawCorridorRealism === 'function') ? _mh.drawCorridorRealism
       : (global.SKHullBg && SKHullBg.drawCorridorRealism ? SKHullBg.drawCorridorRealism : null);
-    if (baseReady && !baseIsFallback) {
+    if (baseReady && !baseIsFallback && baseMapId === M.id) {
       /* 唯一真源：2.5D 船壳南向下沿 → 紧致裁剪 → 底图 → 墙体/走廊 AO 纵深（优先走 M.renderHooks） */
       if (_drawUndercut) _drawUndercut(ctx, M, _sx, _sy, s, false);
       ctx.save();

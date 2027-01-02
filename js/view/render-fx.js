@@ -154,7 +154,7 @@
           ctx.beginPath(); ctx.ellipse(px, py, 3.1 * (1 - p * 0.45), 1.9 * (1 - p * 0.45), ang, 0, 7); ctx.fill();
         }
       } else if (f.type === 'tracer') {
-        const tz = (f.z != null ? f.z : gunZFor(f.ang != null ? f.ang : Math.atan2(f.y2 - f.y1, f.x2 - f.x1))) * VIEW.s;
+        const tz = (f.z != null ? f.z : gunZFor(f.ang != null ? f.ang : Math.atan2(f.y2 - f.y1, f.x2 - f.x1), f.wid)) * VIEW.s;
         const x1 = SX(f.x1), y1 = SY(f.y1) - tz, x2 = SX(f.x2), y2 = SY(f.y2) - tz;
         ctx.save(); ctx.lineCap = 'round';
         ctx.strokeStyle = 'rgba(255,225,140,' + (0.26 * a).toFixed(2) + ')'; ctx.lineWidth = 11;
@@ -167,7 +167,7 @@
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         ctx.restore();
       } else if (f.type === 'muzzle') {
-        const mz = (f.z != null ? f.z : gunZFor(f.ang)) * VIEW.s;
+        const mz = (f.z != null ? f.z : gunZFor(f.ang, f.wid)) * VIEW.s;
         const x = SX(f.x), y = SY(f.y) - mz;
         /* V4.4+ 统一分型开火精灵：按 f.wid 选择 standard/scatter/brake，其次回退 fx_muzzle_flash */
         const _wa = global.SKWeaponArt || null;
@@ -454,7 +454,7 @@
         ctx.strokeStyle = 'rgba(224,87,79,' + a.toFixed(2) + ')'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(SX(f.x), SY(f.y), (0.3 + 1.3 * p) * VIEW.s, 0, 7); ctx.stroke();
       } else if (f.type === 'shot') {
-        const sz = (f.z != null ? f.z : gunZFor(f.ang != null ? f.ang : Math.atan2(f.y2 - f.y1, f.x2 - f.x1))) * VIEW.s;
+        const sz = (f.z != null ? f.z : gunZFor(f.ang != null ? f.ang : Math.atan2(f.y2 - f.y1, f.x2 - f.x1), f.wid)) * VIEW.s;
         ctx.strokeStyle = 'rgba(255,235,150,' + a.toFixed(2) + ')'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(SX(f.x1), SY(f.y1) - sz); ctx.lineTo(SX(f.x2), SY(f.y2) - sz); ctx.stroke();
       } else if (f.type === 'shell') {
