@@ -157,7 +157,9 @@
     }
 
     /* 生化投掷物（复用 SKSanity.THROWABLES 数值真源）：飞行 → 引信 → 爆炸/火圈/烟云 */
-    function bioLaunchThrow(a, tType, tx, ty) {
+    /* 2027-01-02 重写：opts = { arcH, ratio, lobbed } —— 玩家路径传蓄力比；AI 路径不传保持旧行为。
+       飞行时长与抛物线高度对齐热点/护送口径（drawGrenades 渲染共用同一套字段）。 */
+    function bioLaunchThrow(a, tType, tx, ty, opts) {
       const G = getG();
       if (!G || !a || a.alien || !a.alive || a.downed || a.detained) return false;
       const bag = a._throwBag || {};
@@ -174,14 +176,18 @@
       const ex = a.x + (dx / d) * cd, ey = a.y + (dy / d) * cd;
       bag[tType] = Math.max(0, (bag[tType] | 0) - 1);
       a._nadeAmmo = Math.max(0, (bag.grenade | 0) + (bag.molotov | 0) + (bag.smoke | 0));
-      const flightDur = 0.42;
+      const _ratio = (opts && opts.ratio != null) ? Math.max(0, Math.min(1, opts.ratio)) : 0;
+      /* 热点/护送同源：飞行时长随距离与蓄力比增长（0.45~0.83s），抛物线高度随蓄力增长（0.85~2.30 米） */
+      const flightDur = 0.45 + Math.min(0.38, cd * 0.036 + _ratio * 0.14);
+      const arcH = (opts && opts.arcH != null) ? opts.arcH : 1.45;
       const fuseSec = tc.fuseSec != null ? tc.fuseSec : 0.5;
       G.bioGrenades = G.bioGrenades || [];
       G.bioGrenades.push({
         owner: a.i, alien: false, tType: tType, bagThrow: true,
         sx: a.x, sy: a.y, tx: ex, ty: ey, x: a.x, y: a.y,
         phase: 'flight',
-        t: 0, dur: flightDur, arcH: 1.45,
+        t: 0, dur: flightDur, arcH: arcH,
+        lobbed: !!(opts && opts.lobbed), spin: Math.random() * Math.PI * 2,
         flightT: 0, flightDur: flightDur,
         fuseT: fuseSec, fuseMax: fuseSec,
         radius: tc.radius != null ? tc.radius : (tType === 'grenade' ? 2.5 : (tType === 'molotov' ? 2.35 : 2.6)),
@@ -200,7 +206,31 @@
       return true;
     }
 
-    /* 玩家按 G 松开投出（生化普通人类） */
+    /* 2027-01-02 重写：与热点/护送 calcNadeTargetAt 同源 —— 蓄力比决定投掷距离（minDist→maxDist），
+       沿瞄准方向 0.2m 步进墙体/家具钳制（free 回退扫描），高抛（ratio≥0.25）可越过室内矮掩体 */
+    function _bioNadeTarget(a, ang, wantDist, ratio) {
+      const canLob = ratio >= 0.25;
+      const step = 0.2;
+      let reach = 0;
+      for (let s2 = step; s2 <= wantDist + 0.001; s2 += step) {
+        const ds = Math.min(s2, wantDist);
+        const nx = a.x + Math.cos(ang) * ds, ny = a.y + Math.sin(ang) * ds;
+        if (typeof free === 'function' && !free(nx, ny)) break;
+        reach = ds;
+      }
+      if (reach <= 0) reach = Math.min(step, wantDist);
+      let fx = a.x + Math.cos(ang) * reach, fy = a.y + Math.sin(ang) * reach;
+      /* 低抛终点落在矮掩体内部时沿射线回退到最近合法落点（热点同款） */
+      if (typeof free === 'function' && !free(fx, fy)) {
+        for (let bs = reach; bs >= step; bs -= step) {
+          const bx = a.x + Math.cos(ang) * bs, by = a.y + Math.sin(ang) * bs;
+          if (free(bx, by)) { fx = bx; fy = by; break; }
+        }
+      }
+      return { x: fx, y: fy, dist: Math.hypot(fx - a.x, fy - a.y), arcH: 0.85 + ratio * 1.45, lobbed: canLob };
+    }
+
+    /* 玩家松开投出（G 键 / 左键 / 空格 / 触控共用；蓄力比决定距离，与热点/护送同口径） */
     function bioPlayerThrow(me) {
       const G = getG();
       if (!G || !G.bioMode || !me || me.alien || me._brawlUlt) return false;
@@ -213,10 +243,22 @@
         if (!G.spectMode) toast((SKSanity.THROWABLES && SKSanity.THROWABLES[tType] && SKSanity.THROWABLES[tType].name || '投掷物') + '已用完 · 按 Z 用 50 积分补给（同时补 20 发子弹）');
         return false;
       }
-      let tx = (G.aimX != null) ? G.aimX : (me.x + Math.cos(me._aimAng || 0) * 5.5);
-      let ty = (G.aimY != null) ? G.aimY : (me.y + Math.sin(me._aimAng || 0) * 5.5);
-      const ok = bioLaunchThrow(me, tType, tx, ty);
-      if (G.me && G.me._activeSlot >= 3 && G.me._activeSlot <= 5) { /* 保持当前栏位，便于连续观察剩余数量 */ }
+      const S = SKSanity.THROWABLES || {};
+      const tc = S[tType] || {};
+      const minD = tc.minDist != null ? tc.minDist : 1.4;
+      const maxD = tc.maxDist != null ? tc.maxDist : 9.0;
+      const chSec = tc.chargeSec != null ? tc.chargeSec : 0.95;
+      const ratio = Math.max(0, Math.min(1, (ch.t || 0) / chSec));
+      const wantDist = minD + (maxD - minD) * ratio;
+      const ax = (G.aimX != null ? G.aimX : (me.x + 1)) - me.x;
+      const ay = (G.aimY != null ? G.aimY : me.y) - me.y;
+      const ang = (Math.hypot(ax, ay) > 0.05) ? Math.atan2(ay, ax) : 0;
+      const tgt = _bioNadeTarget(me, ang, wantDist, ratio);
+      const ok = bioLaunchThrow(me, tType, tgt.x, tgt.y, { arcH: tgt.arcH, ratio: ratio, lobbed: tgt.lobbed });
+      /* 与热点/护送一致：投掷完成自动回枪位（下次投掷再按 3/4/5 或 G） */
+      if (ok && me === G.me && G.me._activeSlot >= 3 && G.me._activeSlot <= 5) {
+        me._activeSlot = (me._weaponSlot === 2) ? 2 : 1;
+      }
       return ok;
     }
 
@@ -626,6 +668,15 @@
         if ((ag._brawlInvulnT || 0) > 0) ag._brawlInvulnT = Math.max(0, ag._brawlInvulnT - dt);
         if ((ag._extInvulnT || 0) > 0) ag._extInvulnT = Math.max(0, ag._extInvulnT - dt);
         if ((ag._bioThrowT || 0) > 0) ag._bioThrowT = Math.max(0, ag._bioThrowT - dt);
+        /* 投掷物蓄力推进（热点/护送同源）：每帧 +dt 封顶 chargeSec；倒地/被拘立即取消 */
+        if (ag._nadeCharge) {
+          if (!ag.alive || ag.downed || ag.detained) ag._nadeCharge = null;
+          else {
+            const _tch = (SKSanity.THROWABLES && SKSanity.THROWABLES[ag._nadeCharge.tType]) || {};
+            const _cSec = _tch.chargeSec != null ? _tch.chargeSec : 0.95;
+            ag._nadeCharge.t = Math.min(_cSec, (ag._nadeCharge.t || 0) + dt);
+          }
+        }
       }
       G.brawlSupplyT = (G.brawlSupplyT == null ? supInt : G.brawlSupplyT - dt);
       if (G.brawlSupplyT <= 0) {

@@ -3,6 +3,19 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 重写：生化普通人类投掷逻辑与热点/护送完全同源（蓄力距离 + 投掷预览线 + 完整特效）] — 2027-01-02
+
+- **依据**：用户裁定 —— 「有关投掷的逻辑重新写一套：此前按 3 切到手雷栏后左键投掷无蓄力投掷线、无特效」。逐项核查确认三处缺失：① **蓄力推进缺失**——生化 tick 从不推进 `_nadeCharge.t`（热点在自家 tick 每帧 +dt 封顶 chargeSec），蓄力比恒 0；② **投掷预览线整段不渲染**——`render.js` 复用热点 `drawGrenades` 的门禁要求四个特效列表非空，而**蓄力中四个列表全空** → 蓄力线/蓄力条/落点圈整段跳过；③ **投掷语义不同源**——`bioPlayerThrow` 按瞄准点距离钳制（与蓄力无关），无墙体钳制、无 spin/lobbed/蓄力弧高，投完不回枪位。
+- **本批改动（`js/modes/brawl-bio.js` + `js/view/render.js`）**：
+  1. **`bioPlayerThrow` 重写**：投掷距离 = `minDist + (maxDist-minDist)×蓄力比`（SKSanity.THROWABLES 真源 chargeSec/minDist/maxDist），沿瞄准方向 `_bioNadeTarget` 0.2m 步进 `free()` 钳制（低抛 ratio<0.25 被室内矮掩体拦截、高抛可越过 + 终点回退扫描，与热点 `calcNadeTargetAt` 同款）；投掷成功自动回枪位（`_activeSlot=_weaponSlot===2?2:1`，热点 `onPrimaryUp` 同语义）。
+  2. **`bioLaunchThrow` 扩展 `opts={arcH,ratio,lobbed}`**（AI 路径不传保持旧行为）：抛物线高度 0.85+ratio×1.45（0.85~2.30m）、飞行时长 0.45+min(0.38, dist×0.036+ratio×0.14)（热点公式）、补 `spin` 随机旋转与 `lobbed` 字段——飞行拖尾烟迹/引信序列帧/爆炸圈全部走热点 `drawGrenades` 共用渲染。
+  3. **新增 `_bioNadeTarget`**：墙体/家具钳制 + 落点回退，供玩家路径与预览共用同一落点算法。
+  4. **`brawlTick` 蓄力推进**：每帧 `_nadeCharge.t += dt` 封顶 chargeSec；倒地/被拘立即取消（与热点 tick 同源）。
+  5. **`render.js` 门禁与上下文修复**：`drawThrowables` 调用门禁补 `G.me._nadeCharge`（蓄力中列表全空也能画预览），rc 补 `free/doorBlockedSegment`（预览落点钳制与热点完全同源）。
+- **资源串**：`brawl-bio.js / render.js` → `20270102w`。
+- **读数变化**（2027-01-02）：`node --check` 两文件通过；`npm run ui:lint` PASS（89 文件）；`check:zones` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；真实键鼠回归——蓄力推进实测 0.63→0.97s（封顶 chargeSec 0.95）；预览渲染逐帧调用（侦听 drawThrowables 52→201→666 次）；满蓄力投掷落点 9.0m（撞墙环境钳到 6.6m，`free` 钳制生效）、`arcH=2.30`、`lobbed=true`、`spin=true`、飞行时长 0.83s、投完自动回枪位；短按点投短距离；G 键满蓄力同读数；全程零 pageerror；实拍 `bio-charge-preview.png`（黄色虚线抛物线 + 橙色落点爆炸圈 + 红色内伤圈 + 距离读数 9.0m + 底部「左键 投掷 / 左键/V 取消」提示）。
+- **下一批立项依据**：① AI 人类投掷路径（`bioAiTryThrow`）仍按目标点距离直接 `bioLaunchThrow`（AI 无蓄力概念），如需 AI 也用蓄力弧高可再传 opts；② 英雄手雷（`throwBioHeroGrenade`）为即点即投无蓄力，与热点英雄口径一致，无需改动。
+
 ## [返航录V4.9.1 · 修复：生化普通人类投掷物栏左键/空格不投掷（接入开火键三路同源）] — 2027-01-02
 
 - **依据**：用户回归反馈 —— 「按 3 时数字栏确实跳到了手雷，但按左键并不会像热点以及护送模式那样正常扔出手雷」。

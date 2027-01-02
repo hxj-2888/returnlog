@@ -2568,13 +2568,15 @@
           try { _mImpl.drawOverlay({ G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById, free: (typeof free==='function'?free:R.free), doorBlockedSegment: (typeof doorBlockedSegment==='function'?doorBlockedSegment:R.doorBlockedSegment), coverBlocksRay: _coverBlocksRay, clipZoneByCover: clipZoneByCover }, 'world', T); } catch (_) {}
         }
       }
-      /* 生化模式人类英雄手雷与原生爆炸序列帧特效 */
-      if (G.bioMode && global.SKModes && ((G.bioGrenades && G.bioGrenades.length) || (G.bioNadeBlasts && G.bioNadeBlasts.length) || (G.bioFirePools && G.bioFirePools.length) || (G.bioSmokeClouds && G.bioSmokeClouds.length))) {
+      /* 生化模式手雷与原生爆炸序列帧特效（2027-01-02：投掷蓄力预览线共用热点 drawGrenades ——
+         蓄力中四个列表可能全空，门禁补上 me._nadeCharge，否则投掷线/蓄力条/落点圈整段不渲染；
+         rc 补 free/doorBlockedSegment，蓄力预览的落点钳制与热点完全同源） */
+      if (G.bioMode && global.SKModes && ((G.bioGrenades && G.bioGrenades.length) || (G.bioNadeBlasts && G.bioNadeBlasts.length) || (G.bioFirePools && G.bioFirePools.length) || (G.bioSmokeClouds && G.bioSmokeClouds.length) || (G.me && G.me._nadeCharge))) {
         const _ctrlDraw = global.SKModes.get('control');
         if (_ctrlDraw && typeof _ctrlDraw.drawThrowables === 'function') {
           try {
             _ctrlDraw.drawThrowables(
-              { G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById },
+              { G, M, ctx, SX, SY, VIEW, canSee, visibleAt, roomNameById, free: (typeof free==='function'?free:R.free), doorBlockedSegment: (typeof doorBlockedSegment==='function'?doorBlockedSegment:R.doorBlockedSegment) },
               { grenades: G.bioGrenades || [], nadeBlasts: G.bioNadeBlasts || [], firePools: G.bioFirePools || [], smokeClouds: G.bioSmokeClouds || [] },
               T
             );
