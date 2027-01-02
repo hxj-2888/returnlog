@@ -99,14 +99,38 @@
     var cur = (b._extHp != null) ? b._extHp : ((b._brawlHp != null) ? b._brawlHp : (b.hp != null ? b.hp : mx));
     return { hp: cur, max: mx, frac: mx > 0 ? (cur / mx) : 1 };
   }
-  /* 武器最佳交战距离带（纯走位策略，不改任何武器数值） */
+  /* 反透视统一守卫（2027-01-02 · FIX-01~04）：只有同时满足「视野内 + 无烟雾遮挡 + 无实体掩体遮挡」，
+     才允许读取敌方内部状态（_extHp / _brawlHp / _armorHp / _rifleReloadT 等）。
+     任一条件不满足一律返回 false，调用方按「未知（满血、未换弹）」处理，绝不隔墙/隔掩体读实时数值。 */
+  function canReadEnemyState(ctx, a, b) {
+    if (!ctx || !a || !b) return false;
+    var G = ctx && ctx.G;
+    if (ctx.observerVisionAt) {
+      var alVis = (G && (G.extMode === 'control' || G.extMode === 'demolition')) ? false : !!(a.alien || (G && G.bioMode && a._brawlUlt));
+      if (!ctx.observerVisionAt(a.x, a.y, alVis, _visionAimAng(a), b.x, b.y)) return false;
+    } else if (ctx.losNow && !ctx.losNow(a.x, a.y, b.x, b.y)) {
+      return false;
+    }
+    if (ctx.losNow && !ctx.losNow(a.x, a.y, b.x, b.y)) return false;
+    if (ctx.smokeBlocks) {
+      if (ctx.smokeBlocks(a.x, a.y, b.x, b.y)) return false;
+    } else if (global.SKCognition && global.SKCognition.smokeBlocksAt &&
+               global.SKCognition.smokeBlocksAt(G && G.smokeClouds, a.x, a.y, b.x, b.y)) {
+      return false;
+    }
+    var rayPad = isTacticalHigh(G, a) ? coverCfg().rayPad : 0.08;
+    if (coverBlocksSeg(a.x, a.y, b.x, b.y, rayPad, ctx.M)) return false;
+    return true;
+  }
+  /* 武器最佳交战距离带（纯走位策略，不改任何武器数值；FIX-05：2 号位按 _secondaryId 区分沙鹰/左轮） */
   function _weaponRangeBand(a) {
-    var wid = (a && a._weaponSlot === 2) ? 'pistol' : ((a && a._primaryId) || 'rifle');
+    var wid = (a && a._weaponSlot === 2) ? ((a && a._secondaryId) || 'pistol') : ((a && a._primaryId) || 'rifle');
     if (wid === 'shotgun') return { min: 2.0, max: 4.6 };
     if (wid === 'smg') return { min: 3.0, max: 5.8 };
     if (wid === 'lmg') return { min: 5.6, max: 9.5 };
     if (wid === 'dmr') return { min: 7.0, max: 10.4 };
-    if (wid === 'pistol' || wid === 'revolver') return { min: 3.2, max: 6.5 };
+    if (wid === 'revolver') return { min: 2.4, max: 6.8 };
+    if (wid === 'pistol') return { min: 3.2, max: 6.5 };
     return { min: 4.4, max: 7.8 };
   }
   function findNearestEnemy(ctx, a, maxRange, filterFn) {
@@ -165,14 +189,16 @@
         var sc = d;
         var invuln = ((b._extInvulnT || 0) > 0.10 || (b._brawlInvulnT || 0) > 0.10);
         if (invuln) sc += (tacUlt ? 40.0 : 18.0);
-        if (coverBlocksSeg(a.x, a.y, b.x, b.y, rayPad, M)) sc += (tacUlt ? 7.5 : 5.5);
-        var hpB = _readHpPair(b);
-        var effHp = hpB.hp + (b._armorHp | 0);
+        /* FIX-02 反透视：被实体掩体遮挡（coverBlocksSeg）的目标，不读取其血量/护甲/换弹计时，仅保留距离与集火等合法信息 */
+        var occluded = coverBlocksSeg(a.x, a.y, b.x, b.y, rayPad, M);
+        if (occluded) sc += (tacUlt ? 7.5 : 5.5);
         if (G.extMode === 'escort' && a.alien && b._isVip) {
           /* 护送伏击方：医疗盾开启期间全力集火破盾（废掉 1500 回血）；平时也避免被中距离护卫带偏火力 */
           if (st && st.medHealing && (st.medShieldHp || 0) > 0) sc -= (tacUlt ? 5.8 : 3.8);
           else sc -= (tacUlt ? 2.2 : 1.6);
-        } else {
+        } else if (!occluded) {
+          var hpB = _readHpPair(b);
+          var effHp = hpB.hp + (b._armorHp | 0);
           if (tacUlt) {
             /* 终极 TTK 斩杀模型：有效血量（含甲）越低越优先拔除，制造 5v4 人数雪崩 */
             if (effHp <= 48 || hpB.frac <= 0.40) sc -= 4.8;
@@ -198,7 +224,7 @@
         } else if (focusId != null && b.i === focusId) {
           sc -= 1.7;
         }
-        if ((b._rifleReloadT || 0) > 0.2) sc -= (tacUlt ? 1.8 : 1.0);
+        if (!occluded && (b._rifleReloadT || 0) > 0.2) sc -= (tacUlt ? 1.8 : 1.0);
         if (G.extMode === 'demolition' && st && st.bomb) {
           if ((st.bomb.state === 'carried' && st.bomb.carrier === b.i) || b._demoAction === 'plant' || b._demoAction === 'defuse') sc -= (tacUlt ? 5.0 : 3.2);
         } else if (vip) {
@@ -573,7 +599,7 @@
       var isUltW = isTacticalUltimate(G, a);
       var finDist = isUltW ? 11.0 : 8.5;
       var finHp = isUltW ? 65 : 42;
-      if (d < finDist) {
+      if (d < finDist && canReadEnemyState(ctx, a, tgt)) {
         var tPair = _readHpPair(tgt);
         if ((tPair.hp + (tgt._armorHp | 0)) <= finHp) finishPistol = true;
       }
@@ -1034,7 +1060,7 @@
     if (isTacticalUltimate(G, a)) {
       /* 终极武器感知确定性 ADS：DMR(0.06)/LMG(0.26) 几乎全程吃满散布折减；
          SMG/霰弹绝不开镜保留跑打机动；步枪/手枪中远距开镜、近距满速横移躲弹 */
-      var widU = (slot === 2) ? 'pistol' : (a._primaryId || 'rifle');
+      var widU = (slot === 2) ? ((a._secondaryId) || 'pistol') : (a._primaryId || 'rifle');
       var hpLowU = _readHpPair(a).frac < 0.28;
       var dodgingU = (a._dodgeT || 0) > 0;
       if (widU === 'shotgun' || widU === 'smg' || hpLowU || dodgingU) { clearAiAds(a); return false; }
@@ -1054,7 +1080,7 @@
     }
     if (isTacticalHigh(G, a)) {
       /* 高强度武器感知主动开镜：尊重 AI_ADS.forWeapon(wid) 性格与原版移速/散布倍率，零数值改动 */
-      var wid = (slot === 2) ? 'pistol' : (a._primaryId || 'rifle');
+      var wid = (slot === 2) ? ((a._secondaryId) || 'pistol') : (a._primaryId || 'rifle');
       var wCfg = (typeof C.forWeapon === 'function') ? C.forWeapon(wid) : { minDist: (slot === 2 ? C.pistolMinDist : C.rifleMinDist), enterChance: C.enterChance };
       var hpLow = _readHpPair(a).frac < 0.35;
       var dodging = (a._dodgeT || 0) > 0;
@@ -1145,12 +1171,17 @@
        严禁在敌方火力下原地站桩吃满弹匣；血量落后时主动拉扯止损，由满血队友接管枪线 */
     var ultKiteBack = false;
     if (tacUltF && !tgt._isVip && !(G && G.extMode === 'escort' && !a.alien)) {
+      /* FIX-04 反透视：自身血量恒可读；敌方血量仅在当前无遮挡可见（canReadEnemyState）时才读取，
+         不可见时按「未知」保守处理——自身残血即拉扯止损，不隔墙比较敌方血量 */
       var selfHpF = _readHpPair(a);
-      var tgtHpF = _readHpPair(tgt);
-      if (selfHpF.frac < 0.40 && (tgtHpF.frac - selfHpF.frac) >= 0.22) {
-        ultKiteBack = true;
-        prefMin = Math.max(prefMin, 6.2);
-        prefMax = Math.max(prefMax, 9.6);
+      if (selfHpF.frac < 0.40) {
+        var tgtKnownF = canReadEnemyState(ctx, a, tgt);
+        var tgtHpF = tgtKnownF ? _readHpPair(tgt) : null;
+        if (!tgtKnownF || (tgtHpF.frac - selfHpF.frac) >= 0.22) {
+          ultKiteBack = true;
+          prefMin = Math.max(prefMin, 6.2);
+          prefMax = Math.max(prefMax, 9.6);
+        }
       }
     }
     var radius = opts.radius != null ? opts.radius : 1.45;
@@ -1645,6 +1676,7 @@
     getDiffProfile: getDiffProfile,
     isTacticalHigh: isTacticalHigh,
     isTacticalUltimate: isTacticalUltimate,
+    canReadEnemyState: canReadEnemyState,
     tickAiReaction: tickAiReaction,
     tickBackTurn: tickBackTurn,
     aimTargetAngle: aimTargetAngle,

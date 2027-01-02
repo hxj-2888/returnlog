@@ -40,10 +40,9 @@
 
 ## 三、快速开始与门禁
 
-- **直接游玩**：双击 `index.html`（`file://` 直开），或运行 `npm start` 启动本地静态服务。
-- **日常门禁**：`npm run e2e`（等同 `npm test`，串行跑板校验 + 主页/8 模式/26 任务审计 + 竞技冒烟）。
-- **完整收口**：`npm run e2e:full`（追加资产守卫与 T3 体检）。
-- **专项命令**：`npm run plate:check` · `npm run smoke:modes` · `npm run guard` · `npm run sim`。
+- **直接游玩**：双击 `index.html`（`file://` 直开）；无需构建、无运行时第三方依赖。
+- **界面规范扫描**：`npm run ui:lint`（`python3 scripts/ui-lint.py`，静态检查令牌/配色/圆角/阴影等规范）。
+- **专项命令**：`npm run sim`（蒙特卡洛模拟）· `npm run sim:control`（热点对局模拟）· `npm run check:zones`（Map2 热点零切割）· `npm run test:ui`（端到端 UI 审计，需本机 Edge 与 `playwright-core`）。
 
 ## 四、目录结构
 

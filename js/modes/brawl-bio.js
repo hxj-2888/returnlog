@@ -385,7 +385,15 @@
           const p = Math.min(1, gr.flightT / Math.max(0.05, gr.flightDur || 0.42));
           gr.x = gr.sx + (gr.tx - gr.sx) * p;
           gr.y = gr.sy + (gr.ty - gr.sy) * p;
-          if (p >= 1) { gr.phase = 'fuse'; gr.fuseT = gr.fuseMax != null ? gr.fuseMax : (gr.fuseT || 0.5); }
+          if (p >= 1) {
+            gr.phase = 'fuse'; gr.fuseT = gr.fuseMax != null ? gr.fuseMax : (gr.fuseT || 0.5);
+            /* FIX-06 手雷落地弹跳音（对齐热点 control.js 飞行→引信切换瞬间响一次，带距离衰减；
+               燃烧弹/烟雾弹的落地音在其引信结束生成火池/烟云时统一播放，不重复） */
+            if (!G.simMode && gr.tType !== 'molotov' && gr.tType !== 'smoke' && SND.nadeBounce) {
+              const bv = (typeof SND.volAt === 'function') ? SND.volAt(gr.tx, gr.ty, 0.9, 16) : 0.55;
+              if (bv > 0) SND.nadeBounce(bv);
+            }
+          }
           continue;
         }
         gr.fuseT = (gr.fuseT || 0) - dt;
@@ -724,6 +732,11 @@
           const eHealTag = G.brawlEndless ? (endlessHeal > 0 ? (' · 生命 +' + endlessHeal + '（' + picker._brawlHp + '/' + picker._brawlHpMax + '）') : ' · 生命已满') : '';
           G.brawlSupplies.splice(si, 1);
           G.fx.push({ type: 'heal', x: sc.x, y: sc.y, t: 0.7, dur: 0.7 });
+          /* FIX-06 补给箱拾取音：玩家本人拾取时播放补给音（无尽模式回血时叠医疗音），与热点补给/子弹包同源 */
+          if (!G.simMode && picker === G.me && !G.spectMode) {
+            if (SND.ammo) SND.ammo();
+            if (G.brawlEndless && endlessHeal > 0 && SND.med) SND.med();
+          }
           const gain = Math.max(1, (sc.evo == null ? 1 : (sc.evo | 0)));
           if (!picker.alien && G.bioMode) {
             /* 生化人类（玩家/AI 同规则）：弹药箱 = 步枪弹匣+备弹回满（20/60）、手枪回满、三栏投掷物补满各 1；
@@ -799,6 +812,8 @@
         const _econA = global.SKWeaponEcon;
         const _gain = (_econA && typeof _econA.pickupAmmoPack === 'function') ? (_econA.pickupAmmoPack(G, packer) | 0) : 0;
         G.fx.push({ type: 'pickup', x: pk.x, y: pk.y, t: 1.2, dur: 1.2, item: 'ammo' });
+        /* FIX-06 掉落子弹包拾取音：仅玩家本人拾取时播放补给音（AI 拾取不发声） */
+        if (!G.simMode && packer === G.me && !G.spectMode && SND.ammo) SND.ammo();
         if (packer === G.me && !G.spectMode) {
           toast('拾取子弹包 · 步枪备弹 +' + _gain + '（' + (packer._rifleMag | 0) + '/' + (packer._rifleReserve | 0) + '）· 手枪已满');
         }

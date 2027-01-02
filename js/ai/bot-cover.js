@@ -556,9 +556,18 @@
     if (backCov || shotBlocked) {
       var tacHighCov = !!(ctx && ctx.G && global.SKBotBase && global.SKBotBase.isTacticalHigh && global.SKBotBase.isTacticalHigh(ctx.G, a));
       var tacUltCov = !!(ctx && ctx.G && global.SKBotBase && global.SKBotBase.isTacticalUltimate && global.SKBotBase.isTacticalUltimate(ctx.G, a));
-      var tHpMax = threat._extHpMax || threat._brawlHpMax || threat.maxHp || 100;
-      var tHpCur = (threat._extHp != null) ? threat._extHp : ((threat._brawlHp != null) ? threat._brawlHp : (threat.hp != null ? threat.hp : tHpMax));
-      var enemyVuln = tacHighCov && (((threat._rifleReloadT || 0) > 0.2) || tHpCur <= (tacUltCov ? 55 : 40));
+      /* FIX-01 反透视：该分支正是缩在掩体后 / 枪线被掩体遮挡（shotBlocked）时执行——
+         仅当 !shotBlocked 且通过统一可见性守卫（视野内 + 无烟雾 + 无掩体遮挡）时，才允许读取敌方血量与换弹计时；
+         否则一律按「未知（满血、未换弹）」处理，enemyVuln 强制为 false */
+      var canReadCov = !shotBlocked && !!(global.SKBotBase && typeof global.SKBotBase.canReadEnemyState === 'function' &&
+        global.SKBotBase.canReadEnemyState(ctx, a, threat));
+      var tHpMax = 100, tHpCur = 100, tReloading = false;
+      if (canReadCov) {
+        tHpMax = threat._extHpMax || threat._brawlHpMax || threat.maxHp || 100;
+        tHpCur = (threat._extHp != null) ? threat._extHp : ((threat._brawlHp != null) ? threat._brawlHp : (threat.hp != null ? threat.hp : tHpMax));
+        tReloading = (threat._rifleReloadT || 0) > 0.2;
+      }
+      var enemyVuln = !!(tacHighCov && canReadCov && (tReloading || tHpCur <= (tacUltCov ? 55 : 40)));
       var holdWait = enemyVuln ? (tacUltCov ? 0.10 : 0.18) : (tacUltCov ? (0.30 + Math.random() * 0.22) : (0.45 + Math.random() * 0.40));
       var phase = a._covPhase;
       if (phase !== 'hold' && phase !== 'peek' && phase !== 'duck') {

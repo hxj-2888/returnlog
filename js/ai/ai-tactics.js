@@ -154,7 +154,8 @@
       /* 终极档最优阵容选枪（同武器池、零数值改动）：
          兼顾机动移速（moveSpeedDelta / fireMoveSlow）、换弹节奏与交火距离段真实 DPS：
          - 据点模式（高频转点 + 0-7m 房区交火）：主力冲锋枪（+0.6 移速、204/168 DPS、1.35s 换弹）+ 突击步枪；
-         - 爆破模式（快攻/回防 + 全距对枪）：主力突击步枪 + 冲锋枪，辅以少量连狙控长廊，规避低速轻机枪拖慢转点；
+         - 爆破模式（快攻/回防 + 全距对枪）：主力突击步枪（零移速惩罚）+ 轻机枪（守点架枪持续压制），
+           压低冲锋枪 / 双管霰弹（中远距离衰减明显）与连狙（射速节奏偏慢），与下方权重逐一对应；
          - 护送模式（6-14m 中远对射 + 护盾压制）：主力突击步枪（零移速惩罚），辅以适量轻机枪/连狙，规避近距衰减的冲锋枪与双管霰弹 */
       var isUltPick = !!(global.SKBotBase && typeof global.SKBotBase.isTacticalUltimate === 'function' && global.SKBotBase.isTacticalUltimate(G, a));
       if (isUltPick) {

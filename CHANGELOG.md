@@ -3,6 +3,26 @@
 > 版本口径：**返航录V4.9.5**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.5 · 修复：AI 反透视视线守卫（FIX-01~04）+ 左轮/AI 适配 + 生化音效尾项 + 脚本清理（FIX-05~08）] — 2027-01-02
+
+- **依据**：V4.9.5 复验遗留清单（8 项）：4 项 P1「高/终极档 AI 隔掩体/隔墙读取敌方内部数值（零透视违规）」、2 项 AI 适配与音效尾项、1 项选枪注释与权重不一致、1 项 package.json 失效脚本。
+- **本批改动**：
+  1. **FIX-01~04 统一反透视守卫（`js/ai/bot-base.js`）**：新增只读守卫 `canReadEnemyState(ctx, a, b)` 并导出（`SKBotBase.canReadEnemyState`）——同时满足「`observerVisionAt` 视野内（无该函数时退 `losNow`）+ 无烟雾阻断（`ctx.smokeBlocks` / `SKCognition.smokeBlocksAt`）+ 无实体掩体遮挡（`coverBlocksSeg`）」才返回 `true`，否则调用方按「未知（满血、未换弹）」处理。
+     - **FIX-02 目标评分**：`findNearestEnemy` 把 `coverBlocksSeg` 提为布尔量 `occluded`；被掩体遮挡时跳过 `_readHpPair` / `_armorHp` 斩杀加分与 `_rifleReloadT` 换弹空窗加分（仅保留距离、集火板、锁定粘性等合法信息）。
+     - **FIX-03 `finishPistol`**：残血切副武器判定增加 `canReadEnemyState(ctx, a, tgt)` 前置，隔掩体不再切枪补刀。
+     - **FIX-04 `ultKiteBack`**：终极残血拉扯只读自身血量；敌方可见时才比较血量差，不可见时自身 `<40%` 即保守拉扯。
+     - **FIX-01 `js/ai/bot-cover.js#stepCoverCombat`**：`backCov || shotBlocked` 分支新增 `canReadCov = !shotBlocked && canReadEnemyState(ctx, a, threat)`；隔掩体时 `tHpCur/tReloading` 按未知处理、`enemyVuln` 强制 `false`，不再因隔墙读到敌方换弹/残血而提前探头。
+  2. **FIX-05 左轮/AI 适配（`js/ai/bot-base.js`）**：`_weaponRangeBand` 与 `updateAiAds` 两处 `(slot === 2) ? 'pistol'` 改为读 `a._secondaryId || 'pistol'`，`widU === 'revolver'` 分支可达；左轮交战距离带按新定位 `0–8m 高伤重击` 设为 `2.4~6.8m`（沙鹰保持 `3.2~6.5m`）。
+  3. **FIX-06 生化/人鬼音效尾项**：
+     - `js/modes/brawl-bio.js#tickBioThrowables`：手雷 `flight → fuse` 落地瞬间补 `SND.nadeBounce(SND.volAt(gr.tx, gr.ty, 0.9, 16))`（对齐热点 `control.js`，燃烧弹/烟雾弹落地音仍在引信结束生成火池/烟云时播，不重复）。
+     - `js/modes/brawl-bio.js#brawlTick`：玩家本人拾取补给箱播 `SND.ammo()`（无尽模式回血时叠 `SND.med()`）、拾取掉落子弹包播 `SND.ammo()`，均受 `!G.simMode` 保护。
+     - `js/engine/audio.js`：新增 `whoosh(vol)`（有采样走 `play('whoosh')`，否则合成 70ms 高通噪声 + 100ms 低通尾音），`game.js` 全模式擦弹 `SND.whoosh(0.18)` 死调用转为真实音效。
+  4. **FIX-07 选枪注释对齐（`js/ai/ai-tactics.js`）**：爆破模式终极选枪注释改为与权重一致——「主力突击步枪（零移速惩罚）+ 轻机枪（守点架枪持续压制），压低冲锋枪/双管霰弹（中远距离衰减明显）与连狙（射速节奏偏慢）」，不改权重、零行为变化。
+  5. **FIX-08 脚本清理（`package.json` / `README.md` / `AGENTS.md`）**：`ui:lint` 改为 `python3 scripts/ui-lint.py`（开发仓另留 `ui:lint:js` → `node scripts/ui-lint-all.cjs`）；新增 `check:zones`、`sim:control` 两个指向已入库脚本的条目；README「快速开始与门禁」与 AGENTS.md 门禁条目改为公开仓真实可用的 `npm run ui:lint / test:ui / check:zones / sim`（开发仓完整 `e2e-full` / `asset-guard` 以 `node` 直调）；公开导出仓 `package.json` 由本地 `_public-release/sync-returnlog-pkg.cjs` 只保留 `sim / sim:control / test:ui / check:zones / ui:lint` 五项，GitHub 上不再出现指向 `tools/*` 与未入库测试的失效脚本。
+  6. **资源串**：`audio.js / ai-tactics.js / bot-cover.js / bot-base.js / brawl-bio.js` → `20270102z3`。
+- **读数变化**（2027-01-02）：全量 `node --check` 100 文件 0 失败；`python3 scripts/ui-lint.py` PASS（89 文件）；`tests/check-hotspot-zones.cjs` PASS；`node tests/weapon-systems-check.cjs` 86 PASS / 0 FAIL；`node tools/asset-guard.cjs` PASS；`node tests/check-t3.cjs` PASS 7 / WARN 5 / FAIL 0；`node tests/sim-map2-control.cjs --seeds 20270101` 正常完赛（建制军 150 : 94.1，零异常）；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；无头真局冒烟：终极档 control / demolition / escort / brawl 与高档 control 各 8s，AI 全员有位移、零 pageerror；音效探针：`SND.whoosh(0.18)` 写入 `whoosh` 日志、人鬼补给箱/子弹包拾取各触发 `ammo`、生化手雷落地触发 `nadeBounce:0.79` → `explosion:0.91`；反透视静态扫描 `js/ai/` 下敌方 `_extHp/_brawlHp/_armorHp/_rifleReloadT` 读取点全部位于 `canReadEnemyState` / `occluded` / `canReadCov` 守卫之后。
+- **下一批立项依据**：① 终极档 AI 收紧反透视后「残血斩杀/换弹窗口」触发频次下降，可用 `tests/sim-map2-control.cjs` 多 seed 对比胜率后再决定是否回调权重；② `tests/ui-e2e-audit.cjs` 的 `#home-go` 首页动画竞态仍为存量测试问题（`tests/smoke-modes.cjs` 阶段 3 超时）；③ 公开仓 `tests/ui-e2e-audit.cjs` 内部会调用 `npm run plate:check`，公开仓未收录 `tests/plate/validate.cjs`，如需公开端可跑全套审计再决定是否随仓发布 plate 校验器。
+
 ## [返航录V4.9.5 · 修复：人鬼/生化世界道具美术补齐（子弹包与物资箱改用现有美术，替换代码手画）] — 2027-01-02
 
 - **依据**：用户反馈「部分美术资产没有更新到位，人鬼大战里的子弹包还是代码画的，把用代码绘制的美术都换成现有美术」。

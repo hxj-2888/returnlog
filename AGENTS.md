@@ -22,7 +22,7 @@
 5. **AI 与玩家配置平等（R20）**：唯一允许的差异仅限决策层；血量、移速、视野、射速、冷却与交互判据双方同源，禁止另立第二份定义。
 6. **调试契约与 DOM id 同步**：保留 `window.SKV3._t` 既有调试方法与语义（只增不删不改语义）；`js/ui/templates.js` 与 `js/game.js` 共享的 DOM id 改名须双处同步。
 7. **素材署名与删除授权**：所有 `LICENSE*` / `CREDITS*` 不可删；未经用户逐项确认，严禁擅自删除、移动或覆盖运行素材（细则见 `docs/ASSET_GOVERNANCE.md`）。
-8. **中文记录、脱敏与门禁**：文档与提交信息一律中文（`type(scope): 摘要`），严格脱敏（严禁出现个人邮箱、本机绝对路径或任何生成工具/模型品牌名）；改动前先核对允许范围，提交前确保全量 `node --check` 语法检查通过，并按改动规模跑 `npm run e2e` / `npm run guard` 至全绿。
+8. **中文记录、脱敏与门禁**：文档与提交信息一律中文（`type(scope): 摘要`），严格脱敏（严禁出现个人邮箱、本机绝对路径或任何生成工具/模型品牌名）；改动前先核对允许范围，提交前确保全量 `node --check` 语法检查通过，并按改动规模跑 `npm run test:ui` / `npm run check:zones` / `npm run ui:lint` 至全绿（完整开发仓另跑 `node tests/e2e-full.cjs` / `node tools/asset-guard.cjs`）。
 
 ## 三、专册索引
 

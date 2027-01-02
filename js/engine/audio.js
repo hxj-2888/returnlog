@@ -259,6 +259,17 @@
         noiseLp(0.28, v * 0.20, 300);
         beep(72, 58, 0.22, 'sine', 0.028 * v);
       },
+      /* FIX-06 擦弹呼啸音：敌弹从身侧 ≤1.45m 高速掠过时的轻量高频噪声（audio.js 此前无此方法，
+         game.js 的 SND.whoosh(0.18) 长期为死调用）。有采样走 play('whoosh')，否则合成短促高通噪声。 */
+      whoosh: function (vol) {
+        if (!on || isSim() || (vol != null && vol <= 0)) return;
+        const v = Math.max(0.04, Math.min(0.6, vol == null ? 0.18 : vol));
+        note('whoosh');
+        if (!play('whoosh', v, 0.94 + Math.random() * 0.14)) {
+          noise(0.07, v * 0.85, 1500);
+          noiseLp(0.10, v * 0.30, 800);
+        }
+      },
       nadeBounce: function (vol) {
         note('nadeBounce');
         const v = Math.max(0.08, Math.min(0.85, vol == null ? 0.55 : vol));
