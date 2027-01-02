@@ -193,7 +193,7 @@
     spawn: {
       hubRoom: 'bridge',
       blue: { room: 'warehouse', roomTag: 'warehouse', x: 53.0, y: 9.0, r: 3.0 },
-      red: { room: 'armory', roomTag: 'armory', x: 103.0, y: 71.5, r: 3.0 },
+      red: { room: 'armory', roomTag: 'armory', x: 101.8, y: 72.6, r: 3.0 },
       escort: {
         startRoom: 'bridge',
         startPoint: { x: 33.6, y: 32.0 },

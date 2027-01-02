@@ -1302,6 +1302,7 @@
     if (slotNum === 1 || slotNum === 2) {
       a._activeSlot = slotNum;
       if (a._nadeCharge) a._nadeCharge = null;
+      if (ctx && ctx.G && a === ctx.G.me) ctx.G._fireHeld = false;
       return true;
     }
     /* 护卫方没有 [3] 手雷槽：3/4/5 键直接吞掉，避免 _activeSlot 落到空槽位导致无法 ADS/开火 */
@@ -1353,6 +1354,7 @@
         }
         me._activeSlot = 1;
         me._weaponSlot = 1;
+        if (me === G.me) G._fireHeld = false;
         if (!G.simMode && !G.spectMode && me === G.me && ctx.toast) {
           ctx.toast('手雷已耗尽 · 自动切回 [1] 步枪');
         }
@@ -2629,9 +2631,11 @@
               ang: ang
             });
           }
-          if (!G.simMode && global.SKSound && typeof global.SKSound.shot === 'function') {
-            const vol = typeof global.SKSound.volAt === 'function' ? global.SKSound.volAt(vip.x, vip.y, 0.6) : 0.45;
-            if (vol > 0.02) global.SKSound.shot(vol);
+          /* 护卫/博士枪声走局内音频实例 ctx.SND（BUG-06：原 global.SKSound 全仓不存在） */
+          if (!G.simMode && ctx.SND && typeof ctx.SND.shot === 'function') {
+            const sndRange = (global.SKSanity && global.SKSanity.SOUND && global.SKSanity.SOUND.shotR) || 20;
+            const vol = typeof ctx.SND.volAt === 'function' ? ctx.SND.volAt(vip.x, vip.y, 0.78, sndRange) : 0.45;
+            if (vol > 0.02) ctx.SND.shot(vol);
           }
           if (vip._vipAdsCounter.left <= 0) vip._vipAdsCounter = null;
         }
@@ -2992,6 +2996,7 @@
       if (!a.alien) {
         /* ================= 护卫方 AI：步枪短点射 + 避雷位移 + 空匣换弹后撤 + 10 人环形阵型 ================= */
         const gp = B ? B.profile('escort', 'guard') : {};
+        const tacUltG = !!(B && B.isTacticalUltimate && B.isTacticalUltimate(G, a));
         const stAlert = !!st.medHealing;
         /* 2026-12-31 受袭还击：每帧汇总枪声/枪口焰/中弹线索（带误差方位），供转向扫掠、追兵推进与盲射压制 */
         const SA = global.SKBotAlert || null;
@@ -3000,7 +3005,9 @@
         const alertActive = !!(alertInfo && alertInfo.active);
         /* 警戒波次结束才清空追兵指派，保证同一波次内追兵固定、不随走位循环换人 */
         if (!alertActive && st && st._escAssaultSet) st._escAssaultSet = null;
-        const stAlertNow = stAlert || alertActive;
+        const nowVH0 = G.playT != null ? G.playT : 0;
+        const vipHurtRecent = !!(tacUltG && vip && vip._vipHurtClue && (nowVH0 - (vip._vipHurtClue.t || 0)) < 3.5);
+        const stAlertNow = stAlert || alertActive || vipHurtRecent;
         const doorInfo = B ? B.nearestDoor(G, a.x, a.y) : { door: null, dist: 1e9 };
         const nearDoorObj = doorInfo.door;
         const nearDoorD = doorInfo.dist;
@@ -3015,8 +3022,38 @@
         const scan = B
           ? B.findNearestEnemy(ctx, a, bestDistCap, function (al) { return !!al.alien; })
           : { tgt: null, dist: 1e9 };
-        const bestEnemy = scan.tgt;
-        const bestDist = scan.dist;
+        let bestEnemy = scan.tgt;
+        let bestDist = scan.dist;
+        /* 终极护卫集火协同（零透视：仅在自身合法视野与射程内筛选对博士威胁最大的可见伏击者，集中火力秒杀） */
+        if (tacUltG && bestEnemy && vip && vip.alive && !vip.downed && G && Array.isArray(G.agents)) {
+          let focusTgt = bestEnemy;
+          let focusDist = bestDist;
+          let focusSc = 1e9;
+          for (let fi = 0; fi < G.agents.length; fi++) {
+            const fa = G.agents[fi];
+            if (!fa || !fa.alive || fa.downed || !fa.alien) continue;
+            const dSelf = Math.hypot(fa.x - a.x, fa.y - a.y);
+            if (dSelf > bestDistCap) continue;
+            if (ctx.observerVisionAt && !ctx.observerVisionAt(a.x, a.y, false, a.aim != null ? a.aim : 0, fa.x, fa.y)) continue;
+            if (ctx.losNow && !ctx.losNow(a.x, a.y, fa.x, fa.y)) continue;
+            if (ctx.smokeBlocks && ctx.smokeBlocks(a.x, a.y, fa.x, fa.y)) continue;
+            const dToVip = Math.hypot(fa.x - vip.x, fa.y - vip.y);
+            const losToVip = (!ctx.losNow || ctx.losNow(fa.x, fa.y, vip.x, vip.y));
+            const faHp = fa._extHp != null ? fa._extHp : 100;
+            const scF = dToVip * 0.75 + dSelf * 0.35 - (losToVip ? 3.5 : 0) - (faHp <= 50 ? 2.8 : 0);
+            if (scF < focusSc) { focusSc = scF; focusTgt = fa; focusDist = dSelf; }
+          }
+          bestEnemy = focusTgt;
+          bestDist = focusDist;
+        }
+        /* 终极护卫受袭方位响应：无可见敌人时若博士 2.5s 内刚遭射击，立即转向博士受击方位扫敌（零透视、复用合法 _vipHurtClue） */
+        if (tacUltG && !bestEnemy && vip && vip._vipHurtClue && B && B.updateFacing) {
+          const vhc = vip._vipHurtClue;
+          const nowVH = G.playT != null ? G.playT : 0;
+          if (vhc.ang != null && (nowVH - (vhc.t || 0)) < 2.5) {
+            B.updateFacing(a, a.x + Math.cos(vhc.ang) * 4, a.y + Math.sin(vhc.ang) * 4);
+          }
+        }
 
         /* ---- 1. 高优先级躲避手雷：落点/当前位置 ≤ nadeDodgeRadius 格时，沿反方向撤出 3.2~4.0 米 ---- */
         const nadeDodgeR = gp.nadeDodgeRadius != null ? gp.nadeDodgeRadius : 2.8;
@@ -3082,8 +3119,10 @@
         /* ---- 1.45 职责切换（2026-12-31）：残血护卫进光环回血 / 博士停滞时护送职责（优先级高于阵型/防区） ---- */
         const hpMaxGD = (a._extHpMax | 0) || (cfg.guardHp != null ? cfg.guardHp : 100);
         const hpCurGD = a._extHp == null ? hpMaxGD : a._extHp;
-        const lowHpGD = hpCurGD <= hpMaxGD * (cfg.guardHealHpFrac != null ? cfg.guardHealHpFrac : 0.5) + 1e-6;
-        const fullHpGD = hpCurGD >= hpMaxGD - 0.5;
+        const baseHealFrac = cfg.guardHealHpFrac != null ? cfg.guardHealHpFrac : 0.5;
+        const healFracGD = (tacUltG && st.medHealing && bestEnemy && bestDist <= 7.5) ? 0.38 : baseHealFrac;
+        const lowHpGD = hpCurGD <= hpMaxGD * healFracGD + 1e-6;
+        const fullHpGD = (tacUltG && bestEnemy && bestDist <= bestDistCap) ? (hpCurGD >= hpMaxGD * 0.85) : (hpCurGD >= hpMaxGD - 0.5);
         const healSeekR = cfg.guardHealSeekRange != null ? cfg.guardHealSeekRange : 10.0;
         const dVipDuty = (vip && vip.alive && !vip.downed) ? Math.hypot(vip.x - a.x, vip.y - a.y) : 1e9;
         if (a._escDuty === 'heal') {
@@ -3123,7 +3162,7 @@
         }
 
         /* ---- 2. 提前量护卫分流：前出至刚激活机器人附近布防（保留原逻辑 + 步枪短点射） ---- */
-        if (a._preemptBot && isPreemptWindow(ctx, G, vip, a._preemptBot)) {
+        if (a._preemptBot && !(tacUltG && st.medHealing && (st.medShieldHp || 0) > 0) && isPreemptWindow(ctx, G, vip, a._preemptBot)) {
           const bp = ctx.botPos ? ctx.botPos(a._preemptBot) : null;
           if (bp) {
             a._slotCD = Math.max(0, (a._slotCD || 0) - dStep);
@@ -3215,12 +3254,14 @@
           const shotBlocked = !!(B && B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, bestEnemy.x, bestEnemy.y, null, ctx.M));
           const noLos = !!(ctx.losNow && !ctx.losNow(a.x, a.y, bestEnemy.x, bestEnemy.y));
           const auraRNow = cfg.vipAuraRadius != null ? cfg.vipAuraRadius : 4.5;
+          const ultAggressiveGuard = !!(tacUltG && (st.medHealing || vipHurtRecent) && !reloadingNow && hpCurGD >= hpMaxGD * 0.65);
+          const combatAuraMul = ultAggressiveGuard ? 1.65 : 1.15;
           const cartAnchor = (vip && vip.alive && !vip.downed)
-            ? { x: vip.x, y: vip.y, maxR: auraRNow + 1.2 }
+            ? { x: vip.x, y: vip.y, maxR: auraRNow + (ultAggressiveGuard ? 4.0 : 1.2) }
             : null;
           const dVipNow = (vip && vip.alive && !vip.downed) ? Math.hypot(vip.x - a.x, vip.y - a.y) : 0;
           let covRes = null;
-          if (B && B.tickCoverCombat && (shotBlocked || noLos || (!doorBlockedNow && dVipNow <= auraRNow * 1.15))) {
+          if (B && B.tickCoverCombat && (shotBlocked || noLos || (!doorBlockedNow && dVipNow <= auraRNow * combatAuraMul))) {
             covRes = B.tickCoverCombat(ctx, a, dStep, bestEnemy, {
               anchor: cartAnchor,
               maxDist: 5.5,
@@ -3230,7 +3271,7 @@
           if (!shotBlocked && (!covRes || covRes.canShoot !== false)) {
             aiBurstFire(ctx, a, bestEnemy, bestDist, gp, bestDistCap);
           }
-          if (covRes && covRes.handled && (shotBlocked || noLos || (!doorBlockedNow && dVipNow <= auraRNow * 1.15))) {
+          if (covRes && covRes.handled && (shotBlocked || noLos || (!doorBlockedNow && dVipNow <= auraRNow * combatAuraMul))) {
             return true;
           }
         }
@@ -3414,19 +3455,26 @@
 
       /* ================= 伏击方 AI：中远距游击（6.5~12 米） + 残血回血拉扯 + 手雷破盾/逼位 ================= */
       const ap = B ? B.profile('escort', 'ambush') : {};
+      const tacUltAmb = !!(B && B.isTacticalUltimate && B.isTacticalUltimate(G, a));
       const inDark = B ? B.inDarkRoom(ctx, a.x, a.y) : false;
       const fireRange = inDark
         ? (ap.fireRangeDark != null ? ap.fireRangeDark : 8.5)
         : (ap.fireRangeLit != null ? ap.fireRangeLit : 13.5);
       if (a.knife !== 0 || a.knifeCD !== 0) { a.knife = 0; a.knifeCD = 0; }
 
-      /* ---- 1. 残血撤退回血态（≤50% 触发；≥80% 或满血恢复，上限 7s） ---- */
+      /* ---- 1. 残血撤退回血态（≤50% 触发；≥80% 或满血恢复，上限 7s；终极档平时 55% 提前脱战保命，医疗护盾期压至 22% 拼破盾） ---- */
       const hpMaxA = (a._extHpMax | 0) || (cfg.ambushHp != null ? cfg.ambushHp : 100);
       const hpCurA = a._extHp == null ? hpMaxA : a._extHp;
       const hpFracA = hpMaxA > 0 ? hpCurA / hpMaxA : 1;
-      const retFrac = ap.retreatHpFrac != null ? ap.retreatHpFrac : 0.5;
-      const recFrac = ap.recoverHpFrac != null ? ap.recoverHpFrac : 0.8;
-      const retMaxSec = ap.retreatMaxSec != null ? ap.retreatMaxSec : 7.0;
+      const medShieldActive = !!(st.medHealing && (st.medShieldHp || 0) > 0);
+      const vipLowHpEnd = !!(vip && vip.alive && !vip.downed && ((vip._extHp != null ? vip._extHp : 9999) <= 550 || (st.wpIdx | 0) >= 8));
+      const retFrac = tacUltAmb
+        ? ((medShieldActive || vipLowHpEnd) ? 0.20 : 0.44)
+        : (ap.retreatHpFrac != null ? ap.retreatHpFrac : 0.5);
+      const recFrac = tacUltAmb
+        ? ((medShieldActive || vipLowHpEnd) ? 0.50 : 0.78)
+        : (ap.recoverHpFrac != null ? ap.recoverHpFrac : 0.8);
+      const retMaxSec = tacUltAmb ? 5.2 : (ap.retreatMaxSec != null ? ap.retreatMaxSec : 7.0);
       const safeDist = ap.retreatSafeDist != null ? ap.retreatSafeDist : 11.0;
       if (!a._aiRetreating) {
         a._aiRetreatCd = Math.max(0, (a._aiRetreatCd || 0) - dStep);
@@ -3642,20 +3690,26 @@
       }
 
       let atkTgt = (vip && vip.alive && !vip.downed) ? vip : nearGuard;
+      let shieldBreakNow = false;
+      let effSwitchD = ap.guardSwitchDist != null ? ap.guardSwitchDist : 4.5;
       if (vip && vip.alive && !vip.downed && nearGuard) {
         const dVipNow = Math.hypot(vip.x - a.x, vip.y - a.y);
         const losVip = (!ctx.losNow || ctx.losNow(a.x, a.y, vip.x, vip.y));
         const losGuard = (!ctx.losNow || ctx.losNow(a.x, a.y, nearGuard.x, nearGuard.y));
-        const switchD = ap.guardSwitchDist != null ? ap.guardSwitchDist : 4.5;
-        if (nearGuardD < switchD || (!losVip && losGuard && nearGuardD <= fireRange && dVipNow <= (ap.advanceDist != null ? ap.advanceDist : 12.5))) {
+        const tacHighAmb = !!(B && B.isTacticalHigh && B.isTacticalHigh(G, a));
+        const vipFinishNow = !!(tacUltAmb && (vip._extHp != null ? vip._extHp : 9999) <= 550 && losVip && dVipNow <= fireRange);
+        shieldBreakNow = !!(tacHighAmb && st.medHealing && (st.medShieldHp || 0) > 0 && losVip && dVipNow <= fireRange) || vipFinishNow;
+        effSwitchD = shieldBreakNow
+          ? (tacUltAmb ? 1.8 : 3.0)
+          : ((tacUltAmb && losVip && dVipNow <= fireRange) ? 3.2 : (ap.guardSwitchDist != null ? ap.guardSwitchDist : 4.5));
+        if (nearGuardD < effSwitchD || (!losVip && losGuard && nearGuardD <= fireRange && dVipNow <= (ap.advanceDist != null ? ap.advanceDist : 12.5))) {
           atkTgt = nearGuard;
         }
       }
-      /* 目标粘滞（2026-12-31）：在威胁距离阈值附近加 0.7~0.9 米滞回，避免护卫擦边时目标每帧在博士/护卫间抖动 */
-      if (a._ambTgt && a._ambTgt.alive && !a._ambTgt.downed && !a._ambTgt.detained && a._ambTgt !== atkTgt && nearGuard) {
-        const _swD = ap.guardSwitchDist != null ? ap.guardSwitchDist : 4.5;
-        if (a._ambTgt === vip) { if (nearGuardD > _swD - 0.9) atkTgt = vip; }
-        else if (nearGuardD < _swD + 0.7) atkTgt = a._ambTgt;
+      /* 目标粘滞（2026-12-31）：在威胁距离阈值附近加 0.7~0.9 米滞回，避免护卫擦边时目标每帧在博士/护卫间抖动；破盾集火期不回粘护卫 */
+      if (!shieldBreakNow && a._ambTgt && a._ambTgt.alive && !a._ambTgt.downed && !a._ambTgt.detained && a._ambTgt !== atkTgt && nearGuard) {
+        if (a._ambTgt === vip) { if (nearGuardD > effSwitchD - 0.9) atkTgt = vip; }
+        else if (nearGuardD < effSwitchD + 0.7) atkTgt = a._ambTgt;
       }
       if (atkTgt) a._ambTgt = atkTgt;
 

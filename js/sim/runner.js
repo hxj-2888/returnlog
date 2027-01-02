@@ -31,16 +31,17 @@
       const G = getG();
       const m = G && G.meet; if (!m) return;
       if (G.simDebug) console.log('SIM meet ' + m.kind + ' phase=' + m.phase + ' voteT=' + m.voteT);
-      if (m.phase === 'discuss' && m.voteT > 0) {
-        startVote();
-        const G2 = getG();
-        if (G2 && G2.meet) {
-          closeVote();
-          const tal = G2.meet ? G2.meet.tally : null;
-          if (tal && tal.ex && G2.simStats) {
-            G2.simStats.exiles++;
-            if (tal.ex.alien) G2.simStats.alienExiles++; else G2.simStats.humanExiles++;
-          }
+      /* BUG-19：拆分 discuss 推进与 vote 计票——discuss 一律 startVote 进入投票；
+         vote 阶段（含外部已推进到 vote / voteT<=0 的场景）也必须执行 closeVote 计票，再 finishMeeting */
+      if (m.phase === 'discuss') startVote();
+      const G2 = getG();
+      const m2 = G2 && G2.meet;
+      if (m2 && m2.phase === 'vote') {
+        closeVote();
+        const tal = G2.meet ? G2.meet.tally : null;
+        if (tal && tal.ex && G2.simStats) {
+          G2.simStats.exiles++;
+          if (tal.ex.alien) G2.simStats.alienExiles++; else G2.simStats.humanExiles++;
         }
       }
       const G3 = getG();

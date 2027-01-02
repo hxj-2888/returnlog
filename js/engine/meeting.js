@@ -808,7 +808,7 @@
            而不是只有散会后的行为差异。纯台词，不改任何判定。 */
         if(tgt&&!tgt.alien&&tgt.mind){
           const od=tgt.mind.order;
-          const idx=tgt.tasks.findIndex((t,ix)=>ix>=tgt.tIdx&&M.points[t].room===od.room);
+          const idx=tgt.tasks.findIndex((t,ix)=>ix>=tgt.tIdx&&M.points[t]&&od&&M.points[t].room===od.room);
           const obeyP=(G.leaderCharisma||0)*obeyTrustMul(tgt,L.i);
           const willObey=idx===tgt.tIdx||(idx>tgt.tIdx&&Math.random()<obeyP);
           if(!willObey&&Math.random()<SKSanity.LEADER.refuseSpeakP)

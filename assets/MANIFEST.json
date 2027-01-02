@@ -1,14 +1,14 @@
 {
   "schema": 2,
-  "generated": "2027-01-02T03:01:47.456Z",
+  "generated": "2027-01-02T06:39:30.333Z",
   "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
   "count": 275,
-  "totalBytes": 47191059,
+  "totalBytes": 43993955,
   "packs": {
     "core": {
       "lazy": false,
       "count": 132,
-      "totalBytes": 16745017,
+      "totalBytes": 13547913,
       "files": [
         "assets/fx/crew-arm-fore.webp",
         "assets/fx/crew-arm-glove.webp",
@@ -347,110 +347,110 @@
     },
     {
       "path": "assets/fx/crew-dmr-01.webp",
-      "bytes": 178026,
-      "sha256": "90a9be6d9b685ad070d19ae86b6be04dfa5b843db4e24cbc1fbc6eb1c4394644",
+      "bytes": 66374,
+      "sha256": "77d9da59701c2ff00230b439ed8e29a950f546fb4876944233bac49bfba6303d",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-dmr-02.webp",
-      "bytes": 160852,
-      "sha256": "ffb33f6bb964dfbb4043ee405a5cfbef62956c7c729a98bdd8a45a18601f3e16",
+      "bytes": 61162,
+      "sha256": "0d50630e452f086be02a49adb4d08d9bc98869669cbca7f05d6b8087514e9c9f",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-dmr-03.webp",
-      "bytes": 207492,
-      "sha256": "c5eaa4d9c7afbe69a369ec520f37bf19cd6cab8e880609fdf4ebc9b734653e54",
+      "bytes": 91658,
+      "sha256": "bdd0910a4e8628bdb402fbc3681041f5d0e6b484b2e03650829a71b4af8403ac",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-dmr-04.webp",
-      "bytes": 176422,
-      "sha256": "b004ff8f20ab73c741540b27c23289e61269ce7965f1d83d8ccd4a8962aea5ba",
+      "bytes": 67746,
+      "sha256": "3385259b407dc8da417530d196b426926fc13242f5c660ad73c6b67c3dae36b4",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-dmr-05.webp",
-      "bytes": 213536,
-      "sha256": "e9222430243b0d1a5e41bfc38cb869804c0d224ccc897b8dfbfbfaa50fb1b0ea",
+      "bytes": 80460,
+      "sha256": "cc8c27febf16845340fcb7beb443fe22be3fa931e728d61140eaeeee89373740",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-dmr-06.webp",
-      "bytes": 168480,
-      "sha256": "9c76986ee6626653ccc93de5c1e8b28aa7aaac5caeebd80acb4b4be71ad1d062",
+      "bytes": 64328,
+      "sha256": "9384a14157e91350718606b4e3717b444611f07a074ff3b741e230bb8c7cd260",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-lmg-01.webp",
-      "bytes": 197790,
-      "sha256": "784817f994e15ee6bab880be2835c5e7399cc4e4b68048c540b244726333212b",
+      "bytes": 73648,
+      "sha256": "ba346efa9d4856319500a18b51af99614f7382668876ae8decc5c75ad4086e00",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-lmg-02.webp",
-      "bytes": 167614,
-      "sha256": "7da3349a16d697fd6b5eba1aa88e0541d67ee09cc5e10f438fb4ae1e1b3fed99",
+      "bytes": 65434,
+      "sha256": "d2acde8f30cb85809b9028dac2c4c3d8ecb293959766bbe0ffbcfb16fee21726",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-lmg-03.webp",
-      "bytes": 224440,
-      "sha256": "5f46e0bc6aaa7f4aee83fc30313e5cc5e2afda24bff6d8055fa24de5693fea5c",
+      "bytes": 99880,
+      "sha256": "9aa28c238c25d0a7ae607faebc56eb3578c001caca510f2d968f8aef374540b5",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-lmg-04.webp",
-      "bytes": 193534,
-      "sha256": "8531143cebf702c73a18b4d7ca369505d7209c2336ff1eeb37e6b4884d4fceb4",
+      "bytes": 73814,
+      "sha256": "be99fc3ae8f48888b8ccee2c78453852e9e48148cf34f7bb7137a581b8bf982d",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-lmg-05.webp",
-      "bytes": 217724,
-      "sha256": "0dd9e0b4729b021837db6abc8d449d1ab1175d98922d16c34aee9cf8331aab26",
+      "bytes": 87706,
+      "sha256": "408a254ad278e4dd8593fc5a5f45252cbb1f2f8c1516599d050b37119eb46459",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-lmg-06.webp",
-      "bytes": 176294,
-      "sha256": "729862fe2056e29fc3a8cdf4451df5eb2feffa7adf5654648be83dd6faecff59",
+      "bytes": 69694,
+      "sha256": "f5f0f9d9a4a10c26e469de3301b4056f4720d2ece3f9333c5edd434beac88914",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-pistol-01.webp",
-      "bytes": 218828,
-      "sha256": "9b4a61b1020e1980e13ca466048a7c68b3714f83b0b7b4dc55860e7dca110e75",
+      "bytes": 71648,
+      "sha256": "1d703c2bacad6b80ed352c9145056b2daa6ac18150d18e54347439b7e1b7da9c",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-pistol-02.webp",
-      "bytes": 185212,
-      "sha256": "b909cdf1a2724dfb82ad0068ce160ee2f4b8bd2d6ac2ed4fb271888169d63b0d",
+      "bytes": 67192,
+      "sha256": "a05585fa7a8da556e86d7ad347e24cf28dd3aadcd017b1cd10d0d956deeea21d",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-pistol-03.webp",
-      "bytes": 213330,
-      "sha256": "1579df518b4a193c7732e4be09571e92483e4c8ae68db9a4d7e23aeaf6780a39",
+      "bytes": 83602,
+      "sha256": "819b18a21bf08e5a06b9eb95cfa0f8250b283177d9e41173d5656096f2a67c0f",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-pistol-04.webp",
-      "bytes": 216752,
-      "sha256": "59fca1c62ce394e4fe7813a96f6e21273e4efca9979298610da1f3892d5d20b0",
+      "bytes": 73080,
+      "sha256": "5a0af557fc5c1ace0d48c91429a4ccbe8448db9ae3b3a80dcb5b808ed1a88cb8",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-pistol-05.webp",
-      "bytes": 230612,
-      "sha256": "adba0852b0def1852d9b41285201e2843ec93530c02cb013da9bf0bde0e3d6d2",
+      "bytes": 81262,
+      "sha256": "a724842f2e862321551f766dbb362df9ec97684b3f3af1fe517569e0b8fab359",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-pistol-06.webp",
-      "bytes": 188652,
-      "sha256": "16a1682a2dba11e3f90d3756417891e4cdefe5ab9c047c675470bc505148146b",
+      "bytes": 68518,
+      "sha256": "4eafae5e45cd92dcf8078efbc374f27c10d2438d4bab349e37a422fb06871de4",
       "pack": "core"
     },
     {
@@ -545,74 +545,74 @@
     },
     {
       "path": "assets/fx/crew-shotgun-01.webp",
-      "bytes": 128870,
-      "sha256": "4782afab6cedc8eaac16b3dddc245dd68de1dc15f759e0f4735f986570111643",
+      "bytes": 72742,
+      "sha256": "5d97d586da76d5a2ff6cb55ecf7309b6e61c2caf5c5d631209ad80ec9da5e1f5",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-shotgun-02.webp",
-      "bytes": 117350,
-      "sha256": "1b7553863b4b6f72f560716e5b9ec47850d39b684b120ada880ac2a3c87b730a",
+      "bytes": 65798,
+      "sha256": "a75a14c64e2d2916513ae2dd2ca65807c248466988583ffdc65190a411bf2693",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-shotgun-03.webp",
-      "bytes": 146090,
-      "sha256": "e4c906a5d42dd1ed6ed3e6becdd32fe04a9f6851722c250fda5f610c81c8615d",
+      "bytes": 86900,
+      "sha256": "9014b6272124b03d02e523ccd832596ee6cafa533b686f0997def61733769b19",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-shotgun-04.webp",
-      "bytes": 137596,
-      "sha256": "12537f8e3c4cce2d7f46d91f2de742162462375a78cdf319fac85af4b4b117dd",
+      "bytes": 75324,
+      "sha256": "b6e3376cf6cc6d052de8e344018a65f3811cda72f67bd8409cb4b6542a2b120d",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-shotgun-05.webp",
-      "bytes": 150316,
-      "sha256": "60ab293951b87868c995608f9b9adf99b5c939bea54ebd6bf48c970269d1b678",
+      "bytes": 87214,
+      "sha256": "b8c222b42da912b0af52f44a826c176d74d33c7967b04d330e8ad8824a75abb3",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-shotgun-06.webp",
-      "bytes": 127788,
-      "sha256": "d9301f435421867c318c77762e35969474b3851ec45127bbe5c99d23e21cef3d",
+      "bytes": 72188,
+      "sha256": "15df57b770900604f316d942c6d9d5a6ca6822e7bf42be93d7121206565c60aa",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-smg-01.webp",
-      "bytes": 174236,
-      "sha256": "9fee4a7410bc9e5cf8c542b5fc38a012af0827729fcc1e9eb277a0ea063f0c6f",
+      "bytes": 62654,
+      "sha256": "2446a3b55d18717fceefddec28ffdf2537a216f25cbb950482a46a97edb39d8e",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-smg-02.webp",
-      "bytes": 158802,
-      "sha256": "ff42bdd5e055b1acf94c450806a9643e49924c352a6745948d4c142d5216ace3",
+      "bytes": 59378,
+      "sha256": "efa824341b896af50c5e30b22e450b5b1410e2b480d89f80b74d4658c08afee8",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-smg-03.webp",
-      "bytes": 199234,
-      "sha256": "d4d3799f14698045b660fcb219f82cd9477a6452b0dacdaa338a6cc7a894447c",
+      "bytes": 88072,
+      "sha256": "1f68bc55d11fe2c2447c2c8ec1a0e430620b46a1e2979bc1b1e41cc5e49d68f9",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-smg-04.webp",
-      "bytes": 173166,
-      "sha256": "77ce0249d0862f99602efc6d47d9cc2cd40ccc6a6feeedf0988a468fcb1db256",
+      "bytes": 63318,
+      "sha256": "c074c2f48659d9b3ae834ff200fb66703be07c7094902e8dc73dc1f2415b1efa",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-smg-05.webp",
-      "bytes": 204816,
-      "sha256": "53d86384c8ef759581b43558a5e3280042a0e38eea905303a23fef67a963d3c7",
+      "bytes": 78330,
+      "sha256": "6acdd4aae4335a10877ed3229718658ffd411782c485e58ae2ecc6dc324eb0f8",
       "pack": "core"
     },
     {
       "path": "assets/fx/crew-smg-06.webp",
-      "bytes": 162696,
-      "sha256": "a00fd8f7bbf7e1186b7dbfeecff549dad498ae75f91f029f618bc37c4e6e3970",
+      "bytes": 60322,
+      "sha256": "8826c4734d5878866582d4135d2ac0e39e358d03443a784435a4cae32739fdb8",
       "pack": "core"
     },
     {

@@ -656,7 +656,7 @@
         const od=a.mind&&a.mind.order;
         if(od&&od.night===G.night){
           a.mind.order=null;
-          const idx=a.tasks.findIndex((t,ix)=>ix>=a.tIdx&&M.points[t].room===od.room);
+          const idx=a.tasks.findIndex((t,ix)=>ix>=a.tIdx&&M.points[t]&&M.points[t].room===od.room);
           const obeyP=(G.leaderCharisma||0)*obeyTrustMul(a,od.by);
           /* `idx===a.tIdx`（本来就要去那间）算**已经照办**，不是抗命：
              以前这条落进 else 记成 orderBroke，遥测会把"根本没动"的人算成拒绝，

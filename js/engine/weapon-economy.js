@@ -44,8 +44,8 @@
       fireSlowHoldSec: 0.22,
     },
     pistol: {
-      magMax: 4,
-      startAmmo: 4,
+      magMax: 8,
+      startAmmo: 8,
       fireInterval: 0.34,
       dmg: 35,
       bulletSpeed: 34,
@@ -398,7 +398,7 @@
     }
     a._rifleReloadT = 0;
     a._rifleReloadDur = spec.reloadSec;
-    a._pistolAmmo = getSecondarySpec(G, a).magMax || 4;
+    a._pistolAmmo = getSecondarySpec(G, a).magMax || 8;
     a._fireCD = 0;
     a._scatter = prof.defaultScatter;
     a._scatterPunch = 0;
@@ -776,7 +776,7 @@
 
     var pBefore = Math.max(0, a._pistolAmmo | 0);
     var pGained = 0;
-    var secMax = getSecondarySpec(G, a).magMax || 4;
+    var secMax = getSecondarySpec(G, a).magMax || 8;
     if (pBefore < secMax) {
       a._pistolAmmo = secMax;
       pGained = secMax - pBefore;
@@ -976,7 +976,7 @@
     var bMag = bsp.magMax;
     var bRes = Math.max(0, Math.round(cfg.bio.reserveMax * bioReserveMul(cfg, bsp)));
     var mBefore = a._rifleMag | 0, rBefore = a._rifleReserve | 0, pBefore = a._pistolAmmo | 0;
-    var secFull = getSecondarySpec(G, a).magMax || 4;
+    var secFull = getSecondarySpec(G, a).magMax || 8;
     a._rifleMag = bMag;
     a._rifleReserve = bRes;
     a._pistolAmmo = secFull;

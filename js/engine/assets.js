@@ -149,7 +149,7 @@
   };
   var TIER2_IMGS = (function () {
     var m = {
-      door_map2: 'v4/tex/map2-door-panel.webp',
+      /* BUG-16：door_map2 原指向未入库的 map2-door-panel.webp，Map 2 复用 door-panel.webp（由 game.js 预加载 door） */
       corr_bulkhead: 'assets/scene/v4/facility/corr-bulkhead.webp',
       fx_nade_blast: 'assets/grenade-blast-sheet.webp',
       fx_molotov_fire: 'assets/molotov-fire-sheet.webp',
@@ -160,7 +160,7 @@
       var pad = (i < 10 ? '0' : '') + i;
       m['crew_rifle_' + pad] = 'assets/fx/crew-rifle-' + pad + '.webp';
     }
-    var CREW_WEAPON_PREFIXES = ['pistol', 'shotgun', 'lmg', 'smg'];
+    var CREW_WEAPON_PREFIXES = ['pistol', 'shotgun', 'lmg', 'smg', 'dmr'];
     for (var wi = 0; wi < CREW_WEAPON_PREFIXES.length; wi++) {
       var wp = CREW_WEAPON_PREFIXES[wi];
       for (var bi = 1; bi <= 6; bi++) {
@@ -222,7 +222,7 @@
         push('cr_' + ci, 'crew/crew-' + cpad + '.webp', false);
         push('crew_rifle_' + cpad, 'assets/fx/crew-rifle-' + cpad + '.webp', true);
       }
-      ['pistol', 'shotgun', 'lmg', 'smg'].forEach(function (wp) {
+      ['pistol', 'shotgun', 'lmg', 'smg', 'dmr'].forEach(function (wp) {
         for (var bi = 1; bi <= 6; bi++) {
           var bpad = '0' + bi;
           push('crew_' + wp + '_' + bpad, 'assets/fx/crew-' + wp + '-' + bpad + '.webp', true);

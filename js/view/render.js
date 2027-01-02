@@ -82,7 +82,8 @@
       pistol:  { z: [0.91, 1.06, 0.91, 0.94], x: [0.16, 0.14, -0.31, 0.24], fwd: [0.14, 0.06, 0.31, 0.24] },
       shotgun: { z: [0.83, 1.13, 0.89, 0.91], x: [0.13, -0.18, -0.25, 0.23], fwd: [0.13, 0.06, 0.25, 0.23] },
       lmg:     { z: [0.81, 1.15, 0.92, 0.88], x: [0.01,  0.04, -0.33, 0.33], fwd: [0.14, 0.06, 0.33, 0.33] },
-      smg:     { z: [0.80, 1.08, 0.88, 0.92], x: [0.25, -0.20, -0.41, 0.34], fwd: [0.15, 0.06, 0.41, 0.34] }
+      smg:     { z: [0.80, 1.08, 0.88, 0.92], x: [0.25, -0.20, -0.41, 0.34], fwd: [0.15, 0.06, 0.41, 0.34] },
+      dmr:     { z: [0.78, 1.16, 0.85, 0.85], x: [0.24,  0.00, -0.40, 0.40], fwd: [0.16, 0.06, 0.40, 0.40] }
     };
     MUZZLE_BY_WEAPON.revolver = MUZZLE_BY_WEAPON.pistol;
     function muzzleTableOf(weaponId){
@@ -1517,7 +1518,8 @@
       pistol: makeCrewWeapon4Dir('pistol'),
       shotgun: makeCrewWeapon4Dir('shotgun'),
       lmg: makeCrewWeapon4Dir('lmg'),
-      smg: makeCrewWeapon4Dir('smg')
+      smg: makeCrewWeapon4Dir('smg'),
+      dmr: makeCrewWeapon4Dir('dmr')
     };
     CREW_WEAPON_4DIR.revolver = CREW_WEAPON_4DIR.pistol;
     /* 掩体与走廊墙的快速射线检测 + 烟雾/火圈可见多边形裁剪（与 @combat-physics 遮挡规则一致） */
@@ -2131,7 +2133,7 @@
               mapData:M, litMap:G.lit, corrLit:!!G.corrLit, isBlackout:isBo, isDark:isDarkCell, flashlight:flObj, T:T,
               stride:_strideAmt, footFrac:0.926, shadowFootFrac:0.93,
               aoRadius:_agentR*1.08*VIEW.s, shadowAlpha:0.54, fireGlow:_fireGlow,
-              poseKey:'r4|' + ((a.i % 15) + 1) + '|' + rFr + '|' + safeRow + '|' + (a.moving ? Math.round(Math.sin(T*(a._ads?8.2:10.5)*((Math.cos(dirAng(a))*_rc+Math.sin(dirAng(a))*_rs)<-0.2?-1:1)+a.i*1.7)*4) : 0),
+              poseKey:'r4|' + crewWeaponIdOf(G,a) + '|' + ((a.i % 15) + 1) + '|' + rFr + '|' + safeRow + '|' + (a.moving ? Math.round(Math.sin(T*(a._ads?8.2:10.5)*((Math.cos(dirAng(a))*_rc+Math.sin(dirAng(a))*_rs)<-0.2?-1:1)+a.i*1.7)*4) : 0),
               hitFlash:(a._hitFlashT>0?Math.min(1,a._hitFlashT/0.14):0)
             });
           }else{

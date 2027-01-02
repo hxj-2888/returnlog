@@ -328,7 +328,7 @@
     ensureOpt('corr_wall_d1','v4/facility/corr-wall-d1.webp');
     ensureOpt('corr_wall_d2','v4/facility/corr-wall-d2.webp');
     ensure('door','v4/tex/door-panel.webp');
-    ensureOpt('door_map2','v4/tex/map2-door-panel.webp');
+    /* BUG-16：map2-door-panel.webp 不在受控资产清单内，Map 2 统一复用 door-panel.webp，避免每次进图必发 404 */
     for(const k in FLOOR) ensure('fl_'+k,FLOOR[k]);
     const FSET=new Set(Object.values(FURN));
     for(const f of FSET) ensure('fu_'+f,'cozy/furniture/'+f+'.webp');
@@ -1023,9 +1023,9 @@
          tutorialTrack:tutTrack,
          tutOpenRooms:null,tutLockedDoors:null,tutPipeRooms:null,tutStage:0,
          events:[],frames:[],playT:0,_frameAcc:0,
-        /* 局内统计（2026-10-31）：医疗无人机救治 / 医疗包施救 / 幽灵任务 / 幽灵修故障。
+        /* 局内统计（2026-10-31）：医疗无人机救治 / 医疗包施救 / 幽灵任务。
            只累加、不参与任何判定，供结束页与复盘报告读取。 */
-        stats:{medbotRevives:0,medkitRevives:0,ghostTasks:0,ghostFixes:0},
+        stats:{medbotRevives:0,medkitRevives:0,ghostTasks:0},
          inv:{runs:0,checks:0,fails:[],warned:{},lastTag:''},devAt:0,prepT:0};
       /* 所有模式通用开局准备期（2026-12-24）：默认 3s；热点模式由 control 自己的 openT 计时，不叠加；
          设计者 / 新手训练 / 旁观局不演准备期；经典/三人组在 ?test 门禁夹具里跳过
@@ -2365,7 +2365,7 @@
     /* ---------------- 异形破坏 / 故障维修 ----------------
        每个异形每晚一次破坏技：选一个非会议室舱室，抵达后损毁该舱室的设备。
        故障 40 秒内没人连续修满 10 秒就扣 3 点维修进度；天亮前没修完不追罚。
-       幽灵不能破坏（但可以参与维修），破坏必须在活着的异形手里。 */
+       幽灵不参与故障维修；破坏必须在活着的异形手里（内鬼幽灵另有全局一次「幽灵破坏」）。 */
     /* 破坏技能（2026-11-01 探查结论）：使用率 30% / 命中率 9.6% 只是表象，
        根因是 AI 调度耦合（td>5 门槛 / 与拉闸共名额 / 随机选房跨图）与
        envNotice 全船广播（破坏 = 免费全船警铃）。数值暂不动，等讨论定方案。 */
@@ -2716,6 +2716,8 @@
       if(!last){ last=ts; _snapPrevPos(); }
       const frameDt=Math.min(0.1,Math.max(0,(ts-last)/1000||0));
       last=ts;
+      /* BUG-03：暂停或任意覆层打开期间统一清空玩家蓄力态，恢复后松键不会投出实弹 */
+      if(G&&G.me&&G.me._nadeCharge&&_throwUiBlocked())G.me._nadeCharge=null;
       if(!G.paused&&!G.over&&!G.meet&&!G.inspect){
         acc+=frameDt;
         let steps=0;
@@ -3404,7 +3406,8 @@
             }
           }
         }
-        if(G._fireHeld&&me&&me.alive&&!me.downed&&!me.detained&&!G.paused&&!G.meet&&!G.over&&!G.inspect&&!G.camView&&!G.pipePick&&!G.sabPick&&!G.wheel&&!_ctrlPrepActive()&&!me._nadeCharge){
+        const _uiOpen=(global.SKBackpackOverlay&&SKBackpackOverlay.isOpen())||(global.SKSettings&&SKSettings.isOpen())||(global.SKMiniGame&&SKMiniGame.isOpen());
+        if(G._fireHeld&&me&&me.alive&&!me.downed&&!me.detained&&!G.paused&&!G.meet&&!G.over&&!G.inspect&&!G.camView&&!G.pipePick&&!G.sabPick&&!G.wheel&&!_uiOpen&&!_ctrlPrepActive()&&!me._nadeCharge){
           if((me._weaponSlot||1)===1&&SKWeaponEcon.canFire(G,me)){
             shoot(true);
           }
@@ -4863,8 +4866,7 @@
       }
       const stt = G.stats || {};
       return base + ' · 维修 ' + G.prog + '/' + WIN_PTS + ' · 第 ' + G.night + ' 夜'
-        + ' · 无人机救治 ' + (stt.medbotRevives || 0) + ' 次 · 幽灵任务 ' + (stt.ghostTasks || 0) + ' 个'
-        + ' · 幽灵修故障 ' + (stt.ghostFixes || 0) + ' 次';
+        + ' · 无人机救治 ' + (stt.medbotRevives || 0) + ' 次 · 幽灵任务 ' + (stt.ghostTasks || 0) + ' 个';
     }
     function endGame(win,why){
       if(G.over)return;
@@ -5024,7 +5026,11 @@
     const _winListeners=[];
     function addWinListener(ev,fn,opts){
       addEventListener(ev,fn,opts);
-      _winListeners.push([ev,fn,opts]);
+      _winListeners.push([global,ev,fn,opts]);
+    }
+    function addDocListener(ev,fn,opts){
+      document.addEventListener(ev,fn,opts);
+      _winListeners.push([document,ev,fn,opts]);
     }
     addWinListener('resize',()=>{if(DEAD||!G)return;resize();if(_render)_render.resetPat();});
     const SX=x=>x*VIEW.s+VIEW.ox, SY=y=>y*VIEW.s+VIEW.oy;
@@ -5060,7 +5066,9 @@
     const kSab=()=>'Z';
     const WASD={w:false,a:false,s:false,d:false};
     const clearWasd=()=>{WASD.w=WASD.a=WASD.s=WASD.d=false;};
-    addWinListener('blur',()=>{if(DEAD||!G)return;clearWasd();G.tabBoard=false;G._fireHeld=false;G._adsHeld=false;if(G.me){G.me._nadeCharge=null;G.me._ads=false;}});
+    const _resetInputState=()=>{if(DEAD||!G)return;clearWasd();G.tabBoard=false;G._fireHeld=false;G._adsHeld=false;if(G.me){G.me._nadeCharge=null;G.me._knifeCharge=null;G.me._ads=false;}};
+    addWinListener('blur',_resetInputState);
+    addDocListener('visibilitychange',()=>{if(document.hidden)_resetInputState();});
     function canAds(a){
       if(!G||G.spectMode||G.paused||G.over||G.meet||G.inspect||G.camView||G.pipePick||G.sabPick||G.wheel)return false;
       if(_ctrlPrepActive())return false;
@@ -5120,8 +5128,14 @@
       }
       shoot(false);
     };
+    /* 暂停 / 覆层期间禁止任何投掷出手（BUG-03）：松键路径与 loop 帧统一用同一判据 */
+    const _throwUiBlocked=()=>!!(G&&(G.paused||G.over||G.meet||G.inspect||G.camView||G.pipePick||G.sabPick||G.wheel||(global.SKBackpackOverlay&&SKBackpackOverlay.isOpen())||(global.SKSettings&&SKSettings.isOpen())||(global.SKMiniGame&&SKMiniGame.isOpen())));
     const _wasdShootUp=()=>{
       if(G)G._fireHeld=false;
+      if(_throwUiBlocked()){
+        if(G&&G.me){G.me._nadeCharge=null;G.me._knifeCharge=null;}
+        return;
+      }
       /* 护送模式伏击方 [3] 手雷槽松开开火键：投出已蓄力的手雷 */
       if(G&&G.extMode==='escort'&&G.me&&G.me._nadeCharge){
         const _miN=_extImpl();
@@ -5165,7 +5179,7 @@
             SND.ammo();
             const bits=[];
             if(res.gained>0)bits.push('备弹 +'+res.gained);
-            if(res.throws>0)bits.push('投掷物补齐 '+res.throws+' 米');
+            if(res.throws>0)bits.push('投掷物补齐 '+res.throws+' 个');
             toast('补给包已到账：'+(bits.length?bits.join(' · '):'备弹与投掷物已满')+'（余 '+res.credits+' 积分）');
           }else if(res.reason==='no_credits'){
             SND.click();toast('积分不足：补给包需 50 积分（当前 '+res.credits+'）');
@@ -5259,7 +5273,7 @@
       const h=G.me._knifeCharge;G.me._knifeCharge=null;
       if(!h.fired)attack();
     };
-    cv.addEventListener('contextmenu',e=>{if(CONTROL_MODE==='wasd'||(G&&!G.over&&!G.meet&&canAds(G.me))||(G&&(G.extMode==='control'||G.extMode==='demolition')))e.preventDefault();});
+    cv.addEventListener('contextmenu',e=>{if(CONTROL_MODE==='wasd'||(G&&!G.over&&!G.meet&&canAds(G.me))||(G&&(G.extMode==='control'||G.extMode==='demolition'||G.extMode==='escort')))e.preventDefault();});
     cv.addEventListener('mousedown',e=>{
       if(DEAD||!G||G.paused||G.over||G.meet||G.inspect||G.camView||G.pipePick||G.sabPick||G.wheel)return;
       if(G.spectMode||(global.SKTouch&&SKTouch.isTouchMode()))return;
@@ -5285,6 +5299,11 @@
     });
     addWinListener('mouseup',e=>{
       if(DEAD||!G||!G.me)return;
+      /* BUG-03：暂停/覆层期间松键只做状态复位，不进入任何投掷/开火分支 */
+      if(_throwUiBlocked()){
+        G._adsHeld=false; G._fireHeld=false; G.me._ads=false; G.me._nadeCharge=null; G.me._knifeCharge=null;
+        return;
+      }
       if(e.button===2){
         const wasAds=!!(G._adsHeld||G.me._ads);
         G._adsHeld=false;
@@ -5294,6 +5313,7 @@
         return;
       }
       if(e.button===0&&G.extMode){
+        G._fireHeld=false;
         const _miL=_extImpl();
         if(_miL&&_miL.onPrimaryUp&&_miL.onPrimaryUp(_extCtx(),G.me))return;
       }
@@ -5316,7 +5336,7 @@
       SKTouch.mount({
         interact:()=>{if(G&&G.brawlMode&&G.me&&G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained&&!G.inspect){brawlAlienDash(G.me);return;}if(G&&G.inspect)closeBodyCard();else interact();},
         attack:()=>attack(),
-        shoot:()=>shoot(),
+        shoot:(isAuto)=>shoot(!!isAuto),
         aimAt:(ang)=>{if(!G||!G.me)return;G.me._faceAng=ang;const d=Math.abs(Math.cos(ang))>=Math.abs(Math.sin(ang))?(Math.cos(ang)>0?'right':'left'):(Math.sin(ang)>0?'down':'up');G.me.dir=d;G.aimX=G.me.x+Math.cos(ang)*5;G.aimY=G.me.y+Math.sin(ang)*5;},
         sabotage:()=>sabotage(),
         report:()=>tryReport(),
@@ -5445,7 +5465,12 @@
               if(!G.spectMode)toast('已换好'+((SKSanity.THROWABLES&&SKSanity.THROWABLES[_bm[_pn]]&&SKSanity.THROWABLES[_bm[_pn]].shortName)||_bm[_pn])+'，开局按 G 投出');
               e.preventDefault();return;
             }
-            if(_pn===1||_pn===2){G.me._activeSlot=_pn;G.me._nadeCharge=null;SND.click();e.preventDefault();return;}
+            if(_pn===1||_pn===2){
+              /* BUG-14：准备期切枪统一走 SKWeaponEcon.switchSlot，同步 _weaponSlot/_activeSlot 与备弹镜像 */
+              if(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)&&typeof SKWeaponEcon.switchSlot==='function')SKWeaponEcon.switchSlot(G,G.me,_pn);
+              else G.me._activeSlot=_pn;
+              G.me._nadeCharge=null;SND.click();e.preventDefault();return;
+            }
           } else if(G.me&&!G.me.alien&&!G.me._brawlUlt){
             if(_pn>=3){toast('本模式不使用投掷物栏（仅 1/2 切换枪位）');e.preventDefault();return;}
             if(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){SKWeaponEcon.switchSlot(G,G.me,_pn);G.me._nadeCharge=null;SND.click();}
@@ -5511,13 +5536,20 @@
             return;
           }
         }
+        /* BUG-13：扩展模式先交给模式 onSlotKey 判定权限（如护送 VIP 拒绝 1/2 切槽），
+           模式允许后才播放点击音；未实现 onSlotKey 的扩展模式继续走下方通用步枪切槽。 */
+        if(G.extMode){
+          const _miS=_extImpl();
+          if(_miS&&_miS.onSlotKey){
+            e.preventDefault();
+            const _okSlot=_miS.onSlotKey(_extCtx(),G.me,slotNum);
+            if(_okSlot)SND.click();
+            return;
+          }
+        }
         if(_isRifle&&G.me&&(slotNum===1||slotNum===2)){
           SKWeaponEcon.switchSlot(G,G.me,slotNum);
           SND.click();
-        }
-        if(G.extMode){
-          const _miS=_extImpl();
-          if(_miS&&_miS.onSlotKey){e.preventDefault();_miS.onSlotKey(_extCtx(),G.me,slotNum);return;}
         }
         /* 2027-01-02 修复：非 ext 非 bio 模式（trio/classic/brawl）没有投掷物栏与投掷入口，
            此前 3-5 会把 _activeSlot 切到空投掷栏 → 开枪被禁（_activeSlot>=3 挡枪）且无投掷可扔，
@@ -5601,6 +5633,7 @@
       if(k===' '||e.code==='Space'){_wasdShootUp();return;}
       if(k==='q'){_wasdAttackUp();return;}
       if(k==='g'){
+        if(_throwUiBlocked()){ if(G.me)G.me._nadeCharge=null; return; }
         if(G.extMode){
           const _miG=_extImpl();
           if(_miG&&_miG.onAltUp){_miG.onAltUp(_extCtx(),G.me);return;}
@@ -5669,7 +5702,8 @@
       const out=[],ghost=!me.alive&&!DZ,ml=DZ?M.points.map((p,i)=>i):me.tasks.slice(me.tIdx);
       if((me.stunT||0)>0)return out;
       const fd=HOT?null:nearDmg(me);
-      if(fd&&(!ghost||!me.alien))out.push({id:'fix',x:fd.x,y:fd.y,short:'维修故障',
+      /* 幽灵不参与故障维修（2027-01-02 移除幽灵修故障）：仅存活单位显示维修入口 */
+      if(fd&&!ghost)out.push({id:'fix',x:fd.x,y:fd.y,short:'维修故障',
         pill:'['+kUse()+'] 维修故障 '+fd.label+' '+FIX_TIME+'s · 剩余 '+Math.max(0,Math.ceil(fd.left))+'s',
         accent:'rgba(255,107,97,.8)',fg:SKPal.redBright,run:()=>startFix(me,fd)});
       if(!ghost){
@@ -8493,7 +8527,7 @@
       stopChatter();
       for(let i=0;i<_winListeners.length;i++){
         const it=_winListeners[i];
-        removeEventListener(it[0],it[1],it[2]);
+        it[0].removeEventListener(it[1],it[2],it[3]);
       }
       _winListeners.length=0;
       if(FPS.el&&FPS.el.parentNode)FPS.el.parentNode.removeChild(FPS.el);

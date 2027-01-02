@@ -2348,9 +2348,9 @@
     unstuckPush: 1.05,       /* 掩体角点脱困沿开口侧推离距离（米） */
   };
 
-  /* 敌我 AI 难度三档真源（低 / 中 / 高自由组合）：
-     射速三档完全平等（burstCount=0 / fireIntervalMul=1 / burstPauseSec=0 / nonRifleFireCdMul=1，统一按武器原生间隔）；
-     难度差异只体现在首次反应延迟、背身转身延迟、额外瞄准散布/移动滞后与爆头开关；
+  /* 敌我 AI 难度四档真源（低 / 中 / 高 / 终极自由组合）：
+     射速四档完全平等（burstCount=0 / fireIntervalMul=1 / burstPauseSec=0 / nonRifleFireCdMul=1，统一按武器原生间隔）；
+     低/中/高差异体现在反应、转身、散布/滞后与高档战术脑；终极与高档基础数值 100% 一致，仅启用终极战术协同算法；
      严禁任何档位修改血量、单发伤害、弹匣上限、换弹速度、移速、射速或手雷伤害。 */
   const AI_DIFFICULTY = {
     low: {
@@ -2366,13 +2366,13 @@
     },
     medium: {
       label: '中',
-      reactMin: 0.10, reactMax: 0.16,
+      reactMin: 0.08, reactMax: 0.13,
       burstCount: 0, fireIntervalMul: 1.0, burstPauseSec: 0.0,
-      extraSpreadRad: 0.12, aimLagSec: 0.05,
+      extraSpreadRad: 0.095, aimLagSec: 0.038,
       allowHeadshot: true, nonRifleFireCdMul: 1.0,
-      backTurnMin: 0.22, backTurnMax: 0.28,
-      alertReactMin: 0.28, alertReactMax: 0.48, alertErrMul: 1.0,
-      alertAssault: 2, alertBlind: 3, alertBlindSpreadMul: 1.0,
+      backTurnMin: 0.18, backTurnMax: 0.24,
+      alertReactMin: 0.24, alertReactMax: 0.42, alertErrMul: 0.92,
+      alertAssault: 2, alertBlind: 3, alertBlindSpreadMul: 0.95,
     },
     high: {
       label: '高',
@@ -2383,6 +2383,20 @@
       backTurnMin: 0.08, backTurnMax: 0.12,
       alertReactMin: 0.15, alertReactMax: 0.28, alertErrMul: 0.75,
       alertAssault: 3, alertBlind: 3, alertBlindSpreadMul: 0.85,
+      tacticalBrain: true,
+    },
+    ultimate: {
+      label: '终极',
+      /* 与高难度基础数值 100% 一致：零改数值、零透视、零额外资源，纯靠战术协同与决策算法压制 */
+      reactMin: 0.0, reactMax: 0.0,
+      burstCount: 0, fireIntervalMul: 1.0, burstPauseSec: 0.0,
+      extraSpreadRad: 0.0, aimLagSec: 0.0,
+      allowHeadshot: true, nonRifleFireCdMul: 1.0,
+      backTurnMin: 0.08, backTurnMax: 0.12,
+      alertReactMin: 0.15, alertReactMax: 0.28, alertErrMul: 0.75,
+      alertAssault: 3, alertBlind: 3, alertBlindSpreadMul: 0.85,
+      tacticalBrain: true,
+      ultimateBrain: true,
     },
   };
 
@@ -2469,8 +2483,8 @@
       fireSlowHoldSec: 0.22,
     },
     pistol: {
-      magMax: 4,
-      startAmmo: 4,
+      magMax: 8,
+      startAmmo: 8,
       fireInterval: 0.34,
       dmg: 35,
       bulletSpeed: 34,
@@ -2551,17 +2565,17 @@
     secondaries: {
       pistol: {
         id: 'pistol', name: '沙鹰', shortName: '沙鹰', status: 'active',
-        magMax: 4, reserveMax: 0, ammoPackGain: 4, fireInterval: 0.34, reloadSec: 1.1, dmg: 35, pelletCount: 1,
+        magMax: 8, reserveMax: 0, ammoPackGain: 8, fireInterval: 0.34, reloadSec: 1.1, dmg: 35, pelletCount: 1,
         bulletSpeed: 34, halfDmgDist: 7.5, maxDist: 14.5, minDmgRatio: 0.5,
         defaultScatter: 0.008, maxScatter: 0.072, scatterGrow: 0.028, scatterRecover: 0.07, moveScatterAdd: 0.012,
         adsSpreadMul: 0.50, adsMoveMul: 0.78, moveSpeedDelta: 0, fireMoveSlow: 0.10, fireSlowHoldSec: 0.22,
       },
       revolver: {
-        id: 'revolver', name: '左轮', shortName: '左轮', status: 'active', role: '12–20m 高伤单发',
+        id: 'revolver', name: '左轮', shortName: '左轮', status: 'active', role: '0–8m 高伤重击',
         magMax: 5, reserveMax: 0, ammoPackGain: 5, fireInterval: 0.80, reloadSec: 2.0, dmg: 55, pelletCount: 1,
-        bulletSpeed: 40, halfDmgDist: 12.0, maxDist: 20.0, minDmgRatio: 0.818,
-        falloffBands: [{ upTo: 12, ratio: 1.0 }, { upTo: 20, ratio: 0.818 }],
-        defaultScatter: 0.006, maxScatter: 0.072, scatterGrow: 0.030, scatterRecover: 0.07, moveScatterAdd: 0.012,
+        bulletSpeed: 40, halfDmgDist: 8.0, maxDist: 20.0, minDmgRatio: 0.818,
+        falloffBands: [{ upTo: 8, ratio: 1.0 }, { upTo: 20, ratio: 0.818 }],
+        defaultScatter: 0.022, maxScatter: 0.140, scatterGrow: 0.052, scatterRecover: 0.07, moveScatterAdd: 0.032,
         adsSpreadMul: 0.40, adsMoveMul: 0.78, moveSpeedDelta: 0, fireMoveSlow: 0.15, fireSlowHoldSec: 0.30,
       },
     },

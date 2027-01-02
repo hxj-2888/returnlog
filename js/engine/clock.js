@@ -90,94 +90,8 @@
   }
   function usedBy(g, playerId) { return nightOf(g)[playerId] || null; }
 
-  /* ---------------- ③ 动作请求：六道校验 ---------------- */
-  /* req = {
-   *   actor: { id, caps: string[]|Set, room: string, pos: {x,y} },
-   *   actionId, target: { id?, pos?, room?, alive?, out? },
-   *   place: { room, prop },            // 实际交互的物件（由场景点击给出）
-   *   now, los: fn(a,b)=>bool,          // 由调用方注入几何
-   * }
-   * 返回 { ok:true, action } 或 { ok:false, reason }
-   * reason ∈ no-action | cap | place | dist | los | cd | target | phase
-   */
-  const MELEE = 1.2;
-  const EYE = 9;      /* 视野半径（= 枪的射程）；由调用方用 VISION_R 覆盖 */
-  function hasCap(actor, cap) {
-    const c = actor && actor.caps;
-    if (!c) return false;
-    if (typeof c.has === 'function') return c.has(cap);
-    if (Array.isArray(c)) return c.indexOf(cap) >= 0;
-    return false;
-  }
-  function validate(req) {
-    const A = global.SKActionMap;
-    if (!A) return { ok: false, reason: 'no-action' };
-    const action = A.get(req.actionId);
-    if (!action) return { ok: false, reason: 'no-action' };
-    const actor = req.actor || {};
-    const target = req.target || {};
-
-    /* ① 权能（指纹） */
-    if (!hasCap(actor, action.cap)) return { ok: false, reason: 'cap' };
-
-    /* ② 场所：动作绑定的房间/物件必须与"实际点的东西"一致（`any` 除外） */
-    if (action.place.room && action.place.room !== 'any') {
-      if (!req.place || req.place.room !== action.place.room) return { ok: false, reason: 'place' };
-      if (action.place.prop && req.place.prop !== action.place.prop) return { ok: false, reason: 'place' };
-    }
-
-    /* ③ 距离 */
-    const R = req.eye || EYE;
-    const d = (actor.pos && target.pos) ? Math.hypot(target.pos.x - actor.pos.x, target.pos.y - actor.pos.y) : null;
-    if (action.dist === '触') {
-      if (d == null || d > MELEE) return { ok: false, reason: 'dist' };
-    } else if (action.dist === '房') {
-      if (actor.room == null || target.room == null || actor.room !== target.room) return { ok: false, reason: 'dist' };
-    } else if (action.dist === '远' || action.dist === '视野内') {
-      if (d == null || d > R) return { ok: false, reason: 'dist' };
-    }
-
-    /* ④ 视线（近身不需要；远程必须） */
-    if ((action.dist === '远' || action.dist === '视野内') && typeof req.los === 'function') {
-      if (!req.los(actor.pos, target.pos)) return { ok: false, reason: 'los' };
-    }
-
-    /* ⑤ 冷却（个人技能槽：只影响本人） */
-    if (!canUse(req.g, actor.id, action)) return { ok: false, reason: 'cd' };
-
-    /* ⑥ 目标 */
-    if (action.target === 'other') {
-      if (!target || target.id == null) return { ok: false, reason: 'target' };
-      if (target.out) return { ok: false, reason: 'target' };
-      if (target.id === actor.id && action.id !== 'alien.knife') return { ok: false, reason: 'target' };
-    }
-    return { ok: true, action: action };
-  }
-
-  /* 入队：只有校验通过的请求才进队列 */
-  function request(queue, req) {
-    const r = validate(req);
-    if (!r.ok) return r;
-    queue.push({
-      actorId: req.actor.id, actionId: req.actionId,
-      room: (req.place && req.place.room) || req.actor.room || '',
-      tick: req.tick == null ? 0 : req.tick,
-    });
-    return { ok: true, action: r.action };
-  }
-
-  /* 结算顺序：固定键（tick → 房间 → 玩家编号 → actionId）——
-     与点击顺序无关，保证同种子复现。原地排序后返回。 */
-  function flush(queue) {
-    const out = queue.slice().sort(function (a, b) {
-      if (a.tick !== b.tick) return a.tick - b.tick;
-      if (a.room !== b.room) return a.room < b.room ? -1 : 1;
-      if (a.actorId !== b.actorId) return a.actorId - b.actorId;
-      return a.actionId < b.actionId ? -1 : (a.actionId > b.actionId ? 1 : 0);
-    });
-    queue.length = 0;
-    return out;
-  }
+  /* ③ SKActions（动作请求队列）已于 2027-01-02 移除（BUG-07）：其依赖的 global.SKActionMap 全仓从未定义，
+     且 validate/request/flush 无任何调用方；保留 SKClock 与 SKSlots 两个仍在运行的底座（纯逻辑，无未定义全局依赖）。 */
 
   global.SKClock = {
     PHASE_MS: PHASE_MS, TICK_MS: TICK_MS, MAX_CATCHUP: MAX_CATCHUP,
@@ -185,9 +99,5 @@
   };
   global.SKSlots = {
     resetSlots: resetSlots, canUse: canUse, useSlot: useSlot, usedBy: usedBy, isNightSkill: isNightSkill,
-  };
-  global.SKActions = {
-    MELEE: MELEE, EYE: EYE,
-    validate: validate, request: request, flush: flush, hasCap: hasCap,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -18,49 +18,8 @@
   'use strict';
   if (!global.SKModes) return;
 
-  var C4_VIDEO_SRC = 'assets/minigame/raw/c4-plant.mp4';
-  var _c4VideoEl = null;
-  var _c4VideoFailed = false;
-
-  function ensureC4VideoOverlay() {
-    if (typeof document === 'undefined' || _c4VideoFailed) return null;
-    if (_c4VideoEl && document.body.contains(_c4VideoEl)) return _c4VideoEl;
-    var wrap = document.createElement('div');
-    wrap.id = 'demo-c4-video-pip';
-    wrap.innerHTML =
-      '<div id="demo-c4-pip-title"><span>C4 激活终端</span><span id="demo-c4-pip-pct">0%</span></div>' +
-      '<video id="demo-c4-video" muted playsinline loop preload="metadata"></video>';
-    var vid = wrap.querySelector('#demo-c4-video');
-    vid.onerror = function () { _c4VideoFailed = true; wrap.style.display = 'none'; };
-    vid.src = C4_VIDEO_SRC;
-    document.body.appendChild(wrap);
-    _c4VideoEl = wrap;
-    return wrap;
-  }
-
-  function syncC4VideoPip(show, title, frac) {
-    if (typeof document === 'undefined') return;
-    if (!show || _c4VideoFailed) {
-      if (_c4VideoEl) {
-        _c4VideoEl.style.display = 'none';
-        var v0 = _c4VideoEl.querySelector('video');
-        if (v0 && !v0.paused) { try { v0.pause(); } catch (_) {} }
-      }
-      return;
-    }
-    var wrap = ensureC4VideoOverlay();
-    if (!wrap) return;
-    var vid = wrap.querySelector('video');
-    if (vid && vid.networkState === 3) { _c4VideoFailed = true; wrap.style.display = 'none'; return; }
-    wrap.style.display = 'block';
-    var tEl = wrap.querySelector('#demo-c4-pip-title span');
-    var pEl = wrap.querySelector('#demo-c4-pip-pct');
-    if (tEl && title) tEl.textContent = title;
-    if (pEl) pEl.textContent = Math.round(Math.max(0, Math.min(1, frac || 0)) * 100) + '%';
-    if (vid && vid.paused) {
-      try { var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
-    }
-  }
+  /* 2027-01-02 废弃爆破 C4 视频小窗：原 assets/minigame/raw/c4-plant.mp4 资源不存在且 #v3-root 层级遮挡，
+     安包/拆包进度统一由 HUD 进度条承载（见 drawOverlay），此处不再创建任何 <video> 或请求外部视频。 */
 
   function getCfg(ctx) {
     var src = (ctx && ctx.cfg) ||
@@ -546,7 +505,6 @@
   /* ---------------- 回合初始化与半场换边 ---------------- */
   function startRound(ctx, cfg, st) {
     var G = ctx.G;
-    syncC4VideoPip(false);
     st.round += 1;
 
     var justSwitched = false;
@@ -739,7 +697,6 @@
   function finishRound(ctx, cfg, st, winnerTeam, reason) {
     var G = ctx.G;
     if (st.phase === 'between' || G.over) return;
-    syncC4VideoPip(false);
     st.phase = 'between';
     st.phaseT = cfg.betweenSec;
     st.roundWinner = winnerTeam;
@@ -940,7 +897,7 @@
   function tick(ctx, dt) {
     var G = ctx.G;
     var st = G && G.modeState;
-    if (!st || G.over) { syncC4VideoPip(false); return; }
+    if (!st || G.over) return;
     var cfg = getCfg(ctx);
     var bomb = st.bomb;
     var defSide = st.atkSide === 'red' ? 'blue' : 'red';
@@ -998,8 +955,6 @@
       else defAlive++;
     }
 
-    var showPip = false, pipTitle = '', pipFrac = 0;
-
     if (bomb.state === 'carried') {
       var car = bomb.carrier != null ? G.agents[bomb.carrier] : null;
       if (car && isAliveActive(car)) {
@@ -1010,11 +965,6 @@
           var boost = (car._demoAction === 'plant') ? 1.25 : 1.0;
           bomb.planter = car.i;
           bomb.plantProg += dt * boost;
-          if (!G.simMode && !G.spectMode && car === G.me) {
-            showPip = true;
-            pipTitle = '安放 C4 · ' + site.key + ' 点';
-            pipFrac = bomb.plantProg / cfg.plantSec;
-          }
           if (bomb.plantProg >= cfg.plantSec) {
             bomb.state = 'planted';
             bomb.siteKey = site.key;
@@ -1076,11 +1026,6 @@
         bomb.defuser = activeDefuser.i;
         bomb.defuseProg += dt * dBoost;
         if (bomb.defuseProg >= cfg.defuseSec * 0.5) bomb.defuseHalfLocked = true;
-        if (!G.simMode && !G.spectMode && activeDefuser === G.me) {
-          showPip = true;
-          pipTitle = '拆除 C4 · ' + bomb.siteKey + ' 点';
-          pipFrac = bomb.defuseProg / cfg.defuseSec;
-        }
         if (bomb.defuseProg >= cfg.defuseSec) {
           bomb.state = 'defused';
           st.roundDefuser = activeDefuser.i;
@@ -1102,8 +1047,6 @@
         return;
       }
     }
-
-    syncC4VideoPip(showPip, pipTitle, pipFrac);
 
     if (bomb.state !== 'planted') {
       st.roundT = Math.max(0, st.roundT - dt);
@@ -1158,6 +1101,7 @@
     if (!st || !isAliveActive(a) || st.phase !== 'live') return true;
 
     var B = global.SKBotBase;
+    var tacUlt = !!(B && B.isTacticalUltimate && B.isTacticalUltimate(G, a));
     var cfg = getCfg(ctx);
     var bomb = st.bomb;
     var atk = isAttacker(st, a);
@@ -1217,11 +1161,21 @@
     var rangedTgt = (!tgt && res.tgt) ? res.tgt : null;
     var rangedDist = rangedTgt ? res.dist : 1e9;
 
+    /* 高强度受袭警觉（零透视：仅用 SKBotAlert 带误差方向线索转头扫掠反偷袭） */
+    if (!tgt && !rangedTgt && B && B.isTacticalHigh && B.isTacticalHigh(G, a) &&
+        global.SKBotAlert && typeof global.SKBotAlert.tick === 'function') {
+      var _alD = global.SKBotAlert.tick(ctx, a, dt);
+      if (_alD && _alD.active && !_alD.reacting && _alD.age < 1.6 && B.updateFacing) {
+        var _swD = global.SKBotAlert.sweepAng ? global.SKBotAlert.sweepAng(_alD, G.playT || 0) : _alD.ang;
+        B.updateFacing(a, a.x + Math.cos(_swD) * 4, a.y + Math.sin(_swD) * 4);
+      }
+    }
+
     /* 情报联动（2027-01-01 累计制）：防守方目击的敌人记入最近包点情报，
        ≥2 名敌人或目击带包手才由 updateDefAlert 触发全员回防 */
     var seenEnemy = tgt || rangedTgt;
     if (seenEnemy && !atk) {
-      var nearSite = findSiteAt(st.sites, seenEnemy.x, seenEnemy.y, 7.5);
+      var nearSite = findSiteAt(st.sites, seenEnemy.x, seenEnemy.y, tacUlt ? 14.5 : 7.5);
       if (nearSite) {
         noteDefSighting(st, nearSite.key, seenEnemy.i, bomb.state === 'carried' && bomb.carrier === seenEnemy.i);
       }
@@ -1237,7 +1191,7 @@
     }
     if (tgt && B && B.engage) {
       var covBlkTgt = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, null, ctx.M));
-      if (!covBlkTgt && a._covPhase !== 'duck') {
+      if (!covBlkTgt && (tacUlt || a._covPhase !== 'duck')) {
         B.engage(ctx, a, tgt, bd, {
           allowKnife: false,
           fireRange: fireRange,
@@ -1249,7 +1203,7 @@
       /* 远程目击敌人（12.5~19 米）：立刻朝向目标，在有效步枪压制距离内点射压制（避开防弹玻璃/高掩体盲射） */
       B.updateFacing(a, rangedTgt.x, rangedTgt.y);
       var covBlkR = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, rangedTgt.x, rangedTgt.y, null, ctx.M));
-      if (rangedDist <= rangedMax && !covBlkR && a._covPhase !== 'duck') {
+      if (rangedDist <= rangedMax && !covBlkR && (tacUlt || a._covPhase !== 'duck')) {
         B.engage(ctx, a, rangedTgt, rangedDist, {
           allowKnife: false,
           fireRange: fireRange,
@@ -1268,21 +1222,44 @@
       if (blockFire && (bag.smoke | 0) > 0) {
         launchThrow(ctx, a, 'smoke', blockFire.x, blockFire.y);
         a._demoNadeCD = 4.5;
+      } else if (tacUlt && atk && bomb.state === 'planted' && tgt &&
+                 Math.hypot(tgt.x - bomb.x, tgt.y - bomb.y) <= 3.8 &&
+                 Math.hypot(a.x - bomb.x, a.y - bomb.y) <= 9.5 &&
+                 ((bag.molotov | 0) > 0 || (bag.grenade | 0) > 0)) {
+        launchThrow(ctx, a, (bag.molotov | 0) > 0 ? 'molotov' : 'grenade', bomb.x, bomb.y);
+        a._demoNadeCD = 4.8;
       } else if (tgt && bd >= 3.2 && bd <= 8.5 && (bag.grenade | 0) > 0) {
-        launchThrow(ctx, a, 'grenade', tgt.x, tgt.y);
+        var gxT = tgt.x, gyT = tgt.y;
+        if (tacUlt) {
+          gxT += Math.max(-1.6, Math.min(1.6, (Number(tgt._vx) || 0) * 0.45));
+          gyT += Math.max(-1.6, Math.min(1.6, (Number(tgt._vy) || 0) * 0.45));
+        }
+        launchThrow(ctx, a, 'grenade', gxT, gyT);
         a._demoNadeCD = 5.0;
-      } else if (atk && bomb.state === 'carried' && bomb.carrier === a.i && (bag.smoke | 0) > 0) {
+      } else if (atk && bomb.state === 'carried' && (bag.smoke | 0) > 0 && (bomb.carrier === a.i || tacUlt)) {
         var pSite = st.sites[st.atkTargetIdx % st.sites.length];
-        if (Math.hypot(a.x - pSite.x, a.y - pSite.y) <= 5.0) {
+        var smokeAlreadyOnSite = (G.smokeClouds || []).some(function (sc) {
+          return sc && sc.t > 2.0 && Math.hypot(sc.x - pSite.x, sc.y - pSite.y) <= (sc.r || 3.1) + 1.0;
+        });
+        var carrierObj = (bomb.carrier != null && G.agents) ? G.agents.find(function (ag) { return ag && ag.i === bomb.carrier; }) : null;
+        var carrierNearSite = (bomb.carrier === a.i) || !!(carrierObj && Math.hypot(carrierObj.x - pSite.x, carrierObj.y - pSite.y) <= 8.5);
+        if (!smokeAlreadyOnSite && carrierNearSite && Math.hypot(a.x - pSite.x, a.y - pSite.y) <= (bomb.carrier === a.i ? 5.0 : 8.0)) {
           launchThrow(ctx, a, 'smoke', pSite.x, pSite.y);
           a._demoNadeCD = 5.5;
         }
-      } else if (!atk && bomb.state === 'planted' && (bag.smoke | 0) > 0 && Math.hypot(a.x - bomb.x, a.y - bomb.y) <= 6.0) {
+      } else if (!atk && bomb.state === 'planted' && (bag.smoke | 0) > 0 && Math.hypot(a.x - bomb.x, a.y - bomb.y) <= (tacUlt ? 8.5 : 6.0) &&
+                 !(tacUlt && (G.smokeClouds || []).some(function (sc) { return sc && sc.t > 2.0 && Math.hypot(sc.x - bomb.x, sc.y - bomb.y) <= (sc.r || 3.1) + 0.8; }))) {
         launchThrow(ctx, a, 'smoke', bomb.x, bomb.y);
         a._demoNadeCD = 5.5;
       } else if (tgt && bd >= 3.5 && bd <= 7.8 && (bag.molotov | 0) > 0) {
         launchThrow(ctx, a, 'molotov', tgt.x, tgt.y);
         a._demoNadeCD = 5.5;
+      } else if (tacUlt && !tgt && rangedTgt && rangedDist <= 10.5 && ((bag.grenade | 0) > 0 || (bag.molotov | 0) > 0)) {
+        var rType = (bag.grenade | 0) > 0 ? 'grenade' : 'molotov';
+        var rxT = rangedTgt.x + Math.max(-1.6, Math.min(1.6, (Number(rangedTgt._vx) || 0) * 0.45));
+        var ryT = rangedTgt.y + Math.max(-1.6, Math.min(1.6, (Number(rangedTgt._vy) || 0) * 0.45));
+        launchThrow(ctx, a, rType, rxT, ryT);
+        a._demoNadeCD = 5.0;
       }
     }
 
@@ -1292,8 +1269,11 @@
     }
 
     /* 6. 接敌交火移动：优先 SKBotBase 掩体探头对枪 / 避火侧移（下包/拆包读条中除外） */
-    var isPlantingNow = (atk && bomb.state === 'carried' && bomb.carrier === a.i && findSiteAt(st.sites, a.x, a.y, 0.25));
-    var isDefusingNow = (!atk && bomb.state === 'planted' && Math.hypot(a.x - bomb.x, a.y - bomb.y) <= cfg.siteRadius * 0.65);
+    var carrierSafeToPlant = !tacUlt || !tgt || bd > 5.5 || (st.roundT != null && st.roundT < 10.0) || (ctx.losNow && !ctx.losNow(a.x, a.y, tgt.x, tgt.y));
+    var isPlantingNow = (atk && bomb.state === 'carried' && bomb.carrier === a.i && carrierSafeToPlant && findSiteAt(st.sites, a.x, a.y, 0.25));
+    var isDefusingNow = tacUlt
+      ? (!atk && bomb.state === 'planted' && a._demoAction === 'defuse' && Math.hypot(a.x - bomb.x, a.y - bomb.y) <= cfg.siteRadius * 0.65)
+      : (!atk && bomb.state === 'planted' && Math.hypot(a.x - bomb.x, a.y - bomb.y) <= cfg.siteRadius * 0.65);
 
     if (tgt && !isPlantingNow && !isDefusingNow) {
       var combatAnchor = null;
@@ -1343,7 +1323,25 @@
     }
 
     /* 7. 远程敌人主动访问与受击记忆反制（不再对 9~19 米远程敌人视而不见或挨远枪发呆） */
-    if (!tgt && !isPlantingNow && !isDefusingNow && B) {
+    var ultHoldObjective = false;
+    if (tacUlt) {
+      if (atk && bomb.state === 'planted') {
+        ultHoldObjective = true;
+      } else if (atk && bomb.state === 'carried' && bomb.carrier === a.i) {
+        var _cSite7 = st.sites[st.atkTargetIdx % st.sites.length];
+        if (!_cSite7 || Math.hypot(a.x - _cSite7.x, a.y - _cSite7.y) <= 8.5) ultHoldObjective = true;
+      } else if (!atk && bomb.state === 'planted') {
+        var cDef7 = null, bDefD7 = 1e9;
+        for (var di7 = 0; di7 < G.agents.length; di7++) {
+          var da7 = G.agents[di7];
+          if (!isAliveActive(da7) || isAttacker(st, da7)) continue;
+          var dd7 = Math.hypot(da7.x - bomb.x, da7.y - bomb.y);
+          if (dd7 < bDefD7) { bDefD7 = dd7; cDef7 = da7; }
+        }
+        if (cDef7 === a) ultHoldObjective = true;
+      }
+    }
+    if (!tgt && !isPlantingNow && !isDefusingNow && !ultHoldObjective && B) {
       var recentThreat = B.getRecentThreat ? B.getRecentThreat(a, st.liveElapsed || 0, 4.5) : null;
       var visitTarget = null;
       if (rangedTgt) {
@@ -1387,14 +1385,35 @@
 
     if (atk) {
       if (bomb.state === 'dropped') {
-        moveGoal = { x: bomb.x, y: bomb.y };
-        goalKey = 'pickup';
+        var isNearestPickup = true;
+        if (tacUlt) {
+          var myDropD = Math.hypot(a.x - bomb.x, a.y - bomb.y);
+          for (var piU = 0; piU < G.agents.length; piU++) {
+            var paU = G.agents[piU];
+            if (!paU || paU === a || !isAliveActive(paU) || !isAttacker(st, paU)) continue;
+            if (Math.hypot(paU.x - bomb.x, paU.y - bomb.y) + 0.6 < myDropD) { isNearestPickup = false; break; }
+          }
+        }
+        if (isNearestPickup) {
+          moveGoal = { x: bomb.x, y: bomb.y };
+          goalKey = 'pickup';
+        } else {
+          goalKey = 'cover-drop';
+          if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
+            a._demoRepositionT = 2.4 + (a.i % 3) * 0.6;
+            var dCovSp = pickSpreadSpot(ctx, st, a, bomb.x, bomb.y, 2.8, 5.8, tgt);
+            dCovSp.site = goalKey;
+            a._demoSpot = dCovSp;
+          }
+          moveGoal = a._demoSpot;
+        }
       } else if (bomb.state === 'planted') {
-        /* 守包：分散到包点外 3.2~6.2 米交叉火力与门口位置，周期微调不扎堆 */
-        goalKey = 'guard-bomb';
+        /* 守包：分散到包点外 3.2~6.2 米交叉火力与门口位置；终极档听到拆包声（bomb.defuser!=null）立刻收拢反拆 */
+        var defuseHeardUlt = !!(tacUlt && bomb.defuser != null && Math.hypot(a.x - bomb.x, a.y - bomb.y) <= 14.0);
+        goalKey = defuseHeardUlt ? 'stop-defuse' : 'guard-bomb';
         if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
-          a._demoRepositionT = 2.4 + (a.i % 3) * 0.7;
-          var gSp = pickSpreadSpot(ctx, st, a, bomb.x, bomb.y, 3.0, 6.2, tgt);
+          a._demoRepositionT = defuseHeardUlt ? 1.4 : (tacUlt ? (4.2 + (a.i % 3) * 0.8) : (2.4 + (a.i % 3) * 0.7));
+          var gSp = pickSpreadSpot(ctx, st, a, bomb.x, bomb.y, defuseHeardUlt ? 1.8 : (tacUlt ? 4.0 : 3.0), defuseHeardUlt ? 4.2 : (tacUlt ? 7.0 : 6.2), tgt);
           gSp.site = goalKey;
           a._demoSpot = gSp;
         }
@@ -1402,14 +1421,37 @@
       } else {
         var tgtSite = st.sites[st.atkTargetIdx % st.sites.length];
         if (bomb.carrier === a.i) {
-          if (Math.hypot(a.x - tgtSite.x, a.y - tgtSite.y) <= tgtSite.r * 0.65 && !isInEnemyFire(st, a, a.x, a.y, 0.3)) {
+          var inPlantZone = !!findSiteAt(st.sites, a.x, a.y, 0);
+          if (carrierSafeToPlant && inPlantZone && !isInEnemyFire(st, a, a.x, a.y, 0.3)) {
             a.path = null; a.moving = false; a._demoAction = 'plant';
             return true;
           }
-          moveGoal = { x: tgtSite.x, y: tgtSite.y };
-          goalKey = 'plant-' + tgtSite.key;
+          var dCarSite = Math.hypot(a.x - tgtSite.x, a.y - tgtSite.y);
+          var trailVanguard = false;
+          if (tacUlt && st.liveElapsed < 14 && dCarSite > 5.5) {
+            var aheadCnt = 0;
+            for (var viU = 0; viU < G.agents.length; viU++) {
+              var vaU = G.agents[viU];
+              if (!vaU || vaU === a || !isAliveActive(vaU) || !isAttacker(st, vaU)) continue;
+              if (Math.hypot(vaU.x - tgtSite.x, vaU.y - tgtSite.y) + 1.2 < dCarSite) aheadCnt++;
+            }
+            if (aheadCnt < 2) trailVanguard = true;
+          }
+          if (trailVanguard) {
+            goalKey = 'carrier-trail-' + tgtSite.key;
+            if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0) {
+              a._demoRepositionT = 1.6;
+              var tSp = pickSpreadSpot(ctx, st, a, tgtSite.x, tgtSite.y, 6.2, 9.2, tgt);
+              tSp.site = goalKey;
+              a._demoSpot = tSp;
+            }
+            moveGoal = a._demoSpot;
+          } else {
+            moveGoal = { x: tgtSite.x, y: tgtSite.y };
+            goalKey = 'plant-' + tgtSite.key;
+          }
         } else {
-          var isLurk = (a._demoAtkLane === 'lurk' && st.liveElapsed < 16);
+          var isLurk = !tacUlt && (a._demoAtkLane === 'lurk' && st.liveElapsed < 16);
           var anchorPt = isLurk ? { x: st.midPt[0], y: st.midPt[1] } : tgtSite;
           goalKey = isLurk ? 'lurk-mid' : ('atk-' + tgtSite.key);
           if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
@@ -1430,7 +1472,17 @@
           var dd = Math.hypot(da.x - bomb.x, da.y - bomb.y);
           if (dd < bestDefD) { bestDefD = dd; closestDef = da; }
         }
-        if (closestDef === a && (!tgt || bd > 3.2) && !isInEnemyFire(st, a, bomb.x, bomb.y, 0.3)) {
+        var tacHighDef = !!(B && B.isTacticalHigh && B.isTacticalHigh(G, a));
+        var tacUltDef = !!(B && B.isTacticalUltimate && B.isTacticalUltimate(G, a));
+        var needDefuse = bomb.defuseHalfLocked ? (cfg.defuseSec * 0.5) : cfg.defuseSec;
+        var bombInSmoke = !!(tacUltDef && (G.smokeClouds || []).some(function (sc) {
+          return sc && sc.t > 1.5 && Math.hypot(sc.x - bomb.x, sc.y - bomb.y) <= (sc.r || 3.1);
+        }));
+        var clearThreatFirst = tacUltDef
+          ? !!(tgt && !bombInSmoke && bd <= 8.0 && bomb.fuseT > (needDefuse + 2.8) && (!ctx.losNow || ctx.losNow(a.x, a.y, tgt.x, tgt.y)))
+          : !!(tacHighDef && tgt && bd <= 9.5 && bomb.fuseT > 7.5 && (!ctx.losNow || ctx.losNow(a.x, a.y, tgt.x, tgt.y)));
+        var stickUrgent = !!(tacUltDef && (bombInSmoke || bomb.fuseT <= (needDefuse + 2.2)) && (!tgt || bd > 2.6));
+        if (closestDef === a && !clearThreatFirst && (stickUrgent || !tgt || bd > 3.2) && !isInEnemyFire(st, a, bomb.x, bomb.y, 0.3)) {
           if (Math.hypot(a.x - bomb.x, a.y - bomb.y) <= cfg.siteRadius * 0.6) {
             a.path = null; a.moving = false; a._demoAction = 'defuse';
             return true;
@@ -1450,8 +1502,23 @@
       } else {
         /* 3-2-2 动态卡点：分别把守入口门口/中路咽喉/包点侧翼掩体，定期换防且强制避开队友扎堆 */
         var defAnchor;
-        if (st.defAlertSite) {
-          var alSite = st.sites.find(function (s) { return s.key === st.defAlertSite; }) || st.sites[0];
+        var alertKeyNow = st.defAlertSite;
+        if (!alertKeyNow && tacUlt) {
+          if (st.defUltDeathSite && st.defUltDeathSite.t <= st.liveElapsed && (st.liveElapsed - st.defUltDeathSite.t) <= 8.5) {
+            alertKeyNow = st.defUltDeathSite.key;
+          } else if (st.defSeen && !(a._demoDefRole !== 2 && (a.i % 4 === 0))) {
+            var bestSeenT = -1;
+            for (var sk in st.defSeen) {
+              var sInfo = st.defSeen[sk];
+              if (sInfo && sInfo.lastT >= 0 && (st.liveElapsed - sInfo.lastT) <= 5.5 && sInfo.lastT > bestSeenT) {
+                bestSeenT = sInfo.lastT;
+                alertKeyNow = sk;
+              }
+            }
+          }
+        }
+        if (alertKeyNow) {
+          var alSite = st.sites.find(function (s) { return s.key === alertKeyNow; }) || st.sites[0];
           defAnchor = { x: alSite.x, y: alSite.y };
           goalKey = 'alert-' + alSite.key;
         } else if (a._demoDefRole === 2) {
@@ -1467,7 +1534,7 @@
           goalKey = 'def-' + sObj.key + (doorPt ? '-door' : '-in');
         }
         if (!a._demoSpot || a._demoSpot.site !== goalKey || a._demoRepositionT <= 0 || isInEnemyFire(st, a, a._demoSpot.x, a._demoSpot.y, 0.5)) {
-          a._demoRepositionT = 2.6 + (a.i % 4) * 0.7;
+          a._demoRepositionT = (tacUlt && !alertKeyNow) ? (6.0 + (a.i % 4) * 1.2) : (2.6 + (a.i % 4) * 0.7);
           var dSp = pickSpreadSpot(ctx, st, a, defAnchor.x, defAnchor.y, 2.2, 5.6, tgt);
           dSp.site = goalKey;
           a._demoSpot = dSp;
@@ -1493,7 +1560,8 @@
           return true;
         }
       }
-      if (dGoal > 1.1) {
+      var goalStopD = (goalKey === 'defuse' || (goalKey && goalKey.indexOf('plant-') === 0)) ? 0.45 : 1.1;
+      if (dGoal > goalStopD) {
         B.pathTo(ctx, a, moveGoal.x, moveGoal.y, 0.45);
         stepMoveSafe(ctx, a, dt, spd, moveGoal.x, moveGoal.y);
       } else {
@@ -1514,6 +1582,10 @@
     victim.bodyY = victim.y;
     victim.path = null;
     victim.moving = false;
+    if (st && st.sites && !isAttacker(st, victim)) {
+      var dSite = findSiteAt(st.sites, victim.x, victim.y, 14.0);
+      if (dSite) st.defUltDeathSite = { key: dSite.key, t: st.liveElapsed || 0 };
+    }
     if (st && st.bomb && st.bomb.state === 'carried' && st.bomb.carrier === victim.i) {
       st.bomb.state = 'dropped';
       st.bomb.carrier = null;

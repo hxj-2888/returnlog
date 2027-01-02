@@ -344,8 +344,8 @@
         envNotice('lights', br.x, br.y, G.lightState === 2 ? 0.85 : 0.45);
       }
       toast(G.lightState === 2
-        ? '电闸已拉下：全船变暗 · 走廊灯全熄 · 监控信号中断 · 所有门需扫描 2 秒才能通过'
-          + ' · 本夜第 ' + G.breakerPulls + ' 次，再拉要 ' + breakerOffTime() + ' 秒'
+        ? ('电闸已拉下：全船变暗 · 走廊灯全熄 · 监控信号中断 · 所有门需扫描 ' + DOOR_SCAN_TIME + ' 秒才能通过'
+          + ' · 本夜第 ' + G.breakerPulls + ' 次，再拉要 ' + breakerOffTime() + ' 秒')
         : ('电闸已合上：' + (G.powerFixed ? '配电已修复' : '') + '全船照明恢复 · 自动门安检解除'
           + ' · 合闸耗时 ' + breakerOnTime() + ' 秒'));
     }
@@ -393,6 +393,8 @@
       if (!G.paused) {
         G.paused = true; G.pauseAt = performance.now(); G.pauseT = performance.now() / 1000;
         G.pauseMeet = !!G.meet;
+        G._fireHeld = false; G._adsHeld = false;
+        if (G.me) { G.me._nadeCharge = null; G.me._knifeCharge = null; G.me._ads = false; }
         const info = document.getElementById('p-info');
         if (info) info.textContent = G.designMode
           ? '设计者纯净模式 · 世界已冻结 · 26 个任务点全开放'

@@ -103,7 +103,7 @@
   }
   function mechanism(id, kind) {
     if (kind === 'primary') { var p = primaries()[id] || {}; return p.role || '均衡火力'; }
-    if (kind === 'secondary') return ({ pistol: '高单发伤害 · 4 发弹匣', revolver: '高单发重击 · 5 发弹匣' })[id] || '2 号位补枪';
+    if (kind === 'secondary') return ({ pistol: '高单发伤害 · 8 发弹匣', revolver: '0–8m 高伤重击 · 5 发弹匣' })[id] || '2 号位补枪';
     return ({
       grenade: '范围爆炸 · 可拆凝墙', molotov: '持续火区 · 封锁通道', smoke: '大范围遮蔽视野',
       tripmine: '引擎就绪 · 局内暂未开放', wall: '引擎就绪 · 局内暂未开放'
@@ -379,6 +379,9 @@
 
   function show(G) {
     if (!canUse(G)) return false;
+    G._fireHeld = false;
+    G._adsHeld = false;
+    if (G.me) { G.me._ads = false; G.me._nadeCharge = null; }
     open = true;
     hoverIdx = null;
     renderOpen(G);

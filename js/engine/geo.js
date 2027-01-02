@@ -898,6 +898,9 @@
       const nextM=mapData||(global.SKMaps&&typeof global.SKMaps.current==='function'&&global.SKMaps.current())||global.SKMapData;
       if(!nextM||!nextM.bounds)return false;
       M=nextM;
+      /* BUG-10：切图即失效三组静态射线缓存并重置走廊掩体缓存键，避免走廊掩体未重建时命中上一张图结果 */
+      _rayLosWallsCache.fill(0); _rayLosSightCache.fill(0); _rayLosBulletCache.fill(0);
+      _rayCacheCwRef=null; _rayCacheCwSeed=-999;
       _mainAreaOwner=null; _mainAreaCache=new Map();
       CW=(M.scale&&M.scale.corridor_w)||3.2;
       const nextGW=Math.ceil(M.bounds.w/GS), nextGH=Math.ceil(M.bounds.h/GS);

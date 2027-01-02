@@ -939,7 +939,7 @@
           pool: [
             { room: 'engine',    x: 21.0, y: 38.8, r: 2.2 },
             { room: 'warehouse', x: 51.4, y: 10.6, r: 2.0 },
-            { room: 'bridge',    x: 49.0, y: 39.8, r: 2.0 },
+            { room: 'bridge',    x: 48.6, y: 40.2, r: 2.0 },
             { room: 'airlock',   x: 20.6, y: 60.8, r: 2.6 }
           ]
         },

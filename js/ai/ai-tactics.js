@@ -151,6 +151,39 @@
         if (id === 'dmr' || id === 'shotgun') s *= 0.92;
         if (id === 'lmg') s *= 1.08;
       }
+      /* 终极档最优阵容选枪（同武器池、零数值改动）：
+         兼顾机动移速（moveSpeedDelta / fireMoveSlow）、换弹节奏与交火距离段真实 DPS：
+         - 据点模式（高频转点 + 0-7m 房区交火）：主力冲锋枪（+0.6 移速、204/168 DPS、1.35s 换弹）+ 突击步枪；
+         - 爆破模式（快攻/回防 + 全距对枪）：主力突击步枪 + 冲锋枪，辅以少量连狙控长廊，规避低速轻机枪拖慢转点；
+         - 护送模式（6-14m 中远对射 + 护盾压制）：主力突击步枪（零移速惩罚），辅以适量轻机枪/连狙，规避近距衰减的冲锋枪与双管霰弹 */
+      var isUltPick = !!(global.SKBotBase && typeof global.SKBotBase.isTacticalUltimate === 'function' && global.SKBotBase.isTacticalUltimate(G, a));
+      if (isUltPick) {
+        if (mode === 'control') {
+          if (id === 'smg') s *= 2.20;
+          else if (id === 'rifle') s *= 1.75;
+          else if (id === 'dmr') s *= 0.45;
+          else if (id === 'lmg') s *= 0.25;
+          else if (id === 'shotgun') s *= 0.20;
+        } else if (mode === 'demolition') {
+          if (id === 'rifle') s *= 2.80;
+          else if (id === 'lmg') s *= 1.95;
+          else if (id === 'smg') s *= 0.25;
+          else if (id === 'dmr') s *= 0.15;
+          else if (id === 'shotgun') s *= 0.08;
+        } else if (mode === 'escort') {
+          if (id === 'rifle') s *= 2.10;
+          else if (id === 'lmg') s *= 1.05;
+          else if (id === 'dmr') s *= 0.95;
+          else if (id === 'smg') s *= 0.25;
+          else if (id === 'shotgun') s *= 0.15;
+        } else {
+          if (id === 'rifle') s *= 1.85;
+          else if (id === 'smg') s *= 1.40;
+          else if (id === 'lmg') s *= 0.85;
+          else if (id === 'dmr') s *= 0.70;
+          else if (id === 'shotgun') s *= 0.25;
+        }
+      }
       /* 个人偏好（0.86 ~ 1.20）+ 本局内轻量记忆：上一命用的枪略降，鼓励按态势轮换 */
       var pref = 0.86 + hash01((a && a.i) | 0, salt) * 0.34;
       var lastId = a && a._aiLastPrimary;
@@ -251,6 +284,34 @@
     var mag = a._rifleMag | 0, res = a._rifleReserve | 0;
     var pAmmo = a._pistolAmmo | 0;
     var total = mag + res;
+    /* 终极档最优经济策略（同价同规则、零额外钱）：
+       弹药见底先保弹 -> 优先叠满 2 层护甲板（+30 有效 HP，改变对枪 TTK 阈值）-> 补伤害/战术道具 -> 再补余弹 */
+    var isUltShop = !!(global.SKBotBase && typeof global.SKBotBase.isTacticalUltimate === 'function' && global.SKBotBase.isTacticalUltimate(G, a));
+    if (isUltShop) {
+      var lowThU = (policy && policy.lowAmmoThreshold != null && policy.lowAmmoThreshold > 0)
+        ? Number(policy.lowAmmoThreshold) : (Number(shop.lowAmmoThreshold) || 30);
+      if ((total <= Math.min(lowThU, mMax + 8) || res <= Math.floor(mMax * 0.4)) && !(res >= rMax && mag >= mMax) && credits >= magCost) {
+        return 'ammo';
+      }
+      var acU = e.armorCfg ? e.armorCfg() : { perPlate: 15, maxPlates: 2 };
+      var armHpU = a._armorHp | 0;
+      var armMaxU = acU.perPlate * acU.maxPlates;
+      var hpScaleU = (a._extHpMax != null && a._extHpMax > 0) ? Number(a._extHpMax)
+        : ((a._brawlHpMax != null && a._brawlHpMax > 0) ? Number(a._brawlHpMax) : 100);
+      if (credits >= armCost && hpScaleU >= 50 && armHpU < armMaxU) {
+        return 'armor';
+      }
+      var bagU = a._throwBag || {};
+      var lIdU = e.resolveThrowType ? e.resolveThrowType(a, 'lethal') : (a._lethalId || 'grenade');
+      var tIdU = e.resolveThrowType ? e.resolveThrowType(a, 'tactical') : (a._tacticalId || 'smoke');
+      if (credits >= supCost && ((bagU[lIdU] | 0) <= 0 || (bagU[tIdU] | 0) <= 0)) {
+        return 'supplies';
+      }
+      if (!(res >= rMax && mag >= mMax) && res < rMax * 0.75 && credits >= magCost) {
+        return 'ammo';
+      }
+      return null;
+    }
     var scores = { ammo: 0, supplies: 0, armor: 0 };
 
     /* ① 两个弹匣：看主武器总余弹与本命备弹缺口 */

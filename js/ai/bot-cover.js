@@ -554,32 +554,42 @@
     }
     var backCov = a._covBackSpot;
     if (backCov || shotBlocked) {
+      var tacHighCov = !!(ctx && ctx.G && global.SKBotBase && global.SKBotBase.isTacticalHigh && global.SKBotBase.isTacticalHigh(ctx.G, a));
+      var tacUltCov = !!(ctx && ctx.G && global.SKBotBase && global.SKBotBase.isTacticalUltimate && global.SKBotBase.isTacticalUltimate(ctx.G, a));
+      var tHpMax = threat._extHpMax || threat._brawlHpMax || threat.maxHp || 100;
+      var tHpCur = (threat._extHp != null) ? threat._extHp : ((threat._brawlHp != null) ? threat._brawlHp : (threat.hp != null ? threat.hp : tHpMax));
+      var enemyVuln = tacHighCov && (((threat._rifleReloadT || 0) > 0.2) || tHpCur <= (tacUltCov ? 55 : 40));
+      var holdWait = enemyVuln ? (tacUltCov ? 0.10 : 0.18) : (tacUltCov ? (0.30 + Math.random() * 0.22) : (0.45 + Math.random() * 0.40));
       var phase = a._covPhase;
       if (phase !== 'hold' && phase !== 'peek' && phase !== 'duck') {
         phase = shotBlocked ? 'hold' : 'peek';
         a._covPhase = phase;
-        a._covPhaseT = phase === 'hold' ? (0.45 + Math.random() * 0.40) : (0.65 + Math.random() * 0.50);
+        a._covPhaseT = phase === 'hold' ? holdWait : (0.65 + Math.random() * 0.50);
       }
       if (reloading) {
         a._covPhase = 'hold'; a._covPhaseT = Math.max(a._covPhaseT, 0.35);
       } else if (phase === 'hold') {
-        if ((a._covHurtT || 0) > 0) a._covPhaseT = Math.max(a._covPhaseT, 0.25);
+        if ((a._covHurtT || 0) > 0) a._covPhaseT = Math.max(a._covPhaseT, enemyVuln ? 0.10 : 0.22);
+        if (enemyVuln && a._covPhaseT > (tacUltCov ? 0.10 : 0.18)) a._covPhaseT = tacUltCov ? 0.10 : 0.18;
         if (a._covPhaseT <= 0) {
           var pk = computePeekSpot(ctx, a, threat.x, threat.y);
           if (pk && checkStay(pk.x, pk.y)) {
             a._covPeekPt = { x: pk.x, y: pk.y }; a._covPhase = 'peek';
-            a._covPhaseT = 0.65 + Math.random() * 0.50; a._covDmgAcc = 0;
+            a._covPhaseT = enemyVuln ? (tacUltCov ? (1.15 + Math.random() * 0.35) : (0.95 + Math.random() * 0.40)) : (0.65 + Math.random() * 0.50); a._covDmgAcc = 0;
             a._covPeekCD = a._covPhaseT;
-          } else a._covPhaseT = 0.45 + Math.random() * 0.40;
+          } else a._covPhaseT = holdWait;
         }
       } else if (phase === 'peek') {
         var hpMax = a._extHpMax || a._brawlHpMax || a.maxHp || 100;
-        if (a._covPhaseT <= 0 || ((a._covDmgAcc || 0) >= Math.max(15, hpMax * 0.14) && a._covPhaseT < 0.35)) {
-          a._covPhase = 'duck'; a._covPhaseT = 0.45 + Math.random() * 0.35; a._covDmgAcc = 0;
+        var hpCur = (a._extHp != null) ? a._extHp : ((a._brawlHp != null) ? a._brawlHp : (a.hp != null ? a.hp : hpMax));
+        var lowSelf = tacHighCov && (hpCur / Math.max(1, hpMax) < (tacUltCov ? 0.44 : 0.36));
+        var dmgAbort = lowSelf ? Math.max(8, hpMax * (tacUltCov ? 0.07 : 0.09)) : Math.max(14, hpMax * (tacUltCov ? 0.11 : 0.14));
+        if (a._covPhaseT <= 0 || ((a._covDmgAcc || 0) >= dmgAbort && a._covPhaseT < (lowSelf ? 0.72 : 0.40))) {
+          a._covPhase = 'duck'; a._covPhaseT = enemyVuln ? (tacUltCov ? 0.16 : 0.26) : (tacUltCov ? (0.32 + Math.random() * 0.22) : (0.45 + Math.random() * 0.35)); a._covDmgAcc = 0;
           a._covPeekPt = null;
         }
       } else if (phase === 'duck' && a._covPhaseT <= 0) {
-        a._covPhase = 'hold'; a._covPhaseT = 0.45 + Math.random() * 0.40;
+        a._covPhase = 'hold'; a._covPhaseT = holdWait;
       }
       var curP = a._covPhase;
       var targetPt = backCov;
@@ -592,10 +602,24 @@
         targetPt = a._covPeekPt || backCov;
       }
       if (targetPt && checkStay(targetPt.x, targetPt.y)) _moveCombatSpot(ctx, a, dSec, targetPt, opts.moveSpeedMul);
-      return { handled: true, canShoot: (curP === 'peek') && !shotBlocked && !reloading, phase: curP, spot: targetPt ? { x: targetPt.x, y: targetPt.y } : null };
+      var canShootB = tacUltCov ? (!shotBlocked && !reloading) : ((curP === 'peek') && !shotBlocked && !reloading);
+      return { handled: true, canShoot: canShootB, phase: curP, spot: targetPt ? { x: targetPt.x, y: targetPt.y } : null };
     }
 
-    /* 场景 C：周围无掩体，回退轻量战术横移（每 0.85~1.30s 切向） */
+    /* 场景 C：周围无掩体；终极档直接委托 SKBotBase.combatFootwork（武器射程带 + 0.32s 反预判急停 + 2v1 切枪线 + 残血拉扯） */
+    var tacUltC = !!(ctx && ctx.G && global.SKBotBase && global.SKBotBase.isTacticalUltimate && global.SKBotBase.isTacticalUltimate(ctx.G, a));
+    if (tacUltC && global.SKBotBase && typeof global.SKBotBase.combatFootwork === 'function') {
+      var dThreatC = Math.hypot(threat.x - a.x, threat.y - a.y);
+      var fwOk = global.SKBotBase.combatFootwork(ctx, a, threat, dThreatC, dSec, {
+        anchor: anchor,
+        stayFn: checkStay,
+        speedMul: opts.moveSpeedMul != null ? opts.moveSpeedMul : 0.96
+      });
+      if (fwOk) {
+        a._covPhase = 'strafe';
+        return { handled: true, canShoot: !shotBlocked && !reloading, phase: 'strafe', spot: a._cfGoal ? { x: a._cfGoal.x, y: a._cfGoal.y } : null };
+      }
+    }
     if (a._covPhase !== 'strafe' || a._covPhaseT <= 0 || !a._covStrafePt) {
       a._covPhase = 'strafe'; a._covPhaseT = 0.85 + Math.random() * 0.45; a._covStrafeDir = -(a._covStrafeDir || 1);
       var awayAng = Math.atan2(a.y - threat.y, a.x - threat.x), bias = opts.allowRetreat ? 0.95 : 1.25;

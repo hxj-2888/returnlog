@@ -209,7 +209,8 @@
       node.querySelector('#mg-b').appendChild(b);
       return;
     }
-    setTimeout(function () { if (api === mine) close(); fire(); }, 700);
+    /* BUG-18：700ms 延迟回调把 fire() 一并纳入 api===mine 守卫，旧任务结算不会误触发新任务 */
+    setTimeout(function () { if (api === mine) { close(); fire(); } }, 700);
   }
 
   /* 保底计时：到点自动完成（不是限时清零，防止手慢或卡住无法结算）。 */

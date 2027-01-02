@@ -348,8 +348,16 @@
     /* 2) 追兵分工 + 盲射压制（仅追兵、线索新鲜、射线前方未被墙挡） */
     var nowT = nowOf(G);
     var guards = opts.guards || [a];
+    var tacUlt = !!(B && B.isTacticalUltimate && B.isTacticalUltimate(G, a));
     if ((a._blindCD || 0) > 0) a._blindCD = Math.max(0, a._blindCD - dt);
-    var assault = isAssaulter(G, a, guards, vip, diff, C, nowT);
+    var assault = tacUlt
+      ? (function () {
+          var kU = Math.min(3, Math.max(2, guards.length - 2));
+          if (guards.length <= kU) return true;
+          var idsU = pickAssaultSet(G, guards, vip, kU, nowT);
+          return !!(idsU && idsU[a.i]);
+        })()
+      : isAssaulter(G, a, guards, vip, diff, C, nowT);
     if (assault && info.fresh) {
       if ((a._blindLeft || 0) <= 0 && (a._blindCD || 0) <= 0) {
         var probe = C.blindLosProbe != null ? C.blindLosProbe : 5.0;
@@ -367,7 +375,7 @@
     var now = nowT;
     var aimAng = sweepAng(info, now, C);
     var advStep = C.advanceStep != null ? C.advanceStep : 2.2;
-    var leashR = C.leashR != null ? C.leashR : 7.0;
+    var leashR = tacUlt ? 10.5 : (C.leashR != null ? C.leashR : 7.0);
     if (assault && vip && vip.alive && !vip.downed) {
       var dVipNow = Math.hypot(a.x - vip.x, a.y - vip.y);
       var tx = a.x + Math.cos(info.ang) * advStep;
@@ -390,7 +398,15 @@
       var auraR = (opts.cfg && opts.cfg.vipAuraRadius != null) ? opts.cfg.vipAuraRadius : 4.5;
       var dV = Math.hypot(a.x - vip.x, a.y - vip.y);
       var holdPt = opts.slotPt || [vip.x, vip.y];
-      if (dV > auraR * 0.95) moveToward(ctx, a, holdPt[0], holdPt[1], dt);
+      if (tacUlt) {
+        /* 终极留守护卫前置到博士与威胁方位之间（2.4m 光环内卡线接敌），既保推进速度又抢先手视野 */
+        var lat = ((a.i % 2 === 0) ? 1 : -1) * 0.9;
+        var sx = vip.x + Math.cos(info.ang) * 2.4 - Math.sin(info.ang) * lat;
+        var sy = vip.y + Math.sin(info.ang) * 2.4 + Math.cos(info.ang) * lat;
+        if (ctx.free && ctx.free(sx, sy)) holdPt = [sx, sy];
+        if (Math.hypot(holdPt[0] - a.x, holdPt[1] - a.y) > 0.8) moveToward(ctx, a, holdPt[0], holdPt[1], dt);
+        else { a.path = null; a.moving = false; }
+      } else if (dV > auraR * 0.95) moveToward(ctx, a, holdPt[0], holdPt[1], dt);
       else { a.path = null; a.moving = false; }
     } else {
       a.path = null; a.moving = false;

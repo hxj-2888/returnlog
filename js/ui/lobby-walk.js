@@ -67,7 +67,7 @@
     {
       id: 'core_bio',
       name: '老周 · 生态与防化',
-      group: 'deck1',
+      group: 'both',
       defaultMode: 'bio',
       crewFile: 'crew-12.webp',
       row: 0,
@@ -504,10 +504,13 @@
   var doorImg = new Image();
   var doorReady = false;
   trackAsset(doorImg, 'assets/scene/v4/tex/door-panel.webp', '加载全船机械舱门…', function () { doorReady = true; });
-  var doorMap2Img = new Image();
+  /* BUG-16：复用受控资产 door-panel.webp，不再请求未入库的 map2-door-panel.webp（原每次进大厅必发 404） */
+  var doorMap2Img = doorImg;
   var doorMap2Ready = false;
-  doorMap2Img.onload = function () { doorMap2Ready = true; };
-  doorMap2Img.src = 'assets/scene/v4/tex/map2-door-panel.webp';
+  var _syncDoorMap2 = function () { doorMap2Ready = doorReady; };
+  if (doorImg.addEventListener) {
+    doorImg.addEventListener('load', _syncDoorMap2);
+  }
 
   /* 全息沙盘直接使用当前战区真实底图（base-lit.webp / map2-lit.webp）与 SKMaps 多边形真源，已废弃静态假图 holo-ship-model.webp */
 
@@ -1131,7 +1134,8 @@
   var FLOW_DIFF_OPTS = [
     { v: 'low', label: '低 · 反应慢、转身与准度偏弱' },
     { v: 'medium', label: '中 · 标准对抗' },
-    { v: 'high', label: '高 · 反应与准度拉满（与玩家同血同伤）' }
+    { v: 'high', label: '高 · 战术与准度拉满（与玩家同血同伤）' },
+    { v: 'ultimate', label: '终极 · 协同集火与战术算法拉满（零数值加成）' }
   ];
 
   function flowClick(sel) {

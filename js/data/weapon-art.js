@@ -237,14 +237,16 @@
     /* --- 道具/战术装备（战备演习仓道具卡与局内站位预留） --- */
     wall: {
       id: 'wall', name: '凝墙', cls: 'gadget', shape: 'wall',
-      sprite: 'assets/weapons/gadget-wall.webp', icon: 'assets/weapons/gadget-wall.webp',
+      /* 2027-01-02 BUG-12：对应 webp 资源尚未入库，清空路径避免军械库预加载必发 404；渲染走 drawShape 占位轮廓 */
+      sprite: '', icon: '',
       frame: { w: 120, h: 96 }, hRatio: 1.0, worldLen: 1.0,
       anchors: { center: { x: 0.50, y: 0.50 } },
       assetState: 'placeholder',
     },
     tripmine: {
       id: 'tripmine', name: '绊雷', cls: 'gadget', shape: 'tripmine',
-      sprite: 'assets/weapons/gadget-tripmine.webp', icon: 'assets/weapons/gadget-tripmine.webp',
+      /* 2027-01-02 BUG-12：对应 webp 资源尚未入库，清空路径避免军械库预加载必发 404；渲染走 drawShape 占位轮廓 */
+      sprite: '', icon: '',
       frame: { w: 96, h: 96 }, hRatio: 1.0, worldLen: 0.30,
       anchors: { center: { x: 0.50, y: 0.55 } },
       assetState: 'placeholder',

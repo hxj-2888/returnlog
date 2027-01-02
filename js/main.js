@@ -27,10 +27,10 @@
     return VALID_FPS_CAPS.indexOf(n) >= 0 ? n : 0;
   }
   function normAiDiff(v) {
-    return (v === 'low' || v === 'medium' || v === 'high') ? v : 'low';
+    return (v === 'low' || v === 'medium' || v === 'high' || v === 'ultimate') ? v : 'low';
   }
   function aiDiffLabel(v) {
-    return v === 'low' ? '低' : (v === 'high' ? '高' : '中');
+    return v === 'low' ? '低' : (v === 'ultimate' ? '终极' : (v === 'high' ? '高' : '中'));
   }
   /* 新玩家默认：WASD 操控 + 敌我 AI 均低难度 */
   var DEFAULTS = {
@@ -67,8 +67,8 @@
       var cm, en, al;
       if (migrated) {
         cm = 'wasd';
-        en = (enRaw === 'high') ? 'high' : 'low';
-        al = (alRaw === 'high') ? 'high' : 'low';
+        en = (enRaw === 'high' || enRaw === 'ultimate') ? enRaw : 'low';
+        al = (alRaw === 'high' || alRaw === 'ultimate') ? alRaw : 'low';
       } else {
         cm = (cmRaw === 'click') ? 'click' : 'wasd';
         en = normAiDiff(enRaw);

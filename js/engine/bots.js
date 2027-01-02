@@ -183,8 +183,18 @@
       const p = Math.min(1, c.t / 1.2);
       killer.x = c.from[0] + (c.jail[0] - c.from[0]) * p;
       killer.y = c.from[1] + (c.jail[1] - c.from[1]) * p;
-      sec.x = c.jail[0] + (c.jail[0] - c.from[0]) * 0.06;
-      sec.y = c.jail[1] + (c.jail[1] - c.from[1]) * 0.06;
+      /* 归一化方向向量 × 固定 1.0m 短偏移，并用 nearestFree 兜底落点合法性（BUG-09） */
+      {
+        const jdx = c.jail[0] - c.from[0], jdy = c.jail[1] - c.from[1];
+        const jd = Math.hypot(jdx, jdy);
+        let sx = c.jail[0], sy = c.jail[1];
+        if (jd > 1e-6) { sx += (jdx / jd) * 1.0; sy += (jdy / jd) * 1.0; }
+        if (!free(sx, sy)) {
+          const nf = nearestFree(sx, sy);
+          if (nf) { sx = nf[0]; sy = nf[1]; } else { sx = c.jail[0]; sy = c.jail[1]; }
+        }
+        sec.x = sx; sec.y = sy;
+      }
       sec.face = killer.x < sec.x ? -1 : 1;
       if (p >= 1) {
         killer.x = c.jail[0]; killer.y = c.jail[1]; killer.detainedT = DETAIN_TIME;
@@ -293,12 +303,10 @@
       });
       if (G.stats) G.stats.medbotRevives = (G.stats.medbotRevives || 0) + 1;
       if (G.simMode && G.simStats) G.simStats.medbotRevives++;
-      {
-        const dg2 = draggerOf(v);
-        if (dg2 && dg2 !== v) {
-          const g2 = SKSanity.GRATITUDE.dragToMed;
-          emoAdd(v, dg2.i, g2.e, 'gratitude'); credAdd(v, dg2.i, g2.t, 'dragToMedSelf');
-        }
+      /* 复用释放前缓存的拖运者 dg（BUG-08）：releaseDragBy 后 v.draggedBy 已置空，draggerOf(v) 恒为 null */
+      if (dg && dg !== v) {
+        const g2 = SKSanity.GRATITUDE.dragToMed;
+        emoAdd(v, dg.i, g2.e, 'gratitude'); credAdd(v, dg.i, g2.t, 'dragToMedSelf');
       }
       return true;
     }

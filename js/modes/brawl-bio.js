@@ -208,26 +208,34 @@
 
     /* 2027-01-02 重写：与热点/护送 calcNadeTargetAt 同源 —— 蓄力比决定投掷距离（minDist→maxDist），
        沿瞄准方向 0.2m 步进墙体/家具钳制（free 回退扫描），高抛（ratio≥0.25）可越过室内矮掩体 */
+    /* _bioNadeTarget 重写（BUG-02）：与热点 calcNadeTargetAt 完全同源——
+       · 低抛（ratio<0.25 且非跨内墙地图）：被室内矮掩体/家具（!free）拦截；
+       · 中高抛：只被关闭的门/墙体阻挡，可越过室内矮掩体；落点若在掩体内部沿射线回退到最近合法落点。 */
     function _bioNadeTarget(a, ang, wantDist, ratio) {
-      const canLob = ratio >= 0.25;
+      const r = Math.max(0, Math.min(1, ratio || 0));
+      const crossInner = !!(M && M.throwablesCrossInternalWalls === true);
+      const canLob = crossInner || r >= 0.25;
+      const walls = (crossInner && M && Array.isArray(M.outerWalls) && M.outerWalls.length)
+        ? M.outerWalls : ((M && M.walls) || []);
       const step = 0.2;
-      let reach = 0;
-      for (let s2 = step; s2 <= wantDist + 0.001; s2 += step) {
-        const ds = Math.min(s2, wantDist);
+      let fx = a.x, fy = a.y, prevX = a.x, prevY = a.y;
+      for (let s = step; s <= wantDist + 0.001; s += step) {
+        const ds = Math.min(s, wantDist);
         const nx = a.x + Math.cos(ang) * ds, ny = a.y + Math.sin(ang) * ds;
-        if (typeof free === 'function' && !free(nx, ny)) break;
-        reach = ds;
+        if (typeof doorBlockedSegment === 'function' && doorBlockedSegment(prevX, prevY, nx, ny)) break;
+        if (walls.length && _bioSegHitsWalls(prevX, prevY, nx, ny, walls)) break;
+        if (!canLob && typeof free === 'function' && !free(nx, ny)) break;
+        fx = nx; fy = ny; prevX = nx; prevY = ny;
       }
-      if (reach <= 0) reach = Math.min(step, wantDist);
-      let fx = a.x + Math.cos(ang) * reach, fy = a.y + Math.sin(ang) * reach;
-      /* 低抛终点落在矮掩体内部时沿射线回退到最近合法落点（热点同款） */
-      if (typeof free === 'function' && !free(fx, fy)) {
-        for (let bs = reach; bs >= step; bs -= step) {
+      /* 高抛终点若落在矮掩体内：沿射线回退到最近合法落点（热点同款） */
+      if (canLob && typeof free === 'function' && !free(fx, fy)) {
+        const curDist = Math.hypot(fx - a.x, fy - a.y);
+        for (let bs = curDist; bs >= step; bs -= step) {
           const bx = a.x + Math.cos(ang) * bs, by = a.y + Math.sin(ang) * bs;
           if (free(bx, by)) { fx = bx; fy = by; break; }
         }
       }
-      return { x: fx, y: fy, dist: Math.hypot(fx - a.x, fy - a.y), arcH: 0.85 + ratio * 1.45, lobbed: canLob };
+      return { x: fx, y: fy, dist: Math.hypot(fx - a.x, fy - a.y), arcH: 0.85 + r * 1.45, lobbed: canLob };
     }
 
     /* 玩家松开投出（G 键 / 左键 / 空格 / 触控共用；蓄力比决定距离，与热点/护送同口径） */
@@ -312,9 +320,11 @@
       G.bioNadeBlasts = G.bioNadeBlasts || [];
       const innerR = gr.innerR != null ? gr.innerR : rad * 0.52;
       G.bioNadeBlasts.push({ x: gr.tx, y: gr.ty, r: rad, innerR: innerR, t: 0.65, dur: 0.65, alien: false });
-      if (!G.simMode && playerAudibleAt(gr.tx, gr.ty, SKSanity.SOUND.shotR, true)) {
-        if (SND.explode) SND.explode(SND.volAt(gr.tx, gr.ty, 0.9));
-        else if (SND.shot) SND.shot(SND.volAt(gr.tx, gr.ty, 0.9));
+      /* 与热点/护送 detonateGrenade 同源：手雷用爆炸音（SND.explosion），不再误用不存在的 SND.explode
+         回退成枪声 SND.shot；音量按落点距离衰减（范围 22m），远离玩家时自然衰减。 */
+      if (!G.simMode && SND.explosion) {
+        const ev = (typeof SND.volAt === 'function') ? SND.volAt(gr.tx, gr.ty, 1.0, 22) : 0.85;
+        if (ev > 0) SND.explosion(ev);
       }
       if (!G.spectMode && G.me) {
         const dMe = Math.hypot(G.me.x - gr.tx, G.me.y - gr.ty);
@@ -389,7 +399,10 @@
             t: dur, dur: dur, tickSec: tc.tickSec || 0.25, tickAcc: 0,
             dmgPerTick: tc.dmgPerTick != null ? tc.dmgPerTick : 8, owner: gr.owner, alien: false
           });
-          if (!G.simMode && SND.interact) SND.interact();
+          if (!G.simMode && SND.nadeBounce) {
+            const mv = (typeof SND.volAt === 'function') ? SND.volAt(gr.tx, gr.ty, 0.9, 18) : 0.7;
+            if (mv > 0) SND.nadeBounce(mv);
+          }
           G.bioGrenades.splice(gi, 1);
           continue;
         }
@@ -402,7 +415,10 @@
             t: dur, dur: dur, fadeIn: tc.fadeInSec != null ? tc.fadeInSec : 0.6, fadeOut: tc.fadeOutSec != null ? tc.fadeOutSec : 1.8,
             active: false, owner: gr.owner
           });
-          if (!G.simMode && SND.interact) SND.interact();
+          if (!G.simMode && SND.nadeBounce) {
+            const sv = (typeof SND.volAt === 'function') ? SND.volAt(gr.tx, gr.ty, 0.8, 16) : 0.6;
+            if (sv > 0) SND.nadeBounce(sv);
+          }
           G.bioGrenades.splice(gi, 1);
           continue;
         }
@@ -448,11 +464,8 @@
           }
         }
       }
-      if (G.me && G.me._nadeCharge) {
-        const ch = G.me._nadeCharge;
-        if (!G.me.alive || G.me.downed || G.me.detained) G.me._nadeCharge = null;
-        else ch.t = (ch.t || 0) + dt;
-      }
+      /* 蓄力推进唯一真源在 brawlTick 的逐单位循环（每帧 +dt 封顶 chargeSec）；
+         此处曾重复叠加一次 dt 导致蓄力速度翻倍，已移除（BUG-01） */
     }
 
     function bioInfectVictim(killer, v, vang) {
@@ -567,8 +580,9 @@
         kbSec: B.ultGrenadeKbSec != null ? B.ultGrenadeKbSec : 0.22
       });
       setAct(a, 'shoot', 0.22, { ang: rawAng });
-      if (!G.simMode && playerAudibleAt(a.x, a.y, SKSanity.SOUND.knifeR, true) && SND.interact) {
-        SND.interact(SND.volAt(a.x, a.y, 0.7));
+      /* 投出瞬间的挥手音沿用掷刀同源 SND.knife（原 SND.interact 是 UI 提示音，与投掷语义不符） */
+      if (!G.simMode && SND.knife && playerAudibleAt(a.x, a.y, SKSanity.SOUND.knifeR, true)) {
+        SND.knife(SND.volAt(a.x, a.y, 0.55));
       }
       return true;
     }

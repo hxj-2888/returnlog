@@ -113,9 +113,11 @@
     /* 常态点灯数 = 亮房 + 电路已修好后的引擎/配电（2026-11-20 用户裁定：
        电路维修完成后这两间永久并入亮房，跨夜不再变暗）。这条必须与
        game.js#refreshLight 同一条口径，否则 G5 会把正确状态判成越界。 */
+    /* 房间语义按 SKMaps 标签口径解析（id 或 tags 命中，与 ship-sys isRoomTag 同源），不再硬编码舱室 ID */
+    const _hasRoomTag = function (r, tag) { return !!r && (r.id === tag || (Array.isArray(r.tags) && r.tags.indexOf(tag) >= 0)); };
     const wantLit = M.rooms.filter(function (r) {
-      const base = G.lightState === 1 ? true : (G.lightState === 2 ? r.id === 'bridge'
-        : (r.light === 'bright' || (G.powerFixed && (r.id === 'engine' || r.id === 'power'))));
+      const base = G.lightState === 1 ? true : (G.lightState === 2 ? _hasRoomTag(r, 'bridge')
+        : (r.light === 'bright' || (G.powerFixed && (_hasRoomTag(r, 'engine') || _hasRoomTag(r, 'power')))));
       return base && !(G.roomOut && G.roomOut[r.id] > 0);
     }).length;
     let litCount = 0;

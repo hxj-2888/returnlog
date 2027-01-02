@@ -546,7 +546,9 @@
       hudText('tac-ammo', (me._rifleMag | 0) + '/∞');
     } else if (useRifleHud) {
       if (activeW === 2) {
-        hudText('tac-ammo', (me._pistolAmmo | 0) + '/4');
+        const _secSpecHud = (econ && typeof econ.getSecondarySpec === 'function') ? econ.getSecondarySpec(G, me) : null;
+        const _secMagMax = (_secSpecHud && _secSpecHud.magMax) ? _secSpecHud.magMax : 8;
+        hudText('tac-ammo', (me._pistolAmmo | 0) + '/' + _secMagMax);
       } else if (activeW >= 3 && activeW <= 5) {
         const _tid = activeW === 3 ? 'grenade' : (activeW === 4 ? 'molotov' : 'smoke');
         const _tnm = activeW === 3 ? '手雷' : (activeW === 4 ? '燃烧瓶' : '烟雾弹');
@@ -950,6 +952,11 @@
     /* 槽位点击 = 对应快捷键（护送伏击方点击第 3 槽切手雷 / 各模式点击槽位切枪与道具） */
     if (!wrap.__slotClickBound) {
       wrap.__slotClickBound = true;
+      wrap.addEventListener('mousedown', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('.tac-slot')) {
+          ev.stopPropagation();
+        }
+      });
       wrap.addEventListener('click', function (ev) {
         const el = ev.target && ev.target.closest ? ev.target.closest('.tac-slot') : null;
         if (!el) return;
@@ -968,11 +975,11 @@
         ev.preventDefault();
         ev.stopPropagation();
         try {
-          window.dispatchEvent(new KeyboardEvent('keydown', {
-            key: k,
-            code: (k === ' ' ? 'Space' : ('Key' + k.toUpperCase())),
-            bubbles: true
-          }));
+          const code = (k === ' ' ? 'Space' : ('Key' + k.toUpperCase()));
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: code, bubbles: true }));
+          if (k === ' ') {
+            window.dispatchEvent(new KeyboardEvent('keyup', { key: k, code: code, bubbles: true }));
+          }
         } catch (_) {}
       });
     }

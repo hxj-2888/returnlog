@@ -1,7 +1,74 @@
 # 修改记录（CHANGELOG）
 
-> 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
+> 版本口径：**返航录V4.9.5**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
+
+## [返航录V4.9.5 · 发布：AI 第四档「终极」战术协同 + 沙鹰 8 发弹匣/左轮近距重击 + 连狙 4 向美术接入 + 版本号升至 V4.9.5] — 2027-01-02
+
+- **依据**：用户裁定 —— ① 新增敌我 AI 第四档难度「终极」（与高档基础数值 100% 一致，零改数值/零透视，纯靠战术协同算法压制）；② 版本号统一升至 `返航录V4.9.5` 并同步公开仓发布 GitHub。
+- **本批改动**：
+  1. **AI 第四档「终极」（`js/ai/sanity.js`）**：`AI_DIFFICULTY` 新增 `ultimate`（`tacticalBrain:true, ultimateBrain:true`，反应/散布/滞后为 0，`fireIntervalMul=1.0`、血量/伤害/移速/弹匣/换弹全部沿用母底不改）；`high` 补 `tacticalBrain:true`；`medium` 反应 0.10~0.16→0.08~0.13、瞄准滞后 0.05→0.038、散布 0.12→0.095、背身 0.22~0.28→0.18~0.24，警报反应/误差同步微调。`js/main.js` `normAiDiff/aiDiffLabel` 与旧存档迁移接入 `ultimate`（保留高/终极档位，不回落低档）；`index.html` 敌我 AI 难度选择改为 4 档（`seg-bar-4`）并更新说明文案；`css/screens/templates.css` 三列→四列。
+  2. **终极战术脑（`js/ai/bot-base.js` 导出 `isTacticalHigh / isTacticalUltimate`）**：`findNearestEnemy` 高档/终极启用目标评分（无敌保护规避、掩体死角规避、残血斩杀、换弹空窗、护送博士/爆破持包人/安装拆除者权重）；终极新增多目标局部集火板 `_aiUltFocus`（0.9s 同队锁定同步集火 + 锁定粘性）与 `_aiFocusTarget`；`tickWeaponEconAI` 高档/终极按射程带与残血管理主副枪切换、换弹窗口；`combatFootwork` 无掩体横移（武器射程带、急停反预判、2v1 切枪线、残血拉扯）；`manageWeaponState` 高档/终极残血先保命。
+  3. **终极选枪与经济（`js/ai/ai-tactics.js`）**：同武器池同价位下按模式加权选枪（热点 冲锋枪+步枪 / 爆破 步枪+轻机枪 / 护送 步枪+轻机枪+连狙 / 其余 步枪+冲锋枪），经济策略改为「保弹 → 叠满 2 层护甲板 → 补伤害/战术道具 → 补余弹」。
+  4. **模式级终极协同**：`js/modes/control.js` 终极转点窗口动态化（可凑满 150 分不提前转点、敌方控死当前点提前 17s 转点）、跳过首轮错峰点外罚站、稳控时仅留 1~2 名锚点其余前压截杀、稳控血量充裕不乱封烟；`js/modes/escort.js` 终极护卫集火对博士威胁最大的可见伏击者、留守护卫前置到博士与威胁方位之间 2.4m 卡线；`js/modes/demolition.js` 终极攻防半径 14.5m、C4 安放后对拆包点投掷封锁、`_covPhase` 不强制蹲守；`js/ai/bot-cover.js` 高档/终极利用敌方换弹/残血窗口 peek、低血提前缩回、终极无掩体委托 `combatFootwork`；`js/ai/bot-alert.js` 高档/终极受袭带误差转头扫掠。
+  5. **数值平衡（`js/ai/sanity.js` + `js/engine/weapon-economy.js` + `js/view/hud.js` + `js/view/backpack-overlay.js`）**：沙鹰（`pistol`）弹匣 4→8、开局备弹 4→8、弹药包 +4→+8（`WEAPON_ECON.pistol` 与 `secondaries.pistol` 双处同源，HUD 副武器弹药上限改读 `getSecondarySpec().magMax`，不再写死 `/4`）；左轮（`revolver`）定位改为「0–8m 高伤重击」，一段射程 12→8m、初始/最大散布 0.006/0.072→0.022/0.140、蔓延 0.030→0.052、移动散布 0.012→0.032。
+  6. **连狙 4 向美术接入（`assets/fx/crew-{dmr,pistol,shotgun,lmg,smg}-0*.webp` 30 张重制 + `assets/MANIFEST.json`）**：新增 `crew-dmr-01..06`，其余四武器 4 向图重出；`js/engine/assets.js` `CREW_WEAPON_PREFIXES` 增 `dmr`；`js/view/render.js` `MUZZLE_BY_WEAPON.dmr`、`CREW_WEAPON_4DIR.dmr` 接入，角色 `poseKey` 加入武器 id 避免换枪后复用旧姿态缓存。
+  7. **输入与 UI 修复**：`js/view/hud.js` 槽位点击 `mousedown` 阻止冒泡、空格槽位补 `keyup`；`js/ui/mobile.js` 开火键区分 `shoot(true/false)`（点按/连发），背包覆层打开时隐藏移动端 HUD；`js/view/backpack-overlay.js` 打开即清空开火/开镜/蓄力态；`js/game.js` 窗口失焦与页面隐藏统一重置输入态、右键菜单拦截扩至所有枪战模式。
+  8. **版本号**：`js/config/version.js`、`package.json`、`index.html`（标题/描述/`data-version`/反馈诊断版本/`version.js?v=20270102z1`）、`README.md` 统一升至 `返航录V4.9.5` / `4.9.5`。
+- **读数变化**（2027-01-02）：全量 `node --check` 100 文件 0 失败；`node scripts/ui-lint-all.cjs` PASS（89 文件）；`tests/check-hotspot-zones.cjs` PASS；`node tests/weapon-systems-check.cjs` 86 PASS / 0 FAIL（新增「沙鹰 8 发弹匣」断言）；`node tools/asset-guard.cjs` PASS（MANIFEST 275 项双向 0 缺失/0 变更/0 未登记，发布包 392 文件 / 49.85 MB）；`node tests/check-t3.cjs` PASS 7 / WARN 5 / FAIL 0（C8 版本真源三处一致：返航录V4.9.5）；`tests/reports/ui-audit-latest.md` 95 通过 / 0 失败；`tests/reports/e2e-full-latest.md` 阶段 3 `smoke:modes` 因 `#home-go` 首页动画竞态点击超时（存量测试问题，非本批功能回归）。
+- **下一批立项依据**：① `tests/smoke-modes.cjs` 的 `#home-go` 点击存在首页动画竞态（本轮 E2E 阶段 3 超时），需在测试侧等待首页稳定后再点击；② 终极档平衡可继续用 `tests/monte-carlo.cjs` 对比高/终极两档胜率后再微调权重。
+
+## [返航录V4.9.1 · 修复：Bug Audit 剩余 P2 全量收口（BUG-13/14/15/16/17/18/19/21/22）] — 2027-01-02
+
+- **依据**：用户确认继续修复 Bug Audit 剩余 P2；本批不触碰任何美术二进制资源（`assets/` 仅 `assets/MANIFEST.json` 由并行美术任务维护，未改动），与并行中的美术资源改动并存（`js/engine/assets.js` 的 dmr 枪械美术前缀改动原样保留）。
+- **本批改动**：
+  1. **BUG-13 `js/game.js`**：1-5 数字键切槽先执行扩展模式 `onSlotKey` 权限判定，返回允许后才播放点击音；护送 VIP 返回 `false` 时不再被提前改写武器状态。未实现 `onSlotKey` 的扩展模式继续走通用 `SKWeaponEcon.switchSlot`。
+  2. **BUG-14 `js/game.js`**：生化准备期按 1/2 改为调用 `SKWeaponEcon.switchSlot`，同步 `_weaponSlot/_activeSlot` 与备弹镜像。
+  3. **BUG-15 `js/game.js`**：生化补给包提示「投掷物补齐 X 米」改为「X 个」。
+  4. **BUG-16 `js/game.js` + `js/engine/assets.js` + `js/ui/lobby-walk.js`**：移除未入库的 `map2-door-panel.webp` 请求，Map 2 门贴图复用受控资产 `door-panel.webp`；大厅不再单独 new Image 请求该路径（`render.js` 的 `IMG['door_map2']` 缺失时自然回退 `IMG['door']`，未改动并行修改中的 `render.js`）。
+  5. **BUG-17 `js/data/maps/map1.js` + `js/data/maps/map2.js`**：Map 1 `spawn.red` (103.0,71.5)→(101.8,72.6)，Map 2 `armory.pool[2]` (49.0,39.8)→(48.6,40.2)，复测两点 `canStand/free/fineFree=true`。
+  6. **BUG-18 `js/t2/minigame.js`**：700ms 延迟回调改为 `if (api === mine) { close(); fire(); }`，旧任务结算不再误触发新任务。
+  7. **BUG-19 `js/sim/runner.js`**：`simResolveMeeting` 拆分 discuss 推进与 vote 计票；discuss 一律 `startVote()`，处于 vote 阶段必执行 `closeVote()` 并累计流放统计后再 `finishMeeting()`。
+  8. **BUG-21 `js/ai/human-brain.js` + `js/engine/meeting.js`**：`M.points[t].room` 改为 `M.points[t] && M.points[t].room`（meeting 侧同时守卫 `od`）。
+  9. **BUG-22 `js/ui/lobby-walk.js` + `js/engine/ship-sys.js` + `js/engine/corridor-cover.js` + `js/engine/invariants.js`**：SEATS[3].group `deck1`→`both`；拉闸提示改由 `DOOR_SCAN_TIME`（2.5 秒）动态拼接；corridor-cover 移除硬编码 `'c10'`（短走廊统一按 `totalLen<=4.5` 判定）；invariants 点灯校验改用 `bridge/engine/power` 标签匹配（id 或 tags 命中，与 ship-sys 同口径）。
+- **资源串**：`map1.js / map2.js / corridor-cover.js / invariants.js / assets.js / ship-sys.js / meeting.js / runner.js / human-brain.js / minigame.js / lobby-walk.js / game.js` → `20270102z`。
+- **读数变化**（2027-01-02）：全量 `node --check` 79 文件 0 失败；`node scripts/ui-lint-all.cjs` PASS（89 文件）；`check-hotspot-zones` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；`node tests/check-t3.cjs` PASS 7 / WARN 5 / FAIL 0；Map 1 red / Map 2 armory.pool[2] 锚点复测 `canStand/free/fineFree` 全 `true`。
+- **下一批立项依据**：① Audit 23 项中 22 项有效缺陷已全部修复（BUG-23 在当前仓库不成立）；② `tests/smoke-modes.cjs` 的 control 同侧/等距两项软断言与 Map 2 新复活点口径不一致，待测试或配置收口；③ 并行美术资源改动（`assets/MANIFEST.json`、dmr 枪械图、`render.js`）仍由美术线负责，本批未介入。
+
+## [返航录V4.9.1 · 修复：Bug Audit 剩余 P1 全量收口（BUG-01/02/03/04/06/07/08/09/10/11/12）] — 2027-01-02
+
+- **依据**：用户确认继续修复 Bug Audit 中剩余的全部 P1；叠加上一批 BUG-05/20，Audit 的 12 项 P1 已全部处理。
+- **本批改动**：
+  1. **BUG-01 `js/modes/brawl-bio.js`**：`tickBioThrowables` 内重复推进 `G.me._nadeCharge.t += dt` 的段落已移除，蓄力只由 `brawlTick` 逐单位循环单源推进并封顶 `chargeSec`。
+  2. **BUG-02 `js/modes/brawl-bio.js`**：`_bioNadeTarget` 对齐热点 `calcNadeTargetAt`——中高抛（`ratio>=0.25` 或跨内墙地图）只被关门/墙体阻挡、可越矮掩体；低抛才受 `!free` 阻挡；高抛终点落掩体内沿射线回退最近合法点。
+  3. **BUG-03 `js/game.js` + `js/engine/ship-sys.js`**：新增 `_throwUiBlocked()`（paused/over/meet/inspect/camView/pipePick/sabPick/wheel）；`loop` 每帧清空覆层期间玩家蓄力，`togglePause` 打开时即清 `_nadeCharge/_knifeCharge`，`mouseup` 与 `keyup`（空格/G）投掷分支前置守卫并复位状态，暂停/覆层松键不再投出实弹。
+  4. **BUG-04 `js/modes/control.js`**：`onSlotKey` 切到已有投掷物槽位时清空 `a._nadeCharge`，旧蓄力立即作废。
+  5. **BUG-06 `js/ai/bot-base.js` + `js/modes/escort.js`**：删除不存在的 `global.SKSound`，改用局内 `ctx.SND.shot(ctx.SND.volAt(..., shotR))`，AI 互射/护卫博士枪声恢复距离衰减。
+  6. **BUG-07 `js/engine/clock.js`**：删除依赖不存在 `global.SKActionMap` 且无调用方的 `SKActions.validate/request/flush/hasCap` 死契约；保留仍在运行的 `SKClock` 与 `SKSlots`。
+  7. **BUG-08 `js/engine/bots.js`**：`medbotTick` 复用释放前缓存的拖运者 `dg` 执行 `emoAdd/credAdd`，拖运感恩与信任度恢复发放。
+  8. **BUG-09 `js/engine/bots.js`**：`secCatchTick` 押送结束偏移改为单位方向向量 × 1.0m，并用 `nearestFree` 兜底，远距离押送不再把安保机器人甩进墙/越界。
+  9. **BUG-10 `js/engine/geo.js`**：`rebuild()` 显式清空三组射线缓存并重置 `_rayCacheCwRef/_rayCacheCwSeed`。
+  10. **BUG-11 `js/data/map.js`**：Map 1 四个任务点迁至合法空地——培养罐补液 (30.2,58.6)、温控面板 (39.5,51.7)、电路维修 (59.8,50.1)、消毒循环 (80.5,87.1)；四点复测 `canStand/free/fineFree=true, inCover=false`。
+  11. **BUG-12 `js/data/weapon-art.js`**：`wall` / `tripmine` 尚未入库的 `gadget-wall.webp`、`gadget-tripmine.webp` 路径清空，军械库预加载不再产生 404，渲染走 `drawShape` 占位轮廓。
+- **资源串**：`map.js / clock.js / geo.js / bots.js / ship-sys.js / weapon-art.js / bot-base.js / brawl-bio.js / control.js / escort.js / game.js` → `20270102y`。
+- **读数变化**（2027-01-02）：全量 `node --check` 79 文件 0 失败；`node scripts/ui-lint-all.cjs` PASS（89 文件）；`check-hotspot-zones` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；`node tests/check-t3.cjs` PASS 7 / WARN 5 / FAIL 0（C7 任务点导出 JSON 漂移为存量 WARN）；无头探针复测 Map 1 四点全绿；代码检索确认 `SND.explode / SKSound / SKActionMap / SKActions` 运行引用清零。
+- **下一批立项依据**：① P2 仍余 BUG-13/14/15/16/17/18/19/21/22（BUG-23 已不成立）；② `tests/smoke-modes.cjs` 的 control 同侧/等距两项软断言与 Map 2 新复活点口径不一致，且其 `#home-go` 点击存在首页动画竞态（本轮一次运行超时未进入），需同步维护。
+
+## [返航录V4.9.1 · 修复：生化/人类守卫核心投掷物音效对齐 + 移除幽灵修故障 + 废弃爆破 C4 视频小窗] — 2027-01-02
+
+- **依据**：用户反馈三项 —— ① 生化模式与人类守卫核心（人鬼大战）抛出投掷物时音效不正确；② 幽灵修复破坏功能移除；③ 爆破 C4 视频小窗废弃（对应 Bug Audit BUG-20 / BUG-05）。
+- **根因**：
+  1. **投掷物音效**：`brawl-bio.js#explodeBioGrenade` 调用不存在的 `SND.explode`，回退到 `SND.shot` → 手雷爆炸播成枪声；燃烧弹/烟雾弹落地播 `SND.interact`（UI 提示音）；英雄手雷投出瞬间同样误播 `SND.interact`。热点/护送统一为手雷 `SND.explosion` + 投掷物落地 `SND.nadeBounce`。
+  2. **幽灵修故障**：`sabotage.js#startFix` 第 188 行已拦截 `a.ghost`，其后 1.6× 耗时、`ghostFixes` / `sabFixedByGhost` 统计、`幽灵维修故障` 文案全部为不可达死代码；交互轮盘 `collectInteractions` 仍对人类幽灵展示「维修故障」入口。
+  3. **C4 视频小窗**：`demolition.js` 引用不存在的 `assets/minigame/raw/c4-plant.mp4`（必发 404），且 `#demo-c4-video-pip` 挂在 `body` 下 `z-index:9000`，被 `#v3-root`（`z-index:9999`）完全遮挡。
+- **本批改动**：
+  1. **`js/modes/brawl-bio.js`**：手雷爆炸改走 `SND.explosion`（`volAt(tx,ty,1.0,22)`，与热点/护送同口径，删除 `SND.explode → SND.shot` 枪声回退）；燃烧弹落地 `SND.nadeBounce(volAt(...,0.9,18))`、烟雾弹落地 `SND.nadeBounce(volAt(...,0.8,16))`；英雄手雷投出瞬间改播掷刀同源挥手音 `SND.knife(volAt(...,0.55))`；全部受 `!G.simMode` 保护，仿真零影响。
+  2. **`js/engine/sabotage.js`**：`startFix` 仅保留 `if (!a.alive) return false;`（幽灵 `alive=false` 统一在入口拒绝）；固化为 `dur = FIX_TIME`，删除 `a.ghost` 分支、幽灵文案、`ghostFixes` / `sabFixedByGhost` 统计与 `logEvent.fix.ghost` 字段，`credBroadcast` 恢复为无条件下发。内鬼幽灵「幽灵破坏」（`ghostSab` / `damageRoom(...,true)`）属独立机制，完整保留。
+  3. **`js/game.js` / `js/ui/tutorial.js`**：交互轮盘维修入口改为 `if (fd && !ghost)`（人类幽灵不再看到维修故障）；结算摘要与 `G.stats` 移除 `ghostFixes`；更新幽灵说明文案为「做任务（不参与故障维修）」。
+  4. **`js/modes/demolition.js` / `css/screens/templates.css`**：删除 `C4_VIDEO_SRC`、`ensureC4VideoOverlay`、`syncC4VideoPip` 及全部调用与 `showPip/pipTitle/pipFrac` 变量，删除 `#demo-c4-video-pip / #demo-c4-pip-title / #demo-c4-video` 样式；安包/拆包进度保留现有 Canvas HUD 进度条（`drawOverlay` 的「正在安放/拆除 C4…」）。
+- **资源串**：`templates.css / sabotage.js / brawl-bio.js / demolition.js / game.js / tutorial.js` → `20270102x`。
+- **读数变化**（2027-01-02）：全量 `node --check` 79 文件 0 失败；`node scripts/ui-lint-all.cjs` PASS（89 文件）；`tests/check-hotspot-zones.cjs` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；`startFix` 单测：幽灵 `false`、存活人类 `true` 且 `dur=10`；代码检索确认仓库内已无 `SND.explode`、`demo-c4-video-pip`、`c4-plant.mp4` 运行引用（仅剩注释）。
+- **下一批立项依据**：① `tests/smoke-modes.cjs` 基线有 2 项 control 热点占位/等距失败（与本批无关，未触碰 control.js）；② `tests/monte-carlo.cjs` 仍保留 `ghostFixes / sabFixedByGhost` 统计列（值恒 0），如需精简可同步清理 sim 遥测键。
 
 ## [返航录V4.9.1 · 重写：生化普通人类投掷逻辑与热点/护送完全同源（蓄力距离 + 投掷预览线 + 完整特效）] — 2027-01-02
 

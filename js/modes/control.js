@@ -1838,7 +1838,7 @@
           var escY = a.y + (edy / elen) * 3.0;
           if (ctx.findPath && ctx.stepMove) {
             a.path = ctx.findPath(a.x, a.y, escX, escY) || [[escX, escY]];
-            ctx.stepMove(a, 3.6, dt);
+            ctx.stepMove(a, dt, ctx.moveSpeed ? ctx.moveSpeed(a) : 3.6);
           }
           return true;
         }
@@ -1858,7 +1858,7 @@
           var fEscY = a.y + (fdy / flen) * 2.6;
           if (ctx.findPath && ctx.stepMove) {
             a.path = ctx.findPath(a.x, a.y, fEscX, fEscY) || [[fEscX, fEscY]];
-            ctx.stepMove(a, 3.8, dt);
+            ctx.stepMove(a, dt, ctx.moveSpeed ? ctx.moveSpeed(a) : 3.8);
           }
           return true;
         }
@@ -1884,15 +1884,32 @@
     var fireRange = inDark
       ? (prof.fireRangeDark != null ? prof.fireRangeDark : 5.2)
       : (prof.fireRangeLit != null ? prof.fireRangeLit : 7.5);
+    var tacHigh = !!(B && B.isTacticalHigh && B.isTacticalHigh(G, a));
+    var tacUlt = !!(B && B.isTacticalUltimate && B.isTacticalUltimate(G, a));
+    if (tacHigh && !inDark) {
+      var widC = (a._weaponSlot === 2) ? 'pistol' : (a._primaryId || 'rifle');
+      if (widC === 'dmr' || widC === 'lmg') fireRange = Math.max(fireRange, 10.4);
+      else if (widC === 'rifle') fireRange = Math.max(fireRange, tacUlt ? 10.4 : 9.5);
+    }
     var res = B
       ? B.findNearestEnemy(ctx, a, fireRange, function (b) { return !!(ctx.isHostile && ctx.isHostile(a, b)); })
       : { tgt: null, dist: 1e9 };
     var tgt = res.tgt;
     var bd = res.dist;
+    /* 高强度受袭警觉（零透视：仅用 SKBotAlert 带误差方向线索转头扫掠反偷袭） */
+    if (!tgt && tacHigh && global.SKBotAlert && typeof global.SKBotAlert.tick === 'function') {
+      var _alC = global.SKBotAlert.tick(ctx, a, dt);
+      if (_alC && _alC.active && !_alC.reacting && _alC.age < 1.6 && B && B.updateFacing) {
+        var _swC = global.SKBotAlert.sweepAng ? global.SKBotAlert.sweepAng(_alC, G.playT || 0) : _alC.ang;
+        B.updateFacing(a, a.x + Math.cos(_swC) * 4, a.y + Math.sin(_swC) * 4);
+      }
+    }
+    if (B && B.manageWeaponState) {
+      B.manageWeaponState(ctx, a, tgt || null, tgt ? bd : 1e9);
+    }
     if (tgt && B) {
-      if (B.manageWeaponState) B.manageWeaponState(ctx, a, tgt, bd);
       var covShotBlocked = !!(B.coverBlocksSeg && B.coverBlocksSeg(a.x, a.y, tgt.x, tgt.y, null, ctx.M));
-      if (!covShotBlocked && a._covPhase !== 'duck') {
+      if (!covShotBlocked && (tacHigh || a._covPhase !== 'duck')) {
         B.engage(ctx, a, tgt, bd, {
           allowKnife: false,
           fireRange: fireRange,
@@ -1984,8 +2001,24 @@
       ? st.points[(st.hotIdx + 1) % st.points.length]
       : null;
 
-    /* 4a) 提前转点（rotate）：剩余时间 ≤ rotateLeadSec 时，抽队尾 2 人先去下一热点卡点抢先手 */
-    var wantRotate = !!(nextHot && (st.hotT || 0) <= rotLead && rank >= (anchorN + pushN) && rank < (anchorN + pushN + rotN));
+    var myScoreNow = a.alien ? (st.aliScore || 0) : (st.humScore || 0);
+    var enemyOwnsHot = !!(hot.controller && hot.controller !== myTeam && hot.controller !== 'empty');
+    var hillNowC = hillCounts(ctx, cfg, hot);
+    var ownInHotNow = a.alien ? hillNowC.ali : hillNowC.hum;
+    var hotCanFinish = !!(ownedByMe && (myScoreNow + (st.hotT || 0) >= cfg.winScore - 2));
+    /* 4a) 提前转点（rotate）：
+       - 终极档：若当前热点稳守即可直接凑满 150 分则不提前转点；若敌方已控死当前点且剩余 ≤17s 则提早转点抢下一热点优活区；
+       - 常规/高档：剩余时间 ≤ rotateLeadSec 时抽队尾转点卡先手 */
+    var effRotLead = rotLead;
+    if (tacUlt) {
+      if (hotCanFinish) effRotLead = 0;
+      else if (enemyOwnsHot) effRotLead = Math.max(rotLead, 17);
+      else if (ownedByMe && ownInHotNow >= 2) effRotLead = Math.max(rotLead, 15);
+      else effRotLead = Math.min(rotLead, 11);
+    } else if (tacHigh && hotCanFinish) {
+      effRotLead = 0;
+    }
+    var wantRotate = !!(nextHot && effRotLead > 0 && (st.hotT || 0) <= effRotLead && rank >= (anchorN + pushN) && rank < (anchorN + pushN + rotN));
     if (wantRotate) {
       a._ctrlRole = 'rotate';
       var inNext = inHotspot(ctx, nextHot, a);
@@ -2093,11 +2126,11 @@
       }
     }
 
-    /* 4a4) 首轮交锋错峰：仅热点开启前 windowSec 秒；锚点先进，其余按排位分档延迟 + 在区人数上限 */
+    /* 4a4) 首轮交锋错峰：仅热点开启前 windowSec 秒；终极档跳过点外罚站直接多路同步压进热点形成交叉火力 */
     var Wcfg = cfg.firstWave || {};
     var waveSec = Wcfg.windowSec != null ? Wcfg.windowSec : 6.0;
     var waveKey = st.hotIdx + ':' + (st.rotCount | 0);
-    if (st.wave && st.wave.hotId === hot.id && st.wave.open && (st.hotT || 0) > (cfg.hotspotSec - waveSec)) {
+    if (!tacUlt && st.wave && st.wave.hotId === hot.id && st.wave.open && (st.hotT || 0) > (cfg.hotspotSec - waveSec)) {
       var inZoneW = inHotspot(ctx, hot, a);
       if (!inZoneW && rank >= anchorN) {
         if (a._ctrlWaveKey !== waveKey) {
@@ -2160,7 +2193,15 @@
       return true;
     }
 
-    var wantPush = !!(ownedByMe && rank >= anchorN && rank < (anchorN + pushN));
+    /* 终极档稳控防扎堆：己方独占热点时只需 1~2 名锚点稳守点内（与人数无关每秒 +1 分），
+       其余非转点窗口的队员自动外扩前压截杀敌方增援；反之点空或被敌占领时不分散，全员压点 */
+    var wantPush;
+    if (tacUlt) {
+      var ultAnchorKeep = (ownInHotNow >= 1) ? 1 : anchorN;
+      wantPush = !!(ownedByMe && rank >= ultAnchorKeep);
+    } else {
+      wantPush = !!(ownedByMe && rank >= anchorN && rank < (anchorN + pushN));
+    }
     if (wantPush) {
       a._ctrlRole = 'push';
       /* 抢活·逼抢：敌方默认优活区压力低且我方控点时，指定首位 push 前压到敌方复活区外环，逼其翻边 */
@@ -2910,6 +2951,7 @@
         a._throwType = throwId;
         a._ctrlNades = a._throwBag ? (a._throwBag[throwId] | 0) : (a._ctrlNades | 0);
         a._activeSlot = slotNum;
+        a._nadeCharge = null; /* BUG-04：切投掷物槽即取消旧蓄力，松键不再误投旧投掷物 */
         return true;
       }
       /* 活着按了未持有的投掷物槽位：预约下次复活换装，或提示用积分兑换 */
@@ -3012,6 +3054,9 @@
     if (!a || !st || (a._ctrlNades | 0) <= 0) return false;
     if ((a._aiNadeCD || 0) > 0) { a._aiNadeCD = Math.max(0, a._aiNadeCD - dt); return false; }
     var G = ctx.G;
+    var B = global.SKBotBase;
+    var tacUltT = !!(B && B.isTacticalUltimate && B.isTacticalUltimate(G, a));
+    var tacHighT = !!(B && B.isTacticalHigh && B.isTacticalHigh(G, a));
     var agents = G.agents || [];
     var tType = a._throwType || 'grenade';
     var tc = getThrowCfg(tType);
@@ -3032,20 +3077,28 @@
         var scFire = fireNearHot ? 28 : 20;
         if (scFire > bestScore) { bestScore = scFire; bestX = fp.x; bestY = fp.y; }
       }
-      /* 常规烟雾：推进/转点遭遇敌方火力，或热点争夺中在敌我之间扔烟遮蔽视线 */
-      for (var si = 0; si < agents.length; si++) {
-        var se = agents[si];
-        if (!se || se._ctrlBench || !se.alive || se.downed || se.alien === a.alien) continue;
-        var sd = Math.hypot(se.x - a.x, se.y - a.y);
-        if (sd < 3.0 || sd > maxD + 1.5) continue;
-        if (ctx.losNow && !ctx.losNow(a.x, a.y, se.x, se.y)) continue;
-        if (smokeBlocked(ctx, a.x, a.y, se.x, se.y)) continue;
-        var inHotS = hot && hot.poly && pointInPoly(se.x, se.y, hot.poly);
-        var scS = (inHotS ? 18 : 12) + (hot && hot.contested ? 8 : 0);
-        if (scS > bestScore) {
-          bestScore = scS;
-          bestX = a.x + (se.x - a.x) * 0.55;
-          bestY = a.y + (se.y - a.y) * 0.55;
+      /* 常规烟雾：推进/转点遭遇敌方火力，或热点争夺中在敌我之间扔烟遮蔽视线；
+         终极/高档在己方稳控热点且血量充裕时不乱封烟遮挡自家枪线 */
+      var myTeamS = a.alien ? 'alien' : 'human';
+      var ownedSmokeHold = !!(hot && hot.controller === myTeamS && !hot.contested);
+      var hpMaxS = Math.max(1, a._extHpMax || 100);
+      var hpFracS = (a._extHp != null ? a._extHp : hpMaxS) / hpMaxS;
+      var skipOffenseSmoke = !!(tacHighT && ownedSmokeHold && hpFracS > 0.55);
+      if (!skipOffenseSmoke) {
+        for (var si = 0; si < agents.length; si++) {
+          var se = agents[si];
+          if (!se || se._ctrlBench || !se.alive || se.downed || se.alien === a.alien) continue;
+          var sd = Math.hypot(se.x - a.x, se.y - a.y);
+          if (sd < 3.0 || sd > maxD + 1.5) continue;
+          if (ctx.losNow && !ctx.losNow(a.x, a.y, se.x, se.y)) continue;
+          if (smokeBlocked(ctx, a.x, a.y, se.x, se.y)) continue;
+          var inHotS = hot && hot.poly && pointInPoly(se.x, se.y, hot.poly);
+          var scS = (inHotS ? 18 : 12) + (hot && hot.contested ? 8 : 0);
+          if (scS > bestScore) {
+            bestScore = scS;
+            bestX = a.x + (se.x - a.x) * 0.55;
+            bestY = a.y + (se.y - a.y) * 0.55;
+          }
         }
       }
       if (bestScore >= 16) {
@@ -3053,7 +3106,7 @@
         a._aiNadeCD = 0;
         return okS;
       }
-      a._aiNadeCD = 1.4;
+      a._aiNadeCD = tacUltT ? 0.7 : 1.4;
       return false;
     }
 
@@ -3097,7 +3150,8 @@
         else if (cluster >= 2) score = 18 + cluster * 6;
       } else {
         if (cluster >= 2) score = 20 + cluster * 8 + (inHot ? 10 : 0);
-        else if (inHot && hpFrac <= 0.68) score = 14;
+        else if (inHot && hpFrac <= (tacUltT ? 0.90 : 0.68)) score = 15;
+        else if (tacUltT && hpFrac <= 0.55 && d >= 3.2) score = 14;
       }
       if (score > bestScore) {
         bestScore = score;
@@ -3111,7 +3165,7 @@
       a._aiNadeCD = 0;
       return ok;
     }
-    a._aiNadeCD = 1.1; // 节流，不必每帧扫
+    a._aiNadeCD = tacUltT ? 0.45 : 1.1; // 节流，不必每帧扫
     return false;
   }
 

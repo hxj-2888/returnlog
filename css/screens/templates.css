@@ -66,7 +66,8 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
     background:url('../../assets/ui/cd-ring-frame.webp') center/100% 100% no-repeat,var(--n-800);
     background-size:100% 100%;
     border:1px solid var(--n-650);border-radius:2px;overflow:hidden;
-    display:flex;flex-direction:column;align-items:center;justify-content:center}
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    pointer-events:auto;cursor:pointer}
   .tac-slot.ready{border-color:var(--steel-mid)}
   .tac-slot.active{border-color:var(--bronze-bright);background-color:var(--holo-15)}
   .tac-slot.cooling{border-color:var(--n-400)}
@@ -558,13 +559,7 @@ html,body,#v3-root,#v3-root *{-webkit-text-size-adjust:none;text-size-adjust:non
 /* 局内全屏覆层（.ov：暂停 / 会议 / 监控 / 轮盘 / 尸检 / 管路 / 破坏）或战备背包打开时隐藏 FPS 浮层，避免压住终端边框 */
 body:has(#v3-root .ov:not(.hide)) #fps-hud,
 body:has(#v3-root #sk-backpack:not(.hide)) #fps-hud{display:none !important}
-/* 爆破 C4 激活终端小窗（自 js/modes/demolition.js 内联样式外置 · V4.9） */
-#demo-c4-video-pip{position:fixed;right:20px;bottom:108px;width:272px;background:rgba(15,17,20,.94);
-  border:1px solid var(--sand);border-top:3px solid var(--sand);padding:6px;z-index:9000;display:none;pointer-events:none;
-  font-family:var(--font-sans);color:var(--n-100)}
-#demo-c4-pip-title{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--sand-bright);margin-bottom:4px;
-  display:flex;justify-content:space-between}
-#demo-c4-video{width:100%;height:146px;object-fit:cover;display:block;background:var(--n-1000)}
+/* 爆破 C4 视频小窗已废弃（2027-01-02）：安包/拆包进度改由 HUD 进度条展示，移除 #demo-c4-video-pip 样式 */
 /* 地图贴图加载失败重试条（自 js/engine/assets.js 内联样式外置 · V4.9） */
 #asset-retry{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:10006;padding:6px 14px;border-radius:0;
   background:rgba(15,17,20,.96);border:1px solid var(--red);border-left:3px solid var(--sand);color:var(--sand-bright);

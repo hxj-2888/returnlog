@@ -331,10 +331,10 @@
       try { bShoot.setPointerCapture(shootPid); } catch (_) {}
       bShoot.classList.add('is-firing');
       vibe(12);
-      if (api && api.shoot) api.shoot();
+      if (api && api.shoot) api.shoot(false);
       shootTimer = setInterval(() => {
         if (shootPid === -1) { stopShoot(); return; }
-        if (api && api.shoot) api.shoot();
+        if (api && api.shoot) api.shoot(true);
       }, 110);
     });
     bShoot.addEventListener('pointermove', (e) => {
@@ -414,7 +414,8 @@
     if (!root) return;
     ensureTaskToggle();
     if (!isMobileDevice() || !G || G.meet || G.over || G.paused || G.inspect || G.camView || G.wheel || G.sabPick || G.pipePick ||
-        (global.SKMiniGame && SKMiniGame.isOpen()) || (global.SKSettings && SKSettings.isOpen())) {
+        (global.SKMiniGame && SKMiniGame.isOpen()) || (global.SKSettings && SKSettings.isOpen()) ||
+        (global.SKBackpackOverlay && SKBackpackOverlay.isOpen())) {
       root.classList.remove('on');
       delete document.documentElement.dataset.mapOpen;
       if (joy.active || shootPid !== -1 || throwPid !== -1) forceResetControls();

@@ -180,16 +180,16 @@
       return true;
     }
 
+    /* 故障维修仅限在场合法的存活单位（幽灵不参与修故障，统一在入口拒绝） */
     function startFix(a, d) {
       const G = getG();
       const SND = getSND();
       if (!a || !d || G.dmg.indexOf(d) < 0) return false;
-      if (!a.alive && !a.ghost) return false;
-      if (a.ghost) { if (a === G.me && !G.spectMode) toast('幽灵不能修故障：先把手头的任务做完'); return false; }
-      const dur = a.ghost ? FIX_TIME * 1.6 : FIX_TIME;
+      if (!a.alive) return false;
+      const dur = FIX_TIME;
       a.doing = dur; a._dur = dur; a._doing = 'fix'; a._fix = d;
       a.path = null; a.moving = false; a._fixGo = null;
-      if (!G.spectMode && a === G.me) { toast((a.ghost ? '幽灵维修故障「' : '维修故障「') + d.label + '」· 连续 ' + dur.toFixed(dur % 1 ? 1 : 0) + ' 秒 · 移动会中断'); if (SND) SND.interact(); }
+      if (!G.spectMode && a === G.me) { toast('维修故障「' + d.label + '」· 连续 ' + dur.toFixed(dur % 1 ? 1 : 0) + ' 秒 · 移动会中断'); if (SND) SND.interact(); }
       return true;
     }
 
@@ -223,18 +223,15 @@
       }
       G.fx.push({ type: 'heal', x: d.x, y: d.y, t: 1.2, dur: 1.2 });
       G.fx.push({ type: 'done', x: a.x, y: a.y, t: 1.0, dur: 1.0 });
-      if (a.ghost && G.stats) G.stats.ghostFixes = (G.stats.ghostFixes || 0) + 1;
-      if (G.simMode && G.simStats && a.ghost) G.simStats.ghostFixes++;
       if (G.simMode && G.simStats) {
         G.simStats.sabFixed++;
         G.simStats.sabFixSecSum += Math.max(0, (d.dur || SAB_TIME) - (d.left || 0));
-        if (a.ghost) G.simStats.sabFixedByGhost++;
       }
       logEvent('fix', {
-        actor: a.i, room: d.room, label: d.label, ghost: !!a.ghost,
+        actor: a.i, room: d.room, label: d.label,
         x: +d.x.toFixed(1), y: +d.y.toFixed(1),
       });
-      if (!a.ghost) credBroadcast(a, 'fixDone', a.x, a.y);
+      credBroadcast(a, 'fixDone', a.x, a.y);
       if (!G.spectMode && a === G.me) toast('故障已修复：' + roomNameById(d.room) + '「' + d.label + '」');
       if (SND) SND.done();
     }

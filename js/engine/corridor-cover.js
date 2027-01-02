@@ -283,8 +283,9 @@
       var totalLen = corridorLength(c);
 
       /* 按长度分级决定数量（严格 <= 3） */
+      /* 短走廊（<=4.5m，含原硬编码 c10）不生成掩体：统一按长度分级，不再硬编码 Map 1 走廊 ID */
       var count = 0;
-      if (c.id === 'c10' || totalLen <= 4.5) {
+      if (totalLen <= 4.5) {
         count = 0;
       } else if (totalLen <= 8.0) {
         count = rng() < 0.55 ? 1 : 0;
