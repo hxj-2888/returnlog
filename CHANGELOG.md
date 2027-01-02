@@ -3,6 +3,20 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 修复：生化普通人类投掷物栏左键/空格不投掷（接入开火键三路同源）] — 2027-01-02
+
+- **依据**：用户回归反馈 —— 「按 3 时数字栏确实跳到了手雷，但按左键并不会像热点以及护送模式那样正常扔出手雷」。
+- **根因**：热点模式左键投掷走 `mousedown → _extImpl().onPrimaryDown`，护送模式走 `_wasdShootDown/_wasdShootUp` 的护送专属分支；生化普通人类的蓄力/投掷此前只挂在 **G 键** keydown/keyup 上——开火键（左键/空格/触控）在投掷栏没有任何分支，左键会掉进 `isRifleMode` 分支置 `_fireHeld` 并尝试步枪射击，既扔不出投掷物也有误触步枪风险。
+- **本批改动（`js/game.js`）**：
+  1. **蓄力起点提取 `startBioNadeCharge()`**：原 G keydown 的生化蓄力段（栏位→投掷物类型→`_nadeCharge={t:0,tType}`）提取为独立函数；空袋提示统一改为 Z 补给包口径（「备弹 +20 并补满三栏投掷物」，生化 X 实为伤害升级，旧「按 X 补齐」文案误导）。
+  2. **`_wasdShootDown` 生化分支**：普通人类 `_activeSlot∈[3,5]` 且可行动时，开火键按下 → `startBioNadeCharge()`（进入蓄力），**不置 `_fireHeld`**，避免蓄力期间自动连发误触步枪；与护送伏击方 [3] 手雷槽按下蓄力完全同构。
+  3. **`_wasdShootUp` 生化分支**：松开开火键且 `_nadeCharge` 存在 → `bioPlayerThrowGrenade(me)` 投出（与 G 松开同源）。
+  4. **`shoot()` 生化分支**：投掷栏上开火键「即点即投」（护送同款 down+up 连招，`isAuto` 自动连发不触发）——左键 / 空格 / 触控三路统一入口覆盖。
+  5. G keydown 段改为调用 `startBioNadeCharge()`（行为不变，消除重复）。
+- **资源串**：`game.js` → `20270102v`。
+- **读数变化**（2027-01-02）：`node --check js/game.js` 通过；`npm run ui:lint` PASS（89 文件）；`check:zones` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；真实键鼠回归 5 项全过——① 按 3 → 左键按住蓄力（`_nadeCharge=grenade`、`_fireHeld=false` 无误触）→ 松开投出手雷（bag 手雷 1→0）；② 按 4 → 左键点一下即投燃烧弹；③ 按 5 → 空格按住/松开投烟雾弹；④ 按 1 回枪位左键正常开枪（弹匣 20→19），不投掷；⑤ G 键回归正常（空袋正确提示、不误投）；全程零 pageerror。
+- **下一批立项依据**：① 生化英雄左键在手雷冷却期按下当前落在 hero 分支（`_activeSlot===2`）直接调 `throwBioHeroGrenade`，与 G 一致，无需改动；② AI 僵尸侧「被投掷物命中提示」口径可后续统一。
+
 ## [返航录V4.9.1 · 修复：数字键切投掷物栏在非 SKModes 模式下静默失效/卡空栏] — 2027-01-02
 
 - **依据**：用户反馈 —— 「按了数字键切换投掷物栏，然后扔不了道具，生化模式就是这样」。

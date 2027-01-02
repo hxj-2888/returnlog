@@ -5073,12 +5073,36 @@
       if((G.brawlMode||G.bioMode)&&!a.alien)return true;
       return (a.bullet|0)>0;
     }
+    /* 生化普通人类投掷物蓄力起点（2027-01-02 提取）：G 键按下与开火键（左键/空格/触控）按下共用，
+       语义 = 选中当前栏位投掷物并进入蓄力；空袋给出 Z 补给包口径提示（生化 X 实为伤害升级，旧提示误导） */
+    function startBioNadeCharge(){
+      const me=G.me;
+      if(!me||me.alien||me._brawlUlt||!me.alive||me.downed||me.detained)return false;
+      const _slot=(me._activeSlot>=3&&me._activeSlot<=5)?me._activeSlot:0;
+      const _tm={3:'grenade',4:'molotov',5:'smoke'};
+      const _tt=(_slot&&_tm[_slot])||me._throwType||'grenade';
+      const _bag=me._throwBag||{};
+      if((_bag[_tt]|0)<=0){
+        toast('该投掷物已用完 · 按 Z 花 50 积分买补给包（备弹 +20 并补满三栏投掷物）');
+        return false;
+      }
+      me._throwType=_tt;
+      me._activeSlot=(_tt==='molotov')?4:((_tt==='smoke')?5:3);
+      me._nadeCharge={t:0,tType:_tt};
+      return true;
+    }
     const _wasdShootDown=(isRepeat)=>{
       if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained&&G.me._activeSlot===2){
         if(!isRepeat){
           throwBioHeroGrenade(G.me,G.aimX,G.aimY);
           G.me._activeSlot=1;
         }
+        return;
+      }
+      /* 生化普通人类 [3/4/5] 投掷物栏：开火键（左键/空格/触控）按下进入蓄力（与 G 键同源），松开投出；
+         不置 _fireHeld，避免蓄力期间自动连发误触步枪 */
+      if(G.bioMode&&G.me&&!G.me.alien&&!G.me._brawlUlt&&G.me.alive&&!G.me.downed&&!G.me.detained&&G.me._activeSlot>=3&&G.me._activeSlot<=5){
+        if(!isRepeat)startBioNadeCharge();
         return;
       }
       /* 护送模式伏击方 [3] 手雷槽：开火键按下进入蓄力（与鼠标左键同源），松开投出 */
@@ -5102,6 +5126,10 @@
       if(G&&G.extMode==='escort'&&G.me&&G.me._nadeCharge){
         const _miN=_extImpl();
         if(_miN&&_miN.onAltUp)_miN.onAltUp(_extCtx(),G.me);
+      }
+      /* 生化普通人类投掷物栏松开开火键：投出已蓄力的投掷物（与 G 松开同源，2027-01-02） */
+      if(G&&G.bioMode&&G.me&&!G.me.alien&&!G.me._brawlUlt&&G.me._nadeCharge){
+        bioPlayerThrowGrenade(G.me);
       }
     };
     /* V4.4+ 取消道具投掷：蓄力/预瞄阶段中断，不扣道具、不进冷却，立即恢复持枪状态。
@@ -5532,20 +5560,12 @@
           throwBioHeroGrenade(G.me,G.aimX,G.aimY);
           return;
         }
-        /* 生化普通人类：按 G 开始蓄力（松开键投出当前栏位投掷物；3/4/5 对应 手雷/燃烧弹/烟雾弹） */
+        /* 生化普通人类：按 G 开始蓄力（松开键投出当前栏位投掷物；3/4/5 对应 手雷/燃烧弹/烟雾弹）。
+           2027-01-02 蓄力起点提取为 startBioNadeCharge，与开火键（左键/空格/触控）同源；
+           空袋提示改 Z 补给包口径（生化 X 实为伤害升级，旧文案误导）。 */
         if(G.bioMode&&G.me&&!G.me.alien&&G.me.alive&&!G.me.downed&&!G.me.detained){
           e.preventDefault();
-          const _slot=(G.me._activeSlot>=3&&G.me._activeSlot<=5)?G.me._activeSlot:0;
-          const _tm={3:'grenade',4:'molotov',5:'smoke'};
-          const _tt=(_slot&&_tm[_slot])||G.me._throwType||'grenade';
-          const _bag=G.me._throwBag||{};
-          if((_bag[_tt]|0)<=0){
-            toast('该投掷物已用完 · 按 X 花 100 积分补齐伤害与战术道具各 1 件');
-            return;
-          }
-          G.me._throwType=_tt;
-          G.me._activeSlot=(_tt==='molotov')?4:((_tt==='smoke')?5:3);
-          G.me._nadeCharge={t:0,tType:_tt};
+          startBioNadeCharge();
           return;
         }
         if(G.extMode){
@@ -6878,6 +6898,12 @@
           _miN.onAltDown(_extCtx(),me);
           if(_miN.onAltUp)_miN.onAltUp(_extCtx(),me);
         }
+        return;
+      }
+      /* 生化普通人类激活 [3/4/5] 投掷物栏：开火键（左键/空格/触控）即点即投（护送同款 down+up 连招）；自动连发不触发 */
+      if(G.bioMode&&!me.alien&&!me._brawlUlt&&me._activeSlot>=3&&me._activeSlot<=5){
+        if(isAuto)return;
+        if(startBioNadeCharge())bioPlayerThrowGrenade(me);
         return;
       }
       const isRifleMode=!!(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G));
