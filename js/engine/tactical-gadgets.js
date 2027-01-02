@@ -683,6 +683,7 @@
     grenadeBlast: grenadeBlast,
     losOk: losOk,
     tickAgentEffects: tickAgentEffects,
+    applySlow: applySlow,
     getSlowFactor: getSlowFactor,
     stats: stats,
     distToWall: distToWall,

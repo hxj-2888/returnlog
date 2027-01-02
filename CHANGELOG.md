@@ -3,6 +3,19 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 生化人类英雄：步枪命中附带爆头×2 与击退减速] — 2027-01-02
+
+- **依据**：用户裁定 —— 「生化模式中人类英雄的枪械同样具有爆头效果和击退减速效果」。
+- **现状核查**（无头探针实测）：爆头 ×2.0 早已随通用弹道判定生效（英雄 40 伤步枪爆头实打 80 伤）；击退为通用 triggerHitFeedback 弱口径（0.28m/0.14s）；**命中减速完全缺失** —— 本批补齐并升级为英雄专属 CC 口径。
+- **本批改动**：
+  1. **配置真源（`js/ai/sanity.js` BIO 段）**：新增 `ultRifleKbDist: 0.45` / `ultRifleKbSec: 0.16`（普通命中击退，爆头 ×1.22≈0.55m/0.184s）、`ultRifleSlowRatio: 0.45` / `ultRifleSlowSec: 1.2`（普通命中减速 45%/1.2s，爆头 ×1.22≈55% / ×1.25=1.5s）。
+  2. **命中 CC（`js/game.js#applyBrawlBulletHit` brawl 僵尸分支）**：`G.bioMode && !shooter.alien && shooter._brawlUlt`（玩家与 AI 英雄同口径）命中未倒地僵尸时，在 `triggerHitFeedback` 通用击退之后覆盖为英雄口径——击退走 `applyKnockback`（三档母体常态距离减半、冲刺期间霸体免击退，沿用引擎内置规则）；减速走 `SKGadgets.applySlow` 通用减速通道（`moveSpeed` 既有 `getSlowFactor` 消费点直接生效），`zombieEvo3CCImmune` 三档母体免疫减速。爆头判定 ×2.0 沿用通用弹道逻辑不变。
+  3. **减速通道导出（`js/engine/tactical-gadgets.js`）**：`SKGadgets` 冻结对象新增导出 `applySlow`（原仅内部使用），供局内命中 CC 复用同一真源。
+  4. **文案同步**：变身 banner（`js/modes/brawl-bio.js`）与主页模式说明（`js/ui/home.js`）补「爆头×2/命中击退+减速」。
+  5. **资源串**：`sanity.js / tactical-gadgets.js / game.js / brawl-bio.js / home.js` → `20270102t`。
+- **读数变化**（2027-01-02）：5 个改动 JS `node --check` 全过；`npm run ui:lint` PASS（89 文件）；`check:zones` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；受控单挑无头实测 —— 英雄普通命中：40 伤 + 击退 + 减速 ratio 0.45/1.17s（僵尸移速 ×(1−0.45) 精确生效）、爆头命中：80 伤（×2）+ ratio 0.55/1.45s（6.36→2.87 米/秒，因子 ×0.45 精确）；三档母体（evo 9）：掉血 80 但减速免疫（sl=0，冲刺帧击退按内置规则免除）；非英雄人类基线：40 伤、sl=0（无 CC）；全程零 pageerror。
+- **下一批立项依据**：① 英雄 CC 数值（0.45m/45%/1.2s）如需平衡可在 `SKSanity.BIO.ultRifle*` 单点调整；② AI 英雄的 CC 使其对僵尸群控场变强，可观察 `tests/sim-*` 生态后再决定是否收紧 AI 英雄射速。
+
 ## [返航录V4.9.1 · 人类守卫核心：人类移速 +30% + 击杀僵尸掉落子弹包] — 2027-01-02
 
 - **依据**：用户裁定 —— 「人类守卫核心模式当中，人类的移速增加 30%；与此同时击杀僵尸，僵尸会在原地掉落一个子弹包」。

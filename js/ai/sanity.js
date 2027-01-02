@@ -371,6 +371,10 @@
     ultGrenadeSlowSec: 0,      /* 手雷减速持续清零 */
     ultGrenadeKbTiles: 1.0,    /* 英雄手雷纯径向击退距离（米） */
     ultGrenadeKbSec: 0.22,     /* 英雄手雷径向击退时长（秒） */
+    ultRifleKbDist: 0.45,      /* 2027-01-02 用户裁定：英雄步枪命中附带击退（普通 0.45m / 爆头 ×1.22≈0.55m）；走 applyKnockback（三档母体常态减半、冲刺霸体免击退） */
+    ultRifleKbSec: 0.16,       /* 击退时长（普通 0.16s / 爆头 ×1.15） */
+    ultRifleSlowRatio: 0.45,   /* 英雄步枪命中减速 45%（爆头 ×1.22≈55%）；走 SKGadgets._gadgetSlow 通用减速通道，zombieEvo3CCImmune 三档母体免疫 */
+    ultRifleSlowSec: 1.2,      /* 减速持续（普通 1.2s / 爆头 ×1.25=1.5s） */
     /* 击杀回血：普通人类与英雄统一每 3 杀回复 100 血（生化专用；人鬼大战仍用 BRAWL.killHealKills=4） */
     killHealKills: 3,
     killHealAmt: 100,

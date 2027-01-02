@@ -964,7 +964,7 @@
           }
           if (anyNew && !G.bioUltShown) {
             G.bioUltShown = true;
-            if (!G.simMode) banner('人类英雄降临！超级步枪（' + heroMag + '发/' + (B.ultRifleDmg || 40) + '伤/' + heroRel + 's换弹/无限备弹）· 生命 ' + (B.ultHpMax || 1000) + ' · [G/2] 手雷（' + (B.ultGrenadeCD || 3) + 's冷却/' + (B.ultGrenadeMinDmg || 100) + '~' + (B.ultGrenadeMaxDmg || 205) + '伤/径向击退）！', 5.0);
+            if (!G.simMode) banner('人类英雄降临！超级步枪（' + heroMag + '发/' + (B.ultRifleDmg || 40) + '伤/' + heroRel + 's换弹/无限备弹/爆头×2/命中击退+减速）· 生命 ' + (B.ultHpMax || 1000) + ' · [G/2] 手雷（' + (B.ultGrenadeCD || 3) + 's冷却/' + (B.ultGrenadeMinDmg || 100) + '~' + (B.ultGrenadeMaxDmg || 205) + '伤/径向击退）！', 5.0);
           }
         }
       }

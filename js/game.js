@@ -6415,6 +6415,19 @@
           triggerHitFeedback(tg,tang,_isHead
             ? {text:'爆头 -'+bRes.dealt,crit:true,color:SKPal.sand,knockDist:0.34,knockDur:0.15,muteSnd:true}
             : {dmg:bRes.dealt,knockDist:0.28,knockDur:0.14});
+          /* 2027-01-02 用户裁定：生化人类英雄步枪命中僵尸附带「击退 + 减速」（在 triggerHitFeedback 通用击退之后覆盖为英雄口径）：
+             击退走 applyKnockback（三档母体常态距离减半、冲刺期间霸体免击退）；
+             减速走 SKGadgets._gadgetSlow 通用通道（zombieEvo3CCImmune 三档母体免疫） */
+          if(G.bioMode&&!shooter.alien&&shooter._brawlUlt){
+            const BIOB=SKSanity.BIO||{};
+            const _hKd=(BIOB.ultRifleKbDist!=null?BIOB.ultRifleKbDist:0.45)*(_isHead?1.22:1);
+            const _hKs=(BIOB.ultRifleKbSec!=null?BIOB.ultRifleKbSec:0.16)*(_isHead?1.15:1);
+            const _ccImmune=!!(BIOB.zombieEvo3CCImmune&&(tg._brawlEvo|0)>=((BIOB.zombieEvoNeed3)||8));
+            const _hSr=Math.min(0.9,(BIOB.ultRifleSlowRatio!=null?BIOB.ultRifleSlowRatio:0.45)*(_isHead?1.22:1));
+            const _hSs=(BIOB.ultRifleSlowSec!=null?BIOB.ultRifleSlowSec:1.2)*(_isHead?1.25:1);
+            if(!_ccImmune&&global.SKGadgets&&SKGadgets.applySlow)SKGadgets.applySlow(tg,_hSr,_hSs);
+            applyKnockback(tg,tang,_hKd,_hKs);
+          }
           if(!G.spectMode&&tg===G.me)toast((_isHead?'被爆头 -':'被击中 -')+bRes.dealt+'！剩余血量 '+tg._brawlHp+'/'+bHpMax);
           else if(!G.spectMode&&shooter===G.me){
             pushCombatFeedback('hit',(_isHead?'爆头 ':'命中 ')+tg.name+' -'+bRes.dealt+'（剩 '+tg._brawlHp+' 血）',_isHead?SKPal.sand:undefined);
