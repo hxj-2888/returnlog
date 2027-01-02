@@ -208,6 +208,7 @@
       push('icon_knife', 'assets/icon-knife.webp', false);
       push('c4_bomb', 'assets/ui/c4-bomb.png', false); /* 爆破模式 C4 正统美术（2027-01-01 入库，256×256 透明底） */
       push('ammo_pack', 'assets/ui/ammo-pack.png', false); /* 遗体掉落战术弹药包正统美术（2027-01-01 入库，256×256 透明底） */
+      push('knife_throw', 'assets/ui/knife-throw.png', false); /* 飞刀刀身正统美术（2027-01-02 入库，320×56 透明底，飞行中自转） */
       push('grenade_sprite', 'assets/grenade-sprite.webp', false);
       push('grenade_fuse', 'assets/grenade-fuse-sheet.webp', false);
       push('fx_nade_blast', 'assets/grenade-blast-sheet.webp', false);

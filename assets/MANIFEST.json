@@ -1,14 +1,14 @@
 {
   "schema": 2,
-  "generated": "2027-01-02T06:39:30.333Z",
+  "generated": "2027-01-02T10:55:15.450Z",
   "note": "六大资产包运行时清单（core / lobby / map1 / map2 / minigame / expedition）。校验：node tools/asset-guard.cjs；重生成：node tools/asset-guard.cjs --write-manifest",
-  "count": 275,
-  "totalBytes": 43993955,
+  "count": 276,
+  "totalBytes": 44027939,
   "packs": {
     "core": {
       "lazy": false,
-      "count": 132,
-      "totalBytes": 13547913,
+      "count": 133,
+      "totalBytes": 13581897,
       "files": [
         "assets/fx/crew-arm-fore.webp",
         "assets/fx/crew-arm-glove.webp",
@@ -118,6 +118,7 @@
         "assets/ui/hub-ico-tactical.webp",
         "assets/ui/hub-ico-tut.webp",
         "assets/ui/hud-dock-plate.webp",
+        "assets/ui/knife-throw.png",
         "assets/ui/modes/bio.webp",
         "assets/ui/modes/brawl.webp",
         "assets/ui/modes/classic.webp",
@@ -1831,6 +1832,12 @@
       "path": "assets/ui/hud-dock-plate.webp",
       "bytes": 65286,
       "sha256": "f5f18381bdb0398c893615cda67b52a82e43c13ee95098bfd329e922ea291121",
+      "pack": "core"
+    },
+    {
+      "path": "assets/ui/knife-throw.png",
+      "bytes": 33984,
+      "sha256": "4d575416498dc7c72fb787bf2f479e76f8c1bbb4b2cb6f7c263390798d564191",
       "pack": "core"
     },
     {

@@ -321,6 +321,7 @@
     aiDashUseRange: 14,        /* 内鬼 AI：目标距离 ≤ 此值时开启短期加速 */
     knifeThrowHoldSec: 1.5,
     knifeThrowSpeed: 12,       /* 内鬼飞刀速度 8 → 12 米/秒（2026-12-19 调整；人鬼大战沿用，生化基础飞刀速度见 BIO.zombieKnifeBaseSpeed） */
+    knifeSpinRadPerSec: 22,    /* 飞刀飞行中刀身自转角速度（弧度/秒，2027-01-02 用户裁定：刀飞出时刀身保持旋转，纯表现层） */
     knifeThrowCD: 10,
     knifeThrowSlow: 0.8,
     knifeSwingCD: 1.5,

@@ -2490,23 +2490,60 @@
         }
       }
       if(G.brawlMode&&G.thrownKnives&&G.thrownKnives.length){
+        /* 2027-01-02 飞刀美术：改用正统刀身贴图（assets/ui/knife-throw.png），参照演示视频——
+           刀身飞行中绕刀心持续自转（tk.spin，brawl-bio 每帧推进），外围带旋转刀气月牙环 */
+        const ktIm=IMG['knife_throw'];
+        const ktReady=ready(ktIm);
         for(const tk of G.thrownKnives){
           const sx0=SX(tk.sx!=null?tk.sx:tk.x), sy0=SY(tk.sy!=null?tk.sy:tk.y);
           const kx=SX(tk.x), ky=SY(tk.y);
+          const spin=tk.spin||0;
+          const len=0.82*VIEW.s;
           ctx.save();
-          ctx.strokeStyle='rgba(255,90,82,.35)';ctx.lineWidth=5;
+          /* 1) 弹道尾迹（保留红白虚线，保证敌方飞刀可读性） */
+          ctx.strokeStyle='rgba(255,90,82,.30)';ctx.lineWidth=5;
           ctx.beginPath();ctx.moveTo(sx0,sy0);ctx.lineTo(kx,ky);ctx.stroke();
-          ctx.strokeStyle='rgba(255,215,205,.82)';ctx.lineWidth=1.6;ctx.setLineDash([6,4]);
+          ctx.strokeStyle='rgba(255,215,205,.78)';ctx.lineWidth=1.6;ctx.setLineDash([6,4]);
           ctx.beginPath();ctx.moveTo(sx0,sy0);ctx.lineTo(kx,ky);ctx.stroke();
           ctx.setLineDash([]);
-          ctx.translate(kx,ky);ctx.rotate(tk.ang);
-          const g=ctx.createLinearGradient(-28,0,10,0);
-          g.addColorStop(0,'rgba(255,107,97,0)');g.addColorStop(1,'rgba(255,120,110,.9)');
-          ctx.strokeStyle=g;ctx.lineWidth=3.5;
-          ctx.beginPath();ctx.moveTo(-28,0);ctx.lineTo(-4,0);ctx.stroke();
-          ctx.fillStyle=SKPal.n000;ctx.strokeStyle=SKPal.red;ctx.lineWidth=1.2;
-          ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-5,-4.5);ctx.lineTo(-2,0);ctx.lineTo(-5,4.5);ctx.closePath();
-          ctx.fill();ctx.stroke();
+          ctx.translate(kx,ky);
+          /* 2) 旋转刀气月牙（参照视频：银白 / 暗钢月牙绕刀心盘旋） */
+          const R=len*0.62;
+          for(let ai=0;ai<3;ai++){
+            const dirA=spin*(ai===1?-0.82:1)+ai*2.094;
+            const span=1.95;
+            ctx.save();
+            ctx.rotate(dirA);
+            ctx.beginPath();
+            ctx.arc(0,0,R,-span*0.5,span*0.5,false);
+            ctx.arc(0,0,R*0.74,span*0.40,-span*0.40,true);
+            ctx.closePath();
+            const ag=ctx.createRadialGradient(0,0,R*0.62,0,0,R*1.02);
+            if(ai===1){ ag.addColorStop(0,'rgba(120,140,160,0)'); ag.addColorStop(0.55,'rgba(120,140,160,.30)'); ag.addColorStop(1,'rgba(120,140,160,0)'); }
+            else { ag.addColorStop(0,'rgba(228,238,248,0)'); ag.addColorStop(0.55,'rgba(228,238,248,.44)'); ag.addColorStop(1,'rgba(255,255,255,0)'); }
+            ctx.fillStyle=ag;ctx.fill();
+            ctx.restore();
+          }
+          /* 3) 刀身贴图：绕刀心持续自转（外圈叠一层低透明放大副本作刀光） */
+          ctx.save();
+          ctx.rotate(spin);
+          if(ktReady){
+            const kh=len*ktIm.naturalHeight/Math.max(1,ktIm.naturalWidth);
+            ctx.globalAlpha=0.28;
+            ctx.drawImage(ktIm,-len*1.06/2,-kh*1.06/2,len*1.06,kh*1.06);
+            ctx.globalAlpha=1;
+            ctx.drawImage(ktIm,-len/2,-kh/2,len,kh);
+          }else{
+            /* 贴图未就绪兜底：旧矢量飞刀（仅冷启动数帧） */
+            const g=ctx.createLinearGradient(-len*0.5,0,len*0.1,0);
+            g.addColorStop(0,'rgba(255,107,97,0)');g.addColorStop(1,'rgba(255,120,110,.9)');
+            ctx.strokeStyle=g;ctx.lineWidth=3.5;
+            ctx.beginPath();ctx.moveTo(-len*0.5,0);ctx.lineTo(len*0.1,0);ctx.stroke();
+            ctx.fillStyle=SKPal.n000;ctx.strokeStyle=SKPal.red;ctx.lineWidth=1.2;
+            ctx.beginPath();ctx.moveTo(len*0.55,0);ctx.lineTo(-len*0.25,-len*0.2);ctx.lineTo(-len*0.1,0);ctx.lineTo(-len*0.25,len*0.2);ctx.closePath();
+            ctx.fill();ctx.stroke();
+          }
+          ctx.restore();
           ctx.restore();
         }
       }

@@ -3,6 +3,18 @@
 > 版本口径：**返航录V4.9.5**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.5 · 美术：飞刀刀身正统美术接入 + 飞行自转（参照演示视频）] — 2027-01-02
+
+- **依据**：用户提供飞刀美术截图与飞行演示视频，裁定「飞刀飞出时参照视频，刀身保持旋转」。
+- **本批改动**：
+  1. **新增资产 `assets/ui/knife-throw.png`**（320×56 透明底 PNG，34 KB）：由截图原图（1264×2736）裁出刀身区域，按列上下边界线性插值预测背景色 + 强梯度像素作 BFS 障碍去背 + 边界按色差羽化，保留完整刀柄尾环与刀尖；登记 `SKAssets` core 包 `knife_throw`（`js/engine/assets.js`）并在 `js/game.js#preloadSceneAssets` 补 `ensure('knife_throw', 'assets/ui/knife-throw.png')` 进入运行时加载链；`assets/MANIFEST.json` 重建（276 项）。
+  2. **自转真源（`js/ai/sanity.js`）**：`BRAWL` 新增 `knifeSpinRadPerSec: 22`（弧度/秒，约 3.5 圈/秒，纯表现层，不改弹道/命中/伤害）。
+  3. **自转推进（`js/modes/brawl-bio.js#brawlTick`）**：飞刀逐帧 `tk.spin = (tk.spin + dt × knifeSpinRadPerSec) % 2π`（人鬼大战与生化共用）；`js/game.js` 掷刀创建时给随机初始相位 `spin`，避免同帧多刀同相。
+  4. **渲染重写（`js/view/render.js`）**：`G.thrownKnives` 改为贴图绘制——刀身绕刀心按 `tk.spin` 持续旋转（长度 0.82×格宽，外圈叠一层 1.06× 低透明放大副本作刀光）；外围三片银白 / 暗钢刀气月牙随自转盘旋（参照视频的旋转刀气环，其中一片反向 0.82 倍速）；保留原红白虚线弹道尾迹保证敌方飞刀可读性；贴图未就绪的冷启动数帧仍走旧矢量飞刀兜底。
+  5. **资源串**：`assets.js / sanity.js / render.js / brawl-bio.js / game.js` → `20270102z4`。
+- **读数变化**（2027-01-02）：全量 `node --check` 100 文件 0 失败；`python3 scripts/ui-lint.py` PASS（89 文件）；`tests/check-hotspot-zones.cjs` PASS；`node tests/weapon-systems-check.cjs` 86 PASS / 0 FAIL；`node tools/asset-guard.cjs` PASS（MANIFEST 276 项双向 0 差异，发布包 393 文件 / 49.89 MB）；`node tests/check-t3.cjs` PASS 7 / WARN 5 / FAIL 0；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；无头实拍人鬼模式注入飞刀：`knife_throw` 320×56 就绪，连续 4 帧 `spin` 0 → 1.83 → 3.98 → 6.13 rad，画面中刀身逐帧旋转、刀气月牙随刀盘旋、尾迹正常，全程零 pageerror。
+- **下一批立项依据**：① 发布包 49.89 MB 已贴近 50 MB 上限，后续新增运行时美术前需先压缩大图（`map2-lit.webp` 2.83 MB、`base-lit.webp` 1.49 MB 等）；② 飞刀命中/擦墙火花仍走通用 `emitWallImpact` 粒子，如需贴近视频里的金属火花可再单独做撞击特效；③ 刀身自转速度可在 `SKSanity.BRAWL.knifeSpinRadPerSec` 单点调节。
+
 ## [返航录V4.9.5 · 修复：AI 反透视视线守卫（FIX-01~04）+ 左轮/AI 适配 + 生化音效尾项 + 脚本清理（FIX-05~08）] — 2027-01-02
 
 - **依据**：V4.9.5 复验遗留清单（8 项）：4 项 P1「高/终极档 AI 隔掩体/隔墙读取敌方内部数值（零透视违规）」、2 项 AI 适配与音效尾项、1 项选枪注释与权重不一致、1 项 package.json 失效脚本。

@@ -359,6 +359,7 @@
        demolition.js 与 render.js 长期走代码兜底方块。在此真正 loadImg 加载生效。 */
     ensure('c4_bomb','assets/ui/c4-bomb.png');
     ensure('ammo_pack','assets/ui/ammo-pack.png');
+    ensure('knife_throw','assets/ui/knife-throw.png');
     /* R4 多材质受击动画与持久弹孔贴花（真 RGBA 透明 WebP） */
     ensure('fx_impact_steel','assets/fx/impact-steel-sheet.webp');
     ensure('fx_impact_glass','assets/fx/impact-glass-sheet.webp');
@@ -6033,7 +6034,7 @@
         :(evolved?0:((SKSanity.BRAWL&&SKSanity.BRAWL.knifeThrowCD)||10));
       thrower._brawlThrowCD=cd;
       G.thrownKnives=G.thrownKnives||[];
-      G.thrownKnives.push({sx:thrower.x,sy:thrower.y,x:thrower.x,y:thrower.y,vx:Math.cos(ang)*finalSpd,vy:Math.sin(ang)*finalSpd,ang,owner:thrower.i,t:4.5});
+      G.thrownKnives.push({sx:thrower.x,sy:thrower.y,x:thrower.x,y:thrower.y,vx:Math.cos(ang)*finalSpd,vy:Math.sin(ang)*finalSpd,ang,spin:Math.random()*Math.PI*2,owner:thrower.i,t:4.5});
       G.fx.push({type:'slash',x:thrower.x,y:thrower.y,t:0.35,dur:0.35,ang,by:thrower.i});
       setAct(thrower,'stab',0.34,{ang,lunge:0.35});
       if(playerAudibleAt(thrower.x,thrower.y,SKSanity.SOUND.knifeR,true))SND.knife(SND.volAt(thrower.x,thrower.y,0.9));

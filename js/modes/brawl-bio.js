@@ -962,6 +962,8 @@
         for (let i = G.thrownKnives.length - 1; i >= 0; i--) {
           const tk = G.thrownKnives[i];
           tk.t -= dt;
+          /* 飞刀自转（2027-01-02 用户裁定 · 参照飞刀演示视频）：飞行中刀身持续旋转，仅表现层，不改弹道与命中 */
+          tk.spin = ((tk.spin || 0) + dt * ((SKSanity.BRAWL && SKSanity.BRAWL.knifeSpinRadPerSec) || 22)) % (Math.PI * 2);
           /* 三档僵尸：飞刀小幅追踪（仅追有视线、未被烟雾遮挡的近处人类，限速转向） */
           if (G.bioMode) {
             const B = SKSanity.BIO || {};
