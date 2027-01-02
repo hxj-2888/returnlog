@@ -584,6 +584,18 @@
       return true;
     }
 
+    /* 2027-01-02 用户裁定：人类守卫核心击杀内鬼，尸体原地掉落一个子弹包
+       （拾取效果 = SKWeaponEcon.pickupAmmoPack：步枪备弹增加、手枪回满；生化模式不掉落） */
+    function brawlDropAmmoPack(victim) {
+      const G = getG();
+      if (!G || !G.brawlMode || G.bioMode || !victim) return false;
+      const floorMax = (SKSanity.BRAWL && SKSanity.BRAWL.killAmmoPackFloorMax) || 24;
+      G.brawlAmmoPacks = G.brawlAmmoPacks || [];
+      G.brawlAmmoPacks.push({ x: victim.x, y: victim.y, t: 0 });
+      while (G.brawlAmmoPacks.length > floorMax) G.brawlAmmoPacks.shift();
+      return true;
+    }
+
     function brawlTick(dt) {
       const G = getG();
       if (!G || !G.brawlMode || G.over) return;
@@ -703,6 +715,27 @@
               }
             }
           }
+        }
+      }
+      /* 击杀掉落的子弹包：人类（玩家/AI 同规则）走近即拾取 —— 步枪备弹增加、手枪回满；
+         拾取后立即消失，不占用补给箱领取冷却（与补给箱独立计件） */
+      G.brawlAmmoPacks = G.brawlAmmoPacks || [];
+      const packPickR = (SKSanity.BRAWL && SKSanity.BRAWL.killAmmoPackPickupR) || 1.25;
+      for (let pi = G.brawlAmmoPacks.length - 1; pi >= 0; pi--) {
+        const pk = G.brawlAmmoPacks[pi];
+        pk.t = (pk.t || 0) + dt;
+        let packer = null;
+        for (const ag of G.agents) {
+          if (!ag.alive || ag.downed || ag.detained || ag.alien) continue;
+          if (Math.hypot(ag.x - pk.x, ag.y - pk.y) <= packPickR) { packer = ag; break; }
+        }
+        if (!packer) continue;
+        G.brawlAmmoPacks.splice(pi, 1);
+        const _econA = global.SKWeaponEcon;
+        const _gain = (_econA && typeof _econA.pickupAmmoPack === 'function') ? (_econA.pickupAmmoPack(G, packer) | 0) : 0;
+        G.fx.push({ type: 'pickup', x: pk.x, y: pk.y, t: 1.2, dur: 1.2, item: 'ammo' });
+        if (packer === G.me && !G.spectMode) {
+          toast('拾取子弹包 · 步枪备弹 +' + _gain + '（' + (packer._rifleMag | 0) + '/' + (packer._rifleReserve | 0) + '）· 手枪已满');
         }
       }
       const bridgeRm = (global.SKMaps && typeof global.SKMaps.roomByTag === 'function')
@@ -1442,6 +1475,7 @@
       _brawlAlienTier1,
       _brawlAlienEvolved,
       brawlAlienDash,
+      brawlDropAmmoPack,
       brawlTick,
       brawlAiTick,
       playerThrow: bioPlayerThrow,

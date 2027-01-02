@@ -3,6 +3,17 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 人类守卫核心：人类移速 +30% + 击杀僵尸掉落子弹包] — 2027-01-02
+
+- **依据**：用户裁定 —— 「人类守卫核心模式当中，人类的移速增加 30%；与此同时击杀僵尸，僵尸会在原地掉落一个子弹包」。
+- **本批改动**：
+  1. **移速 +30%（`js/game.js#moveSpeed` + `js/ai/sanity.js`）**：`SKSanity.BRAWL` 新增 `humanSpeedMul: 1.3` 配置真源；`moveSpeed` brawl 分支非生化路径（`G.brawlMode && !G.bioMode && !a.alien`）基础移速 ×1.3。生化模式（`bioMode`）不生效（仍走积分商店三项升级 +10%/次的口径）；独存加成（+20%/+40%）、开镜/开火减速、补给箱加速各自独立叠加；内鬼/僵尸不享受。
+  2. **击杀掉落子弹包（`js/modes/brawl-bio.js` + `js/game.js`）**：新增 `brawlDropAmmoPack(victim)` —— 人类守卫核心中人类（玩家/AI 同规则）击杀内鬼，尸体原地生成 `{x, y, t}` 子弹包（`G.brawlAmmoPacks`，上限 `killAmmoPackFloorMax: 24`，超出移除最旧一包）；击杀点接入 `damageBot` 枪击击杀分支（`G.brawlKills` 递增处），生化模式与内鬼击杀人类不掉落。子弹包拾取循环接入 `brawlTick`：人类走近 `killAmmoPackPickupR: 1.25` 米即拾取（与补给箱同半径），效果 = `SKWeaponEcon.pickupAmmoPack`（步枪备弹 +20、手枪回满、空匣自动换弹），拾取后消失，不占补给箱领取冷却，播放 `pickup/ammo` 特效并 toast 战利品读数。
+  3. **渲染（`js/view/render.js`）**：`G.brawlAmmoPacks` 地面绘制 —— 黄色脉冲圆环 + 弹匣盒（双弹丸图标）+ 「子弹」标签，战争迷雾下与补给箱同口径 `visibleAt` 裁剪。
+  4. **资源串**：`sanity.js / game.js / brawl-bio.js / render.js` → `20270102s`。
+- **读数变化**（2027-01-02）：4 个改动 JS `node --check` 全过；`npm run ui:lint` PASS（89 文件）；`node tests/check-hotspot-zones.cjs` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；无头实测 —— 人类守卫核心开局玩家移速 5.2 米/秒 vs 内鬼 4.0 米/秒（精确 ×1.3）；击杀内鬼后 `G.brawlAmmoPacks` 于击杀点（侦听探针记录 push 7691ms）生成，34ms 后被 1.25 米内玩家拾取（步枪备弹 20 → 40、手枪回满、`pickup/ammo` 特效）；生化模式人类移速仍为基础 4.0 米/秒且不掉包；全程零 pageerror。实拍 `tests/screenshots/bg-audit/brawl-ammo-pack.png`（地面双子弹包渲染）。
+- **下一批立项依据**：① 子弹包地面渲染尺寸偏小（与补给箱同量级），如需更醒目可放大弹匣盒与图标；② AI 人类无主动「寻包」权重，包被路过拾取，如需 AI 主动捡包可在 `SKSanity.BRAWL.aiSupplyHumanSafeR` 权重体系内加包目标。
+
 ## [返航录V4.9.1 · 场景渲染残缺 P0 修复 + Map 2 热点零切割收口 + 自动化门禁] — 2027-01-02
 
 - **依据**：用户提供《Returnlog Render And Hotspot Fix》修复清单（两项 P0）。

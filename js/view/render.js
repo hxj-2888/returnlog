@@ -2401,6 +2401,25 @@
           ctx.restore();
         }
       }
+      /* 人类守卫核心：击杀内鬼原地掉落的子弹包（黄色弹匣盒，走近即拾取） */
+      if(G.brawlMode&&!G.bioMode&&G.brawlAmmoPacks&&G.brawlAmmoPacks.length){
+        for(const pk of G.brawlAmmoPacks){
+          if(G.brawlFog&&!G.dev&&!G.spectMode&&!visibleAt(pk.x,pk.y))continue;
+          const sx=SX(pk.x), sy=SY(pk.y);
+          const pulse=0.5+0.4*Math.sin((pk.t||0)*5.5);
+          ctx.save();
+          ctx.strokeStyle='rgba(253,224,71,'+pulse.toFixed(2)+')';
+          ctx.lineWidth=1.6;
+          ctx.beginPath();ctx.arc(sx,sy,11,0,7);ctx.stroke();
+          ctx.fillStyle=SKPal.n750;ctx.strokeStyle=SKPal.sand;ctx.lineWidth=1.4;
+          ctx.beginPath();ctx.rect(sx-7,sy-6,14,12);ctx.fill();ctx.stroke();
+          ctx.fillStyle=SKPal.sandBright;
+          ctx.fillRect(sx-4.2,sy-3,2.6,6);ctx.fillRect(sx+1.6,sy-3,2.6,6);
+          ctx.font='600 9px system-ui';ctx.textAlign='center';ctx.fillStyle=SKPal.sandBright;
+          ctx.fillText('子弹',sx,sy-14);
+          ctx.restore();
+        }
+      }
       if(G.bullets&&G.bullets.length){
         for(const bl of G.bullets){
           const bz=(bl.z!=null?bl.z:gunZFor(bl.ang,bl.weaponId))*VIEW.s;

@@ -996,6 +996,7 @@
          brawlMode:isBrawl, bioMode:isBio, brawlFog:(isBrawl&&BRAWL_FOG_WANT>=1), brawlVis:(isBrawl?BRAWL_FOG_WANT:0), brawlBlackout:(isBrawl&&BRAWL_FOG_WANT===2), bioInfected:!isBio, bioInfectT:isBio?(BIOC.infectDelaySec||10):0, bioZeroSet:isBio?Array.from(bioZeroSet):[], bioUltShown:false,
          brawlEndless:isBrawlEndless, brawlDur:brawlDur, brawlT:isBrawlEndless?0:brawlDur, brawlKills:0, brawlLostHumans:0, brawlFrenzy:false, thrownKnives:[], _wPress:null,
          brawlSupplies:isBrawl?brawlSupplyTopUp([],BRW.supplyTotal||12,BRW.supplyEvoDefault||1):[], brawlSupplyT:BRW.supplyIntervalSec||15, brawlElapsed:0,
+         brawlAmmoPacks:[],   /* 人类守卫核心：击杀内鬼原地掉落的子弹包（brawl-bio#brawlDropAmmoPack / brawlTick 拾取） */
          /* 本局台词去重（pickLine 用）：键是模板，值是说过几次 */
          lineUsed:{},
          lit:{},litBase:{},roomOut:{},blackout:false,vis:null,fogOn:isExt?(extVis>=1):(!isBrawl||BRAWL_FOG_WANT>=1),camMode:'follow',fx:[],decals:[],coverBlocksRay,dmgPopups:[],_hitDirAlert:null,_wallHitSndAt:0,waves:[],clickFx:null,lightState:(isExt&&(extCfg.forceBlackout||extVis===2))?2:((isBrawl&&BRAWL_FOG_WANT===2)?2:0),
@@ -1880,6 +1881,9 @@
             if(a._brawlUlt)sp*=((SKSanity.BIO&&SKSanity.BIO.ultSpeedMul)||1.2);
             if(a._brawlBurst&&a._brawlBurst.left>0)sp*=((SKSanity.BIO&&SKSanity.BIO.ultBurstSlow)||0.8);
           }else{
+            /* 2027-01-02 用户裁定：人类守卫核心人类基础移速 +30%（SKSanity.BRAWL.humanSpeedMul；
+               独存加成与开镜/开火减速仍各自独立叠加；僵尸不享受） */
+            sp*=(SKSanity.BRAWL&&SKSanity.BRAWL.humanSpeedMul)||1.3;
             if(lost>=2)sp*=1.4;
             else if(lost===1)sp*=1.2;
           }
@@ -2923,6 +2927,7 @@
     function startUltBurst(a,ang){ return _ensureBrawlBio().startUltBurst(a,ang); }
     function throwBioHeroGrenade(a,tx,ty){ return _ensureBrawlBio().throwBioHeroGrenade(a,tx,ty); }
     function brawlHumanEvoGain(a,amount){ return _ensureBrawlBio().brawlHumanEvoGain(a,amount); }
+    function brawlDropAmmoPack(victim){ return _ensureBrawlBio().brawlDropAmmoPack(victim); }
     function _brawlAlienTier1(a){ return _ensureBrawlBio()._brawlAlienTier1(a); }
     function _brawlAlienEvolved(a){ return _ensureBrawlBio()._brawlAlienEvolved(a); }
     function brawlAlienDash(a){ return _ensureBrawlBio().brawlAlienDash(a); }
@@ -6451,6 +6456,8 @@
       screamFor(tg);
       if(G.brawlMode&&!shooter.alien&&tg.alien){
         G.brawlKills=(G.brawlKills|0)+1;
+        /* 2027-01-02 用户裁定：人类守卫核心击杀僵尸/内鬼，原地掉落一个子弹包（生化模式不掉落） */
+        brawlDropAmmoPack(tg);
         const crossed=brawlHumanEvoGain(shooter);
         const healKills=G.bioMode?((SKSanity.BIO&&SKSanity.BIO.killHealKills)||3):(BRW.killHealKills||4);
         shooter._brawlKillProg=(shooter._brawlKillProg|0)+1;
