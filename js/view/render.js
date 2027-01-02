@@ -2383,42 +2383,62 @@
         }
       }
       if(G.brawlMode&&G.brawlSupplies&&G.brawlSupplies.length){
+        /* 2027-01-02 物资补给箱改用正统美术（assets/scene/v4/facility/supply-ammo.webp，与社会推理补给站同源），
+           不再用代码手画方框+加号；黄色呼吸环与标签仍作状态层（高阶物资 / 可拾取提示） */
+        const supIm=IMG['fx_supply_ammo'];
+        const supReady=ready(supIm);
         for(const sc of G.brawlSupplies){
           if(G.brawlFog&&!G.dev&&!G.spectMode&&!visibleAt(sc.x,sc.y))continue;
           const sx=SX(sc.x), sy=SY(sc.y);
           const pulse=0.5+0.4*Math.sin((sc.t||0)*4.5);
           const hi=(sc.evo|0)>=2;   /* 第 60 秒起刷新：每次领取 +2 进化进度，黄色标识（+1 为橄榄铜） */
           const rc=hi?'224,182,110':'143,168,107';
-          const hc=hi?SKPal.sand:SKPal.green;
           ctx.save();
           ctx.strokeStyle='rgba('+rc+','+pulse.toFixed(2)+')';
           ctx.lineWidth=1.8;
-          ctx.beginPath();ctx.arc(sx,sy,13,0,7);ctx.stroke();
-          ctx.fillStyle=hi?SKPal.sand900:SKPal.n750;ctx.strokeStyle=hc;ctx.lineWidth=1.6;
-          ctx.beginPath();ctx.rect(sx-9,sy-8,18,16);ctx.fill();ctx.stroke();
-          ctx.fillStyle=hc;
-          ctx.fillRect(sx-1.5,sy-5,3,10);ctx.fillRect(sx-5,sy-1.5,10,3);
+          ctx.beginPath();ctx.ellipse(sx,sy+0.14*VIEW.s,0.62*VIEW.s,0.34*VIEW.s,0,0,7);ctx.stroke();
+          const bob=Math.sin((sc.t||0)*2.6)*0.02*VIEW.s;
+          if(supReady){
+            const sw=1.04*VIEW.s, sh=sw;
+            ctx.drawImage(supIm,sx-sw/2,sy-sh/2-0.12*VIEW.s+bob,sw,sh);
+          }else{
+            /* 图未就绪兜底：旧物资箱简笔（仅冷启动数帧） */
+            ctx.fillStyle=hi?SKPal.sand900:SKPal.n750;ctx.strokeStyle=hi?SKPal.sand:SKPal.green;ctx.lineWidth=1.6;
+            ctx.beginPath();ctx.rect(sx-9,sy-8,18,16);ctx.fill();ctx.stroke();
+            ctx.fillStyle=hi?SKPal.sand:SKPal.green;
+            ctx.fillRect(sx-1.5,sy-5,3,10);ctx.fillRect(sx-5,sy-1.5,10,3);
+          }
           ctx.font='600 9px system-ui';ctx.textAlign='center';ctx.fillStyle=hi?SKPal.sandBright:SKPal.greenBright;
-          ctx.fillText(hi?'物资+2':'物资',sx,sy-13);
+          ctx.fillText(hi?'物资+2':'物资',sx,sy-0.78*VIEW.s);
           ctx.restore();
         }
       }
-      /* 人类守卫核心：击杀内鬼原地掉落的子弹包（黄色弹匣盒，走近即拾取） */
+      /* 人类守卫核心：击杀内鬼原地掉落的子弹包（正统美术 assets/ui/ammo-pack.png，与热点遗体弹药包同源） */
       if(G.brawlMode&&!G.bioMode&&G.brawlAmmoPacks&&G.brawlAmmoPacks.length){
+        const apIm=IMG['ammo_pack'];
+        const apReady=ready(apIm);
         for(const pk of G.brawlAmmoPacks){
           if(G.brawlFog&&!G.dev&&!G.spectMode&&!visibleAt(pk.x,pk.y))continue;
           const sx=SX(pk.x), sy=SY(pk.y);
           const pulse=0.5+0.4*Math.sin((pk.t||0)*5.5);
+          const bob=Math.sin((pk.t||0)*3.5)*0.03*VIEW.s;
           ctx.save();
           ctx.strokeStyle='rgba(253,224,71,'+pulse.toFixed(2)+')';
+          ctx.fillStyle='rgba(253,224,71,0.10)';
           ctx.lineWidth=1.6;
-          ctx.beginPath();ctx.arc(sx,sy,11,0,7);ctx.stroke();
-          ctx.fillStyle=SKPal.n750;ctx.strokeStyle=SKPal.sand;ctx.lineWidth=1.4;
-          ctx.beginPath();ctx.rect(sx-7,sy-6,14,12);ctx.fill();ctx.stroke();
-          ctx.fillStyle=SKPal.sandBright;
-          ctx.fillRect(sx-4.2,sy-3,2.6,6);ctx.fillRect(sx+1.6,sy-3,2.6,6);
+          ctx.beginPath();ctx.ellipse(sx,sy+0.04*VIEW.s,0.52*VIEW.s,0.28*VIEW.s,0,0,7);ctx.fill();ctx.stroke();
+          if(apReady){
+            const aw=0.62*VIEW.s, ah=0.64*VIEW.s;
+            ctx.drawImage(apIm,sx-aw/2,sy-ah/2-0.06*VIEW.s+bob,aw,ah);
+          }else{
+            /* 图未就绪兜底：旧弹匣盒简笔（仅冷启动数帧） */
+            ctx.fillStyle=SKPal.n750;ctx.strokeStyle=SKPal.sand;ctx.lineWidth=1.4;
+            ctx.beginPath();ctx.rect(sx-7,sy-6,14,12);ctx.fill();ctx.stroke();
+            ctx.fillStyle=SKPal.sandBright;
+            ctx.fillRect(sx-4.2,sy-3,2.6,6);ctx.fillRect(sx+1.6,sy-3,2.6,6);
+          }
           ctx.font='600 9px system-ui';ctx.textAlign='center';ctx.fillStyle=SKPal.sandBright;
-          ctx.fillText('子弹',sx,sy-14);
+          ctx.fillText('子弹包',sx,sy-0.42*VIEW.s);
           ctx.restore();
         }
       }

@@ -3,6 +3,17 @@
 > 版本口径：**返航录V4.9.5**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.5 · 修复：人鬼/生化世界道具美术补齐（子弹包与物资箱改用现有美术，替换代码手画）] — 2027-01-02
+
+- **依据**：用户反馈「部分美术资产没有更新到位，人鬼大战里的子弹包还是代码画的，把用代码绘制的美术都换成现有美术」。
+- **排查结论**：逐项核对世界层绘制代码与受控资产清单，仍走 Canvas 手画的道具只有人鬼 / 生化（`brawlMode`）的两类地面物：① 击杀内鬼掉落的子弹包（`G.brawlAmmoPacks`，代码画弹匣盒 + 脉冲圆圈）；② 全场刷新的物资补给箱（`G.brawlSupplies`，代码画方框 + 加号）。其余道具均已走贴图：热点遗体弹药包（`ammo_pack`）、爆破 C4 掉落/安放/携带（`c4_bomb`）、投掷物与火池烟云（`grenade/molotov/smoke` 贴图与序列帧）、社会推理补给站（`fx_supply_ammo/fx_supply_med`）、护甲/弹药/医疗动作徽章（贴图或 `drawIcon` 图标）。
+- **本批改动（`js/view/render.js`）**：
+  1. **子弹包**：`G.brawlAmmoPacks` 改用现有正统美术 `assets/ui/ammo-pack.png`（`IMG['ammo_pack']`，与热点遗体弹药包同源、同尺寸 0.62s×0.64s、同上下浮动），保留地面琥珀呼吸光圈与「子弹包」标签（原为「子弹」）；贴图未就绪的冷启动数帧仍走旧简笔兜底。
+  2. **物资箱**：`G.brawlSupplies` 改用现有补给箱美术 `assets/scene/v4/facility/supply-ammo.webp`（`IMG['fx_supply_ammo']`，与社会推理补给站同源，按 1.04×格宽居中、带轻微上下浮动），保留状态层：普通物资绿色呼吸环 / 高阶物资（`evo≥2`）金色呼吸环与「物资 / 物资+2」标签；贴图未就绪时仍走旧简笔兜底。
+  3. **资源串**：`js/view/render.js` → `20270102z2`（`index.html` 同步）。
+- **读数变化**（2027-01-02）：`node --check js/view/render.js` 通过；`node scripts/ui-lint-all.cjs` PASS（89 文件）；`tests/check-hotspot-zones.cjs` PASS；无头实拍人鬼模式（`G.dev=true` 注入 2 个物资箱 + 2 个子弹包）：`ammo_pack` 256×256 就绪、`fx_supply_ammo` 1024×1024 就绪，画面中两类道具均为贴图渲染、标签与光圈正常，全程零 pageerror；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**。
+- **下一批立项依据**：① 生化模式共用同一渲染分支，本次一并生效；② 飞刀（`G.thrownKnives`）为高速飞行投射物（带拖尾），仓库暂无对应飞行贴图，仍为矢量绘制；③ 未开放的探险 DLC（`SKPickups` 拾取物引擎）仍为矢量徽章，待该模式重新开放时再统一接美术。
+
 ## [返航录V4.9.5 · 发布：AI 第四档「终极」战术协同 + 沙鹰 8 发弹匣/左轮近距重击 + 连狙 4 向美术接入 + 版本号升至 V4.9.5] — 2027-01-02
 
 - **依据**：用户裁定 —— ① 新增敌我 AI 第四档难度「终极」（与高档基础数值 100% 一致，零改数值/零透视，纯靠战术协同算法压制）；② 版本号统一升至 `返航录V4.9.5` 并同步公开仓发布 GitHub。
