@@ -5399,7 +5399,30 @@
         if(CONTROL_MODE==='wasd'&&(k==='w'||k==='a'||k==='s'||k==='d')){WASD[k]=true;e.preventDefault();return;}
         if(/^[1-5]$/.test(k)){
           const _miP=_extImpl();
-          if(_miP&&_miP.onSlotKey){e.preventDefault();_miP.onSlotKey(_extCtx(),G.me,+k);}
+          if(_miP&&_miP.onSlotKey){e.preventDefault();_miP.onSlotKey(_extCtx(),G.me,+k);return;}
+          /* 2027-01-02 修复：bio/brawl/trio/classic 未注册 SKModes（extMode=null），准备期 1-5 曾被静默吞掉，
+             「立即换好开局投掷物」对这四个模式完全失效 → 开局按 G 只会投出默认手雷。
+             这里按对局期同一语义补齐：bio 英雄 1/2/3 → 枪位；bio 普通人类 3/4/5 选三栏投掷物、1/2 回枪位；
+             非 ext 非 bio 模式 1/2 预切枪位、3-5 明确提示本模式无投掷物栏。 */
+          const _pn=+k;
+          if(G.bioMode&&G.me&&!G.me.alien&&G.me._brawlUlt){
+            if(_pn===1){G.me._weaponSlot=1;G.me._activeSlot=1;SND.click();}
+            else if(_pn===2||_pn===3){G.me._activeSlot=2;SND.click();}
+            e.preventDefault();return;
+          }
+          if(G.bioMode&&G.me&&!G.me.alien){
+            const _bm={3:'grenade',4:'molotov',5:'smoke'};
+            if(_bm[_pn]){
+              G.me._throwType=_bm[_pn];G.me._activeSlot=_pn;G.me._nadeCharge=null;SND.click();
+              if(!G.spectMode)toast('已换好'+((SKSanity.THROWABLES&&SKSanity.THROWABLES[_bm[_pn]]&&SKSanity.THROWABLES[_bm[_pn]].shortName)||_bm[_pn])+'，开局按 G 投出');
+              e.preventDefault();return;
+            }
+            if(_pn===1||_pn===2){G.me._activeSlot=_pn;G.me._nadeCharge=null;SND.click();e.preventDefault();return;}
+          } else if(G.me&&!G.me.alien&&!G.me._brawlUlt){
+            if(_pn>=3){toast('本模式不使用投掷物栏（仅 1/2 切换枪位）');e.preventDefault();return;}
+            if(global.SKWeaponEcon&&SKWeaponEcon.isRifleMode(G)){SKWeaponEcon.switchSlot(G,G.me,_pn);G.me._nadeCharge=null;SND.click();}
+            e.preventDefault();return;
+          }
           return;
         }
         /* 爆破模式 6s 买枪准备期：冻结移动与开火，但允许按 Z/X/C 正常兑换（V4.8 三件套：弹匣 / 道具补齐 / 护甲板） */
@@ -5467,6 +5490,13 @@
         if(G.extMode){
           const _miS=_extImpl();
           if(_miS&&_miS.onSlotKey){e.preventDefault();_miS.onSlotKey(_extCtx(),G.me,slotNum);return;}
+        }
+        /* 2027-01-02 修复：非 ext 非 bio 模式（trio/classic/brawl）没有投掷物栏与投掷入口，
+           此前 3-5 会把 _activeSlot 切到空投掷栏 → 开枪被禁（_activeSlot>=3 挡枪）且无投掷可扔，
+           玩家直接卡死在空栏；改为明确提示并保持原栏位。 */
+        if(!G.extMode&&!G.bioMode&&slotNum>=3){
+          toast('本模式不使用投掷物栏（仅 1/2 切换枪位）');
+          return;
         }
         if(G.me){G.me._activeSlot=slotNum;}
         return;

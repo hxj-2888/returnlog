@@ -3,6 +3,20 @@
 > 版本口径：**返航录V4.9.1**（唯一真源：`js/config/version.js`）。本文件仅保留 **V3.0 及之后**记录；V3.0 之前历史条目已原文归档至 [docs/archive/CHANGELOG-v1-v2.md](docs/archive/CHANGELOG-v1-v2.md)（更早分卷见 `docs/changelog-history-2026-10.md` / `docs/changelog-history-2026-11.md`）。
 > 每批固定三段：**本批改动 → 读数变化 → 下一批立项依据**；仅记录实跑读数，不作数值真源。
 
+## [返航录V4.9.1 · 修复：数字键切投掷物栏在非 SKModes 模式下静默失效/卡空栏] — 2027-01-02
+
+- **依据**：用户反馈 —— 「按了数字键切换投掷物栏，然后扔不了道具，生化模式就是这样」。
+- **根因**（无头复现实锤，两处）：
+  1. **开局准备期 1-5 静默吞键（影响 bio / brawl / trio / classic）**：prep 分支把数字键全部交给 `_extImpl().onSlotKey`，而只有 boss/control/demolition/escape/escort/expedition/extract 注册了 SKModes 实现——bio/brawl/trio/classic 的 `extMode=null` → `_miP=null` → 直接 return，什么都不发生。分支注释宣称的「1-5 换装（立即换好开局投掷物）」对这四个模式完全不生效；实测 prep 期按 4 后 `_activeSlot` 仍为 1、`_throwType` 仍为 grenade → 开局按 G 只会投出**默认手雷**（用户以为选好的燃烧弹永远投不出来）。
+  2. **对局期 3-5 卡空投掷栏（影响 trio / classic / brawl）**：数字键分支的兜底 `G.me._activeSlot=slotNum` 对这三个无投掷物模式同样生效 → 切到空栏后 `_wasdShootDown` 因 `_activeSlot∈[3,5]` 直接禁枪，而这些模式没有 G 投掷入口 → **既打不了枪也扔不了任何东西**，只能再按 1/2 自救，且全程无任何提示。
+  （bio 对局期的 3/4/5→G 链路本身完好，实测可正常投出所选投掷物。）
+- **本批改动（`js/game.js`，两处）**：
+  1. **prep 期数字键**：无 SKModes 实现时按对局期同一语义补齐——生化英雄 1→步枪 / 2·3→副枪位；生化普通人类 3/4/5 选三栏投掷物（并 toast「已换好燃烧弹，开局按 G 投出」）、1/2 回枪位；非 ext 非 bio 模式 1/2 预切枪位、3-5 toast「本模式不使用投掷物栏（仅 1/2 切换枪位）」并忽略。
+  2. **对局期数字键兜底**：`G.me._activeSlot=slotNum` 之前新增拦截——非 ext 非 bio 模式按 3-5 一律 toast 提示并保持原栏位，不再切进空投掷栏。
+- **资源串**：`game.js` → `20270102u`。
+- **读数变化**（2027-01-02）：`node --check js/game.js` 通过；`npm run ui:lint` PASS（89 文件）；`check:zones` PASS；`node tests/ui-e2e-audit.cjs --skip-tasks` **70 通过 / 0 失败**；真实键盘事件回归 4 项全过——① bio prep 期按 4 → `_activeSlot=4/_throwType=molotov` → 开局 G 实际投出 **molotov**（bag molotov 1→0）；② bio prep 期按 5 → smoke，对局按 1 回枪位且 `consumeShot` ok（能开枪）；③ brawl 对局按 3 → toast 提示弹出（`G.msg='本模式不使用投掷物栏…'`）、`_activeSlot` 保持不变；④ trio 对局按 4 → 同样拒绝、不切栏；全程零 pageerror。
+- **下一批立项依据**：① `bioPlayerThrow` 的「已用完」提示仍指向 V4.8 商店文案「按 X 补齐」，但生化 X 键实为伤害升级——生化补投掷物的真实途径是补给箱与 Z 补给包，两条提示口径待统一；② ext 模式中未实现 `onSlotKey` 的模式（boss/escape/extract/expedition 等）按 3-5 仍会落到通用 `_activeSlot` 切换，如需同样拒绝可扩展本批拦截条件。
+
 ## [返航录V4.9.1 · 生化人类英雄：步枪命中附带爆头×2 与击退减速] — 2027-01-02
 
 - **依据**：用户裁定 —— 「生化模式中人类英雄的枪械同样具有爆头效果和击退减速效果」。
